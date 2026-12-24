@@ -18,8 +18,7 @@ import { editorDeviceMedia } from '../../lib/editorDeviceMedia';
 import { editorImportHasSpace } from '../../lib/editorImportSpace';
 import { probeDuration } from '../../lib/editorMediaDuration';
 import { libraryMedia } from '../../lib/editorLibraryLength';
-import { fetchClipDimensions } from '../../lib/clipEdit';
-import { mediaAspect } from '../../lib/mediaAspect';
+import { footageAspect } from '../../lib/bestCutShape';
 import type { LibraryChoice } from '../../lib/librarySource';
 import { LibraryChooser } from '../LibraryChooser';
 import { JobThumb, useAssetLinks } from '../JobThumb';
@@ -192,8 +191,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         if (working.current || clips.length >= 10 || clips.some(c => c.media.id === `j-${choice.jobId}`)) return;
         working.current = true; setBusy(true);
         try {
-            const [found, size] = await Promise.all([libraryMedia(api, choice, 'video'), fetchClipDimensions(api, choice.jobId)]); if (!live()) return;
-            const media = found && size ? { ...found, ...size } : found;
+            const media = await libraryMedia(api, choice, 'video'); if (!live()) return;
             if (!media || !media.frames || media.frames > BEST_CUT_MAX_SECONDS * 30) throw new ApiError(400, 'source_too_long');
             editClips([...clips, { media, duration: media.frames / 30, source: { type: 'job', jobId: choice.jobId } }]); setLibraryOpen(false);
         } catch (error) { if (live()) setMessage(speechMessage(error)); }
@@ -270,7 +268,8 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             }
             const plan = planned.plan;
             // "Original" is the shape of the footage, not of the project it lands in.
-            const aspect: Timeline['aspect'] = shape === 'source' ? mediaAspect(clips.map(c => c.media)) ?? 'source' : shape;
+            const aspect: Timeline['aspect'] = shape === 'source' ? await footageAspect(api, clips) ?? 'source' : shape;
+            if (!live()) return;
             plan.droppedClips = output.silent.length;
             const original = before();
             const plans = bestCutOutputPlans(plan, inputs, multipleReels ? outputCount : 1);

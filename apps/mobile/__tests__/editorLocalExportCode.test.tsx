@@ -165,3 +165,16 @@ test('a paid file that was not delivered yet cannot be thrown away by Export aga
     await press('Share export');
     expect(labelled('Export again')).toHaveLength(1);
 });
+
+test('a change made while a finished file was showing does not stop the next export', async () => {
+    const paid = jest.fn().mockResolvedValue(5), cancel = jest.fn().mockResolvedValue(true);
+    const render = async (background: string, revision: number) => act(async () => root.render(<LocalExportSheet visible api={{ request: jest.fn() } as never} account="owner"
+        projectId={projectId} revision={revision} timeline={{ ...(timeline as object), background } as never} canvas={canvas} localMediaUris={{ m1: 'file:///holiday.mov' }} onClose={jest.fn()} onCloud={jest.fn()}
+        onPrepare={paid} onCommit={jest.fn().mockResolvedValue(revision)} onFinalize={jest.fn().mockResolvedValue(revision)} onCancel={cancel} />));
+    await render('#000000', 7); await withoutPhotos(); await startLocalExport(); await press('Share export');
+    await render('#FFFFFF', 8);
+    await press('Export again'); await startLocalExport();
+    expect(mockExportMp4).toHaveBeenCalledTimes(2);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(labelled('Share export')).toHaveLength(1);
+});

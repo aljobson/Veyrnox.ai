@@ -415,7 +415,12 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
     const share = async () => { if (!artifact || saving) return; if (fee.current !== 'none') setError(null); await deliver(artifact, 'share'); };
     // A paid file that has not reached Photos or the share sheet yet is never thrown away for a new export.
     const canExportAgain = !saving && (!delivery.current || delivery.current.delivered);
-    const exportAgain = () => { if (canExportAgain && !locked()) clearExport(); };
+    const exportAgain = () => {
+        if (!canExportAgain || locked()) return;
+        // The edit may have changed while the finished file was showing; the next export starts from what is there now.
+        lastIdentity.current = exportIdentity; lastContentIdentity.current = contentIdentity;
+        clearExport();
+    };
     const openCloud = () => { if (locked()) return; dropUnsettled(); onCloud(); };
     const cloudIsPrimary = output === 'video' && resolution !== '720p', onReadyScreen = phase === 'idle' || phase === 'error' && pendingCredits === null;
     const value = Math.round((progress?.value ?? 0) * 100), messageKey = error ? `editorLocalExport.${error}` as Parameters<typeof t>[0] : null;
