@@ -21,11 +21,20 @@ describe('catalog helpers', () => {
         expect(estimateCredits(model({ modality: 'image' }), 10)).toBe(3);
     });
 
-    it('quotes Veo Lite as the server does: its fixed 8s clip is one pricing unit', () => {
-        const veoLite = model({ id: 'veo-3.1-lite-a1', credits: 23, durations: [8] });
-        expect(estimateCredits(veoLite, 8)).toBe(23);
-        expect(estimateCredits(veoLite, null)).toBe(23);
-        expect(estimateCredits(model({ id: 'another-video', credits: 23, durations: [8] }), 8)).toBe(46);
+    // Read through the catalog loader: it turns the public id (-a1) into the catalog key, which is what the price sees.
+    it('quotes Veo Lite as the server does: its fixed 8s clip is one pricing unit', async () => {
+        const listed = [
+            model({ id: 'veo-3.1-lite-a1', credits: 23, durations: [8] }),
+            model({ id: 'another-video-a1', credits: 23, durations: [8] }),
+        ];
+        const realFetch = global.fetch;
+        global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ models: listed }) })) as unknown as typeof fetch;
+        try {
+            const [veoLite, other] = await fetchAllCatalog();
+            expect(estimateCredits(veoLite, 8)).toBe(23);
+            expect(estimateCredits(veoLite, null)).toBe(23);
+            expect(estimateCredits(other, 8)).toBe(46);
+        } finally { global.fetch = realFetch; }
     });
     test('supports prompt models, file-only models and models with optional files', () => {
         expect(isSupported(model())).toBe(true);

@@ -87,7 +87,7 @@ export function kindOf(modality: string): Kind | null {
 const UNIT_SECONDS = 5;
 
 // One fixed 8s clip sold as one 5s unit: the same rule as the server's lib/veoLiteDuration.js.
-const SINGLE_UNIT_MODEL = 'veo-3.1-lite-a1';
+const SINGLE_UNIT_MODEL = 'veo-3.1-lite-kie';
 
 // Display estimate only. Create sends its net per-item ceiling separately;
 // the server prices from the catalog and rejects any excess.
