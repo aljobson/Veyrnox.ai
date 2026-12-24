@@ -80,9 +80,11 @@ test('the AI-sharing consent appears inside the Best Cut sheet, not under it, an
 });
 
 test.each([
-    ['takes the shape of a tall video', { seconds: 10, width: 720, height: 1280 }, '9:16'],
-    ['keeps the project shape when the size of the video is unknown', null, 'source'],
-])('Original %s', async (_name, info, expected) => {
+    ['Original takes the shape of a tall video', 'source', '16:9', { seconds: 10, width: 720, height: 1280 }, '9:16'],
+    ['Original keeps the project shape when the size of the video is unknown', 'source', '16:9', null, 'source'],
+    ['a new empty edit starts on Original, not on the default 16:9', '16:9', '16:9', { seconds: 10, width: 720, height: 1280 }, '9:16'],
+    ['an empty edit keeps a canvas the person already chose', '16:9', '1:1', { seconds: 10, width: 720, height: 1280 }, '1:1'],
+] as const)('%s', async (_name, timelineAspect, canvasAspect, info, expected) => {
     const mediaId = 'j-33333333-3333-4333-8333-333333333333';
     const chunks = ['hello', 'there', 'my', 'friends.'].map((text, index) => ({ start: 3 + index * 0.4, end: 3.3 + index * 0.4, text }));
     const run = jest.fn().mockResolvedValue({ inputs: [{ mediaId, analysis: { version: 1, assetId: mediaId, duration: 10, provider: 'fal-scribe-v2',
@@ -92,7 +94,7 @@ test.each([
     const request = jest.fn(async (path: string) => { if (path.endsWith('/media-info') && info) return info; throw new Error('not found'); });
     const api = { request, getBalance: jest.fn().mockResolvedValue({ balance: 100 }) } as unknown as ApiClient;
     const onApply = jest.fn().mockReturnValue({ status: 'accepted' });
-    await act(async () => root.render(<BestCutSheet api={api} projectId="project" quote={quote} timeline={{ aspect: 'source', media: {}, video: [], audio: [], text: [] } as never} onClose={jest.fn()} onApply={onApply} />));
+    await act(async () => root.render(<BestCutSheet api={api} projectId="project" quote={quote} canvasAspect={canvasAspect} timeline={{ aspect: timelineAspect, media: {}, video: [], audio: [], text: [] } as never} onClose={jest.fn()} onApply={onApply} />));
     const tap = async (label: string) => act(async () => {
         root.container.queryAll(n => n.props.accessibilityLabel === label && typeof n.props.onClick === 'function')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 });
         for (let i = 0; i < 5; i++) await new Promise(done => setTimeout(done, 0));

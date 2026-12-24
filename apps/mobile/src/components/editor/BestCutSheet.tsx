@@ -62,6 +62,12 @@ const messageParameters = (parameters: Readonly<Record<string, unknown>>): Recor
     for (const [key, value] of Object.entries(parameters)) if (typeof value === 'string' || typeof value === 'number') values[key] = value;
     return values;
 };
+/** A new edit is stored as 16:9 although nobody chose it, so an untouched empty edit starts on "Original". */
+function startingShape(timeline: Timeline | undefined, canvasAspect: Timeline['aspect']): Timeline['aspect'] {
+    if (!timeline) return '9:16';
+    if (timeline.video.length) return timeline.aspect || '9:16';
+    return canvasAspect === '16:9' ? 'source' : canvasAspect;
+}
 export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: initialQuote, timeline, localMediaUris = {}, initialNotes = '', onClose, onOpenBatch, onApply }: Props) {
     const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
@@ -72,7 +78,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
     const [clips, setClips] = useState<BestCutClip[]>([]), [libraryOpen, setLibraryOpen] = useState(false);
     const [quote, setQuote] = useState(initialQuote), [balance, setBalance] = useState<number | null>(null);
     const [script, setScript] = useState(''), [notes, setNotes] = useState(initialNotes), [preset, setPreset] = useState<BestCutPreset>('balanced');
-    const [shape, setShape] = useState<Timeline['aspect']>(timeline?.aspect || '9:16');
+    const [shape, setShape] = useState<Timeline['aspect']>(() => startingShape(timeline, canvasAspect));
     const [musicVideo, setMusicVideo] = useState(false), [multipleReels, setMultipleReels] = useState(false), [outputCount, setOutputCount] = useState(2);
     const notificationRequested = useRef(false);
     const [notifyWhenReady, setNotifyWhenReady] = useState(false), [notificationMessage, setNotificationMessage] = useState('');
