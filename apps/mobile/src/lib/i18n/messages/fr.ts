@@ -304,6 +304,7 @@ const fr = {
     'app.create.error.inputs_invalid:prompt': 'Ce prompt ne respecte pas les exigences de ce modèle. Vérifiez-le et réessayez. Rien n’a été facturé.',
     'app.create.error.topic_refused_unsafe': 'Les courts métrages ne peuvent pas contenir de contenu sexuel, de violence ou d’enfants. Essayez un autre sujet. Crédits remboursés.',
     'app.create.error.topic_refused_person': 'Les courts métrages ne peuvent pas porter sur des particuliers ni sur des affirmations non prouvées concernant une personne réelle. Essayez un autre sujet. Crédits remboursés.',
+    'app.create.error.script_failed': 'Nous n’avons pas pu écrire de script pour ce sujet. Réessayez ou formulez le sujet autrement. Crédits remboursés.',
     'app.create.error.topic_refused_not_factual': 'Les courts métrages ne traitent que de faits, et ce sujet ne s’y prête pas. Essayez un sujet factuel. Crédits remboursés.',
     'app.create.error.inputs_invalid:voice_description': 'Décrivez la voix en 500 caractères maximum. Rien n’a été facturé.',
     'app.create.error.rate_limited': 'Trop de générations en peu de temps. Patientez un instant.',

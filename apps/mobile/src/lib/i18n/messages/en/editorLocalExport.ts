@@ -16,6 +16,7 @@ export default {
     'editorLocalExport.save': 'Save to photo library',
     'editorLocalExport.saving': 'Saving to your photo library…',
     'editorLocalExport.saved': 'Saved to your photo library.',
+    "editorLocalExport.again": "Export again",
     'editorLocalExport.cloud': 'Use cloud export instead',
     'editorLocalExport.preparing': 'Preparing sound…',
     'editorLocalExport.compositing': 'Building video frames…',

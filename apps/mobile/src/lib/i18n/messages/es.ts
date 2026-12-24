@@ -304,6 +304,7 @@ const es = {
     'app.create.error.inputs_invalid:prompt': 'Este prompt no cumple los requisitos de este modelo. Revíselo e inténtelo de nuevo. No se cobró nada.',
     'app.create.error.topic_refused_unsafe': 'Los cortos no pueden incluir contenido sexual, violencia ni niños. Pruebe con otro tema. Créditos reembolsados.',
     'app.create.error.topic_refused_person': 'Los cortos no pueden tratar sobre particulares ni afirmaciones no probadas sobre una persona real. Pruebe con otro tema. Créditos reembolsados.',
+    'app.create.error.script_failed': 'No pudimos escribir un guion para este tema. Inténtelo de nuevo o formule el tema de otra manera. Créditos reembolsados.',
     'app.create.error.topic_refused_not_factual': 'Los cortos solo tratan hechos, y este tema no puede explicarse en uno. Pruebe con un tema objetivo. Créditos reembolsados.',
     'app.create.error.inputs_invalid:voice_description': 'Describa la voz en un máximo de 500 caracteres. No se cobró nada.',
     'app.create.error.rate_limited': 'Demasiadas generaciones en poco tiempo. Espere un momento.',

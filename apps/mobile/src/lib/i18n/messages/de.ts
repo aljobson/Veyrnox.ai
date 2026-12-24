@@ -304,6 +304,7 @@ const de = {
     'app.create.error.inputs_invalid:prompt': 'Dieser Prompt erfüllt die Anforderungen dieses Modells nicht. Prüfen Sie ihn und versuchen Sie es erneut. Es wurde nichts berechnet.',
     'app.create.error.topic_refused_unsafe': 'Kurzfilme dürfen keine sexuellen Inhalte, Gewalt oder Kinder enthalten. Versuchen Sie ein anderes Thema. Credits erstattet.',
     'app.create.error.topic_refused_person': 'Kurzfilme dürfen keine Privatpersonen oder unbewiesene Behauptungen über reale Personen behandeln. Versuchen Sie ein anderes Thema. Credits erstattet.',
+    'app.create.error.script_failed': 'Für dieses Thema konnte kein Skript geschrieben werden. Versuchen Sie es erneut oder formulieren Sie das Thema anders. Credits erstattet.',
     'app.create.error.topic_refused_not_factual': 'Kurzfilme behandeln nur Fakten, und dieses Thema lässt sich so nicht erklären. Versuchen Sie ein Sachthema. Credits erstattet.',
     'app.create.error.inputs_invalid:voice_description': 'Beschreiben Sie die Stimme in bis zu 500 Zeichen. Es wurde nichts berechnet.',
     'app.create.error.rate_limited': 'Zu viele Generierungen in kurzer Zeit. Warten Sie einen Moment.',

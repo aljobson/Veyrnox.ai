@@ -304,6 +304,7 @@ const ja = {
     'app.create.error.inputs_invalid:prompt': 'このプロンプトは、このモデルの要件を満たしていません。内容を確認して、もう一度お試しください。課金されていません。',
     'app.create.error.topic_refused_unsafe': '短編には性的な内容、暴力、子どもを含めることはできません。別のテーマをお試しください。クレジットは返還済みです。',
     'app.create.error.topic_refused_person': '短編では一般の個人や、実在の人物に関する根拠のない主張は扱えません。別のテーマをお試しください。クレジットは返還済みです。',
+    'app.create.error.script_failed': 'このテーマの台本を作成できませんでした。もう一度試すか、テーマの表現を変えてください。クレジットは返還済みです。',
     'app.create.error.topic_refused_not_factual': '短編で扱えるのは事実のみで、このテーマは適していません。事実に基づくテーマをお試しください。クレジットは返還済みです。',
     'app.create.error.inputs_invalid:voice_description': '声を500文字以内で説明してください。 課金されていません.',
     'app.create.error.rate_limited': '短時間に生成が多すぎます。少しお待ちください。',

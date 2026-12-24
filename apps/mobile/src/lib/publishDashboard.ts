@@ -60,13 +60,19 @@ export function publishSummary(state: PublishAccountsState, posts: readonly Publ
     return { connected, attention, scheduled, failed, nextScheduled };
 }
 
+// Networks whose access the server renews itself with a stored refresh token (lib/socialPublishSweep.js,
+// lib/social/extendedTokens.js). Threads is left out: its access is renewed only by a post in the last day before expiry.
+const SELF_RENEWING_NETWORKS: ReadonlySet<string> = new Set(['youtube', 'twitter', 'tiktok', 'pinterest', 'bluesky', 'twitch', 'gmb']);
+export const needsReconnectBy = (account: Pick<PublishAccount, 'network' | 'status' | 'tokenExpiresAt'>): boolean =>
+    account.status === 'active' && !!account.tokenExpiresAt && !SELF_RENEWING_NETWORKS.has(account.network);
+
 // Connected accounts whose access ends within the window (default 30 days), so the owner can reconnect in time.
 // Accounts with no expiry date are left out rather than guessed at.
 export function accountsRenewingSoon(accounts: readonly PublishAccount[], now: Date = new Date(), days = 30): PublishAccount[] {
     const limit = now.getTime() + days * 86_400_000;
     return accounts.filter((account) => {
-        if (account.status !== 'active' || !account.tokenExpiresAt) return false;
-        const expires = new Date(account.tokenExpiresAt).getTime();
+        if (!needsReconnectBy(account)) return false;
+        const expires = new Date(account.tokenExpiresAt as string).getTime();
         return Number.isFinite(expires) && expires <= limit;
     });
 }

@@ -145,3 +145,36 @@ test('a source step that stopped without a Cancel says so', async () => {
     await show(); await startLocalExport();
     expect(all()).toContain(INTERRUPTED); expect(all()).toContain('Code: sources, interrupted');
 });
+
+test('after an export finishes, Export again brings the choices back and drops the old file', async () => {
+    await show(); await withoutPhotos(); await startLocalExport();
+    expect(labelled('Share export')).toHaveLength(1);
+    // A free file the person has not saved is still theirs to replace.
+    await press('Export again');
+    expect(mockRelease).toHaveBeenCalledWith(projectId, artifact.artifactId);
+    expect(labelled('Share export')).toHaveLength(0);
+    expect(labelled('720P')).toHaveLength(1);
+    await startLocalExport();
+    expect(mockExportMp4).toHaveBeenCalledTimes(2);
+});
+
+test('a paid file that was not delivered yet cannot be thrown away by Export again', async () => {
+    await show(jest.fn().mockResolvedValue(5)); await withoutPhotos(); await startLocalExport();
+    expect(labelled('Share export')).toHaveLength(1);
+    expect(labelled('Export again')).toHaveLength(0);
+    await press('Share export');
+    expect(labelled('Export again')).toHaveLength(1);
+});
+
+test('a change made while a finished file was showing does not stop the next export', async () => {
+    const paid = jest.fn().mockResolvedValue(5), cancel = jest.fn().mockResolvedValue(true);
+    const render = async (background: string, revision: number) => act(async () => root.render(<LocalExportSheet visible api={{ request: jest.fn() } as never} account="owner"
+        projectId={projectId} revision={revision} timeline={{ ...(timeline as object), background } as never} canvas={canvas} localMediaUris={{ m1: 'file:///holiday.mov' }} onClose={jest.fn()} onCloud={jest.fn()}
+        onPrepare={paid} onCommit={jest.fn().mockResolvedValue(revision)} onFinalize={jest.fn().mockResolvedValue(revision)} onCancel={cancel} />));
+    await render('#000000', 7); await withoutPhotos(); await startLocalExport(); await press('Share export');
+    await render('#FFFFFF', 8);
+    await press('Export again'); await startLocalExport();
+    expect(mockExportMp4).toHaveBeenCalledTimes(2);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(labelled('Share export')).toHaveLength(1);
+});

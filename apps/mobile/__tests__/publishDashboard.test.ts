@@ -107,5 +107,11 @@ describe('accountsRenewingSoon', () => {
         const undated = { ...base, id: 'none', tokenExpiresAt: null };
         expect(accountsRenewingSoon([inactive, undated], now)).toEqual([]);
     });
+
+    it('leaves out accounts whose access the server renews by itself', () => {
+        const expiring = ['tiktok', 'youtube', 'twitter', 'linkedin', 'instagram']
+            .map((network) => ({ ...base, id: network, network, tokenExpiresAt: '2026-12-23T00:00:00Z' }));
+        expect(accountsRenewingSoon(expiring, now).map((a) => a.id)).toEqual(['linkedin', 'instagram']);
+    });
 });
 

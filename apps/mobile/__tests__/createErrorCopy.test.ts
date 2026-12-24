@@ -27,7 +27,7 @@ function webCatalog(locale: string): Record<string, string> {
 }
 const refundCodes = ['provider_moderation', 'moderation', 'provider_input_rejected',
     'provider_submit_failed', 'provider_timeout', 'provider_error', 'internal', 'topic_refused', 'reference_rejected_likeness',
-    'topic_refused_unsafe', 'topic_refused_person', 'topic_refused_not_factual'];
+    'topic_refused_unsafe', 'topic_refused_person', 'topic_refused_not_factual', 'script_failed'];
 const requiredCodes = [
     'model_gated', 'model_region_unavailable', 'account_frozen', 'account_on_hold',
     'user_not_provisioned', 'debit_rejected', ...refundCodes,

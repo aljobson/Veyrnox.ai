@@ -2784,6 +2784,12 @@
     "ratio": 2.13
   },
   {
+    "id": "editorLocalExport.again",
+    "english": "Export again",
+    "translation": "फिर से एक्सपोर्ट करें",
+    "ratio": 1.75
+  },
+  {
     "id": "editorLocalExport.cloud",
     "english": "Use cloud export instead",
     "translation": "इसके बजाय क्लाउड एक्सपोर्ट इस्तेमाल करें",

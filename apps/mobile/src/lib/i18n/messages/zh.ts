@@ -304,6 +304,7 @@ const zh = {
     'app.create.error.inputs_invalid:prompt': '此提示词不符合该模型的要求。请检查后重试。未扣费。',
     'app.create.error.topic_refused_unsafe': '短片不能包含色情内容、暴力或儿童。请尝试其他主题。积分已退还。',
     'app.create.error.topic_refused_person': '短片不能涉及普通个人，也不能包含关于真实人物的未经证实的说法。请尝试其他主题。积分已退还。',
+    'app.create.error.script_failed': '我们无法为该主题撰写脚本。请重试，或换一种说法描述主题。积分已退还。',
     'app.create.error.topic_refused_not_factual': '短片只讲述事实，该主题不适合。请尝试基于事实的主题。积分已退还。',
     'app.create.error.inputs_invalid:voice_description': '请用最多500个字符描述声音。 未扣费.',
     'app.create.error.rate_limited': '短时间内生成次数过多。请稍等。',
