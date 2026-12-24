@@ -117,8 +117,8 @@ test('both periods show monthly output and the yearly card announces its saving'
     await render();
     const checkCounts = () => {
         expect(all()).toContain('Up to 100 images each month at 2 credits each');
-        expect(all()).toContain('Or up to 10 clips of 5 seconds each month with Clip Model, at 20 credits each');
-        expect(all()).toContain('A 30-second video takes 6 of these clips: 120 credits. Other models may cost more.');
+        expect(all()).toContain('Or 5 s clips with Clip Model: up to 10 each month, at 20 credits each');
+        expect(all()).toContain('A 30 s video costs 120 credits (clips needed: 6). Other models may cost more.');
         expect(all()).not.toMatch(/\d videos/);
         expect(all()).toContain('Or 40 songs each month (60 seconds max) at 5 credits each');
     };
@@ -127,7 +127,7 @@ test('both periods show monthly output and the yearly card announces its saving'
     expect(all()).not.toContain('Save £20.00 a year');
     await press(root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0]);
     checkCounts();
-    expect(all()).toContain('Over 12 months, up to 1,200 images, 120 clips of 5 seconds or 480 songs');
+    expect(all()).toContain('Over 12 months, up to 1,200 images, 120 clips (5 s) or 480 songs');
     const annual = radio('starter-annual');
     for (const line of ['Credits arrive monthly', 'Save £20.00 a year', 'About £8.33 per month']) {
         expect(textOf(annual)).toContain(line);
