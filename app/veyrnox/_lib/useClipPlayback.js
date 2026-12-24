@@ -20,7 +20,7 @@ let activeTouchStop = null;
 //   - reduced motion, data-saver, or a slow connection on touch: never.
 //     Reduced motion is watched, so switching it on mid-visit pauses playback
 //     instead of waiting for a reload.
-export function useClipPlayback(rootRef, videoRef, enabled = true, always = false) {
+export function useClipPlayback(rootRef, videoRef, enabled = true, always = false, viewThreshold = VIEW_THRESHOLD) {
   useEffect(() => {
     const root = rootRef.current;
     const video = videoRef.current;
@@ -73,7 +73,7 @@ export function useClipPlayback(rootRef, videoRef, enabled = true, always = fals
         onScreen = entry.isIntersecting;
         sync();
       },
-      { threshold: VIEW_THRESHOLD },
+      { threshold: viewThreshold },
     );
     observer.observe(root);
     const offPreviews = always ? onPreviewsChange(sync) : () => {};
@@ -98,5 +98,5 @@ export function useClipPlayback(rootRef, videoRef, enabled = true, always = fals
       stop();
       slot?.leave();
     };
-  }, [rootRef, videoRef, enabled, always]);
+  }, [rootRef, videoRef, enabled, always, viewThreshold]);
 }
