@@ -108,8 +108,8 @@ export default async function VeyrnoxLanding() {
       <MarketingNav hideAnnouncementOnMobile />
       <Main>
       <Hero models={catalog} />
-      {/* Output first: on a phone the hero is a headline and a form, so the
-          clips are the first pictures a visitor sees. The film follows. */}
+      {/* Output first: these clips play directly under the prompt box, so they
+          are the first pictures a visitor sees. The film follows. */}
       <FeaturedHeroCards catalog={catalog} />
       <ScreeningRoom />
       <PresetWall catalog={catalog} />
