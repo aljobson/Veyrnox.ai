@@ -88,3 +88,10 @@ test('a long template title is cut at 80 characters without splitting an emoji',
         input: empty, rights: false, touched: false, pending: false, translate: key => key })?.title).toBe(`${'a'.repeat(79)}🎵`);
     expect(handoffTitle(undefined)).toBe('');
 });
+
+test('a song description keeps 500 characters, counting an emoji as one', () => {
+    const words = `${'a'.repeat(450)}${'🎵'.repeat(60)}`;
+    const empty = { ...input, prompt: '', title: '', lyrics: '', styles: '' };
+    expect(resolveMusicCreateHandoff({ templatePrompt: words, entitlements,
+        input: empty, rights: false, touched: false, pending: false, translate: key => key })?.prompt).toBe(`${'a'.repeat(450)}${'🎵'.repeat(50)}`);
+});
