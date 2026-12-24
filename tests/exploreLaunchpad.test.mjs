@@ -18,7 +18,7 @@ test('Explore starts with the core creation workspaces and Smart Cut', () => {
 });
 
 test('the launchpad is usable at narrow widths and names the template gallery', () => {
-  assert.match(page, /className="-mx-4 my-6 flex gap-2 overflow-x-auto \[scrollbar-width:none\] scroll-ps-4 px-4 py-1 sm:mx-0 sm:my-8 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:p-0 xl:grid-cols-4"/,
+  assert.match(page, /className="relative -mx-4 my-6 flex gap-2 overflow-x-auto \[scrollbar-width:none\] scroll-ps-4 px-4 py-1 sm:mx-0 sm:my-8 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:p-0 xl:grid-cols-4"/,
     'cards are one slim swipe row on a phone and columns when space allows');
   assert.match(page, /aria-labelledby="explore-presets-title"/);
   assert.match(page, /id="explore-presets-title"/);
