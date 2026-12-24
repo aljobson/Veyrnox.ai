@@ -37,3 +37,11 @@ Supabase OAuth 2.1 is already enabled for the MCP connector. It provides authori
 - Responses containing balances or signed assets are `no-store`.
 - OAuth tokens presented to unrelated `/api/v1/*` routes receive `403 oauth_route_forbidden`.
 - The CLI redacts tokens from output and writes its configuration with user-only permissions where supported.
+
+## Amendment 1 (2026-12-24): source uploads
+
+**Why.** `POST /generations` has accepted uploaded sources, but a developer client had no way to make one: `/api/v1/uploads` refuses OAuth tokens with `oauth_route_forbidden` (decision 2). Only the web app and the MCP connector (ADR-0100 amendment 6) could supply a file.
+
+**Decision.** Add `POST /api/v1/developer/uploads` to the surface in decision 3. It calls the existing uploads route with the verified identity and passes on only `content_type` and `size_bytes`. The key format, 15-minute URL, size limits, credit check, rate limit, pending limit and 24-hour removal are that route's. The accepted types are the MCP connector's list, which leaves out `video/quicktime`. Ownership, file bytes and consent are still checked by the generation route.
+
+**Consequences.** Existing developer authorizations can now add files to the approving user's account, inside the web app's limits. Users can revoke a client in Account & security. Storage still accepts browser uploads from `https://veyrnox.ai` only, so third-party web pages must upload from their server. No credits are charged, and no ledger, schema or flag changes.
