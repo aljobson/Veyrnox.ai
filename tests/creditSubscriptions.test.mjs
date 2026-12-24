@@ -259,7 +259,7 @@ test('public plan discovery strips private provider fields, rejects invalid pric
   ];}});
   const r=await handler(request(undefined,null)); assert.equal(r.status,200);
   const projected=await r.json();assert.deepEqual(projected.plans,[{id:'starter-monthly',billing_interval:'month',price_usd_cents:1900,credits:270}]);
-  assert.ok(!JSON.stringify(projected).includes('private'));assert.deepEqual(calls,[{fn:'list_credit_subscription_plans',args:{}}]);
+  assert.ok(!JSON.stringify(projected).includes('private'));assert.deepEqual(calls,[{fn:'list_credit_subscription_plans',args:{}},{fn:'store_trial_credits',args:{}}]);
   assert.throws(()=>subscriptionHandler({action:'cancel',authed:false}));
   const broken=subscriptionHandler({action:'plans',authed:false,rpcCall:async()=>[{id:'starter-monthly',billing_interval:'month',price_usd_cents:-1,credits:270}]});assert.equal((await broken(request(undefined,null))).status,503);
 });

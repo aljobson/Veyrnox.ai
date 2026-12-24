@@ -226,7 +226,7 @@ test('Restore starts the tracked, exclusive restore and the legal links stay rea
     const restore = root.container.queryAll(n => n.props.accessibilityLabel === t('credits.restore') && n.props.onClick)[0];
     await press(restore);
     expect(mockStart).toHaveBeenCalledWith({ kind: 'restore' });
-    expect(all()).toContain('Secure payment through Apple or Google');
+    expect(all()).toContain('Secure payment through Apple');
     expect(all()).toContain('Renews automatically. Cancel anytime in your store account.');
     for (const [label, path] of [['Terms of Use', '/legal/terms'], ['Privacy Policy', '/legal/privacy']]) {
         // Following a link ends the presentation. Request a fresh offer for the next link.

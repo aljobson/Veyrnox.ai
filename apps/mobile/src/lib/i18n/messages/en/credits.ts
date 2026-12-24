@@ -62,6 +62,7 @@ export default {
     'credits.receipt.thanks': "Thank you for your purchase.",
     'credits.hardPaywall.title': 'Subscribe to start creating',
     "credits.trial.line": "Subscribe, 3 days free, cancel any time",
+    "credits.trial.starter": "Includes {count} trial credits if you haven't had free credits before. They expire after 90 days.",
     "credits.trial.grant": "Plan credits start at the first paid renewal.",
     'credits.hardPaywall.paidBody': 'Choose and pay for a plan before your first generation. No free credits are added to new accounts.',
     'credits.hardPaywall.bodyFree': 'Choose and pay for a plan before your first generation. No free credits are added to new accounts.',

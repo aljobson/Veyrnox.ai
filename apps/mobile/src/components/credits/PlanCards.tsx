@@ -4,6 +4,7 @@ import { generationCatalogId, isRecommendedPlan, type DisplayPackage } from '../
 import { planName, storePricePerMonth, subscriptionSavingPercent, yearlySaving } from '../../lib/creditOffers';
 import { formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
+import { trialGrantLine } from '../../lib/trialCopy';
 import { ds } from '../../theme';
 import { Card, Chip, Icon, SegmentedControl, Text, themedStyles, useThemedStyles } from '../ui';
 export type Cadence = 'month' | 'year';
@@ -28,7 +29,7 @@ export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId,
                 const count = credits.get(generationCatalogId(plan.productId) ?? '');
                 const saving = subscriptionSavingPercent(plan, count, packs), yearly = yearlySaving(plan, plans);
                 const recommended = isRecommendedPlan(plan), selected = !readOnly && chosenId === plan.id;
-                const trial = plan.trialDays === 3 ? [t('credits.trial.line'), t('credits.trial.grant')].join('. ') : '';
+                const trial = plan.trialDays === 3 ? [t('credits.trial.line'), trialGrantLine(plan)].join('. ') : '';
                 const allowance = count ? t('credits.plan.allowance', { count: formatNumber(count) }) : t('credits.plan.creationCredits');
                 const price = t(plan.interval === 'year' ? 'creditsPage.perYear' : 'creditsPage.perMonth', { price: plan.priceString });
                 const perMonth = plan.interval === 'year' ? storePricePerMonth(plan) : null;

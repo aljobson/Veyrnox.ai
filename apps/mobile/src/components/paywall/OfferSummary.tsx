@@ -1,8 +1,9 @@
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import type { PaidPlan } from '../../billing/paidOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import { planName } from '../../lib/creditOffers';
 import { isRtlLocale, t } from '../../lib/i18n';
+import { trialGrantLine } from '../../lib/trialCopy';
 import { Text, themedStyles, useThemedStyles } from '../ui';
 import { OfferButton } from './OfferButton';
 import { OFFER, offerColors } from './offerPalette';
@@ -45,11 +46,13 @@ export function OfferSummary({ children, chosen, terms, notice, status, canBuy, 
     const label = chosen?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : chosen
         ? t(chosen.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosen.generationPlan), price: chosen.priceString })
         : t('paywallOffer.subscribe');
+    // Each store's review refuses a mention of the other one, so only this device's store is named.
+    const secure = t('paywallOffer.secure', { store: Platform.OS === 'ios' ? 'Apple' : 'Google Play' });
     const Details = inline ? View : ScrollView;
     const detailProps = inline ? { style: styles.body } : { style: styles.scroll, contentContainerStyle: styles.body, bounces: false };
     return <View nativeID="offer-footer" testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
         <Details {...detailProps}>
-            {chosen?.trialDays === 3 ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{t('credits.trial.grant')}</Text> : null}
+            {chosen?.trialDays === 3 ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{trialGrantLine(chosen)}</Text> : null}
             {chosen ? <>
                 <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.noRollover')}</Text>
                 {terms ? <Text maxFontSizeMultiplier={0} variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
@@ -58,7 +61,7 @@ export function OfferSummary({ children, chosen, terms, notice, status, canBuy, 
             {status ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.accent} accessibilityLiveRegion="polite">{status}</Text> : null}
         </Details>
         {showCta ? <>
-            <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.trust} accessibilityLabel={t('paywallOffer.secure')}>{'🔒 '}{t('paywallOffer.secure')}</Text>
+            <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.trust} accessibilityLabel={secure}>{'🔒 '}{secure}</Text>
             <OfferButton testID="paywall-cta" variant="primary" label={label} disabled={!canBuy} onPress={onBuy} />
             <Text maxFontSizeMultiplier={0} variant="caption" style={styles.trust}>{t('paywallOffer.renewal')}</Text>
         </> : null}

@@ -59,7 +59,7 @@ export default {
     'paywallOffer.ctaMonthly': 'Subscribe to {plan} · {price} per month',
     'paywallOffer.ctaYearly': 'Subscribe to {plan} · {price} per year',
     'paywallOffer.subscribe': 'Subscribe',
-    "paywallOffer.secure": "Secure payment through Apple or Google",
+    "paywallOffer.secure": "Secure payment through {store}",
     "paywallOffer.renewal": "Renews automatically. Cancel anytime in your store account.",
     "paywallOffer.terms": "Terms of Use",
     'paywallOffer.checking': 'Checking plans…',
