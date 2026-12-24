@@ -1,9 +1,11 @@
 // The bold layered waves behind the heading on the sign-in and email screens. Each layer is one static shape, wider than
 // the screen, hanging from the top of a band. Moving a layer sideways shows a different part of its curve, so sign-in and
 // sign-up get different shapes from the same drawing and only transforms animate.
-// The colours are the same in light and dark mode, like the rest of the owner's login look: white words sit on them.
+// The colours are one mint family, the same in light and dark mode: white words sit on them.
+import { loginLook } from '../theme';
+
 export interface WaveLayer {
-    readonly name: 'back' | 'sky' | 'rose' | 'front';
+    readonly name: 'back' | 'mid' | 'near' | 'front';
     readonly color: string;
     // The resting edge as a share of the band height, and how far the curve swings either side of it, in points.
     readonly base: number;
@@ -17,19 +19,19 @@ export interface WaveLayer {
 
 // Back to front: the lowest edge is drawn first, so each layer in front leaves a stripe of the one behind showing.
 export const WAVE_LAYERS: readonly WaveLayer[] = [
-    { name: 'back', color: '#4B3BC4', base: 0.9, swing: 18, phase: 0.4, drift: 0.5, lift: 0 },
-    { name: 'sky', color: '#2563BA', base: 0.7, swing: 24, phase: 2.3, drift: 0.38, lift: 14 },
-    { name: 'rose', color: '#B03571', base: 0.5, swing: 24, phase: 4.1, drift: 0.6, lift: 22 },
-    { name: 'front', color: '#1B1A55', base: 0.3, swing: 20, phase: 5.6, drift: 0.44, lift: 26 },
+    { name: 'back', color: loginLook.waves.back, base: 0.9, swing: 18, phase: 0.4, drift: 0.5, lift: 0 },
+    { name: 'mid', color: loginLook.waves.mid, base: 0.7, swing: 24, phase: 2.3, drift: 0.38, lift: 14 },
+    { name: 'near', color: loginLook.waves.near, base: 0.5, swing: 24, phase: 4.1, drift: 0.6, lift: 22 },
+    { name: 'front', color: loginLook.waves.front, base: 0.3, swing: 20, phase: 5.6, drift: 0.44, lift: 26 },
 ];
 const BACK = WAVE_LAYERS[0];
 // The splash is the back wave's colour, so the reveal ends on the same colour it started with.
 export const WAVE_SPLASH_COLOR = BACK.color;
 // The strip under the status bar keeps the front wave's colour while the page scrolls beneath it.
 export const WAVE_TOP_COLOR = WAVE_LAYERS[WAVE_LAYERS.length - 1].color;
-export const WAVE_INK = '#FFFFFF';
-export const WAVE_INK_MUTED = '#ECEAFA';
-export const WAVE_MARK_ACCENT = '#3EE6C4';
+export const WAVE_INK = loginLook.waveInk;
+export const WAVE_INK_MUTED = loginLook.waveInkMuted;
+export const WAVE_MARK_ACCENT = loginLook.waveMark;
 
 const EDGE_GAP = 8;
 // Space to leave under the heading so the lowest wave edge finishes above whatever comes next.

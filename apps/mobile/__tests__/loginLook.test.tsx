@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories are hoisted, so they cannot use imports. */
-// The owner's login screen: bright tiles, a yellow consent box with its links inside the sentence, and one colour per button.
+// The owner's login screen: brand mint as the one accent on neutral surfaces, with the consent links inside the sentence.
 // These checks use the real shared controls, so a change in any of them that would alter the look fails here.
 import { act } from 'react';
 import * as RN from 'react-native';
@@ -11,6 +11,7 @@ import { legalData } from '../src/lib/legal';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
 
 let mockScheme: 'light' | 'dark' = 'dark';
+let mockAccent: 'mint' | 'rose' = 'mint';
 let mockFrom: string | undefined;
 let mockNative = false;
 const mockPush = jest.fn(), mockApple = jest.fn(async () => {}), mockOAuth = jest.fn(async () => {});
@@ -20,7 +21,7 @@ jest.mock('../src/components/ui/AppearanceContext', () => {
     return {
         ...jest.requireActual('../src/components/ui/AppearanceContext'),
         themedStyles: (fn: Function) => fn,
-        useThemedStyles: (fn: Function) => fn(look.tokensForScheme(mockScheme), look.text, mockScheme),
+        useThemedStyles: (fn: Function) => fn(look.tokensForScheme(mockScheme, { ...look.getAppearance(), accent: mockAccent }), look.text, mockScheme),
         useAppearance: () => ({ scheme: mockScheme }),
     };
 });
@@ -64,6 +65,7 @@ const upper = (value: unknown) => String(value).toUpperCase();
 const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const lum = (c: number[]) => c.map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a: number[], b: number[]) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+const tokens = () => theme.tokensForScheme(mockScheme);
 const over = (top: string, bottom: string, opacity: number) => channels(top).map((v, i) => v * opacity + channels(bottom)[i] * (1 - opacity));
 
 beforeEach(() => {
@@ -71,6 +73,7 @@ beforeEach(() => {
     root = createRoot();
     jest.clearAllMocks();
     mockScheme = 'dark';
+    mockAccent = 'mint';
     mockNative = false;
 });
 afterEach(async () => {
@@ -119,13 +122,18 @@ describe('consent', () => {
         expect(mockApple).toHaveBeenCalledTimes(1);
     });
 
-    test('the box is yellow, and a stronger yellow with an edge when ticked', async () => {
+    test.each(['light', 'dark'] as const)('in %s mode the box is neutral, and takes the brand edge when ticked', async scheme => {
+        mockScheme = scheme;
         await show();
-        expect(upper(flat(checkbox()).backgroundColor)).toBe('#FFE066');
+        expect(flat(checkbox())).toMatchObject({ backgroundColor: tokens().bgElevated2, borderColor: tokens().borderStrong });
         await tap(checkbox());
         expect(checkbox().props.accessibilityState.checked).toBe(true);
-        expect(upper(flat(checkbox()).backgroundColor)).toBe('#FFC61A');
-        expect(upper(flat(checkbox()).borderColor)).toBe('#D99A00');
+        expect(flat(checkbox())).toMatchObject({ backgroundColor: tokens().bgElevated2, borderColor: tokens().accent });
+    });
+
+    test('nothing on the screen asks for an age', async () => {
+        await show();
+        expect(textOf(root.container)).not.toMatch(/\b18\b|years old|or older/i);
     });
 
     test('Terms and Privacy Policy are underlined links inside the sentence, not buttons below it', async () => {
@@ -142,6 +150,11 @@ describe('consent', () => {
         expect(textOf(checkbox()).replace(/\s/g, '')).toBe(sentence.replace(/\s/g, ''));
         expect(checkbox().props.accessibilityLabel).toBe(sentence);
         expect(sentence).toBe('I agree to the Terms and Privacy Policy.');
+    });
+
+    test('the full stop after the last link sits level with it', async () => {
+        await show();
+        expect(flat(links()[1].parent!).alignItems).toBe('center');
     });
 
     test('each link opens its own document and leaves the tick as it was', async () => {
@@ -189,34 +202,34 @@ describe('consent', () => {
 describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
     beforeEach(() => { mockScheme = scheme; });
 
-    test.each([undefined, 'existing', 'onboarding', 'preview'])('from=%s shows the same bright tiles with dark text', async from => {
+    test.each([undefined, 'existing', 'onboarding', 'preview'])('from=%s shows three tiles in one soft brand wash', async from => {
         await show(from);
-        for (const [key, fill] of [['signIn.photo', '#FF8FC4'], ['signIn.video', '#6FCBFF'], ['signIn.idea', '#5FE3BB']] as const) {
+        for (const key of ['signIn.photo', 'signIn.video', 'signIn.idea'] as const) {
             const tile = labelled(t(key));
-            expect(upper(flat(tile).backgroundColor)).toBe(fill);
+            expect(flat(tile).backgroundColor).toBe(tokens().accentSubtle);
             expect(tile.queryAll(n => flat(n).position === 'absolute')).toHaveLength(0);
             const words = tile.queryAll(n => n.children.includes(t(key)))[0];
-            expect(upper(flat(words).color)).toBe('#17171A');
+            expect(flat(words).color).toBe(tokens().textPrimary);
             const emoji = tile.queryAll(n => n.children.includes({ 'signIn.photo': '📸', 'signIn.video': '🎬', 'signIn.idea': '✨' }[key]))[0];
             expect(emoji.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no' });
         }
     });
 
-    test.each([undefined, 'existing', 'onboarding', 'preview', 'create'])('from=%s shows Apple, Google, passkey, email in their own colours', async from => {
+    test.each([undefined, 'existing', 'onboarding', 'preview', 'create'])('from=%s shows Apple, Google, passkey, email, with only Apple filled', async from => {
         await show(from);
         const titles = providers().map(([, title]) => title);
         const shown = all(n => n.props.accessibilityRole === 'button').map(spoken).filter(title => (titles as readonly string[]).includes(title));
         expect(shown).toEqual(titles);
-        for (const [title, fill, edge] of [
-            [t('authGate.continueWithGoogle'), '#B5E1FF', '#4DB8F0'],
-            [t('passkey.signIn'), '#CDB0FF', '#9B6BFF'],
-            [t('signIn.email'), '#9EEFD5', '#3CC9A3'],
+        const google = theme.brandColors.google[scheme];
+        for (const [title, fill, edge, ink] of [
+            [t('authGate.continueWithGoogle'), google.fill, google.border, google.text],
+            [t('passkey.signIn'), tokens().bgElevated2, tokens().borderStrong, tokens().textPrimary],
+            [t('signIn.email'), tokens().bgElevated2, tokens().borderStrong, tokens().textPrimary],
         ]) {
             if (!checkbox().props.accessibilityState.checked) await tap(checkbox());
             const control = button(title);
-            expect(upper(flat(control).backgroundColor)).toBe(fill);
-            expect(upper(flat(control).borderColor)).toBe(edge);
-            expect(upper(flat(control.queryAll(n => n.children.includes(title))[0]).color)).toBe('#17171A');
+            expect(flat(control)).toMatchObject({ backgroundColor: fill, borderColor: edge });
+            expect(flat(control.queryAll(n => n.children.includes(title))[0]).color).toBe(ink);
         }
         for (const [title, emoji] of [[t('passkey.signIn'), '🔑'], [t('signIn.email'), '✉️']]) {
             expect(button(title).queryAll(n => n.children.includes(emoji))[0].props.accessibilityElementsHidden).toBe(true);
@@ -224,9 +237,17 @@ describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
             expect(button(title).props.accessibilityLabel).toBe(title);
         }
         // Google's own mark, untinted.
-        const mark = button(t('authGate.continueWithGoogle')).queryAll(n => n.props.testID === 'icon:googleG')[0];
-        expect(flat(mark.parent!)).toMatchObject({ width: 30, height: 30, borderRadius: 999 });
-        expect(upper(flat(mark.parent!).backgroundColor)).toBe('#FFFFFF');
+        expect(button(t('authGate.continueWithGoogle')).queryAll(n => n.props.testID === 'icon:googleG')).toHaveLength(1);
+    });
+
+    test('the accent stays the brand mint for a person who picked another one', async () => {
+        mockAccent = 'rose';
+        await show();
+        await tap(checkbox());
+        expect(flat(labelled(t('signIn.photo'))).backgroundColor).toBe(tokens().accentSubtle);
+        expect(flat(checkbox()).borderColor).toBe(tokens().accent);
+        expect(flat(links()[0].queryAll(n => flat(n).textDecorationLine === 'underline')[0]).color).toBe(tokens().accent);
+        expect(flat(all(n => n.children.includes(t('signIn.ready')))[0]).color).toBe(tokens().accent);
     });
 
     test('create keeps its own title and has no tiles', async () => {
@@ -235,22 +256,30 @@ describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
         expect(labelled(t('signIn.photo'))).toBeUndefined();
     });
 
-    test('a button that is off softens its fill and dims its words, and its logo stays at full strength', async () => {
+    test('a button that is off loses its edge and dims its words, and its logo stays at full strength', async () => {
         await show();
-        for (const [title, fill, edge] of [
-            [t('authGate.continueWithGoogle'), '#CAE9FF', '#7FCCF4'],
-            [t('passkey.signIn'), '#DBC6FF', '#B794FF'],
-            [t('signIn.email'), '#B9F3E1', '#73D8BD'],
-        ]) {
+        for (const title of [t('authGate.continueWithGoogle'), t('passkey.signIn'), t('signIn.email')]) {
             const off = flat(button(title));
             // The button itself is not faded, so nothing inside it is: only the words are.
             expect(off.opacity).toBe(1);
-            expect(upper(off.backgroundColor)).toBe(fill);
-            expect(upper(off.borderColor)).toBe(edge);
+            expect(off.borderColor).toBe(tokens().borderSubtle);
             const words = flat(button(title).queryAll(n => n.children.includes(title))[0]);
             expect(words.opacity).toBeLessThan(1);
-            expect(contrast(over('#17171A', fill, words.opacity), channels(fill))).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(over(words.color, off.backgroundColor, words.opacity), channels(off.backgroundColor))).toBeGreaterThanOrEqual(4.5);
         }
+    });
+
+    test('the words on a tile and on the Google button reach 4.5:1', () => {
+        const p = tokens(), google = theme.brandColors.google[scheme];
+        const wash = over(p.accent, p.bg, scheme === 'dark' ? 0.14 : 0.1);
+        expect(contrast(channels(p.textPrimary), wash)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(channels(google.text), channels(google.fill))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    test('words and links on the consent box reach 4.5:1, and the edges of the box and the buttons 3:1', () => {
+        const p = tokens();
+        for (const ink of [p.textPrimary, p.accent]) expect(contrast(channels(ink), channels(p.bgElevated2))).toBeGreaterThanOrEqual(4.5);
+        for (const edge of [p.borderStrong, p.accent]) expect(contrast(channels(edge), channels(p.bgElevated1))).toBeGreaterThanOrEqual(3);
     });
 
     test('the native Apple button stands out from the card', async () => {
@@ -260,11 +289,7 @@ describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
     });
 });
 
-test('login words reach 4.5:1 and the link targets 44 points', async () => {
-    const look = (theme as any).loginLook;
-    expect(look).toBeDefined();
-    for (const fill of [...Object.values(look.tiles), look.google.fill, look.passkey.fill, look.email.fill] as string[]) expect(contrast(channels(look.ink), channels(fill))).toBeGreaterThanOrEqual(4.5);
-    for (const fill of [look.consent.fill, look.consent.onFill]) for (const ink of [look.consent.ink, look.consent.link]) expect(contrast(channels(ink), channels(fill))).toBeGreaterThanOrEqual(4.5);
+test('the link targets are 44 points', async () => {
     await show();
     for (const link of links()) {
         expect(flat(link)).toMatchObject({ minWidth: 44, minHeight: 44 });

@@ -282,18 +282,20 @@ export const brandColors = {
     google: { light: { fill: '#ffffff', border: '#747775', text: '#1f1f1f' }, dark: { fill: '#131314', border: '#8e918f', text: '#e3e3e3' } },
     apple: { light: { fill: '#000000', text: '#ffffff' }, dark: { fill: '#ffffff', text: '#000000' } },
 };
-// The login screen the owner chose by picture (2026-12-12); the owner asked for stronger colours on 2026-12-20. These fills
-// carry dark ink, so they are the same in light and dark mode. They belong to that screen only; change them only when the
-// owner asks.
+// The login screen, in the brand's mint (owner, 2026-12-24: the pastel tiles, yellow box and violet waves were too colourful).
+// The waves are one mint family, the same in light and dark mode because white words sit on them. Everything below them uses the
+// ordinary neutral tokens. The accent is always mint, whatever accent a person picked: this is the brand's own screen.
+const loginAccent = (value: Scheme) => {
+    const [accent, onAccent] = accentPairs.mint[value];
+    return { accent, onAccent, wash: alpha(accent, value === 'dark' ? 0.14 : 0.1) };
+};
 export const loginLook = {
-    ink: '#17171A',
-    tiles: { photo: '#FF8FC4', video: '#6FCBFF', idea: '#5FE3BB' },
-    consent: { fill: '#FFE066', onFill: '#FFC61A', onEdge: '#D99A00', ink: '#34343A', link: '#5E4600', box: '#FFFFFF', boxEdge: '#9D7600' },
-    // A button that is off takes its softer fill and dims its words only, so its logo or icon stays at full strength.
-    google: { fill: '#B5E1FF', edge: '#4DB8F0', offFill: '#CAE9FF', offEdge: '#7FCCF4', markFill: '#FFFFFF' },
-    passkey: { fill: '#CDB0FF', edge: '#9B6BFF', offFill: '#DBC6FF', offEdge: '#B794FF' },
-    email: { fill: '#9EEFD5', edge: '#3CC9A3', offFill: '#B9F3E1', offEdge: '#73D8BD' },
-    // The words of a button that is off: still above 4.5:1 on its softer fill.
+    waves: { back: accentPairs.mint.light[0], mid: accentPairs.mint.light[2], near: '#08433a', front: accentPairs.mint.dark[1] },
+    accent: { light: loginAccent('light'), dark: loginAccent('dark') },
+    waveInk: '#ffffff',
+    waveInkMuted: '#e4f1ee',
+    waveMark: accentPairs.mint.dark[0],
+    // A button that is off dims its words only, so its logo or icon stays at full strength. The words stay above 4.5:1.
     offWordsOpacity: 0.72,
     // Apple's own button cannot be recoloured, so it is dimmed whole while it is off.
     offOpacity: 0.72,

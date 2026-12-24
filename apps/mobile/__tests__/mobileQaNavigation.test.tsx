@@ -58,7 +58,7 @@ jest.mock('../src/components/ui', () => {
     const control = ({ label, children, ...props }: any) => React.createElement(RN.View, { ...props, accessibilityLabel: label }, label, children);
     return { Button: control, Card: control, Text: RN.Text, AuthProviderButton: control, VividCard: control, Icon: () => null,
         themedStyles: (fn: Function) => fn,
-        useThemedStyles: (fn: Function) => fn(require('../src/theme').tokensForScheme('dark')) };
+        useThemedStyles: (fn: Function) => { const look = require('../src/theme'); return fn(look.tokensForScheme('dark'), look.text, 'dark'); } };
 });
 
 let root: Root;
