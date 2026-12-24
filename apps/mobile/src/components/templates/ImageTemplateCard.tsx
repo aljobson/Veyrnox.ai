@@ -14,7 +14,7 @@ export function ImageTemplateCard({ template, credits, onOpen }: ImageTemplateCa
     const price = typeof credits === 'number' && credits > 0 ? plural('library.cost', credits) : null;
     return <Card onPress={onOpen} disabled={!price} accessibilityRole="button" accessibilityState={{ disabled: !price }} accessibilityLabel={`${t('templates.kind.image')}, ${rawText(template.name)}${price ? `, ${price}` : `, ${t('crunTemplates.priceUnavailable')}`}`} style={styles.card}>
         <View style={[styles.preview, { aspectRatio: template.previewAspect }]}>
-            {template.previewUrl ? <Image source={{ uri: template.previewUrl }} contentFit="cover" cachePolicy="memory" style={styles.fill} accessibilityIgnoresInvertColors /> : null}
+            {template.previewUrl ? <Image source={{ uri: template.previewUrl }} contentFit="cover" cachePolicy="memory-disk" style={styles.fill} accessibilityIgnoresInvertColors /> : null}
         </View>
         <Text variant="bodyStrong" numberOfLines={2}>{rawText(template.name)}</Text>
         <Text variant="caption" tone="secondary">{themeTitle(template.category)}</Text>

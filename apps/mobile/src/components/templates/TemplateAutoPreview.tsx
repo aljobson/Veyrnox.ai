@@ -17,7 +17,7 @@ export function TemplateAutoPreview({ url, posterUrl, title, aspectRatio }: { re
     useEffect(() => { const sub = AppState.addEventListener('change', state => setAppActive(state === 'active')); return () => sub.remove(); }, []);
     if (failed) return <InlineMedia url={url} label={t('job.playVideo')} />;
     return <View style={{ width: '100%', aspectRatio, overflow: 'hidden', borderRadius: 12 }}>
-        {posterUrl ? <Image source={{ uri: posterUrl }} cachePolicy="memory" contentFit="cover" style={{ width: '100%', height: '100%' }} accessibilityLabel={rawText(title)} /> : null}
+        {posterUrl ? <Image source={{ uri: posterUrl }} cachePolicy="memory-disk" contentFit="cover" style={{ width: '100%', height: '100%' }} accessibilityLabel={rawText(title)} /> : null}
         {focused && appActive ? <TemplateVideoLayer url={url} onFail={() => setFailed(true)} /> : null}
     </View>;
 }

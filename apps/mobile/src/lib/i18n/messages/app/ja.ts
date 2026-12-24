@@ -4757,7 +4757,7 @@ export default {
   "share.review.saving": "保存中…",
   "share.review.title": "投稿をレビュー",
   "share.review.watch": "プレビューを視聴",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "I agree to the {terms} and {privacy}.",
   "signIn.busy": "ログイン中",
   "signIn.choose": "続行方法を選択",
   "signIn.demo": "デモデータでプレビュー",

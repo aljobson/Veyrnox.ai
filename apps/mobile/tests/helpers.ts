@@ -12,7 +12,7 @@ export async function openFirstRun(app: App, device: Device, screen: Screen, aft
   await app.open();
   const firstQuestion = screen.getByRole('button', FIRST_RUN_INTRO);
   const english = screen.getByRole('radio', 'English');
-  const agreement = screen.getByRole('checkbox', 'I am 18 or older and agree to the Terms and Privacy Policy.');
+  const agreement = screen.getByRole('checkbox', 'I agree to the Terms and Privacy Policy.');
   const decline = screen.getByRole('button', 'Decline');
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
@@ -62,7 +62,7 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
   const firstTab = process.env.EXPO_PUBLIC_SHARED_NAV_ENABLED === 'true' ? 'Home' : 'Explore';
   const explore = screen.getByRole('button', firstTab, { selected: true });
   const english = screen.getByRole('radio', 'English');
-  const agreement = screen.getByRole('checkbox', 'I am 18 or older and agree to the Terms and Privacy Policy.');
+  const agreement = screen.getByRole('checkbox', 'I agree to the Terms and Privacy Policy.');
   const demo = screen.getByRole('button', 'Preview with demo data');
   const decline = screen.getByRole('button', 'Decline');
   const welcomeSkip = screen.getByRole('button', 'Skip', { exact: true });

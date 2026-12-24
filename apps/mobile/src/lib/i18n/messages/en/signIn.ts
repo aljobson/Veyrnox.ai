@@ -14,7 +14,7 @@ export default {
     'signIn.offer.title.other': '{count} starter credits are not included',
     'signIn.offer.body': 'Choose and pay for a plan before your first generation.',
     'signIn.choose': 'Choose how to continue',
-    'signIn.agree': 'I am {age} or older and agree to the {terms} and {privacy}.',
+    'signIn.agree': 'I agree to the {terms} and {privacy}.',
     'signIn.tickFirst': 'Tick the box above to turn on the sign-in buttons.',
     'signIn.methodsBelow': 'Sign-in options continue below.',
     'signIn.ready': 'Ready — choose a sign-in option.',

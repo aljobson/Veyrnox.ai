@@ -25,7 +25,7 @@ export function SwapTemplatePreview({ id, title, previewUrl, pinned = false }: {
     const label = title || preview.title;
     return <><View style={box} testID={pinned ? 'swap-template-preview-pinned' : 'swap-template-preview'}>
         {videoUrl ? <SwapVideoLayer url={videoUrl} posterUrl={preview.posterUrl} title={label} aspectRatio={ratio} />
-            : failed !== preview.posterUrl && <Image source={{ uri: preview.posterUrl }} cachePolicy="memory" contentFit="cover" style={{ width: '100%', height: '100%' }}
+            : failed !== preview.posterUrl && <Image source={{ uri: preview.posterUrl }} cachePolicy="memory-disk" contentFit="cover" style={{ width: '100%', height: '100%' }}
                 accessibilityLabel={rawText(label) || undefined} onError={() => setFailed(preview.posterUrl)} />}
     </View>{!title && preview.title ? <Text variant="title1" accessibilityRole="header">{preview.title}</Text> : null}</>;
 }

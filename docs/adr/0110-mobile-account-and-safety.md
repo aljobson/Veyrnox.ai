@@ -18,6 +18,10 @@ Both stores review an app that lets people make and share AI content for a visib
 
 7. **Push notifications** (server ADR-0113) tell a person when a creation finishes or fails. The app never asks for the OS permission on launch: Account has a switch, "Tell me when a creation is ready", and the permission is requested only when the person turns it on. The choice is kept on the device; when it is on, the app registers its Expo push token on every launch and sign-in, and removes it before sign-out revokes the session (`DELETE /api/v1/devices`). The server erases tokens on account deletion. A 404 from `POST /api/v1/devices` means the server flag is off and is skipped silently. The app side is a build-time switch, `EXPO_PUBLIC_PUSH_ENABLED` (off unless `true`); when it is off the native notification modules are not loaded at all. A push carries no prompt text, and tapping it opens that creation.
 
+## Amendment (2026-12-24): the sign-in tick no longer states an age
+
+At the owner's request the sign-in sentence is now "I agree to the Terms and Privacy Policy." in every language. The tick is still required before any sign-in button works. This replaces the wording in decision 5 only. The minimum age itself is unchanged: the Terms and the Privacy Policy still say 18, or the age of majority where the person lives, `MIN_AGE` stays 18, and the recorded confirmation of ADR-0317 stays behind `AGE_CONFIRMATION_ENABLED` (off in production). Lowering the age needs an owner decision and the coordinated changes ADR-0317 lists.
+
 ## Not decided here
 
 - Block and mute (with Cinema).

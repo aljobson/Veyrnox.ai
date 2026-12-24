@@ -6,10 +6,11 @@ import { ds } from '../../theme';
 import { Button, Card, Icon, Text, themedStyles, useThemedStyles } from '../ui';
 import { TemplatePlayButton, TemplateVideoLayer } from './TemplatePreviewControls';
 
-export function CrunTemplateCard({ template, playing, onPlay, onUse }: {
+export function CrunTemplateCard({ template, playing, onPlay, onFail = onPlay, onUse }: {
     readonly template: CrunTemplatePreview;
     readonly playing: boolean;
     onPlay(): void;
+    onFail?(): void;
     onUse(): void;
 }) {
     const styles = useThemedStyles(sheets);
@@ -25,8 +26,8 @@ export function CrunTemplateCard({ template, playing, onPlay, onUse }: {
     return <Card style={styles.card}>
         <Pressable style={styles.preview} accessibilityRole="button" accessibilityLabel={t('crunTemplates.previewLabel', { name: template.name })}
             accessibilityState={{ disabled: !hasPrice }} disabled={!hasPrice} onPress={onUse}>
-            {still ? <Image source={{ uri: still }} contentFit="cover" cachePolicy="memory" style={styles.fill} /> : <View style={styles.empty}><Text variant="caption" tone="secondary">{t('crunTemplates.previewUnavailable')}</Text></View>}
-            {playing && video ? <TemplateVideoLayer url={video} onFail={onPlay} /> : null}
+            {still ? <Image source={{ uri: still }} contentFit="cover" cachePolicy="memory-disk" style={styles.fill} /> : <View style={styles.empty}><Text variant="caption" tone="secondary">{t('crunTemplates.previewUnavailable')}</Text></View>}
+            {playing && video ? <TemplateVideoLayer url={video} onFail={onFail} /> : null}
             {template.tag ? <View style={styles.badge}><Text variant="caption">{template.tag}</Text></View> : null}
         </Pressable>
         <View testID={`crun-subject:${template.subjectCategory}`} style={[styles.subject, petOnly && styles.petOnly]}>

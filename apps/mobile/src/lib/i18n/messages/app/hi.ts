@@ -4835,7 +4835,7 @@ export default {
   "share.review.saving": "सहेजा जा रहा है",
   "share.review.title": "पोस्ट की समीक्षा करें",
   "share.review.watch": "प्रीव्यू देखें",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "I agree to the {terms} and {privacy}.",
   "signIn.busy": "साइन इन हो रहा है",
   "signIn.choose": "आगे बढ़ने का तरीका चुनें",
   "signIn.demo": "डेमो डेटा से प्रीव्यू देखें",

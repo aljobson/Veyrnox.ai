@@ -4757,7 +4757,7 @@ export default {
   "share.review.saving": "저장 중",
   "share.review.title": "게시물 검토",
   "share.review.watch": "미리보기 시청",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "I agree to the {terms} and {privacy}.",
   "signIn.busy": "로그인 중",
   "signIn.choose": "계속할 방법 선택",
   "signIn.demo": "데모 데이터로 미리보기",

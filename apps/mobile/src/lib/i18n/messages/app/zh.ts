@@ -4757,7 +4757,7 @@ export default {
   "share.review.saving": "正在保存",
   "share.review.title": "审核帖子",
   "share.review.watch": "观看预览",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "I agree to the {terms} and {privacy}.",
   "signIn.busy": "正在登录",
   "signIn.choose": "选择继续方式",
   "signIn.demo": "使用演示数据预览",
