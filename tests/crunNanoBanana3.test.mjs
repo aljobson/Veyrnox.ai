@@ -45,7 +45,8 @@ test('a refused photo edit never keeps the text Crun sent back', async () => {
     const result = await submit('crun:google/nano-banana-3-edit', { prompt: 'x', image_url: [PHOTO] });
     assert.equal(sent, 1);
     assert.equal(result.ok, false);
-    assert.doesNotMatch(JSON.stringify(result), /secret|owned\.test/);
+    assert.equal(result.error, 'crun 422/422');
+    assert.doesNotMatch(JSON.stringify(result), /secret|owned\.test|X-Amz-Signature|cannot read/);
   } finally { globalThis.fetch = real; }
 });
 
