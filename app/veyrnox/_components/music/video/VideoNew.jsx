@@ -7,12 +7,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { CHARACTER_MAX, LOOK_MAX, MAX_SECONDS, SHOT_MAX, buildStoryboard, partBounds, refitStoryboard, songSinger, textProblem } from '../../../_lib/music/video/storyboard.mjs';
 import { migrateLegacyForm, overflowingShots, styleDirection, videoRequest } from '../../../_lib/music/video/promptRules.mjs';
+import { MUSIC_VIDEO_DRAFT, takeLandingDraft } from '../../../_lib/landingDraft';
 import { plainPrompt } from '../../../_lib/plainPrompt.mjs';
 import { useCatalog } from '../../../_lib/useCatalog';
 import { MUSIC_VIDEO_MODEL, MUSIC_VIDEO_RESOLUTIONS, chosenModelId, modelForShape, promptMaxOf } from '../../../_lib/music/video/model.mjs';
 import { validCuts } from '../../../_lib/music/video/cutsCaptions.mjs';
 import englishMusicVideo from '../../../../../lib/i18n/messages/app/en/music-video.mjs';
-import { DRAFT_FORMAT, clearVideoDraft, matchesVideoDraft, pressedWith, readVideoDraft, saveVideoDraft, saveVideoWords } from './VideoDraft';
+import { DRAFT_FORMAT, clearVideoDraft, matchesVideoDraft, pressedWith, readVideoDraft, readVideoIdea, saveVideoDraft, saveVideoIdea, saveVideoWords } from './VideoDraft';
 import { VideoBody } from './VideoDetail';
 import { VideoPending } from './VideoPending';
 import { CARD, SECONDARY, VideoSignIn, useVideoText } from './VideoParts';
@@ -41,6 +42,11 @@ import { LibraryPicker } from '../../LibraryPicker';
 const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' };
 const NO_BEATS = Object.freeze({ cutsMs: null, captions: null, captionStyle: null });
 const englishText = (key) => englishMusicVideo[key] ?? '';
+
+// A browser that blocks storage opens the form empty.
+function wordsFromHome() {
+  try { return takeLandingDraft(window.sessionStorage, MUSIC_VIDEO_DRAFT); } catch { return null; }
+}
 
 // A draft kept before format 2 put the style's text into its prompt. It is read as the style with an empty prompt (A9).
 // A draft that was already sent keeps its own form, so its quote still matches.
@@ -77,6 +83,8 @@ function useVideoForm({ account, initialSong, models, ownAudio }) {
   partNow.current = part;
   // The typed and chosen values as they are now: a song picked later keeps them when no saved draft holds the song.
   const inputs = useRef(null);
+  // Words typed in the home prompt box: a song that loads later keeps them, also over a saved draft's prompt.
+  const fromHome = useRef(false);
   inputs.current = { lookId, templateId, look, modelId, mvMode, character, lyricGuide };
 
   // The model the video is made with. With musicVideoModels off it is always the default, also for a restored draft.
@@ -105,8 +113,11 @@ function useVideoForm({ account, initialSong, models, ownAudio }) {
         resolution: ['720p', '1080p'].includes(wanted.resolution) ? wanted.resolution : '720p' };
       const now = draft ?? inputs.current;
       const nextLyricGuide = now.lyricGuide !== false;
-      edited.current = personEdit;
-      setSong(next); setPart(nextPart); setLookId(now.lookId ?? null); setLook(now.look ?? ''); setModelId(now.modelId ?? null);
+      const nextLook = (fromHome.current && inputs.current.look) || now.look;
+      edited.current = personEdit || fromHome.current;
+      fromHome.current = false;
+      saveVideoIdea(account, null);
+      setSong(next); setPart(nextPart); setLookId(now.lookId ?? null); setLook(nextLook ?? ''); setModelId(now.modelId ?? null);
       const nextMode = now.mvMode ?? 'story';
       setMvMode(nextMode); setCharacter(now.character ?? ''); setLyricGuide(nextLyricGuide);
       const nextTemplate = templateById(now.templateId)?.id ?? null;
@@ -130,6 +141,8 @@ function useVideoForm({ account, initialSong, models, ownAudio }) {
     const kept = readVideoDraft(account);
     const draft = kept?.song.own && !ownAudio ? null : kept;
     const start = async () => {
+      const words = wordsFromHome() ?? readVideoIdea(account);
+      if (words) { fromHome.current = true; inputs.current = { ...inputs.current, look: words }; setLook(words); saveVideoIdea(account, words); }
       if (initialSong) {
         try {
           const body = await gatewayFetch(`/music/songs/${encodeURIComponent(initialSong)}`);
@@ -162,6 +175,8 @@ function useVideoForm({ account, initialSong, models, ownAudio }) {
   useEffect(() => {
     if (edited.current && song && board) saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer, own: song.own }, part, lookId, templateId, look, modelId, mvMode, character, lyricGuide, board, ...beat });
   }, [account, song, part, lookId, templateId, look, modelId, mvMode, character, lyricGuide, board, beat]);
+
+  useEffect(() => { if (fromHome.current && !song) saveVideoIdea(account, look); }, [account, song, look]);
 
   const changePart = (patch) => {
     if (!song) { formatTouched.current = true; setPart((was) => ({ ...was, ...patch })); return; }

@@ -126,8 +126,7 @@ describe('a template tap', () => {
 describe('the Explore screen', () => {
     const screen = () => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', '(app)', '(tabs)', 'index.tsx'), 'utf8');
 
-    test('starts a creation from a template without restoring the duplicate idea composer', () => {
-        expect(screen()).not.toContain('router.push(promptHref(model.id, prompt))');
+    test('starts a creation from a template', () => {
         expect(screen()).toContain('templatePageHref(p)');
     });
 
@@ -142,7 +141,14 @@ describe('the Explore screen', () => {
         expect(text).toContain("t('explore.start.title')");
         expect(text.indexOf('href="/create"')).toBeLessThan(text.indexOf('href="/oddlings"'));
         expect(text.indexOf('href="/chat"')).toBeLessThan(text.indexOf('href="/oddlings"'));
-        expect(text).toContain('minHeight: 80');
+    });
+
+    // Owner, 2026-12-24: the prompt box, then pictures; the statistics card is not the first thing on the home.
+    test('opens on the prompt box, then the picture row, and leaves the promotion and the statistics card until after the templates', () => {
+        const text = screen();
+        const order = ['<HomePrompt', '<StartOption href="/create"', '<SwapRow', '<ExploreTemplateGrid shown', '<OddlingsBanner', '<YourWinsCard />'].map((part) => text.indexOf(part));
+        expect(order.every((at) => at > 0)).toBe(true);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
 });
 

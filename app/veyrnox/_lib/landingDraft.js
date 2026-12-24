@@ -9,6 +9,8 @@ import { GENERATION_PROMPT_MAX, NEGATIVE_PROMPT_MAX } from '../../../lib/generat
 // applied only when the studio opens on that model, so a later visit from the
 // nav does not pick it up.
 export const LANDING_DRAFT_KEY = 'veyrnox_landing_draft';
+/** Stands where a model id would, so only the music video form takes words written for it. */
+export const MUSIC_VIDEO_DRAFT = 'music-video';
 
 // A draft older than this came from an earlier visit, not the click that
 // opened the studio.

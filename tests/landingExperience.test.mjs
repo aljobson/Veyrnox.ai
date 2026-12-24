@@ -38,7 +38,6 @@ test('the working hero price slip starts on the paid catalog models', () => {
   assert.match(slip, /catalogStarterModel\(open, AFFORDABLE_START_MODEL_ID\)/);
   assert.match(slip, /useState\(starter\?\.id/);
   assert.match(slip, /starterVideoModel\(open\)/);
-  assert.match(slip, /\[starter\?\.id, starterVideo\?\.id, \.\.\.FEATURED\]/);
   assert.doesNotMatch(slip, /SIGNUP_CREDITS|freeCreditLine/);
 });
 
@@ -70,4 +69,19 @@ test('primary mobile controls expose a 44px target', () => {
     const src = read(`app/veyrnox/_components/${file}`);
     assert.match(src, /(?:h-11|min-h-11)/, `${file} has no 44px primary target`);
   }
+});
+
+test('the landing clips play by themselves, beside a control that pauses them', () => {
+  const hero = read('app/veyrnox/_sections/hero.js');
+  assert.match(hero, /^\s+autoplay$/m);
+  assert.match(hero, /<PreviewToggle label=\{t\('home\.cards\.pause'\)\} \/>/);
+  assert.match(read('app/veyrnox/_components/MediaTile.js'), /useClipPlayback\(rootRef, videoRef, nearViewport && !player, autoplay, autoplay \? AUTOPLAY_VIEW : undefined\)/);
+});
+
+test('both web homes wear the colour ring, which turns for under five seconds and not at all with reduced motion', () => {
+  for (const file of ['app/veyrnox/_sections/hero.js', 'app/veyrnox/app/page.js']) assert.match(read(file), /className="vx-prompt-ring /);
+  const css = read('app/veyrnox/veyrnox.css');
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.vx-prompt-ring \{ animation: vxRingArrive 4\.5s [^;]+ 1; \}/);
+  assert.match(css, /\.vx-prompt-ring:focus-within \{ animation: vxRingArrive [^,;]+(?:\([^)]*\))? 1, vxRingFocus [^;]+ 1; \}/, 'leaving the box must not restart the arrival turn');
+  assert.equal((css.match(/animation: vxRing/g) || []).length, 2, 'the ring moves only inside the motion query');
 });

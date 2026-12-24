@@ -30,6 +30,7 @@ import { colors, ds, LIST_END_PADDING } from '../../../theme';
 import { Button, Text, TextField, Chip, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
 
 import { recordHomeStart } from '../../../lib/firstGoalStore';
+import { HomePrompt } from '../../../components/home/HomePrompt';
 import { StartOption } from '../../../components/home/StartOption';
 import { EntryRow } from '../../../components/home/EntryRow';
 import { ExploreTemplateGrid } from '../../../components/home/ExploreTemplateGrid';
@@ -195,31 +196,24 @@ export default function Explore() {
     return (
         <>
             <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-            <ScrollView automaticallyAdjustKeyboardInsets style={styles.scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+            <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" style={styles.scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
                 <View style={styles.intro}>
                     <Text variant="title1" style={styles.pageTitle} accessibilityRole="header">
                         {t('explore.start.title')}
                     </Text>
                 </View>
 
-                <YourWinsCard />
+                <HomePrompt catalog={catalog} onStart={() => void recordHomeStart(api, 'create')} />
                 {/* Home destinations stay outcome-led. Audio and Instruments live under Create; completed opted-in work lives in AI Social Streaming. */}
-                <View style={styles.startGroup} accessibilityLabel={t('explore.start.title')}>
-                    <StartOption href="/create" hue="mint" onPress={() => void recordHomeStart(api, 'create')} style={styles.startOption} icon="sparkle" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} />
-                    <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} style={styles.startOption} icon="chat" title={t('menu.chat')} body={t('explore.start.chat.body')} hint={t('explore.chat.hint')} divided />
-                    <StartOption href="/cinema" hue="iris" style={styles.startOption} icon="slate" title={t('menu.cinema')} body={t('explore.start.cinema.body')} hint={t('explore.start.cinema.hint')} divided />
-                    <StartOption href="/publish" hue="rose" style={styles.startOption} icon="send" title={t('menu.publish')} body={t('explore.start.publish.body')} hint={t('explore.start.publish.hint')} divided />
-                    <StartOption href="/editor" hue="amber" style={styles.startOption} icon="scissors" title={t('editor.title')} body={t('explore.start.editor.body')} hint={t('explore.start.editor.hint')} divided />
-                </View>
-                <OddlingsBanner
-                    href="/oddlings"
-                    accessibilityLabel={t('explore.oddlings.title')}
-                    accessibilityHint={t('explore.oddlings.hint')}
-                    imageUrl="https://veyrnox.ai/oddlings/oddling-body-chaos.webp"
-                    title={t('explore.heroTitle')}
-                    body={t('explore.heroBody')}
-                    action={t('explore.heroAction')}
-                />
+                <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.startRow} contentContainerStyle={styles.startGroup}>
+                    <StartOption href="/create" hue="mint" onPress={() => void recordHomeStart(api, 'create')} style={styles.startOption} icon="sparkle" title={t('menu.create')} hint={t('explore.start.create.hint')} />
+                    <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} style={styles.startOption} icon="chat" title={t('menu.chat')} hint={t('explore.chat.hint')} />
+                    <StartOption href="/cinema" hue="iris" style={styles.startOption} icon="slate" title={t('menu.cinema')} hint={t('explore.start.cinema.hint')} />
+                    <StartOption href="/publish" hue="rose" style={styles.startOption} icon="send" title={t('menu.publish')} hint={t('explore.start.publish.hint')} />
+                    <StartOption href="/editor" hue="amber" style={styles.startOption} icon="scissors" title={t('editor.title')} hint={t('explore.start.editor.hint')} />
+                </ScrollView>
+                {/* Pictures come next; the promotion and the statistics card come after the templates. */}
+                <SwapRow previews={swapPreviews} />
                 <View style={styles.headerRow}>
                     <View style={styles.templateHeading}>
                         <Text variant="title2" style={styles.heading} accessibilityRole="header">
@@ -253,7 +247,7 @@ export default function Explore() {
                     <LoadingSkeleton variant="grid" />
                 ) : (
                     <>
-                        <SwapRow previews={swapPreviews} />{searchShown ? (
+                        {searchShown ? (
                             <TextField
                                 label={t('explore.search')}
                                 accessibilityLabel={t('explore.search')}
@@ -340,6 +334,16 @@ export default function Explore() {
                     </>
                 ) : null}
 
+                <OddlingsBanner
+                    href="/oddlings"
+                    accessibilityLabel={t('explore.oddlings.title')}
+                    accessibilityHint={t('explore.oddlings.hint')}
+                    imageUrl="https://veyrnox.ai/oddlings/oddling-body-chaos.webp"
+                    title={t('explore.heroTitle')}
+                    body={t('explore.heroBody')}
+                    action={t('explore.heroAction')}
+                />
+                <YourWinsCard />
                 <Text variant="title3" style={styles.subheading} accessibilityRole="header">
                     {t('explore.more')}
                 </Text>
@@ -359,8 +363,10 @@ const sheets = themedStyles((p, ramp) => ({
     },
     intro: { gap: 8, marginBottom: 4 },
     pageTitle: { color: p.textPrimary },
-    startGroup: { gap: ds.space.sm },
-    startOption: { minHeight: 80 },
+    // Runs to the screen edges, so the next tile shows there is more.
+    startRow: { marginHorizontal: -ds.space.gutter },
+    startGroup: { gap: ds.space.sm, paddingHorizontal: ds.space.gutter },
+    startOption: { width: 104 },
     headerRow: {
         flexDirection: 'row',
         alignItems: 'flex-end',

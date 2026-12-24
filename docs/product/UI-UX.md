@@ -24,7 +24,9 @@ Two materials on one near-black ground:
   like a till receipt.
 
 Every click spends Credits, so the interface reads as an instrument with
-honest numbers. No illustration, no gradients-as-decoration, no emoji.
+honest numbers. No illustration, no gradients-as-decoration, no emoji. One
+exception, by the owner (2026-12-24): the prompt box on the homes wears a ring
+and soft glow in the brand hues (`.vx-prompt-ring`; `PromptRing` in the app).
 
 ## 2. Colour
 
@@ -204,9 +206,10 @@ Print disables all motion and shadow.
 
 | screen | layout |
 |---|---|
-| `/` landing | nav → hero (display h1 "The price is on the receipt." with an aqua glow + ink-pill "Claim 10 credits" + "See every price" link; PriceSlip printing on the right) → 5 featured tiles → preset bento wall → `ModelShelf` price list with leaders → `LedgerExample` statement on paper → FAQ → closing CTA → footer |
+| `/` landing | nav → hero (display h1 "What will you create?" over the prompt box `PriceSlip`: image or video, model, length, and the price on the button) → 5 featured clips that play by themselves, with a Pause previews button → preset bento wall → `ModelShelf` price list with leaders → `LedgerExample` statement on paper → FAQ → closing CTA → footer |
 | `/pricing` | display h1; Credit Packs as paper slips (amber mono credits, perforation, "N credits — $X + applicable tax"); per-kind model price tables with copyable ids |
-| `/presets` Templates, `/app` Explore | display h1 + `PresetGallery` (3 / 4 columns) with category filter (Cartoons, Movies, Fantasy, Realistic …) and a Popular sort once something ranks; `/presets/[id]` is one template's page with a Studio hand-off |
+| `/app` home | h1 "Start creating" over the same prompt box → one row of compact start cards → "Put yourself in" swap clips → the template catalogue → vibe invitation, wins, Oddlings |
+| `/presets` Templates | display h1 + `PresetGallery` (3 / 4 columns) with category filter (Cartoons, Movies, Fantasy, Realistic …) and a Popular sort once something ranks; `/presets/[id]` is one template's page with a Studio hand-off |
 | `/tools`, `/models`, `/guides` | display h1 ("Bring your own file.", "Every model. Exact prices."); tool/model groups with the price on each; guides in a 900 px column |
 | `/app/chat` LLM Chat | control room: thread list (folders, pins, search) left, conversation column, composer with option chips (Thinking, Web search, images) and the reply price; empty state h1 "What do you want to work on?" at 32 px; Studio skills grouped Make / Edit / Plan |
 | `/app/create` Studio | control room: canvas left with shimmer while generating; 360 px rail of panels (model list with amber costs, prompt, sources, duration, aspect); TOTAL COST in 36 px amber; `ParticleButton` |

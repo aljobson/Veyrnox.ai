@@ -51,7 +51,7 @@ test('Library clips play while on screen, with a pause switch, through the share
     assert.match(clip, /useClipPlayback\(cardRef, videoRef, true, true\)/);
     assert.doesNotMatch(clip, /autoPlay|controls/);
     const tile = read('_components/MediaTile.js');
-    assert.match(tile, /useClipPlayback\(rootRef, videoRef, nearViewport && !player\)/);
+    assert.match(tile, /useClipPlayback\(rootRef, videoRef, nearViewport && !player, autoplay, autoplay \? AUTOPLAY_VIEW : undefined\)/);
     assert.match(tile, /rootMargin: '600px 0px'/, 'tiles only mount video players near the viewport');
     assert.match(tile, /\{clip\?\.poster && \(/, 'a still poster is available before the video player mounts');
     const hook = read('_lib/useClipPlayback.js');
