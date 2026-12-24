@@ -68,6 +68,17 @@ export function saveVideoDraft(account, draft, { markPressed = false } = {}) {
 export function clearVideoDraft(account) {
   try { window.localStorage.removeItem(name(account)); } catch { /* nothing to clear */ }
 }
+const ideaName = (account) => `veyrnox_music_video_idea_v1:${account}`;
+/** Words from the home prompt box that no song holds yet, for this tab only: making a song first must not lose them. */
+export function readVideoIdea(account) {
+  try { return window.sessionStorage.getItem(ideaName(account)) || null; } catch { return null; }
+}
+export function saveVideoIdea(account, words) {
+  try {
+    if (words) window.sessionStorage.setItem(ideaName(account), words);
+    else window.sessionStorage.removeItem(ideaName(account));
+  } catch { /* not remembered */ }
+}
 const redoName = (account, id) => `veyrnox_music_video_redo_v1:${account}:${id}`;
 /** Unsent redo text, for this tab only: an expired sign-in must not lose it. */
 export function readRedoDraft(account, id) {

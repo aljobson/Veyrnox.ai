@@ -2556,6 +2556,12 @@
     "ratio": 1.95
   },
   {
+    "id": "explore.kind.song",
+    "english": "Song",
+    "translation": "Chanson",
+    "ratio": 1.75
+  },
+  {
     "id": "explore.search",
     "english": "Search templates",
     "translation": "Rechercher des modèles prédéfinis",

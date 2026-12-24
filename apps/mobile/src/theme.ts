@@ -180,7 +180,7 @@ export const accentPairs = {
     rose: { dark: ['#ff86b8', '#3a0619', '#cc6b93'], light: ['#b8235f', '#ffffff', '#931c4c'] },
     mono: { dark: ['#f2f2f3', '#0a0a0b', '#c2c2c2'], light: ['#0a0a0b', '#ffffff', '#080809'] },
 } as const;
-function alpha(hex: string, opacity: number) {
+export function alpha(hex: string, opacity: number) {
     return `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${opacity})`;
 }
 export function tokensForScheme(value: Scheme, settings: AppearanceSettings = current, increasedContrast = false) {

@@ -11,7 +11,7 @@ import { english } from '../../../lib/i18n/binding';
 import { fetchAllCatalog, type CatalogModel } from '../../../lib/media';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
-import { boughtWith, pressedWith, readVideoDraft, videoDraftOnPhone, saveVideoWords } from '../../../lib/music/video/drafts';
+import { boughtWith, pressedWith, readVideoDraft, readVideoIdea, videoDraftOnPhone, saveVideoWords } from '../../../lib/music/video/drafts';
 import { CHARACTER_MAX, LOOKS, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_MODEL, MUSIC_VIDEO_MODELS, MUSIC_VIDEO_RESOLUTIONS, MUSIC_VIDEO_TEMPLATES, PROMPT_MAX, SHOT_MAX, limitText, modelForShape, musicVideoModelCredits, musicVideoModelsEnabled, overflowingShots, styleDirection, textProblem, videoRequestWithModel } from '../../../lib/music/video/shared';
 import { number, shotName, credits, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
@@ -35,7 +35,7 @@ import { MusicReferenceLinksCard } from '../MusicReferenceLinksCard';
 // The style is sent in English, as the server and the website expect (MUSIC-VIDEO-FORM-01).
 const englishText = (key: string) => english(key as Parameters<typeof english>[0]);
 
-export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoModelsEnabled() }: { who: VideoAccount; initialSong: string | null; tabs?: ReactNode; modelsEnabled?: boolean }) {
+export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled = musicVideoModelsEnabled() }: { who: VideoAccount; initialSong: string | null; initialWords?: string; tabs?: ReactNode; modelsEnabled?: boolean }) {
     const s = useThemedStyles(videoSheets);
     const ms = useThemedStyles(modelSheets);
     const [sheet, setSheet] = useState<string | null>(null);
@@ -61,6 +61,10 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
     const [quoteError, setQuoteError] = useState<VideoError | null>(null);
     // Where the safety check refused: the style, a shot by its number, or a field it did not name.
     const [refused, setRefused] = useState<{ body: string; at: 'look' | 'unknown' | number } | null>(null);
+    const typeLook = (text: string) => { const cut = limitText(text, PROMPT_MAX); setShortened(cut.cut); form.setLook(cut.text); };
+    // Words from the home prompt box count as typed here, once. So do words left here before a song was made for them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(() => { const words = initialWords ?? readVideoIdea(account); if (words) typeLook(words); }, []);
     const [touched, setTouched] = useState(false);
     const [promptFocused, setPromptFocused] = useState(false);
     const [shortened, setShortened] = useState(false);
@@ -175,7 +179,7 @@ export function VideoForm({ who, initialSong, tabs, modelsEnabled = musicVideoMo
         {tabs}
         <VideoPending press={press} />
         <PromptBox testID="video-look" title={t('app.music.video.look.label')} accessibilityLabel={[t('app.music.video.look.label'), (touched || look ? problem(lookProblem) : null)].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
-            placeholder={t('app.music.video.look.cinematic.text')} value={look} onChangeText={text => { const cut = limitText(text, PROMPT_MAX); setShortened(cut.cut); form.setLook(cut.text); }} onFocus={() => setPromptFocused(true)} onBlur={() => { setPromptFocused(false); setTouched(true); }}
+            placeholder={t('app.music.video.look.cinematic.text')} value={look} onChangeText={typeLook} onFocus={() => setPromptFocused(true)} onBlur={() => { setPromptFocused(false); setTouched(true); }}
             notice={promptFocused ? null : limitNotice}
             counter={`${number(promptCount)}/${number(PROMPT_MAX)}`} enhanceIcon="magicWand" onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
         <OptionChipRow>

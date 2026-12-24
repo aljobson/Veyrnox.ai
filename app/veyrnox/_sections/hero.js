@@ -4,40 +4,33 @@ import { SHOWCASE_CLIPS } from '../_lib/showcase';
 import { FEATURE_CARDS, shelfName } from '../_lib/tokens';
 import { internalModelId } from '../../../lib/publicModelIds.js';
 import { GALLERY_PRESETS } from '../_lib/templates';
+import { PreviewToggle } from '../_components/PreviewToggle';
 import { PriceSlip } from '../_components/PriceSlip';
 import { getT } from '../../../lib/i18n/server';
 import { localizedHref } from '../../../lib/i18n/locales.mjs';
 
-/* ─── Hero: a creator console, with the live receipt as its instrument panel ─── */
+/* ─── Hero: say what to make; the clips below it are the first pictures ─── */
 
 export async function Hero({ models }) {
   const { locale, t } = await getT();
   return (
     <section className="vx-hero-stage relative overflow-hidden">
-      <div className="px-4 sm:px-6 max-w-[1300px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,0.92fr)_minmax(420px,0.78fr)] gap-x-14 gap-y-12 lg:items-start pt-10 sm:pt-14 pb-14 lg:pb-20">
-        <div className="min-w-0">
-          <h1 className="vx-display vx-title-index">
-            {t('home.hero.title')}
-          </h1>
-          <p className="mt-5 text-lg sm:text-xl text-vx-fg-body max-w-[52ch] leading-[1.5] text-pretty">
-            {t('home.hero.lead')}
-          </p>
-          <div className="mt-8 grid grid-cols-2 gap-2 sm:max-w-[620px]">
-            <WorkspaceLink href={localizedHref(locale, '/app/create?model=wan-2.5-a1')}>{t('label.Video Generator')}</WorkspaceLink>
-            <WorkspaceLink href={localizedHref(locale, '/app/create?model=nano-banana-a1')}>{t('label.Image Generator')}</WorkspaceLink>
-            <WorkspaceLink href={localizedHref(locale, '/app/music/create')}>{t('audioTemplates.cat.MUSIC')}</WorkspaceLink>
-            <WorkspaceLink href={localizedHref(locale, '/app/text-to-speech')}>{t('label.Text to Speech')}</WorkspaceLink>
-          </div>
-          <div className="mt-7 flex max-w-[620px] flex-wrap items-baseline gap-x-6 gap-y-2 text-[14px] text-vx-fg-body">
-            <Link href={localizedHref(locale, '/pricing')} className="text-[15px] font-medium text-vx-fg-body underline decoration-vx-fg-faint decoration-2 underline-offset-[6px] hover:text-vx-fg hover:decoration-vx-accent">
-              {t('home.hero.prices')}
-            </Link>
-            <span>{t('home.cta.paidNote')}</span>
-          </div>
-        </div>
-        <div className="mx-auto w-full max-w-[580px] lg:mt-1">
+      <div className="px-4 sm:px-6 max-w-[1300px] mx-auto pt-5 sm:pt-8 pb-4 sm:pb-6 text-center">
+        <h1 className="vx-display vx-title-index">
+          {t('home.hero.title')}
+        </h1>
+        <p className="mx-auto mt-2 max-w-[72ch] text-base sm:mt-3 sm:text-lg leading-normal text-vx-fg-body text-pretty">
+          {t('home.hero.lead')}
+        </p>
+        <div className="vx-prompt-ring mx-auto mt-5 max-w-3xl sm:mt-6">
           <PriceSlip models={models} />
         </div>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 sm:mt-4 sm:gap-2">
+          <WorkspaceLink href={localizedHref(locale, '/app/music/create')}>{t('audioTemplates.cat.MUSIC')}</WorkspaceLink>
+          <WorkspaceLink href={localizedHref(locale, '/app/text-to-speech')}>{t('label.Text to Speech')}</WorkspaceLink>
+          <WorkspaceLink href={localizedHref(locale, '/pricing')}>{t('home.hero.prices')}</WorkspaceLink>
+        </div>
+        <p className="mt-2 text-xs text-vx-fg-muted sm:mt-3 sm:text-sm">{t('home.cta.paidNote')}</p>
       </div>
     </section>
   );
@@ -58,13 +51,16 @@ export async function FeaturedHeroCards({ catalog }) {
   const { locale, t } = await getT();
   const rowOf = (id) => catalog.find((m) => m.id === internalModelId(id));
   return (
-    <section id="explore" data-vey-perch className="px-4 sm:px-6 max-w-[1300px] mx-auto pt-6 pb-14 lg:pb-20">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <section id="explore" data-vey-perch className="px-4 sm:px-6 max-w-[1300px] mx-auto pt-2 pb-14 lg:pb-20">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 sm:mb-6">
         <h2 id="featured-title" className="sr-only">{t('home.cards.heading')}</h2>
-        <p aria-hidden="true" className="vx-display text-[30px] sm:text-[40px]">{t('home.cards.heading')}</p>
-        <Link href={localizedHref(locale, '/presets')} className="text-[14px] font-bold text-vx-fg-body underline decoration-vx-border decoration-2 underline-offset-[6px] hover:text-vx-fg hover:decoration-vx-accent">
-          {t('home.templates.all')}
-        </Link>
+        <p aria-hidden="true" className="vx-display text-[24px] sm:text-[40px]">{t('home.cards.heading')}</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <PreviewToggle label={t('home.cards.pause')} />
+          <Link href={localizedHref(locale, '/presets')} className="text-[14px] font-bold text-vx-fg-body underline decoration-vx-border decoration-2 underline-offset-[6px] hover:text-vx-fg hover:decoration-vx-accent">
+            {t('home.templates.all')}
+          </Link>
+        </div>
       </div>
       <p id="featured-scroll-hint" className="sr-only">{t('home.cards.hint')}</p>
       {/* Below sm the five tiles are one swipe row, not a stack. It runs to
@@ -88,6 +84,7 @@ export async function FeaturedHeroCards({ catalog }) {
               style={{ '--vx-i': i }}
               mediaClassName="rounded-2xl"
               ambient
+              autoplay
               mediaStyle={{ background: f.bg, aspectRatio: PORTRAIT_FRAME }}
               footer={
                 <div className="pt-3 flex flex-col gap-2">
@@ -109,8 +106,8 @@ export async function FeaturedHeroCards({ catalog }) {
 
 function WorkspaceLink({ href, children }) {
   return (
-    <Link href={href} className="vx-press vx-surface group rounded-2xl p-4 hover:border-vx-fg-muted">
-      <span className="block text-[14px] font-black text-vx-fg group-hover:text-vx-accent">{children}</span>
+    <Link href={href} className="vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-3 text-xs font-semibold sm:px-4 sm:text-sm text-vx-fg-body hover:border-vx-fg-muted hover:text-vx-fg">
+      {children}
     </Link>
   );
 }

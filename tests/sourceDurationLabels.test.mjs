@@ -43,7 +43,8 @@ function component(path, name, stateValues) {
     '../../../components/I18nProvider': { useI18n: () => ({ locale: 'en', t: translator('en'), href: (p) => p }) },
     '../music/MusicSunoControls': { MusicSunoControls: () => null },
     '../music/musicSunoForm': { capSunoText: (value, max) => String(value ?? '').slice(0, max), sunoLimit: () => 500 },
-    '../_lib/landingDraft': { writeStudioDraft() {} }, '../_lib/tokens': tokens, '../_lib/starterModels': starters,
+    '../_lib/landingDraft': { MUSIC_VIDEO_DRAFT: 'music-video', writeStudioDraft() {} },
+    '../../lib/authClient': { getSession: () => null, getStoredUserId: () => null }, '../../lib/songHandoff.mjs': { stageSong() {}, cancelSongHandoff() {} }, '../_lib/tokens': tokens, '../_lib/starterModels': starters,
   };
   new Function('require', 'module', 'exports', code)((id) => imports[id] || englishAppImports[id] || require(id), output, output.exports);
   return output.exports[name];
@@ -79,6 +80,22 @@ test('Kling O1 price slips and Chat preserve selected 5s/10s clip labels and cat
       assert.doesNotMatch(composer, /Source up to/);
     }
   }
+});
+
+test('the prompt box shows no price until the live catalog answers, and names what a failure returns', () => {
+  const model = { ...modelFor('fal-ai/kling-video/o1/video-to-video/reference'), credits: 47 };
+  const html = (props) => renderToStaticMarkup(createElement(Slip, { models: [model], ...props }));
+  assert.doesNotMatch(html({ priceReady: false }), /\b47\b/);
+  assert.match(html({}), /47 cr back/);
+});
+
+test('the prompt box offers only models that start from words, plus the one already chosen', () => {
+  const start = (id, kind, credits, media = {}) => ({ id, name: id, kind, credits, media, gated: false, takesPrompt: true, durations: [5] });
+  const models = [start('words-image', 'image', 5), start('needs-photo', 'image', 1, { image: { required: true } }), start('words-video', 'video', 20)];
+  const html = renderToStaticMarkup(createElement(Slip, { models }));
+  assert.match(html, /<option value="words-image"/);
+  assert.doesNotMatch(html, /needs-photo/);
+  assert.match(html, />Image<\/button>[\s\S]*>Video<\/button>/);
 });
 
 test('prompt-less Chat transforms allow an offer at zero balance and require valid inputs and live prices', () => {
@@ -135,4 +152,33 @@ test('Chat retains generated video durations for fixed and selectable output mod
   const wan = renderComposer(modelFor('fal-ai/wan-25-preview/text-to-video'));
   assert.match(wan, />5s</);
   assert.match(wan, />10s</);
+});
+
+test('the prompt box also offers AI Music Video and Song, which show no model and no price of their own', () => {
+  const start = (id, kind, credits) => ({ id, name: id, kind, credits, media: {}, gated: false, takesPrompt: true, durations: [5] });
+  const models = [start('words-image', 'image', 5), start('words-video', 'video', 20)];
+  const html = renderToStaticMarkup(createElement(Slip, { models }));
+  for (const name of ['Image', 'Video', 'AI Music Video', 'Song']) assert.ok(html.includes(`>${name}</button>`), name);
+  for (const kind of ['musicVideo', 'song']) {
+    const Handed = component('app/veyrnox/_components/PriceSlip.js', 'PriceSlip', ['words-image', 5, 'a sea shanty', kind]);
+    const page = renderToStaticMarkup(createElement(Handed, { models }));
+    assert.doesNotMatch(page, /<select|\d+ cr\b/);
+    assert.match(page, /The price is shown before you create/);
+  }
+  const Long = component('app/veyrnox/_components/PriceSlip.js', 'PriceSlip', ['words-image', 5, 'x'.repeat(501), 'song']);
+  assert.match(renderToStaticMarkup(createElement(Long, { models })), /<button type="submit" disabled=""/);
+});
+
+test('words for a music video wait for that form only, and each form reads its own', async () => {
+  const { MUSIC_VIDEO_DRAFT, takeLandingDraft, writeStudioDraft } = await import('../app/veyrnox/_lib/landingDraft.js');
+  const kept = new Map();
+  const storage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) };
+  writeStudioDraft(storage, { prompt: 'neon rooftop dance', model: MUSIC_VIDEO_DRAFT });
+  assert.equal(takeLandingDraft(storage, MUSIC_VIDEO_DRAFT), 'neon rooftop dance');
+  assert.equal(takeLandingDraft(storage, MUSIC_VIDEO_DRAFT), null, 'read once');
+  writeStudioDraft(storage, { prompt: 'neon rooftop dance', model: MUSIC_VIDEO_DRAFT });
+  assert.equal(takeLandingDraft(storage, 'nano-banana-a1'), null, 'Create never picks it up');
+  const slip = readFileSync(new URL('../app/veyrnox/_components/PriceSlip.js', import.meta.url), 'utf8');
+  assert.match(slip, /stageSong\(prompt\.trim\(\), getStoredUserId\(\)\)/);
+  assert.match(slip, /useEffect\(\(\) => cancelSongHandoff, \[\]\)/);
 });

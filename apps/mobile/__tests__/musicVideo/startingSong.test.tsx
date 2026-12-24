@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import { startingSong } from '../../../../app/veyrnox/_lib/music/video/startingSong.mjs';
 import { useVideoForm } from '../../src/lib/music/video/useVideoForm';
-import { loadVideoDraft, readVideoDraft, type DraftSong, type VideoDraft } from '../../src/lib/music/video/drafts';
+import { loadVideoDraft, readVideoDraft, readVideoIdea, type DraftSong, type VideoDraft } from '../../src/lib/music/video/drafts';
 import { ApiError } from '../../src/lib/api';
 import type { MusicSongRow } from '../../src/lib/music/types';
 import type { VideoAccount } from '../../src/lib/music/video/useVideoAccount';
@@ -91,6 +91,19 @@ test('a prompt entered before choosing a song survives selection and autosave', 
     await act(async () => form.choose(songOf(old)));
     expect(form.look).toBe('Rain at dawn');
     expect(readVideoDraft('owner')?.look).toBe('Rain at dawn');
+});
+
+test('words with no song yet are kept for the next visit, until a song holds them', async () => {
+    mockList.mockResolvedValue([]);
+    await mount(null);
+    await act(async () => form.setLook('Rain at dawn'));
+    await act(async () => root.unmount()); root = createRoot();
+    await mount(null);
+    expect(readVideoIdea('owner')).toBe('Rain at dawn');
+    await act(async () => form.setLook(readVideoIdea('owner')!));
+    await act(async () => form.choose(songOf(old)));
+    expect(readVideoDraft('owner')?.look).toBe('Rain at dawn');
+    expect(readVideoIdea('owner')).toBeNull();
 });
 
 test.each([[false, 'Neon Rain'], [true, 'My take']])('a newer draft on the person\'s own audio resumes only while uploads are open: %s', async (open, title) => {
