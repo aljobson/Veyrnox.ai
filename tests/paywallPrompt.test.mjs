@@ -26,13 +26,32 @@ test('Music Pro requires a pass even with credits, independent of any flag', () 
   assert.deepEqual(actions,['plans','send']);
 });
 test('live counts exclude special tools, missing inputs and stale snapshots', () => {
-  const row = (modality,credits,inputs={},media={}) => ({modality,credits,capabilities:{inputs,media}});
+  const row = (modality,credits,inputs={},media={},extra={}) => ({modality,credits,name:'Model',capabilities:{inputs,media},...extra});
   const models = [row('text-to-image',4),row('text-to-video',7),row('text-to-audio',5,{lyrics:{}}),
     row('text-to-image',1,{}, {image:{required:true}}),row('text-to-video',1,{plan_id:{}}),row('text-to-audio',1)];
-  assert.deepEqual(offerValues({models},23),[5,3,4]);
+  const { images, clips, songs } = offerValues({models},23);
+  assert.deepEqual([images, clips, songs],[5,3,4]);
   assert.equal(offerValues({models,stale:true},23),null);
   assert.equal(offerValues({models:models.slice(1)},23),null);
   assert.equal(offerValues(null,23),null);
+});
+
+test('the video example names the model, clip length and real charge, and what a 30 s video takes', () => {
+  const row = (modality, credits, extra = {}) => ({ modality, credits, capabilities: { inputs: { lyrics: {} } }, ...extra });
+  const others = [row('text-to-image', 4), row('text-to-audio', 5)];
+  const veo = row('text-to-video', 23, { id: 'veo-3.1-lite-a1', name: 'Veo 3.1 Lite (8s)', durations: [8],
+    capabilities: { presentation: { fixedDurationLabel: '8s' } } });
+  const hailuo = row('text-to-video', 20, { id: 'hailuo-02-a1', name: 'MiniMax Hailuo 02', durations: [5],
+    capabilities: { presentation: { durationByOption: { 5: '6' } } } });
+  const long = row('text-to-video', 15, { id: 'long', name: 'Long', durations: [10] });
+  const unknown = row('text-to-video', 1, { id: 'x', name: 'X', durations: [5], capabilities: { presentation: { fixedDurationLabel: 'about 32s' } } });
+  const plan = offerValues({ models: [...others, veo, unknown] }, 157);
+  assert.deepEqual(plan.clip, { model: 'Veo 3.1 Lite', seconds: 8, credits: 23 });
+  assert.equal(plan.clips, 6);
+  assert.deepEqual(plan.finished, { seconds: 30, clips: 4, credits: 92 });
+  // The cheapest clip a person can buy wins, at what that clip is charged: a 10 s length costs two units.
+  assert.deepEqual(offerValues({ models: [...others, veo, hailuo, long] }, 157).clip, { model: 'MiniMax Hailuo 02', seconds: 6, credits: 20 });
+  assert.equal(offerValues({ models: [...others, unknown] }, 157), null, 'no length, no promise');
 });
 
 test('an invalid price cannot send even if the balance is sufficient', () => {

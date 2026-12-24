@@ -19,6 +19,21 @@ interface PaidPlanCardsProps {
     onChoose: (id: string) => void;
 }
 
+type Examples = NonNullable<ReturnType<typeof creationExamples>>;
+
+function exampleLines(plan: PaidPlan, { image, video, song, finished }: Examples): string[] {
+    const count = (credits: number) => Math.floor(plan.grant / credits);
+    const lines = [
+        t('paywallOffer.image', { n: formatNumber(count(image)), c: formatNumber(image) }),
+        t('paywallOffer.video', { n: formatNumber(count(video.credits)), d: formatNumber(video.seconds), m: video.model, c: formatNumber(video.credits) }),
+        t('paywallOffer.finished', { d: formatNumber(finished.seconds), k: formatNumber(finished.clips), c: formatNumber(finished.credits) }),
+        t('paywallOffer.song', { n: formatNumber(count(song)), c: formatNumber(song) }),
+    ];
+    return plan.interval !== 'year' ? lines : [...lines, t('paywallOffer.annualCounts', {
+        i: formatNumber(count(image) * 12), v: formatNumber(count(video.credits) * 12), d: formatNumber(video.seconds), s: formatNumber(count(song) * 12),
+    })];
+}
+
 // Lite / Starter / Plus radio cards for one billing period. The price is the store's own string, the credits are the
 // server's grant, and there are no savings badges or crossed-out prices. Choosing a card never charges.
 export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, disabled, onCadence, onChoose }: PaidPlanCardsProps) {
@@ -44,17 +59,8 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
                 const amount = annualDifference(plan, plans, formatLocale());
                 return <View key={plan.id} style={styles.group}>
                     <PlanCard saving={amount} plan={plan} selected={plan.id === chosenId} disabled={disabled} onChoose={onChoose} />
-                    {examples ? (['image', 'video', 'song'] as const).map(key =>
-                        <Text maxFontSizeMultiplier={0} key={key} variant="footnote" style={styles.fg}>{t(key === 'image' ? 'paywallOffer.image' : key === 'video' ? 'paywallOffer.video' : 'paywallOffer.song', { n: formatNumber(Math.floor(plan.grant / examples[key])), c: formatNumber(examples[key]) })}</Text>) : null}
-                    {examples && plan.interval === 'year' ? (
-                        <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>
-                            {t('paywallOffer.annualCounts', {
-                                i: formatNumber(Math.floor(plan.grant / examples.image) * 12),
-                                v: formatNumber(Math.floor(plan.grant / examples.video) * 12),
-                                s: formatNumber(Math.floor(plan.grant / examples.song) * 12),
-                            })}
-                        </Text>
-                    ) : null}
+                    {examples ? exampleLines(plan, examples).map(line =>
+                        <Text maxFontSizeMultiplier={0} key={line} variant="footnote" style={styles.fg}>{line}</Text>) : null}
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.excluded')}</Text>
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}{publish ? ' · ' + t('paywallOffer.perMonth', { price: publish }) : ''}</Text>
                 </View>;

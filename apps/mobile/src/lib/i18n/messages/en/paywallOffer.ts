@@ -1,8 +1,9 @@
 // Generation paywall: plan cards, the six-tool guide, the renewal summary and purchase states.
 export default {
-    "paywallOffer.annualCounts": "Over 12 months, up to {i} images, {v} videos or {s} songs (60 seconds max)",
+    "paywallOffer.annualCounts": "Over 12 months, up to {i} images, {v} clips ({d} s) or {s} songs (60 seconds max)",
     "paywallOffer.image": "Up to {n} images each month at {c} credits each",
-    "paywallOffer.video": "Or {n} videos each month at {c} credits each",
+    "paywallOffer.video": "Or {d} s clips with {m}: up to {n} each month, at {c} credits each",
+    "paywallOffer.finished": "A {d} s video costs {c} credits (clips needed: {k}). Other models may cost more.",
     "paywallOffer.song": "Or {n} songs each month (60 seconds max) at {c} credits each",
     "paywallOffer.saving": "Save {amount} a year",
     "paywallOffer.more": "See everything",
