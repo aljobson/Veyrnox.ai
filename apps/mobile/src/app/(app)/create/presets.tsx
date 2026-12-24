@@ -27,6 +27,10 @@ import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 
 type TemplateKind = 'video' | 'image' | 'audio' | 'crun';
 const KINDS: readonly TemplateKind[] = ['video', 'image', 'crun'];
+// Kling's own previews are about 16 MB each and its covers several MB, so that list plays one preview at a time and
+// prepares about a screen of tiles either side. Every other list has small files.
+const HEAVY_PROVIDER: CrunTemplateProvider = 'kling';
+const CRUN_LIST_WINDOW = { initialNumToRender: 3, maxToRenderPerBatch: 2, windowSize: 3 } as const;
 const ROUTABLE_KINDS: readonly TemplateKind[] = [...KINDS, 'audio'];
 
 export default function Templates() {
@@ -45,6 +49,16 @@ export default function Templates() {
     const [focused, setFocused] = useState(true), [appActive, setAppActive] = useState(true);
     const previewing = (id: string) => focused && appActive && visible.has(id) && !paused.has(id);
     const togglePreview = (id: string) => setPaused(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
+    // One at a time: the tile the person last started or paused, while it is on screen, otherwise the first that is not paused.
+    const heavyLead = playing !== null && visible.has(playing) ? playing : [...visible].find(id => !paused.has(id));
+    const previewingCrun = (id: string) => previewing(id) && (crunProvider !== HEAVY_PROVIDER || id === heavyLead);
+    const toggleCrun = (id: string) => {
+        const pausing = previewingCrun(id);
+        setPaused(current => new Set(pausing ? [...current, id] : [...current].filter(other => other !== id)));
+        setPlaying(id);
+    };
+    // A clip that cannot load keeps its poster and the next tile takes over.
+    const failCrun = (id: string) => { setPaused(current => new Set([...current, id])); setPlaying(current => current === id ? null : current); };
     const viewable = useRef({
         onViewableItemsChanged: ({ viewableItems }: { viewableItems: { item?: { id?: string; catalogId?: string } }[] }) => setVisible(new Set(viewableItems.flatMap(v => { const id = v.item?.catalogId ?? v.item?.id; return id ? [id] : []; }))),
         viewabilityConfig: { itemVisiblePercentThreshold: 50 },
@@ -168,13 +182,13 @@ export default function Templates() {
             {KINDS.map(k => <Chip key={k} selected={kind === k} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} label={k === 'crun' ? t('label.Templates') : t(`templates.kind.${k}`)} onPress={() => { setKind(k); setQuery(''); }} />)}
         </View>
         {kind === 'crun' ? (crunFailed && crun === null ? <View>{crunProviderTabs}{retry}</View>
-            : crun === null ? <View>{crunProviderTabs}<LoadingSkeleton variant="grid" /></View> : <FlatList key={`crun-${crunProvider}`} {...viewable} extraData={`${focused}${appActive}${visible.size}${paused.size}`} data={crunTemplatesForSubject(crun.templates, crunSubject)} numColumns={2} keyExtractor={item => item.catalogId} contentContainerStyle={styles.list}
+            : crun === null ? <View>{crunProviderTabs}<LoadingSkeleton variant="grid" /></View> : <FlatList key={`crun-${crunProvider}`} {...CRUN_LIST_WINDOW} {...viewable} extraData={`${focused}${appActive}${visible.size}${paused.size}`} data={crunTemplatesForSubject(crun.templates, crunSubject)} numColumns={2} keyExtractor={item => item.catalogId} contentContainerStyle={styles.list}
                 ListHeaderComponent={<View style={styles.header}>{crunProviderTabs}{crunSubjectTabs}<Text>{t('crunTemplates.count', { loaded: crun.templates.length, total: crun.total })}</Text></View>}
                 ListFooterComponent={<View style={styles.footer}>{crunFailed ? <Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text> : null}{crun.templates.length < crun.total ? <Button disabled={crunLoadingMore} label={crunLoadingMore ? t('common.loading') : t('crunTemplates.loadMore')} onPress={() => void loadMoreCrun()} /> : null}</View>}
                 onEndReachedThreshold={0.4}
                 ListEmptyComponent={<Text tone="secondary">{t(crun.templates.length < crun.total ? 'crunTemplates.subject.empty' : 'crunTemplates.subject.emptyComplete')}</Text>}
                 onEndReached={() => void loadMoreCrun()}
-                renderItem={({ item }) => <CrunTemplateCard template={item} playing={previewing(item.catalogId)} onPlay={() => togglePreview(item.catalogId)} onUse={() => openCrun(item)} />} />)
+                renderItem={({ item }) => <CrunTemplateCard template={item} playing={previewingCrun(item.catalogId)} onPlay={() => toggleCrun(item.catalogId)} onFail={() => failCrun(item.catalogId)} onUse={() => openCrun(item)} />} />)
         : kind === 'image' ? (imagesFailed ? retry
             : images === null ? <LoadingSkeleton variant="grid" /> : <FlatList key="image" data={imagesShown} numColumns={2} keyExtractor={i => i.id} contentContainerStyle={styles.list}
                 ListHeaderComponent={<View style={styles.header}>

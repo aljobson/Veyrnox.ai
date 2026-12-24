@@ -4914,7 +4914,7 @@ export default {
   "share.review.saving": "Guardando",
   "share.review.title": "Revisar una publicación",
   "share.review.watch": "Ver la vista previa",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "I agree to the {terms} and {privacy}.",
   "signIn.busy": "Iniciando sesión",
   "signIn.choose": "Elige cómo continuar",
   "signIn.demo": "Vista previa con datos de demostración",

@@ -14,7 +14,7 @@ import { t } from '../src/lib/i18n';
 import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 const mockRouter = { push: jest.fn() };
 const mockFetch = jest.fn(); const mockPopular = jest.fn(); const mockCopy = jest.fn();
-const mockPlayers: { play: jest.Mock; pause: jest.Mock; muted: boolean; loop: boolean }[] = [];
+const mockPlayers: { play: jest.Mock; pause: jest.Mock; muted: boolean; loop: boolean; emit(event: { status: string }): void }[] = [];
 let mockList: any, mockTextField: any;
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => mockRouter, useLocalSearchParams: () => ({ id: 'p-0' }), useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
@@ -34,7 +34,7 @@ jest.mock('../src/components/ui', () => ({ ...jest.requireActual('../src/compone
 jest.mock('expo-image', () => ({ Image: jest.requireActual('react-native').Image }));
 jest.mock('expo-video', () => ({
     VideoView: jest.requireActual('react-native').View,
-    useVideoPlayer: (_url: string, setup: any) => require('react').useMemo(() => { const p = { play: jest.fn(), pause: jest.fn(), addListener: () => ({ remove: jest.fn() }), muted: false, loop: false }; setup(p); mockPlayers.push(p); return p; }, []),
+    useVideoPlayer: (_url: string, setup: any) => require('react').useMemo(() => { const p = { play: jest.fn(), pause: jest.fn(), addListener: (_name: string, listener: any) => { p.emit = listener; return { remove: jest.fn() }; }, emit: (_event: { status: string }) => {}, muted: false, loop: false }; setup(p); mockPlayers.push(p); return p; }, []),
 }));
 jest.mock('react-native/Libraries/Lists/FlatList', () => ({ __esModule: true, default: (props: any) => {
     mockList = props; const React = require('react'); const { View } = require('react-native');
@@ -206,6 +206,39 @@ describe('CRUN template subjects', () => {
     const tab = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === label && typeof n.props.onClick === 'function')[0];
     async function press(control: any) { await act(async () => control.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
     const names = () => mockList.data.map((item: any) => item.name);
+
+    describe('previews', () => {
+        const openCrun = async (provider: string) => {
+            const templates = crunPage.templates.map(item => ({ ...item, previewKind: 'video', previewUrl: `https://preview/${item.id}.mp4` }));
+            mockCrun.mockImplementation(async (asked: string) => require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog({ ...crunPage, provider: asked, templates }));
+            await act(async () => root.render(<Templates />));
+            await press(tab(t('label.Templates')));
+            if (provider !== 'Kling') await press(tab(provider));
+            await act(async () => mockList.onViewableItemsChanged({ viewableItems: mockList.data.slice(0, 2).map((item: any) => ({ item })) }));
+        };
+        const isPlaying = (name: string) => controls(`${t('music.pause')}, ${name}`).length === 1;
+
+        test('Kling plays one large preview at a time, and a tap moves it to another tile', async () => {
+            await openCrun('Kling');
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([true, false]);
+            await click(`${t('music.play')}, Magic Carpet`);
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, true]);
+            await click(`${t('music.pause')}, Magic Carpet`);
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, false]);
+        });
+
+        test('a Kling clip that cannot load hands over to the next tile', async () => {
+            await openCrun('Kling');
+            await act(async () => mockPlayers[0].emit({ status: 'error' }));
+            await act(async () => mockPlayers[1].emit({ status: 'error' }));
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, true]);
+        });
+
+        test('a supplier with small previews still plays every tile on screen', async () => {
+            await openCrun('Seedance');
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([true, true]);
+        });
+    });
 
     test('subject tabs narrow the loaded templates, show an empty note, and the run screen receives the subject', async () => {
         mockCrun.mockResolvedValue(require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog(crunPage));

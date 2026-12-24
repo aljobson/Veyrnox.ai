@@ -30,7 +30,7 @@ export function SwapRow({ previews }: { readonly previews?: ReadonlyMap<string, 
                     <Pressable accessibilityRole="button" accessibilityLabel={`${rawText(title(card.name))}, ${t('presets.swap.price', { credits: card.credits })}`}
                         onPress={() => router.push({ pathname: '/templates/[id]', params: { id: card.id } })} style={{ width: 150, gap: 6 }}>
                         <View style={{ width: 150, aspectRatio: ratio(card.aspectRatio), borderRadius: 12, overflow: 'hidden' }}>
-                            <Image source={{ uri: swapRowPoster(card.poster) }} cachePolicy="memory" contentFit="cover" accessible={false} style={{ width: '100%', height: '100%' }} />
+                            <Image source={{ uri: swapRowPoster(card.poster) }} cachePolicy="memory-disk" contentFit="cover" accessible={false} style={{ width: '100%', height: '100%' }} />
                             {playing && src ? <TemplateVideoLayer url={src} onFail={() => setFailed(current => new Set(current).add(card.id))} /> : null}
                         </View>
                         <Text variant="bodyStrong" numberOfLines={2}>{rawText(title(card.name))}</Text>

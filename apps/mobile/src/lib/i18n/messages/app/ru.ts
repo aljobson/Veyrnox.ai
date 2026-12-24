@@ -4988,7 +4988,7 @@ export default {
   "share.review.saving": "Сохранение",
   "share.review.title": "Проверить пост",
   "share.review.watch": "Смотреть предпросмотр",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "I agree to the {terms} and {privacy}.",
   "signIn.busy": "Вход",
   "signIn.choose": "Выберите способ продолжения",
   "signIn.demo": "Предпросмотр с демоданными",

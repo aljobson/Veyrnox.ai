@@ -5142,7 +5142,7 @@ export default {
   "share.review.saving": "جارٍ الحفظ",
   "share.review.title": "مراجعة منشور",
   "share.review.watch": "مشاهدة المعاينة",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "I agree to the {terms} and {privacy}.",
   "signIn.busy": "جارٍ تسجيل الدخول",
   "signIn.choose": "اختر كيفية المتابعة",
   "signIn.demo": "معاينة ببيانات تجريبية",

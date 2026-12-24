@@ -4912,7 +4912,7 @@ export default {
   "share.review.saving": "Salvando",
   "share.review.title": "Revisar um post",
   "share.review.watch": "Assistir à prévia",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "I agree to the {terms} and {privacy}.",
   "signIn.busy": "Entrando na conta",
   "signIn.choose": "Escolha como continuar",
   "signIn.demo": "Prévia com dados de demonstração",

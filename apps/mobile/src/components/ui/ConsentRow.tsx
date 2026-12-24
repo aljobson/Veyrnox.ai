@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { LegalSheet } from '../legal/LegalSheet';
 import type { LegalDoc } from '../../lib/legal';
-import { MIN_AGE } from '../../lib/account';
 import { getLocale, splitSlots, t } from '../../lib/i18n';
 import { english } from '../../lib/i18n/binding';
 import { ds, loginLook } from '../../theme';
@@ -20,10 +19,10 @@ export function ConsentRow({ agreed, onChange }: { agreed: boolean; onChange: (v
     const locale = getLocale();
     const names: Record<string, string> = { terms: t('label.Terms'), privacy: t('chrome.privacyPolicy') };
     const sentence = locale === 'fr'
-        ? `J’ai ${MIN_AGE} ans ou plus et j’accepte les {terms} et la {privacy}.`
+        ? 'J’accepte les {terms} et la {privacy}.'
         : locale === 'de'
-            ? `Ich bin mindestens ${MIN_AGE} Jahre alt und stimme den {terms} und der {privacy} zu.`
-            : english('signIn.agree', { age: MIN_AGE, terms: '{terms}', privacy: '{privacy}' });
+            ? 'Ich stimme den {terms} und der {privacy} zu.'
+            : english('signIn.agree', { terms: '{terms}', privacy: '{privacy}' });
     // The other languages show the English sentence, so its links use the English names too.
     const name = (slot: string) => (locale === 'fr' || locale === 'de' ? names[slot] : english(slot === 'terms' ? 'label.Terms' : 'chrome.privacyPolicy'));
     const label = sentence.replace('{terms}', name('terms')).replace('{privacy}', name('privacy'));

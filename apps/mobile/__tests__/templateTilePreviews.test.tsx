@@ -40,6 +40,7 @@ test('a preview that cannot load hands back to the poster', async () => {
     const onPlay = jest.fn();
     await act(async () => root.render(<PresetCard preset={preset} price="9 credits" playing onPlay={onPlay} onOpen={jest.fn()} />));
     await act(async () => mockStatus?.({ status: 'error' }));
+    await act(async () => mockStatus?.({ status: 'error' }));
     expect(onPlay).toHaveBeenCalledTimes(1);
 });
 
