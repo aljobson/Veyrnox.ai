@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0736 (ADR-0405): developer API job notifications. Runs against the full migration replay
+// 0737 (ADR-0405): developer API job notifications. Runs against the full migration replay
 // (ledger-tests.yml). Everything is rolled back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -43,7 +43,7 @@ try {
     // Supabase Auth owns this table; a plain replay has none.
     await c.query(`CREATE TABLE IF NOT EXISTS auth.oauth_consents (id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id UUID NOT NULL, client_id UUID NOT NULL, granted_at TIMESTAMPTZ NOT NULL DEFAULT now(), revoked_at TIMESTAMPTZ)`);
-    const migration = await readFile(new URL('../packages/db/schema/supabase/0736_developer_webhooks.sql', import.meta.url), 'utf8');
+    const migration = await readFile(new URL('../packages/db/schema/supabase/0737_developer_webhooks.sql', import.meta.url), 'utf8');
     await c.query(migration); await c.query(migration);
 
     const alice = await signUp();
