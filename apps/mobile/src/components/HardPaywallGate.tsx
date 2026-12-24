@@ -30,7 +30,7 @@ import { observe } from '../lib/network';
 import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
 import { Text, themedStyles, useThemedStyles } from './ui';
 import { OfferButton } from './paywall/OfferButton';
-import { OfferLinks, OfferSummary, offerSummaryInline } from './paywall/OfferSummary';
+import { OfferLinks, OfferNotes, OfferSummary, offerSummaryInline } from './paywall/OfferSummary';
 import { offerStatus } from './paywall/offerStatus';
 import { OFFER, offerColors } from './paywall/offerPalette';
 import { PaidPlanCards } from './paywall/PaidPlanCards';
@@ -325,6 +325,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
                 {showPlans && changed && chosen ? <OfferButton label={[t('paywallOffer.review'), t(chosen.interval === 'month' ? 'paywallOffer.perMonth' : 'paywallOffer.perYear', { price: chosen.priceString })].join(' · ')} onPress={() => offer.choose(chosen.id)} disabled={purchase.busy} /> : null}
                 {showPlans ? <PaidPlanCards examples={creationExamples(live)} publish={publish} plans={plans} cadence={offer.cadence} chosenId={chosen?.id ?? null} disabled={purchase.busy}
                     onCadence={offer.setCadence} onChoose={offer.choose} /> : null}
+                {showPlans ? <OfferNotes /> : null}
                 <OfferButton testID="toggle-tool-guide" expanded={guide} variant="link" label={t(guide ? 'paywallOffer.less' : 'paywallOffer.guide.title')} onPress={() => setGuide(!guide)} />
                 {guide ? <>
                 <View style={styles.block}>

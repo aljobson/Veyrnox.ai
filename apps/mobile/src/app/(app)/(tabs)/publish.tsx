@@ -237,7 +237,10 @@ export default function Publish() {
                                         {plans.map((plan) => (
                                             <Card key={plan.id} accessibilityRole="radio" accessibilityState={{ selected: chosenPlan?.id === plan.id }} style={[styles.plan, chosenPlan?.id === plan.id && styles.planOn, selectedPlan === plan.id && { marginTop: peekRoom(72) }]} onPress={() => setSelectedPlan(plan.id)}>
                                                 {selectedPlan === plan.id ? <VeyCardPeek width={72} /> : null}
-                                                <Text variant="bodyStrong" style={[styles.planName, chosenPlan?.id === plan.id && styles.planTextOn]}>{plan.interval ? t(PLAN_LABEL[plan.interval]) : plan.title}</Text>
+                                                <View style={styles.planLabel}>
+                                                    <Text variant="bodyStrong" style={[styles.planName, chosenPlan?.id === plan.id && styles.planTextOn]}>{plan.interval ? t(PLAN_LABEL[plan.interval]) : plan.title}</Text>
+                                                    {plans.length > 1 && plan.interval === 'year' ? <View style={styles.recommended}><Text variant="caption" style={styles.recommendedText}>{t('paywallOffer.recommended')}</Text></View> : null}
+                                                </View>
                                                 <Text variant="bodyStrong" tone="warning">{plan.priceString}</Text>
                                             </Card>
                                         ))}
@@ -340,6 +343,9 @@ const sheets = themedStyles((p) => ({
     plans: { gap: 8 },
     plan: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.sm, padding: ds.space.md },
     planOn: { backgroundColor: p.accentSubtle, borderColor: p.accent },
+    planLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ds.space.sm, flexShrink: 1 },
+    recommended: { borderRadius: 999, backgroundColor: p.accent, paddingHorizontal: ds.space.sm, paddingVertical: 2 },
+    recommendedText: { color: p.onAccent },
     planName: { color: p.textPrimary },
     planTextOn: { color: p.accent },
     planMessage: { color: p.textSecondary },

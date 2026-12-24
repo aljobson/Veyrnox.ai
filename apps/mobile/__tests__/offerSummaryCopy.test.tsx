@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { Platform } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
-import { OfferSummary } from '../src/components/paywall/OfferSummary';
+import { OfferNotes, OfferSummary } from '../src/components/paywall/OfferSummary';
 import type { PaidPlan } from '../src/billing/paidOffer';
 import { parseGenerationCatalog, renewalTerms } from '../src/lib/billing';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
@@ -31,8 +31,9 @@ afterEach(() => { jest.restoreAllMocks(); act(() => root.unmount()); setLocaleFr
 test('monthly footer shows the renewal terms and no rollover line, and no repeated expiry line', () => {
     const terms = renewalTerms('month', '£10.00', 'ios');
     render(plan('month', '£10.00'), terms);
-    expect(strings()).toContain(t('paywallOffer.noRollover'));
     expect(strings()).toContain(terms);
+    expect(strings()).toContain(t('paywallOffer.renewal'));
+    expect(strings()).not.toContain(t('paywallOffer.noRollover'));
     expect(strings()).not.toContain(t('paywallOffer.summaryMonthly'));
 });
 
@@ -40,7 +41,6 @@ test('yearly footer keeps the renewal terms and drops the yearly expiry line', (
     const terms = renewalTerms('year', '£100.00', 'android');
     render(plan('year', '£100.00'), terms);
     expect(strings()).toContain(terms);
-    expect(strings()).toContain(t('paywallOffer.noRollover'));
     expect(strings()).not.toContain(t('paywallOffer.summaryYearly'));
 });
 
@@ -63,7 +63,8 @@ test.each([['ios', 'Apple', /google/i], ['android', 'Google Play', /apple/i]] as
     jest.replaceProperty(Platform, 'OS', os);
     for (const locale of ['en', 'ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh']) {
         setLocaleFromDevice([locale]);
-        render(plan('month', '£10.00'), null);
+        act(() => { root.render(<OfferNotes />); });
+        expect(strings()).toContain(t('paywallOffer.noRollover'));
         const label = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string').map(n => n.props.accessibilityLabel as string);
         expect(label).toContain(t('paywallOffer.secure', { store }));
         expect(label.join(' ')).toContain(store);
@@ -71,12 +72,10 @@ test.each([['ios', 'Apple', /google/i], ['android', 'Google Play', /apple/i]] as
     }
 });
 
-test('a trial names its credits only when the server gives some', () => {
-    const trial = (trialCredits: number) => ({ ...plan('month', '£10.00'), trialDays: 3, trialCredits }) as PaidPlan;
-    render(trial(0), null);
-    expect(strings()).toContain(t('credits.trial.grant'));
-    render(trial(50), null);
-    expect(strings()).toContain(`Includes 50 trial credits if you haven't had free credits before. They expire after 90 days. ${t('credits.trial.grant')}`);
+test('the pinned panel leaves the trial credits to the plan card, so they are said once', () => {
+    render({ ...plan('month', '£10.00'), trialDays: 3, trialCredits: 50 } as PaidPlan, null);
+    expect(strings().join(' ')).not.toContain(t('credits.trial.grant'));
+    expect(strings().join(' ')).not.toContain('50 trial credits');
 });
 
 test('the plan catalog reads trial credits as zero unless the server names a whole amount', () => {
