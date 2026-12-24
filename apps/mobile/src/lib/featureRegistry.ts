@@ -224,4 +224,10 @@ export const WEB_ROUTE_DISPOSITIONS: readonly WebRouteDisposition[] = MOBILE_FEA
     mobileHref: '/film',
     status: 'gap',
     reason: 'The standalone Infinite Canvas is not implemented natively yet; Film Studio is the safe planning fallback.',
+}, {
+    webHref: '/app/my-voice',
+    featureId: 'speech',
+    mobileHref: '/speech',
+    status: 'gap',
+    reason: 'Own-voice cloning is off by default (ownVoice flag) and has no native screen yet; Speech is the safe fallback (ADR-0404).',
 });

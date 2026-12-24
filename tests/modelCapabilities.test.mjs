@@ -20,6 +20,8 @@ import * as openrouter from '../packages/adapters/openrouter.js';
 const CATALOG = [
     'crun:bytedance/seedance2-5-r2v:edit', 'crun:bytedance/seedance2-5-r2v:extend',
     'crun:qwen3-tts/speech-synthesis',
+    // Own-voice cloning, staged inactive by migration 0732 (ADR-0404).
+    'crun:qwen3-tts/voice-cloning',
     // Swap offers ship inactive (ADR-0329).
     'fal-ai/minimax-h3-max-recast', 'crun:wan/2-2-animate-replace',
     'bytedance/seedance-2.0/reference-to-video', 'market:bytedance/seedance-2',

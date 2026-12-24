@@ -1,4 +1,5 @@
 'use client';
+import { OWN_VOICE_MODEL } from '../../../../lib/privateModelIds.js';
 import { publicModelId } from '../../../../lib/publicModelIds.js';
 import { retiredModel } from '../../../../lib/retiredModels.js';
 import { useI18n } from '../../../../components/I18nProvider';
@@ -243,7 +244,7 @@ export default function Credits() {
                   </div>
                   <div className="order-1 min-w-0 sm:order-none">
                     <div className="text-sm truncate">
-                      {model?.name || retiredModel(l.model_id)?.name || publicModelId(l.model_id)} · {l.name || l.prompt || l.job_id.slice(0, 8)}
+                      {model?.name || (l.model_id === OWN_VOICE_MODEL && t('app.myVoice.title')) || retiredModel(l.model_id)?.name || publicModelId(l.model_id)} · {l.name || l.prompt || l.job_id.slice(0, 8)}
                     </div>
                   </div>
                   <div className="order-3 flex items-center justify-between gap-3 sm:order-none sm:justify-start">
