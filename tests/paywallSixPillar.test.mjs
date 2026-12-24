@@ -38,6 +38,9 @@ function transpile(file, mocks) {
 function load(states) {
   const shared = { '../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) } };
   const header = transpile(path.join(COMPONENTS, 'OfferHeader.jsx'), shared);
+  const { OfferCounts } = transpile(path.join(COMPONENTS, 'OfferExample.jsx'), {
+    ...shared, '../_lib/paidOffer.mjs': paidOffer, '../../../lib/i18n/translate.mjs': translate,
+  });
   const mocks = {
     ...shared,
     react: { ...React, useState: (initial) => [states.length ? states.shift() : initial, () => {}], useRef: (current) => ({ current }), useEffect: () => {}, useCallback: (f) => f },
@@ -49,7 +52,7 @@ function load(states) {
     '../_lib/creditSubscriptionUi': { ...ui, canCheckCoolingOffRefund: () => false },
     './VeyCardPeek': { VeyCardPeek: () => null },
     './Skeleton': { Bones: () => null },
-    './OfferExample': { OfferExample: () => null, useOfferCatalog: () => null },
+    './OfferExample': { OfferExample: () => null, useOfferCatalog: () => null, OfferCounts },
     './OfferHeader': header,
     './OfferSummary': transpile(path.join(COMPONENTS, 'OfferSummary.jsx'), { ...shared, './OfferHeader': header }),
     '../../lib/authClient': {}, '../_lib/gateway': {}, '../_lib/celebrateWin': { celebrateWin() {} },
@@ -73,17 +76,19 @@ const checkedRadio = (html) => html.split(/<li /).slice(1).find((card) => /<inpu
 test('annual output uses twelve whole monthly allowances and requires current prices', () => {
   const { Plans } = load([]);
   const models = ['text-to-image', 'text-to-video', 'text-to-audio'].map((modality, i) => ({
-    modality, credits: [7, 20, 5][i], capabilities: { inputs: { lyrics: true } },
+    modality, name: 'Clip Model', durations: [5], credits: [7, 20, 5][i], capabilities: { inputs: { lyrics: true } },
   }));
   const cards = (initialCadence, stale = false) => renderToStaticMarkup(React.createElement(Plans, {
     plans: PLANS, packs: [], initialCadence, values: { models, stale },
   }));
   const annual = cards('year');
-  assert.match(annual, /Up to 285 images, 100 videos or 400 songs/);
-  assert.match(annual, /Over 12 months, up to 3,420 images, 1,200 videos or 4,800 songs/);
+  assert.match(annual, /Up to 285 images, 100 clips \(5 s\) or 400 songs/);
+  assert.match(annual, /Over 12 months, up to 3,420 images, 1,200 clips \(5 s\) or 4,800 songs/);
+  assert.match(annual, /Clips are 5 s with Clip Model, at 20 credits each/);
+  assert.match(annual, /A 30 s video costs 120 credits \(clips needed: 6\)\. Other models may cost more\./);
   assert.equal((annual.match(/Over 12 months/g) || []).length, 3);
   assert.doesNotMatch(cards('month'), /Over 12 months/);
-  assert.doesNotMatch(cards('year', true), /Over 12 months/);
+  assert.doesNotMatch(cards('year', true), /Over 12 months|Clips are/);
 });
 
 test('the creation plans are one radio group with Starter preselected and the only one marked Recommended', () => {

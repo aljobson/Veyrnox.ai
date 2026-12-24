@@ -40,5 +40,20 @@ test('examples use only open text models and require all three prices', () => {
     const models = [model('text-to-image', 10), model('text-to-image', 4), model('text-to-video', 12),
         model('text-to-video', 1, { clips: {} }), model('text-to-audio', 1), model('image-to-image', 1)];
     expect(creationExamples(models)).toBeNull();
-    expect(creationExamples([...models, model('text-to-audio', 3, { lyrics: {} })])).toEqual({ image: 4, video: 12, song: 3 });
+    expect(creationExamples([...models, model('text-to-audio', 3, { lyrics: {} })])).toEqual({ image: 4, song: 3,
+        video: { model: 'text-to-video', seconds: 5, credits: 12 }, finished: { seconds: 30, clips: 6, credits: 72 } });
+});
+
+test('the video example names its model, uses the real clip length and charge, and prices a finished 30 seconds', () => {
+    const base = { gated: false, capabilities: { inputs: {} } };
+    const models: CatalogModel[] = [
+        { ...base, id: 'i', name: 'Image', modality: 'text-to-image', credits: 5, durations: [] },
+        { ...base, id: 's', name: 'Song', modality: 'text-to-audio', credits: 18, durations: [], capabilities: { inputs: { lyrics: {} } } },
+        // Two 5s units: 40 credits a clip, so its lower catalog number must not win.
+        { ...base, id: 'long', name: 'Long', modality: 'text-to-video', credits: 20, durations: [10] },
+        { ...base, id: 'veo-3.1-lite-kie', name: 'Veo 3.1 Lite (8s)', modality: 'text-to-video', credits: 23, durations: [8],
+            capabilities: { inputs: {}, presentation: { fixedDurationLabel: '8s' } } },
+    ];
+    expect(creationExamples(models)).toMatchObject({
+        video: { model: 'Veo 3.1 Lite', seconds: 8, credits: 23 }, finished: { seconds: 30, clips: 4, credits: 92 } });
 });

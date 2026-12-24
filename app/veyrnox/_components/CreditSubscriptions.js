@@ -23,7 +23,7 @@ import {
 } from '../_lib/creditSubscriptionUi';
 import { isRecommendedPlan, subscriptionSavingPercent, yearlySaving, saleablePlans, ownedSubscriptionInterval } from '../_lib/subscriptionPlans';
 import { VeyCardPeek } from './VeyCardPeek';
-import { OfferExample, useOfferCatalog } from './OfferExample';
+import { OfferCounts, OfferExample, useOfferCatalog } from './OfferExample';
 import { offerValues } from '../_lib/paidOffer.mjs';
 import { OfferHeader, SixToolGuide, FOCUS_RING } from './OfferHeader';
 import { OfferSummary } from './OfferSummary';
@@ -176,16 +176,7 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
             <p className="mt-2 text-sm text-[#C9CBD1]">
               {t('public.subscription.expiry')}
             </p>
-            {counts && <p className="mt-3 font-semibold">{t('app.b90.counts', {
-              i: counts[0].toLocaleString(locale), v: counts[1].toLocaleString(locale), s: counts[2].toLocaleString(locale)
-            })}</p>}
-            {counts && p.billing_interval === 'year' && (
-              <p className="mt-2 font-semibold">{t('app.b90.annualCounts', {
-                i: (counts[0] * 12).toLocaleString(locale),
-                v: (counts[1] * 12).toLocaleString(locale),
-                s: (counts[2] * 12).toLocaleString(locale),
-              })}</p>
-            )}
+            {counts && <OfferCounts values={counts} yearly={p.billing_interval === 'year'} />}
             {!publicOnly && <div className="relative z-10 mt-3 border-t border-[#85898F] pt-3 text-sm text-[#C9CBD1]">
               <strong>{t('app.b90.separate')}</strong>
               <p>{t('app.paywall.publish.eyebrow')}{publish && ' · ' + money(publish.price_usd_cents) + ' / ' + t('cinema.pass.month')}</p>
