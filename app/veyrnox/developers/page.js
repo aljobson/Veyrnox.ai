@@ -25,6 +25,7 @@ export async function generateMetadata() {
 const endpoints = [
   ['GET', '/models', 'dev.ep.models'],
   ['POST', '/estimates', 'dev.ep.estimates'],
+  ['POST', '/uploads', 'dev.ep.uploads'],
   ['POST', '/generations', 'dev.ep.generations'],
   ['GET', '/generations/{id}', 'dev.ep.poll'],
   ['GET', '/generations/{id}/asset', 'dev.ep.asset'],

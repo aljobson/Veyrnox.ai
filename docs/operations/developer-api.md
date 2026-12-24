@@ -22,10 +22,35 @@ The official CLI uses a loopback callback and stores tokens locally. It never re
 | `GET` | `/models` | Active models, capabilities and prices |
 | `POST` | `/estimates` | Maximum credit estimate |
 | `GET` | `/balance` | Paid and free credit balance |
+| `POST` | `/uploads` | Reserve a short-lived upload URL for a source file |
 | `GET` | `/generations` | Owned generation history |
 | `POST` | `/generations` | Create one generation after exact price confirmation |
 | `GET` | `/generations/{job_id}` | Owned job status |
 | `GET` | `/generations/{job_id}/asset` | Short-lived owned asset URL |
+
+## Source uploads
+
+Use this to send your own image, video or audio to a model that accepts one. It costs no credits, but the account must hold some.
+
+1. `POST /uploads` with `{"content_type": "image/png", "size_bytes": 4096}`. `size_bytes` must be the exact file size.
+2. Send the file bytes to `upload_url` with an HTTP `PUT` and exactly the returned `headers`, within `expires_in` seconds (900).
+3. `POST /generations` with `"references": [{"slot": "image", "origin": "upload", "key": "<key>"}]` and `"consent": true`. Set `consent` only after the account holder confirms they have the rights to the file: it is recorded as their statement.
+
+| Type | Maximum size |
+| --- | --- |
+| `image/jpeg`, `image/png`, `image/webp` | 20 MiB |
+| `audio/mpeg`, `audio/wav` | 20 MiB |
+| `video/mp4` | 100 MiB |
+
+A model can set lower limits; see `capabilities.media` in `/models`. Unused uploads are removed after 24 hours, and an account can hold 20 files or 200 MiB at a time, whichever comes first. Reserved uploads count even if no file is sent, and the web app shares the same limit. Upload from a server, script or native app: the storage bucket accepts browser uploads from `https://veyrnox.ai` only.
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| 400 | `upload_type_not_allowed`, `upload_size_required`, `upload_too_large` | Fix the declared type or size |
+| 402 | `insufficient_credits` | The account has no credits |
+| 409 | `user_not_provisioned` | The account is not ready yet |
+| 429 | `rate_limited`, `too_many_pending_uploads`, `upload_budget_exceeded` | Wait, or use the files already uploaded |
+| 502, 503 | `internal`, or a code ending in `_unavailable` or `not_configured` | Retry later |
 
 ## Generation references
 
