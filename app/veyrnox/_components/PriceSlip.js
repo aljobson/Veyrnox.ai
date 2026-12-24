@@ -117,7 +117,7 @@ export function PriceSlip({ models, priceReady = true, onStart }) {
       <PromptOver t={t} locale={locale} used={used} max={max} className="mt-2 text-sm font-bold" />
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={KINDS.map(([, key]) => t(key)).join(' / ')} className="inline-flex max-w-full flex-wrap rounded-3xl border border-vx-border p-0.5">
+        <div role="group" aria-label={KINDS.map(([, key]) => t(key)).join(' / ')} className="inline-flex max-w-full flex-wrap rounded-2xl border border-vx-border p-0.5">
           {KINDS.filter(([kind]) => HANDED_OVER[kind] || kind === model.kind || kindStart[kind]).map(([kind, key]) => (
             <button key={kind} type="button" aria-pressed={kind === kindNow} className={CHOICE}
               onClick={() => chooseKind(kind)}>
