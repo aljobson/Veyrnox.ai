@@ -138,9 +138,10 @@ describe('consent', () => {
             const words = [link, ...link.queryAll(() => true)];
             expect(words.some(n => flat(n).textDecorationLine === 'underline')).toBe(true);
         }
-        const sentence = t('signIn.agree', { age: 18, terms: t('label.Terms'), privacy: t('chrome.privacyPolicy') });
+        const sentence = t('signIn.agree', { terms: t('label.Terms'), privacy: t('chrome.privacyPolicy') });
         expect(textOf(checkbox()).replace(/\s/g, '')).toBe(sentence.replace(/\s/g, ''));
         expect(checkbox().props.accessibilityLabel).toBe(sentence);
+        expect(sentence).toBe('I agree to the Terms and Privacy Policy.');
     });
 
     test('each link opens its own document and leaves the tick as it was', async () => {
@@ -172,7 +173,7 @@ describe('consent', () => {
         await show();
         expect(links().map(n => textOf(n))).toEqual([t('label.Terms'), t('chrome.privacyPolicy')]);
         expect(textOf(checkbox()).replace(/\s/g, '')).toBe(checkbox().props.accessibilityLabel.replace(/\s/g, ''));
-        expect(checkbox().props.accessibilityLabel).toContain(locale === 'de' ? 'Jahre alt' : 'ans ou plus');
+        expect(checkbox().props.accessibilityLabel).toContain(locale === 'de' ? 'Ich stimme den' : 'J’accepte les');
     });
 
     // These languages show the English sentence, so a link must be spoken with the English words it shows.

@@ -107,10 +107,10 @@ for (const locale of Object.keys(APP_CATALOGS) as (keyof typeof APP_CATALOGS)[])
         aiConsent.setUser('translations-' + locale);
         await act(async () => { void aiConsent.ensure('/api/v1/generations', 'POST').catch(() => {}); });
         const label = locale === 'fr'
-            ? `J’ai 18 ans ou plus et j’accepte les ${t('label.Terms')} et la ${t('chrome.privacyPolicy')}.`
+            ? `J’accepte les ${t('label.Terms')} et la ${t('chrome.privacyPolicy')}.`
             : locale === 'de'
-                ? `Ich bin mindestens 18 Jahre alt und stimme den ${t('label.Terms')} und der ${t('chrome.privacyPolicy')} zu.`
-                : english('signIn.agree', { age: 18, terms: english('label.Terms'), privacy: english('chrome.privacyPolicy') });
+                ? `Ich stimme den ${t('label.Terms')} und der ${t('chrome.privacyPolicy')} zu.`
+                : english('signIn.agree', { terms: english('label.Terms'), privacy: english('chrome.privacyPolicy') });
         const checkbox = root.container.queryAll(n => n.props.accessibilityRole === 'checkbox')[0];
         expect(checkbox.props.accessibilityLabel).toBe(label);
         expect(checkbox.props.accessibilityLanguage).toBe('en');

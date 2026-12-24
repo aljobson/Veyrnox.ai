@@ -11,7 +11,7 @@ export function TemplateCard({ preset, playing, onPlay, onOpen }: { preset: Pres
     return <Card style={styles.card}>
         <Card onPress={onOpen} accessibilityRole="button" accessibilityLabel={rawText(preset.title)} style={styles.open}>
             <View style={[styles.preview, { aspectRatio: previewRatio(preset) }]}>
-                {preset.posterUrl ? <Image source={{ uri: preset.posterUrl }} contentFit="cover" cachePolicy="memory" style={styles.fill} /> : null}
+                {preset.posterUrl ? <Image source={{ uri: preset.posterUrl }} contentFit="cover" cachePolicy="memory-disk" style={styles.fill} /> : null}
                 {playing && preset.previewUrl ? <TemplateVideoLayer url={preset.previewUrl} onFail={onPlay} /> : null}
                 {preset.isNew ? <View style={styles.badge}><Text variant="caption">{t('explore.new')}</Text></View> : null}
             </View>

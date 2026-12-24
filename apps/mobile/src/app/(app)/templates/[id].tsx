@@ -139,7 +139,7 @@ export default function TemplatePage() {
             <Text variant="title1" accessibilityRole="header">{preset.title}</Text>
             <Text>{t('libraryCreate.runsOn', { model: model?.name ?? preset.modelName })}</Text>
             {preset.needs ? <Card><Text>{t('presets.needs', { value1: preset.needs })}</Text>{preset.sourceAspect ? <Text>{t('presets.detail.sourceAspect', { aspect: preset.sourceAspect })}</Text> : null}</Card> : null}
-            {preset.previewUrl ? <TemplateAutoPreview url={preset.previewUrl} posterUrl={preset.posterUrl} title={preset.title} aspectRatio={previewRatio(preset)} /> : preset.posterUrl ? <Image source={{ uri: preset.posterUrl }} cachePolicy="memory" contentFit="contain" style={{ width: '100%', aspectRatio: previewRatio(preset) }} accessibilityLabel={rawText(preset.title)} /> : null}
+            {preset.previewUrl ? <TemplateAutoPreview url={preset.previewUrl} posterUrl={preset.posterUrl} title={preset.title} aspectRatio={previewRatio(preset)} /> : preset.posterUrl ? <Image source={{ uri: preset.posterUrl }} cachePolicy="memory-disk" contentFit="contain" style={{ width: '100%', aspectRatio: previewRatio(preset) }} accessibilityLabel={rawText(preset.title)} /> : null}
             {preset.previewUrl && model && options && options.duration ? <Text variant="caption" tone="secondary">{t('libraryCreate.previewSample', { seconds: String(options.duration) })}</Text> : null}
             {sourcePromptUnavailable ? <Card><Text>{t('public.TemplateRecipe.sourcePromptUnavailable')}</Text></Card> : null}
             {sourcePromptNotRecorded ? <Card><Text>{t('public.TemplateRecipe.sourcePromptNotRecorded')}</Text></Card> : null}

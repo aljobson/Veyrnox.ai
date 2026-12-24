@@ -39,7 +39,7 @@ const target = (role: string, name: string, options?: { selected?: boolean }) =>
     },
 });
 const screen = { getByRole: target, getByText: (name: string) => target('text', name) } as unknown as Screen;
-const SIGN_IN_TAPS = ['I am 18 or older and agree to the Terms and Privacy Policy.', 'Preview with demo data', 'Decline', 'Skip', 'Skip for now'];
+const SIGN_IN_TAPS = ['I agree to the Terms and Privacy Policy.', 'Preview with demo data', 'Decline', 'Skip', 'Skip for now'];
 beforeEach(() => {
     jest.useFakeTimers(); stage = 'language'; checked = false; firstRunDone = false; builtInBundle = false; taps.length = 0; resetCalls.length = 0;
     jest.mocked(app.open).mockClear(); jest.mocked(app.restart).mockClear(); jest.mocked(app.clearState).mockClear();
