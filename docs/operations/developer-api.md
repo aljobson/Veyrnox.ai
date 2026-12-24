@@ -58,6 +58,48 @@ For generation media, `/models` exposes `capabilities.media[slot].maxFiles` (1â€
 
 Legacy `source_key`, `source_keys` and `source_assets` remain accepted (uploads followed by assets); do not mix them with `references`. Every source requires ownership and rights consent. Order is significant: retry the same idempotency key with exactly the same model, inputs and ordered references; changes return HTTP 409 `idempotency_conflict`. JSON bodies are limited to 128 KiB, and referenced bytes to 200 MiB in addition to per-file restrictions. Sources whose stored total size cannot be proven are rejected with `source_size_unknown`. See [ADR-0263](../adr/0263-generation-reference-limits.md) for verified endpoint limits and rollout requirements.
 
+## Job notifications (ADR-0405, off by default)
+
+Available only while `APP_RUNTIME_FLAGS.developerWebhooks` is `true`; otherwise every path below returns `404 developer_webhooks_not_open`. They tell a client that a generation it created has ended, so it does not have to keep asking.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/webhooks` | This client's addresses and its latest 20 messages |
+| `POST` | `/webhooks` | Register: `url`, `idempotency_key` |
+| `DELETE` | `/webhooks/{id}` | Remove an address and drop its unsent messages |
+
+1. `POST /webhooks` with `{"url": "https://example.com/veyrnox", "idempotency_key": "<8 to 128 characters>"}`. The address must be public HTTPS on the default port, and not a Veyrnox.ai or `workers.dev` host. A client can hold two per account.
+2. Store `signing_secret` from the answer. It is not listed later; sending the same key and address again returns it.
+3. Create generations as usual. Only those this client creates after registering are announced, usually within about a minute of ending.
+
+```
+POST /veyrnox
+X-Veyrnox-Event: generation.succeeded
+X-Veyrnox-Delivery: <message id>
+X-Veyrnox-Timestamp: <unix seconds>
+X-Veyrnox-Signature: v1=<hex HMAC-SHA256>
+
+{"id":"<message id>","type":"generation.succeeded","created_at":"<when it ended>","data":{"job_id":"<job id>"}}
+```
+
+The other type is `generation.failed`. Read the job for its details and the asset route for the file.
+
+- **Check the signature** before trusting a message: HMAC-SHA256 of `<timestamp>.<raw body>`, keyed with the whole `signing_secret` string. Compare in constant time and refuse a timestamp more than five minutes old.
+- **Answer 2xx within 5 seconds.** Redirects count as failures. Up to six attempts are made, waiting 1, 5, 30, 120 and 360 minutes. A failure also holds back your other messages for that address.
+- **Expect repeats.** The same `id` can arrive twice, and messages can arrive out of order.
+- **Revoking the client** in Account & security stops messages and, within about a minute, removes its addresses. Approving it again after that does not bring them back.
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| 400 | `webhook_url_invalid`, `idempotency_key_invalid` | Fix the address or key |
+| 403 | `client_not_approved` | The account holder revoked access |
+| 404 | `webhook_not_found` | Not an address of this client |
+| 409 | `webhook_limit`, `idempotency_conflict`, `user_not_provisioned` | Remove one first, use a new key, or wait for the account |
+| 429 | `rate_limited` | 20 registrations a day, or too many requests |
+| 502, 503 | `webhooks_unavailable`, `rate_limit_unavailable` | Retry later |
+
+Rollback: set the key to `false`. Changing `SOCIAL_TOKEN_ENCRYPTION_KEY` changes every signing secret, so clients must then register again.
+
 ## Publish routes (ADR-0112, off by default)
 
 Available only while `PUBLISH_AUTOMATION_ENABLED` is on; otherwise every path below returns `404 publish_automation_not_open`. They run the signed-in Publish handlers, so the Publish Plan, brand role, rate limits and released-network rules are the web app's. All bodies are snake_case; `brand_id` (query or body) is optional.

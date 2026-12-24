@@ -86,6 +86,9 @@ If a build starts failing after a dependency change, bisect these three first.
   tokens must be erased with the account (trigger on `users.deleted_at`). Off unless
   `PUSH_NOTIFICATIONS_ENABLED` is `"true"` (staging) or `APP_RUNTIME_FLAGS` has `"push": true`
   (production, on since 2026-11-16; the Worker is at its binding cap, `lib/appRuntime.js`).
+- **Developer job notifications** (ADR-0405): `developer_webhook_endpoints` and `developer_webhook_events` are reached only
+  through the `*_developer_webhook*`, `watch_developer_job` and `developer_webhook_*` RPCs. A per-minute sweep sends them; it
+  reads `jobs` and never writes one. Off unless `APP_RUNTIME_FLAGS` has `"developerWebhooks": true`.
 - **Daily check-in** (ADR-0257): `daily_checkin` is the only reward writer, grants
   only through `ledger_grant`; ordinary non-expiring Pack credits. Off unless
   `CHECKIN_ENABLED` is exactly `"true"` or `APP_RUNTIME_FLAGS` has `"checkin": true`.
@@ -429,7 +432,7 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
    invariant violation). Wrangler tail is the tail-view.
 10. **Server-Side Request Forgery** — outbound fetch targets are constants
     (`FAL_QUEUE_BASE`, `SUPABASE_URL`, `PUBLIC_HOST`), never derived from user
-    input.
+    input. One exception: customer webhook addresses, within the limits in ADR-0405.
 
 ## Testing & CI
 
