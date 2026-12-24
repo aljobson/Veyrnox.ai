@@ -870,6 +870,12 @@
     "ratio": 1.83
   },
   {
+    "id": "explore.kind.musicVideo",
+    "english": "AI Music Video",
+    "translation": "فيديو موسيقي بالذكاء الاصطناعي",
+    "ratio": 2.14
+  },
+  {
     "id": "files.filmmasters",
     "english": "Film masters",
     "translation": "النسخ الرئيسية للأفلام",

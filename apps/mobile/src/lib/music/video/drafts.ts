@@ -19,7 +19,7 @@ export interface RedoDraft { readonly chosen: readonly number[]; readonly texts:
 const slot = (account: string) => `music-video-draft.${account}`;
 const wordsSlot = (account: string) => `music-video-words.${account}`;
 const WORDS_KEEP = 100;
-let memory: { account: string; draft: VideoDraft | null; redo: Map<string, RedoDraft>; words: Map<string, VideoWords>; wordsLoaded: boolean } | null = null;
+let memory: { account: string; draft: VideoDraft | null; redo: Map<string, RedoDraft>; words: Map<string, VideoWords>; wordsLoaded: boolean; idea: string | null } | null = null;
 let generation = 0;
 subscribeCacheUser(() => { generation++; memory = null; });
 function session(account: string) {
@@ -44,7 +44,7 @@ async function persist(key: string, data: string, current: () => boolean) {
     }
 }
 const mine = (account: string) => {
-    if (memory?.account !== account) memory = { account, draft: null, redo: new Map(), words: new Map(), wordsLoaded: false };
+    if (memory?.account !== account) memory = { account, draft: null, redo: new Map(), words: new Map(), wordsLoaded: false, idea: null };
     return memory;
 };
 const isText = (v: unknown): v is string => typeof v === 'string';
@@ -95,6 +95,10 @@ export async function loadVideoDraft(account: string): Promise<VideoDraft | null
     return mine(account).draft;
 }
 export const readVideoDraft = (account: string): VideoDraft | null => mine(account).draft;
+
+/** Words typed before any song holds them. Kept while the app runs, so making a song first does not lose them. */
+export const readVideoIdea = (account: string): string | null => mine(account).idea;
+export function saveVideoIdea(account: string, words: string | null): void { mine(account).idea = words || null; }
 
 type Form = Pick<VideoDraft, 'song' | 'part' | 'lookId' | 'look' | 'modelId' | 'mvMode' | 'character' | 'lyricGuide' | 'board' | 'templateId'>;
 // The key of a form made by an earlier build: the same text as before, so a press it bought still matches.

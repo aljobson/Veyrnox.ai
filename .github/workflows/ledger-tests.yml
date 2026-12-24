@@ -85,6 +85,7 @@ on:
       - "docs/runbooks/crun-suno-music-activation.md"
       - "scripts/encode-supplier-id.mjs"
       - "scripts/test-push-tokens.mjs"
+      - "scripts/test-developer-webhooks.mjs"
       - "scripts/test-creator-profile.mjs"
       - "scripts/test-first-goal.mjs"
       - "scripts/test-library-sync.mjs"
@@ -386,6 +387,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-supplier-route-reorder.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-supplier-route-breaker.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-push-tokens.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-developer-webhooks.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-creator-profile.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-first-goal.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-library-sync.mjs
