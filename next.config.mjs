@@ -93,6 +93,11 @@ const nextConfig = {
         source: '/app/music/beats/:path*',
         headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' }],
       },
+      {
+        // Own-voice recording starts only after the person presses Record (ADR-0404).
+        source: '/app/my-voice/:path*',
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' }],
+      },
       // Dictation (browser speech recognition) asks for the microphone only after the user presses Dictate.
       ...DICTATION_ROUTES.map((route) => ({
         source: `${route}/:path*`,

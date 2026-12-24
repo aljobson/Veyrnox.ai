@@ -92,6 +92,7 @@ const NANO_BANANA_PRO_MODEL = 'google/nano-banana-pro';
 const NANO_BANANA_PRO_EDIT_MODEL = 'google/nano-banana-pro-edit';
 const NANO_BANANA_PRO_ASPECTS = new Set(['auto', '21:9', '16:9', '3:2', '4:3', '5:4', '1:1', '4:5', '3:4', '2:3', '9:16']);
 const QWEN_VOICE_DESIGN_MODEL = 'qwen3-tts/voice-design';
+const QWEN_VOICE_CLONING_MODEL = 'qwen3-tts/voice-cloning';
 const FLUX_2_PRO_MODEL = 'flux-2-pro';
 const FLUX_2_PRO_NO_SEED_MODEL = 'flux-2-pro-no-seed';
 const IMAGE_MODELS = {
@@ -125,7 +126,7 @@ const KLING_O1_SWAP_TIERS = Object.freeze({
 const isKlingO1Swap = model => Object.hasOwn(KLING_O1_SWAP_TIERS, model);
 // These requests carry signed links to a person's photo or voice, so Crun's own refusal text is never kept.
 const isVeoI2v = model => /^google\/veo3-1-(?:lite-|fast-)?i2v$/.test(model);
-const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL;
+const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === QWEN_VOICE_CLONING_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL;
 const ENDPOINT_RE = /^crun:([a-z0-9][a-z0-9./_-]{1,80})$/i;
 const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
@@ -133,13 +134,13 @@ const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 export function parseEndpoint(endpoint) {
     if (typeof endpoint === 'string' && endpoint.startsWith('crun:') && seedance25Task(endpoint.slice(5))) return { model: endpoint.slice(5) };
     const m = ENDPOINT_RE.exec(String(endpoint || ''));
-    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || m[1] === QWEN_VOICE_DESIGN_MODEL || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || CRUN_VIDEO_TWIN_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || m[1] === SUNO_SEPARATION_MODEL || isKlingO1Swap(m[1]) || m[1] === KLING_V4_SWAP_MODEL) ? { model: m[1] } : null;
+    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || m[1] === QWEN_VOICE_DESIGN_MODEL || m[1] === QWEN_VOICE_CLONING_MODEL || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || CRUN_VIDEO_TWIN_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || m[1] === SUNO_SEPARATION_MODEL || isKlingO1Swap(m[1]) || m[1] === KLING_V4_SWAP_MODEL) ? { model: m[1] } : null;
 }
 
 /** 'video', 'image', 'audio' (music), 'stems' (vocal split) or 'speech' for a Crun endpoint this adapter owns, else null. */
 export function endpointKind(endpoint) {
     const target = parseEndpoint(endpoint);
-    return target ? ([SUNO_MODEL, SUNO_SOUNDS_MODEL].includes(target.model) ? 'audio' : target.model === SUNO_SEPARATION_MODEL ? 'stems' : [QWEN_ENDPOINT, QWEN_VOICE_DESIGN_MODEL].includes(target.model) ? 'speech' : IMAGE_MODELS[target.model] || CRUN_IMAGE_TOOL_MODELS.includes(target.model) ? 'image' : 'video') : null;
+    return target ? ([SUNO_MODEL, SUNO_SOUNDS_MODEL].includes(target.model) ? 'audio' : target.model === SUNO_SEPARATION_MODEL ? 'stems' : [QWEN_ENDPOINT, QWEN_VOICE_DESIGN_MODEL, QWEN_VOICE_CLONING_MODEL].includes(target.model) ? 'speech' : IMAGE_MODELS[target.model] || CRUN_IMAGE_TOOL_MODELS.includes(target.model) ? 'image' : 'video') : null;
 }
 
 /**
@@ -151,6 +152,7 @@ export function buildRequest(target, inputs) {
     if (TEMPLATE_MODELS.has(target.model)) return buildTemplateRequest(target.model, inputs);
     if (target.model === QWEN_ENDPOINT) return buildQwenRequest(inputs);
     if (target.model === QWEN_VOICE_DESIGN_MODEL) return buildQwenVoiceDesignRequest(inputs);
+    if (target.model === QWEN_VOICE_CLONING_MODEL) return buildQwenVoiceCloningRequest(inputs);
     if (seedance25Task(target.model)) return buildSeedance25Request(seedance25Task(target.model), inputs);
     if (target.model === SUNO_MODEL) return buildSunoRequest(inputs);
     if (target.model === SUNO_SOUNDS_MODEL) return buildSunoSoundsRequest(inputs);
@@ -709,6 +711,21 @@ function buildQwenRequest(inputs) {
     if (!QWEN_INPUT_RULES.tts_voice.values.includes(voice)) return { ok: false, error: 'inputs_invalid:tts_voice' };
     if (!QWEN_INPUT_RULES.tts_language.values.includes(language)) return { ok: false, error: 'inputs_invalid:tts_language' };
     return { ok: true, body: { model: QWEN_ENDPOINT, input: { text, voice, language_type: language === 'auto' ? 'Auto' : language } } };
+}
+
+/** docs.crun.ai/models/qwen/qwen-tts-voice-cloning.json, read 2026-12-23: 600 characters, one reference clip of up to 60 seconds. */
+function buildQwenVoiceCloningRequest(inputs) {
+    const refused = refuseOtherKeys(inputs, new Set(['prompt', 'tts_language', 'audio_url', 'duration_seconds']));
+    if (refused) return refused;
+    const text = typeof inputs.prompt === 'string' ? inputs.prompt : '';
+    if (!text.trim()) return { ok: false, error: 'prompt_required' };
+    if (text.length > QWEN_SCRIPT_LIMIT) return { ok: false, error: 'inputs_invalid:prompt' };
+    const language = inputs.tts_language === undefined ? 'auto' : inputs.tts_language;
+    if (!QWEN_INPUT_RULES.tts_language.values.includes(language)) return { ok: false, error: 'inputs_invalid:tts_language' };
+    if (!isHttpsUrl(inputs.audio_url)) return { ok: false, error: 'inputs_invalid:audio_url' };
+    return { ok: true, body: { model: QWEN_VOICE_CLONING_MODEL, input: {
+        text, language_type: language === 'auto' ? 'Auto' : language, reference_audio: inputs.audio_url,
+    } } };
 }
 
 function buildQwenVoiceDesignRequest(inputs) {

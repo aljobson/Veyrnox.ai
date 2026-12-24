@@ -32,6 +32,7 @@ const NO_ARTICLE = Object.freeze({
         '/guides/[id]',
         '/oddlings',
         '/oddlings/[id]',
+        '/app/my-voice', // switched off (ADR-0404); write the article when it opens
         '/app/photo-studio',
         '/publish',
         '/legal/aup',
