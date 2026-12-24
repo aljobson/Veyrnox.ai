@@ -34,6 +34,22 @@ export function useOfferCatalog(active) {
   return active ? catalog : null;
 }
 
+// What a plan's credits make: the clip's model, length and price sit beside the count, so it never reads as finished videos.
+export function OfferCounts({ values, yearly }) {
+  const { t, locale } = useI18n();
+  const n = (value) => value.toLocaleString(locale);
+  const { images, clips, songs, clip, finished } = values;
+  const totals = (months) => ({ i: n(images * months), v: n(clips * months), d: n(clip.seconds), s: n(songs * months) });
+  return <>
+    <p className="mt-3 font-semibold">{t('app.b90.counts', totals(1))}</p>
+    {yearly && <p className="mt-2 font-semibold">{t('app.b90.annualCounts', totals(12))}</p>}
+    <p className="mt-2 text-sm text-[#C9CBD1]">
+      {t('app.b90.clip', { d: n(clip.seconds), m: clip.model, c: n(clip.credits) })}{' '}
+      {t('app.b90.finished', { d: n(finished.seconds), c: n(finished.credits), k: n(finished.clips) })}
+    </p>
+  </>;
+}
+
 export function OfferExample({ kind, catalog }) {
   const { t, locale } = useI18n();
   const video = useRef(null);

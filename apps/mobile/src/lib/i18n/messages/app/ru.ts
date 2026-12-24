@@ -39,7 +39,7 @@ export default {
     "toolsDir.section.productsAds": "Товары и реклама",
     "toolsDir.section.publishingStreaming": "Публикация и стриминг",
     "toolsDir.section.fileTools": "Инструменты для файлов",
-    "paywallOffer.annualCounts": "За 12 месяцев до {i} изображений, клипов по {d} с: {v} или {s} песен (до 60 секунд)",
+    "paywallOffer.annualCounts": "За 12 месяцев до {i} изображений, {v} клипов по {d} с или {s} песен (до 60 секунд)",
     "paywallOffer.image": "До {n} изображений в месяц по {c} кредитов",
     "paywallOffer.video": "Или клипы по {d} с с {m}: до {n} в месяц, кредитов за клип: {c}",
     "paywallOffer.finished": "Видео на {d} с: кредитов {c}, клипов {k}. Другие модели могут стоить дороже.",
