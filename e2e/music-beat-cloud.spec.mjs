@@ -146,6 +146,40 @@ test.describe('beat cloud saving on staging', () => {
     expect(read).toEqual({ length: size, head: 'RIFF' });
   });
 
+  test('the data export returns every section, with this beat, its versions and its recording', async () => {
+    const id = beatIdOf(second);
+    const started = await api(second, '/account/export', { method: 'POST' });
+    expect(started.status, `export start: ${started.body.error || 'ok'}`).toBe(200);
+    expect(started.body.sections).toEqual(expect.arrayContaining(['music_beats', 'music_beat_versions']));
+    const read = async section => {
+      const rows = [];
+      for (let cursor = null, pages = 0; pages < 200; pages++) {
+        const query = new URLSearchParams({ section, ...(cursor ? { after: cursor.after, key: cursor.key } : {}) });
+        const page = await api(second, `/account/export/${started.body.export_id}?${query}`);
+        if (page.status === 429) { await second.waitForTimeout(Math.min(60, page.body.retry_after_seconds || 5) * 1000); continue; }
+        expect(page.status, `${section}: ${page.body.error || 'ok'}`).toBe(200);
+        rows.push(...page.body.rows);
+        cursor = page.body.next;
+        if (!cursor) return rows;
+      }
+      throw new Error(`${section} did not finish`);
+    };
+    const counts = {};
+    let beats, versions;
+    for (const section of started.body.sections) {
+      const rows = await read(section);
+      counts[section] = rows.length;
+      if (section === 'music_beats') beats = rows;
+      if (section === 'music_beat_versions') versions = rows;
+    }
+    console.log('export rows by section', JSON.stringify(counts));
+    const beat = beats.find(row => row.beat_id === id);
+    expect(beat?.title).toBe(`${RUN} discarded`);
+    expect(beat.takes.map(take => take.status)).toEqual(['ready']);
+    expect(versions.filter(row => row.project_id === beat.id).length).toBeGreaterThanOrEqual(2);
+    expect(JSON.stringify([beats, versions])).not.toMatch(/r2_key|idempotency|user_id/);
+  });
+
   test('removing from the account keeps the copy on the device', async () => {
     const id = beatIdOf(second);
     await saved(second);
