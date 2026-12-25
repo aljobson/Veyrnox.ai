@@ -659,3 +659,15 @@ and 72 (2026-12-17). The charge varies between jobs; why is not confirmed.
 
 "Only a Veyrnox song version" no longer holds when `musicVideoOwnAudio` is on: a quote may name a private uploaded
 source instead. The switch is off. Decision, limits and the checks before launch: ADR-0397, Amendment 1. Migration 0731.
+
+## Amendment: the app's prompt takes the model's own limit (2026-12-25)
+
+Owner request. This replaces "The prompt is 280 characters" in the 2026-12-19 amendment, for the app; the website had already moved.
+
+- **Limit.** The app's prompt box, its home prompt box and the one Create box take what the chosen model takes: 3,500 for Veo 3.1
+  Lite, as on the website. The shared `PROMPT_MAX` is gone.
+- **What does not change.** A finished shot is still at most 800 characters in the form, the API and the database: the shot's
+  direction, the character and the prompt together. So a long prompt can fit the box and still be too long for a shot. The form
+  then names the shot and how far over it is, keeps the words and asks for no price.
+- **Also fixed.** The app now counts the look and the model's own limit in that check, as the website does. Before, a shot that was
+  too long for Wan 2.5 was only refused by the server.
