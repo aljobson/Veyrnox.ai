@@ -4,12 +4,16 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getSession, getOAuthAuthorizationDetails, onSessionChange, respondToOAuthAuthorization } from '../../../lib/authClient';
 
-const SCRIPT_SCHEMES = new Set(['javascript', 'data', 'vbscript', 'blob', 'file']);
+const BLOCKED_SCHEMES = new Set(['javascript', 'data', 'vbscript', 'blob', 'file', 'about', 'content', 'intent']);
 
-// Assistants may return to https, a local address or their own app scheme, but never to something that runs here.
+// Supabase validates the registered address. Only local CLI callbacks may use plain HTTP.
 function returnAddress(value) {
+  if (typeof value !== 'string' || value.length > 2048) return null;
   try {
-    return SCRIPT_SCHEMES.has(new URL(value).protocol.slice(0, -1)) ? null : value;
+    const url = new URL(value);
+    if (BLOCKED_SCHEMES.has(url.protocol.slice(0, -1))) return null;
+    if (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return null;
+    return url.href;
   } catch {
     return null;
   }
