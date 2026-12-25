@@ -1,6 +1,6 @@
 import { motionMedia } from './motionMedia.mjs';
 
-import { presenterTime } from './motionVoice.mjs';
+import { amplitudeBars, presenterTime } from './motionVoice.mjs';
 
 const localSources = new WeakMap();
 export const sceneSource = video => localSources.get(video);
@@ -105,6 +105,7 @@ export function motionFrame(project, images, reel, time, play, onError) {
   const pictures = images.slice();
   pictures[index] = image;
   const voice = images.voice;
+  if(voice?.visual) pictures.wave={style:voice.visual,bars:amplitudeBars(voice,time)};
   const target = presenterTime(voice, time);
   const video = voice?.video;
   if (video && target !== null && target < video.duration && voice.layout !== 'off') {

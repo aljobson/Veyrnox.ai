@@ -10,7 +10,7 @@ function Range({ title, value, change, min=0, max=100 }) {
   </label>;
 }
 
-export default function MotionCamera({ project, index, patch, edit, available, say }) {
+export default function MotionCamera({ project, index, patch, edit, available, nextPhoto, say }) {
   const scene=project.scenes[index];
   const settings=scene.camera || {};
   const [applied,setApplied]=useState(false);
@@ -49,6 +49,10 @@ export default function MotionCamera({ project, index, patch, edit, available, s
       <Range title={say('frameY')} value={settings.y??50} change={n=>change('y',n)}/>
     </div>}
     {select('layout','sceneGrid','view',layouts)}
+    {index+1<project.scenes.length && <>
+      <label className="block"><input type="checkbox" checked={!!settings.blend} onChange={e=>change('blend',e.target.checked)}/> {say('blendPhoto')}</label>
+      {settings.blend && !nextPhoto && <p role="status">{say('needNext')}</p>}
+    </>}
     <label className="block"><input type="checkbox" checked={!!settings.flip} onChange={e=>change('flip',e.target.checked)}/> {say('flipImage')}</label>
     {select('look','lookPreset','look',Object.keys(looks))}
     <Range title={say('adjustLight')} max={200} value={settings.light??100} change={n=>change('light',n)}/>

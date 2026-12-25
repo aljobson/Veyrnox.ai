@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { collections, motionTemplates, readMotion, shotPrompt, startMotion } from '../app/veyrnox/_lib/motionTemplates.mjs';
 import { plans, additionalPlans, planTreatment, articleBeats, savedDetails } from '../app/veyrnox/_lib/motionPlans.mjs';
 import { goals, starts, filterState } from '../app/veyrnox/_lib/motionDiscovery.mjs';
-import { formats } from '../app/veyrnox/_lib/motionFormats.mjs';
+import { formats, outputSize, videoSizes, stillSizes } from '../app/veyrnox/_lib/motionFormats.mjs';
 import { motionQuote, clipLengths } from '../app/veyrnox/_lib/motionDraft.js';
 import { validShotCount, currentPrice } from '../app/veyrnox/_lib/motionSequence.js';
 import { framing, readCamera, drawSource, layouts, movements } from '../app/veyrnox/_lib/motionCamera.mjs';
@@ -11,8 +11,79 @@ import { mockups, mockSizes, renderMockup } from '../app/veyrnox/_lib/motionMock
 import { publicSource, pageDetails } from '../app/veyrnox/_lib/motionLinks.mjs';
 import { highlights, clippedCues, clipRange } from '../app/veyrnox/_lib/motionCuts.mjs';
 import { POST } from '../app/api/v1/storefront/route.js';
+import { artDirections, artProject } from '../app/veyrnox/_lib/motionArt.mjs';
+import { amplitudeBars } from '../app/veyrnox/_lib/motionVoice.mjs';
+import { sequences, campaignDraft, campaignFormats } from '../app/veyrnox/_lib/motionCampaign.mjs';
+import { projects, openProject } from '../app/veyrnox/_lib/motionProjects.mjs';
 
 const project=startMotion(motionTemplates[0]);
+
+test('all 250 project links resolve to distinct, editable, unpriced drafts',()=>{
+  assert.equal(new Set(projects.map(row=>row.slug)).size,250);
+  assert.equal(new Set(projects.map(row=>row.subject)).size,250);
+  for(const row of projects){
+    assert.match(row.slug,/^[a-z0-9-]+$/);
+    const base=startMotion(motionTemplates.find(item=>item.id===row.template));
+    const draft=openProject(row,base);
+    assert.deepEqual(readMotion(draft),draft);
+    assert.equal(draft.footage,false);
+    assert.equal(draft.credits,undefined);
+    const prompts=draft.scenes.map((_,i)=>shotPrompt(draft,i));
+    assert.equal(new Set(prompts).size,3);
+    assert.ok(prompts.every(prompt=>prompt.includes(row.subject)));
+  }
+});
+
+test('file dimensions preserve orientation and do not alter the generation request',()=>{
+  const changed=readMotion({...project,movieSize:'1080p',frameSize:'4K'});
+  assert.deepEqual(outputSize('9:16',changed.movieSize,videoSizes),[1080,1920]);
+  assert.deepEqual(outputSize('9:16',changed.frameSize,stillSizes),[2304,4096]);
+  assert.deepEqual(outputSize('16:9','4K',videoSizes),[3840,2160]);
+  assert.deepEqual(outputSize('1:1','constructor',videoSizes),[1080,1080]);
+  assert.equal(shotPrompt(changed,0),shotPrompt(project,0));
+});
+
+test('all campaign placements reopen with copy and framing without inheriting private notes',()=>{
+  const copy={product:'Bag',hook:'Ready?',detail:'Canvas',offer:'Includes strap',action:'Explore'};
+  const original={...project,direction:'private note',elements:{prop:'private note'}};
+  assert.equal(sequences.length,17);
+  assert.equal(campaignFormats.length,7);
+  for(const angle of sequences.keys()){
+    const drafts=campaignFormats.map((ratio,i)=>{
+      const draft=readMotion(campaignDraft(original,copy,angle,i));
+      assert.equal(draft.ratio,ratio);
+      assert.equal(draft.scenes[3].line,copy.action);
+      assert.deepEqual(draft.scenes.map(scene=>scene.step),sequences[angle]);
+      assert.doesNotMatch(JSON.stringify(draft),/private note/);
+      return JSON.stringify(draft);
+    });
+    assert.equal(new Set(drafts).size,7);
+  }
+});
+
+test('each image treatment survives review and uses distinct views for a coordinated set',()=>{
+  assert.equal(new Set(artDirections.map(item=>item.direction)).size,51);
+  for(const item of artDirections){
+    const draft=artProject(project,'Ceramic cup',item.direction,true);
+    const resumed=readMotion(JSON.parse(JSON.stringify(draft)));
+    const prompts=draft.scenes.map((scene,i)=>shotPrompt(resumed,i,'image'));
+    assert.equal(new Set(prompts).size,draft.scenes.length);
+    assert.ok(prompts.every(text=>text.includes(item.direction) && text.includes('Ceramic cup')));
+    assert.equal(shotPrompt(draft,0,'image'),shotPrompt(resumed,0,'image'));
+    assert.equal(artProject(project,'Cup',item.direction,false).scenes[0].step,'');
+  }
+});
+
+test('waveform uses the edited audio window, excluding trimmed content',()=>{
+  const samples=new Float32Array(48000).fill(1);
+  samples.fill(0,12000,24000);
+  const track={audio:{sampleRate:48000,getChannelData:()=>samples},volume:1,
+    spans:[{start:0,end:.25,from:.25},{start:.25,end:.5,from:.7}],visual:'bars'};
+  assert.ok(amplitudeBars(track,.25).every(value=>value===0));
+  assert.equal(amplitudeBars(track,.5).at(-1),1);
+  assert.ok(amplitudeBars(track,2).every(value=>value===0));
+  assert.equal(amplitudeBars({...track,visual:''},.5),null);
+});
 
 test('clip ranges survive save and load, exclude captions outside the range and retime subtitles',()=>{
   const trim={from:4,to:6.5};

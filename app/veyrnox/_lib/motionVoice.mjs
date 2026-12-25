@@ -41,6 +41,24 @@ export function presenterTime(track, time) {
   return span ? track.offset + span.from + time - span.start : null;
 }
 
+// A short rolling amplitude trace follows the same edit list as playback.
+// Sample each bar on the output timeline to avoid leaking excluded phrases.
+export function amplitudeBars(track,time,count=48) {
+  if (!track?.visual || !track.audio) return null;
+  const data=track.audio.getChannelData(0);
+  const rate=track.audio.sampleRate;
+  return Array.from({length:count},(_,index)=>{
+    const start=time-(count-index)*.02;
+    const span=track.spans.find(item=>item.start<start+.02 && item.end>start);
+    if(!span)return 0;
+    const lo=Math.ceil((span.from+Math.max(start,span.start)-span.start)*rate);
+    const hi=Math.min(data.length,Math.floor((span.from+Math.min(start+.02,span.end)-span.start)*rate));
+    let peak=0;
+    for(let n=Math.max(0,lo);n<hi;n+=4)peak=Math.max(peak,Math.abs(data[n]));
+    return Math.min(1,Math.sqrt(peak*track.volume));
+  });
+}
+
 // Decode only the requested window. Never send source bytes to an API.
 export async function decodeVoice(file, offset, duration, signal) {
   if (!file?.size || file.size > 250000000 || !Number.isFinite(offset) || offset < 0 ||
@@ -90,7 +108,15 @@ export function startVoice(track, time, duration, exporting = false) {
     const output = exporting ? context.createMediaStreamDestination() : context.destination;
     const volume = context.createGain();
     volume.gain.value = track.volume;
-    volume.connect(output);
+    if(track.focus){
+      const lowCut=context.createBiquadFilter();
+      lowCut.type='highpass';
+      lowCut.frequency.value=85;
+      const compressor=context.createDynamicsCompressor();
+      compressor.threshold.value=-22;
+      compressor.ratio.value=3;
+      volume.connect(lowCut).connect(compressor).connect(output);
+    } else volume.connect(output);
     const ready = context.resume();
     let closed = false;
     return {
