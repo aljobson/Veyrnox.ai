@@ -133,9 +133,9 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
     const width = image.videoWidth || image.width;
     const height = image.videoHeight || image.height;
     const scale = Math.max(w / width, h / height) * (image.videoWidth ? 1 : 1 + 0.06 * phase);
-    const sw = width * scale;
-    const sh = height * scale;
-    ctx.drawImage(image, (w - sw) / 2, (h - sh) / 2, sw, sh);
+    const sw = width * scale * (scene.zoom ?? 100)/100;
+    const sh = height * scale * (scene.zoom ?? 100)/100;
+    ctx.drawImage(image, (w - sw)*(scene.horizontal ?? 50)/100, (h - sh)*(scene.vertical ?? 50)/100, sw, sh);
   } else {
     ctx.save();
     const wide = w > h * 1.2;
@@ -150,6 +150,18 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
     sculpture(ctx, template.layout, template.index + index, phase, accent);
     ctx.restore();
   }
+  if (pictures.voice?.video) {
+    const { video, layout, scale } = pictures.voice;
+    const full = layout === 'full';
+    const width = full ? w : size * scale;
+    const height = full ? h : Math.min(h * 0.38, width * video.videoHeight / video.videoWidth);
+    const x = full ? 0 : layout === 'right' ? w - width - pad : pad;
+    const y = full ? 0 : (h - height) / 2;
+    const fit = Math.max(width / video.videoWidth, height / video.videoHeight);
+    const sw = width / fit, sh = height / fit;
+    ctx.drawImage(video, (video.videoWidth-sw)/2, (video.videoHeight-sh)/2, sw, sh, x,y,width,height);
+    if (!full) { ctx.strokeStyle = accent; ctx.lineWidth = size * .004; ctx.strokeRect(x,y,width,height); }
+  }
   if (!artwork) {
     const shade = ctx.createLinearGradient(0, 0, 0, h);
     shade.addColorStop(0, '#04060bbd');
@@ -161,20 +173,32 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
     ctx.shadowColor = '#0009';
     ctx.shadowBlur = size * 0.018;
     copy(ctx, project.brand, pad, pad + 0.04 * size, w - 2 * pad, h * 0.095, size * 0.041, 750, '#fff');
-    const cue = project.burn !== false && project.cues?.find(item => time >= item.start && time < item.end);
-    if (cue) {
-      ctx.fillStyle = '#050711cf';
-      ctx.fillRect(pad * 0.75, h * 0.22, w - pad * 1.5, h * 0.19);
-      copy(ctx, cue.text, pad, h * 0.39, w - 2 * pad, h * 0.15, size * 0.056, 650, '#fff');
-    }
     const rise = (1 - clamp(phase * 5)) ** 3;
-    const bottom = h - pad + size * 0.05 * rise;
+    const anchor = scene.position === 'upper' ? .44 : scene.position === 'middle' ? .68 : 1;
+    const bottom = h * anchor - pad + size * 0.05 * rise;
     const y = copy(ctx, scene.line, pad, bottom, w - pad * 2, h * 0.15, size * 0.045, 500, '#f1f5fc');
     const top = copy(ctx, scene.title, pad, y - size * 0.02, w - pad * 2, h * 0.3, size * 0.12, 850, '#fff');
     ctx.fillStyle = accent;
     ctx.fillRect(pad, top - size * 0.035, size * (0.09 + 0.16 * (1 - rise)), size * 0.009);
+    if (project.burn !== false && project.cues?.length) {
+      const cue = (project.wordMode && project.words?.length ? project.words : project.cues).find(item => time >= item.start && time < item.end);
+      const bandY = h * (project.captionTop ?? 22) / 100;
+      if (project.coverBand) {
+        ctx.fillStyle = '#050711';
+        ctx.fillRect(0, bandY, w, h * 0.19);
+      } else if (cue) {
+        ctx.fillStyle = '#050711cf';
+        ctx.fillRect(pad * 0.75, bandY, w - pad * 1.5, h * 0.19);
+      }
+      if (cue) copy(ctx, cue.text, pad, bandY + h * 0.17, w - 2 * pad, h * 0.15, size * 0.056, 650, '#fff');
+    }
     ctx.fillStyle = '#050711';
-    ctx.fillRect(0, 0, w, h * clamp((phase - 0.93) / 0.07));
+    if (project.transition === 'fade') {
+      ctx.globalAlpha = clamp(Math.max(1 - phase * 10, phase * 10 - 9));
+      ctx.fillRect(0,0,w,h);
+    } else if (project.transition !== 'cut') {
+      ctx.fillRect(0, 0, w, h * clamp((phase - 0.93) / 0.07));
+    }
   }
   ctx.restore();
 }

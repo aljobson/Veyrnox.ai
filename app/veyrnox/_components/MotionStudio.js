@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { motionText } from '../_lib/motionText.js';
-import { motionTemplates, formats, sceneLengths } from '../_lib/motionTemplates.mjs';
+import { formats, sceneLengths } from '../_lib/motionFormats.mjs';
+import { motionTemplates } from '../_lib/motionTemplates.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 import { MotionSequence } from './MotionSequence.js';
 import { gatewayFetch } from '../_lib/gateway.js';
-import { motionFrame, motionVideo, pauseMotion } from '../_lib/motionPlayback.mjs';
+import { startVoice } from '../_lib/motionVoice.mjs';
+import { sceneSource, motionFrame, motionVideo, pauseMotion } from '../_lib/motionPlayback.mjs';
 import { downloadMotion, motionFormat, recordMotion, scenePack } from '../_lib/motionExport.mjs';
 import { useProjectsEnabled } from './ProjectsFlag.js';
 import { useEditorResource } from './editor/useEditorResource.js';
@@ -16,6 +18,7 @@ import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
 import { Modal } from './Modal.js';
 import { LibraryPicker } from './LibraryPicker.js';
 import { ProductImport, GarmentTransfer } from './MotionShop.js';
+import { StoryPlanner, LayoutSettings } from './MotionPlans.js';
 import MotionTranscript from './MotionTranscript.js';
 import { MotionPublish } from './MotionPublish.js';
 import { usePublishEnabled } from './PublishFlag.js';
@@ -80,11 +83,42 @@ export default function MotionStudio({ initial, resume, onClose }) {
   const [playing, setPlaying] = useState(false);
   const [recording, setRecording] = useState(false);
   const [movie, setMovie] = useState(null);
+  const [guides,setGuides] = useState(false);
+  const [original,setOriginal] = useState(false);
   const [tool, setTool] = useState('');
   const publish = usePublishEnabled();
   const [message, setMessage] = useState('');
   const [time, setTime] = useState(0);
-  const [images, setImages] = useState([]);
+  const [media, setImages] = useState([]);
+  const [track, setTrack] = useState(null);
+  const images = useMemo(() => Object.assign([...media], { voice: track }), [media, track]);
+  const monitor = useRef(null);
+  const playOffset = useRef(0);
+  function applyTrack(next, update = {}) {
+    if (!alive.current) { next?.video?.close(); return; }
+    if (track?.video && next?.video !== track.video) release(track.video);
+    if (next?.video) resources.current.add(next.video);
+    setTrack(next);
+    patch(update);
+    setPlaying(false);
+    setTime(0);
+  }
+  function togglePlay() {
+    if (playing) { setPlaying(false); return; }
+    try {
+      playOffset.current = time;
+      const source = startVoice(track, time, duration);
+      monitor.current = source;
+      source?.ready.then(() => {
+        if (monitor.current === source) source.play();
+      }).catch(() => { if (monitor.current === source) { setPlaying(false); setMessage(say('playError')); } });
+      setPlaying(true);
+    } catch { setMessage(say('playError')); }
+  }
+  useEffect(() => {
+    if (!playing) return;
+    return () => { monitor.current?.close(); monitor.current = null; };
+  }, [playing]);
   const [background, setBackground] = useState(null);
   const [reelError, setReelError] = useState(false);
   const base = motionMedia(template.id);
@@ -149,26 +183,42 @@ export default function MotionStudio({ initial, resume, onClose }) {
       setPlaying(false);
       setMessage(say('playError'));
     });
-    const paint = () => drawMotion(ctx, template, project, time, pictures);
-    const media = pictures[index];
-    if (media?.seeking && !playing) {
-      media.addEventListener('seeked', paint, { once: true });
-      return () => media.removeEventListener('seeked', paint);
+    const paint = () => {
+      drawMotion(ctx, template, project, time, pictures, original);
+      if (guides) {
+        const { width, height } = ctx.canvas;
+        ctx.save();
+        ctx.strokeStyle = project.accent;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12,8]);
+        ctx.strokeRect(width*.08,height*.1,width*.84,height*.8);
+        ctx.restore();
+      }
+    };
+    const media = [pictures[index], pictures.voice?.video].filter(item=>item?.seeking);
+    if (media.length && !playing) {
+      media.forEach(item => item.addEventListener('seeked', paint, { once: true }));
+      return () => media.forEach(item => item.removeEventListener('seeked', paint));
     }
     paint();
-  }, [template, project, time, index, recording, loading, images, reel, playing, say]);
+  }, [template, project, time, index, recording, loading, images, reel, playing, say, guides, original]);
   useEffect(() => {
     if (!playing) return;
-    let frame, last = performance.now();
+    const start = performance.now();
+    let frame;
     const tick = now => {
-      const elapsed = (now - last) / 1000;
-      last = now;
-      setTime(current => (current + elapsed) % duration);
+      const elapsed = Math.max(0, now - start) / 1000;
+      if (track && playOffset.current + elapsed >= duration) {
+        setPlaying(false);
+        setTime(0);
+        return;
+      }
+      setTime((playOffset.current + elapsed) % duration);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, duration]);
+  }, [playing, duration, track]);
 
   function close() {
     if (recording) { exportJob.current?.abort(); return; }
@@ -356,7 +406,7 @@ export default function MotionStudio({ initial, resume, onClose }) {
           <div className="min-w-0 lg:sticky lg:top-24">
             <canvas className="mx-auto max-h-[44dvh] max-w-full rounded-2xl border border-vx-border object-contain lg:max-h-[50dvh]" ref={canvas} width={width} height={height} aria-label={scene.title || template.name} />
             <div className="mt-3 flex items-center gap-3">
-              <button type="button" className={button} disabled={busy} onClick={() => setPlaying(!playing)}>{playing ? say('pause') : say('play')}</button>
+              <button type="button" className={button} disabled={busy} onClick={togglePlay}>{playing ? say('pause') : say('play')}</button>
               <input className="min-w-0 flex-1 accent-vx-accent" type="range" min={0} max={duration - 0.01} step={0.01} value={time} aria-label={say('seek')} disabled={busy} onChange={event => { setPlaying(false); setTime(Number(event.target.value)); }} />
               <span className="text-xs tabular-nums">{time.toFixed(1)} / {duration}s</span>
             </div>
@@ -364,10 +414,15 @@ export default function MotionStudio({ initial, resume, onClose }) {
               <button type="button" className={primary} disabled={locked || !format || invalidCues} onClick={record}>
                 {recording ? Math.floor(100 * time / duration) + '%' : say('export') + (format ? (format.startsWith('video/mp4') ? say('mp4') : say('webm')) : '')}
               </button>
-              <button className={button} type="button" disabled={locked} onClick={() => canvas.current.toBlob(blob => {
+              <button className={button} type="button" disabled={locked} onClick={() => {
+                const frame = document.createElement('canvas');
+                frame.width = width;
+                frame.height = height;
+                drawMotion(frame.getContext('2d'),template,project,time,motionFrame(project,images,reel,time,false));
+                frame.toBlob(blob => {
                 if (blob) downloadMotion(blob, template.id + '-' + (index + 1) + '.png');
                 else setMessage(say('pngError'));
-              })}>{say('still')}</button>
+              }); }}>{say('still')}</button>
               <button type="button" className={button} disabled={locked} onClick={save}>{say('save')}</button>
               <button type="button" className={button} disabled={locked || invalidCues} onClick={exportPack}>{say('pack')}</button>
               <button type="button" className={button} disabled={locked} onClick={async () => {
@@ -381,6 +436,8 @@ export default function MotionStudio({ initial, resume, onClose }) {
                 } catch { setMessage(link.href); }
               }}>{say('copyLink')}</button>
             </div>
+            <label className="mt-3 block text-xs"><input type="checkbox" disabled={locked} checked={original} onChange={e=>setOriginal(e.target.checked)} /> {say('beforeAfter')}</label>
+            {original && <p className="text-xs text-vx-fg-muted">{say('previewNote')}</p>}
             <p className="mt-3 text-xs leading-5 text-vx-fg-muted">
               {format ? say('exportInfo') : say('unsupported')}
             </p>
@@ -405,11 +462,17 @@ export default function MotionStudio({ initial, resume, onClose }) {
             <fieldset disabled={locked} className="min-w-0 space-y-4 text-sm disabled:opacity-65">
               <legend className="sr-only">{say('settings')}</legend>
               <div className="flex flex-wrap gap-2">
-                {Object.entries({ shop: say('store'), fit: say('transfer'), text: say('transcript') }).map(([key,title])=><button key={key} type="button" className={button+' aria-expanded:border-vx-accent'} aria-expanded={tool===key} onClick={()=>setTool(tool===key?'':key)}>{title}</button>)}
+                {Object.entries({ shop: say('store'), fit: say('transfer'), text: say('transcript'), story:say('guide'), layout:say('designPanel') }).map(([key,title])=><button key={key} type="button" className={button+' aria-expanded:border-vx-accent'} aria-expanded={tool===key} onClick={()=>setTool(tool===key?'':key)}>{title}</button>)}
               </div>
+              {tool==='story' && <StoryPlanner project={project} images={images} patch={update=>{
+                if (update.scenes) setImages(current => current.slice(0,update.scenes.length));
+                patch(update);
+              }} seek={setTime} say={say}/>}
+              {tool==='layout' && <LayoutSettings project={project} patch={patch} index={index} edit={edit} template={template} time={time}
+                images={images} reel={reel} guides={guides} setGuides={setGuides} say={say}/>}
               {tool==='shop' && <ProductImport project={project} patch={patch} say={say} />}
               {tool==='fit' && <GarmentTransfer project={project} review={setSequence} say={say} />}
-              {tool==='text' && <MotionTranscript project={project} patch={patch} seek={setTime} say={say} />}
+              {tool==='text' && <MotionTranscript clip={sceneSource(images[index])} track={track} apply={applyTrack} project={project} patch={patch} seek={setTime} say={say} />}
               {projectsEnabled && <button type="button" className={button} aria-expanded={kitOpen} onClick={() => setKitOpen(!kitOpen)}>{say('kit')}</button>}
               {projectsEnabled && kitOpen && <WorkspaceColors say={say} apply={patch} />}
               <div className="grid grid-cols-[1fr_auto] gap-3">
@@ -436,10 +499,11 @@ export default function MotionStudio({ initial, resume, onClose }) {
                 {project.scenes.map((item, i) => <button type="button" key={i} className={button + ' min-w-11 aria-pressed:border-vx-accent aria-pressed:text-vx-accent'} aria-pressed={index === i} aria-label={say('scene', { count: i + 1 }) + ' ' + item.title} onClick={() => select(i)}>{i + 1}</button>)}
                 <button type="button" className={button} disabled={project.scenes.length >= 8} onClick={() => changeOrder('add')}>{say('add')}</button>
               </div>
-              <p className="text-vx-accent">{scene.step}</p>
+              <label className="block">{say('shotDirection')}<textarea className={field} rows={2} maxLength={200} value={scene.step} onChange={event=>edit('step',event.target.value)}/></label>
               <label className="block">{say('titleText')}<input className={field} maxLength={60} value={scene.title} onChange={event => edit('title', event.target.value)} /></label>
               <label className="block">{say('caption')}<input className={field} maxLength={100} value={scene.line} onChange={event => edit('line', event.target.value)} /></label>
               <div className="flex flex-wrap gap-2">
+                {images[index] && <button type="button" className={button} onClick={()=>replace(null)}>{say('noMedia')}</button>}
                 <input hidden ref={file} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={event => {
                   void attach(event.target.files?.[0]);
                   event.target.value = '';
