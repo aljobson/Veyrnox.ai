@@ -1,6 +1,6 @@
 # ADR-0250: Privacy export from the phone
 
-Status: Proposed; implemented behind an unset flag, pending independent review.
+Status: Accepted; the server export is on in production since amendment 1. The phone screen stays email-only.
 
 Account > Your data offers a JSON copy prepared in the phone's private cache. The Worker starts one logged request, then serves bounded pages through service-role-only RPCs. Neither the server nor object storage gets a second copy of the personal data. The person shares or saves the completed file through the operating system share sheet. Media stays downloadable from Library; additional access requests go to the existing privacy email address.
 
@@ -64,3 +64,9 @@ Film Studio saved films (`film_studio_projects`, from #1476, behind two flags th
 5. Rollout of `PRIVACY_EXPORT_ENABLED` (staging first, then production) and the Worker binding slot it needs; the flag is absent from `wrangler.jsonc`.
 6. Updates to the GDPR/privacy page and the web Account copy to describe the in-app export.
 7. The not-exported table list above: which, if any, should be added to the file instead of the email route.
+
+## Amendment 1 (2026-12-25): the server export is on
+
+`privacyExportEnabled` is on when `APP_RUNTIME_FLAGS` has `"privacyExport": true`, or when the older `PRIVACY_EXPORT_ENABLED` var is `"true"`. Production is at its 128 text-binding cap, so the switch joins the shared binding and takes no slot. It is on in staging and, at the owner's word, in production, together with beat cloud saving (ADR-0345 amendment 2). Setting the key to false (or removing it) refuses both endpoints again.
+
+The phone's "Get a copy of your data" screen still sends people to email (#2321) and the web Account copy is unchanged, so no person sees a new button. What opens is the authenticated API: `POST /api/v1/account/export` and its pages, with the ownership, second-factor, restriction, daily and read limits above.

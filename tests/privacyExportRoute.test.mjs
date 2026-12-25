@@ -45,6 +45,21 @@ test('only exact true enables; missing config is typed', async () => {
     await error(await post(), 503, 'gateway_not_configured'); await error(await get(), 503, 'gateway_not_configured');
     assert.equal(calls.length, 0);
 });
+test('the shared runtime binding turns the export on only when privacyExport is exactly true', async () => {
+    delete process.env.PRIVACY_EXPORT_ENABLED;
+    results.start_privacy_export = { ok: true, export_id: auth, as_of: 'now', expires_at: 'later', resumed: false };
+    try {
+        for (const value of [undefined, 'nope', '{}', '{"privacyExport":"true"}', '{"privacyExport":false}']) {
+            if (value === undefined) delete process.env.APP_RUNTIME_FLAGS; else process.env.APP_RUNTIME_FLAGS = value;
+            await error(await post(), 404, 'not_found'); await error(await get(), 404, 'not_found');
+        }
+        assert.equal(calls.length, 0);
+        process.env.APP_RUNTIME_FLAGS = '{"privacyExport":true}';
+        assert.equal((await post()).status, 200); assert.equal((await get()).status, 200);
+    } finally {
+        if (saved.APP_RUNTIME_FLAGS === undefined) delete process.env.APP_RUNTIME_FLAGS; else process.env.APP_RUNTIME_FLAGS = saved.APP_RUNTIME_FLAGS;
+    }
+});
 test('start exposes only metadata and forwards assurance', async () => {
     results.start_privacy_export = { ok: true, export_id: auth, as_of: 'now', expires_at: 'later', resumed: true, cursor_salt: 'secret' };
     const res = await post(auth, 'aal2');
