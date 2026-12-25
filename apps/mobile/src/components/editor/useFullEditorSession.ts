@@ -55,7 +55,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const [snap, setSnap] = useState(true);
     const [ripple, setRipple] = useState<Ripple>('none');
     const [zoom, setZoom] = useState(PPF_DEFAULT);
-    const [privacyNotice, setPrivacyNotice] = useState(false);
+    const [privacyNotice, setPrivacyNotice] = useState<boolean | null>(null);
     const [history, setHistory] = useState({ canUndo: false, canRedo: false });
     const [frameStore] = useState(createFrameStore);
     const pendingTextSourcesRef = useRef(new Set<string>());
@@ -300,7 +300,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
             })
             .catch(error => { clearTimeout(timer); if (cancelled) return; if (isAccountChanged(error)) sync.accountChanged(); else if (sync.live()) setProblem(t('editor.fullFailed')); });
         SecureStore.getItemAsync('veyrnox.editorPrivacyNotice.v1')
-            .then((value) => { if (mounted.current && value !== 'seen') setPrivacyNotice(true); })
+            .then((value) => { if (mounted.current) setPrivacyNotice(value !== 'seen'); })
             .catch(() => { if (mounted.current) setPrivacyNotice(true); });
         return () => { cancelled = true; clearTimeout(timer); mounted.current = false; };
     }, [api, baseline, projectId, sync, attempt]);
