@@ -187,6 +187,7 @@ test('web page distinguishes initial loading from an unavailable response',()=>{
         '../../../_components/Main':{Main:({children})=>createElement('main',null,children)},
         '../../../_components/YourWinsCelebration':{YourWinsCelebration:()=>null},
         '../../../_components/WinsMixChart':{WinsMixChart:()=>null},
+        '../../../_components/recap/RecapLink':{RecapLink:()=>null},
         ...Object.fromEntries(['WinsHero','WinsHighlights','WinsTimeline','WinsModels','WinsPanels'].map(name=>[`../../../_components/wins/${name}`,{}])),
         '../../../_lib/yourWins':{useYourWins:()=>({owner:auth,data:null,loading})},
     }).default;

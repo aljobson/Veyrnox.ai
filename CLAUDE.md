@@ -94,6 +94,8 @@ If a build starts failing after a dependency change, bisect these three first.
   `CHECKIN_ENABLED` is exactly `"true"` or `APP_RUNTIME_FLAGS` has `"checkin": true`.
   Absent means off. On in production since 2026-10-24 (owner), in `APP_RUNTIME_FLAGS`
   since 2026-11-16; set the key to false to turn it off.
+- **Recap** (ADR-0407): `build_user_recap` is the only writer of `user_recaps`; it reads jobs and writes no money or job row. Only for the
+  verified account. `APP_RUNTIME_FLAGS` key `recap`: `"owner"` is administrators, `true` is everyone, anything else is off.
 - **Own-voice cloning** (ADR-0404): `own_voice_reserve` / `own_voice_complete` / `own_voice_remove` are the only
   writers of `own_voices`. A person saves only their own voice, with the current `OWN_VOICE_CONSENT_VERSION`, and
   the model's slot takes a saved voice and nothing else. Off unless `APP_RUNTIME_FLAGS` has `"ownVoice": true`.

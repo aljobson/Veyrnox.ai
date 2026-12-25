@@ -2,29 +2,22 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCatalog } from '../_lib/useCatalog.js';
-import { motionOffers } from '../_lib/motionDraft.js';
 import { writeStudioDraft } from '../_lib/landingDraft.js';
-import { planSequence } from '../_lib/motionSequence.js';
+import { planSequence, planVersions } from '../_lib/motionSequence.js';
 import { agentBrief, saveAgentBrief } from '../_lib/motionBrief.js';
 import { shotPrompt } from '../_lib/motionTemplates.mjs';
 import { LibraryPicker } from './LibraryPicker.js';
 import { field, button, primary } from './motionControls.js';
 
-export function PromptDraft({ project, index, say, save, review }) {
+export function PromptDraft({ project, index, say, save, review, pricing }) {
   const router = useRouter();
-  const { live, models, loading, reload } = useCatalog();
-  const [kind, setKind] = useState('video');
-  const [choice, setChoice] = useState('');
-  const [reference, setReference] = useState(null);
+  const { kind, setKind, setChoice, reference, setReference, offers, selected, total, loading, reload } = pricing;
+  const [count,setCount] = useState(1);
+  const {lengths,requested,setClipLength} = pricing;
+  const agentSupported = ['9:16','1:1','16:9'].includes(project.ratio);
   const [picking, setPicking] = useState(false);
   const [brief, setBrief] = useState(null);
   const [failed, setFailed] = useState(false);
-  const offers = live && !loading ? motionOffers(models, project, index, kind, !!reference) : [];
-  const selected = offers.find(item => item.id === choice) || offers[0];
-  const allPriced = selected && project.scenes.every((_, i) =>
-    motionOffers(models, project, i, kind, !!reference).some(item => item.id === selected.id));
-
   function handoff() {
     if (!selected) return;
     try {
@@ -51,6 +44,12 @@ export function PromptDraft({ project, index, say, save, review }) {
         <option value="video">{say('video')}</option>
         <option value="image">{say('image')}</option>
       </select>
+      {lengths.length>0 && <label className="block">{say('sourceLength')}
+        <select className={field} value={requested ?? ''} onChange={e=>{setClipLength(Number(e.target.value)||null);setChoice('');}}>
+          <option value="">{say('defaultLength')}</option>
+          {lengths.map(n=><option key={n} value={n}>{say('modelSeconds',{seconds:n})}</option>)}
+        </select>
+      </label>}
       {selected ? (
         <select className={field} aria-label={say('model')} value={selected.id} onChange={event => setChoice(event.target.value)}>
           {offers.map(offer => <option key={offer.id} value={offer.id}>
@@ -58,15 +57,27 @@ export function PromptDraft({ project, index, say, save, review }) {
           </option>)}
         </select>
       ) : <p className="text-sm" role="status">{loading ? say('checking') : say('unpriced')} {!loading && <button type="button" className="text-vx-accent" onClick={reload}>{say('retry')}</button>}</p>}
-      {allPriced && <button className={primary} type="button" onClick={() => review(planSequence(project, kind, selected, reference ? project.scenes.map(() => reference.id) : null))}>
-        {say('reviewAll', { count: project.scenes.length, total: selected.credits * project.scenes.length })}
+      {total && <button className={primary} type="button" onClick={() => review(planSequence(project, kind, selected, reference ? project.scenes.map(() => reference.id) : null))}>
+        {say('reviewAll', { count: project.scenes.length, total })}
       </button>}
+      {selected && <div className="space-y-2 border-t border-vx-border pt-3">
+        <label className="block">{say('takeCount')}
+          <select className={field} value={count} onChange={e=>setCount(Number(e.target.value))}>
+            {Array.from({length:4},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}
+          </select>
+        </label>
+        <p className="text-xs text-vx-fg-muted">{say('takeHelp')}</p>
+        <button className={button} type="button" onClick={()=>review(planVersions(project,kind,selected,index,count,reference?.id))}>
+          {say(count===1?'takeOne':'takeQuote',{count,total:selected.credits*count})}
+        </button>
+      </div>}
+      {!agentSupported && <p className="text-xs text-vx-fg-muted">{say('agentRatios')}</p>}
       <div className="flex flex-wrap gap-2">
         <button className={button} type="button" onClick={save}>{say('save')}</button>
-        <button className={button} type="button" aria-expanded={brief !== null} onClick={() => setBrief(brief === null ? agentBrief(project) : null)}>{say('agent')}</button>
+        <button className={button} type="button" aria-expanded={brief !== null} disabled={!agentSupported} onClick={() => setBrief(brief === null ? agentBrief(project) : null)}>{say('agent')}</button>
         <button className={button} type="button" disabled={!selected} onClick={handoff}>{say('oneShot')}</button>
       </div>
-      {brief !== null && <div className="space-y-2">
+      {agentSupported && brief !== null && <div className="space-y-2">
         <label>{say('agentBrief')}
           <textarea rows={5} className={field} value={brief} onChange={event => setBrief(event.target.value)} />
         </label>

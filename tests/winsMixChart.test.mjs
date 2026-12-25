@@ -171,6 +171,7 @@ test('the Wins page draws the chosen period with the same chart', () => {
         '../../../_components/YourWinsCelebration': { YourWinsCelebration: () => null }, '../../../_components/WinsMixChart': chart(),
         '../../../_components/wins/WinsHero': { WinsHero: ({ value, period }) => createElement('i', null, `hero ${period} ${value.creations.total}`) }, '../../../_components/wins/WinsHighlights': { WinsHighlights: () => null },
         '../../../_components/wins/WinsTimeline': { WinsTimeline: () => null }, '../../../_components/wins/WinsModels': { WinsModels: () => null }, '../../../_components/wins/WinsPanels': { WinsEditing: () => null, WinsSocial: () => null },
+        '../../../_components/recap/RecapLink': { RecapLink: () => null },
         '../../../_lib/yourWins': { useYourWins: options => { asked.push(options); return { owner: 'a', data: winsData, loading: false }; } },
     });
     const out = html(Page);

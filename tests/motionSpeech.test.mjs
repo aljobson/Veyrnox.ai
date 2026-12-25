@@ -5,6 +5,7 @@ import { speechEdit, wordChoices, presenterTime } from '../app/veyrnox/_lib/moti
 import { storyboard, productArchive, sizes, plans } from '../app/veyrnox/_lib/motionPlans.mjs';
 import { readMotion, startMotion, motionTemplates, shotPrompt } from '../app/veyrnox/_lib/motionTemplates.mjs';
 import { motionDocuments } from '../app/veyrnox/_lib/motionExport.mjs';
+import { motionQuote } from '../app/veyrnox/_lib/motionDraft.js';
 import { localVideo, templateVideo } from '../app/veyrnox/_lib/motionPlayback.mjs';
 import { readProducts } from '../app/veyrnox/_lib/motionProducts.mjs';
 
@@ -79,4 +80,24 @@ test('product drafts have numbered archive paths and exclude private captions', 
   assert.match(text,/001\/project.json/);
   assert.match(text,/002\/shots.txt/);
   assert.doesNotMatch(text,/private-speech|private-script/);
+});
+
+test('starter totals use one live model for every scene and respect model changes', () => {
+  const model = { id:'starter', name:'Starter', modality:'text-to-video', takesPrompt:true,
+    promptMax:2000, aspects:['9:16','16:9','1:1'], durations:[5], credits:7 };
+  const other = {...model,id:'alternative',credits:12};
+  for (const item of motionTemplates) {
+    const draft = startMotion(item);
+    const quote = motionQuote([other,model], draft);
+    assert.equal(quote.selected.id,model.id);
+    assert.equal(quote.total,21);
+    assert.equal(motionQuote([model,other],draft,0,'video',false,other.id).total,36);
+  }
+  assert.equal(motionQuote([],project).total,null);
+  assert.equal(motionQuote([{...model,gated:true}],project).total,null);
+  assert.equal(motionQuote([model],project,0,'video',true).total,null);
+  const longer = {...project,scenes:[...project.scenes,{step:'x'.repeat(200)}]};
+  const limited = {...model,promptMax:shotPrompt(project,0).length};
+  assert.equal(motionQuote([limited],longer).total,null);
+  assert.equal(motionQuote([limited,other],longer).total,48);
 });
