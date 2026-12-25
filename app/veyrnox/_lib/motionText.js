@@ -1,6 +1,15 @@
 import { tOr } from '../../../lib/i18n/translate.mjs';
 
 const english = {
+  "projectCount": "{count} project drafts",
+  "draftLibrary": "Project drafts",
+  "projectCategory": "Draft collection",
+  "allProjects": "All collections",
+  "projectFind": "Search project drafts",
+  "editProject": "Edit draft",
+  "nextProjects": "Show more drafts",
+  "libraryHint": "Each draft includes three shot directions and camera settings. Add your own media or review the generation price. Drafts open without rendered footage.",
+  "projectGenerate": "Generate · {total} credits",
   "fileSizes": "Export sizes",
   "nativeSize": "Default",
   "videoSize": "Video resolution",

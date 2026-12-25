@@ -49,6 +49,12 @@ In **Versions of this scene**, review one to four independent takes. The approva
 
 [The English catalogue](../../lib/i18n/messages/motion/en.mjs) includes original shot directions. Each approved card has a muted H.264 web copy and a JPEG poster. Keep source videos, job ledgers and credentials outside public assets. Update [the media manifest](../../app/veyrnox/_lib/motionMedia.mjs) after reviewing the crop, motion and framing. A missing or unapproved video uses the motion graphics treatment.
 
+## Project drafts
+
+The 250 project drafts are separate from the 127 video previews. Search by subject or choose a collection. Each draft opens with three editable shots, camera and colour settings and a brief. Add your own footage or review a live generation quote. The price changes with the selected model and settings. Opening a draft does not submit a job.
+
+Copy the starter link to share the original draft. Use Save project to preserve your edits. A shared link contains only the starter selection.
+
 ## Camera and effects
 
 Choose a scene with template footage, a photo or a video. Pick a camera movement or choose a custom start and end crop. Apply a colour treatment to one scene or copy the look to all scenes. Each scene keeps its own framing and layout. Save the project to keep these settings. The preview and video export use the same renderer.

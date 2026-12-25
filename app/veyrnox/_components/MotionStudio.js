@@ -76,7 +76,7 @@ function WorkspaceColors({ say, apply }) {
   );
 }
 
-export default function MotionStudio({ initial, resume, onClose, catalog, startTool = '' }) {
+export default function MotionStudio({ initial, projectSlug, resume, onClose, catalog, startTool = '' }) {
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
   const template = motionTemplates.find(item => item.id === initial.template);
@@ -455,6 +455,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
           <div>
             <p className="text-xs font-semibold text-vx-accent">{say('wordmark')} {template.collection}</p>
             <h2 id="motion-title" className="vx-display text-2xl">{template.name}</h2>
+            {projectSlug && <p className="text-sm text-vx-fg-muted">{initial.subject}</p>}
           </div>
           <button type="button" className={primary + ' order-last w-full tabular-nums sm:order-none sm:ms-auto sm:w-auto'}
             disabled={discard || locked || pricingLoading} onClick={reviewGeneration}>
@@ -501,7 +502,8 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
               <button type="button" className={button} disabled={locked} onClick={async () => {
                 const link = new URL('/app/templates', window.location.origin);
                 link.searchParams.set('collection', template.group);
-                link.searchParams.set('motion', template.id);
+                if(projectSlug) link.searchParams.set('motionProject',projectSlug);
+                else link.searchParams.set('motion', template.id);
                 link.hash = 'motion-templates';
                 try {
                   await navigator.clipboard.writeText(link.href);

@@ -14,8 +14,25 @@ import { POST } from '../app/api/v1/storefront/route.js';
 import { artDirections, artProject } from '../app/veyrnox/_lib/motionArt.mjs';
 import { amplitudeBars } from '../app/veyrnox/_lib/motionVoice.mjs';
 import { sequences, campaignDraft, campaignFormats } from '../app/veyrnox/_lib/motionCampaign.mjs';
+import { projects, openProject } from '../app/veyrnox/_lib/motionProjects.mjs';
 
 const project=startMotion(motionTemplates[0]);
+
+test('all 250 project links resolve to distinct, editable, unpriced drafts',()=>{
+  assert.equal(new Set(projects.map(row=>row.slug)).size,250);
+  assert.equal(new Set(projects.map(row=>row.subject)).size,250);
+  for(const row of projects){
+    assert.match(row.slug,/^[a-z0-9-]+$/);
+    const base=startMotion(motionTemplates.find(item=>item.id===row.template));
+    const draft=openProject(row,base);
+    assert.deepEqual(readMotion(draft),draft);
+    assert.equal(draft.footage,false);
+    assert.equal(draft.credits,undefined);
+    const prompts=draft.scenes.map((_,i)=>shotPrompt(draft,i));
+    assert.equal(new Set(prompts).size,3);
+    assert.ok(prompts.every(prompt=>prompt.includes(row.subject)));
+  }
+});
 
 test('file dimensions preserve orientation and do not alter the generation request',()=>{
   const changed=readMotion({...project,movieSize:'1080p',frameSize:'4K'});

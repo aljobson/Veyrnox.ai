@@ -1,5 +1,7 @@
 'use client';
 
+import { projects, openProject } from '../_lib/motionProjects.mjs';
+import MotionProjects from './MotionProjects.js';
 import { Icon } from './Icon.js';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -89,6 +91,8 @@ export function MotionCollection() {
   const catalog = useCatalog();
   const say = motionText(t);
   const [expanded, setExpanded] = useState(false);
+  const [library,setLibrary]=useState(false);
+  const [slug,setSlug]=useState('');
   const [workflows, setWorkflows] = useState(false);
   const [aspect,setAspect] = useState('');
   const [intent,setIntent] = useState('');
@@ -151,7 +155,15 @@ export function MotionCollection() {
     restore();
     const id = new URLSearchParams(location.search).get('motion');
     const item = motionTemplates.find(template => template.id === id);
-    const frame = item && requestAnimationFrame(() => setProject(startMotion(item)));
+    const requested=new URLSearchParams(location.search).get('motionProject');
+    const record=projects.find(entry=>entry.slug===requested);
+    const frame = (record || item) && requestAnimationFrame(() => {
+      if(record){
+        const base=motionTemplates.find(t=>t.id===record.template);
+        setSlug(record.slug);
+        setProject(openProject(record,startMotion(base)));
+      } else setProject(startMotion(item));
+    });
     window.addEventListener('popstate', restore);
     return () => {
       if (frame) cancelAnimationFrame(frame);
@@ -166,6 +178,7 @@ export function MotionCollection() {
     if (value) url.searchParams.set('frame',value);
     else url.searchParams.delete('frame');
     url.searchParams.delete('motion');
+    url.searchParams.delete('motionProject');
     window.history.replaceState(window.history.state,'',url);
   }
   function show(next,goal='') {
@@ -180,6 +193,7 @@ export function MotionCollection() {
     setActive(null);
     const url = new URL(window.location.href);
     url.searchParams.delete('motion');
+    url.searchParams.delete('motionProject');
     url.searchParams.delete('frame');
     if (goal) url.searchParams.set('goal',goal);
     else url.searchParams.delete('goal');
@@ -207,6 +221,9 @@ export function MotionCollection() {
           <p className="mt-1 text-xs text-vx-fg-body">{say('pricingHint')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button className={button} type="button" aria-expanded={library} onClick={()=>setLibrary(!library)}>
+            {say('projectCount',{count:projects.length})}
+          </button>
           <input type="file" ref={source} accept=".json,application/json" hidden onChange={load} />
           <button className={button} type="button" onClick={() => source.current.click()}>{say('load')}</button>
           <button className={button} type="button" aria-expanded={workflows} onClick={() => setWorkflows(!workflows)}>
@@ -222,6 +239,11 @@ export function MotionCollection() {
         </div>
       </div>
       {error && <p role="alert" className="mt-3 text-vx-warn">{say('invalid')}</p>}
+      {library && <MotionProjects say={say} catalog={catalog} open={(value,key,offer)=>{
+        setSlug(key);
+        setResume(offer?planSequence(value,'video',offer):null);
+        open(value);
+      }}/>}
       {workflows && <MotionWorkflows say={say} />}
       {temporary && <p role="status">{say('temporary')}</p>}
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={say('paths')}>
@@ -261,7 +283,15 @@ export function MotionCollection() {
         </ul>
       ) : <button type="button" className={button + ' mt-4'} onClick={() => show('')}>{say('reset')}</button>}
       {expanded && matches.length > limit && <button type="button" className={button + ' mt-4'} onClick={() => setLimit(limit + 12)}>{say('more')}</button>}
-      {project && <MotionStudio startTool={startTool} catalog={catalog} initial={project} resume={resume} onClose={() => { setProject(null); setResume(null); }} />}
+      {project && <MotionStudio projectSlug={slug} startTool={startTool} catalog={catalog} initial={project} resume={resume} onClose={() => {
+        if(slug){
+          const url=new URL(window.location.href);
+          url.searchParams.delete('motionProject');
+          window.history.replaceState(window.history.state,'',url);
+          setSlug('');
+        }
+        setProject(null); setResume(null);
+      }} />}
     </section>
   );
 }
