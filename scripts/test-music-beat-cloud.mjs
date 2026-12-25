@@ -178,6 +178,14 @@ try {
     await query('DELETE FROM auth.mfa_factors WHERE user_id=$1', [owner]);
     await query("UPDATE public.music_beat_projects SET created_at=now()+interval '1 minute' WHERE beat_id=$1", [extra]);
     assert.equal((await page(owner, beats, exportId)).rows.length, 1, 'a beat first saved after the export began is not listed');
+    await query('SAVEPOINT later');
+    await query("UPDATE public.music_beat_project_versions SET saved_at=now()+interval '1 minute' WHERE id=$1", [history.rows[0].id]);
+    await query("UPDATE public.music_beat_project_takes SET created_at=now()+interval '1 minute' WHERE id=$1", [take.take_id]);
+    assert.equal((await pages(versions, exportId, null)).rows.some(row => row.id === history.rows[0].id), false, 'a later version is not listed');
+    assert.deepEqual((await page(owner, beats, exportId)).rows[0].takes, [], 'a later take is not listed');
+    await query("SELECT public.freeze_account((SELECT id FROM public.users WHERE auth_id=$1),'export-test',NULL)", [owner]);
+    for (const reader of [beats, versions]) assert.equal((await page(owner, reader, exportId)).error, 'account_restricted');
+    await query('ROLLBACK TO SAVEPOINT later');
     await query('SAVEPOINT expired');
     const { id: past } = (await query("INSERT INTO public.privacy_export_requests(user_id,created_at,as_of,expires_at,aal) SELECT id,now()-interval '3 hours',now()-interval '3 hours',now()-interval '1 hour','aal1' FROM public.users WHERE auth_id=$1 RETURNING id", [owner])).rows[0];
     for (const reader of [beats, versions]) assert.equal((await page(owner, reader, past)).error, 'export_expired');

@@ -30,11 +30,14 @@ BEGIN
  ) SELECT coalesce(pg_catalog.jsonb_agg(data ORDER BY ord,tie),'[]'::jsonb),
  (SELECT pg_catalog.jsonb_build_object('after',ord,'key',tie) FROM page ORDER BY ord DESC,tie DESC LIMIT 1) INTO items,boundary FROM page;
  ELSIF p_section='music_beat_versions' THEN
- WITH page AS (
+ -- Choose the page by key first, so only its own documents are read and not all of the account's (up to 1,000).
+ WITH chosen AS MATERIALIZED (
+ SELECT v.id FROM public.music_beat_project_versions v WHERE v.user_id=actor AND v.saved_at<=cutoff
+ AND (after_at IS NULL OR (v.saved_at,v.id)>(after_at,after_id)) ORDER BY v.saved_at,v.id LIMIT n
+ ), page AS (
  SELECT pg_catalog.jsonb_build_object('id',v.id,'project_id',v.project_id,'revision',v.revision,'title',v.title,'doc_json',v.doc_json,
  'reason',v.reason,'saved_at',v.saved_at) AS data,v.saved_at AS ord,v.id AS tie
- FROM public.music_beat_project_versions v WHERE v.user_id=actor AND v.saved_at<=cutoff
- AND (after_at IS NULL OR (v.saved_at,v.id)>(after_at,after_id)) ORDER BY v.saved_at,v.id LIMIT n
+ FROM chosen c JOIN public.music_beat_project_versions v ON v.id=c.id
  ) SELECT coalesce(pg_catalog.jsonb_agg(data ORDER BY ord,tie),'[]'::jsonb),
  (SELECT pg_catalog.jsonb_build_object('after',ord,'key',tie) FROM page ORDER BY ord DESC,tie DESC LIMIT 1) INTO items,boundary FROM page;
  ELSE RETURN pg_catalog.jsonb_build_object('ok',false,'error','invalid_section'); END IF;

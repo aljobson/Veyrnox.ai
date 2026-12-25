@@ -74,5 +74,6 @@ keys, request keys and owner ids are never projected; the recordings stay downlo
 
 Order: apply 0742 to a database before its Worker has `beatCloud` on. If the switch is on and a reader is missing, the
 export answers `export_unavailable` instead of leaving saved beats out. For production, after 0742 is applied and the
-staging check above (two browsers, media, keyboard, both widths) has passed, the owner adds the same key to the
-production string. No app build is needed: the phone asks the server each time the screen opens.
+staging check above (two browsers, media, keyboard, both widths) has passed, first confirm that the privacy export
+itself answers in production: `PRIVACY_EXPORT_ENABLED` is not in `wrangler.jsonc`, and without it the export is 404 and
+the new sections reach nobody. Then the owner adds the same key to the production string. No app build is needed: the phone asks the server each time the screen opens.
