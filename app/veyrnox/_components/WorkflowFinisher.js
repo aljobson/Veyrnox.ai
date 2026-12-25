@@ -47,12 +47,12 @@ function Preview({ result, say }) {
   </div>;
 }
 
-export default function WorkflowFinisher({ mode, say }) {
+export default function WorkflowFinisher({ mode, say, initial = {} }) {
   const [options,setOptions] = useState({
     seconds: 2, movement: 'in', transition: 'cut', height: 720, aspect: 'source',
     effect: mode === 'restyle' ? 'mono' : 'none', amount: 100, audio: true,
   });
-  const [files,setFiles] = useState({});
+  const [files,setFiles] = useState(initial);
   const [allowed,setAllowed] = useState(false);
   const [result,setResult] = useState(null);
   const [progress,setProgress] = useState(null);
@@ -104,13 +104,23 @@ export default function WorkflowFinisher({ mode, say }) {
     <p>{say(mode+'Help')}</p>
     <p className="text-xs text-vx-fg-muted">{say('localHint')}</p>
     <fieldset disabled={busy} className="min-w-0 space-y-3">
-      {slots.map(({ id, kind }) => <label key={id} className="block">{say(id)}
+      {slots.map(({ id, kind, file }) => <div key={id}>
+        {file && <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="min-w-0 break-all text-xs font-semibold">{say(id)} · {file.name}</span>
+          <button type="button" className={button} onClick={()=>{
+            reset(); setAllowed(false); setFiles({ ...files, [id]:undefined });
+          }}>{say('removeFile')}</button>
+        </div>}
+        <label className="block">{file ? say('replaceFile') : say(id)}
         <input type="file" accept={inputs[kind]} className={field} onChange={event => {
           reset();
           setAllowed(false);
-          setFiles({ ...files, [id]: event.target.files?.[0] });
+          const picked = event.target.files?.[0];
+          if (picked) setFiles({ ...files, [id]: picked });
+          event.target.value = '';
         }}/>
-      </label>)}
+        </label>
+      </div>)}
       {slots.length > 1 && controls.transition}
       {mode === 'animate' && controls.movement}
       {slots.some(s => s.kind === 'image') && controls.seconds}

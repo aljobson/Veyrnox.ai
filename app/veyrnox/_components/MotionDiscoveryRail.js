@@ -9,6 +9,8 @@ import { buildReminder, dayStamp, motionLink } from '../_lib/motionReminder.mjs'
 import { discoveryCopy } from '../../../lib/i18n/messages/motion/workshop.mjs';
 import { CAMPAIGNS, editorLink, posterFor } from '../_lib/motionEvents.mjs';
 import { MotionEvents, useEventsCopy } from './MotionEvents';
+import { motionMedia } from '../_lib/motionMedia.mjs';
+import { StudioHomeLinks } from './StudioHomeLinks';
 
 // Goal collections the Templates page already understands (motionDiscovery.mjs `goals`).
 const GOALS = ['viral', 'marketing', 'presenter', 'shop', 'design', 'business', 'season'];
@@ -46,20 +48,20 @@ function CampaignRow() {
   const { say } = useEventsCopy();
   return (
     <section aria-label={say('campaignsTitle')} className="mt-4">
+      <h3 className="mb-2 text-sm font-semibold">{say('campaignsTitle')}</h3>
       <ul aria-label={say('campaignsLabel')} data-testid="motion-campaigns" className="flex snap-x gap-3 overflow-x-auto pb-2">
         {CAMPAIGNS.map((campaign) => {
           const poster = posterFor(campaign.template);
           return (
-            <li key={campaign.id} className="w-44 shrink-0 snap-start sm:w-52">
+            <li key={campaign.id} className="w-48 shrink-0 snap-start overflow-hidden rounded-2xl border border-vx-border bg-vx-panel sm:w-56">
+              {poster && <video controls muted playsInline preload="none" poster={poster}
+                src={motionMedia(campaign.template)+'.mp4'} aria-label={say('campaign.'+campaign.id+'.name')}
+                className="aspect-[4/5] w-full bg-black object-cover" />}
               <Link
                 href={editorLink(campaign.template)}
                 data-testid={`motion-campaign-${campaign.id}`}
-                className="block h-full overflow-hidden rounded-2xl border border-vx-border bg-vx-panel transition-[border-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-vx-accent"
+                prefetch={false} className="block hover:text-vx-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vx-accent"
               >
-                <span className="relative block aspect-video bg-vx-base">
-                  {poster && <img src={poster} alt="" width={320} height={180} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
-                  <span className="absolute start-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">Veyrnox.ai</span>
-                </span>
                 <span className="block p-3">
                   <span className="block text-xs font-semibold text-vx-accent">{say('kind.' + campaign.kind)}</span>
                   <span className="mt-0.5 block text-sm font-bold">{say("campaign." + campaign.id + ".name")}</span>
@@ -168,6 +170,7 @@ export function MotionDiscoveryRail({ models = [], live = false }) {
   return (
     <section aria-labelledby="motion-rail-title" className="mb-10" data-testid="motion-discovery-rail">
       <h2 id="motion-rail-title" className="vx-display text-balance text-[24px] sm:text-[28px]">{say('title')}</h2>
+      <StudioHomeLinks />
       <div className="mt-3"><GoalLinks say={say} /></div>
       <CampaignRow />
       <details className="group mt-3">

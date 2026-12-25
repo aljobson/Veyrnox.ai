@@ -1,6 +1,7 @@
 'use client';
 import { usePaidPress } from '../../_components/HardPaywallFlag';
-import { pluralKey } from '../../../../lib/i18n/translate.mjs';
+import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
+import { finishingCopy } from '../../../../lib/i18n/messages/motion/finishing.mjs';
 import { PricedGenerateButton } from '../../_components/create/PricedGenerateButton';
 
 export function CreateAction({
@@ -11,6 +12,9 @@ export function CreateAction({
 }) {
   const guard = usePaidPress();
   return (<>
+  {!offerNew && n > 1 && model?.kind === 'video' && <p role="status" className="text-sm font-semibold" data-testid="video-batch-size">
+    {tOr(t,'app.workflow.finish.batch',finishingCopy.batch,{count:number(n)})}
+  </p>}
   <div data-create-cost-card className="sticky bottom-3 z-30 rounded-2xl bg-vx-panel py-2 lg:static [[data-files-unused]~&]:static">
     <div data-assistant-target="create.cost" className="scroll-mt-24">
       <PricedGenerateButton assistantTarget="create.generate" describedBy="vx-generate-why"

@@ -5,6 +5,8 @@ import { aspectLabel } from '../../../../lib/platformFormats.js';
 import { takesImageCount, IMAGE_COUNTS } from '../../_lib/imageBatch';
 import { CreateControlMenu } from '../../_components/create/CreateControlMenu';
 import { CreateModelList } from './CreateModelList';
+import { tOr } from '../../../../lib/i18n/translate.mjs';
+import { finishingCopy } from '../../../../lib/i18n/messages/motion/finishing.mjs';
 import { ChipSelect } from '../../_components/ChipSelect';
 import { SmartCutShapeHint } from '../../_components/SmartCutShapeHint';
 import { CreateMorePanel } from './CreateMorePanel';
@@ -27,6 +29,9 @@ export function CreateChips({
               <SmartCutShapeHint actor={accountEpoch} video={model?.kind === 'video'} options={aspectOptions} value={aspect} onChange={setAspect} />
               {aspectOptions.length > 0 && <ChipSelect assistantTarget="create.aspect" aria-label={t("app.create.aspectHeading")} options={aspectOptions} value={aspect} onChange={setAspect} placement="down" icon="frameCorners" formatOption={aspectLabel} formatValue={(option) => option} />}
 
+    {state?.canBatchVideo && <ChipSelect aria-label={tOr(t,'app.workflow.finish.videos',finishingCopy.videos)}
+      options={IMAGE_COUNTS} value={state.videoCount} onChange={value => state.setVideoCount(value)}
+      placement="down" icon="gridFour" formatValue={value => `×${value}`} formatOption={String} />}
     {takesImageCount(model) && <ChipSelect assistantTarget="create.count" aria-label={t("app.create.imagesHeading")} options={IMAGE_COUNTS} value={count} onChange={setCount} placement="down" icon="gridFour" formatValue={(n) => `×${n}`} formatOption={(n) => String(n)} />}
     <CreateControlMenu assistantTarget="create.more" label={t('app.nav.side.more')} value={t('app.nav.side.more')} icon="sliders" closeLabel={t('app.templates.close')} closeOnSelect={false}>
       <CreateMorePanel {...state} />

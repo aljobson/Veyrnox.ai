@@ -20,7 +20,7 @@ const sendOne = submit.slice(submit.indexOf('await sendInOrder('));
 test('the Images control is shown for image models only', () => {
     assert.match(page, /\{takesImageCount\(model\) && <ChipSelect assistantTarget="create.count" aria-label="Images" options=\{IMAGE_COUNTS\} value=\{count\} onChange=\{setCount\}/);
     assert.equal((page.match(/assistantTarget="create.count"/g) || []).length, 1);
-    assert.match(page, /const n = imageCount\(model, count\);/);
+    assert.match(page, /const n = canBatchVideo \? videoCount : imageCount\(model, count\);/);
 });
 
 test('the total drives the price, the balance guard and the button', () => {

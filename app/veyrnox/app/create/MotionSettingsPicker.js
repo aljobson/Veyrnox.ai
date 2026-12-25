@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { studioShortcuts } from '../../_lib/studioShortcuts.mjs';
 import { modelAspectRatios } from '../../_lib/tokens.js';
 import { IMAGE_COUNTS, imageCount, takesImageCount } from '../../_lib/imageBatch.js';
-import { payableAfterSwitch } from '../../_lib/createSwitchPrice.js';
+import { payableAfterSwitch, takesVideoCount, videoOutputs } from '../../_lib/createSwitchPrice.js';
 import { finishingCopy } from '../../../../lib/i18n/messages/motion/finishing.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
@@ -17,6 +17,8 @@ import { button, field } from '../../_components/motionControls.js';
 import { workflowCopy as copy } from '../../../../lib/i18n/messages/motion/workshop.mjs';
 import { remixOptions, frameFields } from '../../_lib/createWorkflows.js';
 
+const CreateDesk = dynamic(() => import('../../_components/CreateDesk'), { ssr:false });
+const FinishGeneratedVideo = dynamic(() => import('../../_components/FinishGeneratedVideo'), { ssr:false });
 const PhotoWorkbench = dynamic(() => import('../../_components/PhotoWorkbench'), { ssr: false });
 const WorkflowFinisher = dynamic(() => import('../../_components/WorkflowFinisher'), { ssr: false });
 
@@ -39,9 +41,10 @@ function Preview({ file }) {
 function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const flow = workflows[mode];
   const offers = workflowOffers(state.models, mode);
-  const [count, setCount] = useState(state.count);
+  const [count, setCount] = useState(flow.modality.endsWith('-video') ? 1 : state.count);
   const [aspect, setAspect] = useState(state.aspect);
   const [search, setSearch] = useState('');
+  const [sizeFilter,setSizeFilter] = useState('');
   const [choice, setChoice] = useState('');
   const [duration, setDuration] = useState(null);
   const [tier, setTier] = useState('');
@@ -53,6 +56,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const [style, setStyle] = useState('painting');
   const exampleKey = (mode === 'restyle' ? style : mode) + 'Prompt';
   const pending = useRef(null);
+  const originalClip = useRef(null);
   useEffect(() => () => pending.current?.abort(), []);
   const offer = offers.find(item => item.model.id === choice) || offers[0];
   if (!offer) return <p role="status">{say('noModel')}</p>;
@@ -60,10 +64,19 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const quote = workflowQuote(offer, duration, tier);
   const ratios = modelAspectRatios(model);
   const ratio = ratios.includes(aspect) ? aspect : ratios[0];
-  const copies = imageCount(model, count);
+  const video = takesVideoCount(model);
+  const copies = video ? videoOutputs(model, count) : imageCount(model, count);
   const payable = payableAfterSwitch(model, { seconds: quote.seconds, resolution: quote.tier?.id,
-    count: copies, freeMap: state.freeMap });
-  const matching = offers.filter(item => item.model.name.toLowerCase().includes(search.trim().toLowerCase()));
+    count: copies, videoCount: copies, freeMap: state.freeMap });
+  const choices = offers.flatMap(item => {
+    const options = item.model.resolutionTiers?.options;
+    return (options?.length ? options : [null]).map(option => ({
+      item, price:workflowQuote(item, null, option?.id),
+    }));
+  });
+  const sizes = [...new Set(choices.map(row=>row.price.resolution).filter(Boolean))].sort();
+  const matching = choices.filter(({ item,price }) => (!sizeFilter || sizeFilter === price.resolution)
+    && item.model.name.toLowerCase().includes(search.trim().toLowerCase()));
   const tiers = model.resolutionTiers?.options || [];
   // Shortcuts only switch to real offers. Never infer speed or quality from the price.
   const shortcuts = {
@@ -73,6 +86,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     pro: offers.find(item => /\bpro\b/i.test(item.model.name)),
   };
   function selectModel(id) {
+    if (video && id !== model.id) setCount(1);
     setChoice(id);
     setDuration(null);
     setTier('');
@@ -98,6 +112,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
         const { sampleClip } = await import('../../_lib/motionPlayback.mjs');
         const frames = await sampleClip(file, flow.samples, controller.signal);
         if (controller.signal.aborted) return;
+        originalClip.current = file;
         setFiles(frames);
       } else {
         if (templateImageFileError(file) || !['image/jpeg','image/png','image/webp'].includes(file.type)) throw Error('format');
@@ -113,6 +128,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     state.chooseModel(model.id);
     if (ratio) state.setAspect(ratio);
     if (takesImageCount(model)) state.setCount(copies);
+    if (video) state.setVideoCount(copies, model.id);
     state.setResolution(quote.tier?.id || '');
     if (quote.seconds) state.setDuration(quote.seconds + 's');
     state.setCinemaOn(!!flow.cinema);
@@ -124,7 +140,9 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
       state.setSources(end ? { image: sources[0], endImage: sources[1] } : setSlotSources({}, 'image', sources));
       state.setConsent(consent);
     }
-    apply();
+    const seed = mode === 'frames' ? { first:files[0], last:files[1] }
+      : mode === 'extend' ? { original:originalClip.current } : null;
+    apply(seed ? { mode, modelId:model.id, files:seed } : null);
   }
   return <div className="space-y-3">
     <p className="text-vx-fg-body">{hint}</p>
@@ -142,13 +160,18 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
       <summary className="cursor-pointer font-semibold">{tr('compare')} · {offers.length}</summary>
       <input className={field} type="search" aria-label={tr('find')} placeholder={tr('find')}
         value={search} onChange={e => setSearch(e.target.value)} />
+      {sizes.length > 0 && <label className="mt-2 block">{tr('sizeFilter')}
+        <select className={field} value={sizeFilter} onChange={event=>setSizeFilter(event.target.value)}>
+          <option value="">{tr('allSizes')}</option>
+          {sizes.map(size=><option key={size}>{size}</option>)}
+        </select>
+      </label>}
       <p className="my-2 text-xs text-vx-fg-muted">{tr('base')} · {tr('priceEach')}</p>
       {!matching.length && <p role="status">{tr('empty')}</p>}
-      {matching.map(item => {
-        const base = workflowQuote(item, null, '');
-        return <button key={item.model.id} type="button" aria-pressed={item.model.id === model.id}
+      {matching.map(({ item,price:base }) => {
+        return <button key={item.model.id+'-'+base.resolution} type="button" aria-pressed={item.model.id === model.id && base.resolution === quote.resolution}
           className="flex min-h-12 w-full flex-wrap items-center justify-between gap-1 border-t border-vx-border py-2 text-start hover:text-vx-accent aria-pressed:text-vx-accent"
-          onClick={() => selectModel(item.model.id)}>
+          onClick={() => { selectModel(item.model.id); setTier(base.tier?.id || ''); }}>
           <span>{item.model.name}<span className="block text-xs">{[base.length,base.resolution].filter(Boolean).join(' · ')}</span></span>
           <strong>{state.creditLabel(base.price)}</strong>
         </button>;
@@ -169,11 +192,12 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
         {ratios.map(item => <option key={item}>{item}</option>)}
       </select>
     </label>}
-    {takesImageCount(model) && <label className="block">{tr('count')}
+    {(takesImageCount(model) || video) && <label className="block">{tr(video ? 'videos' : 'count')}
       <select className={field} value={copies} onChange={e => setCount(Number(e.target.value))}>
         {IMAGE_COUNTS.map(n => <option key={n} value={n}>{n}</option>)}
       </select>
     </label>}
+    {video && copies > 1 && <p className="text-xs text-vx-fg-muted">{tr('jobs')}</p>}
     {model.takesLoop && <label className="flex gap-2"><input type="checkbox" checked={loop}
       onChange={event => setLoop(event.target.checked)} />{say('loop')}</label>}
     {needsFiles && (occupied ? <p role="alert">{say('clear')}</p> : <>
@@ -215,6 +239,7 @@ export function MotionSettingsPicker({ state, onExample }) {
   const finish = finishingMode(mode);
   const tr = key => tOr(state.t, 'app.workflow.finish.' + key, finishingCopy[key]);
   const [applied, setApplied] = useState(false);
+  const [draft,setDraft] = useState(null);
   useEffect(() => {
     const key = new URLSearchParams(window.location.search).get('workflow');
     if (!Object.hasOwn(workflows, key)) return;
@@ -232,8 +257,13 @@ export function MotionSettingsPicker({ state, onExample }) {
     else url.searchParams.delete('finish');
     window.history.replaceState(window.history.state, '', url);
   }
-  if (!state.workflowReady) return null;
-  return <section data-testid="create-workflow" className="min-w-0 space-y-3 text-sm">
+  const videos = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('video/'));
+  return <>
+    {videos.length > 0 && <FinishGeneratedVideo jobs={videos} say={tr} draft={draft} />}
+    <div hidden={!state.workflowReady}>
+      <CreateDesk state={state} onExample={onExample} />
+    </div>
+    {state.workflowReady && <section data-testid="create-workflow"  className="min-w-0 space-y-3 text-sm">
     <button type="button" className={button + ' w-full text-vx-accent'} aria-expanded={open}
       onClick={() => { setApplied(false); setOpen(!open); }}>{say('title')} {open ? '−' : '+'}</button>
     {applied && <p role="status" className="text-vx-fg-body">{say('prepared')}</p>}
@@ -246,7 +276,7 @@ export function MotionSettingsPicker({ state, onExample }) {
       {finish && <button type="button" className={button + ' w-full'} aria-pressed={local}
         onClick={() => select(mode, !local)}>{tr(local ? 'back' : finish === 'photo' ? 'localPhoto' : 'local')}</button>}
       {local && (finish === 'photo' ? <PhotoWorkbench /> : <WorkflowFinisher mode={finish} say={tr} key={mode} />)}
-      <div hidden={local}><Settings label={tr} onExample={onExample} key={mode} mode={mode} state={state} say={say} apply={() => { setApplied(true); setOpen(false); }} /></div>
+      <div hidden={local}><Settings label={tr} onExample={onExample} key={mode} mode={mode} state={state} say={say} apply={next => { setDraft(next); setApplied(true); setOpen(false); }} /></div>
       {mode !== 'sound' && <details data-testid="studio-shortcuts" className="space-y-2">
         <summary className="cursor-pointer py-2 font-semibold">{tr(finish === 'photo' ? 'productTools' : 'moreShots')}</summary>
         <p className="text-xs text-vx-fg-muted">{tr('newDraft')}</p>
@@ -257,5 +287,6 @@ export function MotionSettingsPicker({ state, onExample }) {
         </div>
       </details>}
     </div>}
-  </section>;
+  </section>}
+  </>;
 }
