@@ -39,10 +39,17 @@ test('loops pause off-screen, in hidden tabs, on user request and for reduced mo
   assert.match(studio, /["']Pause dancing["'] : ["']Play dancing["']/);
 });
 
+test('the wall holds no canvas until a card is pointed at or focused, or is in view on a touch screen: a browser allows fewer WebGL contexts than there are cards', () => {
+  assert.match(studio, /playing=\{previewsPlaying && \(active \|\| !canHover\)\} onDemand/);
+  assert.match(studio, /event\.pointerType === 'mouse'/);
+  assert.match(studio, /onFocus=\{\(\) => setActive\(true\)\} onBlur=/, 'a keyboard user sees the dance too');
+  assert.match(preview, /\(!onDemand \|\| playing\)/);
+});
+
 test('motion never zooms beyond the full portrait and leaves the source untouched', () => {
   assert.doesNotMatch(css, /scale\(1[.\d]*\)/);
   assert.doesNotMatch(css, /@keyframes|transform:/);
-  assert.match(studio, /<CharacterPortrait oddling=\{oddling\} \/>/);
+  assert.match(studio, /<Image src=\{cardImage\(oddling\.id\)\}[^>]*object-contain/, 'the wall fits the whole picture, never crops it to the box');
 });
 
 test('all public originals have bounded puppet rigs while retired rig history stays harmless', () => {

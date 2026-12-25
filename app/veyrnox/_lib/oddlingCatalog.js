@@ -89,7 +89,7 @@ export const TILE_FOCUS = Object.freeze({
   proportions: 'body', neck: 'neck', left_arm: 'armLeft', right_arm: 'armRight', left_leg: 'legLeft', right_leg: 'legRight',
 });
 
-/** How the big preview is cropped while a category is open: close on the face for face work, on the head for hair, whole body otherwise. */
+/** How the mobile app crops its big preview while a category is open: close on the face for face work, on the head for hair, whole body otherwise. */
 export const CATEGORY_FOCUS = Object.freeze({ head: 'face', eyes: 'face', hair: 'head', who: 'body', body: 'body', skin: 'body', clothes: 'body', extras: 'head', limbs: 'body', finish: 'body' });
 
 const byId = new Map(CHARACTER_GROUPS.map((group) => [group.id, group]));
@@ -108,14 +108,10 @@ export const tileKind = (groupId) => (Object.hasOwn(TILE_FOCUS, groupId) ? 'mann
 /** The crop a tile of this group uses. */
 export const tileFocus = (groupId) => TILE_FOCUS[groupId] || 'body';
 
-export function categoryById(id) {
-  return CATALOG_CATEGORIES.find((category) => category.id === id) || CATALOG_CATEGORIES[0];
-}
-
 /** The groups of a category, in order, as full group objects (ids that do not exist are skipped). */
 export const categoryGroups = (category) => category.groupIds.map(catalogGroup).filter(Boolean);
 
-/** How many of a category's groups have a pick, for the rail badge. */
+/** How many of a category's groups have a pick, for the section summary. */
 export function categoryProgress(category, picks) {
   const groups = categoryGroups(category);
   return { picked: groups.filter((group) => picks?.[group.id]).length, total: groups.length };

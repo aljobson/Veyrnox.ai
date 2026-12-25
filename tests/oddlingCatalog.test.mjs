@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHARACTER_GROUPS } from '../app/veyrnox/_lib/character.js';
 import {
-  CATALOG_CATEGORIES, CATEGORY_FOCUS, CATEGORY_ICONS, TILE_FOCUS, SWATCHES, SLIDER_SCALES, controlKind, tileKind, tileFocus, categoryById, categoryGroups, categoryProgress, sliderPosition, sliderValue, catalogGroup,
+  CATALOG_CATEGORIES, CATEGORY_FOCUS, CATEGORY_ICONS, TILE_FOCUS, SWATCHES, SLIDER_SCALES, controlKind, tileKind, tileFocus, categoryGroups, categoryProgress, sliderPosition, sliderValue, catalogGroup,
 } from '../app/veyrnox/_lib/oddlingCatalog.js';
 
 const optionsOf = (id) => CHARACTER_GROUPS.find((group) => group.id === id).options.map(([value]) => value);
@@ -24,8 +24,6 @@ test('categories have unique ids, plain labels and a hint, and the first is the 
   const ids = CATALOG_CATEGORIES.map((category) => category.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const category of CATALOG_CATEGORIES) { assert.ok(category.label.length > 1 && category.hint.length > 5); assert.ok(categoryGroups(category).length > 0); }
-  assert.equal(categoryById('nope').id, CATALOG_CATEGORIES[0].id);
-  assert.equal(categoryById('hair').label, 'Hair');
 });
 
 test('colour groups have a swatch and a flat fill for every option, and no swatch for an option that does not exist', () => {
@@ -78,7 +76,7 @@ test('a slider position 0 is Any, positions map to the scale in order, and bad i
 });
 
 test('category progress counts the groups that have a pick', () => {
-  const eyes = categoryById('eyes');
+  const eyes = CATALOG_CATEGORIES.find(({ id }) => id === 'eyes');
   assert.deepEqual(categoryProgress(eyes, {}), { picked: 0, total: 5 });
   assert.deepEqual(categoryProgress(eyes, { eye_color: 'Blue', eye_size: 'Large', hair: 'Afro' }), { picked: 2, total: 5 });
   assert.deepEqual(categoryProgress(eyes, undefined), { picked: 0, total: 5 });

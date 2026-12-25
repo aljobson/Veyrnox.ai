@@ -17,9 +17,18 @@ const retiredFilmStudioKnowledge = {
         'Saving is free. The video stays in your Library until its source take expires, up to 90 days.',
     ]),
 };
+// The live figure beside the catalog was retired with its category tabs, and the page intro and preview notes were shortened.
 const retiredOddlingsKnowledge = {
+    headings: new Set(['Pick it, see it.']),
+    controls: new Set(['Catalog category']),
     descriptions: new Set([
         'Local moodboard preview; describe what to borrow below.',
+        'Build a fictional adult creator with a repeatable silhouette, worldview and show—then hand the finished draft to Create.',
+        'Explore expressive silhouettes, statement fashion, sculptural hair and contemporary basics. Choose head, body and individual feature sizes independently, then refine your character for portraits and motion. Dancing puppet previews in Explore are free: no generation or credits.',
+        'A simple preview. The final picture is made by AI from these choices.',
+        'Change anything, anytime, like a character creator. Every choice updates the real generation prompt.',
+        'MEET THE CAST · TAP A PORTRAIT FOR ITS CHARACTER SHEET',
+        'Free dancing puppet previews · blinking, breathing, head bobs, shoulder pumps, arm swings, hip shifts and alternating steps with still backgrounds · no generation or credits. Covered eyes use stylized shutters. Reduced-motion settings respected. For generated action videos, use Animate this character (paid).',
     ]),
 };
 const retiredSocialCinemaKnowledge = {
