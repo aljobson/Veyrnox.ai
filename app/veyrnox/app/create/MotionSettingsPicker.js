@@ -5,7 +5,7 @@ import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { sourceList, setSlotSources } from '../../../../lib/generationSourceSlots.mjs';
 import { workflows, workflowOffers, workflowQuote } from '../../_lib/createWorkflows.js';
 import { templateImageFileError } from '../../_lib/templateMediaHandoff.js';
-import { button, field, primary } from '../../_components/motionControls.js';
+import { button, field } from '../../_components/motionControls.js';
 
 const copy = {
   remix: 'Remix style', painting: 'Painted paper', anime: 'Anime', dance: 'Dance studio', neon: 'Neon streets',
@@ -36,7 +36,7 @@ const copy = {
   reading: 'Reading frames on this device…', failed: 'Could not read this file. Try another.',
   clear: 'Remove existing files in Create before adding new frames.',
   rights: 'I have permission to use these images and share them for generation.',
-  apply: 'Use settings', note: 'Per result before allowances. Review the total in Create before generating.',
+  apply: 'Use settings', note: 'per result before allowances. Review the total on Generate.',
   prepared: 'Settings applied. Review your prompt and files below.',
   framesPrompt: 'Begin with the composition of the first photo. Move smoothly toward the second photo and hold its composition at the end.',
   extendPrompt: 'Continue from this exact frame in one continuous shot. Preserve the subject, camera direction, lighting and surroundings.',
@@ -177,15 +177,17 @@ function Settings({ state, mode, apply, say }) {
       <input type="checkbox" checked={example} onChange={event => setExample(event.target.checked)} />
       <span>{say('example')}<span className="mt-1 block text-xs text-vx-fg-body">{say(exampleKey)}</span></span>
     </label>}
-    <button type="button" className={primary + ' w-full'} onClick={prepare}
+    <p className="text-sm text-vx-fg-body" aria-live="polite">
+      <strong className="text-vx-fg">{state.creditLabel(quote.price)}</strong> {say('note')}
+    </p>
+    <button type="button" className={button + ' w-full text-vx-accent'} onClick={prepare}
       disabled={needsFiles && (occupied || !complete || !consent || !!status)}>
-      {say('apply')} · <span aria-live="polite">{state.creditLabel(quote.price)}</span>
+      {say('apply')}
     </button>
-    <p className="text-xs text-vx-fg-muted">{say('note')}</p>
   </div>;
 }
 
-export function CreateWorkflow({ state }) {
+export function MotionSettingsPicker({ state }) {
   const [mode, setMode] = useState('video');
   const [open, setOpen] = useState(false);
   const [applied, setApplied] = useState(false);

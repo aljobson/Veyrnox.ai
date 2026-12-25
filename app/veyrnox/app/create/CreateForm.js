@@ -11,7 +11,7 @@ import { CreateFileNotice } from './CreateFileNotice';
 import { CreateChips } from './CreateChips';
 import { CreateKindTabs } from './CreateKindTabs';
 import { CreateStatus } from './CreateStatus';
-import { CreateWorkflow } from './CreateWorkflow';
+import { MotionSettingsPicker } from './MotionSettingsPicker';
 import { CreateAction } from './CreateAction';
 import { CreateNotices } from './CreateNotices';
 import { createInputBlockers, inputsRefused } from '../../_lib/createReadiness';
@@ -31,7 +31,7 @@ export function CreateForm({
       replacement={promptDisplay.hidden ? <TemplatePromptReady assistantTarget="create.prompt" ready={hydrated} onEdit={promptDisplay.reveal} status={promptDisplay.status} /> : null}>
       <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
     </PromptBox>;
-  const workflow = <CreateWorkflow key={state.accountEpoch} state={state} />;
+  const workflow = <MotionSettingsPicker key={state.accountEpoch} state={state} />;
   const files = <><CreateSources {...state} /><CreateFileNotice {...state} /></>;
   const chips = <CreateChips {...state} state={state} />;
   const action = <CreateAction {...state} />;
