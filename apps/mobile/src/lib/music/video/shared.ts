@@ -58,7 +58,7 @@ export async function resolvePress(input: Parameters<typeof press.resolvePress>[
 }
 
 const board = boardRules as unknown as {
-    LOOKS: readonly string[]; LOOK_MAX: number; PROMPT_MAX: number; CHARACTER_MAX: number; SHOT_MAX: number; MIN_SECONDS: number; MAX_SECONDS: number;
+    LOOKS: readonly string[]; LOOK_MAX: number; CHARACTER_MAX: number; SHOT_MAX: number; MIN_SECONDS: number; MAX_SECONDS: number;
     MUSIC_VIDEO_MODES: readonly MusicVideoMode[];
     MUSIC_VIDEO_IDEAS: readonly { readonly id: string; readonly mode: MusicVideoMode; readonly lookId: string }[];
     textProblem(value: unknown, max: number): 'blank' | 'long' | 'characters' | null;
@@ -72,7 +72,7 @@ const board = boardRules as unknown as {
     refitStoryboard(current: Board | null, fresh: string[]): Board;
     partBounds(durationMs: number, startMs: number, lengthSeconds: number): { startMs: number; lengthSeconds: number; maxStartMs: number; maxLength: number } | null;
 };
-export const { LOOKS, LOOK_MAX, PROMPT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, MAX_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, songSinger, refitStoryboard, partBounds } = board;
+export const { LOOKS, LOOK_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, MAX_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, songSinger, refitStoryboard, partBounds } = board;
 
 const BOARD_SUPPORTS_SHOT_SECONDS = board.shotCount(15, 5) === 3;
 const FRAME_ORDER: Readonly<Record<number, string>> = Object.freeze({ 5: '12354', 6: '125364' });
@@ -128,7 +128,7 @@ export const { limitText, composeShot, composeShots, overflowingShots, styleKey,
     limitText(value: string, max: number): { text: string; cut: boolean };
     composeShot(shot: string, words: { prompt?: string; character?: string }): string;
     composeShots(shots: readonly string[], words: { prompt?: string; character?: string }): string[];
-    overflowingShots(shots: readonly string[], words: { prompt?: string; character?: string }): { ordinal: number; length: number; over: number }[];
+    overflowingShots(shots: readonly string[], words: { prompt?: string; character?: string }, sent?: { look?: string; model?: MusicVideoModelOption }): { ordinal: number; length: number; over: number; max: number }[];
     styleKey(form: { lookId?: string | null; templateId?: string | null }): string;
     styleDirection(form: { lookId?: string | null; templateId?: string | null }, textOf: (key: string) => string): string;
     afterStyleChoice(form: Record<string, unknown>, lookId: string): Record<string, unknown>;
@@ -137,6 +137,9 @@ export const { limitText, composeShot, composeShots, overflowingShots, styleKey,
     hasVisual(form: Record<string, unknown>): boolean;
     videoRequest(input: Record<string, unknown>): Record<string, unknown>;
 };
+/** Typed text held to its limit. Text that was already longer, kept from a model that takes more, is never cut: the form says that it is too long. */
+export const limitTyped = (before: string, typed: string, max: number): { text: string; cut: boolean } =>
+    [...before].length > max ? { text: typed, cut: false } : limitText(typed, max);
 export interface MusicVideoModelOption {
     readonly id: string;
     readonly name: string;

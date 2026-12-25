@@ -41,8 +41,8 @@ The owner asked for this in chat. The same switches turn it on.
    Words sent to a Create form that is uploading or sending wait until that is done; anything typed there in the meantime wins.
    On the web, a type with nothing on sale opens the model Create falls back to, with the words.
 7. **Also fixed with the switch off:** in the app, choosing Image or Video on the Song page could leave Create on the type it had.
-   On the web, Home and the box refused more than 280 characters for an AI Music Video, which is the app's limit; they now use
-   the limit of the page itself (3,500).
+   On the web, Home and the box refused more than 280 characters for an AI Music Video, which was the app's limit; they now use
+   the limit of the page itself (3,500). The app followed on 2026-12-25 (ADR-0381, last amendment).
 
 ## Amendment 2 (2026-12-25): switched on
 

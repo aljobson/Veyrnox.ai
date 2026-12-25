@@ -4,7 +4,7 @@ import { type ComponentRef, useContext, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { Button, Text, TextField, themedStyles, useThemedStyles } from '../../ui';
 import { t } from '../../../lib/i18n';
-import { limitText } from '../../../lib/music/video/shared';
+import { limitTyped } from '../../../lib/music/video/shared';
 import { number, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError as VideoErrorValue } from '../../../lib/music/video/types';
 import { ds } from '../../../theme';
@@ -61,7 +61,7 @@ export function VideoTextField({ label, help, value, max, onChange, onBlur, prob
         <TextField testID={testID}
             onFocus={() => { sheet?.focus(group.current, true); }}
             style={pinned ? { paddingVertical: 0, maxHeight: threeLines } : sheet ? { maxHeight: Math.ceil((s.promptLine.lineHeight ?? 22) * scale) * 3 + 2 * ds.space.md } : undefined} autoFocus={autoFocus} label={label} value={value} multiline editable={!disabled} placeholder={placeholder} error={problem ?? undefined}
-            accessibilityHint={help} onBlur={() => { if (sheet && sheet.target() === group.current) sheet.focus(null, false); onBlur?.(); }} onChangeText={text => { const cut = limitText(text, max); setShortened(cut.cut); onChange(cut.text); }} />
+            accessibilityHint={help} onBlur={() => { if (sheet && sheet.target() === group.current) sheet.focus(null, false); onBlur?.(); }} onChangeText={text => { const cut = limitTyped(value, text, max); setShortened(cut.cut); onChange(cut.text); }} />
         <Text variant="caption" tone="tertiary" accessibilityLabel={t('musicVideo.characters', { count: number(length), max: number(max) })}>{count}</Text>
         {help ? <Text variant="footnote" tone="secondary">{help}</Text> : null}
         {shortened ? <Text variant="footnote" tone="warning" accessibilityRole="alert">{t('app.music.video.limit.shortened', { max: number(max) })}</Text> : null}

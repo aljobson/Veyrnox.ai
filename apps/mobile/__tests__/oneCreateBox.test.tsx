@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { handedRoute, oneCreateBox, wordsOver } from '../src/lib/oneCreateBox';
 import { useHandedType } from '../src/components/create/useHandedType';
 import { SONG_PROMPT_MAX } from '../src/lib/music/createHandoff';
-import { PROMPT_MAX as VIDEO_WORDS_MAX } from '../src/lib/music/video/shared';
+import { MUSIC_VIDEO_MODELS } from '../src/lib/music/video/shared';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: (...args: unknown[]) => mockPush(...args) }) }));
@@ -32,7 +32,7 @@ test('Song and Music Video open their own screen with the words, and with nothin
 
 test('an emoji counts as one character, as in the screens the words go to', () => {
     expect(wordsOver('song', '🎵'.repeat(SONG_PROMPT_MAX))).toBe(0);
-    expect(wordsOver('musicVideo', '🎵'.repeat(VIDEO_WORDS_MAX + 3))).toBe(3);
+    expect(wordsOver('musicVideo', '🎵'.repeat(MUSIC_VIDEO_MODELS[0].promptMax + 3))).toBe(3);
 });
 
 test('the draft is saved before the other screen opens', async () => {
@@ -42,7 +42,7 @@ test('the draft is saved before the other screen opens', async () => {
 });
 
 test('words too long are never cut: nothing opens, the message says so, and its button goes there without them', async () => {
-    const long = 'a'.repeat(VIDEO_WORDS_MAX + 1);
+    const long = 'a'.repeat(MUSIC_VIDEO_MODELS[0].promptMax + 1);
     await draw(long); await act(async () => { await hand.hand('musicVideo', long); });
     expect(mockPush).not.toHaveBeenCalled();
     expect(find('create-type-refused')).toBeDefined();
@@ -51,7 +51,7 @@ test('words too long are never cut: nothing opens, the message says so, and its 
 });
 
 test('shortening the words takes the message away', async () => {
-    const long = 'a'.repeat(VIDEO_WORDS_MAX + 1);
+    const long = 'a'.repeat(MUSIC_VIDEO_MODELS[0].promptMax + 1);
     await draw(long); await act(async () => { await hand.hand('musicVideo', long); });
     await draw('short enough');
     expect(find('create-type-refused')).toBeUndefined();
