@@ -1,15 +1,12 @@
 import { motionConcepts, packs } from '../../../lib/i18n/messages/motion/en.mjs';
 import { productLink } from './motionProducts.mjs';
 import { validateSubtitleCues } from './subtitleTranscript.js';
+import { formats, palette, sceneLengths } from './motionFormats.mjs';
 export const collections = packs.map(([id, name]) => ({ id, name }));
 export const motionTemplates = packs.flatMap(([group, collection, layout, ratio, steps, entries]) =>
   entries.map(([id, name, headline, direction], index) => ({
     id, name, headline, direction, group, collection, layout, ratio, steps: steps.split('|'), index,
   })));
-
-export const palette = ['#55f2d6', '#b99aff', '#f1c75b', '#ff9678', '#91e8ff', '#f99dc8'];
-export const formats = { '9:16': [720, 1280], '1:1': [1080, 1080], '16:9': [1280, 720] };
-export const sceneLengths = [2, 3, 4, 5, 6, 8, 10];
 
 export function startMotion(template) {
   return {

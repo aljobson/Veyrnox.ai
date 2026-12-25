@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { motionText } from '../_lib/motionText.js';
-import { motionTemplates, formats, sceneLengths } from '../_lib/motionTemplates.mjs';
+import { formats, sceneLengths } from '../_lib/motionFormats.mjs';
+import { motionTemplates } from '../_lib/motionTemplates.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 import { MotionSequence } from './MotionSequence.js';

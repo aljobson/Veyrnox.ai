@@ -1,6 +1,7 @@
 import { startVoice } from './motionVoice.mjs';
 import { drawMotion } from './motionRenderer.mjs';
-import { formats, shotPrompt } from './motionTemplates.mjs';
+import { formats } from './motionFormats.mjs';
+import { shotPrompt } from './motionTemplates.mjs';
 import { projectArchive } from './projectArchive.mjs';
 import { subtitlesSrt, subtitlesVtt } from './subtitleTranscript.js';
 import { motionFrame, pauseMotion, seekMotion } from './motionPlayback.mjs';
