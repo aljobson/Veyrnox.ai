@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { workflows } from '../_lib/createWorkflows.js';
+import { studioShortcuts } from '../_lib/studioShortcuts.mjs';
 import { workflowCopy } from '../../../lib/i18n/messages/motion/workshop.mjs';
 import { finishingCopy } from '../../../lib/i18n/messages/motion/finishing.mjs';
 import { tOr } from '../../../lib/i18n/translate.mjs';
@@ -37,6 +38,7 @@ export default function MotionWorkflows({ say }) {
       [group.title, item.label].join(' ').toLowerCase().includes(term)) }))
     .filter(group => group.items.length);
   const shortcuts = [
+    { id:'studio', title:tr('studio'), items:studioShortcuts.map(({ href, key }) => ({ href, label:tr(key) })) },
     { id:'guided', title:tr('guided'), items:Object.keys(workflows).map(key =>
       ({ label:tOr(t, 'app.workflow.'+key, workflowCopy[key]), href:'/app/create?workflow='+key })) },
     { id:'local', title:tr('freeTools'), items:['video','frames','extend','restyle','animate','edit'].map(key =>

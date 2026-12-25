@@ -1,6 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { studioShortcuts } from '../../_lib/studioShortcuts.mjs';
 import { modelAspectRatios } from '../../_lib/tokens.js';
 import { IMAGE_COUNTS, imageCount, takesImageCount } from '../../_lib/imageBatch.js';
 import { payableAfterSwitch } from '../../_lib/createSwitchPrice.js';
@@ -245,6 +247,15 @@ export function MotionSettingsPicker({ state, onExample }) {
         onClick={() => select(mode, !local)}>{tr(local ? 'back' : finish === 'photo' ? 'localPhoto' : 'local')}</button>}
       {local && (finish === 'photo' ? <PhotoWorkbench /> : <WorkflowFinisher mode={finish} say={tr} key={mode} />)}
       <div hidden={local}><Settings label={tr} onExample={onExample} key={mode} mode={mode} state={state} say={say} apply={() => { setApplied(true); setOpen(false); }} /></div>
+      {mode !== 'sound' && <details data-testid="studio-shortcuts" className="space-y-2">
+        <summary className="cursor-pointer py-2 font-semibold">{tr(finish === 'photo' ? 'productTools' : 'moreShots')}</summary>
+        <p className="text-xs text-vx-fg-muted">{tr('newDraft')}</p>
+        <div className="flex flex-wrap gap-2">
+          {studioShortcuts.filter(entry => (entry.tool !== 'versions') === (finish === 'photo')).map(entry =>
+            <Link key={entry.key} className={button + ' inline-flex items-center'} target="_blank" rel="noopener noreferrer"
+              prefetch={false} href={entry.href}>{tr(entry.key)}</Link>)}
+        </div>
+      </details>}
     </div>}
   </section>;
 }
