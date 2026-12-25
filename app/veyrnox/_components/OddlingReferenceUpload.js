@@ -13,7 +13,7 @@ export function OddlingReferenceUpload({ references, max, onAdd, onRemove, onMov
   return (
     <div data-assistant-target="oddlings.reference" className="space-y-3">
       {canAdd && (
-        <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl bg-vx-fg/[0.05] px-4 text-center transition-colors hover:bg-vx-fg/[0.09] focus-within:outline-solid focus-within:outline-2 focus-within:outline-vx-accent ${references.length ? 'py-3' : 'py-8'}`}>
+        <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl bg-vx-fg/[0.05] px-4 text-center transition-colors hover:bg-vx-fg/[0.09] focus-within:outline-solid focus-within:outline-2 focus-within:outline-vx-accent ${references.length ? 'py-3' : 'py-8'}`}>
           <Icon name="image" size={24} className="mb-1 text-vx-fg-muted" />
           <span className="text-sm font-bold text-vx-fg">{references.length && max === 1 ? t("app.oddlings.replace") : t("app.oddlings.uploadPhoto")}</span>
           <span className="text-xs text-vx-fg-muted">{t("app.oddlings.optionalReference")}</span>

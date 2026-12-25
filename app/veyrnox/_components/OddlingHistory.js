@@ -9,7 +9,7 @@ export function OddlingHistory({ items, highlightedId, onLoad }) {
   const { t, locale } = useI18n();
   if (!items.length) {
     return (
-      <div className="mt-8 rounded-3xl border border-dashed border-vx-border p-12 text-center">
+      <div className="mt-8 rounded-2xl border border-dashed border-vx-border p-12 text-center">
         <h2 className="text-xl font-extrabold">{t("app.oddlings.noPassports")}</h2>
         <p className="mt-2 text-sm text-vx-fg-muted">{t("app.oddlings.saveHelp")}</p>
       </div>
@@ -18,7 +18,7 @@ export function OddlingHistory({ items, highlightedId, onLoad }) {
   return (
     <div className="mt-6 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
       {items.map((item) => (
-        <article key={item.id} data-saved-passport-id={item.id} data-assistant-target={highlightedId === item.id ? 'oddlings.saved' : undefined} className="scroll-mt-24 rounded-3xl border border-vx-border bg-vx-panel p-5">
+        <article key={item.id} data-saved-passport-id={item.id} data-assistant-target={highlightedId === item.id ? 'oddlings.saved' : undefined} className="scroll-mt-24 rounded-2xl border border-vx-border bg-vx-panel p-5">
           <span className="text-sm font-semibold text-vx-accent">{t("app.oddlings.savedPassport")}</span>
           <h2 className="mt-2 text-xl font-extrabold">{item.name}</h2>
           <p className="mt-2 text-xs leading-relaxed text-vx-fg-muted">{item.picks.oddling_obsession || t("app.oddlings.noPremise")}</p>

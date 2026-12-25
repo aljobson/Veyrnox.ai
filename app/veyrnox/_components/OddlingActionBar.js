@@ -13,7 +13,7 @@ import { characterOptionLabel } from '../_lib/characterOptions';
 function SelectedTraits({ id, picked, onRemove, onClear }) {
   const { t } = useI18n();
   return (
-    <div id={id} className="rounded-2xl border border-vx-border bg-vx-base p-3">
+    <div id={id} className="rounded-xl border border-vx-border bg-vx-base p-3">
       <ul className="flex max-h-[min(10rem,20dvh)] flex-wrap gap-1.5 overflow-y-auto">
         {picked.map(({ group, value }) => {
           const label = `${tOr(t, `app.data.character.${group.id}`, group.label)}: ${characterOptionLabel(group.id, value)}`;
@@ -53,7 +53,7 @@ export function OddlingActionBar({ mode, picks, onPick, onClear, onSurprise, onC
     : cost == null ? t("app.oddlings.checkingPrice")
       : portrait ? t("app.oddlings.generatePortrait") : t("app.oddlings.animate");
   return (
-    <div className="sticky bottom-0 z-20 space-y-2 border-t border-vx-border bg-vx-panel/95 p-3 backdrop-blur-sm lg:static lg:rounded-b-3xl">
+    <div className="sticky bottom-0 z-20 space-y-2 border-t border-vx-border bg-vx-panel/95 p-3 backdrop-blur-sm lg:static lg:rounded-b-2xl">
       {notice && <p data-testid="oddling-notice" role="status" className="rounded-xl border border-vx-accent/30 bg-vx-accent/[0.06] px-3 py-2 text-xs text-vx-accent">{notice}</p>}
       {creditWarning && <CreditWarning {...creditWarning} />}
       {selectedOpen && <SelectedTraits id="oddling-selected" picked={picked} onRemove={onPick} onClear={onClear} />}

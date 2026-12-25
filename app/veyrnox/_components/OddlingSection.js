@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 export function OddlingSection({ icon, title, summary, open, onToggle, children, ...rest }) {
   const bodyId = useId();
   return (
-    <section {...rest} className="overflow-hidden rounded-2xl border border-vx-border bg-vx-base">
+    <section {...rest} className="overflow-hidden rounded-xl border border-vx-border bg-vx-base">
       <h2>
         <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={onToggle} className="flex min-h-12 w-full items-center gap-2.5 px-3.5 text-start text-sm font-semibold text-vx-fg hover:bg-vx-fg/[0.04] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vx-accent">
           <span className="text-vx-fg-muted" aria-hidden="true">{icon}</span>

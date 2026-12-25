@@ -338,13 +338,13 @@ export default function OddlingStudio() {
   return (
     <>
       <div data-oddling-studio className="grid min-h-[calc(100dvh-4rem)] items-start gap-3 p-2 sm:p-3 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
-        <aside data-assistant-target="oddlings.builder" data-assistant-loaded-passport={loadedPassportId || undefined} className="flex min-w-0 flex-col rounded-3xl border border-vx-border bg-vx-panel lg:sticky lg:top-[4.75rem] lg:h-[calc(100dvh-5.5rem-var(--vx-notice-room,0px))]">
+        <aside data-assistant-target="oddlings.builder" data-assistant-loaded-passport={loadedPassportId || undefined} className="flex min-w-0 flex-col rounded-2xl border border-vx-border bg-vx-panel lg:sticky lg:top-[4.75rem] lg:h-[calc(100dvh-5.5rem-var(--vx-notice-room,0px))]">
           <div ref={builderScroll} className="space-y-2 p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-width:thin]">
             <div className="grid grid-cols-2 rounded-full bg-vx-base p-1" role="tablist" aria-label={t("app.oddlings.creationMode")}>
               <button type="button" role="tab" aria-selected={mode === 'portrait'} onClick={() => setMode('portrait')} className={segment(mode === 'portrait')}>{t("app.oddlings.create")}</button>
               <button type="button" role="tab" aria-selected={mode === 'motion'} onClick={() => setMode('motion')} className={segment(mode === 'motion')}>{t("app.oddlings.motion")}</button>
             </div>
-            <div className="relative overflow-hidden rounded-2xl bg-black">
+            <div className="relative overflow-hidden rounded-xl bg-black">
               <Image src="/oddlings/oddling-hair-parade.webp" alt="" width={1600} height={800} priority sizes="(max-width: 1024px) 100vw, 400px" className="h-32 w-full object-cover object-[50%_12%] sm:h-40 lg:h-32" />
               <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/20 to-transparent" />
               <h1 data-testid="oddling-title" className="vx-display absolute inset-x-0 bottom-0 p-3.5 text-2xl text-white">{t("app.oddlings.title")}</h1>
@@ -355,7 +355,7 @@ export default function OddlingStudio() {
             {mode === 'portrait' && <OddlingCatalog picks={picks} onPick={setPick} />}
             <OddlingStorySections mode={mode} picks={picks} onPick={setPick} scene={scene} onScene={setScene} />
 
-            <details data-assistant-target="oddlings.prompt" className="rounded-2xl border border-vx-border bg-vx-base p-3.5">
+            <details data-assistant-target="oddlings.prompt" className="rounded-xl border border-vx-border bg-vx-base p-3.5">
               <summary className="cursor-pointer text-sm font-semibold text-vx-fg-muted">{t("app.oddlings.promptPreview")}</summary>
               <p className="mt-3 break-words text-xs leading-relaxed text-vx-fg-body">{promptPreview}</p>
             </details>

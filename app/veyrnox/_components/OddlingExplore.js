@@ -42,7 +42,7 @@ export function useOddlingExplore() {
 export function OddlingHeroStrip({ onSheet, playing }) {
   const { t } = useI18n();
   return (
-    <section aria-label={t("app.oddlings.explore.featured")} className="mx-auto max-w-3xl rounded-3xl bg-black px-3 py-5 sm:px-6 sm:py-7">
+    <section aria-label={t("app.oddlings.explore.featured")} className="mx-auto max-w-3xl rounded-2xl bg-black px-3 py-5 sm:px-6 sm:py-7">
       <ul className="flex items-center justify-center">
         {heroCharacters().map((oddling) => (
           <li key={oddling.id} className="relative w-[22%] min-w-0 not-first:-ms-[2%] first:w-[19%] last:w-[19%] nth-[2]:z-10 nth-[3]:z-20 nth-[3]:w-[25%] nth-[4]:z-10">

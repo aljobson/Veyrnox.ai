@@ -11,7 +11,7 @@ import { OddlingMannequin } from './OddlingMannequin';
 
 const legend = 'text-xs font-semibold text-vx-fg-muted';
 // Tiles are white in both themes, like the pictures on them, so their text and icons use fixed dark and light inks.
-const tileBase = 'group relative aspect-square min-w-0 overflow-hidden rounded-xl bg-white text-center ring-2 transition-shadow focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent';
+const tileBase = 'group relative aspect-square min-w-0 overflow-hidden rounded-lg bg-white text-center ring-2 transition-shadow focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent';
 const tileTone = (on) => (on ? 'ring-vx-accent' : 'ring-transparent hover:ring-vx-fg/40');
 const tileLabel = 'absolute inset-x-0 bottom-0 line-clamp-2 bg-linear-to-t from-black/85 via-black/60 to-transparent px-1 pb-1 pt-4 text-[10px] font-bold leading-tight text-white transition-opacity';
 
