@@ -225,3 +225,22 @@ test('rendered chrome keeps safe-area clearance, 48pt Back, balanced wrapping ta
     const screen = nodes().find(node => StyleSheet.flatten(node.props.style)?.paddingTop === 10)!;
     expect(StyleSheet.flatten(screen.props.style)).toMatchObject({ paddingTop: 10, paddingLeft: 0, paddingRight: 0 });
 });
+
+// Template pictures are phone-shaped with the head near the top; Cinema posters are 16:9.
+test('a card is as tall as its pictures need, and a crop never starts at the head', async () => {
+    const shown = () => {
+        const image = nodes().find(node => node.props.testID === 'preview-image')!;
+        return { position: image.props.contentPosition, shape: StyleSheet.flatten(image.parent!.props.style).aspectRatio };
+    };
+    await mount();
+    expect(shown()).toEqual({ position: 'top', shape: 4 / 5 });
+    await pressTab(1);
+    expect(shown()).toEqual({ position: 'top', shape: 16 / 9 });
+});
+
+test('on a wide screen the tabs, cards and Sign in share one centred column', async () => {
+    await mount();
+    const capped = nodes().flatMap(node => [node.props.style, node.props.contentContainerStyle]).map(style => StyleSheet.flatten(style)).filter(style => style?.maxWidth);
+    expect(capped).toHaveLength(2); // the tab row, and the list that holds the heading, the cards and Sign in
+    for (const style of capped) expect(style).toMatchObject({ width: '100%', maxWidth: 512, alignSelf: 'center', padding: 16 });
+});

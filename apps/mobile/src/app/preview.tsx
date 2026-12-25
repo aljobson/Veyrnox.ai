@@ -164,12 +164,13 @@ export default function Preview() {
     );
 }
 
-function Poster({ uri, label }: { uri: string | null; label: string }) {
+// Template pictures are phone-shaped with the head near the top, so their card is tall and any crop is taken from the bottom.
+function Poster({ uri, label, tall }: { uri: string | null; label: string; tall: boolean }) {
     const [failed, setFailed] = useState(!uri);
     useEffect(() => setFailed(!uri), [uri]);
-    return <View style={styles.poster} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    return <View style={[styles.poster, tall && styles.posterTall]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={styles.posterFallback}><Icon name="image" size={28} /><Text variant="footnote" tone="secondary">{t('preview.posterUnavailable')}</Text></View>
-        {uri && !failed ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={label} accessibilityIgnoresInvertColors onError={() => setFailed(true)} /> : null}
+        {uri && !failed ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" accessibilityLabel={label} accessibilityIgnoresInvertColors onError={() => setFailed(true)} /> : null}
     </View>;
 }
 
@@ -178,7 +179,7 @@ function TemplatePreview({ preset, expanded, onToggle, onSignIn }: { preset: Pre
     const promptPrivate = preset.promptPrivate === true || hasPrivatePromptToken(preset.prompt) || hasPrivatePromptToken(preset.sourcePrompt);
     return <View style={styles.card}>
         <Pressable accessibilityRole="button" accessibilityLabel={rawText(`${preset.title}, ${presetPrice(preset)}`)} accessibilityHint={t('preview.detailHint')} accessibilityState={{ expanded }} onPress={onToggle}>
-            <Poster uri={preset.posterUrl} label={preset.title} />
+            <Poster uri={preset.posterUrl} label={preset.title} tall />
             <Text variant="inherit" style={styles.cardTitle} numberOfLines={2}>{preset.title}</Text>
             <Text variant="inherit" style={styles.cardMeta}>{presetPrice(preset)}</Text>
         </Pressable>
@@ -196,7 +197,7 @@ function CinemaPreview({ title, expanded, onToggle, onSignIn }: { title: CinemaT
     const meta = [title.creator, formatDuration(title.durationSeconds)].filter(Boolean).join(' · ');
     return <View style={styles.card}>
         <Pressable accessibilityRole="button" accessibilityLabel={rawText(title.title)} accessibilityHint={t('preview.detailHint')} accessibilityState={{ expanded }} onPress={onToggle}>
-            <Poster uri={posterUrl(title.id)} label={t('cinema.posterfor', { value1: title.title })} />
+            <Poster uri={posterUrl(title.id)} label={t('cinema.posterfor', { value1: title.title })} tall={false} />
             <Text variant="inherit" style={styles.cardTitle} numberOfLines={2}>{title.title}</Text>
             {meta ? <Text variant="inherit" style={styles.cardMeta}>{meta}</Text> : null}
         </Pressable>
@@ -224,6 +225,9 @@ function Synopsis({ value }: { value: string }) {
     </View>;
 }
 
+// On a tablet or in landscape the tabs, headings, cards and Sign in stay one column.
+const column = { width: '100%', maxWidth: 512, alignSelf: 'center' } as const;
+
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     bar: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
@@ -231,18 +235,19 @@ const styles = StyleSheet.create({
     barSpacer: { width: 48, height: 48 },
     backText: { color: colors.text, fontSize: 32, lineHeight: 36 },
     barTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
-    tabs: { flexDirection: 'row', gap: 8, padding: 16, paddingBottom: 0 },
+    tabs: { ...column, flexDirection: 'row', gap: 8, padding: 16, paddingBottom: 0 },
     tab: { flex: 1, minHeight: 60, paddingHorizontal: 8, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     tabOn: { backgroundColor: colors.accent, borderColor: colors.accent },
     tabText: { width: '100%', minHeight: 44, color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: '600', textAlign: 'center', textAlignVertical: 'center' },
     tabTextOn: { color: colors.accentInk },
     scroll: { flex: 1 },
-    body: { flexGrow: 1, padding: 16 },
+    body: { ...column, flexGrow: 1, padding: 16 },
     listHeader: { gap: 12, marginBottom: 12 },
     separator: { height: 12 },
     heading: { color: colors.text, fontSize: 20, fontWeight: '700' },
     card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
-    poster: { height: 160, backgroundColor: colors.border, overflow: 'hidden' },
+    poster: { aspectRatio: 16 / 9, backgroundColor: colors.border, overflow: 'hidden' },
+    posterTall: { aspectRatio: 4 / 5 },
     posterFallback: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
     cardTitle: { color: colors.text, fontSize: 16, fontWeight: '600', padding: 10, paddingBottom: 2 },
     cardMeta: { color: colors.money, fontSize: 14, paddingHorizontal: 10, paddingBottom: 10 },
