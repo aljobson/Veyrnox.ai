@@ -13,6 +13,7 @@ export function readCamera(value) {
   if (movements.includes(value.move)) clean.move=value.move;
   if (layouts.includes(value.layout)) clean.layout=value.layout;
   if (typeof value.look==='string' && Object.hasOwn(looks,value.look)) clean.look=value.look;
+  if (value.blend===true) clean.blend=true;
   if (value.flip===true) clean.flip=true;
   for(const id of ['x','y','z','light','contrast','colour']){
     const n=value[id];

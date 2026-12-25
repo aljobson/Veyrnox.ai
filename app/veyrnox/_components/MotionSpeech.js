@@ -135,10 +135,19 @@ export default function MotionSpeech({ project, clip, track, apply, say }) {
         <p className="break-words font-semibold">{track.name}</p>
         <label className="block"><input type="checkbox" checked={track.audible} onChange={e=>change({ audible:e.target.checked })}/> {say('audible')}</label>
         <label className="flex items-center gap-3">{say('voiceVolume')}<input type="range" min="0" max="1" step=".05" value={track.volume} onChange={e=>change({volume:Number(e.target.value)})}/></label>
+        <label className="block"><input type="checkbox" checked={!!track.focus} onChange={e=>change({focus:e.target.checked})}/> {say('spokenFilter')}</label>
+        <label className="block">{say('audioGraphic')}
+          <select className={field} value={track.visual || ''} onChange={e=>change({visual:e.target.value})}>
+            <option value="">{say('audioNone')}</option>
+            <option value="bars">{say('audioBars')}</option>
+            <option value="ring">{say('audioRing')}</option>
+          </select>
+        </label>
         {track.video && <>
           <select className={field} aria-label={say('presenter')} value={track.layout} onChange={e=>change({layout:e.target.value})}>
             {layouts.map(key=><option key={key} value={key}>{say('layout'+key)}</option>)}
           </select>
+          <label className="flex items-center gap-3">{say('heightOverlay')}<input type="range" min="0" max="1" step=".01" value={track.vertical??.5} onChange={e=>change({vertical:Number(e.target.value)})}/></label>
           <label className="flex items-center gap-3">{say('sizeOverlay')}<input type="range" min=".15" max=".48" step=".01" value={track.scale} onChange={e=>change({scale:Number(e.target.value)})}/></label>
         </>}
         <button className={button} type="button" onClick={()=>apply(null)}>{say('removeVoice')}</button>
