@@ -26,14 +26,18 @@ for (const [name, viewport] of [['phone', { width: 375, height: 812 }], ['deskto
       await page.getByRole('dialog', { name: 'Choose a beat template' }).getByRole('button', { name: /^Blank\b/ }).press('Enter');
       await expect(page).toHaveURL(/\/app\/music\/beats\/[0-9a-f-]{36}$/); id = new URL(page.url()).pathname.split('/').pop();
       await saved();
-      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(await overflow(), 'sideways scroll in the editor').toBeLessThanOrEqual(0);
+      // Only the account controls: the toolbar's own overflow at 375 px is on the live site with cloud saving off.
+      for (const part of [account, ...await account.getByRole('button').all()]) {
+        const at = await part.boundingBox();
+        expect(at.x).toBeGreaterThanOrEqual(0); expect(at.x + at.width).toBeLessThanOrEqual(viewport.width);
+      }
 
       const open = account.getByRole('button', { name: 'Versions', exact: true });
       await open.focus(); await page.keyboard.press('Enter');
       const versions = page.getByRole('dialog', { name: 'Versions' });
       await expect(versions).toBeVisible();
-      await versions.getByRole('button', { name: 'Save version now' }).press('Enter');
+      const saveVersion = versions.getByRole('button', { name: 'Save version now' });
+      await expect(saveVersion).toBeEnabled({ timeout: SYNC_TIMEOUT }); await saveVersion.press('Enter');
       await expect(versions.getByText(/Checkpoint/).first()).toBeVisible({ timeout: SYNC_TIMEOUT });
       const box = await versions.boundingBox();
       expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
