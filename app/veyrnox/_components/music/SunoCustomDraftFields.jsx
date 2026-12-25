@@ -22,7 +22,7 @@ import { LiveSlider } from '../LiveSlider';
 
 export function SunoCustomDraftFields({ custom, entitlements, busy, clearQuote, quoteRevisionNow, reviewQuote, hasSharedSlot }) {
   const { t } = useI18n();
-  const { pendingConfirmation } = useMusicCreateSession();
+  const { pendingConfirmation, kinds } = useMusicCreateSession();
   const editor = useRef(null);
   const limits = { lyrics_max: sunoLimit(entitlements?.models?.find(isSunoContract), 'lyrics') };
   const assistant = useMusicLyricsAssistant(custom, limits);
@@ -114,8 +114,8 @@ export function SunoCustomDraftFields({ custom, entitlements, busy, clearQuote, 
     return reviewQuote(sunoCustomQuoteRequest({ model, draft: saved, controls, songLanguage }), startedAt, refreshQuoteRequest);
   }
 
-  if (custom.loadFailed) return <div role="alert"><p>{t('app.music.suno.err.unknown')}</p><button type="button" onClick={custom.retry} className="min-h-11">{t('app.music.suno.retry')}</button></div>;
-  if (!custom.loaded) return <div aria-busy="true" className="vx-shimmer h-48 rounded-2xl bg-vx-base" />;
+  if (custom.loadFailed) return <>{kinds}<div role="alert"><p>{t('app.music.suno.err.unknown')}</p><button type="button" onClick={custom.retry} className="min-h-11">{t('app.music.suno.retry')}</button></div></>;
+  if (!custom.loaded) return <div className="space-y-3"><div aria-busy="true" className="vx-shimmer h-48 rounded-2xl bg-vx-base" />{kinds}</div>;
   const blockReason = sunoCustomBlockReason(model);
   const ready = !blockReason && !styleTooLongForLanguage && sunoCustomReady({ model, draft: custom.draft, controls }) && hasSharedSlot && !custom.conflict && custom.status !== 'saving';
   const missing = blockReason || (styleTooLongForLanguage ? 'song_language_too_long' : sunoCustomMissing({ model, draft: custom.draft, controls }));

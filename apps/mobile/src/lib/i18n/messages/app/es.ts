@@ -9531,6 +9531,7 @@ export default {
   "musicLicensed.beatTemplates": "Plantillas de beats",
   "musicLicensed.keptNotice": "Se conservó tu texto de música. ¿Reemplazarlo con la plantilla?",
   "musicLicensed.keptNoticeLyrics": "Se conservaron tu letra y estilos. Cambia a Describir para usar la plantilla.",
+  "musicLicensed.keptWords": "Se conservó el texto de tu canción. ¿Reemplazarlo con lo que acabas de escribir?",
   "musicLicensed.replace": "Reemplazar con la plantilla",
   "music.progressUnknown": "{position} segundos",
   "app.music.video.mode.title": "Modo de videoclip",

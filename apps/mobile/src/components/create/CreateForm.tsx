@@ -270,15 +270,15 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
         opens: id => catalog.some(m => m.id === id && !m.gated && isFormType(kindOf(m.modality))),
         refresh: blocked => { fetchCatalog().then(all => { const again = all.find(m => m.id === model?.id); if (!again || blocked()) return; setCatalog(all); setModel(again); setRefreshKey(key => key + 1); }).catch(() => undefined); },
     });
-    const switchTo = (id: string, files = references, leaves = false) => { if (model) void modelSwitch.change(model, catalog.find(m => m.id === id), target => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, files, { ...handedSources, ...(leaves ? { left: leaveType(model, target, files) } : {}) })); };
+    const switchTo = (id: string, files = references, leaves = false, words = '') => { if (model) void modelSwitch.change(model, catalog.find(m => m.id === id), target => createHandoff(target, words ? { ...attachCarry, prompt: words } : attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, files, { ...handedSources, ...(leaves ? { left: leaveType(model, target, files) } : {}) })); };
     const templatePromptHidden = !!template && !!model && kindOf(model.modality) === 'video' && !swapScene && typeof presetPrompt === 'string' && prompt === presetPrompt && revealedPrompt !== presetPrompt, handed = useHandedType(flushDraft);
-    const openType = async (type: CreateType) => {
+    const openType = async (type: CreateType, words = '') => {
         handed.clear(); if (type === 'musicVideo' || type === 'song') return handed.hand(type, oneBox && !templatePromptHidden ? prompt : null); // a template's private prompt never leaves
-        if (!model) { host?.openType(type); return; }
+        if (!model) { host?.openType(type, words); return; }
         const { model: next, held } = returnToType(catalog, type, handedSources?.left); // back on a type: its own model and the files the other one did not take
-        if (next) switchTo(next.id, [...references, ...held], true); else setError(t('create.noModels', { kind: t(type === 'image' ? 'library.type.image' : 'library.type.video') }));
+        if (next) switchTo(next.id, [...references, ...held], true, words); else setError(t('create.noModels', { kind: t(type === 'image' ? 'library.type.image' : 'library.type.video') }));
     };
-    useRequestedType(type => { if (!busy && !waiting && type !== host?.type) return openType(type); }, !!host);
+    useRequestedType((type, words) => { if (busy || waiting) { if (waiting && words) setError(t('features.waitforeveryuploadtofinish')); return; } if (type !== host?.type) return openType(type, words); if (words) editDraft(() => setPrompt(words)); }, !!host && front);
     const discardDraft = () => {
         editDraft(() => setPrompt(''));
         setOpts((o) => ({ ...o, seed: '', negative: '', count: 1, voice: '', audioSeconds: '', loop: false }));

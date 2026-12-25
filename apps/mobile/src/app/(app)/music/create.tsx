@@ -38,6 +38,10 @@ import { consumeMusicLyricReview, musicLyricSelectionFits, stageMusicLyricHandof
 import { expandMusicStyle, musicDirectionMissing, musicVoiceSettings, replaceMusicStyleText, splitMusicStyleDirection } from '../../../lib/music/musicStyleDirection';
 import { nextMusicPrompt } from '../../../lib/music/musicWriting';
 import { requestCreateType } from '../../../lib/createType';
+import { oneCreateBox } from '../../../lib/oneCreateBox';
+import { musicReferencesEnabled } from '../../../lib/music/referenceLinks';
+import { CreateBox } from '../../../components/create/CreateBox';
+import { MusicStudioButton, MusicTypeRow, useBoxFiles } from '../../../components/create/MusicBoxParts';
 import type { MusicInspirationSource } from '../../../lib/music';
 import type { MusicSunoModel } from '../../../lib/music/types';
 const KNOWN = new Set(['empty_prompt', 'lyrics_required', 'style_required', 'over_length', 'bpm_invalid', 'locked_plan', 'unavailable', 'rights', 'no_slot', 'not_affordable', 'quote_expired', 'quote_stale', 'daily_allowance_stale', 'contract_stale', 'draft_stale', 'quote_already_used', 'conflict', 'prompt_not_allowed', 'model_unavailable', 'plan_unavailable']);
@@ -60,9 +64,15 @@ export default function MusicCreate() {
     const closeSheet = () => setSheet(null);
     // Opened for one sound, challenge or template: choosing another type would throw that start away, so the choice is not offered.
     const [started] = useState(() => !!(sample || challenge || templatePrompt));
+    // The one Create box (ADR-0406) hands plain words over, and they go along again: only a named start would be thrown away.
+    const oneBox = oneCreateBox(), plainWords = oneBox && !!templatePrompt && !templateTitle && !sample && !challenge;
+    // Chat comes back without the route's words, so the choices follow how the page was opened.
+    const [plainStart] = useState(plainWords);
+    // Words that came in while the form had others. Until the person takes them or writes, these are what they brought.
+    const [brought, setBrought] = useState<null | { over: string; words: string }>(null);
     const [lyricRequest, setLyricRequest] = useState('');
     // A template picked while the form already has text is offered, never applied silently or dropped silently.
-    const [offer, setOffer] = useState<null | { prompt: string; title: string }>(null);
+    const [offer, setOffer] = useState<null | { prompt: string; title?: string }>(null);
     const [lyricReview, setLyricReview] = useState<null | { lyrics: string; sourceLyrics: string; draftId: string | null; draftRevision: number }>(null);
     const [lyricNotice, setLyricNotice] = useState<string | null>(null);
     const handledLyricTokens = useRef(new Set<string>());
@@ -93,12 +103,17 @@ export default function MusicCreate() {
             return;
         }
         // Resolve the incoming Describe text separately. Switching modes through edit keeps the Lyrics draft.
-        const next = resolveMusicCreateHandoff({ ...route, input: { mode: 'simple', prompt: '', title: '', lyrics: '', styles: '' },
+        const start = resolveMusicCreateHandoff({ ...route, input: { mode: 'simple', prompt: '', title: '', lyrics: '', styles: '' },
             rights: false, touched: false, pending: false });
-        if (!next) return;
+        if (!start) return;
+        // Plain words bring no title, so the title typed here stays.
+        const next = plainWords ? { prompt: start.prompt } : start;
+        // Words that came back unchanged from another choice in the one box.
+        const over = splitMusicStyleDirection(state.input.prompt).text;
+        if (plainWords && state.input.mode === 'simple' && over.trim() === next.prompt) return;
         if (templateStarts.has(flow) && pending?.phase !== 'AMBIGUOUS') flow.edit({ mode: 'simple', ...next });
-        else setOffer(next);
-    }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending]);
+        else { setOffer(next); if (plainWords) setBrought({ over, words: next.prompt }); }
+    }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending, plainWords]);
     const lock = useRef(false);
     // Confirm takes the place of Get price, so the second half of a quick double tap lands on it. A price counts as seen after a moment.
     const seenQuote = useRef<string | null>(null), quoteId = pending?.quote.quote_id;
@@ -206,6 +221,12 @@ export default function MusicCreate() {
     const selectedLanguage = !input.instrumental && input.songLanguage && input.songLanguage !== 'auto'
         ? songLanguages.find(item => item.code === input.songLanguage)?.label ?? t('music.create.songLanguageAuto')
         : t('music.create.songLanguageAuto');
+    const attachAudio = simple && e?.features?.sources ? <MusicOwnedSourcesCard api={api} title={t('music.create.attachAudio')} /> : null;
+    const links = <MusicReferenceLinksCard api={api} sourcesEnabled={Boolean(e?.features?.sources)} />;
+    const boxFiles = useBoxFiles(<>{attachAudio}{links}</>);
+    const hasBoxFiles = oneBox && (!!attachAudio || musicReferencesEnabled());
+    const types = started && !plainStart ? null : oneBox ? <MusicTypeRow making="song" words={!simple ? '' : brought && split.text === brought.over ? brought.words : split.text} />
+        : <CreateTypeTabs value="song" onChange={openType} onStudio={() => router.push('/beats')} />;
     const chips = <OptionChipRow>
         {engines.length > 1 ? <OptionChip icon="cube" setting={t('create.model')} value={model?.name ?? t('chat.model.title')} onPress={() => setSheet('model')} /> : null}
         <ToggleChip icon={input.instrumental ? 'musicNote' : 'microphone'} setting={t('music.create.instrumental')} value={t(input.instrumental ? 'music.create.instrumental' : 'music.about.vocals')}
@@ -215,6 +236,7 @@ export default function MusicCreate() {
             : <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={`${input.duration}s`} spoken={t('music.create.duration', { seconds: input.duration })} onPress={() => setSheet('duration')} />}
         {versions.length > 1 ? <OptionChip icon="sparkle" setting={t('music.create.suno.model')} value={versionName(input.sunoModel)} onPress={() => setSheet('version')} /> : null}
         <OptionChip icon="sliders" setting={t('music.create.suno.style')} onPress={() => setSheet('style')} />
+        {hasBoxFiles ? boxFiles.chip : null}
     </OptionChipRow>;
     // Saved words never fill a new song silently: the screen says they were restored and offers a clean start.
     const restoredNotice = input.mode === 'custom' && state.restored ? <View style={s.startFrom}>
@@ -225,6 +247,8 @@ export default function MusicCreate() {
     // No new Lyricist request while a save choice is open or the screen is busy.
     const lyricistOff = !!state.conflict || state.busy;
     const ready = state.status === 'on' && Boolean(e && e.models.length);
+    // The form is on screen, and in the one box the choices with it.
+    const drawn = state.status !== 'off' && state.status !== 'loading' && state.status !== 'error' && !!e?.models.length;
     const locked = !!e && modelState(model, e) === 'locked_plan';
     const short = blockers.includes('not_affordable');
     const expired = blockers.includes('quote_expired');
@@ -329,15 +353,15 @@ export default function MusicCreate() {
     };
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={actions}>
         <Stack.Screen options={{ title: t('create.goal.song'), ...headerCreditsOptions() }} />
-        {started ? null : <CreateTypeTabs value="song" onChange={openType} onStudio={() => router.push('/beats')} />}
+        {oneBox && drawn ? null : types}{oneBox && !drawn && types ? <MusicStudioButton /> : null}
         {state.status === 'off' ? <MusicNotice message={t('music.off')} />
             : state.status === 'loading' ? <Text>{t('music.loading')}</Text>
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} />
                     : e && e.models.length === 0 ? <MusicNotice message={t('music.create.unavailable')} />
                         : e ? <>
                         {offer ? <View style={s.footer}>
-                            <MusicNotice message={t('musicLicensed.keptNotice')} />
-                            <Button size="sm" label={t('musicLicensed.replace')} disabled={ambiguous}
+                            <MusicNotice message={t(plainWords ? 'musicLicensed.keptWords' : 'musicLicensed.keptNotice')} />
+                            <Button size="sm" label={t(plainWords ? 'beat.pattern.replaceAction' : 'musicLicensed.replace')} disabled={ambiguous}
                                 onPress={() => {
                                     if (flow.attempts.snapshot()?.phase === 'AMBIGUOUS') return;
                                     templateStarts.add(flow);
@@ -347,6 +371,7 @@ export default function MusicCreate() {
                             <Button size="sm" variant="tertiary" label={t('beatLabs.cancel')} onPress={() => setOffer(null)} />
                         </View> : null}
                         <MusicModeSwitch mode={input.mode} onChange={mode => edit({ mode })} />
+                        <CreateBox on={oneBox}>
                         {simple ? <PromptBox accessibilityLabel={t('music.create.prompt')} placeholder={t('music.create.prompt')} value={split.text}
                             enhanceLabel={t('app.music.suno.surprise')} enhanceIcon="magicWand" onEnhance={() => setWords(nextMusicPrompt(split.text))}
                             counter={t('music.create.counter', { count: Array.from(input.prompt).length + (input.prompt.trim() ? langOverhead : 0), max: Number.isFinite(basePromptMax) ? basePromptMax : 500 })}
@@ -355,13 +380,14 @@ export default function MusicCreate() {
                                 {restoredNotice}
                                 <MusicLyricsPanel value={input.lyrics} max={lyricsMax} onChange={lyrics => edit({ lyrics })} tools={lyricTools} saved={saved} />
                             </>}
+                        {oneBox ? types : null}
                         {chips}
+                        {hasBoxFiles ? boxFiles.panel : null}
                         {simple && suno && !describe.duration ? <Text variant="footnote" tone="secondary">{t('music.create.suno.autoLength')}</Text> : null}
                         {sung ? <MusicRightsTick checked={state.rights} onChange={rights => { setLyricNotice(null); edit({}, rights); }} /> : null}
                         {/* The server quote: what the daily allowance covers, the balance after and when it expires. */}
                         {pending && !ambiguous && !offer ? <MusicQuoteCard quote={pending.quote} /> : null}
-
-
+                        </CreateBox>
                         <OptionSheet title={t('chat.model.title')} visible={sheet === 'model'} onClose={closeSheet}>
                         {engines.length > 1 ? <View style={s.chips}>
                             {suno ? <Text variant="footnote" tone="secondary">{t('music.create.suno.offer')}</Text> : null}
@@ -423,11 +449,11 @@ export default function MusicCreate() {
                             <Text>{t('music.create.discardBody')}</Text>
                             <Button variant="secondary" label={t('music.create.discard')} disabled={state.busy} onPress={() => flow.attempts.dismiss()} />
                         </> : null}
-                        {simple && e.features?.sources ? <MusicOwnedSourcesCard api={api} title={t('music.create.attachAudio')} /> : null}
-                        <MusicReferenceLinksCard api={api} sourcesEnabled={Boolean(e.features?.sources)} />
+                        {oneBox ? null : <>{attachAudio}{links}</>}
                         <View style={s.startFrom} accessibilityRole="toolbar">
                             <Button size="sm" variant="secondary" icon="audio" label={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
                             <Button size="sm" variant="secondary" icon="audio" label={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed' as never)} />
+                            {oneBox ? <MusicStudioButton /> : null}
                         </View>
                         <MusicYourSongs entries={queue.entries.filter(entry => !hidden.has(entry.id))} activeCount={flow.tracker.activeCount()} limit={e.concurrency_limit}
                             api={api} refresh={flow.tracker.refresh} afterCancel={flow.refreshEntitlements} />

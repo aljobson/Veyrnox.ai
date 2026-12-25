@@ -84,7 +84,7 @@ function* elements(node) {
   else if (node?.props) { yield node; yield* elements(node.props.children); }
 }
 
-function studioHarness(challengeSeed) {
+function studioHarness(challengeSeed, { oneBox = false, pendingConfirmation = null, readyToLeave = async () => true } = {}) {
   let cursor = 0, dirty = false, effects = [];
   const slots = [], timers = [], store = new Map([['veyrnox.music.public-draft.v1', JSON.stringify({ prompt: 'stored public prompt', userId: 'A', saved_at: Date.now() })]]);
   const memo = (make, deps) => {
@@ -107,13 +107,15 @@ function studioHarness(challengeSeed) {
     useEffect: (effect, deps) => memo(() => { effects.push(effect); }, deps),
   };
   const model = { id: 'ace', name: 'ACE', available: true, generation_modes: ['simple'], controls: { description: true, duration_seconds: null, instrumental: 'required' } };
-  const server = { entitlements: { available: true, balance: 10, concurrency_limit: 4, models: [model] }, quote: null, generations: [], busy: '', error: '', errorCode: '',
+  const server = { entitlements: { available: true, balance: 10, concurrency_limit: 4, models: [model] }, quote: null, generations: [], busy: '', error: '', errorCode: '', pendingConfirmation,
     clearQuote() {}, quoteRevisionNow: () => 0, reviewQuote: async () => {}, confirmQuote: async () => {}, refreshGeneration: async () => {}, reload: async () => {} };
-  const custom = { loaded: true, status: 'saved', conflict: null, draft: { model_id: 'ace', title: '', lyrics: '', styles: '', revision: 0 } };
+  const custom = { readyToLeave, loaded: true, status: 'saved', conflict: null, draft: { model_id: 'ace', title: '', lyrics: '', styles: '', revision: 0 } };
   const compiled = load('app/veyrnox/_components/music/MusicServerStudio.jsx', {
     react: hooks,
     '../../../lib/authClient': { getStoredUserId: () => 'A', onSessionChange: () => () => {} },
     './MusicCreateSession': { MusicCreateSession: { Provider: 'test-provider' } },
+    '../OneCreateBoxFlag': { useOneCreateBox: () => oneBox },
+    '../create/KindChoices': { MusicKindTabs: 'test-kinds' },
     './MusicSimpleFields': { MusicSimpleFields: 'test-simple-fields' },
     './useMusicServerState': { useMusicServerState: () => server },
     './useMusicDuration': { useMusicDuration: () => [60, () => {}] },
@@ -136,7 +138,7 @@ function studioHarness(challengeSeed) {
     './musicWriting': { MUSIC_LYRIC_ASSISTANT_REQUEST_MAX: 500, MUSIC_STRUCTURE_LABELS: [], musicWritingReferences: () => [], nextMusicPrompt: value => value },
   });
   const previous = { window: globalThis.window, sessionStorage: globalThis.sessionStorage };
-  const storage = { getItem: key => store.get(key) ?? null, removeItem: key => store.delete(key) };
+  const storage = { getItem: key => store.get(key) ?? null, removeItem: key => store.delete(key), setItem: (key, value) => store.set(key, value) };
   globalThis.sessionStorage = storage;
   globalThis.window = { location: { search: '' }, sessionStorage: storage, setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {} };
   return {
@@ -152,6 +154,7 @@ function studioHarness(challengeSeed) {
     runTimers() { for (const timer of timers.splice(0)) timer(); },
     prompt(tree) { return [...elements(tree)].find(element => element.type === 'test-simple-fields')?.props.description; },
     stored: () => store.get('veyrnox.music.public-draft.v1'),
+    idea: () => JSON.parse(store.get('vx:offer-song') ?? 'null'),
     restore() { globalThis.window = previous.window; globalThis.sessionStorage = previous.sessionStorage; },
   };
 }
@@ -175,4 +178,29 @@ test('without an explicit handoff the deferred stored draft still restores', t =
   stored.runTimers(); tree = stored.render();
   assert.equal(stored.prompt(tree), 'stored public prompt');
   assert.equal(stored.stored(), undefined);
+});
+
+const studioParts = tree => [...elements(tree)];
+const sessionKinds = tree => tree.props.value.kinds;
+test('leaving the Song box by a choice keeps the description for the way back', async t => {
+  const box = studioHarness(null, { oneBox: true });
+  t.after(() => box.restore());
+  box.render(); box.runTimers();
+  assert.equal(await sessionKinds(box.render()).props.beforeLeave(), true);
+  assert.equal(box.idea().description, 'stored public prompt');
+});
+
+test('lyrics that could not be saved hold the page and bring their own side back', async t => {
+  const box = studioHarness(null, { oneBox: true, readyToLeave: async () => false });
+  t.after(() => box.restore());
+  assert.equal(await sessionKinds(box.render()).props.beforeLeave(), false);
+  assert.equal(studioParts(box.render()).find(node => 'mode' in node.props && 'onChange' in node.props).props.mode, 'custom');
+});
+
+test('an unfinished order disables the fields, so the choices are drawn outside them', t => {
+  const box = studioHarness(null, { oneBox: true, pendingConfirmation: { userId: 'A' } });
+  t.after(() => box.restore());
+  const tree = box.render();
+  assert.equal(sessionKinds(tree), null);
+  assert.equal(studioParts(tree).filter(node => node.type === 'test-kinds').length, 1);
 });

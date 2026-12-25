@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
 import React from 'react';
+import { MUSIC_VIDEO_MODEL, promptMaxOf } from '../app/veyrnox/_lib/music/video/model.mjs';
 
 const require = createRequire(import.meta.url);
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -53,15 +54,22 @@ test('an Oddling transfer has no other type to switch to', () => {
   assert.equal(parts(drawForm({ oneBox: true, oddlingTransfer: true })).includes('CreateKindTabs'), false);
 });
 
-function kindTabs({ prompt = '', hidden = false, goal = 'image', model = { kind: 'image' }, typed = prompt } = {}) {
+// `leave` is the Song page's check that typed lyrics are saved before another page opens.
+function kindTabs({ prompt = '', hidden = false, goal = 'image', model = { kind: 'image' }, typed = prompt, music = null, leave } = {}) {
   let refused = null;
   const opened = [], picked = [];
-  const { CreateKindTabs } = load('app/veyrnox/app/create/CreateKindTabs.js', {
-    react: { ...React, useState: () => [refused, value => { refused = value; }] }, 'next/navigation': { useRouter: () => 'router' },
-    '../../_components/PromptCount': { PromptOver: part.PromptOver, promptUse: (text, { promptMax }) => ({ used: [...text].length, max: promptMax, over: [...text].length > promptMax }) },
-    '../../_lib/createKinds': { CREATE_KINDS: [['image', 'i'], ['video', 'v'], ['musicVideo', 'm'], ['song', 's']], HANDED_OVER: { musicVideo: { promptMax: 280 }, song: { promptMax: 500 } }, openHandedKind: (...args) => opened.push(args) },
+  const kinds = { CREATE_KINDS: [['image', 'i'], ['video', 'v'], ['musicVideo', 'm'], ['song', 's']], HANDED_OVER: { musicVideo: { promptMax: 280 }, song: { promptMax: 500 } },
+    openHandedKind: (...args) => opened.push(args), openCreateKind: (...args) => opened.push(args) };
+  const router = { useRouter: () => 'router' };
+  const shared = load('app/veyrnox/_components/create/KindChoices.js', {
+    react: { ...React, useState: () => [refused, value => { refused = value; }] }, 'next/navigation': router, '../../_lib/createKinds': kinds,
+    '../../../../components/I18nProvider': { useI18n: () => ({ t: key => key, locale: 'en' }) }, '../../_lib/useCatalog': { useCatalog: () => ({ models: 'models' }) },
+    '../PromptCount': { PromptOver: part.PromptOver, promptUse: (text, { promptMax }) => ({ used: [...text].length, max: promptMax, over: [...text].length > promptMax }) },
   });
-  const draw = () => [...elements(CreateKindTabs({ goal, model, pickGoal: kind => picked.push(kind), prompt, typed, promptDisplay: { hidden }, t: key => key, locale: 'en' }))];
+  const { CreateKindTabs } = load('app/veyrnox/app/create/CreateKindTabs.js', { 'next/navigation': router, '../../_components/create/KindChoices': shared, '../../_lib/createKinds': kinds });
+  const choices = () => music ? shared.MusicKindTabs({ making: music, words: prompt, beforeLeave: leave })
+    : CreateKindTabs({ goal, model, pickGoal: kind => picked.push(kind), prompt, typed, promptDisplay: { hidden }, t: key => key, locale: 'en' });
+  const draw = () => [...elements(shared.KindChoices(choices().props))];
   const press = kind => draw().find(node => node.props['data-testid'] === `create-kind-${kind}`).props.onClick();
   return { draw, press, opened, picked };
 }
@@ -105,6 +113,75 @@ test('the sample shown before a person types is not handed on as their words', (
   tabs.press('song');
   assert.deepEqual(tabs.opened, [['song', '', 'router']]);
   assert.match(read('app/veyrnox/app/create/useCreateState.js'), /const \[typed, setPrompt\] = useState\(null\)/);
+});
+
+const settled = () => new Promise(resolve => setImmediate(resolve));
+test('from Song and AI Music Video every other choice opens with the words so far', async () => {
+  const song = kindTabs({ music: 'song', prompt: ' a slow waltz ' });
+  song.press('song'); song.press('image'); song.press('musicVideo');
+  await settled();
+  assert.deepEqual(song.opened, [['image', 'a slow waltz', 'models', 'router'], ['musicVideo', 'a slow waltz', 'router']]);
+  const video = kindTabs({ music: 'musicVideo', prompt: 'a'.repeat(300) });
+  video.press('song'); await settled();
+  assert.deepEqual(video.opened, [['song', 'a'.repeat(300), 'router']]);
+});
+
+test('a description too long for a music video stays in the Song box and says so', async () => {
+  const song = kindTabs({ music: 'song', prompt: 'a'.repeat(281) });
+  song.press('musicVideo'); await settled();
+  assert.deepEqual(song.opened, []);
+  assert.ok(parts(song.draw()).includes('PromptOver'));
+});
+
+test('lyrics that could not be saved are not left behind', async () => {
+  for (const [saved, count] of [[false, 0], [true, 1]]) {
+    const song = kindTabs({ music: 'song', leave: async () => saved });
+    song.press('video'); await settled();
+    assert.equal(song.opened.length, count);
+  }
+});
+
+test('Image and Video open on their starting model, with the words kept out of the address', () => {
+  const written = [], pushed = [], before = globalThis.window;
+  globalThis.window = { sessionStorage: 'tab' };
+  try {
+    const { openCreateKind, HANDED_OVER } = load('app/veyrnox/_lib/createKinds.js', {
+      './landingDraft': { MUSIC_VIDEO_DRAFT: 'music-video', writeStudioDraft: (storage, draft) => { written.push([storage, draft]); } },
+      '../../lib/authClient': {}, '../../lib/songHandoff.mjs': {}, './starterModels': { starterModel: (models, kind) => models[kind] ?? null }, './music/video/model.mjs': { MUSIC_VIDEO_MODEL },
+    });
+    assert.equal(HANDED_OVER.musicVideo.promptMax, promptMaxOf(MUSIC_VIDEO_MODEL), 'the limit its own page shows');
+    const router = { push: href => pushed.push(href) }, models = { image: { id: 'pic' }, video: { id: 'clip' } };
+    openCreateKind('video', 'rain on neon', models, router);
+    openCreateKind('image', '', models, router);
+    openCreateKind('image', 'lost', {}, router);
+    assert.deepEqual(written, [['tab', { prompt: 'rain on neon', model: 'clip' }]]);
+    assert.deepEqual(pushed, ['/app/create?model=clip', '/app/create?model=pic', '/app/create']);
+  } finally { globalThis.window = before; }
+});
+
+test('the choices sit above the settings of every Song form, only when the box is on', () => {
+  const imports = kinds => ({ '../../../../components/I18nProvider': { useI18n: () => ({ t: key => key, locale: 'en' }) }, '../../../../lib/i18n/translate.mjs': {}, '../Icon': {},
+    '../create/ControlChip': { ControlChip: 'chip' }, '../create/ControlPopover': { ControlPopover: 'popover' }, './MusicCreateSession': { useMusicCreateSession: () => ({ kinds }) } });
+  const order = kinds => [...elements(load('app/veyrnox/_components/music/MusicCreateControlsRow.jsx', imports(kinds)).MusicCreateControlsRow({ instrumental: true }))].map(node => node.type).filter(type => type === 'kinds' || type === 'chip');
+  assert.deepEqual(order(React.createElement('kinds')), ['kinds', 'chip']);
+  assert.deepEqual(order(null), ['chip']);
+  for (const form of ['SunoSimpleFields', 'MusicSimpleFields', 'SunoCustomDraftFields', 'CustomDraftFields']) assert.match(read(`app/veyrnox/_components/music/${form}.jsx`), /<MusicCreateControlsRow/);
+});
+
+test('the Music pages keep their other links when the box takes the place of the side menu', () => {
+  const Link = 'a', i18n = { useI18n: () => ({ t: key => key }) };
+  const shell = (boxed, path) => {
+    const { MusicPreviewShell } = load('app/veyrnox/_components/music/MusicPreviewShell.jsx', {
+      react: { ...React, useState: value => [value, () => {}], useEffect: () => {} }, 'next/link': { __esModule: true, default: Link }, 'next/navigation': { usePathname: () => path },
+      '../NavBar': { AppNav: 'nav-bar' }, '../Main': { Main: 'main' }, '../../_lib/music/previewStore': {}, '../../../../components/I18nProvider': i18n, '../BrandName': { BrandName: 'b' },
+      './MusicMiniPlayer': { MusicPlayerProvider: 'player' }, './MusicCreateIcon': { MusicCreateIcon: 'icon' }, './video/MusicVideoLoader': {}, '../OneCreateBoxFlag': { useOneCreateBox: () => boxed },
+    });
+    return [...elements(MusicPreviewShell({ serverMode: true, initialEnabled: true, libraryMode: true, videosMode: true, editorMode: true }))].filter(node => node.type === Link).map(node => node.props.href);
+  };
+  const all = ['/app/music/create', '/app/music/videos/new', '/app/music/beats', '/app/music/library'];
+  assert.deepEqual(shell(false, '/app/music/create'), all);
+  assert.deepEqual(shell(true, '/app/music/library'), all, 'only the two box pages change');
+  for (const path of ['/app/music/create', '/app/music/videos/new']) assert.deepEqual(shell(true, path), all.slice(2));
 });
 
 test('the box is off unless the runtime key is exactly true', async () => {

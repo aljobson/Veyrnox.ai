@@ -27,6 +27,8 @@ import { useVideoPress, videoPressStore } from './useVideoPress';
 import { Icon } from '../../Icon';
 import { CreatePageLayout } from '../../create/CreatePageLayout';
 import { PromptBox } from '../../create/PromptBox';
+import { MusicKindTabs } from '../../create/KindChoices';
+import { useOneCreateBox } from '../../OneCreateBoxFlag';
 import { PromptCount, PromptOver } from '../../PromptCount';
 import { DictateButton, EnhanceButton, appendSpoken } from '../../PromptTools';
 import { useI18n } from '../../../../../components/I18nProvider';
@@ -223,6 +225,7 @@ function VideoForm({ account, initialSong, beats, speech, models, ownAudio, onSt
   const { t, number } = useVideoText();
   const locale = useI18n()?.locale;
   const { balance, captureBalance, seedBalance } = useVideoBalance(account);
+  const oneBox = useOneCreateBox();
   const form = useVideoForm({ account, initialSong, models, ownAudio });
   const { song, part, look, mvMode, character, lyricGuide, board } = form;
   // Read from the saved draft once; later part changes keep the person's choices (see VideoBeatPanel).
@@ -376,12 +379,14 @@ function VideoForm({ account, initialSong, beats, speech, models, ownAudio, onSt
     look, modelId: form.modelId, mvMode, character, lyricGuide, board, ...form.beat });
   const boughtAs = body ? press.bought(pressedWith(account, { song, part, lookId: form.lookId, templateId: form.templateId, look, modelId: form.modelId, mvMode, character, lyricGuide, board, ...form.beat })) : null;
 
+  const receipt = song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: model.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}{enlarged ? <span className="block">{t('app.music.video.quality.enlarged')}</span> : null}{joinedDown ? <span className="block">{t('app.music.video.quality.finalBelowShots', { model: model.name })}</span> : null}</p><VideoReceipt oneScreen keepIdea={keepIdea} quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
+    : <div className="space-y-3"><p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p><PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} /></div>;
   return (
-    <CreatePageLayout title={t('app.music.video.new.title')} balance={balance} headingRef={headingRef} modes={<VideoLibraryLink />} results={<VideoPending press={press} />}>
-      <section data-testid="music-video-composer" aria-label={t('app.music.video.new.title')} className={`${CARD} p-4`}>
+    <CreatePageLayout stacked={oneBox} title={t('app.music.video.new.title')} balance={balance} headingRef={headingRef} modes={<VideoLibraryLink />} results={<VideoPending press={press} />}>
+      <div data-testid={oneBox ? 'create-one-box' : undefined} className={oneBox ? 'vx-prompt-ring' : undefined}><section data-testid="music-video-composer" aria-label={t('app.music.video.new.title')} className={`${CARD} p-4`}>
         <div data-testid="music-video-direction">
           {/* The same prompt box as Create a Video, with the song added as its reference. Text over the limit is kept whole and said. */}
-          <PromptBox id="video-look" value={look} onChange={(event) => form.setLook(event.target.value)} aria-label={t('mobile.prompt')} placeholder={t('app.music.video.look.help')}
+          <PromptBox id="video-look" inset={oneBox} value={look} onChange={(event) => form.setLook(event.target.value)} aria-label={t('mobile.prompt')} placeholder={t('app.music.video.look.help')}
             aria-describedby={`video-look-count${lookProblem || promptOverflow ? ' video-look-problem' : ''}`} aria-invalid={lookProblem ? true : undefined}
             counter={<PromptCount id="video-look-count" t={t} locale={locale} used={lookLength} max={promptMax} />}
             footer={<><EnhanceButton text={look} disabled={!song} /><DictateButton onText={(spoken) => form.setLook((current) => appendSpoken(current, spoken))} /></>}>
@@ -411,6 +416,7 @@ function VideoForm({ account, initialSong, beats, speech, models, ownAudio, onSt
           />
           {pickingVisual ? <LibraryPicker kind="image" onPick={chooseLibraryVisual} onClose={() => setPickingVisual(false)} /> : null}
         </div>
+        {oneBox ? <div className="mt-3"><MusicKindTabs making="musicVideo" words={look} /></div> : null}
         <div className="mt-3 flex flex-wrap gap-2">
           {/* The settings sit on the form before a song is picked, in the order of Create a Video: Model, Length, Shape, Quality (S1). */}
           <ControlPopover pinnedPrompt={look} promptLabel={t('app.music.video.look.label')} closeLabel={t('create.oneScreen.close')} icon="cube" label={t('app.music.video.model.label')} value={model.name}>
@@ -435,9 +441,9 @@ function VideoForm({ account, initialSong, beats, speech, models, ownAudio, onSt
         {song ? null : <p className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.part.needsSong')}</p>}
         {/* The server holds each account to two open videos (TOO_MANY_OPEN); say so before the third is pressed (UAT 22 Dec I-14). */}
         <p data-testid="music-video-open-limit" className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.limit.open')}</p>
-      </section>
-      {song ? <div className="space-y-2"><p data-testid="music-video-settings" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.settings', { model: model.name, shape: part.aspect, length: t('app.music.video.part.seconds', { count: part.lengthSeconds }), quality: part.resolution })}{enlarged ? <span className="block">{t('app.music.video.quality.enlarged')}</span> : null}{joinedDown ? <span className="block">{t('app.music.video.quality.finalBelowShots', { model: model.name })}</span> : null}</p><VideoReceipt oneScreen keepIdea={keepIdea} quote={quote} quoting={quoting} quoteError={fresh && fresh.at !== 'unknown' && quoteError?.code === 'text_refused' ? null : quoteError}press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} /></div>
-        : <div className="space-y-3"><p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p><PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} /></div>}
+        {oneBox ? <div className="mt-3">{receipt}</div> : null}
+      </section></div>
+      {oneBox ? null : receipt}
     </CreatePageLayout>
   );
 }
@@ -470,9 +476,11 @@ export function VideoNew({ initialSong = null, beats = false, speech = false, mo
 
 function VideoFinished({ account, startedId, heading, onNew }) {
   const { t } = useVideoText();
+  const oneBox = useOneCreateBox();
   const { balance } = useVideoBalance(account);
-  return <CreatePageLayout title={t('app.music.video.new.title')} balance={balance} headingRef={heading} modes={<VideoLibraryLink />}
+  return <CreatePageLayout stacked={oneBox} title={t('app.music.video.new.title')} balance={balance} headingRef={heading} modes={<VideoLibraryLink />}
     results={account && startedId ? <VideoBody key={`${account}:${startedId}`} account={account} id={startedId} enabled /> : null}>
+    {oneBox ? <MusicKindTabs making="musicVideo" /> : null}
     {account && startedId ? <button type="button" onClick={onNew} className={SECONDARY}>{t('app.music.video.new.title')}</button>
       : account === null ? <VideoSignIn /> : <div aria-hidden="true" className="vx-shimmer h-48 rounded-2xl bg-vx-panel" />}
   </CreatePageLayout>;

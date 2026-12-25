@@ -1,3 +1,4 @@
+import { requestCreateType } from '../src/lib/createType';
 import { act, createContext, useContext, useEffect, type ReactNode } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -128,6 +129,18 @@ test('1: words typed in a page on top win', async () => {
     expect(model()).toBe(`${t('create.model')}: Picture Two`);
 });
 
+test('a type chosen on the Song page opens when the tab is in front again, with the words written there', async () => {
+    await draw(); await front('tab'); await type('A red kite');
+    await front('song'); await act(async () => requestCreateType('video', 'A slow waltz')); await settle();
+    await front('tab');
+    expect(model()).toBe(`${t('create.model')}: Clip`); expect(words()).toBe('A slow waltz');
+    await front('song'); await act(async () => requestCreateType('video', 'A fast waltz')); await front('tab');
+    expect(words()).toBe('A fast waltz');
+    // Nothing written there: the words here stay.
+    await front('song'); await act(async () => requestCreateType('image')); await front('tab');
+    expect(model()).toBe(`${t('create.model')}: Picture`); expect(words()).toBe('A fast waltz');
+});
+
 describe('a picture and its model, over Video and back', () => {
     const file = { slot: 'image' as const, origin: 'upload' as const, key: 'uploads/owner/photo.jpg' };
     const second = { ...file, key: 'uploads/owner/second.jpg' };
@@ -217,6 +230,13 @@ describe('with a file in the tab', () => {
         // The next letter builds on the newer words, so the saved copy never goes back to the old ones.
         await type('Newer words from the page!'); await settle(800);
         expect(await stored()).toMatchObject({ prompt: 'Newer words from the page!', modelId: 'picture' });
+    });
+    test('words sent here while a file is still uploading are not dropped in silence', async () => {
+        await fill('My first words');
+        await act(async () => { picker().onBusy!(true); });
+        await front('song'); await act(async () => requestCreateType('image', 'A slow waltz')); await front('tab');
+        expect(words()).toBe('My first words');
+        expect(all().some(n => n.children.includes(t('features.waitforeveryuploadtofinish')))).toBe(true);
     });
     test('a page that was only looked at changes neither the words nor the file', async () => {
         await fill('My first words');

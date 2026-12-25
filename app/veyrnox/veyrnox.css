@@ -896,7 +896,7 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
   --vx-ring-radius: 24px; /* the box's own rounded-2xl, so the ring is even at the corners */
 }
 /* The ring is its own layer, so an open menu or phone sheet inside it lifts the whole box over the page and the bottom bar. */
-.vx-prompt-ring:has([data-create-chip-panel]:not([hidden])) { z-index: 75; }
+.vx-prompt-ring:has([data-create-chip-panel]:not([hidden]), [data-create-control]:not([hidden])) { z-index: 75; }
 .vx-prompt-ring::before,
 .vx-prompt-ring::after {
   content: '';

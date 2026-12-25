@@ -9411,6 +9411,7 @@ export default {
   "musicLicensed.beatTemplates": "Beat-Vorlagen",
   "musicLicensed.keptNotice": "Dein Musiktext wurde beibehalten. Durch die Vorlage ersetzen?",
   "musicLicensed.keptNoticeLyrics": "Deine Lyrics und Stile wurden beibehalten. Wechsle zu Beschreiben, um die Vorlage zu nutzen.",
+  "musicLicensed.keptWords": "Dein Text für den Song wurde beibehalten. Durch das ersetzen, was du gerade geschrieben hast?",
   "musicLicensed.replace": "Durch Vorlage ersetzen",
   "music.progressUnknown": "{position} Sekunden",
   "app.music.video.mode.title": "Musikvideo-Modus",

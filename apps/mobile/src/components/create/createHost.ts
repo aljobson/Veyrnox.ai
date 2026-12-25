@@ -12,7 +12,7 @@ export interface CreateHost {
     readonly open: (entry: CreateEntry) => void;
     /** Image or Video before the form has a model to carry words from. */
     readonly type: FormType;
-    readonly openType: (type: FormType) => void;
+    readonly openType: (type: FormType, words?: string) => void;
     /** The form could not load: try again, or go back to a model that works. */
     readonly recover: () => void;
     /** True once, when the person first opens the tab. */
@@ -24,13 +24,16 @@ export interface CreateHost {
 }
 export const entryOf = (route: CreateRoute): CreateEntry => route.params as unknown as CreateEntry;
 
-/** Answers Image or Video chosen on the Song or Music Video page, also when it was chosen before this screen existed. */
-export function useRequestedType(openType: (type: FormType) => unknown, active: boolean) {
+/**
+ * Answers Image or Video chosen on the Song or Music Video page, also when it was chosen before this screen existed.
+ * A form is active only in front: a model switch that starts while another page covers it is dropped.
+ */
+export function useRequestedType(openType: (type: FormType, words: string) => unknown, active: boolean) {
     const latest = useRef(openType);
     useEffect(() => { latest.current = openType; });
     useEffect(() => {
         if (!active) return;
-        const answer = () => { const type = takeRequestedCreateType(); if (type) void latest.current(type); };
+        const answer = () => { const asked = takeRequestedCreateType(); if (asked) void latest.current(asked.type, asked.words); };
         answer();
         return subscribeRequestedCreateType(answer);
     }, [active]);

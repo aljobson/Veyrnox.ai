@@ -9529,6 +9529,7 @@ export default {
   "musicLicensed.beatTemplates": "Modelos de beats",
   "musicLicensed.keptNotice": "Seu texto de música foi mantido. Substituir pelo modelo?",
   "musicLicensed.keptNoticeLyrics": "Sua letra e estilos foram mantidos. Mude para Descrever para usar o modelo.",
+  "musicLicensed.keptWords": "O texto da sua música foi mantido. Substituir pelo que você acabou de escrever?",
   "musicLicensed.replace": "Substituir pelo modelo",
   "music.progressUnknown": "{position} segundos",
   "app.music.video.mode.title": "Modo do videoclipe",

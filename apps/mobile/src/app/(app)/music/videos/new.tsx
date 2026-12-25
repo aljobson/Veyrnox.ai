@@ -5,6 +5,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, useThemedStyles } from '../../../../components/ui';
 import { CreateTypeTabs, type CreateType } from '../../../../components/create/CreateTypeTabs';
 import { requestCreateType } from '../../../../lib/createType';
+import { oneCreateBox } from '../../../../lib/oneCreateBox';
+import { MusicStudioButton, MusicTypeRow } from '../../../../components/create/MusicBoxParts';
 import { ds } from '../../../../theme';
 import { EmptyState } from '../../../../components/EmptyState';
 import { VideoForm } from '../../../../components/music/video/VideoForm';
@@ -31,15 +33,16 @@ export default function NewMusicVideo() {
         if (type !== 'musicVideo') { requestCreateType(type); router.dismissTo('/create'); }
     };
     // Opened for one song: choosing another type would throw that start away, so the choice is not offered.
-    const tabs = initial ? null : <CreateTypeTabs value="musicVideo" onChange={openType} onStudio={() => router.push('/beats')} />;
+    const words = typeof idea === 'string' ? idea : undefined, oneBox = oneCreateBox();
+    const tabs = initial ? null : oneBox ? <><MusicTypeRow making="musicVideo" words={words ?? ''} /><MusicStudioButton /></> : <CreateTypeTabs value="musicVideo" onChange={openType} onStudio={() => router.push('/beats')} />;
     return <View style={s.screen}>
         <Stack.Screen options={{ title: t('create.goal.musicVideo'), ...headerCreditsOptions() }} />
         {!opened ? <>
-            {tabs ? <View style={{ paddingHorizontal: ds.space.gutter, paddingTop: ds.space.md }}>{tabs}</View> : null}
+            {tabs ? <View style={{ paddingHorizontal: ds.space.gutter, paddingTop: ds.space.md, gap: ds.space.sm }}>{tabs}</View> : null}
             <EmptyState title={t(state === 'off' ? 'musicVideo.off' : 'app.music.video.loading')} actionLabel={t('app.music.video.back')} href={'/music/videos' as never} />
             {state === 'unknown' ? <Button variant="tertiary" label={t('app.music.video.retry')} onPress={retry} /> : null}
         </> : <>
-            {who ? <VideoForm key={`${who.account}:${initial ?? ''}`} who={who} initialSong={initial} initialWords={typeof idea === 'string' ? idea : undefined} tabs={tabs} /> : null}
+            {who ? <VideoForm key={`${who.account}:${initial ?? ''}`} who={who} initialSong={initial} initialWords={words} tabs={oneBox ? null : tabs} /> : null}
         </>}
     </View>;
 }

@@ -9882,6 +9882,7 @@ export default {
   "musicLicensed.beatTemplates": "قوالب الإيقاعات",
   "musicLicensed.keptNotice": "تم الاحتفاظ بنص موسيقاك. هل تريد استبداله بالقالب؟",
   "musicLicensed.keptNoticeLyrics": "تم الاحتفاظ بكلماتك وأنماطك. انتقل إلى الوصف لاستخدام القالب.",
+  "musicLicensed.keptWords": "تم الاحتفاظ بكلمات أغنيتك. هل تريد استبدالها بما كتبته للتو؟",
   "musicLicensed.replace": "استبدل بالقالب",
   "music.progressUnknown": "{position} ثانية",
   "app.music.video.mode.title": "وضع الفيديو الموسيقي",

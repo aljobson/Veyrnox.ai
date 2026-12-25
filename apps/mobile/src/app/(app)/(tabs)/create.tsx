@@ -48,7 +48,7 @@ function CreateTab() {
     const [shown, setShown] = useState<{ readonly entry: CreateEntry; readonly key: number } | null>(null);
     const [asked, setAsked] = useState(false);
     // What the person picked before there was a form to show it in.
-    const wanted = useRef<FormType | null>(null), opened = useRef(false);
+    const wanted = useRef<{ readonly type: FormType; readonly words: string } | null>(null), opened = useRef(false);
 
     const show = useCallback((list: readonly CatalogModel[], entry: CreateEntry) => {
         const next = formType(list, entry.modelId);
@@ -63,9 +63,9 @@ function CreateTab() {
         const [draft, saved] = await Promise.all([phoneDraftModel().catch(() => null), readCreateType()]);
         if (!live() || opened.current) return;
         if (!wanted.current && draft && formType(list, draft)) { show(list, { modelId: draft }); return; }
-        const first = wanted.current ?? saved;
+        const first = wanted.current?.type ?? saved, words = wanted.current?.words;
         const starter = starterModel(list, first) ?? (wanted.current ? null : starterModel(list, first === 'image' ? 'video' : 'image'));
-        if (starter) show(list, { modelId: starter.id }); else setType(first);
+        if (starter) show(list, { modelId: starter.id, ...(words ? { prompt: words } : {}) }); else setType(first);
     }, [show]);
     // A saved copy of the catalog is enough to choose the model; the form loads the live one.
     const alive = useRef(true);
@@ -77,10 +77,10 @@ function CreateTab() {
     }, [openFirst]);
     useEffect(load, [load]);
 
-    const openType = useCallback((next: FormType) => {
-        wanted.current = next; setType(next);
+    const openType = useCallback((next: FormType, words = '') => {
+        wanted.current = { type: next, words }; setType(next);
         const starter = starterModel(models, next);
-        if (starter) show(models, { modelId: starter.id }); else if (failed) load();
+        if (starter) show(models, { modelId: starter.id, ...(words ? { prompt: words } : {}) }); else if (failed) load();
     }, [models, show, failed, load]);
     // With a form on screen the form answers: it carries the words over.
     useRequestedType(openType, !shown);

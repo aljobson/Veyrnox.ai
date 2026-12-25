@@ -18,7 +18,7 @@ function text(tree) {
 
 test('R1: vocals toggle keeps a stable instrumental accessible name that includes its visible label (WCAG 2.5.3)', () => {
   const { MusicCreateControlsRow } = loadMusic(`${base}music/MusicCreateControlsRow.jsx`, {
-    '../../../../components/I18nProvider': i18n, '../create/ControlChip': { ControlChip: 'chip' },
+    '../../../../components/I18nProvider': i18n, '../create/ControlChip': { ControlChip: 'chip' }, './MusicCreateSession': { useMusicCreateSession: () => ({}) },
   });
   for (const [instrumental, locked, expected] of [[false, false, false], [true, false, true], [false, true, true]]) {
     const chip = nodes(MusicCreateControlsRow({ instrumental, locked })).find(node => node.type === 'chip');

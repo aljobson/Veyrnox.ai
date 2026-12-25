@@ -230,3 +230,44 @@ test('Smart direction is split out of the editable style text and kept when the 
   assert.match(tight, /\[Smart direction: Mood: Calm\]$/);
   assert.equal(mergeMusicStyleDirection('Pop', { voice: '', genre: '', mood: '', tempo: '', structure: '' }), 'Pop');
 });
+
+test('another page may take over only when the lyrics are saved', async t => {
+  let refuse = true;
+  const s = await typingSession(t, { replyToSave: reply => refuse ? reply.reject({ code: 'network_error' }) : acceptSave(reply) });
+  assert.equal(await s.custom.readyToLeave(), true, 'nothing typed');
+  s.type('lyrics', 'And let them');
+  await s.fireTimers(); await s.ack();
+  assert.equal(s.custom.dirty, false, 'a failed save is not dirty, and not saved');
+  const failed = s.custom.readyToLeave(); await s.ack();
+  assert.equal(await failed, false);
+  refuse = false;
+  const saved = s.custom.readyToLeave(); await s.ack();
+  assert.equal(await saved, true);
+  assert.equal(s.server.draft.lyrics, 'And let them');
+});
+
+test('a save that is still going is waited for, and later words are saved on top of it', async t => {
+  const s = await typingSession(t, { replyToSave: acceptSave });
+  s.type('lyrics', 'And ');
+  await s.fireTimers();                 // autosave sends "And "
+  const same = s.custom.readyToLeave(); await s.ack();
+  assert.equal(await same, true);
+  assert.equal(s.replies.length, 0, 'the same words are not sent twice');
+  s.type('lyrics', 'let ');
+  await s.fireTimers();
+  s.type('lyrics', 'them');
+  const later = s.custom.readyToLeave(); await s.ack(); await s.ack();
+  assert.equal(await later, true);
+  assert.equal(s.server.draft.lyrics, 'And let them');
+});
+
+test('an open choice between two versions holds the page', async t => {
+  const s = await typingSession(t, { replyToSave: ({ server, reject }) => {
+    server.draft = { ...server.draft, lyrics: 'Other tab', revision: server.draft.revision + 1 };
+    reject({ code: 'revision_conflict', body: { draft: { ...server.draft } } });
+  } });
+  s.type('lyrics', 'This tab');
+  await s.fireTimers(); await s.ack();
+  assert.ok(s.custom.conflict);
+  assert.equal(await s.custom.readyToLeave(), false);
+});

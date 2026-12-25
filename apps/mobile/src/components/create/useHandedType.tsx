@@ -9,11 +9,12 @@ import { createTypeLabel } from './CreateTypeTabs';
 /**
  * Song and Music Video open their own screen. `words` null is today's Create, which hands nothing on. In the one box the words
  * go along; words too long are never cut without a word: the notice says by how much, and still offers the way there.
+ * `inPlace` is for a page that gives way to the other one.
  */
-export function useHandedType(flush: () => Promise<void>) {
+export function useHandedType(flush: () => Promise<void>, inPlace = false) {
     const router = useRouter();
     const [refused, setRefused] = useState<HandedType | null>(null);
-    const go = async (type: HandedType, words = '') => { setRefused(null); await flush(); router.push(handedRoute(type, words)); };
+    const go = async (type: HandedType, words = '') => { setRefused(null); await flush(); if (inPlace) router.replace(handedRoute(type, words)); else router.push(handedRoute(type, words)); };
     const hand = async (type: HandedType, words: string | null) => {
         if (wordsOver(type, words ?? '')) setRefused(type); else await go(type, words ?? '');
     };
