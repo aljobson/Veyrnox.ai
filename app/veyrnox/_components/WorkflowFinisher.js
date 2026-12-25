@@ -47,9 +47,9 @@ function Preview({ result, say }) {
   </div>;
 }
 
-export default function WorkflowFinisher({ mode, say, initial = {} }) {
+export default function WorkflowFinisher({ mode, say, initial = {}, target, sequence }) {
   const [options,setOptions] = useState({
-    seconds: 2, movement: 'in', transition: 'cut', height: 720, aspect: 'source',
+    seconds: 2, movement: 'in', transition: 'cut', height: videoSizes[target]?.[1] || 720, aspect: target==='4K' ? '16:9' : 'source',
     effect: mode === 'restyle' ? 'mono' : 'none', amount: 100, audio: true,
   });
   const [files,setFiles] = useState(initial);
@@ -60,7 +60,7 @@ export default function WorkflowFinisher({ mode, say, initial = {} }) {
   const current = useRef(null);
   useEffect(() => () => current.current?.abort(), []);
   const busy = progress !== null;
-  const slots = slotsFor[mode].map(([id,kind,optional]) => ({ id, kind, optional, file: files[id] }));
+  const slots = sequence ? sequence.map((file,i)=>({id:'photo-'+i,kind:'image',file})) : slotsFor[mode].map(([id,kind,optional]) => ({ id, kind, optional, file: files[id] }));
   const ready = slots.every(slot => slot.file || slot.optional);
   const hasVideo = slots.some(s => s.kind === 'video' && (!s.optional || s.file));
   function reset() { setResult(null); setError(''); }
@@ -104,7 +104,7 @@ export default function WorkflowFinisher({ mode, say, initial = {} }) {
     <p>{say(mode+'Help')}</p>
     <p className="text-xs text-vx-fg-muted">{say('localHint')}</p>
     <fieldset disabled={busy} className="min-w-0 space-y-3">
-      {slots.map(({ id, kind, file }) => <div key={id}>
+      {!sequence && slots.map(({ id, kind, file }) => <div key={id}>
         {file && <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="min-w-0 break-all text-xs font-semibold">{say(id)} · {file.name}</span>
           <button type="button" className={button} onClick={()=>{
@@ -121,8 +121,11 @@ export default function WorkflowFinisher({ mode, say, initial = {} }) {
         }}/>
         </label>
       </div>)}
+      {sequence && <ol className="list-inside list-decimal break-all">
+        {slots.map(slot=><li key={slot.id}>{slot.file.name}</li>)}
+      </ol>}
       {slots.length > 1 && controls.transition}
-      {mode === 'animate' && controls.movement}
+      {(mode === 'animate' || sequence) && controls.movement}
       {slots.some(s => s.kind === 'image') && controls.seconds}
       {hasVideo && <>
         {controls.effect}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { studioCards, studioProject } from '../_lib/studioCards.mjs';
 import { paintCard } from '../_lib/cardArt.mjs';
-import { motionMedia } from '../_lib/motionMedia.mjs';
+import { remixMedia } from '../_lib/motionMedia.mjs';
 import { motionQuote } from '../_lib/motionDraft.js';
 import { projectArchive } from '../_lib/projectArchive.mjs';
 import { downloadMotion } from '../_lib/motionExport.mjs';
@@ -43,7 +43,10 @@ function CardEditor({card,say,catalog,launch}) {
   const {live,models,loading,reload}=catalog;
   const quote=motionQuote(live && !loading ? models : [],project,0,card.kind,false,choice);
   const video=card.kind==='video';
-  const starter=video && motionMedia(card.template);
+  const starter=video && remixMedia(card.id);
+  const player=useRef(null);
+  const alternative=video && card.alternative;
+  const untouched=version=>subject===version.subject && steps.every((value,i)=>value===version.steps[i]);
   async function download(all) {
     setBusy(true);
     setError(false);
@@ -71,10 +74,22 @@ function CardEditor({card,say,catalog,launch}) {
     <h4 className="text-lg font-bold">{card.name}</h4>
     {starter && <figure className="space-y-2">
       <video controls playsInline muted preload="none" className="max-h-80 w-full rounded-xl bg-black"
-        poster={starter+'.jpg'} src={starter+'.mp4'} aria-label={say('starterExample')}/>
+        ref={player} poster={starter.poster} src={starter.src} aria-label={say('starterExample')}/>
       <figcaption className="text-xs text-vx-fg-muted">{say('starterExample')}</figcaption>
-      <a className="inline-flex min-h-11 items-center text-vx-accent underline" href={starter+'.mp4'}
-        download={'Veyrnox.ai-'+card.template+'.mp4'}>{say('downloadExample')}</a>
+      <a className="inline-flex min-h-11 items-center text-vx-accent underline" href={starter.src}
+        download={'Veyrnox.ai-'+card.id+'.mp4'}>{say('downloadExample')}</a>
+      <div className="flex flex-wrap gap-2" data-testid="shot-cues">
+        {starter.cue.map((time,index)=><button key={time} type="button" className={button} onClick={()=>{
+          const el=player.current;
+          el.currentTime=time;
+          el.play().catch(()=>{});
+        }}>{say('playShot',{number:index+1})}</button>)}
+      </div>
+      {alternative && (untouched(card) || untouched(alternative)) && <button type="button" className={button} onClick={()=>{
+        const next=untouched(card)?alternative:card;
+        setSubject(next.subject);
+        setSteps(next.steps);
+      }}>{say(untouched(card)?'tryVariation':'matchCut')}</button>}
     </figure>}
     {artwork && <>
       <Artwork card={card} title={title} detail={detail} colour={colour} canvasRef={ref}/>
@@ -141,6 +156,7 @@ export default function StudioCards({initial,say,catalog,launch}) {
         {studioCards.filter(item=>item.group===card.group).map(item=><button type="button"
           key={item.id} aria-pressed={item.id===card.id} onClick={()=>select(item)}
           className="min-h-14 min-w-0 space-y-2 rounded-xl border border-vx-border bg-vx-panel p-2 text-start font-semibold hover:border-vx-accent aria-pressed:border-vx-accent aria-pressed:text-vx-accent">
+          {item.kind==='video' && <img src={remixMedia(item.id).poster} alt="" loading="lazy" className="aspect-video w-full rounded-lg object-cover" />}
           {item.title && <Artwork small card={item}/>}
           <span className="block">{item.name}</span>
         </button>)}

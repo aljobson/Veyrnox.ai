@@ -9,15 +9,22 @@ import { payableAfterSwitch, takesVideoCount, videoOutputs } from '../../_lib/cr
 import { finishingText } from '../../_lib/finishingText.js';
 import { useEffect, useRef, useState } from 'react';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
-import { sourceList, setSlotSources } from '../../../../lib/generationSourceSlots.mjs';
-import { workflows, workflowOffers, workflowQuote } from '../../_lib/createWorkflows.js';
+import { publicSlotMax, sourceList, setSlotSources } from '../../../../lib/generationSourceSlots.mjs';
+import { workflows, workflowOffers, workflowQuote, workflowPresets } from '../../_lib/createWorkflows.js';
 import { templateImageFileError } from '../../_lib/templateMediaHandoff.js';
 import { button, field } from '../../_components/motionControls.js';
 
 import { workflowCopy as copy } from '../../../../lib/i18n/messages/motion/workshop.mjs';
+import { seedance25Models } from '../../../../lib/seedance25Client.mjs';
+import { STUDIO_DESTINATIONS } from '../../_lib/studioNavigation.js';
+import { useEditorEnabled } from '../../_components/EditorFlag';
+import { useMultitrackEnabled } from '../../_components/editor/MultitrackFlag';
+import { ReferenceSequence } from '../../_components/ReferenceSequence';
 import { remixOptions, frameFields } from '../../_lib/createWorkflows.js';
 
+const editorRoute = STUDIO_DESTINATIONS.find(item=>item.key==='editor')?.href;
 const CreateDesk = dynamic(() => import('../../_components/CreateDesk'), { ssr:false });
+const FinishGeneratedImage = dynamic(() => import('../../_components/FinishGeneratedImage'), { ssr:false });
 const FinishGeneratedVideo = dynamic(() => import('../../_components/FinishGeneratedVideo'), { ssr:false });
 const PhotoWorkbench = dynamic(() => import('../../_components/PhotoWorkbench'), { ssr: false });
 const WorkflowFinisher = dynamic(() => import('../../_components/WorkflowFinisher'), { ssr: false });
@@ -41,6 +48,7 @@ function Preview({ file }) {
 function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const flow = workflows[mode];
   const offers = workflowOffers(state.models, mode);
+  const [target,setTarget] = useState('');
   const [count, setCount] = useState(flow.modality.endsWith('-video') ? 1 : state.count);
   const [aspect, setAspect] = useState(state.aspect);
   const [search, setSearch] = useState('');
@@ -49,6 +57,8 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const [duration, setDuration] = useState(null);
   const [tier, setTier] = useState('');
   const [files, setFiles] = useState([]);
+  const [sequence,setSequence] = useState(false);
+  const [sampleCount,setSampleCount] = useState(3);
   const [status, setStatus] = useState('');
   const [consent, setConsent] = useState(false);
   const [loop, setLoop] = useState(false);
@@ -79,6 +89,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     && item.model.name.toLowerCase().includes(search.trim().toLowerCase()));
   const tiers = model.resolutionTiers?.options || [];
   // Shortcuts only switch to real offers. Never infer speed or quality from the price.
+  const presets = workflowPresets(offers,flow.modality);
   const shortcuts = {
     basic: offers.reduce((best, item) => item.price < best.price ? item : best),
     fast: offers.find(item => /\b(fast|flash)\b/i.test(item.model.name)),
@@ -87,6 +98,12 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   };
   function selectModel(id) {
     if (video && id !== model.id) setCount(1);
+    if (mode==='restyle' && id!==model.id) {
+      pending.current?.abort();
+      setFiles([]);
+      setStatus('');
+      setConsent(false);
+    }
     setChoice(id);
     setDuration(null);
     setTier('');
@@ -94,15 +111,29 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const sampled = !!flow.samples;
   const needsFiles = sampled || mode === 'frames';
   const occupied = needsFiles && Object.values(state.sources).some(value => sourceList(value).length);
-  const complete = files.filter(Boolean).length === flow.images;
+  const frameLimit = end ? 2 : publicSlotMax(model.media?.image);
+  // Odd counts preserve an exact midpoint between the start and end samples.
+  const sampleCounts = Array.from({ length: Math.floor((frameLimit-1)/2) }, (_,i) => 3+2*i);
+  const sampleTotal = sampleCounts.includes(sampleCount) ? sampleCount : flow.images;
+  const samplePoints = mode==='restyle' ? Array.from({length:sampleTotal},(_,i)=>i/(sampleTotal-1)) : flow.samples;
+  const complete = mode === 'frames'
+    ? files.length >= 2 && files.length <= frameLimit && files.filter(Boolean).length === files.length
+    : files.filter(Boolean).length === (samplePoints?.length || flow.images);
   const hint = say(end ? 'nativeHint' : mode + 'Hint');
   const hasPrompt = !!state.typed?.trim();
+  function reorder(next) {
+    setConsent(false);
+    setStatus('');
+    setSequence(false);
+    setFiles(next);
+  }
   async function read(file, index) {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
     setConsent(false);
     setStatus('');
+    setSequence(false);
     if (sampled) setFiles([]);
     else setFiles(previous => Object.assign([...previous], { [index]: null }));
     if (!file) return;
@@ -110,7 +141,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
       if (sampled) {
         setStatus(say('reading'));
         const { sampleClip } = await import('../../_lib/motionPlayback.mjs');
-        const frames = await sampleClip(file, flow.samples, controller.signal);
+        const frames = await sampleClip(file, samplePoints, controller.signal);
         if (controller.signal.aborted) return;
         originalClip.current = file;
         setFiles(frames);
@@ -140,12 +171,26 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
       state.setSources(end ? { image: sources[0], endImage: sources[1] } : setSlotSources({}, 'image', sources));
       state.setConsent(consent);
     }
-    const seed = mode === 'frames' ? { first:files[0], last:files[1] }
+    const seed = mode === 'frames' ? { first:files[0], last:files.at(-1) }
       : mode === 'extend' ? { original:originalClip.current } : null;
-    apply(seed ? { mode, modelId:model.id, files:seed } : null);
+    const finishMode = seed || mode === 'restyle' ? mode : 'video';
+    apply({ mode:finishMode, modelId:model.id, files:seed || {}, target });
   }
   return <div className="space-y-3">
     <p className="text-vx-fg-body">{hint}</p>
+    {presets.length>1 && <fieldset data-testid="quality-presets" className="min-w-0">
+      <legend className="font-semibold">{tr('presets')}</legend>
+      <p className="my-1 text-xs text-vx-fg-muted">{tr(model.kind==='image'?'presetImage':'presetVideo')}</p>
+      <div className="grid gap-1">
+        {presets.map(({key,offer:item,quote:base})=><button key={key} type="button"
+          className={button+' flex w-full flex-wrap justify-between gap-1 text-start aria-pressed:border-vx-accent'}
+          aria-pressed={item.model.id===model.id && quote.resolution===base.resolution && quote.seconds===base.seconds}
+          onClick={()=>{ selectModel(item.model.id); setTier(base.tier?.id || ''); }}>
+          <span>{tr('preset.'+key)}</span><span>{state.creditLabel(base.price)}</span>
+          <span className="w-full text-xs font-normal text-vx-fg-body">{[item.model.name,base.length,base.resolution].filter(Boolean).join(' · ')}</span>
+        </button>)}
+      </div>
+    </fieldset>}
     {offers.length > 1 && <div className="flex flex-wrap gap-2" role="group" aria-label={say('quick')}>
       {Object.entries(shortcuts).map(([key, item]) => item && <button type="button" key={key}
         className={button + ' aria-pressed:border-vx-accent aria-pressed:text-vx-accent'}
@@ -198,15 +243,40 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
       </select>
     </label>}
     {video && copies > 1 && <p className="text-xs text-vx-fg-muted">{tr('jobs')}</p>}
+    {['video','image'].includes(model.kind) && <label className="block">{tr('delivery')}
+      <select className={field} value={target} onChange={e=>setTarget(e.target.value)}>
+        <option value="">{tr('asGenerated')}</option>
+        {(model.kind==='image' ? ['1K','2K','4K'] : ['480p','720p','1080p','4K']).map(size=>
+          <option key={size} value={size}>{size}{size==='4K' && model.kind==='video' ? ' · 16:9' : ''} · {tr('localSize')}</option>)}
+      </select>
+      {target && <span className="text-xs text-vx-fg-muted">{tr('deliveryNote')}</span>}
+    </label>}
     {model.takesLoop && <label className="flex gap-2"><input type="checkbox" checked={loop}
       onChange={event => setLoop(event.target.checked)} />{say('loop')}</label>}
     {needsFiles && (occupied ? <p role="alert">{say('clear')}</p> : <>
-      {(sampled ? frameFields.clip : frameFields.photos).map((key, index) => <label key={key} className="block">
-        {say(key)}<input type="file" className={field} accept={sampled ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp'}
+      {mode==='restyle' && sampleCounts.length>1 && <label className="block">{tr('sampleCount')}
+        <select value={sampleTotal} className={field} onChange={event=>{
+          pending.current?.abort();
+          reorder([]);
+          setSampleCount(Number(event.target.value));
+        }}>
+          {sampleCounts.map(n=><option key={n}>{n}</option>)}
+        </select>
+        <span className="text-xs text-vx-fg-muted">{tr('sampleNote')}</span>
+      </label>}
+      {!sampled ? <ReferenceSequence files={files} limit={frameLimit} change={reorder} read={read} say={say} tr={tr}/> :
+        frameFields.clip.map((key, index) => <label key={key} className="block">
+        {say(key)}<input type="file" className={field} accept="video/mp4,video/webm,video/quicktime"
           onChange={event => read(event.target.files?.[0], index)} />
       </label>)}
       {status && <p role="status">{status}</p>}
-      <div className="flex gap-2">{files.map((file, index) => file && <Preview key={index} file={file} />)}</div>
+      {sampled && <div className="grid grid-cols-3 gap-2">{files.map((file, index) => file && <Preview key={index} file={file} />)}</div>}
+      {mode==='frames' && complete && <>
+        <button className={button} type="button" aria-expanded={sequence}
+          onClick={()=>setSequence(!sequence)}>{tr(sequence?'closeTimeline':'openTimeline')}</button>
+        {sequence && <WorkflowFinisher mode="sequence" say={tr} sequence={files} target={target}
+          key={JSON.stringify([target,...files.map(f=>[f.name,f.size,f.lastModified])])}/>}
+      </>}
       {complete && <label className="flex items-start gap-2"><input type="checkbox" checked={consent}
         onChange={event => setConsent(event.target.checked)} />{say('rights')}</label>}
     </>)}
@@ -257,8 +327,14 @@ export function MotionSettingsPicker({ state, onExample }) {
     else url.searchParams.delete('finish');
     window.history.replaceState(window.history.state, '', url);
   }
+  const editor = useEditorEnabled();
+  const multitrack = useMultitrackEnabled();
+  const nativeId = { extend:'seedance-2.5-extend', restyle:'seedance-2.5-edit' }[mode];
+  const native = nativeId && seedance25Models(state.models).find(item=>item.id===nativeId && !item.premium);
+  const images = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('image/'));
   const videos = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('video/'));
   return <>
+    {images.length > 0 && <FinishGeneratedImage jobs={images} draft={draft} />}
     {videos.length > 0 && <FinishGeneratedVideo jobs={videos} say={tr} draft={draft} />}
     <div hidden={!state.workflowReady}>
       <CreateDesk state={state} onExample={onExample} />
@@ -273,6 +349,10 @@ export function MotionSettingsPicker({ state, onExample }) {
           {Object.keys(workflows).map(key => <option key={key} value={key}>{say(key)}</option>)}
         </select>
       </label>
+      {editorRoute && editor && multitrack && native && !local && <div data-testid="native-video" className="space-y-2 rounded-xl border border-vx-field p-3">
+        <Link href={editorRoute} prefetch={false} className={button}>{tr('wholeClip')} · {native.name}</Link>
+        <p className="text-sm text-vx-fg-body">{tr('wholeClipNote')}</p>
+      </div>}
       {finish && <button type="button" className={button + ' w-full'} aria-pressed={local}
         onClick={() => select(mode, !local)}>{tr(local ? 'back' : finish === 'photo' ? 'localPhoto' : 'local')}</button>}
       {local && (finish === 'photo' ? <PhotoWorkbench /> : <WorkflowFinisher mode={finish} say={tr} key={mode} />)}
