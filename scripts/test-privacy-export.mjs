@@ -303,7 +303,7 @@ try {
         'content_appeals', 'content_reports', 'credit_balances', 'credit_subscriptions', 'jobs', 'music_albums', 'music_album_items',
         'music_daily_allowance_claims', 'music_daily_allowance_reservations',
         'music_beat_projects', 'music_beat_project_versions', 'music_beat_project_takes',
-        'checkin_streaks', 'creator_profiles', 'first_goals', 'library_favourites', 'create_drafts', 'ledger_entries', 'push_tokens', 'referral_codes', 'referrals', 'social_brands',
+        'checkin_streaks', 'creator_profiles', 'first_goals', 'user_recaps', 'library_favourites', 'create_drafts', 'ledger_entries', 'push_tokens', 'referral_codes', 'referrals', 'social_brands',
         'smart_cut_feedback', 'social_posts', 'social_publish_subscriptions', 'top_ups', 'user_blocks', 'voice_profiles',
     ]);
     const NOT_EXPORTED = new Set([
