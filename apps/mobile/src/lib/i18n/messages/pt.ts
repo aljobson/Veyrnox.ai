@@ -554,7 +554,7 @@ const pt = {
     'app.music.video.part.portrait': 'Vertical',
     'app.music.video.part.landscape': 'Horizontal',
     'app.music.video.look.label': 'Visual com suas próprias palavras',
-    'app.music.video.look.help': 'Usado em todas as tomadas. Escolha um acima ou escreva o seu.',
+    'app.music.video.look.help': 'Usado em todas as tomadas. Escolha um visual ou escreva o seu.',
     'app.music.video.look.cinematic.name': 'Cinematográfico',
     'app.music.video.look.cinematic.text': 'Cinematográfico, pouca profundidade de campo, luz quente do entardecer, leve granulação de filme',
     'app.music.video.look.neon.name': 'Cidade neon',

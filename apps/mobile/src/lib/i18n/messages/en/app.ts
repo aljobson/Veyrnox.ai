@@ -399,7 +399,7 @@ export default {
     'app.music.video.part.portrait': 'Portrait',
     'app.music.video.part.landscape': 'Landscape',
     'app.music.video.look.label': 'Look in your own words',
-    'app.music.video.look.help': 'Used for every shot. Choose one above or write your own.',
+    'app.music.video.look.help': 'Used for every shot. Choose a look or write your own.',
     'app.music.video.look.cinematic.name': 'Cinematic',
     'app.music.video.look.cinematic.text': 'Cinematic, shallow depth of field, warm evening light, gentle film grain',
     'app.music.video.look.neon.name': 'Neon city',

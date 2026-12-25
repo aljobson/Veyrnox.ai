@@ -554,7 +554,7 @@ const de = {
     'app.music.video.part.portrait': 'Hochformat',
     'app.music.video.part.landscape': 'Querformat',
     'app.music.video.look.label': 'Look in deinen eigenen Worten',
-    'app.music.video.look.help': 'Gilt für jeden Shot. Wähle oben einen Look oder schreibe deinen eigenen.',
+    'app.music.video.look.help': 'Gilt für jeden Shot. Wähle einen Look oder schreibe deinen eigenen.',
     'app.music.video.look.cinematic.name': 'Filmisch',
     'app.music.video.look.cinematic.text': 'Filmisch, geringe Schärfentiefe, warmes Abendlicht, sanfte Filmkörnung',
     'app.music.video.look.neon.name': 'Neonstadt',

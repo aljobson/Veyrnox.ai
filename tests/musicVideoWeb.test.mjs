@@ -47,6 +47,16 @@ test('every look and length builds a storyboard the quote route accepts, in ever
     assert.equal(parseMusicVideoQuote({ version_id: ID(1), start_ms: 0, length_seconds: 8, aspect: '9:16', resolution: '1080p', look: 'own', shots: buildStoryboard(tr, { lyrics: null, part: { ...song, lengthSeconds: 8 } }) }).ok, true);
   }
 });
+test('the prompt hint points at nothing above the box, in every language, on web and app', async () => {
+  const old = /\babove\b|arriba|acima|ci-dessus|\boben\b|سبق|ऊपर|выше|上方|위에서|上から/;
+  for (const { code } of LOCALES) {
+    const hint = (await appMessagesFor(code))['app.music.video.look.help'];
+    assert.ok(hint, code);
+    assert.doesNotMatch(hint, old, code);
+    const app = readFileSync(new URL(`../apps/mobile/src/lib/i18n/messages/${code === 'en' ? 'en/app' : code}.ts`, import.meta.url), 'utf8');
+    assert.ok(app.includes(`'app.music.video.look.help': '${hint}'`), `${code}: the app says the same`);
+  }
+});
 test('an edited box survives a new length or look; an untouched one is refilled', () => {
   assert.deepEqual(refitStoryboard({ shots: ['mine', 'b'], edited: [true, false] }, ['x', 'y', 'z']), { shots: ['mine', 'y', 'z'], edited: [true, false, false] });
   assert.deepEqual(refitStoryboard({ shots: ['a', 'mine'], edited: [false, true] }, ['x']), { shots: ['x'], edited: [false] });

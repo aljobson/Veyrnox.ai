@@ -554,7 +554,7 @@ const ar = {
     'app.music.video.part.portrait': 'عمودي',
     'app.music.video.part.landscape': 'أفقي',
     'app.music.video.look.label': 'المظهر بكلماتك',
-    'app.music.video.look.help': 'يُستخدم لكل لقطة. اختر مظهراً مما سبق أو اكتب مظهرك.',
+    'app.music.video.look.help': 'يُستخدم لكل لقطة. اختر مظهراً أو اكتب مظهرك.',
     'app.music.video.look.cinematic.name': 'سينمائي',
     'app.music.video.look.cinematic.text': 'مظهر سينمائي، عمق ميدان ضحل، ضوء مسائي دافئ، حبيبات فيلم خفيفة',
     'app.music.video.look.neon.name': 'مدينة النيون',
