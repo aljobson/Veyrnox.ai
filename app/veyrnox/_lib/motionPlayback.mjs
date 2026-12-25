@@ -1,0 +1,75 @@
+// A single template reel spans the full timeline. Imported clips have their
+// own clock, so inserting or moving a scene cannot shift another clip's in point.
+function ready(video, event, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(fail, 20000);
+    function clear() {
+      clearTimeout(timer);
+      video.removeEventListener(event, done);
+      video.removeEventListener('error', fail);
+      signal?.removeEventListener('abort', fail);
+    }
+    function done() { clear(); resolve(); }
+    function fail() { clear(); reject(new Error('media')); }
+    video.addEventListener(event, done);
+    video.addEventListener('error', fail);
+    signal?.addEventListener('abort', fail);
+    if (signal?.aborted) fail();
+  });
+}
+
+export async function motionVideo(source, signal) {
+  const video = document.createElement('video');
+  const local = typeof source !== 'string';
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.src = local ? URL.createObjectURL(source) : source;
+  video.close = () => {
+    video.pause();
+    if (local) URL.revokeObjectURL(video.src);
+    video.removeAttribute('src');
+    video.load();
+  };
+  try {
+    await ready(video, 'loadeddata', signal);
+    if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.videoWidth) throw Error('duration');
+    return video;
+  } catch (error) {
+    video.close();
+    throw error;
+  }
+}
+
+export function pauseMotion(images, reel) {
+  reel?.pause();
+  images.forEach(image => image?.pause?.());
+}
+
+export function motionFrame(project, images, reel, time, play, onError) {
+  const index = Math.min(project.scenes.length - 1, Math.floor(time / project.seconds));
+  const image = images[index] || reel;
+  images.forEach(item => { if (item !== image) item?.pause?.(); });
+  if (image !== reel) reel?.pause();
+  if (image?.videoWidth) {
+    const span = image === reel ? project.seconds * project.scenes.length : project.seconds;
+    const rate = image === reel ? Math.max(0.25, Math.min(4, image.duration / span)) : 1;
+    const target = Math.min(image.duration - 0.001, ((time % span) * rate) % image.duration);
+    if (!play) image.pause();
+    if (Math.abs(image.currentTime - target) > (play && !image.paused ? 0.22 : 0.01)) image.currentTime = target;
+    if (play && image.paused) {
+      image.playbackRate = rate;
+      image.play().catch(error => { if (error.name !== 'AbortError') onError(error); });
+    }
+  }
+  const pictures = images.slice();
+  pictures[index] = image;
+  return pictures;
+}
+
+export async function seekMotion(project, images, reel, time, signal) {
+  const pictures = motionFrame(project, images, reel, time, false);
+  const image = pictures[Math.floor(time / project.seconds)];
+  if (image?.seeking) await ready(image, 'seeked', signal);
+  return pictures;
+}
