@@ -32,6 +32,7 @@ import { QWEN_ENDPOINT, QWEN_SCRIPT_LIMIT, QWEN_INPUT_RULES } from '../../lib/qw
 import { CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL, buildKlingO1ReferenceRequest } from '../../lib/crunKlingO1Reference.js';
 import { KLING_V4_SWAP_MODEL, buildKlingV4SwapRequest } from '../../lib/crunKlingV4Swap.js';
 import { CRUN_IMAGE_TOOL_MODELS, buildCrunImageToolRequest } from '../../lib/crunImageTools.js';
+import { SEEDANCE_26_FLASH_I2V, SEEDANCE_26_FLASH_MODELS, buildSeedance26FlashRequest } from '../../lib/crunSeedance26Flash.js';
 import { CRUN_VIDEO_TWIN_MODELS, SEEDANCE_I2V_MODEL, buildCrunVideoTwinRequest } from '../../lib/crunVideoTwins.js';
 
 export const CRUN_API_BASE = 'https://api.crun.ai';
@@ -134,7 +135,7 @@ const KLING_O1_SWAP_TIERS = Object.freeze({
 const isKlingO1Swap = model => Object.hasOwn(KLING_O1_SWAP_TIERS, model);
 // These requests carry signed links to a person's photo or voice, so Crun's own refusal text is never kept.
 const isVeoI2v = model => /^google\/veo3-1-(?:lite-|fast-)?i2v$/.test(model);
-const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === QWEN_VOICE_CLONING_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || model === NANO_BANANA_3_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL;
+const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === QWEN_VOICE_CLONING_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || model === NANO_BANANA_3_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL || model === SEEDANCE_26_FLASH_I2V;
 const ENDPOINT_RE = /^crun:([a-z0-9][a-z0-9./_-]{1,80})$/i;
 const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
@@ -142,7 +143,7 @@ const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 export function parseEndpoint(endpoint) {
     if (typeof endpoint === 'string' && endpoint.startsWith('crun:') && seedance25Task(endpoint.slice(5))) return { model: endpoint.slice(5) };
     const m = ENDPOINT_RE.exec(String(endpoint || ''));
-    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || m[1] === QWEN_VOICE_DESIGN_MODEL || m[1] === QWEN_VOICE_CLONING_MODEL || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || CRUN_VIDEO_TWIN_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || m[1] === SUNO_SEPARATION_MODEL || isKlingO1Swap(m[1]) || m[1] === KLING_V4_SWAP_MODEL) ? { model: m[1] } : null;
+    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || m[1] === QWEN_VOICE_DESIGN_MODEL || m[1] === QWEN_VOICE_CLONING_MODEL || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || CRUN_VIDEO_TWIN_MODELS.includes(m[1]) || SEEDANCE_26_FLASH_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || m[1] === SUNO_SEPARATION_MODEL || isKlingO1Swap(m[1]) || m[1] === KLING_V4_SWAP_MODEL) ? { model: m[1] } : null;
 }
 
 /** 'video', 'image', 'audio' (music), 'stems' (vocal split) or 'speech' for a Crun endpoint this adapter owns, else null. */
@@ -175,6 +176,7 @@ export function buildRequest(target, inputs) {
     if (target.model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL) return buildKlingO1ReferenceRequest(inputs);
     if (CRUN_IMAGE_TOOL_MODELS.includes(target.model)) return buildCrunImageToolRequest(target.model, inputs);
     if (CRUN_VIDEO_TWIN_MODELS.includes(target.model)) return buildCrunVideoTwinRequest(target.model, inputs);
+    if (SEEDANCE_26_FLASH_MODELS.includes(target.model)) return buildSeedance26FlashRequest(target.model, inputs);
     const image = IMAGE_MODELS[target.model];
     if (image) return buildImageRequest(target, image, inputs);
     const kling = KLING_MODELS[target.model];

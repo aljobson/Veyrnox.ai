@@ -60,6 +60,7 @@ const CATALOG = [
     'crun:google/nano-banana', 'crun:google/nano-banana-pro', 'crun:google/nano-banana-pro-edit',
     // Nano Banana 3, staged inactive by migration 0736.
     'crun:google/nano-banana-3', 'crun:google/nano-banana-3-edit',
+    'crun:bytedance/seedance2-6-flash-t2v', 'crun:bytedance/seedance2-6-flash-i2v',
     'crun:qwen3-tts/voice-design', 'crun:bytedance/seedream-4',
     // Crun Kling, staged standby (2026-11-03).
     'crun:kling/v3', 'crun:kling/v3-std', 'crun:kling/v2-6', 'crun:kling/o1-r2v', 'crun:kling/o1-r2v-1080', 'crun:kling/v3-omni-r2v', 'crun:kling/v4-r2v', 'crun:kling/o1-r2v-ref', 'crun:image-background-remove', 'crun:image-upscale', 'crun:image-upscale-pro',
