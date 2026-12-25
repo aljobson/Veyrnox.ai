@@ -1,6 +1,13 @@
 import { tOr } from '../../../lib/i18n/translate.mjs';
 
 const english = {
+  "fileSizes": "Export sizes",
+  "nativeSize": "Default",
+  "videoSize": "Video resolution",
+  "imageSize": "PNG resolution",
+  "fileSizeHelp": "These sizes apply to video and frame downloads. Model resolution and credit prices stay the same. Larger exports require more memory and browser support.",
+  "blendPhoto": "Blend into the next photo",
+  "needNext": "Add a photo to the next scene to use it as the ending frame.",
   "adPanel": "Build a campaign",
   "adProduct": "Product or service",
   "adHook": "Opening line",

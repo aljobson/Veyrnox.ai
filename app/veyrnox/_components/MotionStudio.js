@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { motionText } from '../_lib/motionText.js';
-import { formats, sceneLengths } from '../_lib/motionFormats.mjs';
+import { formats, sceneLengths, outputSize, stillSizes, videoSizes } from '../_lib/motionFormats.mjs';
 import { motionTemplates } from '../_lib/motionTemplates.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
@@ -179,6 +179,16 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
     setSequence(planSequence(project,kind,quote.selected,reference ? project.scenes.map(()=>reference.id) : null));
   }
   const [width, height] = formats[project.ratio];
+  function exportSizes(key,title,options) {
+    return <label className="block">{title}
+      <select className={field} value={project[key]||''} onChange={e=>patch({[key]:e.target.value || undefined})}>
+        <option value="">{say('nativeSize')} · {width} × {height}</option>
+        {Object.keys(options).map(size=><option key={size} value={size}>
+          {size} · {outputSize(project.ratio,size,options).join(' × ')}
+        </option>)}
+      </select>
+    </label>;
+  }
   const format = motionFormat();
   const busy = recording || loading || Boolean(project.footage && base && !reel && !reelError);
   const locked = playing || busy;
@@ -465,6 +475,14 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
               <input className="min-w-0 flex-1 accent-vx-accent" type="range" min={0} max={duration - 0.01} step={0.01} value={time} aria-label={say('seek')} disabled={busy} onChange={event => { setPlaying(false); setTime(Number(event.target.value)); }} />
               <span className="text-xs tabular-nums">{time.toFixed(1)} / {duration}s</span>
             </div>
+            <details className="mt-3 rounded-xl border border-vx-border p-3 text-sm">
+              <summary className="cursor-pointer font-semibold">{say('fileSizes')} · {project.movieSize||say('nativeSize')} / {project.frameSize||say('nativeSize')}</summary>
+              <fieldset className="mt-3 min-w-0 space-y-2" disabled={locked}>
+                {exportSizes('movieSize',say('videoSize'),videoSizes)}
+                {exportSizes('frameSize',say('imageSize'),stillSizes)}
+                <p className="text-xs text-vx-fg-muted">{say('fileSizeHelp')}</p>
+              </fieldset>
+            </details>
             <MotionCuts project={project} patch={patch} locked={locked} invalidCues={invalidCues} seek={setTime} say={say}/>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className={primary} disabled={locked || !format || invalidCues} onClick={record}>
@@ -472,8 +490,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
               </button>
               <button className={button} type="button" disabled={locked} onClick={() => {
                 const frame = document.createElement('canvas');
-                frame.width = width;
-                frame.height = height;
+                [frame.width,frame.height] = outputSize(project.ratio,project.frameSize,stillSizes);
                 drawMotion(frame.getContext('2d'),template,project,time,motionFrame(project,images,reel,time,false));
                 frame.toBlob(blob => {
                 if (blob) downloadMotion(blob, template.id + '-' + (index + 1) + '.png');
@@ -538,7 +555,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
                 setTime(0);
               }}/>}
               {tool==='art' && <MotionArt project={project} index={index} catalog={catalog} say={say} review={setSequence}/>}
-              {tool==='camera' && <MotionCamera key={index} project={project} index={index} patch={patch} edit={edit} available={!!(images[index]||reel)} say={say}/>}
+              {tool==='camera' && <MotionCamera key={index} project={project} index={index} patch={patch} edit={edit} available={!!(images[index]||reel)} nextPhoto={!!images[index+1] && !images[index+1].videoWidth} say={say}/>}
               {tool==='mock' && <MotionMockups frame={canvas} readPhoto={readPhoto} say={say} />}
               {tool==='text' && <MotionTranscript clip={sceneSource(images[index])} track={track} apply={applyTrack} project={project} patch={patch} seek={setTime} say={say} />}
               {projectsEnabled && <button type="button" className={button} aria-expanded={kitOpen} onClick={() => setKitOpen(!kitOpen)}>{say('kit')}</button>}

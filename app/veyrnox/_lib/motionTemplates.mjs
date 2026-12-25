@@ -3,7 +3,7 @@ import { productLink } from './motionProducts.mjs';
 import { validateSubtitleCues } from './subtitleTranscript.js';
 import { clipRange } from './motionCuts.mjs';
 import { readCamera } from './motionCamera.mjs';
-import { formats, palette, sceneLengths } from './motionFormats.mjs';
+import { formats, palette, sceneLengths, stillSizes, videoSizes } from './motionFormats.mjs';
 export const collections = packs.map(([id, name]) => ({ id, name }));
 export const motionTemplates = packs.flatMap(([group, collection, layout, ratio, steps, entries]) =>
   entries.map(([id, name, headline, direction], index) => ({
@@ -46,6 +46,8 @@ export function readMotion(value) {
     valid(cue?.text,500) && ['number','string'].includes(typeof cue.start) && ['number','string'].includes(typeof cue.end))
     || (cues.length && !validateSubtitleCues(cues,seconds*value.scenes.length).ok))) return null;
   return { version: 1, template: template.id, ratio, accent, brand, subject, direction, seconds, footage: value.footage === true,
+    ...(typeof value.movieSize==='string' && Object.hasOwn(videoSizes,value.movieSize)?{movieSize:value.movieSize}:{}),
+    ...(typeof value.frameSize==='string' && Object.hasOwn(stillSizes,value.frameSize)?{frameSize:value.frameSize}:{}),
     ...(value.trim ? {trim:clipRange(value)} : {}),
     ...(words?.length ? { words:words.map(({start,end,text})=>({start,end,text})), wordMode:value.wordMode===true } : {}),
     ...(cues ? { cues:cues.map(({start,end,text})=>({start:Number(start),end:Number(end),text})) } : {}),

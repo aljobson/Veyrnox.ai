@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { collections, motionTemplates, readMotion, shotPrompt, startMotion } from '../app/veyrnox/_lib/motionTemplates.mjs';
 import { plans, additionalPlans, planTreatment, articleBeats, savedDetails } from '../app/veyrnox/_lib/motionPlans.mjs';
 import { goals, starts, filterState } from '../app/veyrnox/_lib/motionDiscovery.mjs';
-import { formats } from '../app/veyrnox/_lib/motionFormats.mjs';
+import { formats, outputSize, videoSizes, stillSizes } from '../app/veyrnox/_lib/motionFormats.mjs';
 import { motionQuote, clipLengths } from '../app/veyrnox/_lib/motionDraft.js';
 import { validShotCount, currentPrice } from '../app/veyrnox/_lib/motionSequence.js';
 import { framing, readCamera, drawSource, layouts, movements } from '../app/veyrnox/_lib/motionCamera.mjs';
@@ -16,6 +16,15 @@ import { amplitudeBars } from '../app/veyrnox/_lib/motionVoice.mjs';
 import { sequences, campaignDraft, campaignFormats } from '../app/veyrnox/_lib/motionCampaign.mjs';
 
 const project=startMotion(motionTemplates[0]);
+
+test('file dimensions preserve orientation and do not alter the generation request',()=>{
+  const changed=readMotion({...project,movieSize:'1080p',frameSize:'4K'});
+  assert.deepEqual(outputSize('9:16',changed.movieSize,videoSizes),[1080,1920]);
+  assert.deepEqual(outputSize('9:16',changed.frameSize,stillSizes),[2304,4096]);
+  assert.deepEqual(outputSize('16:9','4K',videoSizes),[3840,2160]);
+  assert.deepEqual(outputSize('1:1','constructor',videoSizes),[1080,1080]);
+  assert.equal(shotPrompt(changed,0),shotPrompt(project,0));
+});
 
 test('all campaign placements reopen with copy and framing without inheriting private notes',()=>{
   const copy={product:'Bag',hook:'Ready?',detail:'Canvas',offer:'Includes strap',action:'Explore'};

@@ -59,6 +59,12 @@ Split layouts use photos from neighbouring scenes and repeat the current source 
 
 Start with a project frame or choose a local JPEG, PNG or WebP design. Place it on one of 21 illustrated products. Set the background, surface, fit, scale and rotation. Choose a square, landscape or portrait export. Download a PNG or select up to six formats for a ZIP. Mockups are separate from the timeline and use no generation credits.
 
+## Export sizes
+
+Choose separate resolutions for video and PNG frames. The size menu shows exact dimensions for the current aspect ratio. The video fits within the selected frame, up to 3840 × 2160 in landscape or 2160 × 3840 in portrait. PNGs can reach 4096 pixels on the long side. Browser and encoder limits apply. Resizing cannot recover source detail or change the model price.
+
+To blend one scene into a still image, add a photo to the next scene and enable the blend in Camera and effects. This uses a local dissolve between frames.
+
 ## Trim and highlights
 
 Open the range controls under the preview. Adjust the start and end or choose a length that fits the timeline. Play and export use the same range, including the presenter, audio and burned captions. Download clip SRT to start the selected subtitles at zero. Reset the range with Full timeline. A saved project keeps the whole timeline and the selected range. Changing the scene count or length clears that selection.
