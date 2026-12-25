@@ -27,3 +27,14 @@ export function motionOffers(models, project, index, kind, reference = false, ga
     }];
   }).sort((a, b) => a.credits - b.credits);
 }
+
+// Only quote a sequence when the same live offer can fulfill every prompt.
+// A single-shot option can still be opened in Create when other shots do not fit.
+export function motionQuote(models, project, index = 0, kind = 'video', reference = false, choice = '') {
+  const options = project.scenes.map((_,i)=>motionOffers(models,project,i,kind,reference));
+  const offers = options[index] || [];
+  const coversAll = offer => options.every(list=>list.some(item=>item.id===offer.id && item.credits===offer.credits));
+  const selected = offers.find(item=>item.id===choice) || offers.find(coversAll) || offers[0];
+  const total = selected && coversAll(selected) ? selected.credits * project.scenes.length : null;
+  return {offers, selected, total};
+}

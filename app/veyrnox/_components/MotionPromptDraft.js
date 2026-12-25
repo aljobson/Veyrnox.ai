@@ -2,8 +2,6 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCatalog } from '../_lib/useCatalog.js';
-import { motionOffers } from '../_lib/motionDraft.js';
 import { writeStudioDraft } from '../_lib/landingDraft.js';
 import { planSequence } from '../_lib/motionSequence.js';
 import { agentBrief, saveAgentBrief } from '../_lib/motionBrief.js';
@@ -11,20 +9,12 @@ import { shotPrompt } from '../_lib/motionTemplates.mjs';
 import { LibraryPicker } from './LibraryPicker.js';
 import { field, button, primary } from './motionControls.js';
 
-export function PromptDraft({ project, index, say, save, review }) {
+export function PromptDraft({ project, index, say, save, review, pricing }) {
   const router = useRouter();
-  const { live, models, loading, reload } = useCatalog();
-  const [kind, setKind] = useState('video');
-  const [choice, setChoice] = useState('');
-  const [reference, setReference] = useState(null);
+  const { kind, setKind, setChoice, reference, setReference, offers, selected, total, loading, reload } = pricing;
   const [picking, setPicking] = useState(false);
   const [brief, setBrief] = useState(null);
   const [failed, setFailed] = useState(false);
-  const offers = live && !loading ? motionOffers(models, project, index, kind, !!reference) : [];
-  const selected = offers.find(item => item.id === choice) || offers[0];
-  const allPriced = selected && project.scenes.every((_, i) =>
-    motionOffers(models, project, i, kind, !!reference).some(item => item.id === selected.id));
-
   function handoff() {
     if (!selected) return;
     try {
@@ -58,8 +48,8 @@ export function PromptDraft({ project, index, say, save, review }) {
           </option>)}
         </select>
       ) : <p className="text-sm" role="status">{loading ? say('checking') : say('unpriced')} {!loading && <button type="button" className="text-vx-accent" onClick={reload}>{say('retry')}</button>}</p>}
-      {allPriced && <button className={primary} type="button" onClick={() => review(planSequence(project, kind, selected, reference ? project.scenes.map(() => reference.id) : null))}>
-        {say('reviewAll', { count: project.scenes.length, total: selected.credits * project.scenes.length })}
+      {total && <button className={primary} type="button" onClick={() => review(planSequence(project, kind, selected, reference ? project.scenes.map(() => reference.id) : null))}>
+        {say('reviewAll', { count: project.scenes.length, total })}
       </button>}
       <div className="flex flex-wrap gap-2">
         <button className={button} type="button" onClick={save}>{say('save')}</button>
