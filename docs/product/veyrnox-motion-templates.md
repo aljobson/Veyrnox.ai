@@ -17,7 +17,8 @@ Open **Templates → Veyrnox.ai motion templates → Browse all** or use the sam
 2. Choose one of 11 spoken languages and select **Transcribe speech**. The first run loads about 65 MB of model data. Recognition runs on this device. The source file stays local. To use sound without recognition, choose the audio-only option.
 3. Review the phrases or select individual words. English filler detection deselects common sounds for review. With joining off, selections change only the captions. With joining on, the selected audio and presenter excerpts play consecutively from the beginning. The scene timeline keeps its length.
 4. Apply up to 80 selected captions. Check the preview, correct any transcription errors, adjust the voice volume and place a presenter at either side or full frame. Word display uses model timestamps. Editing the transcript clears those timings to prevent mismatches.
-5. Save a project for captions and layout, or export video for the finished result. Reattach local audio and presenter footage after reopening. A scene pack includes timed words when available. Video formats and audio codecs depend on the browser.
+5. Open **Translate subtitles** in a browser with local translation support. Choose a language pair, review both versions and download the translated SRT or apply it. Applying changes only caption text and clears word highlights. Other browsers can import translated subtitle files. Move the caption bar over existing subtitles to cover them throughout the video. This hides the underlying pixels.
+6. Save a project for captions and layout, or export video for the finished result. Reattach local audio and presenter footage after reopening. A scene pack includes timed words when available. Video formats and audio codecs depend on the browser.
 
 ## Story and layout
 

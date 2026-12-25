@@ -18,7 +18,10 @@ test('recognition retains word timings and maps each selected clip to its origin
   assert.deepEqual(words[1],{text:'two',start:.5,end:1});
   assert.equal(presenterTime({spans,offset:5},1.25),8.25);
   assert.equal(presenterTime({spans,offset:5},2),null);
-  const saved = readMotion({...project, cues, words, wordMode:true});
+  const saved = readMotion({...project, cues, words, wordMode:true,captionTop:68,coverBand:true});
+  assert.equal(saved.captionTop,68);
+  assert.equal(saved.coverBand,true);
+  assert.equal(readMotion({...saved,captionTop:82}).captionTop,undefined);
   assert.deepEqual(saved.words, words);
   assert.equal(saved.wordMode,true);
   const pack=motionDocuments(saved);

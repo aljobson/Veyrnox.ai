@@ -49,6 +49,8 @@ export function readMotion(value) {
   return { version: 1, template: template.id, ratio, accent, brand, subject, direction, seconds, footage: value.footage === true,
     ...(words?.length ? { words:words.map(({start,end,text})=>({start,end,text})), wordMode:value.wordMode===true } : {}),
     ...(cues ? { cues:cues.map(({start,end,text})=>({start:Number(start),end:Number(end),text})) } : {}),
+    ...(Number.isInteger(value.captionTop) && value.captionTop>=0 && value.captionTop<=81 ? {captionTop:value.captionTop} : {}),
+    ...(value.coverBand === true ? {coverBand:true} : {}),
     ...(value.burn !== undefined ? {burn:value.burn !== false} : {}),
     ...(valid(value.product?.sku,80) ? { product:{sku:value.product.sku,url:productLink(value.product.url)} } : {}),
     ...(Object.keys(elements).length ? {elements} : {}),

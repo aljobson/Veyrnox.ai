@@ -1,6 +1,19 @@
 import { tOr } from '../../../lib/i18n/translate.mjs';
 
 const english = {
+  "translateCues": "Translate subtitles",
+  "translateHelp": "Your browser may download a language pack. Review the translated lines before replacing captions. Timing and audio stay unchanged. Applying clears word highlights.",
+  "translateFrom": "Source language",
+  "translateTo": "Target language",
+  "translateReview": "Preview translation",
+  "cancelTranslation": "Cancel translation",
+  "translateProblem": "This browser could not translate those lines. Try another language pair, shorten the text or import a translated subtitle file.",
+  "translateChanged": "The source or languages changed. Preview again before applying.",
+  "translatedFile": "Download translated SRT",
+  "translatedApply": "Use translated captions",
+  "bandPosition": "Caption position",
+  "coverBand": "Cover existing subtitles with a solid bar",
+  "coverHelp": "Position the bar over the original text. It covers this area for the entire video, including pauses. It cannot recover the picture underneath.",
   "flowproduct": "Product launch",
   "stepsproduct": "Open with the product in use|Show the problem it addresses|Demonstrate one observable benefit|End with the product and next step",
   "flowtestimonial": "Creator testimonial",
@@ -124,7 +137,7 @@ const english = {
   "wordHelp": "Each selected word becomes a caption. Check the timing before joining. Restore phrases to undo word selections.",
   "reviewVoice": "Review {seconds}s of audio. Applying replaces your current voice track.",
   "shorten": "Join selections and remove the gaps",
-  "excerptHelp": "Joining also cuts the presenter and audio. Otherwise the whole recording plays. Select up to 80 captions to replace captions.",
+  "excerptHelp": "Joining also cuts the presenter and audio. Otherwise the whole recording plays. Apply up to 80 captions at a time.",
   "changedRange": "The timeline changed. Transcribe the new range.",
   "applySpeech": "Apply {count} captions and audio",
   "applyVoice": "Apply audio",

@@ -173,12 +173,6 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
     ctx.shadowColor = '#0009';
     ctx.shadowBlur = size * 0.018;
     copy(ctx, project.brand, pad, pad + 0.04 * size, w - 2 * pad, h * 0.095, size * 0.041, 750, '#fff');
-    const cue = project.burn !== false && (project.wordMode && project.words?.length ? project.words : project.cues)?.find(item => time >= item.start && time < item.end);
-    if (cue) {
-      ctx.fillStyle = '#050711cf';
-      ctx.fillRect(pad * 0.75, h * 0.22, w - pad * 1.5, h * 0.19);
-      copy(ctx, cue.text, pad, h * 0.39, w - 2 * pad, h * 0.15, size * 0.056, 650, '#fff');
-    }
     const rise = (1 - clamp(phase * 5)) ** 3;
     const anchor = scene.position === 'upper' ? .44 : scene.position === 'middle' ? .68 : 1;
     const bottom = h * anchor - pad + size * 0.05 * rise;
@@ -186,6 +180,18 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
     const top = copy(ctx, scene.title, pad, y - size * 0.02, w - pad * 2, h * 0.3, size * 0.12, 850, '#fff');
     ctx.fillStyle = accent;
     ctx.fillRect(pad, top - size * 0.035, size * (0.09 + 0.16 * (1 - rise)), size * 0.009);
+    if (project.burn !== false && project.cues?.length) {
+      const cue = (project.wordMode && project.words?.length ? project.words : project.cues).find(item => time >= item.start && time < item.end);
+      const bandY = h * (project.captionTop ?? 22) / 100;
+      if (project.coverBand) {
+        ctx.fillStyle = '#050711';
+        ctx.fillRect(0, bandY, w, h * 0.19);
+      } else if (cue) {
+        ctx.fillStyle = '#050711cf';
+        ctx.fillRect(pad * 0.75, bandY, w - pad * 1.5, h * 0.19);
+      }
+      if (cue) copy(ctx, cue.text, pad, bandY + h * 0.17, w - 2 * pad, h * 0.15, size * 0.056, 650, '#fff');
+    }
     ctx.fillStyle = '#050711';
     if (project.transition === 'fade') {
       ctx.globalAlpha = clamp(Math.max(1 - phase * 10, phase * 10 - 9));

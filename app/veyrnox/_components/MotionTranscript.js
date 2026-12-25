@@ -1,5 +1,6 @@
 'use client';
 
+import MotionLanguages from './MotionLanguages.js';
 import MotionSpeech from './MotionSpeech.js';
 import { useState } from 'react';
 import { importCaptions, splitCaption } from '../_lib/motionCaptions.mjs';
@@ -52,6 +53,16 @@ export default function MotionTranscript({ clip, track, apply, project, patch, s
     </div>
     {error && <p role="alert">{say('invalidTranscript')}</p>}
     {cues.length > 0 && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={project.burn !== false} onChange={e => patch({ burn: e.target.checked })} />{say('burn')}</label>}
+    {check.ok && <>
+      <MotionLanguages cues={cues} duration={duration} replace={replace} say={say}/>
+      {project.burn !== false && <div className="space-y-2">
+        <label className="flex items-center gap-2">{say('bandPosition')}
+          <input type="range" min="0" max="81" value={project.captionTop ?? 22} onChange={e=>patch({captionTop:Number(e.target.value)})}/>
+        </label>
+        <label className="block"><input type="checkbox" checked={!!project.coverBand} onChange={e=>patch({coverBand:e.target.checked})}/> {say('coverBand')}</label>
+        {project.coverBand && <p className="text-xs text-vx-fg-muted">{say('coverHelp')}</p>}
+      </div>}
+    </>}
     <div className="max-h-80 space-y-2 overflow-auto">
       {cues.map((cue,i) => <div key={i} className="space-y-2 rounded-xl border border-vx-border p-3">
         <div className="flex items-end gap-2">{timeFields.map(key => <label key={key} className="min-w-0">{key === 'start' ? say('startTime') : say('endTime')}
