@@ -137,6 +137,66 @@ try {
     await rejects(read, [beatId, take.take_id], 'PT404'); await rejects(confirm, [beatId, take.take_id, 44], 'PT404');
     await actor(owner);
   });
+  await check('privacy export: every beat, take and version once, without internal keys, and only for its owner', async () => {
+    await query('RESET ROLE');
+    await query('CREATE TABLE IF NOT EXISTS auth.mfa_factors(user_id uuid,factor_type text,status text)');
+    const page = (who, reader, id, cursor = null, size = null, aal = 'aal1') =>
+      value(`SELECT public.${reader}($1,$2,$3,$4,$5,$6)`, [who, aal, id, cursor?.after ?? null, cursor?.key ?? null, size]);
+    const beats = 'read_music_beat_export_page', versions = 'read_music_beat_version_export_page';
+    const pages = async (reader, id, size) => {
+      const rows = [], sizes = []; let cursor = null;
+      do { const r = await page(owner, reader, id, cursor, size); assert.equal(r.ok, true, JSON.stringify(r)); rows.push(...r.rows); sizes.push(r.rows.length); cursor = r.next; } while (cursor);
+      return { rows, sizes };
+    };
+    const extra = randomUUID(), extraDoc = createBeat({ id: extra });
+    await resetWindow(); await value(save, [extra, 0, JSON.stringify(extraDoc), extraDoc.title, 'autosave', 'export-extra']);
+    await query('RESET ROLE'); await query('SET LOCAL ROLE service_role');
+    const { export_id: exportId } = await value("SELECT public.start_privacy_export($1,'aal1')", [owner]);
+    const { export_id: foreignId } = await value("SELECT public.start_privacy_export($1,'aal1')", [other]);
+    const beatRows = (await pages(beats, exportId, 1)).rows, saved = beatRows.find(row => row.id === project.id);
+    assert.equal(beatRows.length, 2); assert.equal(new Set(beatRows.map(row => row.id)).size, 2);
+    assert.deepEqual(Object.keys(saved).sort(), ['beat_id', 'created_at', 'doc_json', 'doc_version', 'id', 'revision', 'takes', 'title', 'updated_at']);
+    assert.equal(saved.doc_json, raw);
+    assert.equal(saved.takes.length, 1); assert.equal(saved.takes[0].id, take.take_id);
+    assert.deepEqual(Object.keys(saved.takes[0]).sort(), ['byte_size', 'created_at', 'duration_sec', 'id', 'ready_at', 'status', 'take_ref']);
+    const history = await pages(versions, exportId, null);
+    assert.deepEqual(history.sizes, [8, 8, 5]); assert.equal(new Set(history.rows.map(row => row.id)).size, 21);
+    for (const row of history.rows) assert.deepEqual(Object.keys(row).sort(), ['doc_json', 'id', 'project_id', 'reason', 'revision', 'saved_at', 'title']);
+    const text = JSON.stringify([beatRows, history.rows]);
+    for (const secret of ['music-beat-takes/', 'export-extra', 'checkpoint-122', 'r2_key']) assert.equal(text.includes(secret), false, secret);
+    for (const reader of [beats, versions]) {
+      assert.deepEqual(await page(other, reader, foreignId), { ok: true, rows: [], next: null });
+      assert.equal((await page(other, reader, exportId)).error, 'export_not_found');
+      for (const [cursor, size] of [[{ after: 'bad', key: randomUUID() }, null], [{ after: '2026-01-01T00:00:00Z', key: 'bad' }, null], [{ after: '2026-01-01T00:00:00Z' }, null], [null, 0], [null, 201]])
+        assert.equal((await page(owner, reader, exportId, cursor, size)).error, 'invalid_section');
+    }
+    await query('RESET ROLE'); await query("INSERT INTO auth.mfa_factors(user_id,factor_type,status) VALUES($1,'totp','verified')", [owner]);
+    for (const reader of [beats, versions]) {
+      assert.equal((await page(owner, reader, exportId)).error, 'mfa_required');
+      assert.equal((await page(owner, reader, exportId, null, null, 'aal2')).ok, true);
+    }
+    await query('DELETE FROM auth.mfa_factors WHERE user_id=$1', [owner]);
+    await query("UPDATE public.music_beat_projects SET created_at=now()+interval '1 minute' WHERE beat_id=$1", [extra]);
+    assert.equal((await page(owner, beats, exportId)).rows.length, 1, 'a beat first saved after the export began is not listed');
+    await query('SAVEPOINT later');
+    await query("UPDATE public.music_beat_project_versions SET saved_at=now()+interval '1 minute' WHERE id=$1", [history.rows[0].id]);
+    await query("UPDATE public.music_beat_project_takes SET created_at=now()+interval '1 minute' WHERE id=$1", [take.take_id]);
+    assert.equal((await pages(versions, exportId, null)).rows.some(row => row.id === history.rows[0].id), false, 'a later version is not listed');
+    assert.deepEqual((await page(owner, beats, exportId)).rows[0].takes, [], 'a later take is not listed');
+    await query("SELECT public.freeze_account((SELECT id FROM public.users WHERE auth_id=$1),'export-test',NULL)", [owner]);
+    for (const reader of [beats, versions]) assert.equal((await page(owner, reader, exportId)).error, 'account_restricted');
+    await query('ROLLBACK TO SAVEPOINT later');
+    await query('SAVEPOINT expired');
+    const { id: past } = (await query("INSERT INTO public.privacy_export_requests(user_id,created_at,as_of,expires_at,aal) SELECT id,now()-interval '3 hours',now()-interval '3 hours',now()-interval '1 hour','aal1' FROM public.users WHERE auth_id=$1 RETURNING id", [owner])).rows[0];
+    for (const reader of [beats, versions]) assert.equal((await page(owner, reader, past)).error, 'export_expired');
+    await query('ROLLBACK TO SAVEPOINT expired');
+    for (const role of ['anon', 'authenticated']) {
+      await query('RESET ROLE'); await query(`SET LOCAL ROLE ${role}`);
+      for (const reader of [beats, versions]) await rejects(`SELECT public.${reader}($1,'aal1',$2,NULL,NULL,NULL)`, [owner, exportId], '42501');
+    }
+    await query('RESET ROLE'); await query('DELETE FROM public.music_beat_projects WHERE beat_id=$1', [extra]);
+    await actor(owner);
+  });
   await check('column grants and direct writes are refused on every table', async () => {
     for (const table of ['music_beat_projects', 'music_beat_project_versions', 'music_beat_project_takes']) {
       for (const sql of [`SELECT user_id FROM public.${table}`, `INSERT INTO public.${table}(id) VALUES($1)`, `UPDATE public.${table} SET id=$1`, `DELETE FROM public.${table}`, `TRUNCATE public.${table}`])
@@ -207,8 +267,10 @@ try {
     for (const table of ['public.music_beat_projects', 'public.music_beat_project_versions', 'public.music_beat_project_takes', 'private.music_beat_save_windows']) assert.equal(Number(await value(`SELECT count(*) FROM ${table} WHERE user_id=$1`, [owner])), 0);
   });
   await check('migration reapplication twice is idempotent inside rollback', async () => {
-    const sql = (await readFile(new URL('../packages/db/schema/supabase/0542_music_beat_cloud.sql', import.meta.url), 'utf8')).replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
-    await query(sql); await query(sql);
+    for (const file of ['0542_music_beat_cloud.sql', '0742_music_beat_privacy_export.sql']) {
+      const sql = (await readFile(new URL(`../packages/db/schema/supabase/${file}`, import.meta.url), 'utf8')).replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
+      await query(sql); await query(sql);
+    }
   });
   await check('no ledger or credit-balance writes', async () => {
     assert.equal(await value('SELECT count(*) FROM public.ledger_entries'), ledger);
