@@ -49,6 +49,16 @@ In **Versions of this scene**, review one to four independent takes. The approva
 
 [The English catalogue](../../lib/i18n/messages/motion/en.mjs) includes original shot directions. Each approved card has a muted H.264 web copy and a JPEG poster. Keep source videos, job ledgers and credentials outside public assets. Update [the media manifest](../../app/veyrnox/_lib/motionMedia.mjs) after reviewing the crop, motion and framing. A missing or unapproved video uses the motion graphics treatment.
 
+## Camera and effects
+
+Choose a scene with template footage, a photo or a video. Pick a camera movement or choose a custom start and end crop. Apply a colour treatment to one scene or copy the look to all scenes. Each scene keeps its own framing and layout. Save the project to keep these settings. The preview and video export use the same renderer.
+
+Split layouts use photos from neighbouring scenes and repeat the current source when there is no additional photo. A single clip can fill several panels. Independent video streams need separate edits.
+
+## Product mockups
+
+Start with a project frame or choose a local JPEG, PNG or WebP design. Place it on one of 21 illustrated products. Set the background, surface, fit, scale and rotation. Choose a square, landscape or portrait export. Download a PNG or select up to six formats for a ZIP. Mockups are separate from the timeline and use no generation credits.
+
 ## Release checks and limits
 
 The browser stores one resumable shot list per account per tab. Export a project to move it between devices. Specialist tools open their existing Veyrnox.ai workflows.
