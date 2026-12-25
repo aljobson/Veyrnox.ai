@@ -44,6 +44,7 @@ import { useTemplatePromptDisplay } from '../../_lib/templatePromptDisplay';
 import { GENERATION_PROMPT_MAX } from '../../../../lib/generationPromptLimits.js';
 import { promptOverText } from '../../_components/PromptCount';
 import { useFirstRunCreate } from '../../_lib/useFirstRunCreate';
+import { useVideoQuantity } from './useVideoQuantity';
 import { imageCount, allocationSnapshot } from '../../_lib/imageBatch';
 import { freeLeftFor } from '../../_lib/freeAllowance';
 import { generateHintKey, HINT_CODES } from '../../_lib/generateHint';
@@ -312,8 +313,9 @@ export function useCreateState() {
     || unitCost !== strictVideo.videoFit.credits);
   // Only a deliberate settings choice releases the incoming quote.
   const edit = setter => value => { setStrictVideo(null); setter(value); };
-  // Other models always send one; the count control is image-only.
-  const n = imageCount(model, count);
+  const { canBatchVideo, videoCount, setVideoCount } = useVideoQuantity(model, accountEpoch,
+    !strictVideo && !presetParam && !keptTemplate && !activeTemplate && !animationPortrait && !oddlingTransfer && swapId === null);
+  const n = canBatchVideo ? videoCount : imageCount(model, count);
   // The server decides what is free; the first `freeLeft` jobs of a batch are, the rest cost the catalog price.
   const freeLeft = freeLeftFor(freeMap, modelId);
   const formIdentity = useMemo(() => ({}), [swapId, modelId, prompt, duration, aspect, frame, resolution, n, seed, negative, voice, audioDuration, cinemaOn, cinema, characterOn, character, sources, consent, presetParam, accountEpoch]);
@@ -466,6 +468,7 @@ export function useCreateState() {
   }
   const showArtwork = receiptLayout && !jobs.length && !job && !presetParam && !activeTemplate && !keptTemplate && !openingTemplate && swapId === null && !oddlingTransfer && hasCreateArtwork(model?.kind);
   return {
+    canBatchVideo, videoCount, setVideoCount,
     workflowReady: hydrated && catalogStatus === 'live' && !strictVideo && !presetParam && !keptTemplate &&
       !activeTemplate && !animationPortrait && !oddlingTransfer && swapId === null && !missingModel &&
       !draftRecovery.restoring && !draftRecovery.blocked && !activeBatch && !hasJobs && !sending &&

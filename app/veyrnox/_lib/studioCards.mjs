@@ -1,4 +1,4 @@
-import { marks, panels, scenes, merchandise, remixes, single, action, exampleName } from '../../../lib/i18n/messages/motion/cardDirections.mjs';
+import { marks, panels, scenes, merchandise, remixes, single, remixShots, exampleName } from '../../../lib/i18n/messages/motion/cardDirections.mjs';
 import { motionTemplates, startMotion } from './motionTemplates.mjs';
 
 const base = (id, name, group, template, subject, steps=single, ratio='4:5') =>
@@ -16,7 +16,7 @@ export const studioCards = [
     base((set?'set-':'shot-')+id,name,set?'sets':'products',template,subject,
       set ? ['Front view on a neutral seamless sweep.', 'Macro view of the '+detail+'.', 'Natural lifestyle composition '+place+'.']
         : ['Three-quarter hero view with clear detail on the '+detail+'.'],'1:1'))),
-  ...remixes.map(([id,name,template,subject])=>base(id,name,'remixes',template,subject,action,'9:16')),
+  ...remixes.map(([id,name,template,subject])=>base(id,name,'remixes',template,subject,remixShots[id],'9:16')),
 ];
 
 export function studioProject(card, subject=card.subject) {

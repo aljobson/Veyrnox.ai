@@ -1,5 +1,7 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- These arguments alias caller-owned useRef objects, not immutable props. Keep the extracted effects and submit body verbatim. */
+import { tOr } from '../../../../lib/i18n/translate.mjs';
+import { finishingCopy } from '../../../../lib/i18n/messages/motion/finishing.mjs';
 import { useCallback, useEffect } from 'react';
 import { gatewayFetch, GatewayError, makeIdempotencyKey, notifyBalanceChanged } from '../../_lib/gateway';
 import { sourceList } from '../../../../lib/generationSourceSlots.mjs';
@@ -85,7 +87,7 @@ export function useCreateSubmit({
   }, [photoContract, templateImageCount, sources, t, uneditedTemplate, fidelity, cinemaOn, characterOn, modelId]);
 
   // ── submit ────────────────────────────────────────────────────────
-  // N images are N separate generations: each its own key, debit, refund path
+  // N outputs are N separate generations: each its own key, debit, refund path
   // and job. Sent one at a time; the first failure stops the rest, and none is
   // ever retried under a new key.
   async function onSubmit() {
@@ -195,7 +197,12 @@ export function useCreateSubmit({
           run.quote = allocationSnapshot(run, run.unit, freeLeftFor(fresh, modelId));
           run.confirm = true;
         } else run.quote = null;
-        setError({ ...err, code, note: batchNote(started, n, code) });
+        if (model.kind === 'video' && n > 1) {
+          const key = submitErrorCode(code) === 'outcome_unknown' ? 'batchUnknown' : 'batchStopped';
+          const note = tOr(t, 'app.workflow.finish.' + key, finishingCopy[key],
+            { started:number(started), total:number(n), next:number(started+1) });
+          setError({ ...err, code, note });
+        } else setError({ ...err, code, note: batchNote(started, n, code) });
       } else continuation.current = null;
     } catch (e) {
       const err = errorFor(e);

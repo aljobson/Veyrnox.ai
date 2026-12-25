@@ -3,6 +3,7 @@ import { loadCreateFlow } from './createRuntime.mjs';
 import { readCreateSource } from './createSource.mjs';
 import * as createAttach from '../../lib/createAttach.mjs';
 import * as createLeftOut from '../../lib/createLeftOut.mjs';
+import * as finishingText from '../../app/veyrnox/_lib/finishingText.js';
 import * as createSwitchPrice from '../../app/veyrnox/_lib/createSwitchPrice.js';
 import * as ownerProofOverlay from '../../lib/ownerProofOverlay.mjs';
 import { IMAGE_TEMPLATES } from '../../app/veyrnox/_lib/imageTemplates.js';
@@ -127,6 +128,7 @@ function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = p
     '../../_lib/useCreateDraftRecovery': { __esModule: true, default: options => { draftActions = options; return { restoring: false, blocked: false, sourceEdited() {} }; } },
     '../../../../lib/createAttach.mjs': createAttach,
     '../../../../lib/createLeftOut.mjs': createLeftOut,
+    '../../_lib/finishingText.js': finishingText,
     '../../_lib/createSwitchPrice': createSwitchPrice,
     '../../_lib/useFreeAllowance': { useFreeAllowance: () => freeMap },
     '../../_lib/useStudioJobs': { useStudioJobs: () => ({ jobs: [], generating: false, startJobs() {}, addJob() {} }) },
