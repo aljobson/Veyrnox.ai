@@ -41,3 +41,8 @@ export async function signedIn(page) {
         ESSENTIAL_NOTICE_ACK,
     ]);
 }
+
+/** Signed-out visitors and accounts without a plan can meet the plan offer: decline it, as a person would. */
+export const declineOffer = page => page.addLocatorHandler(
+    page.getByRole('dialog', { name: 'Subscribe to start creating' }),
+    () => page.getByRole('dialog', { name: 'Subscribe to start creating' }).getByRole('button', { name: 'Not now' }).click());

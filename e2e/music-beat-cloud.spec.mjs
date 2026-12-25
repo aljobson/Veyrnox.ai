@@ -2,7 +2,7 @@
 // Writes only beats it creates itself and removes them at the end. Never prints a token.
 import { test, expect } from '@playwright/test';
 import { BASE_URL, HAS_ACCOUNT } from './env.mjs';
-import { signedIn } from './session.mjs';
+import { signedIn, declineOffer } from './session.mjs';
 
 const BEAT_CLIENT_VERSION = 5;
 const SYNC_TIMEOUT = 30_000;
@@ -55,7 +55,7 @@ test.describe('beat cloud saving on staging', () => {
   test.beforeAll(async ({ browser }) => {
     first = await (await browser.newContext({ baseURL: BASE_URL })).newPage();
     second = await (await browser.newContext({ baseURL: BASE_URL })).newPage();
-    for (const page of [first, second]) { watchToken(page); await signedIn(page); }
+    for (const page of [first, second]) { watchToken(page); await declineOffer(page); await signedIn(page); }
   });
   test.afterAll(async () => {
     const left = [];
@@ -72,6 +72,7 @@ test.describe('beat cloud saving on staging', () => {
 
   test('a beat made before sign-in is saved with "Save to your account"', async ({ browser }) => {
     const page = await (await browser.newContext({ baseURL: BASE_URL })).newPage();
+    await declineOffer(page);
     const id = await newBeat(page);
     await expect(account(page).getByRole('link', { name: 'Sign in' })).toBeVisible();
     watchToken(page); await signedIn(page); await page.reload();
