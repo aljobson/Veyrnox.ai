@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRequest, endpointKind, parseEndpoint, submitTask } from '../packages/adapters/crun.js';
 import { capabilityFor, checkInputs, lengthsFor, publicCapabilities } from '../lib/modelCapabilities.js';
-import { tieredCredits, tiersFor } from '../lib/resolutionTiers.js';
+import { tiersFor } from '../lib/resolutionTiers.js';
 import { chooseProbe } from '../scripts/probe-crun.mjs';
 
 // Seedance 2.6 Flash (ByteDance, via Crun). Contracts: docs.crun.ai/models/seedance/2-6-flash/{text,image}-to-video.json, read 2026-12-24.
@@ -13,13 +13,13 @@ const PICTURE = 'https://cdn.example.test/a.jpg';
 const LENGTHS = [5, 10, 15, 20, 30];
 const build = (endpoint, inputs) => buildRequest(parseEndpoint(endpoint), inputs);
 
-test('text to video sends 5 s at 720p with sound unless the caller chooses otherwise', () => {
+test('text to video sends 5 s at 720p with sound unless the caller chooses a longer clip', () => {
   assert.deepEqual(build(TEXT, { prompt: ' a fox ' }), {
     ok: true,
     body: { model: 'bytedance/seedance2-6-flash-t2v', input: { prompt: 'a fox', duration: 5, resolution: '720p', aspect_ratio: '16:9', audio: true } },
   });
-  const long = build(TEXT, { prompt: 'a fox', duration_seconds: 30, resolution: '1080p', aspect_ratio: '9:16' });
-  assert.deepEqual(long.body.input, { prompt: 'a fox', duration: 30, resolution: '1080p', aspect_ratio: '9:16', audio: true });
+  const long = build(TEXT, { prompt: 'a fox', duration_seconds: 30, aspect_ratio: '9:16' });
+  assert.deepEqual(long.body.input, { prompt: 'a fox', duration: 30, resolution: '720p', aspect_ratio: '9:16', audio: true });
 });
 
 test('photo to video sends one start frame and lets the photo set the shape', () => {
@@ -36,7 +36,8 @@ test('anything Crun or our price does not cover is refused, not changed', () => 
   refused(TEXT, { prompt: 'x'.repeat(30001) }, 'inputs_invalid:prompt');
   refused(TEXT, { prompt: 'x', duration_seconds: 7 }, 'duration_not_supported');
   refused(TEXT, { prompt: 'x', duration_seconds: 45 }, 'duration_not_supported');
-  refused(TEXT, { prompt: 'x', resolution: '4k' }, 'resolution_not_supported');
+  // Crun returns 1080p as 10-bit HEVC, which some browsers cannot play: 720p is the only size sold.
+  for (const resolution of ['1080p', '4k']) refused(TEXT, { prompt: 'x', resolution }, 'resolution_not_supported');
   refused(TEXT, { prompt: 'x', aspect_ratio: '2:3' }, 'inputs_invalid:aspect_ratio');
   refused(TEXT, { prompt: 'x', image_url: PICTURE }, 'inputs_key_not_allowed:image_url');
   refused(TEXT, { prompt: 'x', video_url: PICTURE }, 'inputs_key_not_allowed:video_url');
@@ -51,9 +52,11 @@ test('the gateway record offers exactly what the builder accepts', () => {
     const record = capabilityFor(endpoint), base = endpoint === PHOTO ? { prompt: 'x', image_url: PICTURE } : { prompt: 'x' };
     assert.equal(endpointKind(endpoint), 'video');
     assert.deepEqual(lengthsFor(record), LENGTHS);
-    assert.deepEqual(tiersFor(record), ['720p', '1080p']);
-    for (const duration_seconds of LENGTHS) for (const resolution of ['720p', '1080p']) {
-      const inputs = { ...base, duration_seconds, resolution };
+    assert.deepEqual(tiersFor(record), []);
+    assert.equal(checkInputs(record, { ...base, resolution: '1080p' }).ok, false);
+    assert.deepEqual([checkInputs(record, { ...base, resolution: '720p' }).ok, build(endpoint, { ...base, resolution: '720p' }).ok], [true, true]);
+    for (const duration_seconds of LENGTHS) {
+      const inputs = { ...base, duration_seconds };
       assert.deepEqual(checkInputs(record, inputs), { ok: true });
       assert.equal(build(endpoint, inputs).ok, true);
     }
@@ -63,14 +66,15 @@ test('the gateway record offers exactly what the builder accepts', () => {
   for (const aspect_ratio of capabilityFor(TEXT).inputs.aspect_ratio.values) assert.equal(build(TEXT, { prompt: 'x', aspect_ratio }).ok, true);
 });
 
-test('five seconds is 98 credits at 720p and 195 at 1080p, Crun credits x 1.5', () => {
-  assert.equal(Math.ceil(13 * 5 * 1.5), 98);
-  assert.equal(Math.ceil(26 * 5 * 1.5), 195);
-  for (const endpoint of [TEXT, PHOTO]) {
-    assert.equal(tieredCredits(98, capabilityFor(endpoint), '720p'), 98);
-    assert.equal(tieredCredits(98, capabilityFor(endpoint), '1080p'), 195);
-  }
-  assert.ok(0.3155 * 1e6 <= 98 * 3245 && 130 / 206 * 1e6 <= 195 * 3245);
+test('0740 sells both at the billed charge x 1.5: 99 credits per 5 s, one proved Crun route each', () => {
+  assert.equal(Math.ceil(65.73 * 1.5), 99);
+  assert.equal(Number((65.73 / 206).toFixed(4)), 0.3191);
+  assert.ok(0.3191 * 1e6 <= 99 * 3245);
+  const sql = readFileSync('packages/db/schema/supabase/0740_crun_seedance_26_flash_live.sql', 'utf8').replace(/^\s*--.*$/gm, '');
+  assert.match(sql, /SET active = true, credits_5s = 99, provider_cost_per_unit = 0\.3191/);
+  assert.match(sql, /IF affected <> 2 THEN/);
+  for (const task of ['e5f715f8-d3ad-4299-8a8b-b1cf165e50ea', '92c18957-dda5-48ad-93e3-0b45a01bf729']) assert.ok(sql.includes(task));
+  assert.doesNotMatch(sql, /ledger|credit_balances/);
 });
 
 test('a refused photo job keeps only the code, never Crun\'s text, which can carry the signed photo link', async () => {
@@ -92,10 +96,10 @@ test('0739 stages both offers switched off with no route', () => {
   assert.doesNotMatch(sql, /INTO public\.model_routes|active = true/);
 });
 
-test('the paid probes cover the cheap clip and the longest, largest one', () => {
+test('the paid probes cover the cheap clip and the longest one', () => {
   assert.deepEqual(chooseProbe(['seedance-2-6-flash']).probe, { endpoint: TEXT, usd: 0.32, inputs: { duration_seconds: 5 } });
   assert.equal(chooseProbe(['seedance-2-6-flash-photo']).ok, false);
   assert.equal(chooseProbe(['seedance-2-6-flash-photo', '--image', PICTURE]).probe.inputs.image_url, PICTURE);
-  assert.equal(chooseProbe(['seedance-2-6-flash-max']).ok, false);
-  assert.deepEqual(chooseProbe(['seedance-2-6-flash-max', '--yes']).probe.inputs, { duration_seconds: 30, resolution: '1080p' });
+  assert.equal(chooseProbe(['seedance-2-6-flash-long']).ok, false);
+  assert.deepEqual(chooseProbe(['seedance-2-6-flash-long', '--yes']).probe.inputs, { duration_seconds: 30 });
 });

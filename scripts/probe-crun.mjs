@@ -17,7 +17,7 @@
  *   node scripts/probe-crun.mjs nano-banana-3-edit --image <https url>   # about $0.014, one 2K edit
  *   node scripts/probe-crun.mjs seedance-2-6-flash     # about $0.32, 5 s 720p with sound
  *   node scripts/probe-crun.mjs seedance-2-6-flash-photo --image <https url>   # about $0.32, 5 s 720p from a photo
- *   node scripts/probe-crun.mjs seedance-2-6-flash-max --yes   # about $3.79, 30 s 1080p: does it fit the 60 MB copy limit?
+ *   node scripts/probe-crun.mjs seedance-2-6-flash-long --yes   # about $1.91, 30 s 720p, the longest clip sold
  *   node scripts/probe-crun.mjs veo --yes         # about $1.00, needs --yes
  *   unset CRUN_API_KEY
  *
@@ -58,7 +58,7 @@ const PROBES = {
     'seedance-2-6-flash': { endpoint: 'crun:bytedance/seedance2-6-flash-t2v', usd: 0.32, inputs: { duration_seconds: 5 } },
     'seedance-2-6-flash-photo': { endpoint: 'crun:bytedance/seedance2-6-flash-i2v', usd: 0.32, needsImage: true,
         inputs: { duration_seconds: 5, prompt: 'The camera moves slowly closer while soft light shifts across the scene.' } },
-    'seedance-2-6-flash-max': { endpoint: 'crun:bytedance/seedance2-6-flash-t2v', usd: 3.79, needsYes: true, inputs: { duration_seconds: 30, resolution: '1080p' } },
+    'seedance-2-6-flash-long': { endpoint: 'crun:bytedance/seedance2-6-flash-t2v', usd: 1.91, needsYes: true, inputs: { duration_seconds: 30 } },
     'kling-3': { endpoint: 'crun:kling/v3', usd: 0.44, inputs: { duration_seconds: 5 }, needsImage: true },
 };
 // Scene 2 of a staging Auto Short, word for word; its first try failed on Veo 3.1 Lite on 2026-12-23.
@@ -70,7 +70,7 @@ PROBES['seedance-mini-person'] = {
     },
 };
 const POLL_MS = 5000;
-const TIMEOUT_MS = 20 * 60 * 1000; // A 30 s 1080p clip can take longer than ten minutes.
+const TIMEOUT_MS = 20 * 60 * 1000; // A 30 s clip can take longer than a 5 s one.
 
 export function chooseProbe(argv) {
     const keepAt = argv.indexOf('--keep');
