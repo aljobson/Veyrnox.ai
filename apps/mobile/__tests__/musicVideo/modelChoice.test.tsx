@@ -11,6 +11,7 @@ import {
     MUSIC_VIDEO_MODEL,
     MUSIC_VIDEO_MODELS,
     MUSIC_VIDEO_MODELS_FLAG,
+    SHOT_MAX,
     buildStoryboard,
     chosenModelId,
     modelForShape,
@@ -19,6 +20,7 @@ import {
     shotCount,
     videoRequestWithModel,
 } from '../../src/lib/music/video/shared';
+import { number } from '../../src/lib/music/video/text';
 import { ID, quote as fixedQuote } from '../fixtures/musicVideo';
 
 const mockRequest = jest.fn();
@@ -214,6 +216,54 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Veo 3.1 Lite');
         expect(quoteBodies().at(-1)).not.toHaveProperty('model');
     });
+
+    test('the prompt limit is the chosen model\'s, and a shot too long for that model asks no price', async () => {
+        const account = `mv-model-${n}`;
+        const who = { account, gateway: videoGateway(mockApi as any, account), api: mockApi as any };
+        await render(<VideoForm who={who} initialSong={null} modelsEnabled />);
+        const box = () => nodes(p => p.testID === 'video-look' && typeof p.onChangeText === 'function')[0];
+        const type = async (words: string) => { await act(async () => { box().props.onChangeText(words); }); await waitForQuote(); };
+        const pick = async (id: string) => { await act(async () => { byTestId(`video-model-${id}`)[0].props.onClick({ nativeEvent: {} }); }); await flush(); };
+        await type('a');
+        const longest = Math.max(...quoteBodies().at(-1).shots.map((shot: string) => [...shot].length));
+        // The longest shot is now exactly as long as a shot may be, so only the look beside it is too much for Wan.
+        const words = 'a'.repeat(SHOT_MAX - longest + 1);
+        await type(words);
+        expect(quoteBodies().at(-1).shots.some((shot: string) => shot.endsWith(words))).toBe(true);
+        expect(textOf(root.container as any)).toContain(`${number(words.length)}/${number(3500)}`);
+        const modelChip = nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').includes(t('app.music.video.model.label')))[0];
+        await act(async () => { modelChip.props.onClick({ nativeEvent: {} }); });
+        await flush();
+        await pick('kling-2.6-pro-kie');
+        expect(textOf(root.container as any)).toContain(`${number(words.length)}/${number(2500)}`);
+        await pick('wan-2.5-kie');
+        await waitForQuote();
+        expect(textOf(root.container as any)).toContain(`${number(words.length)}/${number(800)}`);
+        expect(quoteBodies().filter(body => body.model === 'wan-2.5-kie')).toHaveLength(0);
+        expect(box().props.value).toBe(words);
+    }, 30000);
+
+    test('words kept from a model with a larger limit lose only what the person deletes', async () => {
+        const account = `mv-model-${n}`;
+        const who = { account, gateway: videoGateway(mockApi as any, account), api: mockApi as any };
+        await render(<VideoForm who={who} initialSong={null} modelsEnabled />);
+        const box = (id = 'video-look') => nodes(p => p.testID === id && typeof p.onChangeText === 'function')[0];
+        const type = async (words: string, id?: string) => { await act(async () => { box(id).props.onChangeText(words); }); await flush(); };
+        const open = async (label: string) => { await act(async () => { nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').startsWith(label))[0].props.onClick({ nativeEvent: {} }); }); await flush(); };
+        await type('a'.repeat(3000));
+        await open(t('app.music.video.model.label'));
+        await act(async () => { byTestId('video-model-kling-2.6-pro-kie')[0].props.onClick({ nativeEvent: {} }); });
+        await flush();
+        await type('a'.repeat(2999));
+        expect(box().props.value).toHaveLength(2999);
+        await open(t('app.music.video.step.look'));
+        await type('a'.repeat(2998), 'video-look-pinned');
+        expect(box().props.value).toHaveLength(2998);
+        // Back under the limit, the box holds to it again.
+        await type('a'.repeat(2400));
+        await type('a'.repeat(2600));
+        expect(box().props.value).toHaveLength(2500);
+    }, 30000);
 
     test.each(['open', 'switch', 'rotate', 'quality', 'dismiss'])('late Kling draft respects only explicit edits (%s)', async action => {
         const account = `mv-model-${n}`;

@@ -9,7 +9,7 @@ import { LibraryItem } from '../../src/components/LibraryItem';
 import { ApiError } from '../../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../../src/lib/appCache';
 import { resetVideosState } from '../../src/lib/music/video/videosState';
-import { buildProductionLook } from '../../src/lib/music/video/shared';
+import { MUSIC_VIDEO_MODELS, buildProductionLook } from '../../src/lib/music/video/shared';
 import { english } from '../../src/lib/i18n/binding';
 import { MUSIC_VIDEO_TEMPLATES } from '../../../../app/veyrnox/_lib/music/video/templates.mjs';
 import { buildStoryboard as webStoryboard } from '../../../../app/veyrnox/_lib/music/video/storyboard.mjs';
@@ -17,7 +17,7 @@ import { takeRequestedCreateType } from '../../src/lib/createType';
 import { CREATE_LOOK } from '../../src/components/create/createLook';
 import { paletteForScheme } from '../../src/theme';
 import { plural, t } from '../../src/lib/i18n';
-import { credits, plainT, shotName } from '../../src/lib/music/video/text';
+import { credits, number, plainT, shotName } from '../../src/lib/music/video/text';
 import { listenForOffer } from '../../src/lib/paywallPrompt';
 import { ID, accepted, joinRefunded, quote as fixedQuote, shot, video } from '../fixtures/musicVideo';
 
@@ -162,12 +162,34 @@ describe('making one', () => {
         await render(<NewMusicVideo />);
         const input = fields().find(f => f.props.testID === 'video-look')!;
         await act(async () => input.props.onFocus({ nativeEvent: {} }));
-        for (let i = 1; i <= 280; i++) await act(async () => input.props.onChangeText('a'.repeat(i)));
-        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.reached', { max: '280' }));
+        const max = MUSIC_VIDEO_MODELS[0].promptMax;
+        for (let i = max - 40; i < max; i++) await act(async () => input.props.onChangeText('a'.repeat(i)));
+        expect(nodes(p => p.testID === 'video-limit')).toHaveLength(0);
+        await act(async () => input.props.onChangeText('a'.repeat(max)));
+        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.reached', { max: number(max) }));
         expect(inScroll(nodes(p => p.testID === 'video-limit')[0])).toBe(false);
-        await act(async () => input.props.onChangeText('a'.repeat(300)));
-        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.shortened', { max: '280' }));
+        await act(async () => input.props.onChangeText('a'.repeat(max + 20)));
+        expect(nodes(p => p.testID === 'video-limit')[0].props.children).toBe(t('app.music.video.limit.shortened', { max: number(max) }));
     }, 30000);
+    test('a prompt over the old 280 is kept whole and priced', async () => {
+        route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
+        await render(<NewMusicVideo />);
+        const long = 'a'.repeat(400);
+        await act(async () => fields().find(f => f.props.testID === 'video-look')!.props.onChangeText(long));
+        await waitForQuote();
+        const { shots } = JSON.parse(posts('quote')[0][1].body);
+        for (const shot of shots) expect(shot.endsWith(long)).toBe(true);
+    });
+    test('a prompt that fits the box but not a shot says by how much, keeps the words, and asks no price', async () => {
+        route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
+        await render(<NewMusicVideo />);
+        const long = 'a'.repeat(1000);
+        await act(async () => fields().find(f => f.props.testID === 'video-look')!.props.onChangeText(long));
+        await waitForQuote();
+        expect(fields().find(f => f.props.testID === 'video-look')!.props.value).toBe(long);
+        expect(text()).toContain(t('app.music.video.problem.shotOver', { n: '1', over: '@', max: '800' }).split('@')[0]);
+        expect(posts('quote')).toHaveLength(0);
+    });
     test('Look measures three complete lines and collapses only for typing below the pin', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);
