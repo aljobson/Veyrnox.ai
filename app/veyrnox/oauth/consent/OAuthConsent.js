@@ -4,12 +4,12 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getSession, getOAuthAuthorizationDetails, onSessionChange, respondToOAuthAuthorization } from '../../../lib/authClient';
 
-const SCRIPT_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'blob:', 'file:']);
+const SCRIPT_SCHEMES = new Set(['javascript', 'data', 'vbscript', 'blob', 'file']);
 
 // Assistants may return to https, a local address or their own app scheme, but never to something that runs here.
 function returnAddress(value) {
   try {
-    return SCRIPT_SCHEMES.has(new URL(value).protocol) ? null : value;
+    return SCRIPT_SCHEMES.has(new URL(value).protocol.slice(0, -1)) ? null : value;
   } catch {
     return null;
   }
