@@ -8,8 +8,9 @@ import { YourWinsCelebration } from './YourWinsCelebration';
 import { Icon } from './Icon';
 export function YourWinsCard({ linkOnly = false }) {
     const { t, locale } = useI18n();
-    const { owner, data, celebrationData } = useYourWins();
-    if (!data) return null;
+    const { owner, data, celebrationData, loading } = useYourWins();
+    // While loading, hold the card's space so the templates below do not jump down under a pointer when it arrives.
+    if (!data) return owner && loading && !linkOnly ? <div aria-hidden="true" className="mb-8 mt-24 min-h-52 rounded-[20px] border border-vx-border bg-vx-panel" /> : null;
     if (linkOnly) return <Link href="/app/account/wins" className="flex min-h-11 items-center rounded-2xl border border-vx-border bg-vx-panel p-5 font-bold">{t('wins.title')} <Icon name="arrowRight" size={16} className="ms-auto rtl:-scale-x-100" /></Link>;
     const nf = new Intl.NumberFormat(locale);
     const next = nextMilestone(data);

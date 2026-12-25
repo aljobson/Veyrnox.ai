@@ -91,15 +91,20 @@ test('web seen key is a SHA-256 hash and contains no auth id',async()=>{
     const key=await helpers.seenStorageKey(auth);assert.match(key,/^veyrnox\.wins\.v1\.[0-9a-f]{64}$/);assert.ok(!key.includes(auth));
 });
 test('real web card hides unavailable data and omits all streak content when absent',()=>{
-    let data=null;
+    let data=null,loading=false,owner=auth;
     const Card=load('app/veyrnox/_components/YourWinsCard.jsx',{
         react:React,'react/jsx-runtime':jsx,'next/link':{__esModule:true,default:({children,...props})=>createElement('a',props,children)},
         '../../../lib/i18n/translate.mjs':{pluralKey},
         '../../../components/I18nProvider':{useI18n:()=>({t:translator('en',messages),locale:'en'})},
-        '../_lib/yourWins':{useYourWins:()=>({data,owner:auth}),nextMilestone:helpers.nextMilestone},
+        '../_lib/yourWins':{useYourWins:()=>({data,owner,loading}),nextMilestone:helpers.nextMilestone},
         './VeyCardPeek':{VeyCardPeek:()=>null},'./Icon':{Icon:()=>null},'./YourWinsCelebration':{YourWinsCelebration:()=>null},
     }).YourWinsCard;
-    assert.equal(renderToStaticMarkup(createElement(Card)),'');data=fixture();delete data.streak;data.milestones=data.milestones.filter(m=>m.key!=='streak_7');
+    assert.equal(renderToStaticMarkup(createElement(Card)),'');
+    // The templates sit below the card on Home, so its space is held while it loads: only for a signed-in reader, and never on the link row.
+    loading=true;assert.match(renderToStaticMarkup(createElement(Card)),/^<div aria-hidden="true"[^>]*><\/div>$/);
+    assert.equal(renderToStaticMarkup(createElement(Card,{linkOnly:true})),'');
+    owner='';assert.equal(renderToStaticMarkup(createElement(Card)),'');owner=auth;loading=false;
+    data=fixture();delete data.streak;data.milestones=data.milestones.filter(m=>m.key!=='streak_7');
     const html=renderToStaticMarkup(createElement(Card));assert.match(html,/Your wins/);assert.match(html,/Posts published/);assert.match(html,/aria-label="Your wins\. Creations: 12\. Posts published: 1\. Next: First image · 0 of 1"/);assert.doesNotMatch(html,/streak|check-in/i);
 });
 
