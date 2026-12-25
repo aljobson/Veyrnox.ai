@@ -22,7 +22,7 @@ Open **Templates → Veyrnox.ai motion templates → Browse all** or use the sam
 
 ## Story and layout
 
-**Story planner** offers 24 editable outlines. Start with an outline, a text file, caption phrases or up to eight lines of script, each up to 100 characters. Review the draft before replacing scenes. Recurring character, location, prop and style details accompany each generated shot. These are prompt instructions and cannot guarantee consistency.
+**Story planner** offers 89 editable outlines. Start with an outline, a text file, caption phrases or up to eight lines of script, each up to 100 characters. Review the draft before replacing scenes. Recurring character, location, prop and style details accompany each generated shot. Search by topic, select a visual treatment, add an opening hook and closing invitation, and edit directions before applying. For longer text, extract up to eight evenly spaced excerpts for review. Unselected sentences are omitted. Keep reusable descriptions in this browser using **Recurring details**. Search saved sets by name or description. These are prompt instructions and cannot guarantee consistency.
 
 **Layout and export** includes title placement, framing, transitions, preview margins and 12 PNG sizes for social and print artwork. The current frame is redrawn at the chosen size. Guides stay out of saved images.
 
@@ -38,6 +38,12 @@ Open the template title to edit first. **Change model or edit prompts** lets you
 4. Review all prompts, the compatible model, duration and maximum credits. Each generated scene is an independent job. Identity and motion can vary between shots. A reference requires rights confirmation. Jobs start in order and the next one waits for the previous result. Changing prices cannot authorize a higher debit.
 5. Preview successful shots, plan a separately priced retake or apply all results to the timeline. Completed stills can also become the inputs to a new image-to-video sequence after a second review. A full-length source remains in Library.
 6. Closing stops future submissions. Outstanding jobs can still finish and be charged. **Resume multi-shot** restores the most recent list in that tab for the signed-in account. Checking status only reads existing jobs. A lost submission response can be retried with its original key. There is no background spending on reload. The resume slot excludes signed URLs and payment authorization.
+
+## Shot versions and lengths
+
+Choose **Change model or edit prompts** to select a supported generated clip length. This controls source footage. The timeline retains its own scene duration. Fixed-length models keep their advertised output label under the default choice. Portrait, landscape and square exports are joined by seven other project ratios. Generation requires matching model support.
+
+In **Versions of this scene**, review one to four independent takes. The approval covers only the displayed total. After generation select a version to use in the current scene. Other scenes stay in place and completed takes stay in Library. Resuming never approves spending.
 
 ## Production media
 
