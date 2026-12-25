@@ -5,6 +5,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { homeCollectionsCopy } from '../../../lib/i18n/messages/motion/homeLinks.mjs';
 import { editorLink } from '../_lib/motionEvents.mjs';
+import { remixMedia } from '../_lib/remixMedia.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 
 // A fragment survives Back and reload without storing the visitor's searches or drafts.
@@ -41,12 +42,13 @@ export function HomeCollections() {
       <ul key={active.id} aria-label={say(active.id, active.label)} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {active.clips.map(([id, name, draft]) => {
           const media = motionMedia(id);
+          const preview = draft && remixMedia(draft);
           const label = say(draft || id, name);
           const href = draft ? '/app/templates?studioCard=' + draft + '#motion-templates' : editorLink(id);
           return media && (
             <li key={id} className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
               <video muted playsInline controls preload="none" className="aspect-video w-full bg-black object-cover"
-                aria-label={label} src={media + '.mp4'} poster={media + '.jpg'} />
+                aria-label={label} src={preview?.src || media + '.mp4'} poster={preview?.poster || media + '.jpg'} />
               <Link href={href} prefetch={false} className="block min-h-12 p-3 text-sm font-semibold hover:text-vx-accent">
                 {label}
                 {draft && <span className="block text-xs font-normal text-vx-fg-muted">{say('starter', starter)}</span>}
