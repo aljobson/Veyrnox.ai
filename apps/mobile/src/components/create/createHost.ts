@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { subscribeRequestedCreateType, takeRequestedCreateType, type FormType } from '../../lib/createType';
+import { subscribeRequestedCreateType, takeRequestedCreateType, type FormType, type RequestedType } from '../../lib/createType';
 import type { CreateRoute } from './useModelSwitch';
 import type { CreateEntry } from './createEntry';
 import { getCacheUser } from '../../lib/appCache';
@@ -24,19 +24,33 @@ export interface CreateHost {
 }
 export const entryOf = (route: CreateRoute): CreateEntry => route.params as unknown as CreateEntry;
 
+type Waiting = { readonly blocked: boolean; readonly words: string; readonly onHold?: (words: string) => void };
+const FREE: Waiting = { blocked: false, words: '' };
+
 /**
  * Answers Image or Video chosen on the Song or Music Video page, also when it was chosen before this screen existed.
  * A form is active only in front: a model switch that starts while another page covers it is dropped.
+ * A form that is sending or uploading answers when that is done. Words typed in it in the meantime are newer, so they stay.
  */
-export function useRequestedType(openType: (type: FormType, words: string) => unknown, active: boolean) {
-    const latest = useRef(openType);
-    useEffect(() => { latest.current = openType; });
+export function useRequestedType(openType: (type: FormType, words: string) => unknown, active: boolean, form: Waiting = FREE) {
+    const latest = useRef({ openType, form });
+    useEffect(() => { latest.current = { openType, form }; });
+    const held = useRef<(RequestedType & { readonly over: string; readonly owner: string | undefined }) | null>(null);
+    const { blocked } = form;
     useEffect(() => {
         if (!active) return;
-        const answer = () => { const asked = takeRequestedCreateType(); if (asked) void latest.current(asked.type, asked.words); };
+        const answer = () => {
+            const asked = takeRequestedCreateType(), now = latest.current;
+            if (asked) held.current = { ...asked, over: now.form.words, owner: getCacheUser() };
+            const next = held.current;
+            if (!next) return;
+            if (blocked) { if (asked) now.form.onHold?.(asked.words); return; }
+            held.current = null;
+            if (next.owner === getCacheUser()) void now.openType(next.type, next.over === now.form.words ? next.words : '');
+        };
         answer();
         return subscribeRequestedCreateType(answer);
-    }, [active]);
+    }, [active, blocked]);
 }
 
 const REFRESH_MS = 60_000;

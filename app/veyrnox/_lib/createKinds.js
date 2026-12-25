@@ -25,7 +25,8 @@ export function openHandedKind(kind, words, router) {
 
 /** Back to Image or Video from the Song or Music Video box, on the model that type starts with. */
 export function openCreateKind(kind, words, models, router) {
-  const model = starterModel(models, kind);
+  // A type with nothing on sale opens the model Create falls back to, so the words still arrive.
+  const model = starterModel(models, kind) || starterModel(models, 'all') || models[0];
   if (!model) { router.push('/app/create'); return; }
   try { if (words) writeStudioDraft(window.sessionStorage, { prompt: words, model: model.id }); } catch { /* opens empty */ }
   router.push(`/app/create?${new URLSearchParams({ model: model.id })}`);

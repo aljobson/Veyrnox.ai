@@ -278,7 +278,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
         const { model: next, held } = returnToType(catalog, type, handedSources?.left); // back on a type: its own model and the files the other one did not take
         if (next) switchTo(next.id, [...references, ...held], true, words); else setError(t('create.noModels', { kind: t(type === 'image' ? 'library.type.image' : 'library.type.video') }));
     };
-    useRequestedType((type, words) => { if (busy || waiting) { if (waiting && words) setError(t('features.waitforeveryuploadtofinish')); return; } if (type !== host?.type) return openType(type, words); if (words) editDraft(() => setPrompt(words)); }, !!host && front);
+    const uploadsFirst = t('features.waitforeveryuploadtofinish'); useRequestedType((type, words) => { setError(now => now === uploadsFirst ? null : now); if (type !== host?.type) return openType(type, words); if (words) editDraft(() => setPrompt(words)); }, !!host && front, { blocked: busy || waiting, words: prompt, onHold: words => { if (waiting && words) setError(uploadsFirst); } });
     const discardDraft = () => {
         editDraft(() => setPrompt(''));
         setOpts((o) => ({ ...o, seed: '', negative: '', count: 1, voice: '', audioSeconds: '', loop: false }));

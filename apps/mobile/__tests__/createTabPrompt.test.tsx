@@ -141,6 +141,18 @@ test('a type chosen on the Song page opens when the tab is in front again, with 
     expect(model()).toBe(`${t('create.model')}: Picture`); expect(words()).toBe('A fast waltz');
 });
 
+test('a type and words sent here while a creation is being sent open once it has gone', async () => {
+    let answer = (_: unknown) => {};
+    await draw(); await front('tab'); await type('A red kite');
+    mockRequest.mockImplementation((_path: string, init?: { method?: string }) => init?.method === 'POST' ? new Promise(resolve => { answer = resolve; }) : Promise.reject(new Error('not in this test')));
+    await press(priceButton());
+    expect(priceButton()?.props.accessibilityState?.busy ?? true).toBe(true);
+    await front('song'); await act(async () => requestCreateType('video', 'A slow waltz')); await front('tab');
+    expect(words()).toBe('A red kite');
+    await act(async () => answer({ id: 'job-1', job_id: 'job-1', status: 'queued' })); await settle();
+    expect(model()).toBe(`${t('create.model')}: Clip`); expect(words()).toBe('A slow waltz');
+});
+
 describe('a picture and its model, over Video and back', () => {
     const file = { slot: 'image' as const, origin: 'upload' as const, key: 'uploads/owner/photo.jpg' };
     const second = { ...file, key: 'uploads/owner/second.jpg' };
@@ -231,12 +243,30 @@ describe('with a file in the tab', () => {
         await type('Newer words from the page!'); await settle(800);
         expect(await stored()).toMatchObject({ prompt: 'Newer words from the page!', modelId: 'picture' });
     });
-    test('words sent here while a file is still uploading are not dropped in silence', async () => {
+    test('words sent here while a file is still uploading wait for it, and the form says so', async () => {
+        const said = () => all().some(n => n.children.includes(t('features.waitforeveryuploadtofinish')));
         await fill('My first words');
         await act(async () => { picker().onBusy!(true); });
         await front('song'); await act(async () => requestCreateType('image', 'A slow waltz')); await front('tab');
-        expect(words()).toBe('My first words');
-        expect(all().some(n => n.children.includes(t('features.waitforeveryuploadtofinish')))).toBe(true);
+        expect(words()).toBe('My first words'); expect(said()).toBe(true);
+        await act(async () => { picker().onBusy!(false); }); await settle();
+        expect(words()).toBe('A slow waltz'); expect(said()).toBe(false); expect(picker().references).toEqual([file]);
+    });
+    test('words typed here while the sent ones wait are newer, and the type still opens', async () => {
+        await fill('My first words');
+        await act(async () => { picker().onBusy!(true); });
+        await front('song'); await act(async () => requestCreateType('video', 'A slow waltz')); await front('tab');
+        await type('Typed after coming back');
+        await act(async () => { picker().onBusy!(false); }); await settle();
+        expect(model()).toBe(`${t('create.model')}: Clip`); expect(words()).toBe('Typed after coming back');
+    });
+    test('words that wait for an upload never reach another account', async () => {
+        await fill('My first words');
+        await act(async () => { picker().onBusy!(true); });
+        await front('song'); await act(async () => requestCreateType('image', 'A slow waltz')); await front('tab');
+        await act(async () => { await signIn(`owner-${++account}`); });
+        await act(async () => { picker().onBusy!(false); }); await settle();
+        expect(words()).not.toBe('A slow waltz');
     });
     test('a page that was only looked at changes neither the words nor the file', async () => {
         await fill('My first words');

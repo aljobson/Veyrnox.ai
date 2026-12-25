@@ -153,9 +153,10 @@ test('Image and Video open on their starting model, with the words kept out of t
     const router = { push: href => pushed.push(href) }, models = { image: { id: 'pic' }, video: { id: 'clip' } };
     openCreateKind('video', 'rain on neon', models, router);
     openCreateKind('image', '', models, router);
-    openCreateKind('image', 'lost', {}, router);
-    assert.deepEqual(written, [['tab', { prompt: 'rain on neon', model: 'clip' }]]);
-    assert.deepEqual(pushed, ['/app/create?model=clip', '/app/create?model=pic', '/app/create']);
+    openCreateKind('image', 'kept', { all: { id: 'any' } }, router); // no picture model on sale: the one Create falls back to
+    openCreateKind('image', 'kept', [{ id: 'first' }], router);
+    assert.deepEqual(written.map(([, draft]) => draft), [{ prompt: 'rain on neon', model: 'clip' }, { prompt: 'kept', model: 'any' }, { prompt: 'kept', model: 'first' }]);
+    assert.deepEqual(pushed, ['/app/create?model=clip', '/app/create?model=pic', '/app/create?model=any', '/app/create?model=first']);
   } finally { globalThis.window = before; }
 });
 
