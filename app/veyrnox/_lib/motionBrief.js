@@ -1,5 +1,5 @@
 import { getStoredUserId } from '../../lib/authClient.js';
-import { motionConcepts } from './motionConcepts.mjs';
+import { motionConcepts } from '../../../lib/i18n/messages/motion/en.mjs';
 
 // Carry only the user's reviewed text across routes, never media or approval.
 const key = 'vx:motion-brief:v1';

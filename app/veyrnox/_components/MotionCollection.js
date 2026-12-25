@@ -46,7 +46,7 @@ function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label }) {
       <div className={`relative overflow-hidden bg-vx-base ${item.ratio === '16:9' ? 'aspect-video' : item.ratio === '1:1' ? 'aspect-square' : 'aspect-[4/5]'}`}>
         {base ? <TemplatePreview src={base + '.mp4'} poster={base + '.jpg'} name={item.name} />
           : <Graphic item={item} active={active} />}
-        <span className="pointer-events-none absolute start-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white">Veyrnox</span>
+        <span className="pointer-events-none absolute start-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white">Veyrnox.ai</span>
         <button className="absolute end-2 top-2 z-10 grid size-11 place-items-center rounded-full bg-black/60 text-white aria-pressed:text-vx-accent"
           type="button" aria-label={label} aria-pressed={pinned} onClick={onPin}>
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
