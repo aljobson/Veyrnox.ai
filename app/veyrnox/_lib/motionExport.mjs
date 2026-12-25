@@ -1,6 +1,6 @@
 import { startVoice } from './motionVoice.mjs';
 import { drawMotion } from './motionRenderer.mjs';
-import { formats } from './motionFormats.mjs';
+import { coreFormats, formats } from './motionFormats.mjs';
 import { shotPrompt } from './motionTemplates.mjs';
 import { projectArchive } from './projectArchive.mjs';
 import { subtitlesSrt, subtitlesVtt } from './subtitleTranscript.js';
@@ -34,7 +34,7 @@ export async function scenePack(template, project, pictures, reel) {
   const files = motionDocuments(project);
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  for (const [ratio, [width, height]] of Object.entries(formats)) {
+  for (const [ratio, [width, height]] of Object.entries({ ...coreFormats, [project.ratio]:formats[project.ratio] })) {
     canvas.width = width;
     canvas.height = height;
     for (let i = 0; i < project.scenes.length; i++) {

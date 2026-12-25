@@ -17,6 +17,19 @@ export function planSequence(project, kind, offer, references = null) {
   };
 }
 
+export function planVersions(project,kind,offer,index,count,assetId) {
+  if (!Number.isInteger(index) || !project.scenes[index] || !Number.isInteger(count) || count<1 || count>4) throw Error('versions');
+  const plan = planSequence(project,kind,offer,assetId ? Array(count).fill(assetId) : null);
+  return { ...plan, variantScene:index, shots:Array.from({length:count},()=>({key:makeIdempotencyKey()})) };
+}
+
+export function validShotCount(plan, project) {
+  if (!Array.isArray(plan.shots)) return false;
+  if (plan.variantScene === undefined) return plan.shots.length === project.scenes.length;
+  return Number.isInteger(plan.variantScene) && plan.variantScene>=0 && plan.variantScene<project.scenes.length &&
+    !plan.garment && plan.shots.length>=1 && plan.shots.length<=4;
+}
+
 // Session storage holds user text and job identities. Rebuild every request
 // from the validated project. Never persist an asset URL or a charge approval.
 export function savedSequence() {
@@ -35,9 +48,9 @@ export function savedSequence() {
         || !Array.isArray(value.garment) || value.garment.length !== 2
         || !value.garment.every(ref => ref?.slot === 'image' && Object.keys(ref).length === 3 &&
           (ref.origin === 'asset' ? uuid.test(ref.asset_id) : ref.origin === 'upload' && isUploadKey(ref.key)))))
+      || !validShotCount(value,project)
       || (value.references !== null && (!Array.isArray(value.references)
-        || value.references.length !== project.scenes.length || !value.references.every(id => uuid.test(id))))
-      || !Array.isArray(value.shots) || value.shots.length !== project.scenes.length
+        || value.references.length !== value.shots.length || !value.references.every(id => uuid.test(id))))
       || !value.shots.every(shot => validKey(shot?.key) && (!shot.id || uuid.test(shot.id)))
       || new Set(value.shots.map(shot => shot.key)).size !== value.shots.length) return null;
     return { ...value, project, shots: value.shots.map(({ key, id, failed }) => ({ key, id, failed: !!failed })) };
@@ -45,10 +58,15 @@ export function savedSequence() {
 }
 
 export function currentPrice(plan, models) {
-  return plan.project.scenes.every((_, i) =>
-    motionOffers(models, plan.project, i, plan.kind, !!(plan.references || plan.garment), !!plan.garment).some(offer =>
-      offer.id === plan.model && offer.credits === plan.credits && offer.draft.aspect === plan.aspect
-      && (offer.draft.durationSeconds || null) === plan.seconds && offer.length === plan.length));
+  const model = models.find(item=>item.id===plan.model);
+  if (!model || !validShotCount(plan,plan.project)) return false;
+  const duration = model.presentation?.fixedDurationLabel ? null : plan.seconds;
+  return plan.shots.every((_,i) => {
+    const [offer] = motionOffers([model], plan.project, plan.variantScene ?? i, plan.kind,
+      !!(plan.references || plan.garment), !!plan.garment, duration);
+    return !!offer && offer.credits===plan.credits && offer.draft.aspect===plan.aspect
+      && (offer.draft.durationSeconds || null)===plan.seconds && offer.length===plan.length;
+  });
 }
 
 function pause(signal) {
@@ -82,7 +100,7 @@ export async function runSequence(plan, { signal, approved, update, replace, con
     requireCurrent();
     if (!shot.id) {
       if (!approved || ((plan.references || plan.garment) && !consent)) break;
-      const prompt = shotPrompt(project, i, plan.kind, !!plan.garment);
+      const prompt = shotPrompt(project, plan.variantScene ?? i, plan.kind, !!plan.garment);
       const sent = await gatewayFetch('/generations', {
         method: 'POST', signal, beforeSend: requireCurrent,
         body: JSON.stringify({
@@ -98,7 +116,7 @@ export async function runSequence(plan, { signal, approved, update, replace, con
       shot.state = 'queued';
       save();
       pushJobHistory({ job_id: shot.id, idempotent: sent.idempotent, submitted_at: Date.now(),
-        model_id: model, credits: sent.free_allowance ? 0 : credits, name: project.scenes[i].title,
+        model_id: model, credits: sent.free_allowance ? 0 : credits, name: project.scenes[plan.variantScene ?? i].title,
         batch_id: plan.id, batch_size: shots.length, batch_index: i });
       notifyBalanceChanged();
     }

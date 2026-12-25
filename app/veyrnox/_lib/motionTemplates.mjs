@@ -30,7 +30,7 @@ export function readMotion(value) {
     || !value.scenes.every(scene => valid(scene?.title, 60) && valid(scene.line, 100) && valid(scene.step, 200))) return null;
   const { ratio, accent, brand, subject, direction, seconds } = value;
   const elements = {};
-  for (const elementType of ['person','place','prop','style']) {
+  for (const elementType of ['person','place','prop','style','productDetail','talentDetail']) {
     const detail = value.elements?.[elementType];
     if (detail !== undefined && !valid(detail,100)) return null;
     if (detail) elements[elementType] = detail;
@@ -50,6 +50,7 @@ export function readMotion(value) {
     ...(value.coverBand === true ? {coverBand:true} : {}),
     ...(value.burn !== undefined ? {burn:value.burn !== false} : {}),
     ...(valid(value.product?.sku,80) ? { product:{sku:value.product.sku,url:productLink(value.product.url)} } : {}),
+    ...(typeof value.treatment==='string' && Object.hasOwn(renderModes,value.treatment) ? {treatment:value.treatment} : {}),
     ...(Object.keys(elements).length ? {elements} : {}),
     ...(['fade','cut','wipe'].includes(value.transition) ? {transition:value.transition} : {}),
     scenes: value.scenes.map(({ title, line, step, zoom, horizontal, vertical, position }) => ({
@@ -60,6 +61,12 @@ export function readMotion(value) {
       ...(['upper','middle','lower'].includes(position) ? {position} : {}),
     })) };
 }
+
+const renderModes = {
+  realFrame: 'Photoreal live action', drawnFrame:'Original hand-drawn animation with consistent linework',
+  clayFrame:'Handcrafted clay figures with stop-motion movement', dimensionalFrame:'Original cinematic 3D animation',
+  graphicFrame:'Clean graphic shapes with precise movement and negative space',
+};
 
 export function shotPrompt(project, index, kind = 'video', garment = false) {
   const scene = project.scenes[index];
@@ -72,7 +79,9 @@ export function shotPrompt(project, index, kind = 'video', garment = false) {
   ].filter(Boolean).join(' ');
   return [project.subject.trim() || motionConcepts[project.template], project.direction.trim(), details,
     scene.step.trim() && 'This scene only — ' + scene.step.trim(),
-    kind === 'image' ? 'Photoreal still photograph. One composition, no captions or logos. Leave room for titles.'
+    project.treatment && project.treatment!=='realFrame'
+      ? renderModes[project.treatment] + (kind==='image' ? '. Single still frame.' : '. One continuous shot. No music.')
+      : kind === 'image' ? 'Photoreal still photograph. One composition, no captions or logos. Leave room for titles.'
       : 'Photoreal live action. Film one continuous shot. Leave room for titles. No captions, added logos or music.']
     .filter(Boolean).map(text => /[.!?]$/.test(text) ? text : text + '.').join(' ');
 }
