@@ -55,13 +55,13 @@ test('every listed model can be selected and sends its own request', async ({ pa
     await expect(prompt).toHaveAttribute('data-client-ready', 'true');
     const menu = page.getByTestId('create-goal-menu');
     const kinds = page.getByTestId('create-one-box').getByTestId('create-kinds');
-    await expect(menu.or(kinds), 'Create shows the goal menu or inline choices').toBeVisible({ timeout: 10_000 });
     const seen = new Map();
     const skipped = [];
     for (const goal of ['image', 'video']) {
-      const inline = await kinds.isVisible();
-      const segment = inline ? kinds.getByTestId(`create-kind-${goal}`) : page.getByTestId(`create-goal-${goal}`);
-      if (!inline) await menu.click({ timeout: 5_000 });
+      // Staging can still show the original goal buttons while the new menu rolls out.
+      const segment = page.getByTestId(`create-goal-${goal}`).or(kinds.getByTestId(`create-kind-${goal}`));
+      await expect(menu.or(segment).filter({ visible: true }), `Create offers ${goal}`).toBeVisible({ timeout: 10_000 });
+      if (await menu.isVisible()) await menu.click({ timeout: 5_000 });
       await segment.click({ timeout: 5_000 });
       await expect(segment).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('[data-assistant-target="create.models"]')).toHaveAttribute('data-selected-kind', goal);
