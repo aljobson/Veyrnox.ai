@@ -38,7 +38,7 @@ export default async function RemakeChallengePage() {
       <MarketingNav />
       <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28">
         <ChallengeHero challenge={challenge} phase={phase} say={say} t={t} />
-        {phase === 'over' ? null : <ChallengeSteps challenge={challenge} say={say} t={t} />}
+        {phase === 'over' ? null : <ChallengeSteps challenge={challenge} phase={phase} say={say} t={t} />}
         {phase === 'open' || phase === 'upcoming' ? (
           <div id="scenes" className="mt-24 scroll-mt-24 sm:mt-32"><SwapRow /></div>
         ) : null}

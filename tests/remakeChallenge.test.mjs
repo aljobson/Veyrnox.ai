@@ -94,6 +94,22 @@ test('the main action follows the phase', () => {
   }
 });
 
+test('once entries close, the steps only say how to claim', () => {
+  const claiming = render('ChallengeSteps', { phase: 'claiming' });
+  assert.ok(claiming.includes('How to claim') && claiming.includes('Reel link:') && claiming.includes('https://ig.me/m/veyrnox.test'));
+  for (const text of ['How to enter', 'Create your video', 'Post it as a public Reel', '#VeyrnoxRemake', '3. Claim']) assert.ok(!claiming.includes(text), text);
+  const open = render('ChallengeSteps', { phase: 'open' });
+  for (const text of ['How to enter', '1. Create your video', '2. Post it as a public Reel', '3. Claim on Instagram']) assert.ok(open.includes(text), text);
+});
+
+test('the site links to the challenge until claims close', () => {
+  const at = (time) => lib.remakeChallengeListed(env(SETTING), time);
+  assert.equal(at(challenge.opensAt - 1), true);
+  assert.equal(at(challenge.claimsCloseAt - 1), true);
+  assert.equal(at(challenge.claimsCloseAt), false);
+  assert.equal(lib.remakeChallengeListed({}, challenge.opensAt), false);
+});
+
 test('the page shows every reward and its pictures exist', () => {
   const html = render('ChallengeHero', { phase: 'open' });
   for (const { views, credits } of lib.VIEW_REWARDS) {
@@ -106,7 +122,7 @@ test('the page shows every reward and its pictures exist', () => {
 });
 
 test('claims go to Instagram and the rules carry the terms a promotion needs', () => {
-  const steps = render('ChallengeSteps', {});
+  const steps = render('ChallengeSteps', { phase: 'open' });
   assert.ok(steps.includes('https://ig.me/m/veyrnox.test'));
   const [caption, claim] = [...steps.matchAll(/data-copy="([^"]*)"/g)].map((m) => m[1]);
   for (const part of [/@veyrnox\.test\b/, /#VeyrnoxRemake\b/, /#ad\b/]) assert.match(caption, part);

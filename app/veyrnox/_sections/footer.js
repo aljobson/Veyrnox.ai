@@ -6,7 +6,7 @@ import { PrintOnView } from '../_components/PrintOnView';
 import { ENTITY } from '../../legal/_lib/entity';
 import { rich } from '../../../lib/i18n/rich';
 import { appStoreReviewUrl } from '../../../lib/appRating.js';
-import { REMAKE_CHALLENGE_PATH, remakeChallenge, remakeChallengePhase } from '../../../lib/remakeChallenge.js';
+import { REMAKE_CHALLENGE_PATH, remakeChallengeListed } from '../../../lib/remakeChallenge.js';
 import { remakeChallengeText } from '../../../lib/remakeChallengeText.js';
 import { LEGAL_UPDATED } from '../../../lib/legalUpdated.mjs';
 import { localizedHref, localeInfo } from '../../../lib/i18n/locales.mjs';
@@ -180,9 +180,7 @@ export function FooterForest({ locale = 'en', t, flush = false }) {
   const info = localeInfo(locale);
   // Null until the store page is live (lib/appRating.js); then the row appears after Contact.
   const rateUrl = appStoreReviewUrl();
-  const challenge = remakeChallenge();
   const say = remakeChallengeText(t);
-  const challengeLinked = challenge !== null && remakeChallengePhase(challenge) !== 'over';
   return (
     <footer className={`${flush ? '' : 'mt-28 sm:mt-36 '}border-t border-vx-border`}>
       <div className="max-w-[1300px] mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -210,7 +208,7 @@ export function FooterForest({ locale = 'en', t, flush = false }) {
                     <FooterLink href={localizedHref(locale, it.href)}>{t.label(it.label)}</FooterLink>
                   </li>
                 ))}
-                {challengeLinked && col.group === 'Product' ? <li data-footer-challenge><FooterLink href={REMAKE_CHALLENGE_PATH}>{say('nav')}</FooterLink></li> : null}
+                {remakeChallengeListed() && col.group === 'Product' ? <li data-footer-challenge><FooterLink href={REMAKE_CHALLENGE_PATH}>{say('nav')}</FooterLink></li> : null}
                 {rateUrl && col.group === 'Company' ? <li data-footer-rate><FooterLink href={rateUrl}>{t.label('Rate the app')}</FooterLink></li> : null}
               </ul>
             </div>

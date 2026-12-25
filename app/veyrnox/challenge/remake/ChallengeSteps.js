@@ -24,17 +24,25 @@ function Step({ title, body, children }) {
   );
 }
 
-export function ChallengeSteps({ challenge, say, t }) {
+const heading = 'vx-display text-[34px] sm:text-[44px]';
+
+export function ChallengeSteps({ challenge, phase, say, t }) {
   const message = <a className={link} href={challenge.messageUrl} target="_blank" rel="noopener noreferrer">{say('step3.message', { handle: challenge.handle })}</a>;
+  // Entries are closed while people claim, so nobody is told to pay for a video that can no longer earn.
+  const claiming = phase === 'claiming';
   return (
     <section aria-labelledby="how-to-enter" className="mt-24 sm:mt-32">
-      <h2 id="how-to-enter" className="vx-display text-[34px] sm:text-[44px]">{tOr(t, 'challenge.steps.title', 'How to enter')}</h2>
+      {claiming
+        ? <h2 id="how-to-enter" className={heading}>{say('steps.claimTitle')}</h2>
+        : <h2 id="how-to-enter" className={heading}>{tOr(t, 'challenge.steps.title', 'How to enter')}</h2>}
       <ol className="mt-8 grid gap-10 lg:grid-cols-3 lg:gap-8">
-        <Step title={say('step1.title')} body={say('step1.body')} />
-        <Step title={say('step2.title')} body={say('step2.body')}>
-          <CopyBlock text={say('step2.caption', { handle: challenge.handle })} label={say('step2.copy')} />
-        </Step>
-        <Step title={say('step3.title')} body={rich(say('step3.body'), { views: VIEW_REWARDS[0].views.toLocaleString('en-GB'), message, days: CLAIM_DAYS })}>
+        {claiming ? null : <Step title={say('step1.title')} body={say('step1.body')} />}
+        {claiming ? null : (
+          <Step title={say('step2.title')} body={say('step2.body')}>
+            <CopyBlock text={say('step2.caption', { handle: challenge.handle })} label={say('step2.copy')} />
+          </Step>
+        )}
+        <Step title={say(claiming ? 'action.claim' : 'step3.title')} body={rich(say('step3.body'), { views: VIEW_REWARDS[0].views.toLocaleString('en-GB'), message, days: CLAIM_DAYS })}>
           <CopyBlock text={say('step3.claim')} label={say('step3.copy')} />
         </Step>
       </ol>
