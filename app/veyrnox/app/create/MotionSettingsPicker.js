@@ -284,7 +284,8 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
         {model.media.image.maxSide && <p>{tr('upSide',{count:model.media.image.maxSide})}</p>}
         {dimensions && <div data-testid="upscale-measure" className="space-y-2">
           <Preview file={files[0]}/>
-          <p>{dimensions.width} × {dimensions.height} → {dimensions.width*2} × {dimensions.height*2}</p>
+          <p>{tr('upInput')} · {dimensions.width} × {dimensions.height}</p>
+          <p>{tr('upOutput')} · {dimensions.width*2} × {dimensions.height*2}</p>
           {!fits && <p role="alert">{tr('upLimit')}</p>}
         </div>}
       </> : !sampled ? <ReferenceSequence files={files} limit={frameLimit} change={reorder} read={read} say={say} tr={tr}/> :

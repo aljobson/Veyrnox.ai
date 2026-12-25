@@ -102,7 +102,7 @@ export function FilmRepair({ value, onChange, say, expanded }) {
             </select>
           </label>
         </div>
-        <p className="text-xs text-vx-muted" role="note">
+        <p className="text-xs text-vx-fg-muted" role="note">
           {say('fix.note')}
         </p>
       </div>
