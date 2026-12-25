@@ -74,6 +74,7 @@ export async function installAccessFixtures(page, options = {}) {
       if (url.pathname === '/auth/v1/user/oauth/grants' && method === 'GET') return json(scenario.oauthError ? { msg: 'Synthetic grant read failure' } : { grants: [] }, scenario.oauthError ? 503 : 200, cors);
       if (url.pathname === '/auth/v1/oauth/authorizations/synthetic-request' && method === 'GET') return json({ client: { client_name: 'Synthetic read-only assistant' }, scope: 'openid veyrnox:read' }, 200, cors);
       if (url.pathname === '/auth/v1/oauth/authorizations/synthetic-approved' && method === 'GET') return json({ redirect_url: `${origin}/oauth/consent?code=synthetic-code&state=synthetic-state` }, 200, cors);
+      if (url.pathname === '/auth/v1/oauth/authorizations/synthetic-unsafe' && method === 'GET') return json({ redirect_url: 'javascript:void(document.title="unsafe")' }, 200, cors);
       if (url.pathname === '/auth/v1/oauth/authorizations/synthetic-request/consent' && method === 'POST') return json({ msg: `Synthetic ${body.action} decision unavailable` }, 503, cors);
       return false;
     }

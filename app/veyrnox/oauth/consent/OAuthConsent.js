@@ -4,6 +4,17 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getSession, getOAuthAuthorizationDetails, onSessionChange, respondToOAuthAuthorization } from '../../../lib/authClient';
 
+const SCRIPT_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'blob:', 'file:']);
+
+// Assistants may return to https, a local address or their own app scheme, but never to something that runs here.
+function returnAddress(value) {
+  try {
+    return SCRIPT_SCHEMES.has(new URL(value).protocol) ? null : value;
+  } catch {
+    return null;
+  }
+}
+
 function fields(details, t) {
   const client = details?.client || details?.client_metadata || {};
   const rawScope = details?.scope || details?.scopes || details?.requested_scopes || [];
@@ -32,7 +43,12 @@ export function OAuthConsent({ authorizationId, publishOpen = false }) {
     getOAuthAuthorizationDetails(authorizationId).then((data) => {
       if (cancelled) return;
       // Already approved: Supabase has settled the request and answers with the assistant's own return address.
-      if (data?.redirect_url) { window.location.assign(data.redirect_url); return; }
+      if (data?.redirect_url) {
+        const target = returnAddress(data.redirect_url);
+        if (!target) throw new Error(t('oauth.noRedirect'));
+        window.location.assign(target);
+        return;
+      }
       setDetails(data);
       setState('ready');
     }).catch((error) => {
@@ -46,7 +62,7 @@ export function OAuthConsent({ authorizationId, publishOpen = false }) {
     setMessage('');
     try {
       const result = await respondToOAuthAuthorization(authorizationId, action);
-      const redirect = result?.redirect_url || result?.redirect_uri;
+      const redirect = returnAddress(result?.redirect_url || result?.redirect_uri);
       if (!redirect) throw new Error(t('oauth.noRedirect'));
       window.location.assign(redirect);
     } catch (error) {

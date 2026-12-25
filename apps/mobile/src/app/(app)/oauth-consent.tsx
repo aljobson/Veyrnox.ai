@@ -1,6 +1,6 @@
 import { isAccountChanged } from '../../auth/sessionTask';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { Action, Card, Status, styles as shared } from '../../components/account/shared';
@@ -35,8 +35,11 @@ export default function OAuthConsent() {
         };
     }, [getAccessToken, id]);
 
+    // The address carries a one-time code, so it is opened once even if this effect runs again.
+    const opened = useRef<string | null>(null);
     useEffect(() => {
-        if (!returnTo) return;
+        if (!returnTo || opened.current === returnTo) return;
+        opened.current = returnTo;
         Linking.openURL(returnTo).then(
             () => router.replace('/'),
             (err) => setError(t(consentErrorKey(err))),

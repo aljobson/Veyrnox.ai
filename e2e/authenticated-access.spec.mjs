@@ -244,6 +244,12 @@ test('OAuth reconnect of an approved assistant returns to it without asking agai
   expect(fixture.requests.filter(r => r.path.endsWith('/consent') && r.method === 'POST')).toEqual([]);
 });
 
+test('OAuth reconnect refuses a script address', async ({ page }) => {
+  const fixture = await installAccessFixtures(page);
+  await openReal(fixture, '/oauth/consent?authorization_id=synthetic-unsafe');
+  await expect(page.getByRole('alert').filter({ hasText: 'did not return a redirect' })).toBeVisible();
+});
+
 for (const action of ['approve', 'deny']) test(`OAuth ${action} decision remains synthetic and recovers from server refusal`, async ({ page }) => {
   const fixture = await installAccessFixtures(page);
   await openReal(fixture, '/oauth/consent?authorization_id=synthetic-request');

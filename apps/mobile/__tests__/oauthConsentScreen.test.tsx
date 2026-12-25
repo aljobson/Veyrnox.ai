@@ -6,7 +6,7 @@ import { fetchRequest } from '../src/lib/oauthConsent';
 import { t } from '../src/lib/i18n';
 const mockToken = async () => 'token';
 const mockReplace = jest.fn();
-const mockRouter = { replace: mockReplace };
+let mockRouter = { replace: mockReplace };
 const mockBeginSessionTask = () => ({ gen: 0, user: null, current: () => true, tokens: mockToken });
 let mockId = 'authorization-123';
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ getAccessToken: mockToken, beginSessionTask: mockBeginSessionTask }) }));
@@ -42,6 +42,8 @@ test('an assistant approved before is opened once, with no approval asked', asyn
     const open = jest.spyOn(RN.Linking, 'openURL').mockResolvedValue();
     const root = createRoot();
     try {
+        await act(async () => root.render(<OAuthConsent />));
+        mockRouter = { replace: mockReplace };
         await act(async () => root.render(<OAuthConsent />));
         expect(open.mock.calls).toEqual([[returnTo]]);
         expect(mockReplace).toHaveBeenCalledWith('/');
