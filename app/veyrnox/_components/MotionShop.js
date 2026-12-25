@@ -7,6 +7,8 @@ import { uploadSourceFile } from '../_lib/uploadSourceFile.js';
 import { mediaGenerationSources } from '../_lib/chatMedia.js';
 import { motionOffers } from '../_lib/motionDraft.js';
 import { planSequence } from '../_lib/motionSequence.js';
+import { downloadMotion } from '../_lib/motionExport.mjs';
+import { productArchive } from '../_lib/motionPlans.mjs';
 import { productProject, readProducts } from '../_lib/motionProducts.mjs';
 import { listSocialCommerceProducts } from '../../lib/socialBusinessClient.js';
 import { assertSocialBrandSnapshot, getSocialBrandSnapshot } from '../../lib/socialBrandSelection.js';
@@ -19,6 +21,7 @@ const field = 'mt-1 w-full min-w-0 rounded-xl border border-vx-border bg-vx-base
 export function ProductImport({ project, patch, say }) {
   const [url, setUrl] = useState('');
   const [items, setItems] = useState([]);
+  const [pasted,setPasted] = useState('');
   const [index, setIndex] = useState(0);
   const [status, setPhase] = useState('');
   const publish = usePublishEnabled();
@@ -53,6 +56,11 @@ export function ProductImport({ project, patch, say }) {
           return readProducts(response);
         })}>{say('fromShop')}</button>}
       </div>
+      <details className="space-y-2">
+        <summary className="cursor-pointer">{say('pasteFeed')}</summary>
+        <textarea className={field} rows={4} maxLength={2000000} aria-label={say('pasteFeed')} value={pasted} onChange={e=>setPasted(e.target.value)}/>
+        <button type="button" className={button} disabled={!pasted.trim()} onClick={()=>load(()=>readProducts(pasted))}>{say('readList')}</button>
+      </details>
     </fieldset>
     <p className="text-xs text-vx-fg-muted">{say('storeHint')}</p>
     {status && <p role="status">{status==='busy' ? say('reading') : say('importError')}</p>}
@@ -61,6 +69,10 @@ export function ProductImport({ project, patch, say }) {
         {items.map((p,i)=><option key={i} value={i}>{[p.title,p.variant,p.sku,p.price].filter(Boolean).join(' · ')}</option>)}
       </select>
       <p className="break-words">{product.description}</p>
+      {items.length>1 && <>
+        <p className="text-xs text-vx-fg-muted">{say('bulkHelp')}</p>
+        <button type="button" className={button} onClick={()=>downloadMotion(productArchive(items,project),'products.zip')}>{say('exportAll',{count:items.length})}</button>
+      </>}
       <button type="button" className={button} onClick={()=>patch(productProject(product,project))}>{say('applyProduct')}</button>
     </>}
     {project.product && <p className="break-words text-vx-accent">{[project.subject,project.product.sku,project.product.url].filter(Boolean).join(' · ')}</p>}

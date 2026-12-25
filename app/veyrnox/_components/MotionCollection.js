@@ -70,6 +70,7 @@ export function MotionCollection() {
   const say = motionText(t);
   const [expanded, setExpanded] = useState(false);
   const [workflows, setWorkflows] = useState(false);
+  const [aspect,setAspect] = useState('');
   const [group, setGroup] = useState('');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(12);
@@ -108,7 +109,7 @@ export function MotionCollection() {
   }, [project]);
   const [error, setError] = useState(false);
   const source = useRef(null);
-  const matches = findMotion(group, query).filter(item => !onlyPins || pins.includes(item.id));
+  const matches = findMotion(group, query).filter(item => (!aspect || item.ratio === aspect) && (!onlyPins || pins.includes(item.id)));
   const shown = expanded ? matches.slice(0, limit) : picks;
   const open = value => { setActive(null); setError(false); setProject(value); };
 
@@ -138,6 +139,7 @@ export function MotionCollection() {
     setWorkflows(false);
     setOnlyPins(false);
     setExpanded(next !== null);
+    setAspect('');
     setGroup(next || '');
     setQuery('');
     setLimit(12);
@@ -189,6 +191,10 @@ export function MotionCollection() {
           <select className="min-h-11 rounded-xl border border-vx-border bg-vx-panel px-3" aria-label={say('collection')} value={group} onChange={event => show(event.target.value)}>
             <option value="">{say('groups')}</option>
             {collections.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+          </select>
+          <select className="min-h-11 rounded-xl border border-vx-border bg-vx-base px-3" aria-label={say('ratio')} value={aspect} onChange={event=>{setAspect(event.target.value);setLimit(12);}}>
+            <option value="">{say('allRatios')}</option>
+            {Array.from(new Set(motionTemplates.map(item=>item.ratio))).map(value=><option key={value}>{value}</option>)}
           </select>
           <input type="search" value={query} onChange={event => { setQuery(event.target.value); setLimit(12); }} className="min-h-11 min-w-0 grow rounded-xl border border-vx-border bg-vx-panel px-4" aria-label={say('search')} placeholder={say('search')} />
           <button type="button" className={button + ' aria-pressed:border-vx-accent'} aria-pressed={onlyPins} onClick={() => {
