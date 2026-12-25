@@ -309,7 +309,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
           <div className="mb-4 mt-8 flex items-end justify-between gap-3">
             <div><h3 className="text-xl font-black">{t('app.templates.readyCount', { count: visibleLocal.length })}</h3></div>
           </div>
-          {visibleLocal.length ? <><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <ReadyCard key={item.id} item={item} badge={t('app.templates.ready')} offer={templateReadyCardOffer(item, modelPrices, swaps, catalog)} t={t} />)}</ul>{moreReady}</>
+          {visibleLocal.length ? <><ul data-testid="template-catalog-ready" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <ReadyCard key={item.id} item={item} badge={t('app.templates.ready')} offer={templateReadyCardOffer(item, modelPrices, swaps, catalog)} t={t} />)}</ul>{moreReady}</>
             : needle ? <Empty query={query} t={t} />
               : <p className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.noLocal')}</p>}
           <div className="mb-4 mt-12">
