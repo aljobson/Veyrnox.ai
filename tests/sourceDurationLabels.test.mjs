@@ -43,6 +43,7 @@ function component(path, name, stateValues) {
     '../../../components/I18nProvider': { useI18n: () => ({ locale: 'en', t: translator('en'), href: (p) => p }) },
     '../music/MusicSunoControls': { MusicSunoControls: () => null },
     '../music/musicSunoForm': { capSunoText: (value, max) => String(value ?? '').slice(0, max), sunoLimit: () => 500 },
+    '../_lib/createKinds': { CREATE_KINDS: [['image', 'home.models.image'], ['video', 'home.models.video'], ['musicVideo', 'slip.musicVideo'], ['song', 'slip.song']], HANDED_OVER: { musicVideo: { promptMax: 280 }, song: { promptMax: 500 } }, openHandedKind() {} },
     '../_lib/landingDraft': { MUSIC_VIDEO_DRAFT: 'music-video', writeStudioDraft() {} },
     '../../lib/authClient': { getSession: () => null, getStoredUserId: () => null }, '../../lib/songHandoff.mjs': { stageSong() {}, cancelSongHandoff() {} }, '../_lib/tokens': tokens, '../_lib/starterModels': starters,
   };
@@ -179,6 +180,8 @@ test('words for a music video wait for that form only, and each form reads its o
   writeStudioDraft(storage, { prompt: 'neon rooftop dance', model: MUSIC_VIDEO_DRAFT });
   assert.equal(takeLandingDraft(storage, 'nano-banana-a1'), null, 'Create never picks it up');
   const slip = readFileSync(new URL('../app/veyrnox/_components/PriceSlip.js', import.meta.url), 'utf8');
-  assert.match(slip, /stageSong\(prompt\.trim\(\), getStoredUserId\(\)\)/);
+  const kinds = readFileSync(new URL('../app/veyrnox/_lib/createKinds.js', import.meta.url), 'utf8');
+  assert.match(slip, /openHandedKind\(handedKind, prompt\.trim\(\), router\)/);
+  assert.match(kinds, /stageSong\(words, getStoredUserId\(\)\)/);
   assert.match(slip, /useEffect\(\(\) => cancelSongHandoff, \[\]\)/);
 });

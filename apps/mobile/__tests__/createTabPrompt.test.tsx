@@ -66,11 +66,15 @@ const control = (label: string | ((text: string) => boolean), screen = 'tab') =>
 const model = () => inside('tab').queryAll(n => String(n.props.accessibilityLabel).startsWith(`${t('create.model')}: `))[0]?.props.accessibilityLabel;
 // What to make is a drop-down menu: closed, its button names the current choice; open, it lists every choice.
 const menu = () => inside('tab').queryAll(n => n.props.testID === 'create-type-menu')[0];
-const selected = () => menu()?.props.accessibilityValue?.text;
+// In the one Create box (ADR-0406) the four choices are buttons, all on screen at once.
+const row = () => inside('tab').queryAll(n => n.props.testID === 'create-type-row')[0];
+const choices = () => row().queryAll(n => n.props.accessibilityRole === 'button');
+const selected = () => row() ? choices().find(n => n.props.accessibilityState?.selected)?.props.accessibilityLabel : menu()?.props.accessibilityValue?.text;
 const settle = (ms = 150) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); });
 const type = (text: string, screen = 'tab') => act(async () => { box(screen)!.props.onChangeText(text); });
 const press = async (node: TestInstance | undefined) => { expect(node).toBeDefined(); await act(async () => { node!.props.onClick({ nativeEvent: {} }); }); await settle(); };
 const choose = async (label: string) => {
+    if (row()) { await press(choices().find(n => n.props.accessibilityLabel === label)); return; }
     if (!menu()?.props.accessibilityState.expanded) await press(menu());
     await press(inside('tab').queryAll(n => n.props.accessibilityRole === 'menuitem' && n.props.accessibilityLabel === label)[0]);
 };

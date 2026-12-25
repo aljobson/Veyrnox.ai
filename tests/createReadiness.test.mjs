@@ -64,5 +64,5 @@ test('inputs the model cannot run are never called ready, on the form or in the 
   assert.equal(inputsRefused(fine), false);
   assert.equal(inputsRefused({}), false);
   assert.equal(createJourneyStages({ model, ...fine }).find(stage => stage.id === 'inputs').status, 'complete');
-  assert.match(form, /\{!inputsRefused\(state\) && <section aria-label=\{t\('app\.create\.readiness\.aria'\)\}/);
+  assert.match(form, /readiness = !inputsRefused\(state\) && <section aria-label=\{t\('app\.create\.readiness\.aria'\)\}/);
 });

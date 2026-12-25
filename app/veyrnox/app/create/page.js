@@ -11,6 +11,7 @@ import { TemplateOpening } from '../../_components/TemplateOpening';
 import DraftChoiceDialog from '../../_components/DraftChoiceDialog';
 import { CreateShell } from '../../_components/create/CreateShell';
 import { CreateGoalPicker } from '../../_components/CreateGoalPicker';
+import { useOneCreateBox } from '../../_components/OneCreateBoxFlag';
 import { CreateForm } from './CreateForm';
 import { CreateResults } from './CreateResults';
 import { CreateJourneyRail } from '../../_components/CreateJourneyRail';
@@ -24,6 +25,7 @@ export default function CreateStudioEntry() {
 function CreateStudio() {
 
   const state = useCreateState();
+  const oneBox = useOneCreateBox();
   const { swap, swapId, model, accountEpoch, setSwap, balance, catalogLoading, t, locale, openingTemplate, draftRecovery, goal, pickGoal, oddlingTransfer } = state;
   const inputBlockers = createInputBlockers(state);
   const journeyStages = createJourneyStages({ ...state, inputBlockers });
@@ -36,9 +38,9 @@ function CreateStudio() {
     <DraftChoiceDialog choice={draftRecovery.choice} />
     <CreateShell title={t('label.Create')} subtitle={swap.scene?.name} balance={balance} locale={localeTag(locale, 'en-US')} balanceLabel={t('app.nav.balance', { count: balance == null ? '—' : balance.toLocaleString(localeTag(locale, 'en-US')) })}
       inert={draftRecovery.restoring} aria-busy={draftRecovery.restoring}
-      progress={<CreateJourneyRail stages={journeyStages} t={t} />}
-      switcher={!oddlingTransfer && <CreateGoalPicker goal={goal} onChange={pickGoal} />}
-      form={<CreateForm {...state} state={state} />} results={<CreateResults {...state} />} />
+      stacked={oneBox} progress={!oneBox && <CreateJourneyRail stages={journeyStages} t={t} />}
+      switcher={!oneBox && !oddlingTransfer && <CreateGoalPicker goal={goal} onChange={pickGoal} />}
+      form={<CreateForm {...state} state={state} oneBox={oneBox} />} results={<CreateResults {...state} />} />
   </div></SmartCutShapeSession>;
 
 }

@@ -6,6 +6,7 @@ import { OPEN_GRAPH_BASE } from '../../../seo';
 import { receiptWording } from '../../../../lib/i18n/serverPriceWording.js';
 import { appRuntimeFlag } from '../../../../lib/appRuntime.js';
 import { FirstRunFlagProvider } from '../../_components/FirstRunFlag';
+import { OneCreateBoxProvider } from '../../_components/OneCreateBoxFlag';
 import { SignedOutCreateGate } from '../../_components/SignedOutCreateGate';
 
 export async function generateMetadata() {
@@ -23,5 +24,5 @@ export async function generateMetadata() {
 }
 
 export default function Layout({ children }) {
-  return <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}><SignedOutCreateGate>{children}</SignedOutCreateGate></FirstRunFlagProvider>;
+  return <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}><OneCreateBoxProvider enabled={appRuntimeFlag('oneCreateBox')}><SignedOutCreateGate>{children}</SignedOutCreateGate></OneCreateBoxProvider></FirstRunFlagProvider>;
 }
