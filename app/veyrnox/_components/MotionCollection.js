@@ -4,6 +4,7 @@ import { projects, openProject } from '../_lib/motionProjects.mjs';
 import MotionProjects from './MotionProjects.js';
 import { Icon } from './Icon.js';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { motionText } from '../_lib/motionText.js';
@@ -239,7 +240,7 @@ export function MotionCollection() {
             window.history.replaceState(window.history.state,'',url);
             setArtboard(url.searchParams.get('artboard'));
           }}>{say('designWorkshop')}</button>
-          <a href="/app/create?workflow=video" className={button + ' inline-flex items-center text-vx-accent'}>{say('createWorkflow')}</a>
+          <Link href="/app/create?workflow=video" className={button + ' inline-flex items-center text-vx-accent'}>{say('createWorkflow')}</Link>
           <button className={button} type="button" aria-expanded={workflows} onClick={() => setWorkflows(!workflows)}>
             {workflows ? say('hideTools') : say('tools')}
           </button>
