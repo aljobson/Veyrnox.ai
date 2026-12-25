@@ -42,7 +42,7 @@ const englishText = (key: string) => english(key as Parameters<typeof english>[0
 export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled = musicVideoModelsEnabled() }: { who: VideoAccount; initialSong: string | null; initialWords?: string; tabs?: ReactNode; modelsEnabled?: boolean }) {
     const s = useThemedStyles(videoSheets);
     const ms = useThemedStyles(modelSheets);
-    const lists = useOptionLists<'model' | 'part' | 'shape' | 'quality' | 'look' | 'more'>(), modelList = lists.list('model'), shapeList = lists.list('shape'), qualityList = lists.list('quality');
+    const lists = useOptionLists<'model' | 'part' | 'shape' | 'quality' | 'look' | 'more'>(), modelList = lists.list('model'), shapeList = lists.list('shape'), qualityList = lists.list('quality'), partList = lists.list('part');
     // The two that cover the form: choosing or uploading a song, and writing every shot.
     const [panel, setPanel] = useState<'song' | 'shots' | null>(null);
     const openPanel = (next: 'song' | 'shots') => { lists.setOpen(null); setPanel(next); };
@@ -97,7 +97,7 @@ export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled 
         : typeof fresh.at === 'number' ? { text: t('app.music.video.problem.refusedShot', { n: number(fresh.at + 1) }), danger: true, testID: 'video-shot-refused',
             action: <Button variant="tertiary" label={t('app.music.video.step.storyboard')} onPress={() => openPanel('shots')} /> }
         : fresh.at === 'look' ? { text: lookRefusal ?? '', danger: true, testID: 'video-look-refused',
-            action: <Button variant="tertiary" label={t('app.music.video.step.look')} onPress={() => lists.setOpen('look')} /> }
+            action: <Button variant="tertiary" label={t('app.music.video.step.look')} onPress={() => lists.show('look')} /> }
         : { text: t('app.music.video.problem.refused'), danger: true, testID: 'video-refused' };
     const problem =(p: ReturnType<typeof textProblem>) => (p ? t(`app.music.video.problem.${p}`) : null);
     // The prompt is optional: a style alone is enough to continue (A9), so an empty prompt is no problem on its own.
@@ -197,7 +197,7 @@ export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled 
         <PromptBox testID="video-look" title={t('app.music.video.look.label')} accessibilityLabel={[t('app.music.video.look.label'), (touched || look ? problem(lookProblem) : null)].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
             placeholder={t('app.music.video.look.cinematic.text')} value={look} onChangeText={typeLook} onFocus={() => setPromptFocused(true)} onBlur={() => { setPromptFocused(false); setTouched(true); }}
             notice={promptFocused ? null : limitNotice}
-            counter={`${number(promptCount)}/${number(promptMax)}`} enhanceIcon="magicWand" enhance={lists.opener('look')} enhanceLabel={t('app.music.video.ideas.title')} />
+            counter={`${number(promptCount)}/${number(promptMax)}`} enhanceIcon="magicWand" enhance={lists.opener('look', 'ideas')} enhanceLabel={t('app.music.video.ideas.title')} />
         {/* Opened for one song: another choice would throw that start away, so it is not offered. */}
         {oneBox && !initialSong ? <MusicTypeRow making="musicVideo" words={look} /> : null}
         <OptionChipRow>
@@ -206,12 +206,11 @@ export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled 
             <OptionChip icon="timer" setting={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })} disabled={!song} {...lists.opener('part')} />
             <OptionChip icon="expand" setting={t('app.music.video.part.shape')} value={part.aspect} {...lists.opener('shape')} />
             <OptionChip icon="sparkle" setting={t('app.music.video.output.quality')} value={part.resolution} {...lists.opener('quality')} />
-            <OptionChip icon="palette" setting={t('app.music.video.step.look')} value={lookId ? t(`app.music.video.look.${lookId}.name`) : undefined} disabled={!song} {...lists.opener('look')} />
+            <OptionChip icon="palette" setting={t('app.music.video.step.look')} value={lookId ? t(`app.music.video.look.${lookId}.name`) : undefined} disabled={!song && lists.open !== 'look'} {...lists.opener('look')} />
             <OptionChip arrow={false} icon="slideshow" setting={t('app.music.video.step.storyboard')} disabled={!song} onPress={() => openPanel('shots')} />
             <OptionChip icon="sliders" setting={t('create.composer.more')} {...lists.opener('more')} />
             {oneBox ? boxFiles.chip : null}
         </OptionChipRow>
-        {oneBox ? boxFiles.panel : null}
         <OptionList title={t('app.music.video.model.label')} {...modelList}>
             <Text tone="secondary">{t('musicVideo.model.panel')}</Text>
             {modelsEnabled ? <View style={ms.list} accessibilityRole="radiogroup" accessibilityLabel={t('app.music.video.model.label')}>
@@ -247,8 +246,8 @@ export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled 
             })()}
             {hiddenForShape.map(model => <Text key={model.id} variant="footnote" tone="secondary">{t('app.music.video.model.onlyShape', { model: model.name, shape: model.aspects.join(', ') })}</Text>)}
         </OptionList>
-        <OptionList title={t('app.music.video.part.length')} {...lists.list('part')} stays>
-            {song ? <PartPicker song={song} durationMs={song.durationMs} part={part} onPart={form.changePart} /> : <Text>{t('app.music.video.locked')}</Text>}
+        <OptionList title={t('app.music.video.part.length')} {...partList} visible={partList.visible && !!song} stays>
+            {song ? <PartPicker song={song} durationMs={song.durationMs} part={part} onPart={form.changePart} /> : null}
         </OptionList>
         <OptionList title={t('app.music.video.part.shape')} {...shapeList}>
             <OptionChoices label={t('app.music.video.part.shape')} value={part.aspect} onPick={aspect => { form.changePart({ aspect }); shapeList.onClose(); }}
@@ -293,6 +292,7 @@ export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled 
             <Text variant="footnote" tone="secondary">{t('app.music.video.private')}</Text>
             <Text tone="secondary">{t('app.music.video.receipt.rules')}</Text>
         </OptionList>
+        {oneBox ? boxFiles.panel : null}
         {/* Length waits for a song; shape and quality can be chosen before one (S4). */}
         {!song ? <Text variant="caption" tone="secondary" testID="video-needs-song">{t('app.music.video.part.needsSong')}</Text> : null}
         </CreateBox>

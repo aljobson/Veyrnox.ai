@@ -470,6 +470,18 @@ describe('making one', () => {
         expect(nodes(p => p.presentationStyle === 'pageSheet' && p.visible === true)).toHaveLength(1);
         expect(text()).toContain(shotName(2));
     });
+    test('a refused look opens its choices on the page from the message, also when they are open already', async () => {
+        route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(422, 'text_refused', { error: 'text_refused', field: 'look' }); return undefined; });
+        await render(<NewMusicVideo />);
+        await fill(); await waitForQuote();
+        const go = async () => { await act(async () => nodes(p => p.testID === 'create-status')[0].queryAll(x => x.props.accessibilityRole === 'button' && x.props.accessibilityLabel === SHEET.look)[0].props.onClick({ nativeEvent: {} })); await flush(); };
+        const open = () => nodes(p => p.testID === 'option-list').length;
+        expect(open()).toBe(1);
+        await go(); expect(open()).toBe(1);
+        await act(async () => chip(SHEET.look).props.onClick({ nativeEvent: {} })); expect(open()).toBe(0);
+        await go(); expect(open()).toBe(1);
+        expect(nodes(p => p.testID === 'video-style-error')).toHaveLength(1);
+    });
     // A refusal shows one message, the first of the status line, and names its place; "marked above" is never said.
     test.each([
         ['the look, no character', '', { field: 'look' }, t('app.music.video.problem.refusedLook'), 'video-look-refused', []],

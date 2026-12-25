@@ -56,8 +56,10 @@ export function KeyboardFormScrollView({ ref, ...props }: ScrollViewProps & { re
         const view = scroll.current, content = view?.getInnerViewRef?.();
         if (!view || !content) return;
         view.measureInWindow((_x, top, _w, height) => content.measureInWindow((_cx, contentTop) => node.measureInWindow((_nx, y, _nw, nodeHeight) => {
-            const move = Math.min(y + nodeHeight + REVEAL_GAP - (top + height), y - REVEAL_GAP - top);
-            if (scroll.current === view && move > 0) view.scrollTo({ y: top - contentTop + move, animated: lastKnownReducedMotion() === false });
+            const above = y - REVEAL_GAP - top, below = y + nodeHeight + REVEAL_GAP - (top + height);
+            // Up when it opened above what is in view (a message further down can open it), otherwise down.
+            const move = above < 0 ? above : Math.max(0, Math.min(below, above));
+            if (scroll.current === view && move !== 0) view.scrollTo({ y: top - contentTop + move, animated: lastKnownReducedMotion() === false });
         })));
     }, []);
     useEffect(() => {

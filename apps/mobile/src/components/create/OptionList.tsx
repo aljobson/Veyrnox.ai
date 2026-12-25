@@ -10,12 +10,14 @@ import { ComposerIconButton } from './OptionChip';
 
 type Target = ComponentRef<typeof Pressable>;
 export type OptionChipBinding = { ref: Ref<Target>; expanded: boolean; onPress: () => void };
-export type OptionListBinding = { visible: boolean; onClose: () => void };
+export type OptionListBinding = { visible: boolean; onClose: () => void; asked?: number };
 export type OptionLists<K extends string> = {
     open: K | null;
     setOpen: (next: K | null) => void;
-    /** For the chip or button that opens `key`: a second press closes it. */
-    opener: (key: K) => OptionChipBinding;
+    /** Opens `key` from somewhere else on the page, such as a message, and brings it into view even when it is open already. */
+    show: (key: K) => void;
+    /** For the chip or button that opens `key`: a second press closes it. A second opener of the same list says which one it is in `from`. */
+    opener: (key: K, from?: string) => OptionChipBinding;
     /** For the list of `key`. Closing it puts a screen reader back on what opened it. */
     list: (key: K) => OptionListBinding;
 };
@@ -33,22 +35,26 @@ export function useOptionLists<K extends string>(onOpen?: () => void): OptionLis
         if (next !== null && level.close !== close) { level.close?.(); level.close = close; }
         change(next);
     }, [level, close]);
-    const openers = useRef<Partial<Record<K, Target | null>>>({});
+    const [asked, setAsked] = useState(0);
+    const openers = useRef<Record<string, Target | null>>({}), pressed = useRef<string | null>(null);
     return {
         open, setOpen,
-        opener: key => ({
-            ref: node => { openers.current[key] = node; },
+        show: key => { pressed.current = null; setOpen(key); setAsked(times => times + 1); },
+        opener: (key, from = key) => ({
+            ref: node => { openers.current[from] = node; },
             expanded: open === key,
             onPress: () => {
+                pressed.current = from;
                 if (open !== key) onOpen?.();
                 setOpen(open === key ? null : key);
             },
         }),
         list: key => ({
             visible: open === key,
+            asked,
             onClose: () => {
                 setOpen(null);
-                const opener = openers.current[key];
+                const opener = openers.current[pressed.current ?? key];
                 if (opener) AccessibilityInfo.sendAccessibilityEvent(opener, 'focus');
             },
         }),
@@ -59,13 +65,13 @@ export function useOptionLists<K extends string>(onOpen?: () => void): OptionLis
  * The choices of one chip, on the same page under the chips. Nothing covers the form: the words, the price and the button stay.
  * `stays` is for a list with more than one thing to set: it stays open after a choice and has its own Close button.
  */
-export function OptionList({ title, visible, onClose, stays = false, children, testID = 'option-list' }: OptionListBinding & {
+export function OptionList({ title, visible, onClose, asked = 0, stays = false, children, testID = 'option-list' }: OptionListBinding & {
     title: string; stays?: boolean; children: ReactNode; testID?: string;
 }) {
-    return visible ? <OpenList title={title} onClose={onClose} stays={stays} testID={testID}>{children}</OpenList> : null;
+    return visible ? <OpenList title={title} onClose={onClose} asked={asked} stays={stays} testID={testID}>{children}</OpenList> : null;
 }
 
-function OpenList({ title, onClose, stays, children, testID }: { title: string; onClose: () => void; stays: boolean; children: ReactNode; testID: string }) {
+function OpenList({ title, onClose, asked, stays, children, testID }: { title: string; onClose: () => void; asked: number; stays: boolean; children: ReactNode; testID: string }) {
     const s = useThemedStyles(sheets);
     const panel = useRef<ComponentRef<typeof View>>(null);
     const showInForm = useContext(ShowInFormContext);
@@ -82,6 +88,8 @@ function OpenList({ title, onClose, stays, children, testID }: { title: string; 
         // Only when it opens: a text box inside the list opens the keyboard again.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+    // Asked for again while it is open: it may be out of view by now.
+    useEffect(() => { if (placed.current) reveal(); }, [asked, reveal]);
     return <View ref={panel} collapsable={false} testID={testID} onAccessibilityEscape={onClose} onLayout={() => {
         if (placed.current) return;
         placed.current = true;

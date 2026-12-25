@@ -5,6 +5,7 @@ import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { OptionChip } from '../src/components/create/OptionChip';
 import { OptionChoices, OptionList, useOptionLists } from '../src/components/create/OptionList';
+import { KeyboardFormScrollView } from '../src/components/KeyboardFormScrollView';
 import { ShowInFormContext } from '../src/components/KeyboardFocusContext';
 import { t } from '../src/lib/i18n';
 
@@ -116,6 +117,50 @@ test('the list is brought into view once, and only after the keyboard has gone',
     expect(dismiss).toHaveBeenCalled(); expect(show).not.toHaveBeenCalled();
     await act(async () => hidden());
     expect(show).toHaveBeenCalledTimes(1);
+});
+
+test('a list asked for again while it is open is brought into view again', async () => {
+    const show = jest.fn();
+    function Page() {
+        const own = useOptionLists<'look'>();
+        return <><OptionChip icon="palette" setting="Look" {...own.opener('look')} /><OptionList title="Look" {...own.list('look')} stays>{null}</OptionList>
+            <OptionChip icon="palette" setting="From a message" onPress={() => own.show('look')} /></>;
+    }
+    await draw(<ShowInFormContext value={show}><Page /></ShowInFormContext>);
+    await press(chip('From a message'));
+    await act(async () => { lists()[0].props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 90 } } }); });
+    expect(show).toHaveBeenCalledTimes(1);
+    await press(chip('From a message'));
+    expect(lists()).toHaveLength(1); expect(show).toHaveBeenCalledTimes(2);
+});
+
+test('closing a list puts a screen reader back on the button that opened it, when two buttons open the same list', async () => {
+    const focus = jest.spyOn(RN.AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    const refs: Record<string, unknown> = {};
+    function Page() {
+        const own = useOptionLists<'look'>(), wand = own.opener('look', 'wand'), look = own.opener('look');
+        const keep = (name: string, ref: typeof wand.ref) => (node: any) => { if (node) refs[name] = node; if (typeof ref === 'function') ref(node); };
+        return <><OptionChip icon="magicWand" setting="Wand" {...wand} ref={keep('wand', wand.ref)} /><OptionChip icon="palette" setting="Look" {...look} ref={keep('look', look.ref)} />
+            <OptionList title="Look" {...own.list('look')} stays>{null}</OptionList></>;
+    }
+    await draw(<Page />);
+    for (const [name, label] of [['wand', 'Wand'], ['look', 'Look']]) {
+        await press(chip(label)); await press(chip(t('common.close')));
+        expect(focus.mock.calls.at(-1)![0]).toBe(refs[name]);
+    }
+});
+
+test('a form scrolls up to a list above what is in view, down to one below it, and not for one in view', async () => {
+    const VIEW = { top: 100, height: 400 }, SCROLLED = 600, view = RN.ScrollView.prototype as any, scrollTo = jest.fn();
+    let show!: (node: any) => void;
+    view.measureInWindow = (done: any) => done(0, VIEW.top, 390, VIEW.height); view.scrollTo = scrollTo;
+    view.getInnerViewRef = () => ({ measureInWindow: (done: any) => done(0, VIEW.top - SCROLLED) });
+    await draw(<KeyboardFormScrollView><ShowInFormContext.Consumer>{value => { show = value!; return null; }}</ShowInFormContext.Consumer></KeyboardFormScrollView>);
+    const at = (y: number, height: number) => { scrollTo.mockClear(); show({ measureInWindow: (done: any) => done(0, y, 390, height) }); return scrollTo.mock.calls[0]?.[0].y; };
+    expect(at(-200, 150)).toBe(SCROLLED - 316);
+    expect(at(450, 150)).toBe(SCROLLED + 116);
+    expect(at(450, 900)).toBe(SCROLLED + 334);
+    expect(at(200, 100)).toBeUndefined();
 });
 
 // A covering panel is for big content only. Adding a screen here is a decision, not a habit: a short choice opens on the page.
