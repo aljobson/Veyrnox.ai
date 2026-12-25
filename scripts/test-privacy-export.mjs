@@ -30,7 +30,7 @@ const read = async (auth, id, section, cursor = null, size = null, thread = null
         : await one('SELECT public.read_privacy_export_page($1,$2,$3,$4,$5,$6,$7,$8) AS r', [auth, aal, id, section, thread, ...page])).r;
 };
 const ALLOW = {
-    profile: 'id email created_at preferred_locale rights_attested_at rights_attestation_version age_confirmed_at age_confirmation_version balance free_balance subscription_balance subscription_expires_at cinema_profile cinema_membership referral_code referred_at referrals_made creator_profile first_goal library_favourites create_draft checkin_streak push_devices voice_profiles sanctions_hold_until frozen',
+    profile: 'id email created_at preferred_locale rights_attested_at rights_attestation_version age_confirmed_at age_confirmation_version balance free_balance subscription_balance subscription_expires_at cinema_profile cinema_membership referral_code referred_at referrals_made creator_profile first_goal library_favourites create_draft checkin_streak push_devices recaps voice_profiles sanctions_hold_until frozen',
     credit_history: 'id delta free_delta subscription_delta job_id created_at reason',
     top_ups: 'id pack_id sales_channel credits price_usd_cents status consent_at consent_version created_at credited_at refunded_cents clawed_back_credits returned_at',
     credit_subscriptions: 'id plan_id status price_usd_cents consent_version consent_at started_at current_period_end cancel_at_period_end ended_at end_reason created_at credits',
@@ -358,7 +358,7 @@ try {
         'content_appeals', 'content_reports', 'credit_balances', 'credit_subscriptions', 'jobs', 'music_albums', 'music_album_items',
         'music_daily_allowance_claims', 'music_daily_allowance_reservations',
         'music_beat_projects', 'music_beat_project_versions', 'music_beat_project_takes',
-        'checkin_streaks', 'creator_profiles', 'first_goals', 'library_favourites', 'create_drafts', 'ledger_entries', 'push_tokens', 'referral_codes', 'referrals', 'social_brands',
+        'checkin_streaks', 'creator_profiles', 'first_goals', 'user_recaps', 'library_favourites', 'create_drafts', 'ledger_entries', 'push_tokens', 'referral_codes', 'referrals', 'social_brands',
         'smart_cut_feedback', 'social_posts', 'social_publish_subscriptions', 'top_ups', 'user_blocks', 'voice_profiles',
     ]);
     const NOT_EXPORTED = new Set([
