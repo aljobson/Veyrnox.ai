@@ -466,6 +466,10 @@ export function useCreateState() {
   }
   const showArtwork = receiptLayout && !jobs.length && !job && !presetParam && !activeTemplate && !keptTemplate && !openingTemplate && swapId === null && !oddlingTransfer && hasCreateArtwork(model?.kind);
   return {
+    workflowReady: hydrated && catalogStatus === 'live' && !strictVideo && !presetParam && !keptTemplate &&
+      !activeTemplate && !animationPortrait && !oddlingTransfer && swapId === null && !missingModel &&
+      !draftRecovery.restoring && !draftRecovery.blocked && !activeBatch && !hasJobs && !sending &&
+      !attachConverting && !sourcesConverting && !templatePicking,
     prompt, setPrompt: strictVideo?.expired ? edit(setPrompt) : setPrompt, hydrated, isShort, t, locale, model, preparedPromptLength, promptLimit, promptDisplay, activeTemplate,
     media, photosUnavailable, attachConverting, sourcesConverting, setAddFilesOpen, setTemplatesOpen, draftRecovery, sources,
     modelId, fixedDurationLabel, sourceDurationMax, durations, duration, setDuration: edit(setDuration), accountEpoch, aspectOptions, aspect,
