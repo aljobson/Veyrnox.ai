@@ -18,7 +18,7 @@ test.afterEach(() => { globalThis.fetch = savedFetch; console.error = savedErr; 
 function apple({ token = { status: 200, body: { refresh_token: 'r-secret', id_token: idToken(SUBJECT) } }, revoke = { status: 200 } } = {}) {
     globalThis.fetch = async (url, init) => {
         const form = new URLSearchParams(init.body);
-        calls.push({ url: String(url), method: init.method, form });
+        calls.push({ url: String(url), method: init.method, redirect: init.redirect, form });
         if (String(url).endsWith('/auth/keys')) return Response.json(appleKeys);
         const answer = String(url).endsWith('/auth/token') ? token : revoke;
         if (answer.fail) throw new Error('network r-secret');
@@ -31,6 +31,7 @@ test('trades the one-time code for a token and revokes that token', async () => 
     assert.equal(await revokeAppleAccess(CODE, SUBJECT, env), true);
     assert.deepEqual(calls.map((c) => [c.method, c.url]), [
         ['POST', 'https://appleid.apple.com/auth/token'], ['GET', 'https://appleid.apple.com/auth/keys'], ['POST', 'https://appleid.apple.com/auth/revoke']]);
+    assert.ok(calls.every(c => c.redirect === 'manual'));
     const [trade, , revoke] = calls.map((c) => Object.fromEntries(c.form));
     assert.equal(trade.grant_type, 'authorization_code');
     assert.equal(trade.code, CODE);
@@ -91,6 +92,7 @@ test('without a usable key it makes no call and says it did not revoke', async (
 test('a refusal or an outage at Apple is false, never a throw, and nothing secret is logged', async () => {
     for (const answers of [
         { token: { status: 400, body: { error: 'invalid_grant' } } }, { token: { status: 200, body: {} } }, { token: { fail: true } },
+        { token: { status: 307 } }, { revoke: { status: 307 } },
         { revoke: { status: 400, body: { error: 'invalid_client' } } }, { revoke: { fail: true } },
     ]) {
         apple(answers);

@@ -200,10 +200,12 @@ test('an Apple code disconnects Apple only after the account is gone, and the an
         assert.equal(refused.status, 200, 'Apple refusing does not undo a deletion');
         assert.equal((await refused.json()).apple_revoked, false);
 
-        calls = [];
-        withApple({ erase_account: erased }, { keys: 503 });
-        assert.deepEqual(await (await del(request)).json(), { deleted: true, replayed: false, apple_revoked: false });
-        assert.ok(!calls.includes('apple:/auth/revoke'));
+        for (const keys of [307, 503]) {
+            calls = [];
+            withApple({ erase_account: erased }, { keys });
+            assert.deepEqual(await (await del(request)).json(), { deleted: true, replayed: false, apple_revoked: false });
+            assert.ok(!calls.includes('apple:/auth/revoke'));
+        }
 
         // Nothing reaches Apple while the account still exists, so the same one-time code can be sent again.
         for (const [rpcs, options] of [
