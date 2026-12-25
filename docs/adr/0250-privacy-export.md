@@ -1,6 +1,6 @@
 # ADR-0250: Privacy export from the phone
 
-Status: Accepted; the server export is on in production since amendment 1. The phone screen stays email-only.
+Status: Accepted, after the independent review recorded in amendment 1, which turns the server export on in production. The phone screen stays email-only.
 
 Account > Your data offers a JSON copy prepared in the phone's private cache. The Worker starts one logged request, then serves bounded pages through service-role-only RPCs. Neither the server nor object storage gets a second copy of the personal data. The person shares or saves the completed file through the operating system share sheet. Media stays downloadable from Library; additional access requests go to the existing privacy email address.
 
@@ -70,3 +70,13 @@ Film Studio saved films (`film_studio_projects`, from #1476, behind two flags th
 `privacyExportEnabled` is on when `APP_RUNTIME_FLAGS` has `"privacyExport": true`, or when the older `PRIVACY_EXPORT_ENABLED` var is `"true"`. Production is at its 128 text-binding cap, so the switch joins the shared binding and takes no slot. It is on in staging and, at the owner's word, in production, together with beat cloud saving (ADR-0345 amendment 2). Setting the key to false (or removing it) refuses both endpoints again.
 
 The phone's "Get a copy of your data" screen still sends people to email (#2321) and the web Account copy is unchanged, so no person sees a new button. What opens is the authenticated API: `POST /api/v1/account/export` and its pages, with the ownership, second-factor, restriction, daily and read limits above.
+
+**Independent review (2026-12-25).** The review this ADR was waiting for covered both routes, the switch, the identity headers and the whole SQL chain on a local replay of every migration. It was done by a separate review agent, not by a person. It found nothing critical or high: another account's export id was refused on every section, and the second factor, a Frozen account, a deleted account and expiry were enforced on every page. Verdict: safe to turn on in production. Its open points, none of which reaches another person's data:
+
+1. `scripts/test-privacy-export.mjs` re-applies 0362 to 0578 over the replayed database, which undoes the later wrappers (0612, 0722), so CI does not prove the exact chain production runs. The review checked that chain directly.
+2. `creations.error_code` is returned as stored and can hold a provider's own wording. Map it through `publicErrorCode`.
+3. `creations.prompt` includes prompt text the server wrote for a template. Leave it out for those jobs before `templatePromptsPrivate` is ever turned on.
+4. `POST /api/v1/account/export` is not covered by the shared read limiter; only its pages are.
+5. Failures log one fixed word without the section, and `music_daily_allowance` carries one platform-wide setting.
+
+Still open for the owner: decision 6 (the GDPR/privacy page and web Account copy) and decision 7 (the not-exported list). Until 6 is done the copy stays accurate, because it sends people to email and email requests are still answered.

@@ -83,3 +83,8 @@ the new sections reach nobody. Then the owner adds the same key to the productio
 export was confirmed off in production and amendment 1 above requires it first. 0742 was applied to production before
 the switch. Keep `privacyExport` on while `beatCloud` is on. To roll back, set `beatCloud` to false: account saves stop,
 and device copies and rows already saved stay.
+
+The staging check that amendment 1 asks for passed on 2026-12-25 against the merged code: two browsers, both conflict
+choices, restoring an earlier version, a recording uploaded and read back at full size, the full export with its beat
+sections, and removal from the account (e2e run 51770685421, the six cloud saving tests); then keyboard only at phone
+and desktop widths (e2e run 51771394885).
