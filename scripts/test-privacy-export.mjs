@@ -2,7 +2,6 @@
 // Disposable replay DB only. All ordinary fixtures roll back; the locking test owns a second DB.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import pg from 'pg';
@@ -19,8 +18,17 @@ await c.connect();
 const q = async (sql, args = []) => (await c.query(sql, args)).rows;
 const one = async (sql, args = []) => (await q(sql, args))[0];
 const start = async (auth, aal = 'aal1') => (await one('SELECT public.start_privacy_export($1,$2) AS r', [auth, aal])).r;
-const read = async (auth, id, section, cursor = null, size = null, thread = null, aal = 'aal1') =>
-    (await one('SELECT public.read_privacy_export_page($1,$2,$3,$4,$5,$6,$7,$8) AS r', [auth, aal, id, section, thread, cursor?.after ?? null, cursor?.key ?? null, size])).r;
+// The same dispatch as the page route: these sections have a reader of their own, every other one uses the generic reader.
+const DEDICATED = {
+    music_albums: 'read_music_album_export_page', music_daily_allowance: 'read_music_daily_allowance_export_page',
+    music_beats: 'read_music_beat_export_page', music_beat_versions: 'read_music_beat_version_export_page',
+};
+const read = async (auth, id, section, cursor = null, size = null, thread = null, aal = 'aal1') => {
+    const page = [cursor?.after ?? null, cursor?.key ?? null, size];
+    return (DEDICATED[section]
+        ? await one(`SELECT public.${DEDICATED[section]}($1,$2,$3,$4,$5,$6) AS r`, [auth, aal, id, ...page])
+        : await one('SELECT public.read_privacy_export_page($1,$2,$3,$4,$5,$6,$7,$8) AS r', [auth, aal, id, section, thread, ...page])).r;
+};
 const ALLOW = {
     profile: 'id email created_at preferred_locale rights_attested_at rights_attestation_version age_confirmed_at age_confirmation_version balance free_balance subscription_balance subscription_expires_at cinema_profile cinema_membership referral_code referred_at referrals_made creator_profile first_goal library_favourites create_draft checkin_streak push_devices voice_profiles sanctions_hold_until frozen',
     credit_history: 'id delta free_delta subscription_delta job_id created_at reason',
@@ -39,9 +47,26 @@ const ALLOW = {
     votes: 'content_id competition_id status created_at', comments: 'id content_id body status created_at', blocks: 'blocked_username created_at',
     sanctions: 'action_id action created_at job_id model_id hold_until appeal_status appeal_submitted_at appeal_decided_at',
     appeals: 'action_id statement status submitted_at decided_at', reports: 'category subject_kind details status created_at resolved_at',
+    smart_cut_feedback: 'response_id rating comment plan_mode created_at',
+    music_albums: 'id title album_type description status slug artwork_asset_id has_artwork published_at created_at tracks',
+    // One stream of three row kinds, each with its own list.
+    music_daily_allowance: {
+        policy: 'kind enabled candidates_per_user_per_day global_candidates_per_day reset_at',
+        reservation: 'kind quote_id day candidates state expires_at created_at consumed_at superseded_at',
+        claim: 'kind job_id quote_id model_id day state created_at returned_at',
+    },
+    music_beats: 'id beat_id title doc_version revision doc_json created_at updated_at takes',
+    music_beat_versions: 'id project_id revision title doc_json reason saved_at',
 };
+const LATER_SECTIONS = ['smart_cut_feedback', ...Object.keys(DEDICATED)];
+const PAGE_LIMIT = { chat_messages: 50, music_beats: 8, music_beat_versions: 8 };
 const keys = (row, names) => assert.deepEqual(Object.keys(row).sort(), names.split(' ').sort());
-const secrets = ['op-note-secret', 'token-secret-bytes', 'stripe_secret', 'private-input-secret', 'provider-secret', 'teammate-secret', 'bob-private', 'velocity', 'decision-secret', 'operator-secret', 'external-secret', 'device-secret', 'version-secret', 'post-secret-key', 'idempotency-secret-credit', 'idempotency-secret-publish'];
+const rowKeys = (section, row) => {
+    const allowed = ALLOW[section], names = typeof allowed === 'string' ? allowed : allowed[row.kind];
+    assert.ok(names, `${section} returned an unlisted row kind ${row.kind}`);
+    keys(row, names);
+};
+const secrets = ['beat-create-secret', 'beat-last-secret', 'beat-version-secret', 'beat-take-secret', 'album-create-secret', 'allowance-secret', 'op-note-secret', 'token-secret-bytes', 'stripe_secret', 'private-input-secret', 'provider-secret', 'teammate-secret', 'bob-private', 'velocity', 'decision-secret', 'operator-secret', 'external-secret', 'device-secret', 'version-secret', 'post-secret-key', 'idempotency-secret-credit', 'idempotency-secret-publish'];
 const otherIds = [];
 async function person(label, confirmed = true) {
     const auth = randomUUID(), email = `${label}-${randomUUID()}@example.invalid`;
@@ -98,15 +123,41 @@ async function fixture(who, other) {
         VALUES($1,'other','other','My own report','resolved',now(),'operator-secret','decision-secret')`, [id]);
     await q(`INSERT INTO public.push_tokens(user_id,token,platform,device_id,app_version) VALUES($1,$2,'ios','device-secret','version-secret')`, [id, `ExpoPushToken[${randomUUID().replaceAll('-', '')}]`]);
     const push = await one('SELECT token FROM public.push_tokens WHERE user_id=$1', [id]); secrets.push(push.token);
+    await laterFixture(who);
     return { thread: thread.id, top: top.id, content: content.id };
+}
+// Two rows for each section added after 0578, so a one-row page has something to follow.
+async function laterFixture({ auth, id, username }) {
+    for (const rating of ['up', 'down']) {
+        assert.equal((await one('SELECT public.submit_smart_cut_feedback($1,$2,$3,$4,$5) AS r', [auth, randomUUID(), rating, username, 'local-preview'])).r.ok, true);
+    }
+    const spec = await one("INSERT INTO public.music_prompt_specs(user_id,model_id,prompt) VALUES($1,'ace-step-1.5','allowance-secret') RETURNING id", [id]);
+    const model = await one("SELECT id,provider_endpoint,updated_at FROM public.model_catalog WHERE id='ace-step-1.5'");
+    const jobs = await q('SELECT id FROM public.jobs WHERE user_id=$1 LIMIT 2', [id]);
+    for (const [index, job] of jobs.entries()) {
+        const song = await one('INSERT INTO public.music_songs(user_id,title) VALUES($1,$2) RETURNING id', [id, username]);
+        const album = await one('INSERT INTO public.music_albums(user_id,title,create_key) VALUES($1,$2,$3) RETURNING id', [id, username, `album-create-secret-${index}`]);
+        await q('INSERT INTO public.music_album_items(album_id,user_id,song_id,position) VALUES($1,$2,$3,1)', [album.id, id, song.id]);
+        const quote = await one(`INSERT INTO public.music_generation_quotes(user_id,prompt_spec_id,model_id,provider_endpoint,unit_credits,output_count,total_credits,catalog_updated_at,expires_at)
+            VALUES($1,$2,$3,$4,1,1,1,$5,now()+interval '1 hour') RETURNING id`, [id, spec.id, model.id, model.provider_endpoint, model.updated_at]);
+        await q(`INSERT INTO public.music_daily_allowance_reservations(quote_id,user_id,day,candidates,state,expires_at) VALUES($1,$2,current_date,1,'LIVE',now()+interval '1 hour')`, [quote.id, id]);
+        await q(`INSERT INTO public.music_daily_allowance_claims(job_id,quote_id,user_id,idempotency_key,model_id,day,state) VALUES($1,$2,$3,$4,$5,current_date,'TAKEN')`,
+            [job.id, quote.id, id, `allowance-secret-${index}`, model.id]);
+        const beat = await one(`INSERT INTO public.music_beat_projects(user_id,beat_id,title,doc_json,doc_version,create_key,last_key)
+            VALUES($1,$2,$3,'{"tracks": []}',5,'beat-create-secret','beat-last-secret') RETURNING id`, [auth, randomUUID(), username]);
+        await q(`INSERT INTO public.music_beat_project_versions(project_id,user_id,revision,title,doc_json,reason,request_key)
+            VALUES($1,$2,1,$3,'{"tracks": []}','checkpoint','beat-version-secret')`, [beat.id, auth, username]);
+        await q(`INSERT INTO public.music_beat_project_takes(project_id,user_id,take_ref,r2_key,byte_size,duration_sec,status,ready_at)
+            VALUES($1,$2,'take-1',$3,44,1,'ready',now())`, [beat.id, auth, `beat-take-secret/${randomUUID()}`]);
+    }
 }
 async function walk(who, id, section, size = null, thread = null, cursor = null) {
     const rows = [], responses = [];
     do {
         const response = await read(who.auth, id, section, cursor, size, thread);
         assert.equal(response.ok, true, JSON.stringify(response));
-        assert.ok(response.rows.length <= (section === 'chat_messages' ? 50 : 200));
-        for (const row of response.rows) keys(row, ALLOW[section]);
+        assert.ok(response.rows.length <= (PAGE_LIMIT[section] ?? 200));
+        for (const row of response.rows) rowKeys(section, row);
         // The SQL-only ledger reason is mapped at the Worker boundary.
         if (section === 'credit_history') response.rows = response.rows.map(({ reason, ...r }) => ({ ...r, kind: ledgerKind(reason, r.delta) }));
         const serialized = JSON.stringify(response);
@@ -124,29 +175,7 @@ async function reject(sql, args = [], code) {
 await q('BEGIN');
 try {
     await q('CREATE TABLE IF NOT EXISTS auth.mfa_factors(user_id uuid,factor_type text,status text)');
-    const migration = await readFile(new URL('../packages/db/schema/supabase/0362_privacy_export.sql', import.meta.url), 'utf8');
-    await q(migration); await q(migration);
-    // Re-applying 0362 reinstates its function body, so the later redefinition (ADR-0251, 0364) is applied after it, twice.
-    const withProfile = await readFile(new URL('../packages/db/schema/supabase/0364_creator_profile_export.sql', import.meta.url), 'utf8');
-    await q(withProfile); await q(withProfile);
-    const withCheckin = await readFile(new URL('../packages/db/schema/supabase/0368_daily_checkin.sql', import.meta.url), 'utf8');
-    await q(withCheckin); await q(withCheckin);
-    const withVoiceProfiles = await readFile(new URL('../packages/db/schema/supabase/0390_verified_voice_profiles.sql', import.meta.url), 'utf8');
-    await q(withVoiceProfiles); await q(withVoiceProfiles);
-    const withAge = await readFile(new URL('../packages/db/schema/supabase/0425_age_confirmation.sql', import.meta.url), 'utf8');
-    await q(withAge); await q(withAge);
-    // ADR-0334 (0494) wraps whatever the public function is at that moment, so it is applied last, twice.
-    const withFirstGoal = await readFile(new URL('../packages/db/schema/supabase/0494_first_goal.sql', import.meta.url), 'utf8');
-    await q(withFirstGoal); await q(withFirstGoal);
-    // 0499 (ADR-0339) replaces that wrapper to add role and destination, so it comes after 0494.
-    const withFirstAnswers = await readFile(new URL('../packages/db/schema/supabase/0499_first_run_answers.sql', import.meta.url), 'utf8');
-    await q(withFirstAnswers); await q(withFirstAnswers);
-    // 0500 (ADR-0340) wraps the 0499 wrapper, so it comes after it.
-    const withLibrarySync = await readFile(new URL('../packages/db/schema/supabase/0500_library_sync.sql', import.meta.url), 'utf8');
-    await q(withLibrarySync); await q(withLibrarySync);
-    // 0578 preserves the complete wrapper chain while adding account onboarding progress to first_goal.
-    const withFirstRunProgress = await readFile(new URL('../packages/db/schema/supabase/0578_first_run_progress.sql', import.meta.url), 'utf8');
-    await q(withFirstRunProgress); await q(withFirstRunProgress);
+    // Apply no migration here: running an older one again puts back a reader that 0612 or 0722 replaced.
     await q('ALTER TABLE public.chat_messages ALTER COLUMN seq RESTART WITH 3000000000');
     const alice = await person('alice'), bob = await person('bob-private');
     otherIds.push(bob.id, bob.auth); secrets.push(bob.email);
@@ -156,7 +185,9 @@ try {
     await q(`INSERT INTO public.voice_profiles(user_id,provider_voice_id,name,language,status,consent_version,sample_count,sample_seconds)
         VALUES($1,'provider-secret','Alice voice','en','samples_pending','voice-owner-2026-10-25',2,1800),
               ($2,'bob-private-provider','Bob private voice','en','samples_pending','voice-owner-2026-10-25',1,900)`, [alice.id, bob.id]);
-    assert.equal((await one('SELECT public.daily_checkin($1) AS r', [alice.auth])).r.ok, true);
+    // New claims are off after the hard paywall, so an earlier streak is seeded directly.
+    assert.equal((await one('SELECT public.daily_checkin($1) AS r', [alice.auth])).r.code, 'FEATURE_DISABLED');
+    await q("INSERT INTO public.checkin_streaks(user_id,streak,last_checkin_date,updated_at) VALUES($1,1,(now() AT TIME ZONE 'utc')::date,now())", [alice.id]);
     // Bob fixtures use the same projection sources, but never appear in Alice's export.
     const bf = await fixture(bob, alice);
     // Bob's teammate post in his brand is Alice's: remove that fixture's forbidden text.
@@ -185,12 +216,17 @@ try {
     await q(`INSERT INTO public.push_tokens(user_id,token,platform,last_seen_at)
         SELECT $1, 'ExpoPushToken[' || md5(random()::text || g) || ']', 'android', now() - make_interval(mins => g) FROM generate_series(1,101) g`, [alice.id]);
     secrets.push(...(await q('SELECT token FROM public.push_tokens WHERE user_id=$1', [alice.id])).map(x => x.token));
+    // Tables that earlier tests rolled back can look empty to the planner, which makes the handle join below minutes slower.
+    await q('ANALYZE public.users, public.cinema_profiles, public.cinema_creator_follows, public.user_blocks');
     const before = await money();
     const request = await start(alice.auth); assert.equal(request.ok, true);
     assert.equal(request.resumed, false); keys(request, 'ok export_id as_of expires_at resumed');
     assert.equal(Date.parse(request.expires_at) - Date.parse(request.as_of), 3600000);
     const resumed = await start(alice.auth); assert.equal(resumed.export_id, request.export_id); assert.equal(resumed.resumed, true);
-    assert.equal((await read(bob.auth, request.export_id, 'profile')).error, 'export_not_found');
+    for (const section of Object.keys(ALLOW)) {
+        assert.deepEqual(await read(bob.auth, request.export_id, section, null, null, section === 'chat_messages' ? af.thread : null),
+            { ok: false, error: 'export_not_found' }, `${section} must refuse another account's export`);
+    }
     assert.deepEqual((await read(alice.auth, request.export_id, 'chat_messages', null, null, bf.thread)).rows, []);
     assert.equal((await read(alice.auth, request.export_id, 'invalid')).error, 'invalid_section');
     assert.equal((await read(alice.auth, request.export_id, 'creations', null, 201)).error, 'invalid_section');
@@ -198,6 +234,15 @@ try {
     for (const section of Object.keys(ALLOW)) {
         all[section] = await walk(alice, request.export_id, section, null, section === 'chat_messages' ? af.thread : null);
         assert.ok(all[section].length > 0, `${section} fixture must exercise its projection`);
+    }
+    for (const album of all.music_albums) for (const track of album.tracks) keys(track, 'publication_id song_id title position publication_status song_status');
+    for (const beat of all.music_beats) for (const take of beat.takes) keys(take, 'id take_ref byte_size duration_sec status created_at ready_at');
+    assert.deepEqual([all.music_albums, all.music_beats].map(rows => rows.map(row => (row.tracks ?? row.takes).length)), [[1, 1], [1, 1]]);
+    assert.deepEqual(all.music_daily_allowance.map(row => row.kind).sort(), ['claim', 'claim', 'policy', 'reservation', 'reservation']);
+    // Bob has the same two rows, so a reader that forgot its owner filter would return four.
+    for (const section of ['smart_cut_feedback', 'music_beat_versions']) assert.equal(all[section].length, 2, section);
+    for (const section of LATER_SECTIONS) {
+        assert.deepEqual(await walk(alice, request.export_id, section, 1), all[section], `${section} one row at a time`);
     }
     assert.equal(all.profile[0].age_confirmation_version, age.version);
     assert.equal(Date.parse(all.profile[0].age_confirmed_at), Date.parse(age.confirmed_at));
@@ -236,6 +281,15 @@ try {
     assert.equal(restTop.length, 1); assert.equal(restTop[0].status, 'credited');
     assert.equal(new Set([...firstTop.rows, ...restTop].map(row => row.id)).size, 2);
     assert.deepEqual(await money(), afterPayment, 'reads after payment never change money');
+    // 0722: a followed or blocked person who withdrew handle consent stays in the count but is no longer named.
+    await q('SAVEPOINT consent');
+    assert.equal((await one("SELECT public.revoke_handle_public_consent($1,'cinema') AS r", [bob.auth])).r.ok, true);
+    for (const [section, field] of [['creator_follows', 'creator_username'], ['blocks', 'blocked_username']]) {
+        assert.ok(all[section].some(row => row[field] === bob.username), section);
+        const names = (await walk(alice, request.export_id, section)).map(row => row[field]);
+        assert.equal(names.length, 205); assert.equal(names.filter(name => name === null).length, 1); assert.ok(!names.includes(bob.username), section);
+    }
+    await q('ROLLBACK TO SAVEPOINT consent');
     // Delete a boundary block through the real RPC; salted keys remain usable after removal.
     const blockPage = await read(alice.auth, request.export_id, 'blocks', null, 2);
     await q('SELECT public.unblock_cinema_user($1,$2)', [alice.auth, blockPage.rows[1].blocked_username]);
@@ -293,6 +347,7 @@ try {
         if (role !== 'service_role') {
             await reject('SELECT public.start_privacy_export($1,$2)', [alice.auth, 'aal1'], '42501');
             await reject('SELECT public.read_privacy_export_page($1,$2,$3,$4,NULL,NULL,NULL,NULL)', [alice.auth, 'aal1', request.export_id, 'profile'], '42501');
+            for (const reader of Object.values(DEDICATED)) await reject(`SELECT public.${reader}($1,'aal1',$2,NULL,NULL,NULL)`, [alice.auth, request.export_id], '42501');
         }
         await q('ROLLBACK TO SAVEPOINT role_check');
     }
@@ -385,7 +440,7 @@ try {
     const classified = new Set([...EXPORTED, ...NOT_EXPORTED]);
     assert.deepEqual([...live].filter(t => !classified.has(t)), [], 'unclassified user data');
     assert.deepEqual([...classified].filter(t => !live.has(t)), [], 'stale export classification');
-    console.log('Privacy export: projections, isolation, cursors, refusals, grants, money and drift guards passed');
+    console.log('Privacy export: replayed chain, projections, isolation, cursors, refusals, grants, money and drift guards passed');
 } finally { await q('ROLLBACK'); await c.end(); }
 
 // Never leave committed append-only fixtures in the shared replay database.
