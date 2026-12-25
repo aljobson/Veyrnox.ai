@@ -38,7 +38,7 @@ export type Prepared =
     | { readonly kind: 'failed' };
 
 export type Erased =
-    | { readonly kind: 'deleted' }
+    | { readonly kind: 'deleted'; readonly appleRevoked: boolean }
     | { readonly kind: 'blocked'; readonly blockers: string[] }
     // The token expired or is unknown: start again from the first call.
     | { readonly kind: 'expired' }
@@ -72,14 +72,14 @@ export async function prepareDeletion(api: Pick<ApiClient, 'request'>): Promise<
     }
 }
 
-export async function confirmDeletion(api: Pick<ApiClient, 'request'>, token: string): Promise<Erased> {
+export async function confirmDeletion(api: Pick<ApiClient, 'request'>, token: string, appleCode?: string): Promise<Erased> {
     try {
-        await api.request('/api/v1/account', {
+        const body = await api.request<{ apple_revoked?: unknown }>('/api/v1/account', {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ confirmation_token: token }),
+            body: JSON.stringify({ confirmation_token: token, ...(appleCode ? { apple_authorization_code: appleCode } : {}) }),
         });
-        return { kind: 'deleted' };
+        return { kind: 'deleted', appleRevoked: body?.apple_revoked === true };
     } catch (err) {
         if (err instanceof ApiError) {
             if (err.status === 409 && err.code === 'deletion_blocked') return { kind: 'blocked', blockers: codes(err.body.blockers) };

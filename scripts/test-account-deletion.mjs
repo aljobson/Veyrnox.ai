@@ -162,9 +162,52 @@ try {
         await c.query(`INSERT INTO public.assets (job_id, r2_key, mime_type, size_bytes, sha256, held_at) VALUES ($1, $2, 'image/png', 1, $3, now())`,
             [j.id, `generations/${randomUUID()}.png`, 'b'.repeat(64)]);
     }, 'account_on_hold');
-    await blocked((u) => c.query(
-        `INSERT INTO public.credit_subscriptions (user_id, plan_id, idempotency_key, price_usd_cents, credits, consent_version, status, started_at, current_period_end)
-         VALUES ($1, 'starter-monthly', $2, 1900, 270, 'v1', 'active', now(), now() + interval '30 days')`, [u.userId, `sub-${randomUUID()}`]), 'active_subscription');
+    const creditPlan = (u, status, cancelled) => c.query(
+        `INSERT INTO public.credit_subscriptions (user_id, plan_id, idempotency_key, price_usd_cents, credits, consent_version, status, cancel_at_period_end, started_at,
+            current_period_end, store_channel, store_original_transaction_id, cycles_granted, cycle_anchor, cycle_key_base)
+         VALUES ($1, 'starter-monthly', $2, 1900, 270, 'v1', $3, $4, now() - interval '20 days', now() + interval '300 days', 'ios', $5, 1, now() - interval '20 days', $6)`,
+        [u.userId, `sub-${randomUUID()}`, status, cancelled, `txn-${randomUUID()}`, `ysub_${randomUUID().replaceAll('-', '')}`]);
+    const publishPlan = async (u, status, cancelled) => c.query(
+        `INSERT INTO public.social_publish_subscriptions (user_id, plan_id, idempotency_key, price_usd_cents, consent_version, status, cancel_at_period_end, started_at, current_period_end)
+         VALUES ($1, (SELECT id FROM public.social_publish_plans ORDER BY id LIMIT 1), $2, 900, 'v1', $3, $4, now(), now() + interval '300 days')`,
+        [u.userId, `pub-${randomUUID()}`, status, cancelled]);
+    for (const plan of [creditPlan, publishPlan]) {
+        await blocked((u) => plan(u, 'active', false), 'active_subscription');
+        await blocked((u) => plan(u, 'past_due', false), 'active_subscription');
+        // Cancelled, but a payment is still being retried.
+        await blocked((u) => plan(u, 'past_due', true), 'active_subscription');
+    }
+
+    // 7b. A cancelled plan with time left does not hold the person (0745). The plan ends with the account.
+    const leaver = await signUp();
+    await creditPlan(leaver, 'active', true);
+    await publishPlan(leaver, 'active', true);
+    const leaverBefore = await one('SELECT balance FROM public.credit_balances WHERE user_id = $1', [leaver.userId]);
+    assert.equal((await erase(leaver.authId, await token(leaver.authId))).ok, true);
+    for (const table of ['credit_subscriptions', 'social_publish_subscriptions']) {
+        const row = await one(`SELECT status, ended_at, end_reason FROM public.${table} WHERE user_id = $1`, [leaver.userId]);
+        assert.equal(row.status, 'ended', table); assert.ok(row.ended_at); assert.equal(row.end_reason, 'subscription_ended');
+    }
+    // Renewal switched back on in the store after the deletion: the plan stays ended, and the answer is final, not a retry.
+    const customer = randomUUID();
+    await c.query('INSERT INTO public.store_customers (user_id, rc_customer_id) VALUES ($1, $2)', [leaver.userId, customer]);
+    const txn = (await one('SELECT store_original_transaction_id AS t FROM public.credit_subscriptions WHERE user_id = $1', [leaver.userId])).t;
+    const product = async (table) => (await one(`SELECT store_product_id AS p FROM public.${table} WHERE channel = 'ios' ORDER BY store_product_id LIMIT 1`)).p;
+    const storeEvent = (fn, productId, t, action, type) => one(
+        `SELECT public.${fn}($1, 'ios', $2, $3, $4, $5, $6, now() + interval '30 days', now()) AS r`,
+        [customer, productId, t, `evt-${randomUUID()}`, action, type]).then((x) => x.r);
+    const generationProduct = await product('credit_subscription_store_products');
+    const publishProduct = await product('social_publish_store_products');
+    for (const type of ['uncancellation', 'renewal', 'initial_purchase']) {
+        assert.deepEqual(await storeEvent('apply_store_generation_event', generationProduct, txn, 'activate', type), { ok: false, code: 'CUSTOMER_NOT_FOUND' }, type);
+        assert.deepEqual(await storeEvent('apply_store_publish_event', publishProduct, `txn-${randomUUID()}`, 'activate', type), { ok: false, code: 'CUSTOMER_NOT_FOUND' }, type);
+    }
+    assert.equal((await storeEvent('apply_store_generation_event', generationProduct, txn, 'expire', 'expiration')).stale, true, 'the end of the plan is still recorded');
+    assert.equal((await one(`SELECT count(*)::int AS n FROM public.credit_subscriptions WHERE user_id = $1 AND status <> 'ended'`, [leaver.userId])).n, 0);
+    // The yearly sweep credits active plans only, so nothing lands on the tombstone in the months left.
+    await c.query(`SELECT public.grant_due_yearly_cycles(now() + interval '60 days', 1000)`);
+    assert.deepEqual(await one('SELECT balance FROM public.credit_balances WHERE user_id = $1', [leaver.userId]), leaverBefore, 'no credits after deletion');
+    assert.equal((await one(`SELECT count(*)::int AS n FROM public.ledger_entries WHERE user_id = $1 AND reason LIKE 'grant:subscription:%'`, [leaver.userId])).n, 0);
     await blocked(async (u) => {
         const b = await one(`INSERT INTO public.social_brands (owner_user_id, label) VALUES ($1, 'Team') RETURNING id`, [u.userId]);
         const other = await signUp();

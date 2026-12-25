@@ -81,8 +81,11 @@ Retention economics: if fulfilment costs 50% of the normal subscription price, a
 | 3.1.2 subscriptions | The paywall must show price, period, auto-renew and cancel terms, Restore purchases, Terms and Privacy links (ADR-0109 decision 5). **Not yet checked on a signed build** |
 | 4.8 sign-in | Sign in with Apple is offered alongside Google and email |
 | 5.1.1(v) account deletion | In-app deletion exists in code (PR 1218), off until S-2. **Do not submit before it works end to end** |
+| 2.5.4 background audio | The app declares it for the beat editor: a beat keeps playing when the phone is locked or the app is in the background. No other player uses it. Reviewers reject the declaration when they cannot find the feature, so paste the note below. **Not yet confirmed on a real iPhone** |
 | 5.1.2 privacy | Policy URL `https://veyrnox.ai/legal/privacy`; label matches the list above |
 | Age rating | 18+ (matches the sign-in tick and the privacy policy) |
+
+**Review note for background audio:** "Background audio is used by the beat editor. To see it: open Music, tap Music Studio, open or create a beat, tap Play, then lock the iPhone or go to the Home Screen. The beat the user made keeps playing."
 
 **Screenshots (6.7-inch iPhone, portrait)**: Home with credits, Create, a finished creation, Library, Buy credits, Account. Use the staging build with seeded demo data; no real person's content.
 
