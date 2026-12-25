@@ -6,19 +6,22 @@ import { readFile } from 'node:fs/promises';
 
 const source = resolveI18nSource(await readFile(new URL('../app/veyrnox/_components/OddlingStudio.js', import.meta.url), 'utf8'));
 const catalog = resolveI18nSource(await readFile(new URL('../app/veyrnox/_components/OddlingCatalog.js', import.meta.url), 'utf8'));
+const actionBar = resolveI18nSource(await readFile(new URL('../app/veyrnox/_components/OddlingActionBar.js', import.meta.url), 'utf8'));
+const section = await readFile(new URL('../app/veyrnox/_components/OddlingSection.js', import.meta.url), 'utf8');
+const controls = resolveI18nSource(await readFile(new URL('../app/veyrnox/_components/OddlingCatalogControls.js', import.meta.url), 'utf8'));
 const preview = resolveI18nSource(await readFile(new URL('../app/veyrnox/_components/OddlingReferencePreview.js', import.meta.url), 'utf8'));
 
-test('Oddling Studio presents a Sims-style catalog and a price-forward action', () => {
+test('Oddling Studio presents a folding catalog and a price-forward action', () => {
   assert.match(source, /<OddlingCatalog picks=\{picks\} onPick=\{setPick\}/);
   assert.match(catalog, /Oddling catalog/);
-  assert.match(catalog, /The final picture is made by AI from these choices/);
-  assert.match(source, /Generate portrait/);
-  assert.match(source, /Animate character/);
-  assert.match(source, /Live price/);
-  assert.match(source, /no charge until confirmed/);
+  assert.match(actionBar, /Generate portrait/);
+  assert.match(actionBar, /Animate character/);
+  assert.match(actionBar, /cost=\{cost\} disabled=\{cost == null \|\| !!handingOff\}/, 'the button carries the live price and waits for it');
+  assert.match(source, /cost=\{generationCost\}/);
+  assert.match(actionBar, /no charge until confirmed/);
   assert.match(source, /oddlingPicks: picks/);
   assert.match(source, /router\.push\(destination\)/);
-  assert.match(source, /Opening Create/);
+  assert.match(actionBar, /Opening Create/);
   assert.match(source, /freshOddlingPicks/);
   assert.doesNotMatch(source, /useState\(\{ \.\.\.ODDLING_ARCHETYPES\[0\]\.picks \}\)/);
   assert.match(source, /Start fresh/);
@@ -56,40 +59,50 @@ test('an uploaded Oddling image is uploaded and handed to the recommended edit m
 test('balance lookup is gated by a stored session and warns before Create', () => {
   assert.match(source, /if \(!session\) \{ setBalance\(null\); return; \}/);
   assert.match(source, /gatewayFetch\('\/balance'\)/);
-  assert.match(source, /Credits are running low/);
-  assert.match(source, /Not enough credits/);
-  assert.match(source, /href="\/app\/credits"/);
-  assert.doesNotMatch(source, /gatewayFetch\('\/generations'/);
+  assert.match(source, /creditWarning=\{creditWarning\}/);
+  assert.match(actionBar, /\{creditWarning && <CreditWarning /);
+  assert.match(actionBar, /Credits are running low/);
+  assert.match(actionBar, /Not enough credits/);
+  assert.match(actionBar, /href="\/app\/credits"/);
+  assert.doesNotMatch(source + actionBar, /gatewayFetch\('\/generations'/);
 });
 
-test('the catalog cannot widen a phone-sized page: the builder column and the catalog allow themselves to shrink', () => {
-  assert.match(source, /<aside data-assistant-target="oddlings\.builder"[^>]*className="order-2 min-w-0 /);
-  assert.match(catalog, /grid-cols-\[148px_minmax\(0,1fr\)\]/);
-  assert.match(catalog, /aria-label="Oddling catalog" className="min-w-0 max-w-full overflow-hidden/);
-  assert.match(catalog, /lg:grid-cols-\[minmax\(260px,340px\)_minmax\(0,1fr\)\]/, 'wide screens put the figure beside the choices, and the choices column may shrink');
-  assert.match(catalog, /role="tablist" aria-label="Catalog category" className="flex min-w-0 max-w-full[^"]*overflow-x-auto/);
+test('the builder cannot widen a phone-sized page: its columns allow themselves to shrink', () => {
+  assert.match(source, /<aside data-assistant-target="oddlings\.builder"[^>]*className="flex min-w-0 flex-col /);
+  assert.match(source, /lg:grid-cols-\[340px_minmax\(0,1fr\)\] xl:grid-cols-\[400px_minmax\(0,1fr\)\]/);
+  assert.match(source, /<section aria-label="Oddling library" className="min-w-0 /);
+  assert.match(catalog, /aria-label="Oddling catalog" className="min-w-0 /);
 });
 
-test('character-type tiles lead the builder panel and are not repeated in the catalog', () => {
-  assert.match(source, /const LEAD_GROUP_IDS = \['character_type'\]/);
-  assert.match(source, /hiddenGroupIds=\{LEAD_GROUP_IDS\}/);
-  assert.match(source, /<TileGroup key=\{group\.id\} group=\{group\} picks=\{picks\} value=\{picks\[group\.id\]\} onChange=\{setPick\}/);
-  assert.ok(source.indexOf('oddlings.character-type') < source.indexOf("picks.oddling_name || ''"), 'the tiles come before the name field');
-  assert.match(catalog, /categoryGroups\(category\)\.filter\(\(group\) => !hiddenGroupIds\.includes\(group\.id\)\)/);
+test('character type leads the catalog as its own open section and is not repeated', () => {
+  assert.match(catalog, /const LEAD_GROUP_ID = 'character_type'/);
+  assert.match(catalog, /const SECTIONS = \[\s*LEAD_SECTION,/);
+  assert.match(catalog, /groupIds: category\.groupIds\.filter\(\(id\) => id !== LEAD_GROUP_ID\)/);
+  assert.match(catalog, /useState\(\[LEAD_GROUP_ID\]\)/, 'it is the section open on arrival');
+  assert.ok(source.indexOf('<OddlingCatalog ') < source.indexOf('<OddlingStorySections '), 'the look comes before the name and voice');
 });
 
-test('at xl the action bar sits under the builder column with Generate beside Surprise', () => {
-  assert.match(source, /sticky bottom-0 z-20[^"]*xl:w-\[430px\]/, 'bar is as wide as the 430px builder column');
-  assert.match(source, /xl:grid xl:w-full xl:grid-cols-\[auto_minmax\(0,1fr\)\]/);
-  assert.match(source, /xl:order-1 xl:w-auto">Surprise me/, 'Surprise first');
-  assert.match(source, /xl:order-3 xl:col-span-2/, 'the chat action takes its own row');
-  assert.match(source, /xl:order-2 xl:w-full/, 'Generate fills the rest of the first row');
-  assert.match(source, /ms-auto grid w-full gap-2 sm:flex sm:w-auto/, 'below xl the bar is unchanged');
+test('a folded section is announced and does not mount its pictures', () => {
+  assert.match(section, /aria-expanded=\{open\} aria-controls=\{bodyId\}/);
+  assert.match(section, /hidden=\{!open\}>\{open && /);
 });
 
-test('at xl the builder is a left pane and the doll lab and library stack in the right pane', () => {
-  assert.match(source, /<div className="grid xl:grid-cols-\[430px_minmax\(0,1fr\)\]">\s*\{mode === 'portrait' && <div className="order-1 [^"]*xl:col-start-2 xl:row-start-1"><OddlingCatalog/, 'catalog is the first right-pane row');
-  assert.match(source, /<aside [^>]*order-2[^>]*xl:order-none xl:col-start-1 xl:row-span-2 xl:row-start-1/, 'builder spans both rows on the left');
-  assert.match(source, /xl:col-start-2 \$\{mode === 'portrait' \? 'xl:row-start-2' : 'xl:row-start-1'\}/, 'library follows the catalog, or moves up when the catalog is absent');
-  assert.match(source, /order-1 /, 'below xl the order stays catalog, builder, library');
+test('a picture tile names its option and says whether it is chosen; pressing it again clears it', () => {
+  assert.match(controls, /onClick=\{\(\) => onChange\(group\.id, on \? '' : name\)\} aria-pressed=\{on\}/);
+  assert.match(controls, /\$\{tileLabel\}[^>]*>\{label\}<\/span>/, 'the name stays in the button even while it is faded out');
+  assert.match(controls, /pointer-coarse:!opacity-100/, 'a touch screen has no hover, so it always shows the name');
+});
+
+test('the action bar stays reachable: pinned on a phone, at the foot of the panel on a wide screen, clear of the storage notice', () => {
+  assert.match(actionBar, /sticky bottom-0 z-20[^"]*lg:static/);
+  assert.match(source, /lg:h-\[calc\(100dvh-5\.5rem-var\(--vx-notice-room,0px\)\)\]/);
+  assert.match(source, /lg:min-h-0 lg:flex-1 lg:overflow-y-auto/, 'the choices scroll, the bar does not');
+  assert.match(actionBar, /flex flex-wrap items-center gap-2/, 'a long translation moves Generate to its own row');
+});
+
+test('Motion says the scene text belongs to the portrait, and the no-charge line is never cut short', async () => {
+  const story = resolveI18nSource(await readFile(new URL('../app/veyrnox/_components/OddlingStorySections.js', import.meta.url), 'utf8'));
+  assert.match(story, /mode === 'motion' \? "Portrait scene · not used for photo animation" : "First scene"/);
+  assert.match(source, /<OddlingStorySections mode=\{mode\}/);
+  assert.doesNotMatch(actionBar.slice(actionBar.indexOf('no charge until confirmed') - 200), /truncate/);
 });

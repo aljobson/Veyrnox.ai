@@ -202,6 +202,7 @@ html:has([data-storage-notice]) { --vx-notice-room: 14rem; scroll-padding-bottom
 @media screen { body:has([data-storage-notice='analytics']) { padding-bottom: var(--vx-notice-room); } }
 /* The Oddling Studio pins its Generate bar to the bottom, so scrolling a control into view must stop above it, even when the low-credit notice makes the bar taller. */
 html:has([data-oddling-studio]) { scroll-padding-bottom: 15rem; }
+html:has(#oddling-selected) { scroll-padding-bottom: 27rem; }
 
 body {
   background: rgb(var(--vx-base));

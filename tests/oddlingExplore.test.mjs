@@ -6,11 +6,13 @@ import { ODDLING_ARCHETYPES } from '../app/veyrnox/_lib/character.js';
 import { AUTO_PRODUCT_INVENTORY } from '../lib/generatedProductInventory.js';
 import { ODDLING_PRESET_SOURCES, oddlingsForSource } from '../app/veyrnox/_lib/oddlingStudio.js';
 import {
+    ODDLING_CLOSE_UP_IDS,
     ODDLING_EXPLORE_DEFAULT_SOURCE,
     ODDLING_EXPLORE_TABS,
     ODDLING_HERO_IDS,
     ODDLING_KIND_FILTERS,
     cardButtonLabel,
+    cardImage,
     exploreCharacters,
     exploreKindCounts,
     heroButtonLabel,
@@ -127,7 +129,9 @@ test('the whole gallery card opens the sheet through a real button and keeps Rec
     assert.match(resolveI18nSource(card), /onClick=\{\(\) => onRecreate\(oddling\)\}[\s\S]*Recreate/);
     assert.match(resolveI18nSource(card), /onClick=\{\(\) => onAnimate\(oddling\)\}[\s\S]*Animate this character/);
     assert.doesNotMatch(card, /<article[^>]*onClick/, 'no click handler on an element that holds other buttons');
-    assert.match(card, /relative z-20/, 'the action buttons sit above the stretched button');
+    assert.match(card, /pointer-events-none absolute inset-x-0 bottom-0 z-20/, 'the actions sit above the stretched button and let the rest of the card through');
+    assert.match(card, /group-focus-within:opacity-100/, 'keyboard focus reveals the actions');
+    assert.match(card, /<h3 className="sr-only [^"]*pointer-coarse:not-sr-only[^"]*">\{oddling\.name\}/, 'every card has a heading, and a touch screen shows it');
 });
 
 test('the card button keeps its keyboard focus ring inside the clipped card', async () => {
@@ -162,7 +166,7 @@ test('Explore wires the All default, filter chips, hero strip and motion prefere
     assert.match(filters, /ODDLING_KIND_FILTERS\.map/);
     assert.match(filters, /aria-pressed=\{kind === id\}/);
     assert.match(filters, /ODDLING_EXPLORE_TABS\.map/);
-    assert.match(explore, /<OddlingHeroStrip /);
+    assert.match(await component('OddlingStudio.js'), /<OddlingHeroStrip onSheet=\{setSheet\} playing=\{explore\.previewsPlaying && motionAllowed\}/, 'the strip obeys Pause and reduced motion');
     const hero = explore.slice(explore.indexOf('function OddlingHeroStrip'), explore.indexOf('function GalleryCard'));
     assert.match(hero, /heroCharacters\(\)/);
     assert.match(hero, /motion-safe:/);
@@ -171,19 +175,47 @@ test('Explore wires the All default, filter chips, hero strip and motion prefere
 
 test('builder wiring: Surprise me beside Generate, one catalog builder, motion captions', async () => {
     const studio = resolveI18nSource(await component('OddlingStudio.js'));
+    const bar = resolveI18nSource(await component('OddlingActionBar.js'));
     const motion = await component('OddlingMotionPanel.js');
     assert.match(studio, /randomizeOddlingAll\(current\)/);
-    assert.match(studio, />Surprise me</);
+    assert.match(studio, /onSurprise=\{surprise\} onContinue=\{continueToCreate\}/);
+    assert.match(bar, /aria-label="Surprise me"/, 'the icon button has a name');
     assert.match(studio, />Randomize styling</, 'Randomize styling stays');
     assert.doesNotMatch(studio, /OddlingTraitSections|DETAILED TRAITS/, 'the catalog is the only builder: no second list of chips');
-    assert.ok(studio.indexOf('Surprise me') < studio.indexOf('onClick={continueToCreate}'), 'Surprise me sits before Generate in the same row');
+    assert.ok(bar.indexOf('onClick={onSurprise}') < bar.indexOf('onClick={onContinue}'), 'Surprise me sits before Generate in the same row');
     assert.match(motion, /\{motion\.phrase\}/);
     assert.match(motion, /aria-describedby=/);
     assert.doesNotMatch(motion, /truncate|line-clamp|text-ellipsis|whitespace-nowrap/, 'a caption wraps so a keyboard or touch user can read the whole phrase');
     assert.match(motion, /break-words/);
-    assert.match(studio, /ms-auto grid w-full gap-2 sm:flex sm:w-auto/, 'mobile footer actions stack before the wider flex layout');
-    assert.match(studio, /data-assistant-target="oddlings\.chat"[\s\S]*w-full whitespace-normal/, 'the longest localized Chat label wraps at narrow widths');
-    assert.match(studio, /data-assistant-target="oddlings\.continue"[\s\S]*w-full min-w-0 justify-between sm:w-auto/, 'Create stays a full-width direct path on mobile');
+    assert.match(studio, /data-assistant-target="oddlings\.chat"[\s\S]*?whitespace-normal/, 'the longest localized Chat label wraps at narrow widths');
+    assert.match(bar, /data-assistant-target="oddlings\.continue"[^>]*max-w-full flex-auto/, 'Create fills the row and never passes the panel edge');
+});
+
+test('the selected list removes one choice at a time, and Clear all keeps what the person typed', async () => {
+    const studio = await component('OddlingStudio.js');
+    const bar = await component('OddlingActionBar.js');
+    assert.match(bar, /onClick=\{\(\) => onRemove\(group\.id, ''\)\} aria-label=\{t\('app\.oddlings\.removeTrait', \{ label \}\)\}/);
+    assert.match(bar, /aria-expanded=\{selectedOpen\}/);
+    const clear = studio.slice(studio.indexOf('function clearLook'), studio.indexOf('function startFresh'));
+    assert.match(clear, /new Set\(CHARACTER_GROUPS\.map/);
+    assert.match(clear, /filter\(\(\[key\]\) => !ids\.has\(key\)\)/, 'only look choices go; name, voice and show stay');
+});
+
+test('every character has a white card the same size as its portrait, so one puppet rig fits both', async () => {
+    // Width and height of a WebP, from its VP8X, VP8 or VP8L header.
+    const size = (bytes) => {
+        const type = bytes.toString('latin1', 12, 16);
+        if (type === 'VP8X') return [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1];
+        if (type === 'VP8 ') return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
+        const bits = bytes.readUInt32LE(21);
+        return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
+    };
+    for (const { id } of ODDLING_ARCHETYPES) {
+        const card = await readFile(new URL(`../public${cardImage(id)}`, import.meta.url));
+        const portrait = await readFile(new URL(`../public/oddlings/portraits/${id}.webp`, import.meta.url));
+        assert.deepEqual(size(card), size(portrait), id);
+    }
+    assert.ok(ODDLING_CLOSE_UP_IDS.every((id) => ODDLING_ARCHETYPES.some((oddling) => oddling.id === id)), 'close-ups name real characters');
 });
 
 test('builder can carry the locked passport into multi-skill Chat without generating', async () => {
@@ -256,7 +288,7 @@ test('withoutDeepLink drops only the oddling parameter and keeps the rest of the
 });
 
 test('the Oddling Studio is split so no file passes the size ceiling', async () => {
-    for (const file of ['OddlingStudio.js', 'OddlingExplore.js', 'OddlingExploreFilters.js', 'OddlingSheet.js', 'OddlingPortrait.js', 'OddlingMotionPanel.js']) {
+    for (const file of ['OddlingStudio.js', 'OddlingExplore.js', 'OddlingExploreFilters.js', 'OddlingSheet.js', 'OddlingPortrait.js', 'OddlingMotionPanel.js', 'OddlingActionBar.js', 'OddlingCatalog.js', 'OddlingStorySections.js']) {
         const lines = (await component(file)).split('\n').length;
         assert.ok(lines < 500, `${file} is ${lines} lines`);
     }

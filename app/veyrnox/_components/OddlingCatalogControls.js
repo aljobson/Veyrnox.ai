@@ -10,8 +10,10 @@ import { LiveSlider } from './LiveSlider';
 import { OddlingMannequin } from './OddlingMannequin';
 
 const legend = 'text-xs font-semibold text-vx-fg-muted';
-const tileBase = 'group relative flex min-w-0 flex-col items-center overflow-hidden rounded-xl border bg-vx-base text-center transition-colors';
-const tileTone = (on) => (on ? 'border-vx-accent bg-vx-accent/[0.07]' : 'border-vx-border hover:border-vx-fg/30');
+// Tiles are white in both themes, like the pictures on them, so their text and icons use fixed dark and light inks.
+const tileBase = 'group relative aspect-square min-w-0 overflow-hidden rounded-xl bg-white text-center ring-2 transition-shadow focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent';
+const tileTone = (on) => (on ? 'ring-vx-accent' : 'ring-transparent hover:ring-vx-fg/40');
+const tileLabel = 'absolute inset-x-0 bottom-0 line-clamp-2 bg-linear-to-t from-black/85 via-black/60 to-transparent px-1 pb-1 pt-4 text-[10px] font-bold leading-tight text-white transition-opacity';
 
 /** Colour groups: a swatch per option, plus Any. */
 export function SwatchGroup({ group, value, onChange }) {
@@ -48,8 +50,8 @@ export function SliderGroup({ group, picks, onChange }) {
   );
 }
 
-/** Everything else: a grid of tiles. Hair shows a picture of the style when it has one; hair without a picture, outfit, body and headwear draw the option on the figure; the rest show a plain icon tile. */
-export function TileGroup({ group, picks, value, onChange, categoryId, compact = false }) {
+/** Everything else: a grid of picture tiles. Pressing the chosen tile again clears it. An option without a picture is drawn on the figure, or shows an icon with its name. */
+export function TileGroup({ group, picks, value, onChange, categoryId, hideLegend = false }) {
   const { t } = useI18n();
   const groupLabel = tOr(t, `app.data.character.${group.id}`, group.label);
   const drawn = tileKind(group.id) === 'mannequin';
@@ -57,25 +59,22 @@ export function TileGroup({ group, picks, value, onChange, categoryId, compact =
   const icon = CATEGORY_ICONS[categoryId];
   return (
     <fieldset className="space-y-2">
-      <legend className={legend}>{groupLabel}<span className="ms-2 normal-case tracking-normal text-vx-fg">{value ? characterOptionLabel(group.id, value) : t("app.create.character.any")}</span></legend>
-      <div className={compact ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(132px,1fr))] lg:gap-3'}>
-        <button type="button" onClick={() => onChange(group.id, '')} aria-pressed={!value} className={`${tileBase} ${tileTone(!value)} justify-center px-1 py-3`}>
-          <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-vx-border font-vx-mono text-[9px] text-vx-fg-muted" aria-hidden="true">{t("app.create.character.any")}</span>
-          <span className="mt-1 text-[10px] font-bold text-vx-fg-muted">{t("app.oddlings.catalog.none")}</span>
-        </button>
+      <legend className={hideLegend ? 'sr-only' : legend}>{groupLabel}<span className="ms-2 normal-case tracking-normal text-vx-fg">{value ? characterOptionLabel(group.id, value) : t("app.create.character.any")}</span></legend>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-2">
         {group.options.map(([name]) => {
           const on = value === name;
           const picture = pictureTileSrc(group.id, name);
+          const label = characterOptionLabel(group.id, name);
           return (
-            <button key={name} type="button" onClick={() => onChange(group.id, name)} aria-pressed={on} className={`${tileBase} ${tileTone(on)}`}>
-              <span className="flex aspect-square w-full items-end justify-center bg-vx-panel px-1 pt-1">
-                {picture
-                  ? <img src={picture} alt="" width={256} height={256} loading="lazy" decoding="async" className="h-full w-full rounded-md object-cover" />
-                  : drawn
-                  ? <OddlingMannequin picks={{ ...picks, [group.id]: name }} focus={focus} />
-                  : <span className="mb-3 grid h-11 w-11 place-items-center rounded-full border border-vx-border text-vx-fg-muted" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg></span>}
-              </span>
-              <span className={`w-full truncate border-t px-1 py-1.5 text-[10px] font-bold ${on ? 'border-vx-accent/30 text-vx-accent' : 'border-vx-border text-vx-fg-muted'}`}>{characterOptionLabel(group.id, name)}</span>
+            <button key={name} type="button" title={label} onClick={() => onChange(group.id, on ? '' : name)} aria-pressed={on}
+              className={`${tileBase} ${tileTone(on)}`}>
+              {picture
+                ? <img src={picture} alt="" width={256} height={256} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                : drawn
+                ? <OddlingMannequin picks={{ ...picks, [group.id]: name }} focus={focus} />
+                : <span className="grid h-full w-full place-items-center pb-5 text-neutral-500" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg></span>}
+              {/* A picture speaks for itself: its name shows when chosen, pointed at or focused, and always on a touch screen. */}
+              <span data-quiet={!on && !!picture} className={`${tileLabel} data-[quiet=true]:opacity-0 group-hover:!opacity-100 group-focus-visible:!opacity-100 pointer-coarse:!opacity-100`}>{label}</span>
             </button>
           );
         })}
