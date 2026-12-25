@@ -109,6 +109,7 @@ test('Oddling passport save/load and styling remix preserve the local character 
   const fixture = await fixtureFor(page);
   await fixture.open('/app/oddlings');
   await expect(page.getByTestId('oddling-title')).toHaveText('Design the whole character.');
+  await page.getByRole('button', { name: 'Personality & show' }).click();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic QA character');
   await page.getByRole('textbox', { name: 'Never drift · visual canon', exact: true }).fill('Synthetic canon stays locked.');
   await page.getByRole('button', { name: 'Randomize styling', exact: true }).click();

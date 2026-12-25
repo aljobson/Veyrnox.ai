@@ -36,7 +36,8 @@ export function renderScenario(scenario, locale, messages, sourceOverrides = {})
       '../../_lib/useCatalog': { useCatalog: () => ({ models: scenario.catalog || [], live: true, loading: false }) },
       // The Oddling catalogs and prompts render unchanged; their network-backed
       // explore panel belongs to a later file batch.
-      './OddlingExplore': { OddlingExplore: () => null, useOddlingExplore: () => ({}) },
+      './OddlingExplore': { OddlingExplore: () => null, OddlingHeroStrip: () => null, useOddlingExplore: () => ({}) },
+      './OddlingGalleryPreview': { useGalleryMotionAllowed: () => false },
     },
   });
   return f.render(React.createElement(f.load(file)[scenario.name], scenario.props || {}));

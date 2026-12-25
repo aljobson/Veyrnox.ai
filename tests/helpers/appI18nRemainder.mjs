@@ -61,7 +61,7 @@ export function makeFixture(locale,messages,scenario={},sourceOverrides={}){
  const file=files[scenario.area];
  return fixture(locale,'/app/film-studio',{messages,signedIn:true,sourceOverrides,states:scenario.states?{[file]:scenario.states}:{},expose:{[files.gallery]:['PuppetCanvas'],[files.activity]:['Activity', 'ActivityError', 'activityNotice']},moduleMocks:{
   'react-dom':{createPortal:node=>node},'./Modal':{Modal:({children})=>React.createElement('div',null,children)},'./TopUpPacks':{TopUpPacks:nil},
-  './OddlingGalleryPreview.module.css':{__esModule:true,default:{}},'./OddlingGalleryPreview':{OddlingGalleryPreview:({children})=>children,useGalleryMotionAllowed:()=>false},
+  './OddlingGalleryPreview.module.css':{__esModule:true,default:{}},'./OddlingGalleryPreview':{OddlingGalleryPreview:({children})=>children,useGalleryMotionAllowed:()=>false,useCanHover:()=>true},
   '../BrandSwitcher':{__esModule:true,default:nil},'./FilmPromptOutput':{FilmPromptOutput:({title})=>React.createElement('div',null,title)},
  }});
 }
