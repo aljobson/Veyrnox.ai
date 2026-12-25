@@ -33,10 +33,10 @@ export function readMotion(value) {
     || !value.scenes.every(scene => valid(scene?.title, 60) && valid(scene.line, 100) && valid(scene.step, 200))) return null;
   const { ratio, accent, brand, subject, direction, seconds } = value;
   const elements = {};
-  for (const key of ['person','place','prop','style']) {
-    const detail = value.elements?.[key];
+  for (const elementType of ['person','place','prop','style']) {
+    const detail = value.elements?.[elementType];
     if (detail !== undefined && !valid(detail,100)) return null;
-    if (detail) elements[key] = detail;
+    if (detail) elements[elementType] = detail;
   }
   const cues = value.cues;
   const words = value.words;
@@ -67,7 +67,7 @@ export function readMotion(value) {
 export function shotPrompt(project, index, kind = 'video', garment = false) {
   const scene = project.scenes[index];
   const details = Object.entries(project.elements || {}).filter(([,text])=>text.trim())
-    .map(([key,text])=>key + ': ' + text.trim()).join('. ');
+    .map(([elementType,text])=>elementType + ': ' + text.trim()).join('. ');
   if (garment) return [
     'Image 1 is the adult wearer. Image 2 is the garment reference. Photograph the same adult wearing that garment over appropriate base clothing.',
     'Keep the face, hair, proportions and skin tone consistent. Preserve the material, construction, colour and pattern of the garment. Natural folds, full coverage, no added text.',
