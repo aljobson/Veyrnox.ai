@@ -21,6 +21,8 @@ import { Modal } from './Modal.js';
 import { LibraryPicker } from './LibraryPicker.js';
 import { ProductImport, GarmentTransfer } from './MotionShop.js';
 import { StoryPlanner, LayoutSettings } from './MotionPlans.js';
+import { clipRange } from '../_lib/motionCuts.mjs';
+import MotionCuts from './MotionCuts.js';
 import MotionCamera from './MotionCamera.js';
 import MotionMockups from './MotionMockups.js';
 import MotionTranscript from './MotionTranscript.js';
@@ -116,8 +118,10 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
   function togglePlay() {
     if (playing) { setPlaying(false); return; }
     try {
-      playOffset.current = time;
-      const source = startVoice(track, time, duration);
+      const start=time<from || time>=to-.02?from:time;
+      playOffset.current = start;
+      setTime(start);
+      const source = startVoice(track, start, to);
       monitor.current = source;
       source?.ready.then(() => {
         if (monitor.current === source) source.play();
@@ -148,6 +152,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
   const resources = useRef(new Set());
   const alive = useRef(false);
   const duration = project.scenes.length * project.seconds;
+  const {from,to}=clipRange(project);
   const index = Math.min(project.scenes.length - 1, Math.floor(time / project.seconds));
   const scene = project.scenes[index];
   const [kind,setKind] = useState('video');
@@ -239,9 +244,9 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
     let frame;
     const tick = now => {
       const elapsed = Math.max(0, now - start) / 1000;
-      if (track && playOffset.current + elapsed >= duration) {
+      if ((track || from>0 || to<duration) && playOffset.current + elapsed >= to) {
         setPlaying(false);
-        setTime(0);
+        setTime(from);
         return;
       }
       setTime((playOffset.current + elapsed) % duration);
@@ -249,7 +254,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, duration, track]);
+  }, [playing, duration, track, from, to]);
 
   function close() {
     if (recording) { exportJob.current?.abort(); return; }
@@ -259,6 +264,9 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
   }
   function patch(update) {
     setProject(current => {
+      if ((update.seconds && update.seconds!==current.seconds) || (update.scenes && update.scenes.length!==current.scenes.length)) {
+        return { ...current, ...update, trim:undefined };
+      }
       if (update.brand === undefined || !current.brand) return { ...current, ...update };
       const scenes = current.scenes.map(scene => scene.title === current.brand ? { ...scene, title: update.brand } : scene);
       return { ...current, ...update, scenes };
@@ -408,6 +416,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
   }
   async function record() {
     setPlaying(false);
+    setTime(from);
     setRecording(true);
     setMessage('');
     const controller = new AbortController();
@@ -423,7 +432,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
     } finally {
       exportJob.current = null;
       setRecording(false);
-      setTime(0);
+      setTime(from);
     }
   }
 
@@ -454,9 +463,10 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
               <input className="min-w-0 flex-1 accent-vx-accent" type="range" min={0} max={duration - 0.01} step={0.01} value={time} aria-label={say('seek')} disabled={busy} onChange={event => { setPlaying(false); setTime(Number(event.target.value)); }} />
               <span className="text-xs tabular-nums">{time.toFixed(1)} / {duration}s</span>
             </div>
+            <MotionCuts project={project} patch={patch} locked={locked} invalidCues={invalidCues} seek={setTime} say={say}/>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className={primary} disabled={locked || !format || invalidCues} onClick={record}>
-                {recording ? Math.floor(100 * time / duration) + '%' : say('export') + (format ? (format.startsWith('video/mp4') ? say('mp4') : say('webm')) : '')}
+                {recording ? Math.floor(100 * (time-from) / (to-from)) + '%' : say('export') + (format ? (format.startsWith('video/mp4') ? say('mp4') : say('webm')) : '') + (to-from<duration?' · '+(to-from).toFixed(2)+' s':'')}
               </button>
               <button className={button} type="button" disabled={locked} onClick={() => {
                 const frame = document.createElement('canvas');

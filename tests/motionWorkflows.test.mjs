@@ -8,8 +8,57 @@ import { motionQuote, clipLengths } from '../app/veyrnox/_lib/motionDraft.js';
 import { validShotCount, currentPrice } from '../app/veyrnox/_lib/motionSequence.js';
 import { framing, readCamera, drawSource, layouts, movements } from '../app/veyrnox/_lib/motionCamera.mjs';
 import { mockups, mockSizes, renderMockup } from '../app/veyrnox/_lib/motionMockups.mjs';
+import { publicSource, pageDetails } from '../app/veyrnox/_lib/motionLinks.mjs';
+import { highlights, clippedCues, clipRange } from '../app/veyrnox/_lib/motionCuts.mjs';
+import { POST } from '../app/api/v1/storefront/route.js';
 
 const project=startMotion(motionTemplates[0]);
+
+test('clip ranges survive save and load, exclude captions outside the range and retime subtitles',()=>{
+  const trim={from:4,to:6.5};
+  assert.deepEqual(readMotion({...project,trim}).trim,trim);
+  assert.deepEqual(clipRange({...project,trim:{from:4,to:99}}),{from:0,to:9});
+  const cues=[{start:0,end:1,text:'Intro'},{start:3.5,end:5,text:'Travel now?'},{start:5.2,end:7,text:'Pack a bag.'}];
+  const [pick]=highlights(cues,6,'TRAVEL');
+  assert.equal(pick.from,3.5);
+  assert.equal(pick.to,7);
+  assert.deepEqual(highlights(cues,6,'missing'),[]);
+  assert.deepEqual(clippedCues(cues,trim),[{start:0,end:1,text:'Travel now?'},{start:1.2,end:2.5,text:'Pack a bag.'}]);
+});
+
+test('public source links are fixed to supported origins and canonical public detail paths',()=>{
+  for(const path of ['amazon.com/dp/B012345678','etsy.com/listing/123456/item','ebay.com/itm/123456789012',
+    'www.tiktok.com/view/product/1234567890','www.mercadolibre.com.mx/p/MLM123456','twitter.com/example/status/123456',
+    'soundcloud.com/example/track','linkedin.com/posts/test-activity-123456789-post']){
+    const source=publicSource('https://'+path+'?token=value#section');
+    assert.ok(source,path);
+    assert.ok(!source.url.includes('?')&&!source.url.includes('#'));
+    assert.deepEqual(publicSource(source.url),source);
+  }
+  for(const path of ['amazon.com.invalid/dp/B012345678','x.com/invalid','user@etsy.com/listing/123456','soundcloud.com/a/b/c','ebay.com:444/itm/123456789012'])
+    assert.equal(publicSource('https://'+path),null);
+  assert.throws(()=>pageDetails('<title>Unknown</title>',{kind:'post'}));
+});
+
+test('signed-in metadata lookup returns text only and declines redirects and non-HTML responses',async t=>{
+  const request=()=>new Request('https://veyrnox.ai/api/v1/storefront',{method:'POST',
+    headers:{'x-veyrnox-auth-id':crypto.randomUUID()},body:JSON.stringify({url:'https://amazon.com/dp/B012345678?ref=shop'})});
+  const fetch=t.mock.method(globalThis,'fetch',(url,options)=>{
+    assert.equal(url,'https://www.amazon.com/dp/B012345678');
+    assert.equal(options.redirect,'manual');
+    assert.equal(options.credentials,'omit');
+    return new Response('<meta content="Cedar &amp; canvas" property="og:title"><meta name="description" content="A bag"><meta property="product:price:currency" content="CAD"><meta property="product:price:amount" content="23.00"></head><img src="/ignored">',{headers:{'Content-Type':'text/html; charset=utf-8'}});
+  });
+  const {items:[item]}=await (await POST(request())).json();
+  assert.equal(item.title,'Cedar & canvas');
+  assert.equal(item.price,'CAD 23.00');
+  assert.equal(item.description,'A bag');
+  assert.equal(fetch.mock.callCount(),1);
+  fetch.mock.mockImplementation(()=>Response.redirect('https://example.com/'));
+  assert.equal((await POST(request())).status,422);
+  fetch.mock.mockImplementation(()=>Response.json({title:'wrong content'}));
+  assert.equal((await POST(request())).status,422);
+});
 
 test('framing follows custom endpoints and project imports accept only supported adjustments',()=>{
   const camera={move:'custom',x:90,y:20,z:145,look:'bw',light:115,layout:'quad',flip:true};
