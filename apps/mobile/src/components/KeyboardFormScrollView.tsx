@@ -1,6 +1,7 @@
 import { useContext, useCallback, useEffect, useImperativeHandle, useRef, type ComponentRef, type Ref } from 'react';
-import { Keyboard, ScrollView, TextInput, type ScrollViewProps } from 'react-native';
-import { keyboardTarget, SheetFocusContext, KeyboardFocusContext } from './KeyboardFocusContext';
+import { Keyboard, ScrollView, TextInput, type ScrollViewProps, type View } from 'react-native';
+import { keyboardTarget, SheetFocusContext, KeyboardFocusContext, ShowInFormContext } from './KeyboardFocusContext';
+import { lastKnownReducedMotion } from './ui/useReducedMotion';
 
 // The shared KeyboardScreen resizes for the real header. Scroll the actual focused
 // native input as well: resizing alone does not reveal a field far down a form. A drag closes the keyboard: a multiline
@@ -51,12 +52,22 @@ export function KeyboardFormScrollView({ ref, ...props }: ScrollViewProps & { re
             });
         }, 0);
     }, [sheet]);
+    const show = useCallback((node: ComponentRef<typeof View>) => {
+        const view = scroll.current, content = view?.getInnerViewRef?.();
+        if (!view || !content) return;
+        view.measureInWindow((_x, top, _w, height) => content.measureInWindow((_cx, contentTop) => node.measureInWindow((_nx, y, _nw, nodeHeight) => {
+            const above = y - REVEAL_GAP - top, below = y + nodeHeight + REVEAL_GAP - (top + height);
+            // Up when it opened above what is in view (a message further down can open it), otherwise down.
+            const move = above < 0 ? above : Math.max(0, Math.min(below, above));
+            if (scroll.current === view && move !== 0) view.scrollTo({ y: top - contentTop + move, animated: lastKnownReducedMotion() === false });
+        })));
+    }, []);
     useEffect(() => {
         const shown = Keyboard.addListener('keyboardDidShow', () => reveal());
         const changed = Keyboard.addListener('keyboardDidChangeFrame', () => reveal());
         return () => { shown.remove(); changed.remove(); if (frame.current) clearTimeout(frame.current); };
     }, [reveal]);
-    return <KeyboardFocusContext value={reveal}>
+    return <KeyboardFocusContext value={reveal}><ShowInFormContext value={show}>
         <ScrollView keyboardDismissMode="on-drag" {...props} ref={scroll} keyboardShouldPersistTaps="handled" onLayout={event => { props.onLayout?.(event); reveal(); }} />
-    </KeyboardFocusContext>;
+    </ShowInFormContext></KeyboardFocusContext>;
 }

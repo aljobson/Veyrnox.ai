@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 
+import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import { estimateCredits, type CatalogModel } from '../../lib/media';
 import { resolutionVariants } from '../../lib/modelVariants';
@@ -22,16 +23,14 @@ export function ResolutionVariantChips({ model, catalog, duration, onPick, hideS
     const variants = resolutionVariants(model.id, catalog);
     if (variants.length === 0) return null;
     return (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t('opt.resolution')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm }}>
             {variants.map((variant) => {
                 const label = hideSelectedPrice && variant.model.id === model.id ? variant.label : `${variant.label} · ${estimateCredits(variant.model, duration)}`;
                 return (
-                    <Chip key={variant.model.id} label={label} accessibilityLabel={rawText(label)} selected={variant.model.id === model.id}
+                    <Chip key={variant.model.id} label={label} accessibilityLabel={rawText(label)} accessibilityRole="radio" accessibilityState={{ checked: variant.model.id === model.id }} selected={variant.model.id === model.id}
                         onPress={() => { if (variant.model.id !== model.id) onPick(variant.model.id); }} />
                 );
             })}
         </View>
     );
 }
-
-export { useFrameChoice } from './FrameChips';

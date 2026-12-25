@@ -5,6 +5,7 @@ import { Icon, Text, TextField, themedStyles, useThemedStyles } from '../ui';
 import type { TextFieldProps } from '../ui/TextField';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { ComposerIconButton } from './OptionChip';
+import type { OptionChipBinding } from './OptionList';
 import { CREATE_LOOK, promptTextMax } from './createLook';
 import { rawText, t } from '../../lib/i18n';
 import { useAnnouncement } from '../../lib/useAnnouncement';
@@ -14,10 +15,12 @@ import { useAnnouncement } from '../../lib/useAnnouncement';
  * (attach, improve, dictate, templates, saved, counter), so callers cannot pass a footer of their own.
  * Short text grows the box and longer text scrolls inside it. An editor passed as children grows with the form instead.
  */
-export function PromptBox({ notice, counter, onAttach, onEnhance, enhanceLabel, enhanceIcon = 'sparkle', dictate, onTemplates, saved, title, helper, children, style, onFocus, onBlur, ...props }: Omit<TextFieldProps, 'footer' | 'label' | 'shellStyle' | 'trailing'> & {
+export function PromptBox({ notice, counter, onAttach, onEnhance, enhance, enhanceLabel, enhanceIcon = 'sparkle', dictate, onTemplates, saved, title, helper, children, style, onFocus, onBlur, ...props }: Omit<TextFieldProps, 'footer' | 'label' | 'shellStyle' | 'trailing'> & {
     notice?: ReactNode; counter?: string; onAttach?: () => void; onEnhance?: () => void;
     /** Names another action than improving the typed text, such as a list of ideas. That action also works on an empty box. */
     enhanceLabel?: string; enhanceIcon?: MenuIcon;
+    /** Instead of onEnhance, when that action opens a list on the page. */
+    enhance?: OptionChipBinding;
     dictate?: ReactNode; onTemplates?: () => void;
     /** Spoken text of the saved tick. */
     saved?: string;
@@ -29,10 +32,10 @@ export function PromptBox({ notice, counter, onAttach, onEnhance, enhanceLabel, 
     const max = promptTextMax(useWindowDimensions().height);
     useAnnouncement(saved ? rawText(saved) : null, { everywhere: true });
     const nothingToImprove = !enhanceLabel && !props.value?.trim();
-    const tools = onAttach || onEnhance || dictate || onTemplates || saved || counter ? <View style={s.footer}>
+    const tools = onAttach || onEnhance || enhance || dictate || onTemplates || saved || counter ? <View style={s.footer}>
         <View style={s.actions}>
             {onAttach && <ComposerIconButton icon="paperclip" label={t('create.workspace.references')} onPress={onAttach} />}
-            {onEnhance && <ComposerIconButton icon={enhanceIcon} label={enhanceLabel ?? t('create.workspace.promptWriter')} disabled={nothingToImprove} onPress={onEnhance} />}
+            {(onEnhance || enhance) && <ComposerIconButton icon={enhanceIcon} label={enhanceLabel ?? t('create.workspace.promptWriter')} disabled={nothingToImprove} onPress={() => onEnhance?.()} {...enhance} />}
             {dictate}
             {onTemplates && <ComposerIconButton icon="layout" label={t('label.Templates')} onPress={onTemplates} />}
             {saved ? <View accessible accessibilityLabel={rawText(saved)} style={s.saved}><Icon name="check" size={16} /></View> : null}

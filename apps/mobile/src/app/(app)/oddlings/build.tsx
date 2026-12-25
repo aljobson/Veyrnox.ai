@@ -1,5 +1,4 @@
 import { Text as StatusText } from '../../../components/ui/Text';
-import { displayLabel } from '../../../lib/displayLabels';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -11,11 +10,10 @@ import { fetchCatalogCached, type CatalogModel } from '../../../lib/media';
 import { portraitModel } from '../../../lib/oddlingsHandoff';
 import { slotsFor, type GenerationReference } from '../../../lib/sources';
 import { OddlingFigure } from '../../../components/oddlings/OddlingFigure';
-import { PickSheet, type PickChoice } from '../../../components/oddlings/PickSheet';
 import { MIN_TARGET } from '../../../lib/a11y';
 import { plural, t } from '../../../lib/i18n';
 import { findOddling } from '../../../lib/oddlings';
-import { CATEGORIES, CATEGORY_FOCUS, GROUPS, MOTIONS, SCENES, SHOWS, TONES, buildStudioPrompt, changePick, randomizeAll, randomizeStyle, sanitizePicks, type Picks } from '../../../lib/oddlingsBuilder';
+import { CATEGORIES, CATEGORY_FOCUS, GROUPS, MOTIONS, SCENES, buildStudioPrompt, changePick, randomizeAll, randomizeStyle, sanitizePicks, type Picks } from '../../../lib/oddlingsBuilder';
 import { useAuth } from '../../../auth/AuthProvider';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { oddlingsStore } from '../../../lib/oddlingsAccountStore';
@@ -41,7 +39,6 @@ export default function OddlingBuilder() {
     const [scene, setScene] = useState(SCENES[0]);
     const [motionId, setMotionId] = useState(MOTIONS[0].id);
     const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
-    const [open, setOpen] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [showPrompt, setShowPrompt] = useState(false);
     const [loadedId, setLoadedId] = useState<string | null>(null);
@@ -69,7 +66,7 @@ export default function OddlingBuilder() {
         setReferenceGeneration(++referenceEpoch.current); setReferences([]); setReferenceNote(''); setReferenceBusy(false); setModels([]);
         setOwner(getCacheUser()); setPicks(START); setLoadedId(null); setNotice(null); setReady(false);
         setScene(SCENES[0]); setMotionId(MOTIONS[0].id); setCategoryId(CATEGORIES[0].id);
-        setOpen(null); setShowPrompt(false); setChoose(false); lastSeen.current = ''; initial.current = ''; left.current = true;
+        setShowPrompt(false); setChoose(false); lastSeen.current = ''; initial.current = ''; left.current = true;
     }), []);
     useFocusEffect(useCallback(() => {
         left.current = false;
@@ -118,16 +115,6 @@ export default function OddlingBuilder() {
     const prompt = useMemo(() => buildStudioPrompt({ picks, scene, referenceNote, hasReference: references.length > 0 }), [picks, scene, referenceNote, references]);
     const chosen = GROUPS.filter((g) => picks[g.id]).length;
 
-    const sheet = useMemo(() => {
-        if (!open) return null;
-        if (open === 'motion') return { title: t('oddlings.build.motion'), choices: MOTIONS.map((m) => ({ value: m.id, label: displayLabel(m.name) })) as PickChoice[] };
-        if (open === 'oddling_voice' || open === 'oddling_show') {
-            const table = open === 'oddling_voice' ? TONES : SHOWS;
-            return { title: t(open === 'oddling_voice' ? 'oddlings.build.voice' : 'oddlings.build.show'), choices: table.map(([value]) => ({ value, label: displayLabel(value) })) as PickChoice[] };
-        }
-        return null;
-    }, [open]);
-
     async function save() {
         try {
             const result = await oddlingsStore.save(picks, Date.now(), loadedId, motionId, owner);
@@ -167,7 +154,7 @@ export default function OddlingBuilder() {
                     <OddlingCatalog categoryId={categoryId} picks={picks} onCategory={setCategoryId} onPick={setPick} />
                 </Section>
                 <Section>
-                    <BuilderFields picks={picks} scene={scene} motionId={motionId} onText={setPick} onOpen={setOpen} onScene={setScene} />
+                    <BuilderFields picks={picks} scene={scene} motionId={motionId} onText={setPick} onMotion={setMotionId} onScene={setScene} />
                 </Section>
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded: showPrompt }} style={styles.promptToggle} onPress={() => setShowPrompt((v) => !v)}>
                     <Text style={styles.link}>{showPrompt ? t('oddlings.build.promptHide') : t('oddlings.build.prompt')}</Text>
@@ -185,7 +172,6 @@ export default function OddlingBuilder() {
                     <Text style={styles.link}>{t('oddlings.build.saved')}</Text>
                 </Pressable>
             </KeyboardFormScrollView>
-            {sheet && open ? <PickSheet title={sheet.title} choices={sheet.choices} value={open === 'motion' ? motionId : picks[open] || ''} onPick={(v) => (open === 'motion' ? setMotionId(v) : setPick(open, v))} onClose={() => setOpen(null)} /> : null}
         </KeyboardScreen>
     );
 }

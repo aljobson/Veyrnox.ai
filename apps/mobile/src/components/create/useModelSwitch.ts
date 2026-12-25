@@ -15,7 +15,7 @@ export function useModelSwitch(flush: () => Promise<void>, onFail: () => void, o
     const router = useRouter();
     const beginHandoff = useHandoffScope();
     const [picking, setPicking] = useState(false);
-    const toggle = useCallback(() => setPicking(open => !open), []);
+    const toggle = useCallback(() => setPicking(open => !open), []), close = useCallback(() => setPicking(false), []);
     useEffect(() => { if (locked) setPicking(false); }, [locked]);
     const change = useCallback(async (current: CatalogModel, target: CatalogModel | undefined, route: (target: CatalogModel) => CreateRoute) => {
         setPicking(false);
@@ -29,5 +29,5 @@ export function useModelSwitch(flush: () => Promise<void>, onFail: () => void, o
             if (valid()) onFail();
         }
     }, [beginHandoff, flush, router, onFail, openEntry]);
-    return { picking, toggle, change };
+    return { picking, toggle, close, change };
 }

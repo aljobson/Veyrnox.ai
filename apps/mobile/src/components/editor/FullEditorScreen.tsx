@@ -39,7 +39,7 @@ import { createEditorTrackActions } from './useEditorTrackActions';
 import { PlaybackPreview, PlaybackTimeline, PlaybackTransport } from './EditorPlayback';
 import { EditorSafeAreaOverlay } from './EditorSafeAreaOverlay';
 import { EditorCoverSheet, type EditorCover } from './EditorCoverSheet';
-import { EditorCanvasSheet } from './EditorCanvasSheet';
+import { EditorCanvasSheet } from './EditorCanvasSheet'; import { EditorShapeRow } from './EditorShapeRow';
 import { EditorPolishSheet } from './EditorPolishSheet';
 import { EditorZoomSlider } from './EditorZoomSlider';
 import { EditorTrimSheet } from './EditorTrimSheet';
@@ -123,7 +123,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         setVoiceoverMessage(t('editorVoiceover.added')); setVoiceoverAt(null); };
     const [exportVisible, setExportVisible] = useState(false);
     const [localExportVisible, setLocalExportVisible] = useState(false);
-    const [canvasVisible, setCanvasVisible] = useState(false);
+    const [canvasVisible, setCanvasVisible] = useState(false); const [shapeOpen, setShapeOpen] = useState(false);
     const [polishVisible, setPolishVisible] = useState(false);
     const [trimVisible, setTrimVisible] = useState(false);
     const [cleanVoiceVisible, setCleanVoiceVisible] = useState(false);
@@ -620,7 +620,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'make-clip', icon: 'play', label: t('editorSimple.makeClip'), hint: t('editorSimple.makeClipHint'), onPress: () => { showPanel('generate'); openGenerate('video'); } },
         { id: 'make-audio', icon: 'audio', label: t('editorSimple.makeAudio'), hint: t('editorSimple.makeAudioHint'), onPress: () => { showPanel('generate'); openGenerate('audio'); } },
         { id: 'captions', icon: 'chatText', label: t('editor.captions'), hint: t('editorSimple.captionsHint'), onPress: () => showPanel('captions') }, ]; const moreRows: SheetRow[] = [
-        { id: 'canvas', icon: 'sliders', label: t('editor.shape'), hint: t('editor.projectSettings'), onPress: () => { setPanelOpen(false); setCanvasVisible(true); } },
+        { id: 'canvas', icon: 'sliders', label: t('editor.shape'), hint: t('editor.projectSettings'), onPress: () => { setPanelOpen(false); if (advanced) setCanvasVisible(true); else setShapeOpen(true); } },
         { id: 'text', icon: 'textSize', label: t('editor.addText'), hint: t('editorSimple.textHint'), onPress: () => { addText(); setPanelOpen(true); } },
         { id: 'scenes', icon: 'filmReel', label: t('editor.scenes'), hint: t('editorScenes.private'), onPress: () => showPanel('scenes') },
         { id: 'clips', icon: 'film', label: t('editorClips.find'), hint: t('editorClips.private'), onPress: () => showPanel('clips') },
@@ -831,11 +831,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                         onPress={() => updateCanvas({ aspect_ratio: '9:16' })} style={({ pressed }) => [styles.previewQuickButton, canvas.aspect_ratio === '9:16' && styles.previewQuickSelected, pressed && styles.pressed]}><Icon name="phone" size={24} tint={styles.previewQuickIcon.color} /></Pressable>
                 </View> : null}
             </View>
-            {!advanced && !panelOpen ? <View style={styles.simplePreviewFooter}>
-                <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.eyebrow}>{t('editor.pREVIEW')}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${t('editor.shape')} · ${canvas.aspect_ratio}`} onPress={() => setCanvasVisible(true)}
-                    style={({ pressed }) => [styles.previewAspect, pressed && styles.pressed]}><Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.previewAspectText}>{String.fromCodePoint(9635)} {canvas.aspect_ratio}</Text></Pressable>
-            </View> : null}
+            {!advanced && !panelOpen ? <EditorShapeRow canvas={canvas} timeline={timeline} open={shapeOpen} onOpen={setShapeOpen} onCanvas={updateCanvas} onSettings={() => setCanvasVisible(true)} /> : null}
             <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple={!advanced} canUndo={history.canUndo} canRedo={history.canRedo}
                 onUndo={() => travel('undo')} onRedo={() => travel('redo')} onSeek={setFrame} onPlaying={setPlaying} />
         </View>

@@ -67,7 +67,7 @@ const generate = (count = 0) => {
 };
 const click = async (node: TestInstance) => { await act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); };
 const render = async () => { await act(async () => root.render(<Speech />)); };
-// One-screen layout: the voice picker and audition board live in the Voice sheet, delivery settings in More.
+// One-screen layout: the voice picker and audition board open on the page under the Voice chip, delivery settings under More.
 const openSheet = async (setting: string) => click(root.container.queryAll(node => typeof node.props.onClick === 'function'
     && ((l: string) => l === rawText(setting) || l.startsWith(`${rawText(setting)}: `))(String(node.props.accessibilityLabel ?? '')))[0]);
 const openVoice = () => openSheet(t('speech.voice'));
@@ -99,23 +99,19 @@ jest.mock('expo-video', () => ({
         mockPlayers.push(player); return player;
     }, []),
 }));
-const selectedVoice = (index = 0) => {
-    const voice = TTS_VOICES[index];
-    return button(`${voice.label} · ${t(`speech.tone.${voice.tone}`)} · ${t(`speech.gender.${voice.gender}`)}`);
-};
 const add = async (index: number) => click(button(t('speech.audition.add', { voice: TTS_VOICES[index].label })));
 const setupBoard = async (count: number) => {
-    await render(); await write('Hello'); await openVoice(); await click(selectedVoice());
+    await render(); await write('Hello'); await openVoice();
     for (let i = 0; i < count; i++) await add(i);
 };
 const bodies = () => mockRequest.mock.calls.map(([, init]) => JSON.parse(init.body));
 test('Test selects its row, loads the shared script, closes the picker and spends/plays nothing; Generate uses that voice', async () => {
-    await render(); await openVoice(); await click(selectedVoice());
+    await render(); await openVoice();
     await click(button(t('speech.audition.testVoice', { voice: TTS_VOICES[2].label })));
     expect(mockRequest).not.toHaveBeenCalled(); expect(mockPlayers).toHaveLength(0);
     expect(root.container.queryAll(node => node.props.value === voiceAuditionScript()).length).toBeGreaterThan(0);
     expect(button(t('speech.audition.testVoice', { voice: TTS_VOICES[2].label }))).toBeUndefined();
-    expect(selectedVoice(2)).toBeDefined();
+    expect(root.container.queryAll(node => node.props.accessibilityLabel === rawText(`${t('speech.voice')}: ${TTS_VOICES[2].label}`)).length).toBeGreaterThan(0);
     await click(generate());
     expect(bodies()).toHaveLength(1);
     expect(bodies()[0].inputs).toMatchObject({ prompt: voiceAuditionScript().trim(), tts_voice: TTS_VOICES[2].id });
@@ -151,7 +147,7 @@ test.each(['row', 'Test'])('changing only the single voice via %s preserves acce
     const voice = TTS_VOICES[2];
     await click(button(action === 'Test' ? t('speech.audition.testVoice', { voice: voice.label })
         : `${voice.label}, ${t(`speech.tone.${voice.tone}`)}, ${t(`speech.gender.${voice.gender}`)}`));
-    expect(selectedVoice(2)).toBeDefined();
+    expect(root.container.queryAll(node => node.props.accessibilityLabel === rawText(`${t('speech.voice')}: ${TTS_VOICES[2].label}`)).length).toBeGreaterThan(0);
     expect(generate(2).props.accessibilityState.disabled).toBe(false);
     await click(generate(2));
     expect(bodies().map(body => body.inputs.tts_voice)).toEqual([TTS_VOICES[0].id, TTS_VOICES[1].id, TTS_VOICES[1].id]);
@@ -229,7 +225,7 @@ test('at phone width each voice has a single full-width audio result with its ow
     mockRequest.mockResolvedValueOnce({ job_id: 'one' }).mockResolvedValueOnce({ job_id: 'two' }).mockResolvedValueOnce({ job_id: 'three' });
     mockResult = { state: 'succeeded', job: { state: 'succeeded', credits: 6, model_id: mockModel.id }, asset: { url: 'https://speech.invalid/mock.mp3', mime_type: 'audio/mpeg' } };
     await act(async () => root.render(<RN.View style={{ width: 320 }}><Speech /></RN.View>));
-    await write('Hello'); await openVoice(); await click(selectedVoice()); await add(0); await add(1); await add(2); await click(generate(3));
+    await write('Hello'); await openVoice(); await add(0); await add(1); await add(2); await click(generate(3));
     const results = root.container.queryAll(node => String(node.props.testID ?? '').startsWith('speech-audition-result-'), { matchDeepestOnly: true });
     expect(results).toHaveLength(3);
     for (const result of results) {
@@ -324,7 +320,7 @@ test('single mode resumes once, allows a new take after Adjust, and preserves th
     expect(bodies()[2].idempotency_key).not.toBe(bodies()[0].idempotency_key);
     await click(button(t('publishReporting.open')));
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/job/[id]', params: { id: 'another-one', fromCreate: '1' } });
-    await click(button(t('speech.adjust'))); await click(selectedVoice()); await add(0); await add(1);
+    await click(button(t('speech.adjust'))); await add(0); await add(1); // the Voice list is still open
     expect(root.container.queryAll(node => node.props.testID === 'speech-audition-result-one', { matchDeepestOnly: true })).toHaveLength(1);
     expect(ctaLabel()).toBe(rawText(retryLabel(6)));
     await click(generate(2));
@@ -400,7 +396,7 @@ test('overlapping board can make another take while the original board retains i
     await click(button(t('speech.adjust'))); await click(generate(2));
     expect(bodies()).toHaveLength(6);
     for (const body of bodies().slice(4)) expect(bodies().slice(0, 4).map(old => old.idempotency_key)).not.toContain(body.idempotency_key);
-    await click(button(t('speech.adjust'))); await click(selectedVoice());
+    await click(button(t('speech.adjust'))); // the Voice list is still open
     await click(button(t('speech.audition.remove', { voice: TTS_VOICES[2].label }))); await add(0);
     expect(ctaLabel()).toBe(rawText(retryLabel(0)));
     await click(generate(2));
@@ -564,7 +560,7 @@ describe('one-screen footer: the primary button carries the price', () => {
         const text = textOf(root.container);
         for (const removed of [plural('speech.price', 6), plural('speech.balance', 10), t('speech.balanceUnknown'), t('speech.refund')]) expect(text).not.toContain(removed);
         expect(text.match(/credits?\b/g)).toEqual(['credits']); // only the button label
-        await openVoice(); await click(selectedVoice()); await add(0); await add(1);
+        await openVoice(); await add(0); await add(1);
         const board = textOf(root.container);
         expect(board).not.toContain(plural('speech.audition.price', 2, { unit: 6, total: 12 }));
         expect(board).not.toContain(plural('speech.audition.remaining', 12));

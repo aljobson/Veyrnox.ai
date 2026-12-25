@@ -6,12 +6,12 @@ import type { MusicInputSnapshot, MusicModelControls } from '../../lib/music/typ
 import { t } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { StrengthSlider } from '../StrengthSlider';
-import { PickSheet, type PickChoice } from '../oddlings/PickSheet';
+import { useOptionLists } from '../create/OptionList';
+import { PickList, type PickChoice } from '../oddlings/PickList';
 import { Button, Text, TextField } from '../ui';
 
 type AdvancedInput = Pick<MusicInputSnapshot, 'variety' | 'styleInfluence' | 'excludeStyles' | 'bpm' | 'keyScale' | 'timeSignature'>;
 type AdvancedPatch = Partial<AdvancedInput>;
-type Picker = 'key' | 'meter' | null;
 
 const keyChoices: readonly PickChoice[] = MUSIC_KEY_SCALES.map(value => ({ value, label: value }));
 const meterChoices: readonly PickChoice[] = MUSIC_TIME_SIGNATURES.map(({ value, label }) => ({ value, label: label ?? value }));
@@ -24,7 +24,7 @@ export function MusicAdvancedControls({ input, controls, onChange }: {
     // A remount (mode switch, navigation away/back) must not hide settings that still affect the quote,
     // especially an invalid BPM that disables Review.
     const [expanded, setExpanded] = useState(() => hasActiveValues(input) || bpmInvalid(input.bpm));
-    const [picker, setPicker] = useState<Picker>(null);
+    const lists = useOptionLists<'key' | 'meter'>(), keyOpener = lists.opener('key'), meterOpener = lists.opener('meter');
     const available = controls.variety || controls.style_influence || controls.exclude_styles || controls.tempo_key_meter;
     if (!available) return null;
     const invalidBpm = controls.tempo_key_meter && bpmInvalid(input.bpm);
@@ -63,20 +63,18 @@ export function MusicAdvancedControls({ input, controls, onChange }: {
                     onChangeText={bpm => onChange({ bpm })} />
                 <View style={styles.field}>
                     <Text variant="footnote" tone="secondary">{keyLabel}</Text>
-                    <Button variant="secondary" label={selectedKey} accessibilityLabel={`${keyLabel}, ${selectedKey}`}
-                        accessibilityState={{ expanded: picker === 'key' }} onPress={() => setPicker('key')} />
+                    <Button ref={keyOpener.ref} variant="secondary" label={selectedKey} accessibilityLabel={`${keyLabel}, ${selectedKey}`}
+                        accessibilityState={{ expanded: keyOpener.expanded }} onPress={keyOpener.onPress} />
+                    <PickList title={keyLabel} choices={keyChoices} value={input.keyScale} noneLabel={auto} onPick={keyScale => onChange({ keyScale })} {...lists.list('key')} />
                 </View>
                 <View style={styles.field}>
                     <Text variant="footnote" tone="secondary">{meterLabel}</Text>
-                    <Button variant="secondary" label={selectedMeter} accessibilityLabel={`${meterLabel}, ${selectedMeter}`}
-                        accessibilityState={{ expanded: picker === 'meter' }} onPress={() => setPicker('meter')} />
+                    <Button ref={meterOpener.ref} variant="secondary" label={selectedMeter} accessibilityLabel={`${meterLabel}, ${selectedMeter}`}
+                        accessibilityState={{ expanded: meterOpener.expanded }} onPress={meterOpener.onPress} />
+                    <PickList title={meterLabel} choices={meterChoices} value={input.timeSignature} noneLabel={auto} onPick={timeSignature => onChange({ timeSignature })} {...lists.list('meter')} />
                 </View>
             </> : null}
         </View> : null}
-        {picker === 'key' ? <PickSheet title={keyLabel} choices={keyChoices} value={input.keyScale}
-            noneLabel={auto} onPick={keyScale => onChange({ keyScale })} onClose={() => setPicker(null)} /> : null}
-        {picker === 'meter' ? <PickSheet title={meterLabel} choices={meterChoices} value={input.timeSignature}
-            noneLabel={auto} onPick={timeSignature => onChange({ timeSignature })} onClose={() => setPicker(null)} /> : null}
     </View>;
 }
 

@@ -27,6 +27,8 @@ let root: Root;
 const REVIEW = t('chat.make.button'), RIGHTS = t('app.music.suno.rights'), RIGHTS_HINT = t('app.music.suno.hint.rights_required');
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 const button = (value: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === value)[0];
+// One choice out of a few, in a list that is open on the page.
+const choose = async (value: string) => { await act(async () => root.container.queryAll(n => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel === value)[0].props.onClick({ nativeEvent: {} })); };
 const click = async (value: string) => { await act(async () => button(value).props.onClick({ nativeEvent: {} })); };
 // Confirm counts only when the price has been on screen for a moment.
 const waitForPrice = () => act(async () => {
@@ -39,7 +41,7 @@ const field = (label: string) => root.container.queryAll(n => n.props.accessibil
 const edit = async (key: string, value: string) => { if (!field(t(`music.create.${key}`)) && (key === 'styles' || key === 'songTitle')) await openSheet(SHEET.style); await act(async () => field(t(`music.create.${key}`)).props.onChangeText(value)); };
 const mount = async () => { await act(async () => root.render(<MusicCreate />)); };
 const remount = async () => { await act(async () => root.unmount()); root = createRoot(); await mount(); };
-// One-screen layout: settings live in bottom sheets opened from chips labelled "<Setting>: <value>".
+// One-screen layout: settings open on the page, under the chips labelled "<Setting>: <value>".
 const SHEET = { model: t('create.model'), duration: t('music.create.suno.duration'), style: t('music.create.suno.style'), chat: t('app.music.suno.coWrite') };
 const openSheet = async (setting: string) => {
     const chip = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.onClick === 'function'
@@ -207,7 +209,7 @@ test('Music Pro without access asks for a plan despite a positive balance and ne
 test('an eligible Music Pro model waits for Create and sends the reviewed quote exactly once', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes')
         ? { ...quote, model_id: 'ace-step-1.5', total_credits: 20, credits_per_candidate: 10, balance_after: 80 } : baseResponse(path, init));
-    await mount(); await openSheet(SHEET.model); await click('ACE-Step 1.5');
+    await mount(); await openSheet(SHEET.model); await choose('ACE-Step 1.5');
     await edit('prompt', 'Piano solo'); await waitForPrice(); await pause();
     const sends = () => mockApi.request.mock.calls.filter(([path]) => path.endsWith('/generations'));
     expect(sends()).toHaveLength(0);
@@ -218,7 +220,7 @@ test('an eligible Music Pro model waits for Create and sends the reviewed quote 
 test('advanced controls are capability-gated progressive disclosure and never render in Custom', async () => {
     await mount(); await openSheet(SHEET.style);
     expect(button(t('music.create.advanced.show'))).toBeUndefined();
-    await openSheet(SHEET.model); await click('ACE-Step 1.5'); await openSheet(SHEET.style);
+    await openSheet(SHEET.model); await choose('ACE-Step 1.5'); await openSheet(SHEET.style);
     const disclosure = button(t('music.create.advanced.show'));
     expect(disclosure.props.accessibilityState.expanded).toBe(false);
     await click(t('music.create.advanced.show'));
@@ -777,4 +779,15 @@ test('Suno Describe offers title and length for an instrumental only, and sends 
     await waitForPrice();
     const call = mockApi.request.mock.calls.find(([path]) => path.endsWith('/generation-quotes'))!;
     expect(JSON.parse(call[1].body)).toMatchObject({ title: 'Evening', duration_seconds: chosen, variety: null, instrumental: true });
+});
+
+test('an open list closes when the switch that owns its chip changes', async () => {
+    const open = () => root.container.queryAll(n => n.props.testID === 'option-list');
+    const suno = crunEntitlements.models[1];
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? { ...crunEntitlements, models: [suno] } : baseResponse(path, init));
+    await mount(); await mode('custom');
+    await openSheet(SHEET.duration); expect(open()).toHaveLength(1);
+    await mode('simple'); expect(open()).toHaveLength(0);
+    await openSheet(SHEET.style); expect(open()).toHaveLength(1);
+    await sing(); expect(open()).toHaveLength(0);
 });

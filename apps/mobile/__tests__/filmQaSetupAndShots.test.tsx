@@ -64,7 +64,6 @@ test('setup model pickers list prices and hide edit-only and reference models', 
     await open(t('film.imagemodel'));
     expect(has(`Name image · ${plural('create.from', 3)}`)).toBe(true);
     expect(has('Name edit')).toBe(false);
-    await press(t('oddlings.build.done'));
     await open(t('film.videomodel'));
     expect(has(`Name video · ${plural('create.from', 40)}`)).toBe(true);
     expect(has('Name optional')).toBe(true);

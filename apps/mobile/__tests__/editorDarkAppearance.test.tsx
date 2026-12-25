@@ -76,7 +76,7 @@ const places: Record<string, () => Promise<void>> = {
     'cut silences': async () => { await aiTools(); await press(t('editorSpeech.silences')); },
     filters: async () => { await press(t('editorSimple.cut')); await press(t('editor.filters')); },
     polish: async () => { await press(t('editorSimple.cut')); await press(t('editorSimple.polish')); },
-    canvas: () => act(async () => root.container.queryAll(n => String(n.props.accessibilityLabel).startsWith(t('editor.shape') + ' ·') && typeof n.props.onClick === 'function').at(-1)!.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })),
+    canvas: async () => { await act(async () => root.container.queryAll(n => String(n.props.accessibilityLabel).startsWith(t('editor.shape') + ' ·') && typeof n.props.onClick === 'function').at(-1)!.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); await press(t('editorParity.canvasSettings')); },
     volume: async () => { await act(async () => mockSession.setSelection({ track: 'video', id: 'v1' })); await press(t('editor.volume')); },
     'Best Cut': () => act(async () => nodes(t('editorSimple.aiEdit'))[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })),
 };

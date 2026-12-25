@@ -4,6 +4,9 @@ import { createContext, type ComponentRef } from 'react';
 // are under it, so the field goes to the top of the form instead of just above the keyboard.
 export const KeyboardFocusContext = createContext<((place?: 'top') => void) | null>(null);
 
+// Brings something that just opened on a form into view: only as far as needed, and never past its own top.
+export const ShowInFormContext = createContext<((node: ComponentRef<typeof View>) => void) | null>(null);
+
 // Only an option sheet supplies this target. Its fields can reveal their entire group, including feedback.
 type Group = ComponentRef<typeof View> | null;
 export type SheetFocus = { offset: number; target(): Group; focus(group: Group, active?: boolean): void; adaptive?: boolean };
