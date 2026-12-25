@@ -110,7 +110,9 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const needsFiles = sampled || mode === 'frames';
   const occupied = needsFiles && Object.values(state.sources).some(value => sourceList(value).length);
   const frameLimit = end ? 2 : publicSlotMax(model.media?.image);
-  const sampleTotal = Math.min(sampleCount, frameLimit);
+  // Odd counts preserve an exact midpoint between the start and end samples.
+  const sampleCounts = Array.from({ length: Math.floor((frameLimit-1)/2) }, (_,i) => 3+2*i);
+  const sampleTotal = sampleCounts.includes(sampleCount) ? sampleCount : flow.images;
   const samplePoints = mode==='restyle' ? Array.from({length:sampleTotal},(_,i)=>i/(sampleTotal-1)) : flow.samples;
   const complete = mode === 'frames'
     ? files.length >= 2 && files.length <= frameLimit && files.filter(Boolean).length === files.length
@@ -250,13 +252,13 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     {model.takesLoop && <label className="flex gap-2"><input type="checkbox" checked={loop}
       onChange={event => setLoop(event.target.checked)} />{say('loop')}</label>}
     {needsFiles && (occupied ? <p role="alert">{say('clear')}</p> : <>
-      {mode==='restyle' && frameLimit>3 && <label className="block">{tr('sampleCount')}
+      {mode==='restyle' && sampleCounts.length>1 && <label className="block">{tr('sampleCount')}
         <select value={sampleTotal} className={field} onChange={event=>{
           pending.current?.abort();
           reorder([]);
           setSampleCount(Number(event.target.value));
         }}>
-          {[3,5,7,9].filter(n=>n<=frameLimit).map(n=><option key={n}>{n}</option>)}
+          {sampleCounts.map(n=><option key={n}>{n}</option>)}
         </select>
         <span className="text-xs text-vx-fg-muted">{tr('sampleNote')}</span>
       </label>}
