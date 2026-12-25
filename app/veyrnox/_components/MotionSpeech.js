@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { button, field, primary } from './motionControls.js';
 import { decodeVoice, recognizeVoice, speechEdit, wordChoices } from '../_lib/motionVoice.mjs';
-import { motionVideo } from '../_lib/motionPlayback.mjs';
+import { localVideo } from '../_lib/motionPlayback.mjs';
 
 const languages = ['english','spanish','french','german','italian','portuguese','japanese','korean','chinese','hindi','arabic'];
 const layouts = ['off','left','right','full'];
@@ -67,7 +67,7 @@ export default function MotionSpeech({ project, clip, track, apply, say }) {
     try {
       const edit = result.groups.length ? speechEdit(result.groups, chosen, shorten, result.length) :
         { spans: [{ start:0, end:result.length, from:0 }] };
-      if (isVideo && layout !== 'off') video = await motionVideo(file, controller.signal);
+      if (isVideo && layout !== 'off') video = await localVideo(file, controller.signal);
       controller.signal.throwIfAborted();
       apply({ audio:result.audio, name:file.name || say('sceneAudio'), offset:Number(offset), spans:edit.spans,
         volume:1, audible:true, video, layout, scale:0.28 },
