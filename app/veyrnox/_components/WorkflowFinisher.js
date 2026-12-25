@@ -5,7 +5,8 @@ import { button, field, primary } from './motionControls.js';
 
 const choices = {
   transition: ['cut','dissolve','wipe-left','dip-black'], movement: ['in','out'],
-  seconds: [1,2,3,4,5,6,8,10], effect: ['none','mono','sepia','soft-glow','old-film','chromatic','grain','vignette','pixelate'],
+  seconds: Array.from({ length: 10 }, (_, index) => index + 1),
+  effect: ['none','mono','sepia','soft-glow','old-film','chromatic','grain','vignette','pixelate'],
   aspect: ['source','16:9','9:16','1:1','4:5'], height: [480,720,1080,2160],
 };
 const fallbackError = 'failed';
