@@ -21,7 +21,8 @@ import {
   toggleKindFilter,
 } from '../_lib/oddlingExplore';
 
-const cardAction = 'pointer-events-auto rounded-full bg-white px-3 py-1.5 text-xs font-bold text-neutral-900 hover:bg-neutral-200 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent';
+// Pressable only while the overlay shows: an unseen button must not take a tap meant for the card.
+const cardAction = 'group-focus-within:pointer-events-auto group-hover:pointer-events-auto rounded-full bg-white px-3 py-1.5 text-xs font-bold text-neutral-900 hover:bg-neutral-200 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent';
 
 /** Explore's own state, kept by the studio so it survives a trip to History. */
 export function useOddlingExplore() {

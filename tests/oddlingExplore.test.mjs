@@ -131,6 +131,9 @@ test('the whole gallery card opens the sheet through a real button and keeps Rec
     assert.doesNotMatch(card, /<article[^>]*onClick/, 'no click handler on an element that holds other buttons');
     assert.match(card, /pointer-events-none absolute inset-x-0 bottom-0 z-20/, 'the actions sit above the stretched button and let the rest of the card through');
     assert.match(card, /group-focus-within:opacity-100/, 'keyboard focus reveals the actions');
+    const action = explore.match(/const cardAction = '([^']*)'/)[1].split(' ');
+    assert.ok(action.includes('group-hover:pointer-events-auto') && action.includes('group-focus-within:pointer-events-auto'));
+    assert.ok(!action.includes('pointer-events-auto'), 'an unseen action must not take a tap meant for the card');
     assert.match(card, /<h3 className="sr-only [^"]*pointer-coarse:not-sr-only[^"]*">\{oddling\.name\}/, 'every card has a heading, and a touch screen shows it');
 });
 
