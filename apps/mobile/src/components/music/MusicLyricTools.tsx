@@ -24,7 +24,7 @@ export function MusicLyricTools({ value, max, onChange, selection, onSelectionCh
     value: string; max: number; onChange: (value: string) => void; selection?: LyricSelection;
     onSelectionChange: (selection: LyricSelection) => void; onFocus: () => void; tools?: MusicLyricToolSet;
 }) {
-    const lists = useOptionLists<'structure' | 'editLines'>(), structure = lists.list('structure'), editLines = lists.list('editLines');
+    const lists = useOptionLists<'structure' | 'editLines'>(), structure = lists.list('structure'), editLines = lists.list('editLines'), editOpener = lists.opener('editLines');
     const [coWriting, setCoWriting] = useState(false);
     const [request, setRequest] = useState('');
     const [selectionError, setSelectionError] = useState<'selectLines' | 'selectionTooFar' | null>(null);
@@ -41,7 +41,7 @@ export function MusicLyricTools({ value, max, onChange, selection, onSelectionCh
         <View accessibilityRole="toolbar" style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             <ComposerIconButton icon="treeStructure" label={t('app.music.suno.structure')} {...lists.opener('structure')} />
             <ComposerIconButton icon="chat" label={t('app.music.suno.coWrite')} disabled={!tools?.coWrite} onPress={() => { lists.setOpen(null); setCoWriting(true); }} />
-            <ComposerIconButton icon="textLines" label={t('music.lyricTools.editLines')} disabled={!onEditSelection || tools?.editDisabled} {...lists.opener('editLines')} />
+            <ComposerIconButton icon="textLines" label={t('music.lyricTools.editLines')} disabled={!onEditSelection || tools?.editDisabled} {...editOpener} onPress={() => { setSelectionError(null); editOpener.onPress(); }} />
             <ComposerIconButton icon="expand" label={t('music.lyricTools.focus')} onPress={onFocus} />
             {tools?.onExpandStyle ? <ComposerIconButton icon="magicWand" label={t('music.lyricTools.expandStyle')} onPress={tools.onExpandStyle} /> : null}
         </View>

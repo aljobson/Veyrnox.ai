@@ -780,3 +780,14 @@ test('Suno Describe offers title and length for an instrumental only, and sends 
     const call = mockApi.request.mock.calls.find(([path]) => path.endsWith('/generation-quotes'))!;
     expect(JSON.parse(call[1].body)).toMatchObject({ title: 'Evening', duration_seconds: chosen, variety: null, instrumental: true });
 });
+
+test('an open list closes when the switch that owns its chip changes', async () => {
+    const open = () => root.container.queryAll(n => n.props.testID === 'option-list');
+    const suno = crunEntitlements.models[1];
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? { ...crunEntitlements, models: [suno] } : baseResponse(path, init));
+    await mount(); await mode('custom');
+    await openSheet(SHEET.duration); expect(open()).toHaveLength(1);
+    await mode('simple'); expect(open()).toHaveLength(0);
+    await openSheet(SHEET.style); expect(open()).toHaveLength(1);
+    await sing(); expect(open()).toHaveLength(0);
+});

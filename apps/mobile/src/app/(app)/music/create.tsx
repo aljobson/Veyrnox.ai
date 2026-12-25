@@ -232,7 +232,7 @@ export default function MusicCreate() {
     const chips = <OptionChipRow>
         {engines.length > 1 ? <OptionChip icon="cube" setting={t('create.model')} value={model?.name ?? t('chat.model.title')} {...lists.opener('model')} /> : null}
         <ToggleChip icon={input.instrumental ? 'musicNote' : 'microphone'} setting={t('music.create.instrumental')} value={t(input.instrumental ? 'music.create.instrumental' : 'music.about.vocals')}
-            on={input.instrumental} disabled={!model?.controls.instrumental || voiceLocked} onChange={on => updateDirection({ ...direction, voice: on ? 'Instrumental' : '' }, on)} />
+            on={input.instrumental} disabled={!model?.controls.instrumental || voiceLocked} onChange={on => { lists.setOpen(null); updateDirection({ ...direction, voice: on ? 'Instrumental' : '' }, on); }} />
         {!input.instrumental && songLanguages.length > 0 ? <OptionChip icon="globe" setting={t('music.create.songLanguage')} value={selectedLanguage} {...lists.opener('language')} /> : null}
         {simple && suno && !describe.duration ? <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={t('music.create.suno.gender.auto')} disabled disabledHint={t('music.create.suno.autoLength')} onPress={() => undefined} />
             : <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={`${input.duration}s`} spoken={t('music.create.duration', { seconds: input.duration })} {...lists.opener('duration')} />}
@@ -410,7 +410,7 @@ export default function MusicCreate() {
                                 }} />
                             <Button size="sm" variant="tertiary" label={t('beatLabs.cancel')} onPress={() => setOffer(null)} />
                         </View> : null}
-                        <MusicModeSwitch mode={input.mode} onChange={mode => edit({ mode })} />
+                        <MusicModeSwitch mode={input.mode} onChange={mode => { lists.setOpen(null); edit({ mode }); }} />
                         <CreateBox on={oneBox}>
                         {simple ? <PromptBox accessibilityLabel={t('music.create.prompt')} placeholder={t('music.create.prompt')} value={split.text}
                             enhanceLabel={t('app.music.suno.surprise')} enhanceIcon="magicWand" onEnhance={() => setWords(nextMusicPrompt(split.text))}

@@ -30,7 +30,6 @@ const has = (text: string) => textOf(root.container).includes(text);
 const controls = (role: string) => root.container.queryAll(n => n.props.accessibilityRole === role);
 const button = (label: string) => controls('button').find(n => n.props.accessibilityLabel === label || textOf(n) === label)!;
 const click = async (node: any) => { expect(node).toBeDefined(); await act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); };
-const choice = (label: string) => controls('radio').find(n => n.props.accessibilityLabel === label)!;
 const press = async (label: string) => click(button(label));
 async function open(label: string) { await click(controls('button').find(n => String(n.props.accessibilityLabel ?? '').startsWith(`${label}, `))); }
 async function stage(index: number) { await click(controls('tab').find(n => n.props.accessibilityLabel === FILM_STAGES[index][1])); }

@@ -14,13 +14,12 @@ export function EditorShapeRow({ canvas, timeline, open, onOpen, onCanvas, onSet
     const original = useMemo(() => originalAspect(timeline), [timeline]);
     const pick = (aspect_ratio: Canvas['aspect_ratio']) => { if (aspect_ratio !== canvas.aspect_ratio) onCanvas({ aspect_ratio }); };
     return <View style={styles.simplePreviewFooter}>
-        {open ? <ScrollView testID="editor-shape-choices" horizontal showsHorizontalScrollIndicator={false} style={styles.shapeStrip} contentContainerStyle={styles.shapeStripContent}>
+        {open ? <><ScrollView testID="editor-shape-choices" horizontal showsHorizontalScrollIndicator={false} style={styles.shapeStrip} contentContainerStyle={styles.shapeStripContent}>
             <View accessibilityRole="radiogroup" accessibilityLabel={t('editor.shape')} style={styles.shapeStripContent}>
                 {RATIOS.map(ratio => <Choice key={ratio} radio compact label={ratio} selected={canvas.aspect_ratio === ratio} onPress={() => pick(ratio)} />)}
                 {original && !RATIOS.includes(original) ? <Choice radio compact label={t('editorParity.original')} selected={canvas.aspect_ratio === original} onPress={() => pick(original)} /> : null}
             </View>
-            <Action label={t('editorParity.canvasSettings')} onPress={onSettings} compact />
-        </ScrollView> : <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.eyebrow}>{t('editor.pREVIEW')}</Text>}
+        </ScrollView><Action label={t('editorParity.canvasSettings')} onPress={onSettings} compact /></> : <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.eyebrow}>{t('editor.pREVIEW')}</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel={`${t('editor.shape')} · ${canvas.aspect_ratio}`} accessibilityState={{ expanded: open }} onPress={() => onOpen(!open)}
             style={({ pressed }) => [styles.previewAspect, pressed && styles.pressed]}><Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.previewAspectText}>{String.fromCodePoint(9635)} {canvas.aspect_ratio}</Text></Pressable>
     </View>;
