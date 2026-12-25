@@ -15,6 +15,13 @@ import { gatewayFetch } from '../_lib/gateway';
 import { useCinemaPreview } from './preview';
 import { MusicBestOf } from '../_components/music/MusicBestOf';
 
+import { CommunityEntry } from './CommunityEntry';
+
+// True only for a visit to /social-cinema#community; plain visits render as before.
+const watchHash = (notify) => { window.addEventListener('hashchange', notify); return () => window.removeEventListener('hashchange', notify); };
+const communityHash = () => window.location.hash === '#community';
+const noHash = () => false;
+
 const identity = () => getSession()?.user?.id || '';
 const noIdentity = () => '';
 
@@ -38,6 +45,12 @@ export function SocialCinema() {
   const [viewingOpen, setViewingOpen] = useState(false);
   const account = useSyncExternalStore(onSessionChange, identity, noIdentity);
   const preview = useCinemaPreview();
+  const community = useSyncExternalStore(watchHash, communityHash, noHash);
+  const choose = (index) => {
+    setStream('cinema'); setSection(index);
+    requestAnimationFrame(() => document.getElementById('cinema-sections')?.scrollIntoView({ block: 'start' }));
+  };
+  const joinCreator = () => { const heading = document.getElementById('profile-title'); heading?.scrollIntoView({ block: 'start' }); heading?.focus(); };
   return <div className="mx-auto max-w-[1300px] px-4 py-10 pb-40 sm:px-6 sm:py-16 sm:pb-32"><div className="max-w-[1052px]">
     <header className="max-w-2xl">
       <p className="mb-4 text-sm font-semibold text-vx-accent">{t('streaming.kicker')}{viewingOpen ? '' : t("cinema.socialCinema.inDevelopment")}</p>
@@ -45,13 +58,14 @@ export function SocialCinema() {
       <p className="mt-6 text-lg leading-relaxed text-vx-fg-body">{t('streaming.description')}</p>
       <p className="mt-3 text-sm text-vx-fg-muted">{t('streaming.privateByDefault')}</p>
     </header>
+    {community && <CommunityEntry signedIn={Boolean(account)} onChoose={choose} onJoinCreator={preview ? joinCreator : undefined} />}
     <nav aria-label={t("label.Social Cinema")} className="mt-10 flex gap-2 overflow-x-auto border-b border-vx-border pb-3">
       {streams.map(([key, label, icon]) => <button key={key} type="button" data-testid={`stream-${key}`}
         aria-current={stream === key ? 'page' : undefined} onClick={() => setStream(key)}
         className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-4 text-sm font-bold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent ${stream === key ? 'border-vx-accent bg-vx-accent/10 text-vx-accent' : 'border-vx-border text-vx-fg-muted hover:bg-vx-panel'}`}><StreamIcon kind={icon}/>{t(label)}</button>)}
     </nav>
     {stream === 'cinema' ? <>
-      <nav aria-label={t('streaming.cinemaSections')} className="mt-6 flex gap-1 overflow-x-auto border-b border-vx-border pb-3">
+      <nav id="cinema-sections" aria-label={t('streaming.cinemaSections')} className="mt-6 flex gap-1 overflow-x-auto border-b border-vx-border pb-3">
         {sections(t).map(([label], index) => <button key={label} type="button"
           aria-current={section === index ? 'page' : undefined} onClick={() => setSection(index)}
           className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent ${section === index ? 'bg-vx-accent text-vx-accent-ink' : 'text-vx-fg-muted hover:bg-vx-panel'}`}>{label}</button>)}
@@ -66,7 +80,7 @@ export function SocialCinema() {
       <MusicBestOf emptyMessage={t('streaming.songs.empty')} />
     </section>}
     {preview && <section className="border-t border-vx-border pt-8" aria-labelledby="profile-title">
-      <h2 id="profile-title" className="text-xl font-extrabold">{t("cinema.socialCinema.yourSocialCinemaProfile")}</h2>
+      <h2 id="profile-title" tabIndex={-1} className="text-xl font-extrabold">{t("cinema.socialCinema.yourSocialCinemaProfile")}</h2>
       {account ? <Profile key={account} /> : <div className="mt-4"><p className="mb-4 text-vx-fg-body">{t("cinema.socialCinema.useYourVeyrnoxAiAccountTo")}</p><Button onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</Button></div>}
     </section>}
   </div></div>;

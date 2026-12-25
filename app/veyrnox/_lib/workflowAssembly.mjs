@@ -16,7 +16,7 @@ export function assembleTimeline(mode, sources, options) {
   for (const source of sources) {
     const image = source.kind === 'image';
     const len = image ? seconds * FPS : source.frames;
-    const moving = image && mode === 'animate';
+    const moving = image && (mode === 'animate' || mode === 'sequence');
     const blend = transition !== 'cut' && timeline.video.length > 0;
     timeline = checked(addSequenceMedia(timeline, source));
     timeline = checked(addSequenceClip(timeline, 'video', source.id, {

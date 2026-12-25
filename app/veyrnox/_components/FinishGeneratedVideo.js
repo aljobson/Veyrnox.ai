@@ -78,7 +78,7 @@ function ImportClip({ job, say, draft }) {
           {['video','frames','extend','restyle'].map(key=><option key={key} value={key}>{say(key)}</option>)}
         </select>
       </label>
-      <WorkflowFinisher key={mode} mode={mode} say={say} initial={initial} />
+      <WorkflowFinisher key={mode} mode={mode} say={say} initial={initial} target={draft?.target} />
     </>}
   </div>;
 }
