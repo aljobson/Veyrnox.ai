@@ -69,9 +69,19 @@ test('balance lookup is gated by a stored session and warns before Create', () =
 
 test('the builder cannot widen a phone-sized page: its columns allow themselves to shrink', () => {
   assert.match(source, /<aside data-assistant-target="oddlings\.builder"[^>]*className="flex min-w-0 flex-col /);
-  assert.match(source, /lg:grid-cols-\[340px_minmax\(0,1fr\)\] xl:grid-cols-\[400px_minmax\(0,1fr\)\]/);
+  assert.match(source, /lg:grid-cols-\[340px_minmax\(0,1fr\)\] /);
+  assert.match(source, /xl:grid-cols-\[400px_minmax\(0,1fr\)\]/);
   assert.match(source, /<section aria-label="Oddling library" className="min-w-0 /);
   assert.match(catalog, /aria-label="Oddling catalog" className="min-w-0 /);
+});
+
+test('the cast count and headline come first, above the builder on a phone and above the cast on a desktop', () => {
+  const headline = source.indexOf('Your original character, your recurring hit.');
+  assert.ok(headline > 0 && headline < source.indexOf('<aside '), 'a phone stacks in source order');
+  assert.ok(source.indexOf('{humanCount} · {beingCount}') < headline, 'the count leads the headline');
+  assert.match(source, /<header className="[^"]*lg:col-start-2 lg:row-start-1/);
+  assert.match(source, /<section aria-label="Oddling library" className="[^"]*lg:col-start-2 lg:row-start-2"/);
+  assert.equal(source.match(/<h1/g).length, 1);
 });
 
 test('character type leads the catalog as its own open section and is not repeated', () => {
