@@ -1,9 +1,9 @@
 import test from 'node:test';
+import { appleKeys, idToken } from './helpers/appleIdentity.mjs';
 import assert from 'node:assert/strict';
 import { appleRevocationKey, isAppleAuthorizationCode, revokeAppleAccess } from '../lib/appleTokenRevocation.js';
 
 const SUBJECT = '000123.abcdef.0456';
-const idToken = (sub) => `h.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.s`;
 const CODE = 'c0123456789abcdef.0.mrtxy.AbC-dEf_123';
 const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
 const der = Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64');
@@ -19,6 +19,7 @@ function apple({ token = { status: 200, body: { refresh_token: 'r-secret', id_to
     globalThis.fetch = async (url, init) => {
         const form = new URLSearchParams(init.body);
         calls.push({ url: String(url), method: init.method, form });
+        if (String(url).endsWith('/auth/keys')) return Response.json(appleKeys);
         const answer = String(url).endsWith('/auth/token') ? token : revoke;
         if (answer.fail) throw new Error('network r-secret');
         return new Response(answer.body ? JSON.stringify(answer.body) : null, { status: answer.status });
@@ -29,8 +30,8 @@ test('trades the one-time code for a token and revokes that token', async () => 
     apple();
     assert.equal(await revokeAppleAccess(CODE, SUBJECT, env), true);
     assert.deepEqual(calls.map((c) => [c.method, c.url]), [
-        ['POST', 'https://appleid.apple.com/auth/token'], ['POST', 'https://appleid.apple.com/auth/revoke']]);
-    const [trade, revoke] = calls.map((c) => Object.fromEntries(c.form));
+        ['POST', 'https://appleid.apple.com/auth/token'], ['GET', 'https://appleid.apple.com/auth/keys'], ['POST', 'https://appleid.apple.com/auth/revoke']]);
+    const [trade, , revoke] = calls.map((c) => Object.fromEntries(c.form));
     assert.equal(trade.grant_type, 'authorization_code');
     assert.equal(trade.code, CODE);
     assert.equal(trade.client_id, 'ai.veyrnox.app');
@@ -62,12 +63,18 @@ test('without a linked Apple identity the one-time code is never exchanged', asy
     assert.deepEqual(calls, []);
 });
 
-test('a different Apple ID on the phone is left alone and reported as not disconnected', async () => {
-    for (const [answer, subject] of [[idToken('someone-else'), SUBJECT], ['garbage', SUBJECT], [undefined, SUBJECT]]) {
+test('only a verified identity for this app and the linked account can revoke access', async () => {
+    const mismatched = idToken('someone-else');
+    const forged = idToken(SUBJECT).split('.').slice(0, 2).join('.') + '.' + mismatched.split('.')[2];
+    for (const answer of [
+        mismatched, forged, 'garbage', undefined, idToken(SUBJECT, { exp: 0 }),
+        idToken(SUBJECT, { iss: 'elsewhere' }), idToken(SUBJECT, { aud: 'another-app' }),
+    ]) {
         calls = [];
         apple({ token: { status: 200, body: { refresh_token: 'r-secret', id_token: answer } } });
-        assert.equal(await revokeAppleAccess(CODE, subject, env), false);
-        assert.deepEqual(calls.map((c) => c.url), ['https://appleid.apple.com/auth/token']);
+        assert.equal(await revokeAppleAccess(CODE, SUBJECT, env), false);
+        assert.equal(calls[0].url, 'https://appleid.apple.com/auth/token');
+        assert.ok(calls.every(c => !c.url.endsWith('/auth/revoke')));
     }
 });
 
