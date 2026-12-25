@@ -77,3 +77,14 @@ export answers `export_unavailable` instead of leaving saved beats out. For prod
 staging check above (two browsers, media, keyboard, both widths) has passed, first confirm that the privacy export
 itself answers in production: `PRIVACY_EXPORT_ENABLED` is not in `wrangler.jsonc`, and without it the export is 404 and
 the new sections reach nobody. Then the owner adds the same key to the production string. No app build is needed: the phone asks the server each time the screen opens.
+
+**Amendment 2 (2026-12-25): production is on, at the owner's word.** `"beatCloud":true` is in the production
+`MUSIC_RUNTIME_FLAGS`, and `"privacyExport":true` is in both `APP_RUNTIME_FLAGS` (ADR-0250 amendment 1), because the
+export was confirmed off in production and amendment 1 above requires it first. 0742 was applied to production before
+the switch. Keep `privacyExport` on while `beatCloud` is on. To roll back, set `beatCloud` to false: account saves stop,
+and device copies and rows already saved stay.
+
+The staging check that amendment 1 asks for passed on 2026-12-25 against the merged code: two browsers, both conflict
+choices, restoring an earlier version, a recording uploaded and read back at full size, the full export with its beat
+sections, and removal from the account (e2e run 51770685421, the six cloud saving tests); then keyboard only at phone
+and desktop widths (e2e run 51771394885).
