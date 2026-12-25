@@ -7,6 +7,8 @@ import { formats, sceneLengths } from '../_lib/motionFormats.mjs';
 import { motionTemplates } from '../_lib/motionTemplates.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
+import { motionQuote } from '../_lib/motionDraft.js';
+import { planSequence } from '../_lib/motionSequence.js';
 import { MotionSequence } from './MotionSequence.js';
 import { gatewayFetch } from '../_lib/gateway.js';
 import { startVoice } from '../_lib/motionVoice.mjs';
@@ -68,7 +70,7 @@ function WorkspaceColors({ say, apply }) {
   );
 }
 
-export default function MotionStudio({ initial, resume, onClose }) {
+export default function MotionStudio({ initial, resume, onClose, catalog }) {
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
   const template = motionTemplates.find(item => item.id === initial.template);
@@ -140,6 +142,23 @@ export default function MotionStudio({ initial, resume, onClose }) {
   const duration = project.scenes.length * project.seconds;
   const index = Math.min(project.scenes.length - 1, Math.floor(time / project.seconds));
   const scene = project.scenes[index];
+  const [kind,setKind] = useState('video');
+  const [choice,setChoice] = useState('');
+  const [reference,setReference] = useState(null);
+  const { live, models, loading:pricingLoading, reload } = catalog;
+  const priced = live && !pricingLoading;
+  const quote = useMemo(()=>motionQuote(priced ? models : [],project,index,kind,!!reference,choice),
+    [priced,models,project,index,kind,reference,choice]);
+  const pricing = { ...quote, kind, setKind, setChoice, reference, setReference, loading:pricingLoading, reload };
+  function showOptions() {
+    setDraft(true);
+    requestAnimationFrame(() => shotPanel.current?.scrollIntoView({ block: 'start' }));
+  }
+  function reviewGeneration() {
+    if (!live) return reload();
+    if (!quote.total) return showOptions();
+    setSequence(planSequence(project,kind,quote.selected,reference ? project.scenes.map(()=>reference.id) : null));
+  }
   const [width, height] = formats[project.ratio];
   const format = motionFormat();
   const busy = recording || loading || Boolean(project.footage && base && !reel && !reelError);
@@ -390,11 +409,15 @@ export default function MotionStudio({ initial, resume, onClose }) {
   return (
     <Modal aria-labelledby="motion-title" onCancel={close} className="items-center justify-center p-2 sm:p-6">
       <div className="max-h-[96dvh] w-full max-w-6xl overflow-y-auto overscroll-contain rounded-2xl border border-vx-border bg-vx-base">
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-vx-border bg-vx-base px-5 py-3">
+        <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-vx-border bg-vx-base px-5 py-3">
           <div>
             <p className="text-xs font-semibold text-vx-accent">{say('wordmark')} {template.collection}</p>
             <h2 id="motion-title" className="vx-display text-2xl">{template.name}</h2>
           </div>
+          <button type="button" className={primary + ' order-last w-full tabular-nums sm:order-none sm:ms-auto sm:w-auto'}
+            disabled={discard || locked || pricingLoading} onClick={reviewGeneration}>
+            {quote.total ? say('generateTotal',{total:quote.total}) : pricingLoading ? say('checking') : live ? say('priceSettings') : say('priceRetry')}
+          </button>
           <button type="button" className={button} onClick={close}>{recording ? say('stop') : say('close')}</button>
         </header>
         {discard && <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-vx-border p-5">
@@ -449,10 +472,14 @@ export default function MotionStudio({ initial, resume, onClose }) {
           </div>
           <div className="min-w-0">
             <p className="mb-3 text-sm leading-6 text-vx-fg-body">{template.direction}</p>
-            <button className={button + ' mb-3 text-vx-accent'} type="button" disabled={locked} onClick={() => {
-              setDraft(true);
-              requestAnimationFrame(() => shotPanel.current?.scrollIntoView({ block: 'start' }));
-            }}>{say('build')}</button>
+            <div className="mb-3 space-y-2 rounded-2xl border border-vx-border bg-vx-panel p-3 text-sm">
+              {quote.total ? <>
+                <p className="font-bold">{quote.selected.name} · {kind==='video' ? say('video') : say('image')}</p>
+                <p className="text-vx-accent">{say(project.scenes.length===1?'singleCost':'shotCost',{count:project.scenes.length,price:quote.selected.credits})}</p>
+                <p className="text-xs text-vx-fg-muted">{say('pricingHint')}</p>
+              </> : <p role="status">{pricingLoading ? say('checking') : say('unpriced')}</p>}
+              <button className={button} type="button" disabled={locked} onClick={showOptions}>{say('changeSetup')}</button>
+            </div>
             {base && (reelError ? <p role="status">{say('unavailable')}</p> : (
               <label className="mb-3 flex min-h-11 items-center gap-3 text-sm">
                 <input type="checkbox" checked={project.footage} disabled={playing || recording || loading} onChange={event => patch({ footage: event.target.checked })} />
@@ -521,12 +548,12 @@ export default function MotionStudio({ initial, resume, onClose }) {
                 <button type="button" className={button} disabled={index === project.scenes.length - 1} onClick={() => changeOrder(index + 1)}>{say('later')}</button>
                 <button type="button" className={button} disabled={project.scenes.length === 1} onClick={() => changeOrder('remove')}>{say('remove')}</button>
               </div>
-              <button type="button" ref={shotPanel} aria-expanded={draft} className={button + ' scroll-mt-24 text-vx-accent'} onClick={() => setDraft(!draft)}>{say('plan')}</button>
+              <button type="button" ref={shotPanel} aria-expanded={draft} className={button + ' scroll-mt-44 text-vx-accent'} onClick={() => setDraft(!draft)}>{say('plan')}</button>
               {draft && <>
                 <label className="block">{say('subject')}<input className={field} value={project.subject} maxLength={160} onChange={event => patch({ subject: event.target.value })} /></label>
                 <label className="block">{say('direction')}<textarea className={field} rows={3} value={project.direction} maxLength={600} onChange={event => patch({ direction: event.target.value })} /></label>
                 <label className="block">{say('beat')}<input className={field} value={scene.step} maxLength={200} onChange={event => edit('step', event.target.value)} /></label>
-                <PromptDraft project={project} index={index} say={say} save={save} review={setSequence} />
+                <PromptDraft pricing={pricing} project={project} index={index} say={say} save={save} review={setSequence} />
               </>}
             </fieldset>
           </div>
