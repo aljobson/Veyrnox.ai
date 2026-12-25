@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { CatalogTemplateRun } from './CatalogTemplateRun.js';
 import { TemplatePreview } from './TemplatePreview.js';
+import { MotionCollection } from './MotionCollection.js';
 import {
   MUSIC_SAMPLE_PREVIEW_SECONDS,
   startMusicSamplePreview,
@@ -277,6 +278,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
   const info = PROVIDERS.find(item => item.id === provider);
   return (
     <section className="mt-10" data-testid="template-catalog">
+      <MotionCollection />
       {crunPreviewCount !== null && (
         <p className="mb-5 text-xs font-semibold text-vx-fg-muted" data-testid="crun-template-count">
           {t('app.templates.crunSummary', { count: crunPreviewCount.toLocaleString() })}
