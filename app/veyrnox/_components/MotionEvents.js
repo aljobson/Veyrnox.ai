@@ -134,7 +134,7 @@ function EventPreview({ say, locale, event, headingId }) {
         <span className="pointer-events-none absolute start-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white">Veyrnox.ai</span>
       </div>
       <div className="p-4">
-        <h4 id={headingId} className="text-xs font-semibold uppercase tracking-wide text-vx-fg-muted">{say('previewTitle')}</h4>
+        <h4 id={headingId} className="text-xs font-semibold text-vx-fg-muted">{say('previewTitle')}</h4>
         <p className="mt-1 text-lg font-bold">{name}</p>
         <p className="text-sm text-vx-fg-body">{say("event." + event.id + ".idea")}</p>
         <p className="mt-2 text-xs font-semibold text-vx-fg-muted">

@@ -138,7 +138,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
         {offers.map(item => <option key={item.model.id} value={item.model.id}>{item.model.name}</option>)}
       </select>
     </label>
-    {offers.length > 1 && <details className="rounded-xl border border-vx-border p-3">
+    {offers.length > 1 && <details className="rounded-xl border border-vx-field p-3">
       <summary className="cursor-pointer font-semibold">{tr('compare')} · {offers.length}</summary>
       <input className={field} type="search" aria-label={tr('find')} placeholder={tr('find')}
         value={search} onChange={e => setSearch(e.target.value)} />
@@ -218,8 +218,8 @@ export function MotionSettingsPicker({ state, onExample }) {
   useEffect(() => {
     const key = new URLSearchParams(window.location.search).get('workflow');
     if (!Object.hasOwn(workflows, key)) return;
-    const requested = new URLSearchParams(window.location.search).get('finish') === '1';
-    const frame = requestAnimationFrame(() => { setMode(key); setOpen(true); setLocal(requested && !!finishingMode(key)); });
+    const localRequested = new URLSearchParams(window.location.search).get('finish') === '1';
+    const frame = requestAnimationFrame(() => { setMode(key); setOpen(true); setLocal(localRequested && !!finishingMode(key)); });
     return () => cancelAnimationFrame(frame);
   }, []);
   const say = key => tOr(state.t, 'app.workflow.' + key, copy[key]);
@@ -237,7 +237,7 @@ export function MotionSettingsPicker({ state, onExample }) {
     <button type="button" className={button + ' w-full text-vx-accent'} aria-expanded={open}
       onClick={() => { setApplied(false); setOpen(!open); }}>{say('title')} {open ? '−' : '+'}</button>
     {applied && <p role="status" className="text-vx-fg-body">{say('prepared')}</p>}
-    {open && <div className="space-y-3 rounded-2xl border border-vx-border bg-vx-panel p-4">
+    {open && <div className="space-y-3 rounded-2xl border border-vx-field bg-vx-panel p-4">
       <label className="block font-bold">{say('select')}
         <select className={field} value={mode} onChange={event => select(event.target.value, false)}>
           {Object.keys(workflows).map(key => <option key={key} value={key}>{say(key)}</option>)}
