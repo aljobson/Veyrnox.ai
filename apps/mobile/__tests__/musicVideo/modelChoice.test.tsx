@@ -75,6 +75,11 @@ const waitForQuote = async () => {
 };
 const nodes = (predicate: (p: any) => boolean) => root.container.queryAll(node => predicate(node.props));
 const byTestId = (id: string) => nodes(p => p.testID === id);
+// The list of models closes after a choice, so it is opened again to look at it.
+const openModels = async () => {
+    const chip = nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').startsWith(`${t('app.music.video.model.label')}: `))[0];
+    if (!chip.props.accessibilityState?.expanded) { await act(async () => { chip.props.onClick({ nativeEvent: {} }); }); await flush(); }
+};
 const textOf = (node: { children: unknown[] }): string =>
     node.children.map(c => (typeof c === 'string' || typeof c === 'number' ? String(c) : textOf(c as { children: unknown[] }))).join('');
 const quoteBodies = () => mockRequest.mock.calls
@@ -162,7 +167,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(quoteBodies().length).toBeGreaterThanOrEqual(1);
         expect(quoteBodies().at(-1)).not.toHaveProperty('model');
 
-        // Open the Model sheet.
+        // Open the list of models.
         const modelChip = nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').includes(t('app.music.video.model.label')))[0];
         await act(async () => { modelChip.props.onClick({ nativeEvent: {} }); });
         await flush();
@@ -182,7 +187,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         await waitForQuote();
         expect(quoteBodies().at(-1)).not.toHaveProperty('model');
 
-        // Open the Model sheet.
+        // Open the list of models.
         const modelChip = nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').includes(t('app.music.video.model.label')))[0];
         await act(async () => { modelChip.props.onClick({ nativeEvent: {} }); });
         await flush();
@@ -203,6 +208,8 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         await act(async () => { klingOption.props.onClick({ nativeEvent: {} }); });
         await waitForQuote();
 
+        expect(byTestId('video-model-kling-2.6-pro-kie')).toHaveLength(0);
+        await openModels();
         expect(byTestId('video-model-kling-2.6-pro-kie')[0].props.accessibilityState).toEqual({ checked: true });
         expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState).toEqual({ checked: false });
         expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Kling 2.6 Pro');
@@ -211,6 +218,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         // Switch back to Veo 3.1 Lite (default).
         await act(async () => { byTestId('video-model-veo-3.1-lite-kie')[0].props.onClick({ nativeEvent: {} }); });
         await waitForQuote();
+        await openModels();
 
         expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState).toEqual({ checked: true });
         expect(textOf(byTestId('video-receipt-settings')[0])).toContain('Veo 3.1 Lite');
@@ -223,7 +231,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         await render(<VideoForm who={who} initialSong={null} modelsEnabled />);
         const box = () => nodes(p => p.testID === 'video-look' && typeof p.onChangeText === 'function')[0];
         const type = async (words: string) => { await act(async () => { box().props.onChangeText(words); }); await waitForQuote(); };
-        const pick = async (id: string) => { await act(async () => { byTestId(`video-model-${id}`)[0].props.onClick({ nativeEvent: {} }); }); await flush(); };
+        const pick = async (id: string) => { await openModels(); await act(async () => { byTestId(`video-model-${id}`)[0].props.onClick({ nativeEvent: {} }); }); await flush(); };
         await type('a');
         const longest = Math.max(...quoteBodies().at(-1).shots.map((shot: string) => [...shot].length));
         // The longest shot is now exactly as long as a shot may be, so only the look beside it is too much for Wan.
@@ -257,7 +265,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         await type('a'.repeat(2999));
         expect(box().props.value).toHaveLength(2999);
         await open(t('app.music.video.step.look'));
-        await type('a'.repeat(2998), 'video-look-pinned');
+        await type('a'.repeat(2998));
         expect(box().props.value).toHaveLength(2998);
         // Back under the limit, the box holds to it again.
         await type('a'.repeat(2400));
@@ -294,7 +302,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
             expect(byTestId('video-model-kling-2.6-pro-kie')[0].props.accessibilityState.checked).toBe(false);
         };
         if (action === 'rotate' || action === 'quality') {
-            await press(chip('app.music.video.part.shape'));
+            await press(chip(action === 'rotate' ? 'app.music.video.part.shape' : 'app.music.video.output.quality'));
             const label = action === 'rotate' ? t('app.music.video.part.portrait') : '720p';
             await press(nodes(p => p.accessibilityRole === 'radio' && p.accessibilityLabel === label)[0]);
         } else {
@@ -303,9 +311,10 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
             if (action === 'switch') {
                 await press(byTestId('video-model-kling-2.6-pro-kie')[0]);
                 expect(textOf(model())).toContain('83');
+                await openModels();
                 await press(byTestId('video-model-veo-3.1-lite-kie')[0]);
             }
-            if (action === 'dismiss') await press(nodes(p => p.accessibilityLabel === t('common.close') && p.onClick)[0]);
+            if (action === 'dismiss') { await press(model()); expect(byTestId('video-model-veo-3.1-lite-kie')).toHaveLength(0); }
         }
         await act(async () => { finish(); });
         await flush();
@@ -314,7 +323,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(restored?.part).toMatchObject({ aspect: action === 'rotate' ? '9:16' : '16:9', resolution: action === 'quality' ? '720p' : '1080p' });
         expect(textOf(chip('app.music.video.part.shape'))).toContain(restored!.part.aspect);
         expect(textOf(chip('app.music.video.output.quality'))).toContain(restored!.part.resolution);
-        await press(model());
+        await openModels();
         if (action === 'switch') checkLite();
         else {
             expect(textOf(model())).toContain('Kling');
@@ -336,6 +345,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         const chip = () => nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel).includes(t('app.music.video.model.label')))[0];
         await act(async () => { chip().props.onClick({ nativeEvent: {} }); });
         const select = async (id: string) => {
+            await openModels();
             await act(async () => { byTestId(`video-model-${id}`)[0].props.onClick({ nativeEvent: {} }); });
         };
         await select('kling-2.6-pro-kie');
@@ -345,6 +355,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(textOf(chip())).toContain('83');
         await select('veo-3.1-lite-kie');
         expect(textOf(chip())).toContain('23');
+        await openModels();
         expect(byTestId('video-model-veo-3.1-lite-kie')[0].props.accessibilityState.checked).toBe(true);
         expect(byTestId('video-model-kling-2.6-pro-kie')[0].props.accessibilityState.checked).toBe(false);
     });
@@ -368,7 +379,9 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         await press(modelChip());
         const offered = MUSIC_VIDEO_MODELS.filter(m => m.aspects.includes(aspect));
         for (const model of [...offered.slice(1), MUSIC_VIDEO_MODEL]) {
+            await openModels();
             await press(byTestId(`video-model-${model.id}`)[0]);
+            await openModels();
             const selected = offered.filter(m => byTestId(`video-model-${m.id}`)[0].props.accessibilityState.checked);
             expect(selected.map(m => m.id)).toEqual([model.id]);
             expect(textOf(modelChip())).toContain(model.name);
@@ -428,6 +441,7 @@ describe('AI Music Video model choice (musicVideoModels)', () => {
         expect(quoteBodies().at(-1).shots).toHaveLength(3);
 
         // Switching back to 8s Veo 3.1 Lite refits back to 2 shots and omits model.
+        await openModels();
         await act(async () => { byTestId('video-model-veo-3.1-lite-kie')[0].props.onClick({ nativeEvent: {} }); });
         await waitForQuote();
 

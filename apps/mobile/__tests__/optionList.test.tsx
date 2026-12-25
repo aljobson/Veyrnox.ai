@@ -126,6 +126,6 @@ test('only big content still opens in a covering option panel', () => {
     expect(covering).toEqual([
         'app/(app)/music/create.tsx', // the lyric proposal: two full texts to compare
         'components/music/MusicLyricTools.tsx', // writing the lyrics with Chat
-        'components/music/video/VideoForm.tsx',
+        'components/music/video/VideoForm.tsx', // the song picker and the storyboard
     ]);
 });

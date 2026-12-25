@@ -112,11 +112,12 @@ const songRoute = (more: (path: string, init?: any) => unknown = () => undefined
     if (path.startsWith('/api/v1/music/videos/song?')) return { duration_ms: 60_000, lyrics: 'one\ntwo\nthree\nfour' };
     return more(path, init);
 };
-// One-screen form: each setting lives in a sheet opened from a chip labelled "<Setting>: <value>".
+// One-screen form: each setting opens from a chip labelled "<Setting>: <value>", on the page or, for the song and the storyboard, in a panel.
 const SHEET = { song: t('beat.view.song'), model: t('app.music.video.model.label'), part: t('app.music.video.part.length'), shape: t('app.music.video.part.shape'), quality: t('app.music.video.output.quality'),
     look: t('app.music.video.step.look'), shots: t('app.music.video.step.storyboard'), more: t('create.composer.more') };
 const chip = (setting: string) => nodes(p => p.accessibilityRole === 'button' && ((l: string) => l === setting || l.startsWith(`${setting}: `))(String(p.accessibilityLabel ?? '')))[0];
-const openSheet = async (setting: string) => { await act(async () => chip(setting).props.onClick({ nativeEvent: {} })); await flush(); await act(async () => { await new Promise(r => setTimeout(r, 5)); }); await flush(); };
+// A second press on a chip closes its list, so one that is already open is left alone.
+const openSheet = async (setting: string) => { if (chip(setting).props.accessibilityState?.expanded) return; await act(async () => chip(setting).props.onClick({ nativeEvent: {} })); await flush(); await act(async () => { await new Promise(r => setTimeout(r, 5)); }); await flush(); };
 const inScroll = (node: { type: unknown; parent: unknown } | null) => { for (let x = node; x; x = x.parent as typeof x) if (/ScrollView/.test(String(x.type))) return true; return false; };
 // The pinned footer button carries the server's total once a fresh quote is in.
 const quote = (over?: Parameters<typeof fixedQuote>[0]) => fixedQuote({ expires_at: new Date(Date.now() + 60000).toISOString(), ...over });
@@ -191,32 +192,28 @@ describe('making one', () => {
         expect(text()).toContain(t('app.music.video.problem.shotOver', { n: '1', over: '@', max: '800' }).split('@')[0]);
         expect(posts('quote')).toHaveLength(0);
     });
-    test('Look measures three complete lines and collapses only for typing below the pin', async () => {
+    test('typing a shot shrinks the prompt above the storyboard to one line, until the keyboard goes', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);
         await chooseSong();
         await act(async () => fields().find(x => x.props.testID === 'video-look')!.props.onChangeText('Rain on the bridge'));
-        await openSheet(SHEET.look);
-        const measure = nodes(p => p.testID === 'video-three-lines')[0];
-        await act(async () => measure.props.onLayout({ nativeEvent: { layout: { height: 96 } } }));
-        const pin = () => fields().find(x => x.props.testID === 'video-look-pinned')!;
-        expect(RN.StyleSheet.flatten(pin().props.style)).toMatchObject({ maxHeight: 96, paddingVertical: 0 });
-        const field = fields().find(x => x.props.testID === 'video-character')!;
+        await openSheet(SHEET.shots);
+        const field = fields().find(x => x.props.testID === 'video-shot-1')!;
         await act(async () => field.props.onFocus({ nativeEvent: {} }));
         const compact = () => nodes(p => p.testID === 'video-compact-prompt');
         expect(compact()).toHaveLength(0);
         await act(async () => RN.DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenY: 407 } }));
         expect(compact()[0].props.numberOfLines).toBe(1);
-        expect(pin().props.value).toBe('Rain on the bridge');
+        expect(compact()[0].children).toEqual(['Rain on the bridge']);
         await act(async () => RN.DeviceEventEmitter.emit('keyboardDidHide', {}));
         expect(compact()).toHaveLength(0);
     });
-    test('A7: every music video panel shows the prompt above it, as the same text as the box', async () => {
+    test('A7: a panel that covers the form shows the prompt above it, as the same text as the box', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);
         await chooseSong();
         await act(async () => fields().filter(x => x.props.testID === 'video-look')[0].props.onChangeText('Rain on the bridge')); await flush();
-        for (const setting of [SHEET.song, SHEET.model, SHEET.shape, SHEET.part, SHEET.shots, SHEET.more]) {
+        for (const setting of [SHEET.song, SHEET.shots]) {
             await openSheet(setting);
             const pinned = nodes(p => p.testID === 'video-prompt-pinned');
             expect({ setting, count: pinned.length }).toEqual({ setting, count: 1 });
@@ -227,12 +224,30 @@ describe('making one', () => {
             expect(String(pinned[0].props.accessibilityLabel)).toContain('Rain on the bridge');
         }
     });
+    test('every other setting opens on the page, one at a time, with the prompt still in view', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        await act(async () => fields().filter(x => x.props.testID === 'video-look')[0].props.onChangeText('Rain on the bridge')); await flush();
+        for (const setting of [SHEET.shape, SHEET.quality, SHEET.model, SHEET.part, SHEET.look, SHEET.more]) {
+            expect(chip(setting).props.accessibilityState.expanded).toBe(false);
+            await openSheet(setting);
+            expect({ setting, open: nodes(p => p.testID === 'option-list').length }).toEqual({ setting, open: 1 });
+            expect(chip(setting).props.accessibilityState.expanded).toBe(true);
+            expect(nodes(p => p.testID === 'video-prompt-pinned')).toHaveLength(0);
+            expect(fields().filter(x => x.props.testID === 'video-look').map(x => x.props.value)).toEqual(['Rain on the bridge']);
+        }
+        await openSheet(SHEET.shots);
+        expect(nodes(p => p.testID === 'option-list')).toHaveLength(0);
+    });
     test('S4: shape and quality chosen before a song are kept when the song is picked, and the price asks for them', async () => {
         const radio = async (label: string) => { const node = nodes(p => p.accessibilityRole === 'radio' && p.accessibilityLabel === label)[0]; await act(async () => node.props.onClick({ nativeEvent: {} })); await flush(); };
         route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
         await render(<NewMusicVideo />);
         await openSheet(SHEET.shape);
         await radio(t('app.music.video.part.landscape'));
+        expect(nodes(p => p.testID === 'option-list')).toHaveLength(0);
+        expect(chip(SHEET.shape).props.accessibilityLabel).toBe(`${SHEET.shape}: 16:9`);
+        await openSheet(SHEET.quality);
         await radio('1080p');
         await chooseSong();
         await fill();
