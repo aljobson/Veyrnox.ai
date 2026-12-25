@@ -4,7 +4,7 @@ import { filmTools, filmToolHref, processingLimit } from '../app/veyrnox/_lib/fi
 import { filmPass } from '../app/veyrnox/_lib/filmPass.mjs';
 import { finishingCopy } from '../lib/i18n/messages/motion/finishing.mjs';
 import { workflowOffers } from '../app/veyrnox/_lib/createWorkflows.js';
-import { upscaleFits } from '../app/veyrnox/_lib/upscaleInput.mjs';
+import { readUpscaleInput, upscaleFits } from '../app/veyrnox/_lib/upscaleInput.mjs';
 import { assembleTimeline } from '../app/veyrnox/_lib/workflowAssembly.mjs';
 import { sequenceEnd } from '../app/veyrnox/_lib/editorSequence.mjs';
 
@@ -62,4 +62,11 @@ test('fixed text repair blends clean neighbouring rows and leaves the rest alone
   filmPass({repair:{on:true,x:0,y:33,width:100,height:33,feather:0,blur:0}})({
     getImageData:()=>({data}),putImageData(){}},1,3);
   assert.deepEqual([...data],[10,10,10,255,20,20,20,255,30,30,30,255]);
+});
+
+test('reject unreadable or oversized image headers before allocating a bitmap', async()=>{
+  const png = Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,32,0,0,0,32,0]);
+  for (const bytes of [png,png.slice(0,10)]) {
+    await assert.rejects(readUpscaleInput(new Blob([bytes],{type:'image/png'})),/^Error: invalid$/);
+  }
 });

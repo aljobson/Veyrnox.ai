@@ -31,7 +31,7 @@ const PhotoWorkbench = dynamic(() => import('../../_components/PhotoWorkbench'),
 const WorkflowFinisher = dynamic(() => import('../../_components/WorkflowFinisher'), { ssr: false });
 
 function finishingMode(mode) {
-  if (['image', 'edit', 'still', 'upscale'].includes(mode)) return 'photo';
+  if (['image', 'edit', 'still'].includes(mode)) return 'photo';
   if (['animate', 'restyle', 'extend', 'frames', 'video'].includes(mode)) return mode;
   return mode === 'film' ? 'video' : '';
 }
@@ -383,7 +383,7 @@ export function MotionSettingsPicker({ state, onExample }) {
         onClick={() => select(mode, !local)}>{tr(local ? 'back' : finish === 'photo' ? 'localPhoto' : 'local')}</button>}
       {local && (finish === 'photo' ? <PhotoWorkbench /> : <WorkflowFinisher mode={finish} say={tr} key={mode} tool={filmTool} />)}
       <div hidden={local}><Settings label={tr} onExample={onExample} key={mode} mode={mode} state={state} say={say} apply={next => { setDraft(next); setApplied(true); setOpen(false); }} /></div>
-      {mode !== 'sound' && <details data-testid="studio-shortcuts" className="space-y-2">
+      {mode !== 'sound' && mode !== 'upscale' && <details data-testid="studio-shortcuts" className="space-y-2">
         <summary className="cursor-pointer py-2 font-semibold">{tr(finish === 'photo' ? 'productTools' : 'moreShots')}</summary>
         <p className="text-xs text-vx-fg-muted">{tr('newDraft')}</p>
         <div className="flex flex-wrap gap-2">

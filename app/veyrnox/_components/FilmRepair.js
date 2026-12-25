@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { button, field } from './motionControls.js';
 import { REPAIR_DIRECTIONS, REPAIR_PRESETS, normalizeRepair } from '../_lib/filmRepair.mjs';
 
@@ -10,7 +10,18 @@ export function FilmRepair({ value, onChange, say, expanded }) {
   const id = useId();
   const cfg = normalizeRepair(value);
   const update = (patch) => onChange({ ...cfg, ...patch });
-  const num = (key) => (event) => update({ [key]: event.target.value });
+  // Keep intermediate input (including an empty field) while the user types.
+  // The renderer always receives bounded values. Show the clamped number on blur.
+  const [editing,setEditing] = useState(null);
+  const numeric = key => ({
+    value:editing?.key===key ? editing.text : cfg[key],
+    onChange:event=>{
+      const text=event.target.value;
+      setEditing({key,text});
+      if (text!=='') update({[key]:Number(text)});
+    },
+    onBlur:()=>setEditing(null),
+  });
 
   return (
     <details open={expanded} className="rounded-xl border border-vx-border px-3 py-2">
@@ -39,12 +50,11 @@ export function FilmRepair({ value, onChange, say, expanded }) {
                 id={`${id}-${key}`}
                 type="number"
                 inputMode="decimal"
-                min={0}
-                max={100}
+                min={key==='width' || key==='height' ? 1 : 0}
+                max={key==='width' ? 100-cfg.x : key==='height' ? 100-cfg.y : 99}
                 step={1}
                 className={field}
-                value={Math.round(cfg[key] * 10) / 10}
-                onChange={num(key)}
+                {...numeric(key)}
               />
             </label>
           ))}
@@ -60,8 +70,7 @@ export function FilmRepair({ value, onChange, say, expanded }) {
               max={100}
               step={1}
               className={field}
-              value={Math.round(cfg.feather)}
-              onChange={num('feather')}
+              {...numeric('feather')}
             />
           </label>
           <label htmlFor={`${id}-blur`} className="text-xs font-bold">
@@ -74,8 +83,7 @@ export function FilmRepair({ value, onChange, say, expanded }) {
               max={12}
               step={1}
               className={field}
-              value={cfg.blur}
-              onChange={num('blur')}
+              {...numeric('blur')}
             />
           </label>
           <label htmlFor={`${id}-direction`} className="text-xs font-bold">
