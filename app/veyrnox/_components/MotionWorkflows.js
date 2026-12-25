@@ -6,7 +6,7 @@ import { workflows } from '../_lib/createWorkflows.js';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 import { studioShortcuts } from '../_lib/studioShortcuts.mjs';
 import { workflowCopy } from '../../../lib/i18n/messages/motion/workshop.mjs';
-import { finishingCopy } from '../../../lib/i18n/messages/motion/finishing.mjs';
+import { finishingText } from '../_lib/finishingText.js';
 import { specialistCopy } from '../../../lib/i18n/messages/motion/specialist.mjs';
 import { buildSpecialistGroups } from '../_lib/specialistTools.mjs';
 import { tOr } from '../../../lib/i18n/translate.mjs';
@@ -34,7 +34,7 @@ export default function MotionWorkflows({ say }) {
   });
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
-  const tr = key => tOr(t, 'app.workflow.finish.' + key, finishingCopy[key]);
+  const tr = key => finishingText(t, key);
   const term = search.trim().toLowerCase();
   const filter = groups => groups.filter(group => !category || group.id === category)
     .map(group => ({ ...group, items: group.items.filter(item =>

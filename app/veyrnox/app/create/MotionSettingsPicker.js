@@ -6,7 +6,7 @@ import { studioShortcuts } from '../../_lib/studioShortcuts.mjs';
 import { modelAspectRatios } from '../../_lib/tokens.js';
 import { IMAGE_COUNTS, imageCount, takesImageCount } from '../../_lib/imageBatch.js';
 import { payableAfterSwitch, takesVideoCount, videoOutputs } from '../../_lib/createSwitchPrice.js';
-import { finishingCopy } from '../../../../lib/i18n/messages/motion/finishing.mjs';
+import { finishingText } from '../../_lib/finishingText.js';
 import { useEffect, useRef, useState } from 'react';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { sourceList, setSlotSources } from '../../../../lib/generationSourceSlots.mjs';
@@ -237,7 +237,7 @@ export function MotionSettingsPicker({ state, onExample }) {
   const [open, setOpen] = useState(false);
   const [local, setLocal] = useState(false);
   const finish = finishingMode(mode);
-  const tr = key => tOr(state.t, 'app.workflow.finish.' + key, finishingCopy[key]);
+  const tr = key => finishingText(state.t, key);
   const [applied, setApplied] = useState(false);
   const [draft,setDraft] = useState(null);
   useEffect(() => {

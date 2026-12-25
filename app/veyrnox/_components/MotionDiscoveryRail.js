@@ -10,6 +10,7 @@ import { discoveryCopy } from '../../../lib/i18n/messages/motion/workshop.mjs';
 import { CAMPAIGNS, editorLink, posterFor } from '../_lib/motionEvents.mjs';
 import { MotionEvents, useEventsCopy } from './MotionEvents';
 import { motionMedia } from '../_lib/motionMedia.mjs';
+import { HomeCollections } from './HomeCollections';
 import { StudioHomeLinks } from './StudioHomeLinks';
 
 // Goal collections the Templates page already understands (motionDiscovery.mjs `goals`).
@@ -173,6 +174,7 @@ export function MotionDiscoveryRail({ models = [], live = false }) {
       <StudioHomeLinks />
       <div className="mt-3"><GoalLinks say={say} /></div>
       <CampaignRow />
+      <HomeCollections />
       <details className="group mt-3">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-bold text-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent">
           {say('more')}
