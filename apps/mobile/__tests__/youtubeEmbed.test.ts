@@ -3,7 +3,9 @@
 import { EDITORIAL_SERIES } from '../src/lib/cinemaEditorialData';
 import { allowEmbedNavigation, embedErrorKey, embedHtml, embedPlayerConfig, isYoutubeVideoId, parseEmbedMessage, playerSize } from '../src/lib/youtubeEmbed';
 
-const { JSDOM } = require('jsdom');
+// jsdom requires ESM-only parse5 8. Use Node's native loader for this DOM
+// dependency while Jest continues to load the app code with the RN preset.
+const { JSDOM } = process.getBuiltinModule('module').createRequire(__filename)('jsdom');
 const dom = new JSDOM('', { runScripts: 'outside-only' });
 const window = dom.window;
 const document = window.document as Document;
