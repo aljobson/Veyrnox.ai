@@ -1,5 +1,13 @@
 'use client';
 
+import Link from 'next/link';
+import { useState } from 'react';
+import { workflows } from '../_lib/createWorkflows.js';
+import { studioShortcuts } from '../_lib/studioShortcuts.mjs';
+import { workflowCopy } from '../../../lib/i18n/messages/motion/workshop.mjs';
+import { finishingCopy } from '../../../lib/i18n/messages/motion/finishing.mjs';
+import { tOr } from '../../../lib/i18n/translate.mjs';
+import { button, field } from './motionControls.js';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { useCatalog } from '../_lib/useCatalog.js';
 import { buildAllToolsSections } from '../_lib/toolIcons.mjs';
@@ -21,11 +29,43 @@ export default function MotionWorkflows({ say }) {
     t, sharedNav, flags: { editor, publish }, includeToolsLauncher: false,
     models: live ? models.map(model => ({ ...model, capabilities: { media: model.media } })) : [],
   });
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const tr = key => tOr(t, 'app.workflow.finish.' + key, finishingCopy[key]);
+  const term = search.trim().toLowerCase();
+  const filter = groups => groups.filter(group => !category || group.id === category)
+    .map(group => ({ ...group, items: group.items.filter(item =>
+      [group.title, item.label].join(' ').toLowerCase().includes(term)) }))
+    .filter(group => group.items.length);
+  const shortcuts = [
+    { id:'studio', title:tr('studio'), items:studioShortcuts.map(({ href, key }) => ({ href, label:tr(key) })) },
+    { id:'guided', title:tr('guided'), items:Object.keys(workflows).map(key =>
+      ({ label:tOr(t, 'app.workflow.'+key, workflowCopy[key]), href:'/app/create?workflow='+key })) },
+    { id:'local', title:tr('freeTools'), items:['video','frames','extend','restyle','animate','edit'].map(key =>
+      ({ label:tr(key==='edit'?'localPhoto':key==='video'?'resizeClip':key), href:'/app/create?workflow='+key+'&finish=1' })) },
+  ];
+  const links = filter(shortcuts);
+  const results = filter(sections);
   return (
-    <div className="mt-5 space-y-6">
-      <WorkflowsPanel />
+    <div className="mt-5 space-y-6" data-testid="workflow-directory">
+      <div className="flex flex-wrap gap-3">
+        <input className={field+' min-w-0 flex-1 basis-52'} type="search" aria-label={tr('tools')}
+          placeholder={tr('tools')} value={search} onChange={event => setSearch(event.target.value)}/>
+        <select className={field+' min-w-0 flex-1 basis-48'} aria-label={tr('allTools')} value={category}
+          onChange={event => setCategory(event.target.value)}>
+          <option value="">{tr('allTools')}</option>
+          {[...shortcuts,...sections].map(item => <option value={item.id} key={item.id}>{item.title}</option>)}
+        </select>
+      </div>
+      {links.map(section => <section key={section.id}>
+        <h3 className="mb-2 font-bold">{section.title}</h3>
+        <div className="flex flex-wrap gap-2">{section.items.map(item =>
+          <Link key={item.href} href={item.href} prefetch={false} className={button+' inline-flex items-center'}>{item.label}</Link>)}</div>
+      </section>)}
+      {!category && !term && <WorkflowsPanel />}
+      {live && !links.length && !results.length && <p role="status">{tr('noTools')}</p>}
       {loading ? <p role="status">{say('checking')}</p>
-        : live ? <AllToolsView sections={sections} headingLevel={3} testId="motion-tools" />
+        : live ? <AllToolsView sections={results} headingLevel={3} testId="motion-tools" />
         : <button className="min-h-11 text-vx-accent" type="button" onClick={reload}>{say('refreshTools')}</button>}
     </div>
   );

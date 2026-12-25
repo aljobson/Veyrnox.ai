@@ -4,6 +4,7 @@ import { projectSubjects } from '../../../lib/i18n/messages/motion/en.mjs';
 const english = {
   ...Object.fromEntries(Object.entries(projectSubjects).map(([slug,text])=>['project.'+slug,text])),
   "designSize": "{w} × {h} px",
+  "starterExample": "Veyrnox.ai starter footage. Generate to render the edited brief.",
   "studioCards": "Studio cards",
   "cardsmarks": "Logos",
   "cardspanels": "Presenter overlays",

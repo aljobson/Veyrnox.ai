@@ -12,6 +12,7 @@ import { collections, findMotion, motionTemplates, readMotion, startMotion } fro
 import { goals, starts, filterState } from '../_lib/motionDiscovery.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
+import { studioShortcut } from '../_lib/studioShortcuts.mjs';
 import { TemplatePreview } from './TemplatePreview.js';
 import { useCatalog } from '../_lib/useCatalog.js';
 import { motionQuote } from '../_lib/motionDraft.js';
@@ -103,6 +104,7 @@ export function MotionCollection() {
   const [aspect,setAspect] = useState('');
   const [intent,setIntent] = useState('');
   const [startTool,setStartTool] = useState('');
+  const [shortcut,setShortcut] = useState(null);
   const [group, setGroup] = useState('');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(12);
@@ -149,6 +151,7 @@ export function MotionCollection() {
     function restore() {
       const params = new URLSearchParams(location.search);
       const filters = filterState(params,collections);
+      setWorkflows(params.get('tools') === 'motion');
       setArtboard(params.get('artboard'));
       setStudioCard(params.get('studioCard'));
       setExpanded(filters.expanded);
@@ -170,7 +173,10 @@ export function MotionCollection() {
         const base=motionTemplates.find(t=>t.id===record.template);
         setSlug(record.slug);
         setProject(openProject({...record,subject:initialCopy.current('project.'+record.slug)},startMotion(base)));
-      } else setProject(startMotion(item));
+      } else {
+        setShortcut(studioShortcut(new URLSearchParams(location.search)));
+        setProject(startMotion(item));
+      }
     });
     window.addEventListener('popstate', restore);
     return () => {
@@ -248,7 +254,13 @@ export function MotionCollection() {
           <button type="button" className={button} aria-expanded={studioCard!==null}
             onClick={()=>toggleWorkshop('studioCard',studioCard===null?'arch':null)}>{say('studioCards')}</button>
           <Link href="/app/create?workflow=video" className={button + ' inline-flex items-center text-vx-accent'}>{say('createWorkflow')}</Link>
-          <button className={button} type="button" aria-expanded={workflows} onClick={() => setWorkflows(!workflows)}>
+          <button className={button} type="button" aria-expanded={workflows} onClick={() => {
+            const url = new URL(window.location.href);
+            if (workflows) url.searchParams.delete('tools');
+            else url.searchParams.set('tools','motion');
+            window.history.replaceState(window.history.state,'',url);
+            setWorkflows(!workflows);
+          }}>
             {workflows ? say('hideTools') : say('tools')}
           </button>
           {saved && <button className={button} type="button" onClick={() => {
@@ -310,7 +322,14 @@ export function MotionCollection() {
         </ul>
       ) : <button type="button" className={button + ' mt-4'} onClick={() => show('')}>{say('reset')}</button>}
       {expanded && matches.length > limit && <button type="button" className={button + ' mt-4'} onClick={() => setLimit(limit + 12)}>{say('more')}</button>}
-      {project && <MotionStudio projectSlug={slug} startTool={startTool} catalog={catalog} initial={project} resume={resume} onClose={() => {
+      {project && <MotionStudio projectSlug={slug} startTool={shortcut?.tool || startTool} initialItem={shortcut?.treatment} catalog={catalog} initial={project} resume={resume} onClose={() => {
+        if (shortcut) {
+          setShortcut(null);
+          const url = new URL(window.location.href);
+          url.searchParams.delete('desk');
+          url.searchParams.delete('motion');
+          window.history.replaceState(window.history.state, '', url);
+        }
         if(slug){
           const url=new URL(window.location.href);
           url.searchParams.delete('motionProject');

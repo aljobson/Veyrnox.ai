@@ -76,7 +76,7 @@ function WorkspaceColors({ say, apply }) {
   );
 }
 
-export default function MotionStudio({ initial, projectSlug, resume, onClose, catalog, startTool = '' }) {
+export default function MotionStudio({ initial, projectSlug, resume, onClose, catalog, startTool = '', initialItem }) {
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
   const template = motionTemplates.find(item => item.id === initial.template);
@@ -93,11 +93,13 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const [movie, setMovie] = useState(null);
   const [guides,setGuides] = useState(false);
   const [original,setOriginal] = useState(false);
-  const [tool, setTool] = useState(startTool);
+  const [tool, setTool] = useState(startTool === 'versions' ? '' : startTool);
+  const shotPanel = useRef(null);
   const toolPanel = useRef(null);
   useEffect(()=>{
     if (!startTool) return;
-    const id = requestAnimationFrame(()=>toolPanel.current?.scrollIntoView({block:'start'}));
+    const panel = startTool === 'versions' ? shotPanel : toolPanel;
+    const id = requestAnimationFrame(()=>panel.current?.scrollIntoView({block:'start'}));
     return ()=>cancelAnimationFrame(id);
   },[startTool]);
   const publish = usePublishEnabled();
@@ -141,8 +143,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const reel = project.footage ? background : null;
   const [loading, setLoading] = useState(false);
   const [discard, setDiscard] = useState(false);
-  const [draft, setDraft] = useState(false);
-  const shotPanel = useRef(null);
+  const [draft, setDraft] = useState(startTool === 'versions');
   const [kitOpen, setKitOpen] = useState(false);
   const [library, setLibrary] = useState(false);
   const projectsEnabled = useProjectsEnabled();
@@ -556,7 +557,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
                 patch(draft);
                 setTime(0);
               }}/>}
-              {tool==='art' && <MotionArt project={project} index={index} catalog={catalog} say={say} review={setSequence}/>}
+              {tool==='art' && <MotionArt initialItem={initialItem} project={project} index={index} catalog={catalog} say={say} review={setSequence}/>}
               {tool==='camera' && <MotionCamera key={index} project={project} index={index} patch={patch} edit={edit} available={!!(images[index]||reel)} nextPhoto={!!images[index+1] && !images[index+1].videoWidth} say={say}/>}
               {tool==='mock' && <MotionMockups frame={canvas} readPhoto={readPhoto} say={say} />}
               {tool==='text' && <MotionTranscript clip={sceneSource(images[index])} track={track} apply={applyTrack} project={project} patch={patch} seek={setTime} say={say} />}

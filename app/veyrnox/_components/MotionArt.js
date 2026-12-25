@@ -11,9 +11,9 @@ import { planSequence, planVersions } from '../_lib/motionSequence.js';
 const utilities = new Set(['background-remove-fast','bria-bg-remove','upscale-2x-clean','topaz-upscale']);
 const groups = [...new Set(artDirections.map(item=>item.group))];
 
-export default function MotionArt({project,index,catalog,say,review}) {
+export default function MotionArt({project,index,catalog,say,review,initialItem=0}) {
   const [search,setSearch] = useState('');
-  const [item,setItem] = useState(0);
+  const [item,setItem] = useState(initialItem);
   const [brief,setBrief] = useState(project.subject);
   const [custom,setCustom] = useState(null);
   const [asset,setAsset] = useState(null);
