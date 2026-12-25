@@ -152,3 +152,12 @@ test('screen-local music registration does not survive navigation or reload; Bea
   assert.match(beat, /cancelled = true; clearTimeout\(timer\)/);
   assert.match(beat, /fresh\.current = null/);
 });
+
+test('the prompt dock wraps on a phone, so the prompt has its own row and Generate stays on screen', () => {
+  const dock = readFileSync(new URL('../app/veyrnox/_components/music/beat/BeatPromptDock.jsx', import.meta.url), 'utf8');
+  const form = dock.slice(dock.indexOf('<form'), dock.indexOf('</form>'));
+  assert.match(form, /<form className="[^"]*\bflex-wrap\b[^"]*\bmd:flex-nowrap\b/);
+  assert.match(form, /<label className="[^"]*\bbasis-full\b[^"]*\bmd:basis-0\b/);
+  assert.doesNotMatch(form, /<label className="shrink-0"/, 'the two pickers may shrink on a phone');
+  assert.match(form, /<button type="submit" className=\{`\$\{action\} [^`]*\bw-full\b[^`]*\bmd:w-auto\b/);
+});
