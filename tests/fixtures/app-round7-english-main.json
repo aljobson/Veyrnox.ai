@@ -1,24 +1,24 @@
 [
   {
     "area": "deletion",
-    "text": "Delete accountPermanently delete your account, library, chats and Publish connections. Unused Credits are forfeited and nothing is refunded. Payment records we must keep (see our Privacy Policy) stay without your name.Delete my account…",
+    "text": "Delete accountPermanently delete your account, library, chats and Publish connections. Unused Credits are forfeited and nothing is refunded. Payment records we must keep (see our Privacy Policy) stay without your name. Any time left on a cancelled plan ends too.Delete my account…",
     "labels": []
   },
   {
     "area": "deletion",
-    "text": "Delete accountPermanently delete your account, library, chats and Publish connections. Unused Credits are forfeited and nothing is refunded. Payment records we must keep (see our Privacy Policy) stay without your name.Delete my account…Delete your account?This cannot be undone. You will lose 1,234 Credits. Type DELETE to confirm.Delete my account",
+    "text": "Delete accountPermanently delete your account, library, chats and Publish connections. Unused Credits are forfeited and nothing is refunded. Payment records we must keep (see our Privacy Policy) stay without your name. Any time left on a cancelled plan ends too.Delete my account…Delete your account?This cannot be undone. You will lose 1,234 Credits. Type DELETE to confirm.Delete my account",
     "labels": [
       "aria-label=\"Type DELETE to confirm\""
     ]
   },
   {
     "area": "deletion",
-    "text": "Delete accountPermanently delete your account, library, chats and Publish connections. Unused Credits are forfeited and nothing is refunded. Payment records we must keep (see our Privacy Policy) stay without your name.Delete my account…We cannot delete your account yet:You have an active subscription. Cancel it first (Account &amp; security &gt; Manage billing, or in the App Store or Google Play), then delete.You own projects. Delete them from the Projects page first.Contact support@veyrnox.com for help.",
+    "text": "Delete accountPermanently delete your account, library, chats and Publish connections. Unused Credits are forfeited and nothing is refunded. Payment records we must keep (see our Privacy Policy) stay without your name. Any time left on a cancelled plan ends too.Delete my account…We cannot delete your account yet:You have an active subscription. Cancel it first (Account &amp; security &gt; Manage billing, or in the App Store or Google Play), then delete.You own projects. Delete them from the Projects page first.Contact support@veyrnox.com for help.",
     "labels": []
   },
   {
     "area": "deletion",
-    "text": "Delete accountPermanently delete your account, library, chats and Publish connections. Unused Credits are forfeited and nothing is refunded. Payment records we must keep (see our Privacy Policy) stay without your name.Delete my account…In-app deletion is not switched on yet. Email privacy@veyrnox.com and we will delete it for you.",
+    "text": "Delete accountPermanently delete your account, library, chats and Publish connections. Unused Credits are forfeited and nothing is refunded. Payment records we must keep (see our Privacy Policy) stay without your name. Any time left on a cancelled plan ends too.Delete my account…In-app deletion is not switched on yet. Email privacy@veyrnox.com and we will delete it for you.",
     "labels": []
   },
   {

@@ -141,6 +141,8 @@ const replacedEditorKnowledge = {
     controls: new Set(['Fit whole timeline']),
 };
 const extendedAccountKnowledge = new Set([
+    // A cancelled plan's remaining time ends with the account (ADR-0111 amendment 5).
+    'Permanently delete your account, library, chats and Publish connections. Unused Credits are forfeited and nothing is refunded. Payment records we must keep (see our Privacy Policy) stay without your name.',
     'When a friend you refer buys their first Credit Pack, you earn Credits worth 10% of that Pack, added to your balance 14 days later if the purchase has not been refunded or disputed. Credits only; they never expire. Nothing is paid out as money.',
 ]);
 // The public and signed-in preset galleries now distinguish Veyrnox templates
