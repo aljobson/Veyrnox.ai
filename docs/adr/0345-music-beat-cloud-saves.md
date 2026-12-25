@@ -63,3 +63,16 @@ Security: a signed-in user can call reserve/read directly through PostgREST with
 own JWT and see their own object keys. Keys are not credentials: R2 access still
 requires a Worker-signed URL. This owner-visible key surface is accepted. Gateway
 responses and column grants continue to omit raw object keys.
+
+**Amendment 1 (2026-12-25): the privacy-export prerequisite is met, and staging is on.** Cloud saving was never
+switched on after 0542 shipped, so web and phone kept beats on the device and the phone said cloud saving was not
+available. Migration 0742 adds the `music_beats` section (documents and take metadata) and the `music_beat_versions`
+section to the ADR-0250 export. Both readers are service-role only and take every ownership, expiry, restriction and
+second-factor decision from `read_privacy_export_page`. A page holds at most eight documents (about 2 MiB). Object
+keys, request keys and owner ids are never projected; the recordings stay downloadable in the editor.
+`"beatCloud":true` is now in the staging `MUSIC_RUNTIME_FLAGS`. Production stays off.
+
+Order: apply 0742 to a database before its Worker has `beatCloud` on. If the switch is on and a reader is missing, the
+export answers `export_unavailable` instead of leaving saved beats out. For production, after 0742 is applied and the
+staging check above (two browsers, media, keyboard, both widths) has passed, the owner adds the same key to the
+production string. No app build is needed: the phone asks the server each time the screen opens.
