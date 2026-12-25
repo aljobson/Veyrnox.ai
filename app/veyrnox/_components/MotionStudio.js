@@ -21,6 +21,8 @@ import { Modal } from './Modal.js';
 import { LibraryPicker } from './LibraryPicker.js';
 import { ProductImport, GarmentTransfer } from './MotionShop.js';
 import { StoryPlanner, LayoutSettings } from './MotionPlans.js';
+import MotionCamera from './MotionCamera.js';
+import MotionMockups from './MotionMockups.js';
 import MotionTranscript from './MotionTranscript.js';
 import { MotionPublish } from './MotionPublish.js';
 import { usePublishEnabled } from './PublishFlag.js';
@@ -508,7 +510,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
             <fieldset disabled={locked} className="min-w-0 space-y-4 text-sm disabled:opacity-65">
               <legend className="sr-only">{say('settings')}</legend>
               <div ref={toolPanel} className="flex scroll-mt-44 flex-wrap gap-2">
-                {Object.entries({ shop: say('store'), fit: say('transfer'), text: say('transcript'), story:say('guide'), layout:say('designPanel') }).map(([key,title])=><button key={key} type="button" className={button+' aria-expanded:border-vx-accent'} aria-expanded={tool===key} onClick={()=>setTool(tool===key?'':key)}>{title}</button>)}
+                {Object.entries({ shop: say('store'), fit: say('transfer'), text: say('transcript'), story:say('guide'), layout:say('designPanel'), mock:say('mockOpen'), camera:say('cameraPanel') }).map(([key,title])=><button key={key} type="button" className={button+' aria-expanded:border-vx-accent'} aria-expanded={tool===key} onClick={()=>setTool(tool===key?'':key)}>{title}</button>)}
               </div>
               {tool==='story' && <StoryPlanner project={project} images={images} patch={update=>{
                 if (update.scenes) setImages(current => current.slice(0,update.scenes.length));
@@ -518,6 +520,8 @@ export default function MotionStudio({ initial, resume, onClose, catalog, startT
                 images={images} reel={reel} guides={guides} setGuides={setGuides} say={say}/>}
               {tool==='shop' && <ProductImport project={project} patch={patch} say={say} />}
               {tool==='fit' && <GarmentTransfer project={project} review={setSequence} say={say} />}
+              {tool==='camera' && <MotionCamera key={index} project={project} index={index} patch={patch} edit={edit} available={!!(images[index]||reel)} say={say}/>}
+              {tool==='mock' && <MotionMockups frame={canvas} readPhoto={readPhoto} say={say} />}
               {tool==='text' && <MotionTranscript clip={sceneSource(images[index])} track={track} apply={applyTrack} project={project} patch={patch} seek={setTime} say={say} />}
               {projectsEnabled && <button type="button" className={button} aria-expanded={kitOpen} onClick={() => setKitOpen(!kitOpen)}>{say('kit')}</button>}
               {projectsEnabled && kitOpen && <WorkspaceColors say={say} apply={patch} />}
