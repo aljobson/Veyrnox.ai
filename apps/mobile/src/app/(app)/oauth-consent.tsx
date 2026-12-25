@@ -1,6 +1,6 @@
 import { isAccountChanged } from '../../auth/sessionTask';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { Action, Card, Status, styles as shared } from '../../components/account/shared';
@@ -17,7 +17,9 @@ export default function OAuthConsent() {
     const { getAccessToken, beginSessionTask } = useAuth();
     const router = useRouter();
     const [loaded, setLoaded] = useState<{ id: string; request: Request } | null>(null);
-    const request = loaded?.id === id ? loaded.request : null;
+    const current = loaded?.id === id ? loaded.request : null;
+    const returnTo = current?.returnTo;
+    const request = returnTo ? null : current;
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState<'approve' | 'deny' | null>(null);
 
@@ -32,6 +34,17 @@ export default function OAuthConsent() {
             live = false;
         };
     }, [getAccessToken, id]);
+
+    // The address carries a one-time code, so it is opened once even if this effect runs again.
+    const opened = useRef<string | null>(null);
+    useEffect(() => {
+        if (!returnTo || opened.current === returnTo) return;
+        opened.current = returnTo;
+        Linking.openURL(returnTo).then(
+            () => router.replace('/'),
+            (err) => setError(t(consentErrorKey(err))),
+        );
+    }, [returnTo, router]);
 
     async function choose(action: 'approve' | 'deny') {
         if (!request || busy) return;

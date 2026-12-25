@@ -19,7 +19,10 @@ const allowedWebViews: Record<string, { load: WebViewLoad; reason: string }> = {
 const allowed: Record<string, { call: string; reason: string }[]> = {
     'auth/AuthProvider.tsx': [{ call: 'openAuthSessionAsync', reason: 'System OAuth login must use the provider authentication session.' }],
     'app/(app)/publish/connect.tsx': [{ call: 'openAuthSessionAsync', reason: 'Social providers require an external OAuth session.' }],
-    'app/(app)/oauth-consent.tsx': [{ call: 'openURL(target)', reason: 'OAuth hands the authorization result back to the requesting app.' }],
+    'app/(app)/oauth-consent.tsx': [
+        { call: 'openURL(returnTo)', reason: 'An assistant approved before gets its result straight back; Supabase matches the registered address and safeReturn refuses script, file and plain http ones.' },
+        { call: 'openURL(target)', reason: 'OAuth hands the authorization result back to the requesting app.' },
+    ],
     'app/(app)/account.tsx': [
         { call: 'openURL(APP_STORE_REVIEW_URL)', reason: 'A review can only be written on the App Store page; the address is fixed and opens after a tap.' },
         { call: 'openURL(managementURL)', reason: 'Apple/Google subscription management belongs to the store.' },

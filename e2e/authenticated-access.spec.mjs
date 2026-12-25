@@ -237,6 +237,19 @@ test('OAuth consent invalid request does not call authorization server', async (
   expect(fixture.requests.some(r => r.path.includes('/oauth/authorizations/'))).toBe(false);
 });
 
+test('OAuth reconnect of an approved assistant returns to it without asking again', async ({ page }) => {
+  const fixture = await installAccessFixtures(page);
+  await openReal(fixture, '/oauth/consent?authorization_id=synthetic-approved');
+  await page.waitForURL(url => url.searchParams.get('code') === 'synthetic-code' && url.searchParams.get('state') === 'synthetic-state');
+  expect(fixture.requests.filter(r => r.path.endsWith('/consent') && r.method === 'POST')).toEqual([]);
+});
+
+for (const id of ['synthetic-unsafe', 'synthetic-insecure']) test(`OAuth reconnect refuses an unsafe redirect (${id})`, async ({ page }) => {
+  const fixture = await installAccessFixtures(page);
+  await openReal(fixture, `/oauth/consent?authorization_id=${id}`);
+  await expect(page.getByRole('alert').filter({ hasText: 'did not return a redirect' })).toBeVisible();
+});
+
 for (const action of ['approve', 'deny']) test(`OAuth ${action} decision remains synthetic and recovers from server refusal`, async ({ page }) => {
   const fixture = await installAccessFixtures(page);
   await openReal(fixture, '/oauth/consent?authorization_id=synthetic-request');

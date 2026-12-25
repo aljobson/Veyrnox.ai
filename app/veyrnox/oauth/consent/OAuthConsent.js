@@ -4,6 +4,21 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getSession, getOAuthAuthorizationDetails, onSessionChange, respondToOAuthAuthorization } from '../../../lib/authClient';
 
+const BLOCKED_SCHEMES = new Set(['javascript', 'data', 'vbscript', 'blob', 'file', 'about', 'content', 'intent']);
+
+// Supabase validates the registered address. Only local CLI callbacks may use plain HTTP.
+function returnAddress(value) {
+  if (typeof value !== 'string' || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    if (BLOCKED_SCHEMES.has(url.protocol.slice(0, -1))) return null;
+    if (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 function fields(details, t) {
   const client = details?.client || details?.client_metadata || {};
   const rawScope = details?.scope || details?.scopes || details?.requested_scopes || [];
@@ -30,7 +45,16 @@ export function OAuthConsent({ authorizationId, publishOpen = false }) {
     let cancelled = false;
     if (!authorizationId || !signedIn) return undefined;
     getOAuthAuthorizationDetails(authorizationId).then((data) => {
-      if (!cancelled) { setDetails(data); setState('ready'); }
+      if (cancelled) return;
+      // Already approved: Supabase has settled the request and answers with the assistant's own return address.
+      if (data?.redirect_url) {
+        const target = returnAddress(data.redirect_url);
+        if (!target) throw new Error(t('oauth.noRedirect'));
+        window.location.assign(target);
+        return;
+      }
+      setDetails(data);
+      setState('ready');
     }).catch((error) => {
       if (!cancelled) { setMessage(error?.message || t('oauth.unavailable')); setState('error'); }
     });
@@ -42,7 +66,7 @@ export function OAuthConsent({ authorizationId, publishOpen = false }) {
     setMessage('');
     try {
       const result = await respondToOAuthAuthorization(authorizationId, action);
-      const redirect = result?.redirect_url || result?.redirect_uri;
+      const redirect = returnAddress(result?.redirect_url || result?.redirect_uri);
       if (!redirect) throw new Error(t('oauth.noRedirect'));
       window.location.assign(redirect);
     } catch (error) {
