@@ -123,3 +123,34 @@ export async function seekMotion(project, images, reel, time, signal) {
   await Promise.all([image, pictures.voice?.video].filter(video => video?.seeking).map(video => ready(video, 'seeked', signal)));
   return pictures;
 }
+
+// Sample in sequence so each JPEG belongs to its own completed seek.
+// Only these stills are handed to Create. The local clip stays on this device.
+export async function sampleClip(file, positions, signal) {
+  const video = await localVideo(file, signal);
+  const canvas = document.createElement('canvas');
+  try {
+    const scale = Math.min(1, 2048 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const context = canvas.getContext('2d');
+    const frames = [];
+    for (const fraction of positions) {
+      signal.throwIfAborted();
+      const time = Math.min(video.duration * fraction, Math.max(0, video.duration - 0.001));
+      if (time !== video.currentTime) {
+        const seek = ready(video, 'seeked', signal);
+        video.currentTime = time;
+        await seek;
+      }
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+      if (!blob) throw Error('frame');
+      frames.push(new File([blob], 'Veyrnox-frame-' + (frames.length + 1) + '.jpg', { type: blob.type }));
+    }
+    return frames;
+  } finally {
+    video.close();
+    canvas.width = canvas.height = 0;
+  }
+}

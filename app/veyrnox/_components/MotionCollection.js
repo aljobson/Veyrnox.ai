@@ -227,6 +227,7 @@ export function MotionCollection() {
           </button>
           <input type="file" ref={source} accept=".json,application/json" hidden onChange={load} />
           <button className={button} type="button" onClick={() => source.current.click()}>{say('load')}</button>
+          <a href="/app/create?workflow=video" className={button + ' inline-flex items-center text-vx-accent'}>{say('createWorkflow')}</a>
           <button className={button} type="button" aria-expanded={workflows} onClick={() => setWorkflows(!workflows)}>
             {workflows ? say('hideTools') : say('tools')}
           </button>
