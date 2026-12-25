@@ -152,3 +152,20 @@ test('screen-local music registration does not survive navigation or reload; Bea
   assert.match(beat, /cancelled = true; clearTimeout\(timer\)/);
   assert.match(beat, /fresh\.current = null/);
 });
+
+test('the prompt dock wraps on a phone, so the prompt has its own row and Generate stays on screen', () => {
+  const dock = readFileSync(new URL('../app/veyrnox/_components/music/beat/BeatPromptDock.jsx', import.meta.url), 'utf8');
+  const form = dock.slice(dock.indexOf('<form'), dock.indexOf('</form>'));
+  const classes = (tag) => [...form.matchAll(new RegExp(`<${tag}\\b[^>]*?className=(?:"([^"]*)"|\\{\`([^\`]*)\`\\})`, 'g'))].map((m) => new Set((m[1] ?? m[2]).split(/\s+/)));
+  const has = (set, ...names) => { for (const name of names) assert.ok(set.has(name), `${name} missing from: ${[...set].join(' ')}`); };
+  const [bar] = classes('form'), [prompt, ...pickers] = classes('label'), selects = classes('select'), [generate] = classes('button');
+  has(bar, 'flex-wrap', 'md:flex-nowrap');
+  has(prompt, 'basis-full', 'md:basis-0');
+  assert.equal(pickers.length, 2); assert.equal(selects.length, 2);
+  for (const picker of pickers) {
+    has(picker, 'min-w-0', 'flex-1', 'md:flex-none');
+    assert.equal(picker.has('shrink-0'), false, 'the pickers share a row on a phone, so each must be able to shrink');
+  }
+  for (const select of selects) has(select, 'w-full', 'md:w-auto');
+  has(generate, 'w-full', 'md:w-auto');
+});
