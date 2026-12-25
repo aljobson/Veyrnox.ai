@@ -6,8 +6,51 @@ import { goals, starts, filterState } from '../app/veyrnox/_lib/motionDiscovery.
 import { formats } from '../app/veyrnox/_lib/motionFormats.mjs';
 import { motionQuote, clipLengths } from '../app/veyrnox/_lib/motionDraft.js';
 import { validShotCount, currentPrice } from '../app/veyrnox/_lib/motionSequence.js';
+import { framing, readCamera, drawSource, layouts, movements } from '../app/veyrnox/_lib/motionCamera.mjs';
+import { mockups, mockSizes, renderMockup } from '../app/veyrnox/_lib/motionMockups.mjs';
 
 const project=startMotion(motionTemplates[0]);
+
+test('framing follows custom endpoints and project imports accept only supported adjustments',()=>{
+  const camera={move:'custom',x:90,y:20,z:145,look:'bw',light:115,layout:'quad',flip:true};
+  const scene={...project.scenes[0],camera,zoom:120,horizontal:10,vertical:80};
+  const loaded=readMotion({...project,scenes:[scene,...project.scenes.slice(1)]});
+  assert.deepEqual(loaded.scenes[0].camera,camera);
+  assert.deepEqual(framing(scene,0,false),{x:.1,y:.8,z:1.2,roll:0});
+  const end=framing(scene,1,true);
+  assert.ok(Math.abs(end.y-.2)<1e-8 && end.x===.9 && end.z===1.45);
+  assert.deepEqual(readCamera({move:'bad',look:'constructor',layout:[],x:101,y:-1,z:99,flip:'true',light:201}),{});
+  for(const move of movements) for(const t of [0,.5,1]){
+    const frame=framing({camera:{move}},t,true);
+    assert.ok(frame.z>=1 && frame.x>=0 && frame.x<=1 && frame.y>=0 && frame.y<=1);
+  }
+});
+
+test('all layouts and artwork formats draw media and balance canvas transforms',()=>{
+  const photo={width:1000,height:1500};
+  let calls=0,depth=0;
+  const gradient={addColorStop(){}};
+  const ctx=new Proxy({
+    save(){depth++}, restore(){depth--},
+    createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,
+    drawImage(source,...coords){assert.equal(source,photo);assert.ok(coords.every(Number.isFinite));calls++},
+  },{get:(obj,k)=>obj[k]??(()=>{})});
+  for(const [width,height] of Object.values(mockSizes)){
+    ctx.canvas={width,height};
+    for(const layout of layouts){
+      calls=0;
+      drawSource(ctx,{camera:{layout,move:'pull',look:'stage'}},0,.4,[photo]);
+      assert.equal(calls,({quad:4,duo:2,strip:3,tiles:9,pair:2,mirror:2})[layout]??1);
+      assert.equal(depth,0);
+    }
+    for(const product of mockups){
+      calls=0;
+      renderMockup(ctx,photo,{product,scale:100,rotation:10,contain:true,surface:'#fff',background:'#111'});
+      assert.ok(calls>0,product);
+      assert.equal(depth,0);
+    }
+  }
+});
 const model={id:'sample',modality:'text-to-video',takesPrompt:true,aspects:['9:16'],promptMax:2000,durations:[5,10],credits:9};
 
 test('all goals and starting tools resolve to real catalogue entries',()=>{
