@@ -2,14 +2,16 @@
 
 import { Icon } from './Icon.js';
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { motionText } from '../_lib/motionText.js';
 import { collections, findMotion, motionTemplates, readMotion, startMotion } from '../_lib/motionTemplates.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 import { TemplatePreview } from './TemplatePreview.js';
-import { savedSequence } from '../_lib/motionSequence.js';
+import { useCatalog } from '../_lib/useCatalog.js';
+import { motionQuote } from '../_lib/motionDraft.js';
+import { planSequence, savedSequence } from '../_lib/motionSequence.js';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
 
 const MotionStudio = dynamic(() => import('./MotionStudio'), { ssr: false });
@@ -36,7 +38,10 @@ function Graphic({ item, active }) {
   return <canvas ref={canvas} width={560} height={340} className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />;
 }
 
-function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label }) {
+function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label, catalog, say, review }) {
+  const project = useMemo(()=>startMotion(item),[item]);
+  const { live, loading, models, reload } = catalog;
+  const quote = useMemo(()=>live && !loading ? motionQuote(models,project) : null,[project,live,loading,models]);
   const base = motionMedia(item.id);
   return (
     <li className="relative flex flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel hover:border-vx-accent focus-within:border-vx-accent"
@@ -61,12 +66,25 @@ function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label }) {
           <span className="mt-1 flex items-center justify-between gap-2 text-base font-bold">{item.name}<Icon name="arrowUpRight" className="text-vx-accent rtl:-scale-x-100" /></span>
         </span>
       </button>
+      <div className="relative z-10 mx-2 mb-3 space-y-2 sm:mx-4">
+        <p className="text-center text-xs tabular-nums text-vx-fg-body">
+          {quote?.total ? say('shotCost',{count:project.scenes.length,price:quote.selected.credits}) :
+            loading ? say('checking') : live ? say('priceMissing') : say('unpriced')}
+        </p>
+        <button className="vx-press flex min-h-11 w-full flex-wrap items-center justify-center gap-x-2 rounded-xl bg-vx-accent px-2 py-2 text-sm font-bold text-vx-accent-ink disabled:opacity-60"
+          type="button" disabled={loading} aria-label={quote?.total ? say('generateLabel',{name:item.name,total:quote.total}) : undefined}
+          onClick={()=>quote?.total ? review(project,quote.selected) : live ? onOpen() : reload()}>
+          {quote?.total ? <><span>{say('generateButton')}</span><span className="tabular-nums">{say('estimate',{count:quote.total})}</span></> :
+            loading ? say('generateButton') : live ? say('priceSettings') : say('priceRetry')}
+        </button>
+      </div>
     </li>
   );
 }
 
 export function MotionCollection() {
   const { t } = useI18n();
+  const catalog = useCatalog();
   const say = motionText(t);
   const [expanded, setExpanded] = useState(false);
   const [workflows, setWorkflows] = useState(false);
@@ -167,6 +185,7 @@ export function MotionCollection() {
         <div>
           <h2 id="motion-heading" className="vx-display text-2xl sm:text-3xl">{say('title')}</h2>
           <p className="mt-2 text-sm text-vx-fg-muted">{say('intro')}</p>
+          <p className="mt-1 text-xs text-vx-fg-body">{say('pricingHint')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <input type="file" ref={source} accept=".json,application/json" hidden onChange={load} />
@@ -207,11 +226,14 @@ export function MotionCollection() {
         <ul className="mt-5 grid grid-cols-2 items-start gap-3 lg:grid-cols-4">
           {shown.map(item => <MotionCard key={item.id} item={item} active={!project && active === item.id} onPreview={setActive}
             pinned={pins.includes(item.id)} onPin={() => togglePin(item.id)} label={say('bookmark', { name: item.name })}
-            onOpen={() => open(startMotion(item))} />)}
+            catalog={catalog} say={say} review={(value,offer)=>{
+              setResume(planSequence(value,'video',offer));
+              open(value);
+            }} onOpen={() => open(startMotion(item))} />)}
         </ul>
       ) : <button type="button" className={button + ' mt-4'} onClick={() => show('')}>{say('reset')}</button>}
       {expanded && matches.length > limit && <button type="button" className={button + ' mt-4'} onClick={() => setLimit(limit + 12)}>{say('more')}</button>}
-      {project && <MotionStudio initial={project} resume={resume} onClose={() => { setProject(null); setResume(null); }} />}
+      {project && <MotionStudio catalog={catalog} initial={project} resume={resume} onClose={() => { setProject(null); setResume(null); }} />}
     </section>
   );
 }
