@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     tabs: { ...column, flexDirection: 'row', gap: 8, padding: 16, paddingBottom: 0 },
     tab: { flex: 1, minHeight: 60, paddingHorizontal: 8, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     tabOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-    tabText: { width: '100%', minHeight: 44, color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: '600', textAlign: 'center', textAlignVertical: 'center' },
+    tabText: { width: '100%', color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: '600', textAlign: 'center' },
     tabTextOn: { color: colors.accentInk },
     scroll: { flex: 1 },
     body: { ...column, flexGrow: 1, padding: 16 },

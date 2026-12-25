@@ -217,7 +217,11 @@ test('rendered chrome keeps safe-area clearance, 48pt Back, balanced wrapping ta
     const tabText = nodes().filter(node => [t('preview.tab.templates'), t('preview.tab.cinema')].some(label => node.children.includes(label)) && node.props.numberOfLines === 2);
     expect(tabText).toHaveLength(2);
     for (const label of tabText) {
-        expect(StyleSheet.flatten(label.props.style)).toMatchObject({ minHeight: 44, lineHeight: 22, textAlign: 'center', textAlignVertical: 'center' });
+        const style = StyleSheet.flatten(label.props.style);
+        expect(style).toMatchObject({ lineHeight: 22, textAlign: 'center' });
+        // iPhone draws text at the top of a box taller than its lines, so the label takes its own height and the button centres it.
+        expect(style.minHeight).toBeUndefined();
+        expect(style.height).toBeUndefined();
         expect(label.props.maxFontSizeMultiplier).toBeUndefined();
     }
     const list = nodes().find(node => node.props.contentContainerStyle !== undefined && node.queryAll(child => child.props.accessibilityLabel === t('preview.signIn')).length > 0)!;
