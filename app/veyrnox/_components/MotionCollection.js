@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { motionText } from '../_lib/motionText.js';
 import { collections, findMotion, motionTemplates, readMotion, startMotion } from '../_lib/motionTemplates.mjs';
+import { goals, starts, filterState } from '../_lib/motionDiscovery.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 import { TemplatePreview } from './TemplatePreview.js';
@@ -17,6 +18,7 @@ import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
 const MotionStudio = dynamic(() => import('./MotionStudio'), { ssr: false });
 const MotionWorkflows = dynamic(() => import('./MotionWorkflows'), { ssr: false });
 const picks = ['first-light', 'lookbook', 'push', 'pour'].map(id => motionTemplates.find(item => item.id === id));
+const goalKeys = ['all', ...Object.keys(goals)];
 const button = 'vx-press min-h-11 rounded-full border border-vx-border bg-vx-panel px-4 text-sm font-bold hover:border-vx-accent';
 
 function Graphic({ item, active }) {
@@ -62,7 +64,7 @@ function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label, cat
       </div>
       <button type="button" onClick={onOpen} className="grow text-start after:absolute after:inset-0">
         <span className="block px-3 py-3 sm:px-4">
-          <span className="block text-xs font-medium text-vx-fg-muted">{item.collection} · {item.ratio}</span>
+          <span className="block text-xs font-medium text-vx-fg-muted">{item.collection} · {item.ratio} · {say('previewLength',{seconds:8})}</span>
           <span className="mt-1 flex items-center justify-between gap-2 text-base font-bold">{item.name}<Icon name="arrowUpRight" className="text-vx-accent rtl:-scale-x-100" /></span>
         </span>
       </button>
@@ -89,6 +91,8 @@ export function MotionCollection() {
   const [expanded, setExpanded] = useState(false);
   const [workflows, setWorkflows] = useState(false);
   const [aspect,setAspect] = useState('');
+  const [intent,setIntent] = useState('');
+  const [startTool,setStartTool] = useState('');
   const [group, setGroup] = useState('');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(12);
@@ -127,17 +131,19 @@ export function MotionCollection() {
   }, [project]);
   const [error, setError] = useState(false);
   const source = useRef(null);
-  const matches = findMotion(group, query).filter(item => (!aspect || item.ratio === aspect) && (!onlyPins || pins.includes(item.id)));
+  const matches = findMotion(group, query).filter(item => (!intent || goals[intent].includes(item.group)) && (!aspect || item.ratio === aspect) && (!onlyPins || pins.includes(item.id)));
   const shown = expanded ? matches.slice(0, limit) : picks;
-  const open = value => { setActive(null); setError(false); setProject(value); };
+  const open = (value,tool='') => { setStartTool(tool); setActive(null); setError(false); setProject(value); };
 
   useEffect(() => {
     function restore() {
       const params = new URLSearchParams(location.search);
-      const target = params.get('collection');
-      const valid = target === 'motion-all' || collections.some(entry => entry.id === target);
-      setExpanded(valid);
-      setGroup(valid && target !== 'motion-all' ? target : '');
+      const filters = filterState(params,collections);
+      setExpanded(filters.expanded);
+      setGroup(filters.group);
+      setIntent(filters.intent);
+      setAspect(filters.aspect);
+      setOnlyPins(false);
       setLimit(12);
       setQuery('');
       setActive(null);
@@ -153,7 +159,17 @@ export function MotionCollection() {
     };
   }, []);
 
-  function show(next) {
+  function changeAspect(value) {
+    setAspect(value);
+    setLimit(12);
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set('frame',value);
+    else url.searchParams.delete('frame');
+    url.searchParams.delete('motion');
+    window.history.replaceState(window.history.state,'',url);
+  }
+  function show(next,goal='') {
+    setIntent(goal);
     setWorkflows(false);
     setOnlyPins(false);
     setExpanded(next !== null);
@@ -164,9 +180,12 @@ export function MotionCollection() {
     setActive(null);
     const url = new URL(window.location.href);
     url.searchParams.delete('motion');
+    url.searchParams.delete('frame');
+    if (goal) url.searchParams.set('goal',goal);
+    else url.searchParams.delete('goal');
     if (next === null) url.searchParams.delete('collection');
     else url.searchParams.set('collection', next || 'motion-all');
-    window.history.replaceState(null, '', url);
+    window.history.replaceState(window.history.state, '', url);
   }
   async function load(event) {
     const file = event.target.files?.[0];
@@ -205,13 +224,22 @@ export function MotionCollection() {
       {error && <p role="alert" className="mt-3 text-vx-warn">{say('invalid')}</p>}
       {workflows && <MotionWorkflows say={say} />}
       {temporary && <p role="status">{say('temporary')}</p>}
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={say('paths')}>
+        {goalKeys.map(key=><button key={key} type="button"
+          className={button+' shrink-0 aria-pressed:border-vx-accent aria-pressed:text-vx-accent'}
+          aria-pressed={expanded && !group && (intent || 'all')===key} onClick={()=>show('',key==='all'?'':key)}>{say('goal'+key)}</button>)}
+      </div>
+      {expanded && <div className="mt-3 flex flex-wrap items-center gap-x-4" role="group" aria-label={say('goals')}>
+        {starts.map(([label,id,tool])=><button key={label} type="button" className="min-h-11 text-sm font-bold text-vx-accent hover:underline"
+          onClick={()=>open(startMotion(motionTemplates.find(item=>item.id===id)),tool)}>{say(label)}</button>)}
+      </div>}
       {expanded && (
         <div className="mt-5 flex flex-wrap gap-3">
           <select className="min-h-11 rounded-xl border border-vx-border bg-vx-panel px-3" aria-label={say('collection')} value={group} onChange={event => show(event.target.value)}>
             <option value="">{say('groups')}</option>
-            {collections.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+            {collections.filter(entry=>!intent || goals[intent].includes(entry.id)).map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
           </select>
-          <select className="min-h-11 rounded-xl border border-vx-border bg-vx-base px-3" aria-label={say('ratio')} value={aspect} onChange={event=>{setAspect(event.target.value);setLimit(12);}}>
+          <select className="min-h-11 rounded-xl border border-vx-border bg-vx-base px-3" aria-label={say('ratio')} value={aspect} onChange={event=>changeAspect(event.target.value)}>
             <option value="">{say('allRatios')}</option>
             {Array.from(new Set(motionTemplates.map(item=>item.ratio))).map(value=><option key={value}>{value}</option>)}
           </select>
@@ -233,7 +261,7 @@ export function MotionCollection() {
         </ul>
       ) : <button type="button" className={button + ' mt-4'} onClick={() => show('')}>{say('reset')}</button>}
       {expanded && matches.length > limit && <button type="button" className={button + ' mt-4'} onClick={() => setLimit(limit + 12)}>{say('more')}</button>}
-      {project && <MotionStudio catalog={catalog} initial={project} resume={resume} onClose={() => { setProject(null); setResume(null); }} />}
+      {project && <MotionStudio startTool={startTool} catalog={catalog} initial={project} resume={resume} onClose={() => { setProject(null); setResume(null); }} />}
     </section>
   );
 }

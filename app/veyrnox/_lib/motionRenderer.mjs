@@ -1,3 +1,4 @@
+import { drawSource } from './motionCamera.mjs';
 // One drawing path for the card, timeline, PNG and video. All motion is
 // parametric. The source photo, when supplied, is cropped at its native ratio.
 const TAU = Math.PI * 2;
@@ -130,12 +131,7 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
   ctx.fillStyle = '#080b10';
   ctx.fillRect(0, 0, w, h);
   if (image) {
-    const width = image.videoWidth || image.width;
-    const height = image.videoHeight || image.height;
-    const scale = Math.max(w / width, h / height) * (image.videoWidth ? 1 : 1 + 0.06 * phase);
-    const sw = width * scale * (scene.zoom ?? 100)/100;
-    const sh = height * scale * (scene.zoom ?? 100)/100;
-    ctx.drawImage(image, (w - sw)*(scene.horizontal ?? 50)/100, (h - sh)*(scene.vertical ?? 50)/100, sw, sh);
+    drawSource(ctx,scene,index,phase,pictures);
   } else {
     ctx.save();
     const wide = w > h * 1.2;

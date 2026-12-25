@@ -22,7 +22,7 @@ Open **Templates → Veyrnox.ai motion templates → Browse all** or use the sam
 
 ## Story and layout
 
-**Story planner** offers 24 editable outlines. Start with an outline, a text file, caption phrases or up to eight lines of script, each up to 100 characters. Review the draft before replacing scenes. Recurring character, location, prop and style details accompany each generated shot. These are prompt instructions and cannot guarantee consistency.
+**Story planner** offers 89 editable outlines. Start with an outline, a text file, caption phrases or up to eight lines of script, each up to 100 characters. Review the draft before replacing scenes. Recurring character, location, prop and style details accompany each generated shot. Search by topic, select a visual treatment, add an opening hook and closing invitation, and edit directions before applying. For longer text, extract up to eight evenly spaced excerpts for review. Unselected sentences are omitted. Keep reusable descriptions in this browser using **Recurring details**. Search saved sets by name or description. These are prompt instructions and cannot guarantee consistency.
 
 **Layout and export** includes title placement, framing, transitions, preview margins and 12 PNG sizes for social and print artwork. The current frame is redrawn at the chosen size. Guides stay out of saved images.
 
@@ -39,9 +39,35 @@ Open the template title to edit first. **Change model or edit prompts** lets you
 5. Preview successful shots, plan a separately priced retake or apply all results to the timeline. Completed stills can also become the inputs to a new image-to-video sequence after a second review. A full-length source remains in Library.
 6. Closing stops future submissions. Outstanding jobs can still finish and be charged. **Resume multi-shot** restores the most recent list in that tab for the signed-in account. Checking status only reads existing jobs. A lost submission response can be retried with its original key. There is no background spending on reload. The resume slot excludes signed URLs and payment authorization.
 
+## Shot versions and lengths
+
+Choose **Change model or edit prompts** to select a supported generated clip length. This controls source footage. The timeline retains its own scene duration. Fixed-length models keep their advertised output label under the default choice. Portrait, landscape and square exports are joined by seven other project ratios. Generation requires matching model support.
+
+In **Versions of this scene**, review one to four independent takes. The approval covers only the displayed total. After generation select a version to use in the current scene. Other scenes stay in place and completed takes stay in Library. Resuming never approves spending.
+
 ## Production media
 
 [The English catalogue](../../lib/i18n/messages/motion/en.mjs) includes original shot directions. Each approved card has a muted H.264 web copy and a JPEG poster. Keep source videos, job ledgers and credentials outside public assets. Update [the media manifest](../../app/veyrnox/_lib/motionMedia.mjs) after reviewing the crop, motion and framing. A missing or unapproved video uses the motion graphics treatment.
+
+## Camera and effects
+
+Choose a scene with template footage, a photo or a video. Pick a camera movement or choose a custom start and end crop. Apply a colour treatment to one scene or copy the look to all scenes. Each scene keeps its own framing and layout. Save the project to keep these settings. The preview and video export use the same renderer.
+
+Split layouts use photos from neighbouring scenes and repeat the current source when there is no additional photo. A single clip can fill several panels. Independent video streams need separate edits.
+
+## Product mockups
+
+Start with a project frame or choose a local JPEG, PNG or WebP design. Place it on one of 21 illustrated products. Set the background, surface, fit, scale and rotation. Choose a square, landscape or portrait export. Download a PNG or select up to six formats for a ZIP. Mockups are separate from the timeline and use no generation credits.
+
+## Trim and highlights
+
+Open the range controls under the preview. Adjust the start and end or choose a length that fits the timeline. Play and export use the same range, including the presenter, audio and burned captions. Download clip SRT to start the selected subtitles at zero. Reset the range with Full timeline. A saved project keeps the whole timeline and the selected range. Changing the scene count or length clears that selection.
+
+Apply a timed transcript to suggest up to three passages. Search a phrase and choose a maximum clip length. The suggestions rank continuous speech, vocabulary and punctuation. Review the result before exporting. This feature cannot detect visual highlights in a silent recording.
+
+## Public links
+
+Import products accepts public detail links from Amazon US, eBay US, Etsy, TikTok Shop and Mercado Libre Mexico, plus public posts from X, LinkedIn and SoundCloud. Use the full page address. The signed-in importer reads public page metadata with a fixed list of hosts and paths. It ignores tracking parameters and excludes redirects, embedded media and restricted pages. If a page has no readable preview, enter the title, description and any price manually. Check the text before applying it. Post excerpts fill available scenes in order. Add licensed media separately.
 
 ## Release checks and limits
 

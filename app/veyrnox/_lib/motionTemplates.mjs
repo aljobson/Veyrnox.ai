@@ -1,6 +1,8 @@
 import { motionConcepts, packs } from '../../../lib/i18n/messages/motion/en.mjs';
 import { productLink } from './motionProducts.mjs';
 import { validateSubtitleCues } from './subtitleTranscript.js';
+import { clipRange } from './motionCuts.mjs';
+import { readCamera } from './motionCamera.mjs';
 import { formats, palette, sceneLengths } from './motionFormats.mjs';
 export const collections = packs.map(([id, name]) => ({ id, name }));
 export const motionTemplates = packs.flatMap(([group, collection, layout, ratio, steps, entries]) =>
@@ -30,7 +32,7 @@ export function readMotion(value) {
     || !value.scenes.every(scene => valid(scene?.title, 60) && valid(scene.line, 100) && valid(scene.step, 200))) return null;
   const { ratio, accent, brand, subject, direction, seconds } = value;
   const elements = {};
-  for (const elementType of ['person','place','prop','style']) {
+  for (const elementType of ['person','place','prop','style','productDetail','talentDetail']) {
     const detail = value.elements?.[elementType];
     if (detail !== undefined && !valid(detail,100)) return null;
     if (detail) elements[elementType] = detail;
@@ -44,22 +46,30 @@ export function readMotion(value) {
     valid(cue?.text,500) && ['number','string'].includes(typeof cue.start) && ['number','string'].includes(typeof cue.end))
     || (cues.length && !validateSubtitleCues(cues,seconds*value.scenes.length).ok))) return null;
   return { version: 1, template: template.id, ratio, accent, brand, subject, direction, seconds, footage: value.footage === true,
+    ...(value.trim ? {trim:clipRange(value)} : {}),
     ...(words?.length ? { words:words.map(({start,end,text})=>({start,end,text})), wordMode:value.wordMode===true } : {}),
     ...(cues ? { cues:cues.map(({start,end,text})=>({start:Number(start),end:Number(end),text})) } : {}),
     ...(Number.isInteger(value.captionTop) && value.captionTop>=0 && value.captionTop<=81 ? {captionTop:value.captionTop} : {}),
     ...(value.coverBand === true ? {coverBand:true} : {}),
     ...(value.burn !== undefined ? {burn:value.burn !== false} : {}),
     ...(valid(value.product?.sku,80) ? { product:{sku:value.product.sku,url:productLink(value.product.url)} } : {}),
+    ...(typeof value.treatment==='string' && Object.hasOwn(renderModes,value.treatment) ? {treatment:value.treatment} : {}),
     ...(Object.keys(elements).length ? {elements} : {}),
     ...(['fade','cut','wipe'].includes(value.transition) ? {transition:value.transition} : {}),
-    scenes: value.scenes.map(({ title, line, step, zoom, horizontal, vertical, position }) => ({
-      title, line, step,
+    scenes: value.scenes.map(({ title, line, step, zoom, horizontal, vertical, position, camera }) => ({
+      title, line, step, ...readCamera(camera),
       ...(Number.isInteger(zoom) && zoom>=100 && zoom<=250 ? {zoom} : {}),
       ...(Number.isInteger(horizontal) && horizontal>=0 && horizontal<=100 ? {horizontal} : {}),
       ...(Number.isInteger(vertical) && vertical>=0 && vertical<=100 ? {vertical} : {}),
       ...(['upper','middle','lower'].includes(position) ? {position} : {}),
     })) };
 }
+
+const renderModes = {
+  realFrame: 'Photoreal live action', drawnFrame:'Original hand-drawn animation with consistent linework',
+  clayFrame:'Handcrafted clay figures with stop-motion movement', dimensionalFrame:'Original cinematic 3D animation',
+  graphicFrame:'Clean graphic shapes with precise movement and negative space',
+};
 
 export function shotPrompt(project, index, kind = 'video', garment = false) {
   const scene = project.scenes[index];
@@ -72,7 +82,9 @@ export function shotPrompt(project, index, kind = 'video', garment = false) {
   ].filter(Boolean).join(' ');
   return [project.subject.trim() || motionConcepts[project.template], project.direction.trim(), details,
     scene.step.trim() && 'This scene only — ' + scene.step.trim(),
-    kind === 'image' ? 'Photoreal still photograph. One composition, no captions or logos. Leave room for titles.'
+    project.treatment && project.treatment!=='realFrame'
+      ? renderModes[project.treatment] + (kind==='image' ? '. Single still frame.' : '. One continuous shot. No music.')
+      : kind === 'image' ? 'Photoreal still photograph. One composition, no captions or logos. Leave room for titles.'
       : 'Photoreal live action. Film one continuous shot. Leave room for titles. No captions, added logos or music.']
     .filter(Boolean).map(text => /[.!?]$/.test(text) ? text : text + '.').join(' ');
 }

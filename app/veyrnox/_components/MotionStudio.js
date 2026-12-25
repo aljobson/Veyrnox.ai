@@ -7,7 +7,7 @@ import { formats, sceneLengths } from '../_lib/motionFormats.mjs';
 import { motionTemplates } from '../_lib/motionTemplates.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
-import { motionQuote } from '../_lib/motionDraft.js';
+import { clipLengths, motionQuote } from '../_lib/motionDraft.js';
 import { planSequence } from '../_lib/motionSequence.js';
 import { MotionSequence } from './MotionSequence.js';
 import { gatewayFetch } from '../_lib/gateway.js';
@@ -21,6 +21,10 @@ import { Modal } from './Modal.js';
 import { LibraryPicker } from './LibraryPicker.js';
 import { ProductImport, GarmentTransfer } from './MotionShop.js';
 import { StoryPlanner, LayoutSettings } from './MotionPlans.js';
+import { clipRange } from '../_lib/motionCuts.mjs';
+import MotionCuts from './MotionCuts.js';
+import MotionCamera from './MotionCamera.js';
+import MotionMockups from './MotionMockups.js';
 import MotionTranscript from './MotionTranscript.js';
 import { MotionPublish } from './MotionPublish.js';
 import { usePublishEnabled } from './PublishFlag.js';
@@ -70,7 +74,7 @@ function WorkspaceColors({ say, apply }) {
   );
 }
 
-export default function MotionStudio({ initial, resume, onClose, catalog }) {
+export default function MotionStudio({ initial, resume, onClose, catalog, startTool = '' }) {
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
   const template = motionTemplates.find(item => item.id === initial.template);
@@ -87,7 +91,13 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
   const [movie, setMovie] = useState(null);
   const [guides,setGuides] = useState(false);
   const [original,setOriginal] = useState(false);
-  const [tool, setTool] = useState('');
+  const [tool, setTool] = useState(startTool);
+  const toolPanel = useRef(null);
+  useEffect(()=>{
+    if (!startTool) return;
+    const id = requestAnimationFrame(()=>toolPanel.current?.scrollIntoView({block:'start'}));
+    return ()=>cancelAnimationFrame(id);
+  },[startTool]);
   const publish = usePublishEnabled();
   const [message, setMessage] = useState('');
   const [time, setTime] = useState(0);
@@ -108,8 +118,10 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
   function togglePlay() {
     if (playing) { setPlaying(false); return; }
     try {
-      playOffset.current = time;
-      const source = startVoice(track, time, duration);
+      const start=time<from || time>=to-.02?from:time;
+      playOffset.current = start;
+      setTime(start);
+      const source = startVoice(track, start, to);
       monitor.current = source;
       source?.ready.then(() => {
         if (monitor.current === source) source.play();
@@ -140,16 +152,21 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
   const resources = useRef(new Set());
   const alive = useRef(false);
   const duration = project.scenes.length * project.seconds;
+  const {from,to}=clipRange(project);
   const index = Math.min(project.scenes.length - 1, Math.floor(time / project.seconds));
   const scene = project.scenes[index];
   const [kind,setKind] = useState('video');
   const [choice,setChoice] = useState('');
   const [reference,setReference] = useState(null);
   const { live, models, loading:pricingLoading, reload } = catalog;
+  const [clipLength,setClipLength] = useState(null);
   const priced = live && !pricingLoading;
-  const quote = useMemo(()=>motionQuote(priced ? models : [],project,index,kind,!!reference,choice),
-    [priced,models,project,index,kind,reference,choice]);
-  const pricing = { ...quote, kind, setKind, setChoice, reference, setReference, loading:pricingLoading, reload };
+  const lengths = useMemo(()=>priced && kind==='video' ? clipLengths(models,project,index,!!reference) : [],
+    [priced,kind,models,project,index,reference]);
+  const requested = lengths.includes(clipLength) ? clipLength : null;
+  const quote = useMemo(()=>motionQuote(priced ? models : [],project,index,kind,!!reference,choice,requested),
+    [priced,models,project,index,kind,reference,choice,requested]);
+  const pricing = { ...quote, lengths, requested, setClipLength, kind, setKind, setChoice, reference, setReference, loading:pricingLoading, reload };
   function showOptions() {
     setDraft(true);
     requestAnimationFrame(() => shotPanel.current?.scrollIntoView({ block: 'start' }));
@@ -227,9 +244,9 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
     let frame;
     const tick = now => {
       const elapsed = Math.max(0, now - start) / 1000;
-      if (track && playOffset.current + elapsed >= duration) {
+      if ((track || from>0 || to<duration) && playOffset.current + elapsed >= to) {
         setPlaying(false);
-        setTime(0);
+        setTime(from);
         return;
       }
       setTime((playOffset.current + elapsed) % duration);
@@ -237,7 +254,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, duration, track]);
+  }, [playing, duration, track, from, to]);
 
   function close() {
     if (recording) { exportJob.current?.abort(); return; }
@@ -247,6 +264,9 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
   }
   function patch(update) {
     setProject(current => {
+      if ((update.seconds && update.seconds!==current.seconds) || (update.scenes && update.scenes.length!==current.scenes.length)) {
+        return { ...current, ...update, trim:undefined };
+      }
       if (update.brand === undefined || !current.brand) return { ...current, ...update };
       const scenes = current.scenes.map(scene => scene.title === current.brand ? { ...scene, title: update.brand } : scene);
       return { ...current, ...update, scenes };
@@ -299,10 +319,19 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
         staged.push(plan.kind === 'video' ? await localVideo(blob, signal) : await readPhoto(blob));
       }
       current();
-      images.forEach(release);
       staged.forEach(media => resources.current.add(media));
-      setImages(staged);
-      setTime(0);
+      if (plan.variantScene !== undefined) {
+        const slot = plan.variantScene;
+        const next = images.slice();
+        release(next[slot]);
+        next[slot] = staged[0];
+        setImages(next);
+        select(slot);
+      } else {
+        images.forEach(release);
+        setImages(staged);
+        setTime(0);
+      }
       setDraft(false);
       setMessage(say('assembled'));
     } catch (error) {
@@ -387,6 +416,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
   }
   async function record() {
     setPlaying(false);
+    setTime(from);
     setRecording(true);
     setMessage('');
     const controller = new AbortController();
@@ -402,7 +432,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
     } finally {
       exportJob.current = null;
       setRecording(false);
-      setTime(0);
+      setTime(from);
     }
   }
 
@@ -433,9 +463,10 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
               <input className="min-w-0 flex-1 accent-vx-accent" type="range" min={0} max={duration - 0.01} step={0.01} value={time} aria-label={say('seek')} disabled={busy} onChange={event => { setPlaying(false); setTime(Number(event.target.value)); }} />
               <span className="text-xs tabular-nums">{time.toFixed(1)} / {duration}s</span>
             </div>
+            <MotionCuts project={project} patch={patch} locked={locked} invalidCues={invalidCues} seek={setTime} say={say}/>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className={primary} disabled={locked || !format || invalidCues} onClick={record}>
-                {recording ? Math.floor(100 * time / duration) + '%' : say('export') + (format ? (format.startsWith('video/mp4') ? say('mp4') : say('webm')) : '')}
+                {recording ? Math.floor(100 * (time-from) / (to-from)) + '%' : say('export') + (format ? (format.startsWith('video/mp4') ? say('mp4') : say('webm')) : '') + (to-from<duration?' · '+(to-from).toFixed(2)+' s':'')}
               </button>
               <button className={button} type="button" disabled={locked} onClick={() => {
                 const frame = document.createElement('canvas');
@@ -488,8 +519,8 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
             ))}
             <fieldset disabled={locked} className="min-w-0 space-y-4 text-sm disabled:opacity-65">
               <legend className="sr-only">{say('settings')}</legend>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries({ shop: say('store'), fit: say('transfer'), text: say('transcript'), story:say('guide'), layout:say('designPanel') }).map(([key,title])=><button key={key} type="button" className={button+' aria-expanded:border-vx-accent'} aria-expanded={tool===key} onClick={()=>setTool(tool===key?'':key)}>{title}</button>)}
+              <div ref={toolPanel} className="flex scroll-mt-44 flex-wrap gap-2">
+                {Object.entries({ shop: say('store'), fit: say('transfer'), text: say('transcript'), story:say('guide'), layout:say('designPanel'), mock:say('mockOpen'), camera:say('cameraPanel') }).map(([key,title])=><button key={key} type="button" className={button+' aria-expanded:border-vx-accent'} aria-expanded={tool===key} onClick={()=>setTool(tool===key?'':key)}>{title}</button>)}
               </div>
               {tool==='story' && <StoryPlanner project={project} images={images} patch={update=>{
                 if (update.scenes) setImages(current => current.slice(0,update.scenes.length));
@@ -499,6 +530,8 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
                 images={images} reel={reel} guides={guides} setGuides={setGuides} say={say}/>}
               {tool==='shop' && <ProductImport project={project} patch={patch} say={say} />}
               {tool==='fit' && <GarmentTransfer project={project} review={setSequence} say={say} />}
+              {tool==='camera' && <MotionCamera key={index} project={project} index={index} patch={patch} edit={edit} available={!!(images[index]||reel)} say={say}/>}
+              {tool==='mock' && <MotionMockups frame={canvas} readPhoto={readPhoto} say={say} />}
               {tool==='text' && <MotionTranscript clip={sceneSource(images[index])} track={track} apply={applyTrack} project={project} patch={patch} seek={setTime} say={say} />}
               {projectsEnabled && <button type="button" className={button} aria-expanded={kitOpen} onClick={() => setKitOpen(!kitOpen)}>{say('kit')}</button>}
               {projectsEnabled && kitOpen && <WorkspaceColors say={say} apply={patch} />}
@@ -559,7 +592,7 @@ export default function MotionStudio({ initial, resume, onClose, catalog }) {
           </div>
         </div>
       </div>
-      {sequence && <MotionSequence key={sequence.id} initial={sequence} hasMedia={images.some(Boolean)} say={say} close={() => setSequence(null)} apply={assemble} next={setSequence} />}
+      {sequence && <MotionSequence key={sequence.id} initial={sequence} hasMedia={sequence.variantScene === undefined ? images.some(Boolean) : !!images[sequence.variantScene]} say={say} close={() => setSequence(null)} apply={assemble} next={setSequence} />}
       {library && <LibraryPicker kind={library} mimeTypes={library === 'video' ? ['video/mp4', 'video/webm'] : ['image/jpeg', 'image/png', 'image/webp']} onClose={() => setLibrary(false)} onPick={asset => {
         setLibrary(false);
         void attach(null, asset);
