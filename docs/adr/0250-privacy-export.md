@@ -38,6 +38,8 @@ The request header includes `format`, `version`, `as_of` and a `record_values` e
 | sanctions | action_id, action, created_at, job_id, model_id, hold_until, appeal_status, appeal_submitted_at, appeal_decided_at; same action filter as list_my_sanctions |
 | appeals | action_id, statement, status, submitted_at, decided_at |
 | reports | category, subject_kind, details, status, created_at, resolved_at |
+| music_beats | id, beat_id, title, doc_version, revision, doc_json, created_at, updated_at; takes [{id, take_ref, byte_size, duration_sec, status, created_at, ready_at}] (ADR-0345 amendment 1; eight rows a page) |
+| music_beat_versions | id, project_id, revision, title, doc_json, reason, saved_at (eight rows a page) |
 
 Excluded fields include payment processor identifiers, idempotency keys, provider identifiers, arbitrary job inputs, OAuth credentials, device identifiers, push tokens, moderation/operator notes, risk reasons and other people's private content. Public creator handles and catalogue ids are included where specified. The profile uses nested objects for the three sources with their own created_at fields. The profile's push_devices array is not paged, so it is capped at the 100 most recently seen devices (`ORDER BY last_seen_at DESC NULLS LAST, created_at DESC, id LIMIT 100`); older device rows are left out.
 

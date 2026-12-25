@@ -104,3 +104,30 @@ test('thrown RPCs do not expose text in answers or logs', async () => {
     await error(await post(), 502, 'export_unavailable'); await error(await get(), 502, 'export_unavailable');
     assert.deepEqual(logged, [['export_unavailable'], ['export_unavailable']]);
 });
+const BEAT_READERS = { music_beats: 'read_music_beat_export_page', music_beat_versions: 'read_music_beat_version_export_page' };
+test('saved beats and their versions are export sections with their own bounded readers', async () => {
+    for (const [section, reader] of Object.entries(BEAT_READERS)) {
+        assert.ok(EXPORT_SECTIONS.includes(section), section);
+        calls = []; results = { [reader]: { ok: true, rows: [{ id: auth, doc_json: '{"a": 1}' }], next: { after: '2026-10-20T00:00:00Z', key: auth } } };
+        const res = await get(`section=${section}&after=2026-10-20T00:00:00Z&key=${auth}`, auth, auth, 'aal2');
+        assert.equal(res.status, 200);
+        assert.deepEqual(await res.json(), { rows: [{ id: auth, doc_json: '{"a": 1}' }], next: { after: '2026-10-20T00:00:00Z', key: auth } });
+        assert.deepEqual(calls, [{ name: reader, args: { p_auth_id: auth, p_aal: 'aal2', p_export_id: auth, p_after: '2026-10-20T00:00:00Z', p_key: auth, p_page_size: null } }]);
+        await error(await get(`section=${section}&after=bad&key=${auth}`), 400, 'invalid_request');
+    }
+});
+test('a missing beat reader is empty only while beat cloud saving is off', async () => {
+    const savedFlags = process.env.MUSIC_RUNTIME_FLAGS;
+    const missing = () => Response.json({ code: 'PGRST202' }, { status: 404 });
+    globalThis.fetch = async () => missing();
+    try {
+        for (const section of Object.keys(BEAT_READERS)) {
+            process.env.MUSIC_RUNTIME_FLAGS = '{"ui":true,"beatEditor":true}';
+            assert.deepEqual(await (await get(`section=${section}`)).json(), { rows: [], next: null });
+            process.env.MUSIC_RUNTIME_FLAGS = '{"ui":true,"beatEditor":true,"beatCloud":true}';
+            await error(await get(`section=${section}`), 502, 'export_unavailable');
+        }
+    } finally {
+        if (savedFlags === undefined) delete process.env.MUSIC_RUNTIME_FLAGS; else process.env.MUSIC_RUNTIME_FLAGS = savedFlags;
+    }
+});
