@@ -8,7 +8,7 @@ import { publicProductInventory } from '../lib/productKnowledge.js';
 import { translator } from '../lib/i18n/translate.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import { recapCards, periodName } from '../app/veyrnox/_lib/recapCards.mjs';
-import { APP_NAME, IMAGE_WIDTH, SAFE_BOTTOM, SAFE_TOP, fitText, imageLayout, wrapLines } from '../app/veyrnox/_lib/recapImage.mjs';
+import { APP_NAME, IMAGE_WIDTH, SAFE_BOTTOM, SAFE_TOP, drawRecapImage, fitText, imageLayout, wrapLines } from '../app/veyrnox/_lib/recapImage.mjs';
 import { fixture } from './helpers/publicSiteRender.mjs';
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s,c,next) { return next(s === 'next/server' ? 'next/server.js' : s,c); }`));
 const { POST } = await import('../app/api/v1/recap/route.js');
@@ -156,6 +156,17 @@ test('lines break between words, keep punctuation, and lose nothing', () => {
     assert.deepEqual(wrapLines('Pictures, video and sound: all three.', 16, measure, 'en'), ['Pictures, video', 'and sound: all', 'three.']);
     assert.equal(wrapLines('毎日欠かさず何かを作りました。', 6, measure, 'ja').join(''), '毎日欠かさず何かを作りました。');
     assert.ok(wrapLines('毎日欠かさず何かを作りました。', 6, measure, 'ja').every(line => !line.startsWith('。')));
+});
+
+test('the picture waits for the fonts of every word on it, not only the headline', async t => {
+    const samples = [], before = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
+    t.after(() => Object.assign(globalThis, before));
+    globalThis.getComputedStyle = () => ({ getPropertyValue: () => '0 0 0', fontFamily: 'Test', direction: 'rtl' });
+    globalThis.document = { fonts: { load: async (font, sample) => { samples.push(sample); } }, createElement: () => { throw new Error('fonts are loaded'); } };
+    const card = { figure: '٦٩', headline: 'صور', line: 'من أصل ١٠٧', period: 'نوفمبر ٢٠٢٦', hue: 'accent' };
+    await assert.rejects(drawRecapImage(card, { scope: {}, locale: 'ar' }), /fonts are loaded/);
+    assert.equal(samples.length, 3);
+    for (const sample of samples) for (const words of [card.figure, card.headline, card.line, card.period, APP_NAME]) assert.ok(sample.includes(words), words);
 });
 
 async function page(locale, state) {
