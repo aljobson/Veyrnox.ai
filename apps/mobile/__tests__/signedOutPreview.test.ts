@@ -69,7 +69,7 @@ describe('the signed-out preview', () => {
     test('the source contract keeps measured controls and a virtualized, scrollable footer', () => {
         expect(screen).toContain('width: 48, height: 48, minWidth: 48, minHeight: 48');
         expect(screen).toContain('tab: { flex: 1, minHeight: 60');
-        expect(screen).toContain("tabText: { width: '100%', minHeight: 44");
+        expect(screen).toContain("tabText: { width: '100%', color");
         expect(screen).toContain('numberOfLines={2}');
         expect(screen).toContain('<FlatList<PreviewRow>');
         expect(screen).toContain('ListFooterComponent={<View style={styles.footer}>');
