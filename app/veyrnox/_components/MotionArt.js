@@ -41,7 +41,7 @@ export default function MotionArt({project,index,catalog,say,review}) {
       <p className="text-xs text-vx-fg-muted">{say('directTip')}</p>
       {tools.map(model=><a key={model.id} className={button+' flex items-center'} target="_blank" rel="noopener noreferrer"
         href={'/app/create?model='+encodeURIComponent(publicModelId(model.id))}>
-        {model.name} · {say('estimate',{count:templateCatalogCredits(model)})} ↗
+        {model.name} · {say('estimate',{count:templateCatalogCredits(model)})}
       </a>)}
     </details>}
     <p className="text-xs text-vx-fg-muted">{say('artNote')}</p>
