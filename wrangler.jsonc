@@ -153,7 +153,9 @@
     // ownerProof: ADR-0377, temporary. Opens the private Veo 3.1 Lite photo-to-video proof and the Seedance 2.5 edit and extend proofs to
     // the administrator with a second factor only; customers see no change. Remove the key once the Veo 3.1 Lite proof is recorded
     // (docs/runbooks/owner-website-proofs.md).
-    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":false,\"chatCrun\":true,\"musicVideo\":true,\"musicVideoModels\":true,\"montageLiveness\":true,\"accountHandles\":\"on\",\"canvasV2\":true,\"ownerProof\":true}",
+    // oneCreateBox: ADR-0406, one prompt box for Image, Video, AI Music Video and Song; on 2026-12-25 at the owner's word. Remove the
+    // key to go back to the earlier Create pages.
+    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":false,\"chatCrun\":true,\"musicVideo\":true,\"musicVideoModels\":true,\"montageLiveness\":true,\"accountHandles\":\"on\",\"canvasV2\":true,\"ownerProof\":true,\"oneCreateBox\":true}",
     // docs/editor/CAPTIONS.md: the Clip Editor's captions step. On 2026-10-08 at the owner's request: 0225 is applied on production, both
     // paths passed on staging. The edit sheet still hides it behind localStorage.veyrnox_editor_captions. Rollback: set "false" and deploy.
     "CLIP_EDIT_CAPTIONS_ENABLED": "true",
