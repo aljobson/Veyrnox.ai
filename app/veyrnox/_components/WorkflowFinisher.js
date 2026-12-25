@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { videoSizes } from '../_lib/motionFormats.mjs';
 import { button, field, primary } from './motionControls.js';
 
 const choices = {
   transition: ['cut','dissolve','wipe-left','dip-black'], movement: ['in','out'],
   seconds: Array.from({ length: 10 }, (_, index) => index + 1),
   effect: ['none','mono','sepia','soft-glow','old-film','chromatic','grain','vignette','pixelate'],
-  aspect: ['source','16:9','9:16','1:1','4:5'], height: [480,720,1080,2160],
+  aspect: ['source','16:9','9:16','1:1','4:5'],
+  height: Object.values(videoSizes).map(([, height]) => height),
 };
 const fallbackError = 'failed';
 const slotsFor = {
