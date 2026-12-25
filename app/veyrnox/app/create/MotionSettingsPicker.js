@@ -7,43 +7,8 @@ import { workflows, workflowOffers, workflowQuote } from '../../_lib/createWorkf
 import { templateImageFileError } from '../../_lib/templateMediaHandoff.js';
 import { button, field } from '../../_components/motionControls.js';
 
-const copy = {
-  remix: 'Remix style', painting: 'Painted paper', anime: 'Anime', dance: 'Dance studio', neon: 'Neon streets',
-  paintingPrompt: 'Turn the three views into overlapping painted paper cutouts. Keep the action in order and use soft moving shadows between layers.',
-  animePrompt: 'Use the three reference views in sequence. Draw the scene as original cel animation with crisp ink lines and warm afternoon light.',
-  dancePrompt: 'Follow the poses in these three views in order. Keep the performer in a full-body shot on a mirrored dance floor with low side lighting.',
-  neonPrompt: 'Follow the three views in sequence as a continuous tracking shot through a rainy street at night. Reflect amber and blue light on wet stone.',
-  basic: 'Lowest credits', pro: 'Pro', fast: 'Fast', standard: 'Standard', quick: 'Model shortcuts',
-  title: 'Veyrnox.ai workflows',
-  animate: 'Animate a photo', reference: 'Reference photos to video', frames: 'Start and end photos',
-  extend: 'Continue a clip', restyle: 'Restyle a clip', video: 'Text to video', film: 'Cinema video',
-  image: 'Text to image', edit: 'Edit a photo', still: 'Cinema still', sound: 'Sound effects',
-  animateHint: 'Add a photo in Create and describe how the subject should move.',
-  referenceHint: 'Add your reference photos in Create. Describe what to keep from each one.',
-  framesHint: 'This model uses two ordered references. The first and last frames may differ from the photos.',
-  nativeHint: 'The model accepts separate start and end frames.',
-  extendHint: 'Extract the last frame on this device. Generate a separate continuation and join the clips in the editor.',
-  restyleHint: 'Use the first, middle and last frames as visual references. The new video can vary in timing and motion. The original audio stays on this device.',
-  videoHint: 'Describe your scene, action and camera movement.',
-  filmHint: 'Start a video with camera, lens, focal length and aperture directions enabled.',
-  imageHint: 'Describe the subject, setting and light for a new image.',
-  editHint: 'Add a photo in Create. Describe the change and which details to keep.',
-  stillHint: 'Compose a still with cinema camera and lens directions enabled.',
-  soundHint: 'Describe a sound and its environment. Choose whether it should loop.',
-  noModel: 'No compatible model is available right now.',
-  select: 'Choose a workflow', model: 'Model', resolution: 'Model resolution', duration: 'Clip length',
-  addClip: 'Choose a local video', first: 'Start photo', last: 'End photo', loop: 'Seamless loop',
-  reading: 'Reading frames on this device…', failed: 'Could not read this file. Try another.',
-  clear: 'Remove existing files in Create before adding new frames.',
-  rights: 'I have permission to use these images and share them for generation.',
-  apply: 'Use settings', note: 'per result before allowances. Review the total on Generate.',
-  prepared: 'Settings applied. Review your prompt and files below.',
-  framesPrompt: 'Begin with the composition of the first photo. Move smoothly toward the second photo and hold its composition at the end.',
-  extendPrompt: 'Continue from this exact frame in one continuous shot. Preserve the subject, camera direction, lighting and surroundings.',
-  soundPrompt: 'One short gust of wind through dry leaves, close and detailed, fading to silence.',
-  editPrompt: 'Replace the background with a warm grey studio wall. Preserve the subject and its natural shadows.',
-  example: 'Add example direction', promptHint: 'Your existing prompt will be kept.',
-};
+import { workflowCopy as copy } from '../../../../lib/i18n/messages/motion/workshop.mjs';
+import { remixOptions, frameFields } from '../../_lib/createWorkflows.js';
 
 function Preview({ file }) {
   const ref = useRef(null);
@@ -55,7 +20,7 @@ function Preview({ file }) {
   return <img ref={ref} alt="" className="h-20 min-w-0 flex-1 rounded-lg bg-vx-base object-contain" />;
 }
 
-function Settings({ state, mode, apply, say }) {
+function Settings({ state, mode, apply, say, onExample }) {
   const flow = workflows[mode];
   const offers = workflowOffers(state.models, mode);
   const [choice, setChoice] = useState('');
@@ -104,7 +69,7 @@ function Settings({ state, mode, apply, say }) {
     if (!file) return;
     try {
       if (sampled) {
-        setStatus('reading');
+        setStatus(say('reading'));
         const { sampleClip } = await import('../../_lib/motionPlayback.mjs');
         const frames = await sampleClip(file, flow.samples, controller.signal);
         if (controller.signal.aborted) return;
@@ -115,7 +80,7 @@ function Settings({ state, mode, apply, say }) {
       }
       setStatus('');
     } catch {
-      if (!controller.signal.aborted) setStatus('failed');
+      if (!controller.signal.aborted) setStatus(say('failed'));
     }
   }
   function prepare() {
@@ -125,7 +90,7 @@ function Settings({ state, mode, apply, say }) {
     if (quote.seconds) state.setDuration(quote.seconds + 's');
     state.setCinemaOn(!!flow.cinema);
     if (model.takesLoop) state.setLoop(loop);
-    if (example && !hasPrompt) state.setPrompt(say(exampleKey));
+    if (example && !hasPrompt) onExample(say(exampleKey));
     if (needsFiles) {
       const sources = files.map(file => ({ file, previewUrl: URL.createObjectURL(file) }));
       state.draftRecovery.sourceEdited();
@@ -159,18 +124,18 @@ function Settings({ state, mode, apply, say }) {
     {model.takesLoop && <label className="flex gap-2"><input type="checkbox" checked={loop}
       onChange={event => setLoop(event.target.checked)} />{say('loop')}</label>}
     {needsFiles && (occupied ? <p role="alert">{say('clear')}</p> : <>
-      {(sampled ? ['addClip'] : ['first', 'last']).map((key, index) => <label key={key} className="block">
+      {(sampled ? frameFields.clip : frameFields.photos).map((key, index) => <label key={key} className="block">
         {say(key)}<input type="file" className={field} accept={sampled ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp'}
           onChange={event => read(event.target.files?.[0], index)} />
       </label>)}
-      {status && <p role="status">{say(status)}</p>}
+      {status && <p role="status">{status}</p>}
       <div className="flex gap-2">{files.map((file, index) => file && <Preview key={index} file={file} />)}</div>
       {complete && <label className="flex items-start gap-2"><input type="checkbox" checked={consent}
         onChange={event => setConsent(event.target.checked)} />{say('rights')}</label>}
     </>)}
     {mode === 'restyle' && !hasPrompt && <label className="block">{say('remix')}
       <select className={field} value={style} onChange={event => { setStyle(event.target.value); setExample(true); }}>
-        {['painting','anime','dance','neon'].map(key => <option key={key} value={key}>{say(key)}</option>)}
+        {remixOptions.map(key => <option key={key} value={key}>{say(key)}</option>)}
       </select>
     </label>}
     {hasPrompt ? <p>{say('promptHint')}</p> : copy[exampleKey] && <label className="flex items-start gap-2">
@@ -187,7 +152,7 @@ function Settings({ state, mode, apply, say }) {
   </div>;
 }
 
-export function MotionSettingsPicker({ state }) {
+export function MotionSettingsPicker({ state, onExample }) {
   const [mode, setMode] = useState('video');
   const [open, setOpen] = useState(false);
   const [applied, setApplied] = useState(false);
@@ -209,7 +174,7 @@ export function MotionSettingsPicker({ state }) {
           {Object.keys(workflows).map(key => <option key={key} value={key}>{say(key)}</option>)}
         </select>
       </label>
-      <Settings key={mode} mode={mode} state={state} say={say} apply={() => { setApplied(true); setOpen(false); }} />
+      <Settings onExample={onExample} key={mode} mode={mode} state={state} say={say} apply={() => { setApplied(true); setOpen(false); }} />
     </div>}
   </section>;
 }

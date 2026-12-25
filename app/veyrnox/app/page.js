@@ -101,7 +101,7 @@ export default function Explore() {
 
         {/* Pictures come before the statistics, the invitation and the promotion. */}
         <SwapRow />
-        <MotionDiscoveryRail models={models} live={live} />
+        {live && <MotionDiscoveryRail models={models} live={live} />}
         <section aria-labelledby="explore-presets-title" className="mb-12">
           <h2 id="explore-presets-title" className="vx-display text-balance text-[30px] sm:text-[38px]">{t.label('Templates')}</h2>
           <HomeTemplateCatalog />

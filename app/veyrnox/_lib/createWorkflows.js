@@ -47,3 +47,6 @@ export function workflowQuote(offer, duration, resolution) {
     resolution: tier?.id || model.presentation?.resolutionLabel || '',
     price: unitPrice(model, tier, seconds) };
 }
+
+export const remixOptions = ['painting','anime','dance','neon'];
+export const frameFields = { clip:['addClip'], photos:['first','last'] };

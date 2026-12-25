@@ -31,7 +31,7 @@ export function CreateForm({
       replacement={promptDisplay.hidden ? <TemplatePromptReady assistantTarget="create.prompt" ready={hydrated} onEdit={promptDisplay.reveal} status={promptDisplay.status} /> : null}>
       <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
     </PromptBox>;
-  const workflow = <MotionSettingsPicker key={state.accountEpoch} state={state} />;
+  const workflow = <MotionSettingsPicker onExample={setPrompt} key={state.accountEpoch} state={state} />;
   const files = <><CreateSources {...state} /><CreateFileNotice {...state} /></>;
   const chips = <CreateChips {...state} state={state} />;
   const action = <CreateAction {...state} />;
