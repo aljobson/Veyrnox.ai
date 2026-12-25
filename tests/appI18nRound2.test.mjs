@@ -24,12 +24,20 @@ test('round 2 completes all seven files without exemptions for UI copy', () => {
   }
 });
 
+test('the English cast count reads correctly for one character and for many', async () => {
+  const t = translator('en', await appMessagesFor('en'));
+  const count = (family, value) => t(pluralKey(t, 'en', family, value), { count: value });
+  assert.deepEqual([1, 16].map((value) => count('app.oddlings.humans', value)), ['1 human original', '16 human originals']);
+  assert.deepEqual([1, 4].map((value) => count('app.oddlings.beings', value)), ['1 other being', '4 other beings']);
+});
+
 test('English rendered text stays on the approved baseline outside intentional Oddlings changes', async () => {
   const baseline = JSON.parse(readFileSync('tests/fixtures/app-round2-english-main.json', 'utf8'));
   const messages = await appMessagesFor('en');
   for (const [index, scenario] of scenarios.entries()) {
     const text = visibleText(withoutPromptCount(renderScenario(scenario, 'en', messages)));
     if (scenario.area === 'oddlings') {
+      assert.match(text, /^16 human originals · 4 other beingsYour original character, your recurring hit\.Create Oddling/, 'the count and headline lead the page');
       assert.match(text, /Start fresh/);
       assert.match(text, /Image to transform · optional/);
       assert.match(text, /Flux\.2 \[pro\] · Opens Create · no charge until confirmed/);
@@ -57,7 +65,7 @@ for (const locale of ['de', 'ja', 'ar']) {
       if (scenario.name === 'ApiKeys') { assert.ok(html.includes('value="90"')); assert.ok(html.includes('posts:read')); }
     }
     const t = translator(locale, messages);
-    for (const family of ['app.editor.generation.credits', 'app.publish.calendar.showing', 'app.create.credits', 'app.create.moreCredits', 'app.create.generateImagesFree', 'app.create.generateImagesPaid', 'app.create.freeLeft']) {
+    for (const family of ['app.editor.generation.credits', 'app.publish.calendar.showing', 'app.oddlings.humans', 'app.oddlings.beings', 'app.create.credits', 'app.create.moreCredits', 'app.create.generateImagesFree', 'app.create.generateImagesPaid', 'app.create.freeLeft']) {
       for (const count of [0, 1, 2, 3, 11, 21, 102]) assert.ok(messages[pluralKey(t, locale, family, count)], `${locale} ${family} ${count}`);
     }
   });
