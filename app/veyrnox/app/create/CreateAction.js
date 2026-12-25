@@ -11,9 +11,10 @@ export function CreateAction({
     locale, number, creditLabel, generationCostLabel, freeLeft, templatePriceModel
 }) {
   const guard = usePaidPress();
+  const tr = finishingText(t);
   return (<>
   {!offerNew && n > 1 && model?.kind === 'video' && <p role="status" className="text-sm font-semibold" data-testid="video-batch-size">
-    {finishingText(t, 'batch', { count: number(n) })}
+    {tr('batch', { count: number(n) })}
   </p>}
   <div data-create-cost-card className="sticky bottom-3 z-30 rounded-2xl bg-vx-panel py-2 lg:static [[data-files-unused]~&]:static">
     <div data-assistant-target="create.cost" className="scroll-mt-24">

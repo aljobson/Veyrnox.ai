@@ -34,7 +34,7 @@ export default function MotionWorkflows({ say }) {
   });
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
-  const tr = key => finishingText(t, key);
+  const tr = finishingText(t);
   const term = search.trim().toLowerCase();
   const filter = groups => groups.filter(group => !category || group.id === category)
     .map(group => ({ ...group, items: group.items.filter(item =>
@@ -47,8 +47,8 @@ export default function MotionWorkflows({ say }) {
     { id:'local', title:tr('freeTools'), items:['video','frames','extend','restyle','animate','edit'].map(key =>
       ({ label:tr(key==='edit'?'localPhoto':key==='video'?'resizeClip':key), href:'/app/create?workflow='+key+'&finish=1' })) },
   ];
-  const sp = key => tOr(t, 'app.workflow.specialist.' + key, specialistCopy[key]);
-  const specialistAll = buildSpecialistGroups(sections, live, sp);
+  const c = key => tOr(t, 'app.workflow.specialist.' + key, specialistCopy[key]);
+  const specialistAll = buildSpecialistGroups(sections, live, c);
   const specialist = filter(specialistAll);
   const links = filter(shortcuts);
   const results = filter(sections);
@@ -69,7 +69,7 @@ export default function MotionWorkflows({ say }) {
           <Link key={item.href} href={item.href} prefetch={false} className={button+' inline-flex items-center'}>{item.label}</Link>)}</div>
       </section>)}
       {specialist.length > 0 && <section aria-labelledby="specialist-apps-title" data-testid="specialist-apps">
-        <h3 id="specialist-apps-title" className="mb-2 font-bold">{sp('heading')}</h3>
+        <h3 id="specialist-apps-title" className="mb-2 font-bold">{c('heading')}</h3>
         <div className="space-y-4">{specialist.map(group => <div key={group.id} data-testid={'specialist-group-' + group.slug}>
           <h4 className="mb-2 text-xs font-semibold">{group.title}</h4>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{group.items.map(item => {

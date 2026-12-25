@@ -237,7 +237,7 @@ export function MotionSettingsPicker({ state, onExample }) {
   const [open, setOpen] = useState(false);
   const [local, setLocal] = useState(false);
   const finish = finishingMode(mode);
-  const tr = key => finishingText(state.t, key);
+  const tr = finishingText(state.t);
   const [applied, setApplied] = useState(false);
   const [draft,setDraft] = useState(null);
   useEffect(() => {

@@ -14,6 +14,7 @@ export function CreateChips({
     t, model, modelId, state, fixedDurationLabel, sourceDurationMax, durations, duration, setDuration, accountEpoch,
     aspectOptions, aspect, setAspect, count, setCount, oddlingTransfer
 }) {
+  const tr = finishingText(t);
   return (<>
   <div className="flex flex-wrap gap-2">
     <CreateControlMenu assistantTarget="create.models" label={t('app.create.modelHeading')} value={model?.name || t('app.create.checkingPrices')} icon="cube" closeLabel={t('app.templates.close')}
@@ -28,7 +29,7 @@ export function CreateChips({
               <SmartCutShapeHint actor={accountEpoch} video={model?.kind === 'video'} options={aspectOptions} value={aspect} onChange={setAspect} />
               {aspectOptions.length > 0 && <ChipSelect assistantTarget="create.aspect" aria-label={t("app.create.aspectHeading")} options={aspectOptions} value={aspect} onChange={setAspect} placement="down" icon="frameCorners" formatOption={aspectLabel} formatValue={(option) => option} />}
 
-    {state?.canBatchVideo && <ChipSelect aria-label={finishingText(t, 'videos')}
+    {state?.canBatchVideo && <ChipSelect aria-label={tr('videos')}
       options={IMAGE_COUNTS} value={state.videoCount} onChange={value => state.setVideoCount(value)}
       placement="down" icon="gridFour" formatValue={value => `×${value}`} formatOption={String} />}
     {takesImageCount(model) && <ChipSelect assistantTarget="create.count" aria-label={t("app.create.imagesHeading")} options={IMAGE_COUNTS} value={count} onChange={setCount} placement="down" icon="gridFour" formatValue={(n) => `×${n}`} formatOption={(n) => String(n)} />}
