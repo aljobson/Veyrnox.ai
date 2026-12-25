@@ -81,6 +81,7 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
   const [restored, setRestored] = useState(false);
   const editSerial = useRef(0);
   const saving = useRef(false);
+  const inFlight = useRef(null);
   const baseDraft = useRef(blankDraft(defaultModelId));
   const draftRef = useRef(blankDraft(defaultModelId));
 
@@ -181,8 +182,7 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
     return () => window.clearTimeout(timer);
   }, [active, load, loaded]);
 
-  const savePayload = useCallback(async (payload, serial) => {
-    if (saving.current) return false;
+  const runSave = useCallback(async (payload, serial) => {
     saving.current = true;
     setStatus('saving');
     setError('');
@@ -252,6 +252,13 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
       saving.current = false;
     }
   }, [rebind]);
+
+  const savePayload = useCallback((payload, serial) => {
+    if (saving.current) return Promise.resolve(false);
+    const run = runSave(payload, serial);
+    inFlight.current = { serial, run };
+    return run;
+  }, [runSave]);
 
   useEffect(() => {
     if (!loaded || !dirty || needsReview || conflict || saving.current) return undefined;
@@ -325,6 +332,23 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
     return Boolean(saved && serial === editSerial.current);
   }, [conflict, loaded, savePayload]);
 
+  // True when nothing typed here would be lost with this page. A failed save and an open choice also clear `dirty`,
+  // so only a finished save counts, and one that is still going is waited for.
+  const readyToLeave = useCallback(async () => {
+    if (!loaded || loadFailed || (status === 'saved' && !dirty)) return true;
+    if (conflict) return false;
+    const running = saving.current ? inFlight.current : null;
+    const earlier = running ? await running.run : null;
+    if (running && !earlier) return false;
+    const serial = editSerial.current;
+    if (running?.serial === serial) return true;
+    const latest = draftRef.current;
+    const saved = await savePayload(buildDraftPayload(earlier ? {
+      ...latest, id: earlier.id, revision: earlier.revision, provider_contract: earlier.provider_contract || latest.provider_contract,
+    } : latest), serial);
+    return Boolean(saved && serial === editSerial.current);
+  }, [conflict, dirty, loadFailed, loaded, savePayload, status]);
+
   const loadNewer = useCallback(() => {
     if (!conflict) return;
     baseDraft.current = conflict.server;
@@ -359,6 +383,6 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
 
   return {
     draft, loaded, loadFailed, dirty, status, error, conflict, notice, needsReview, previousText, restored,
-    update, clearDraft, saveNow, saveBeforeLeave, refresh, loadNewer, keepMine, copyPreviousText, retry,
+    update, clearDraft, saveNow, saveBeforeLeave, readyToLeave, refresh, loadNewer, keepMine, copyPreviousText, retry,
   };
 }

@@ -9292,6 +9292,7 @@ export default {
   "musicLicensed.beatTemplates": "节拍模板",
   "musicLicensed.keptNotice": "已保留你的音乐文本。要用模板替换吗？",
   "musicLicensed.keptNoticeLyrics": "已保留你的歌词和风格。切换到“描述”即可使用模板。",
+  "musicLicensed.keptWords": "已保留你为歌曲写的文字。要用刚写的内容替换吗？",
   "musicLicensed.replace": "用模板替换",
   "music.progressUnknown": "{position} 秒",
   "app.music.video.mode.title": "音乐视频模式",

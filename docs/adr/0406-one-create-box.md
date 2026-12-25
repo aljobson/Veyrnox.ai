@@ -23,6 +23,27 @@ different layout. The owner wants the one box kept for every choice, on the web 
 7. **Switches.** Web: the `oneCreateBox` key in `APP_RUNTIME_FLAGS`. App: `EXPO_PUBLIC_ONE_CREATE_BOX=true` at build time.
    Absent means off, which is the earlier screen.
 
+## Amendment 1 (2026-12-25): Song and AI Music Video inside the box
+
+The owner asked for this in chat. The same switches turn it on.
+
+1. **The same box on their own pages.** Song and AI Music Video keep their pages, forms, drafts, prices and orders. The prompt or
+   the lyrics, the four choices, the settings and the files are now inside the ringed box. Nothing sent to the server changes.
+2. **Words go along both ways.** Every choice takes the words with it, also from Song and AI Music Video back to Image and Video.
+   Lyrics are not a description, so they stay on the Song page.
+3. **Kept song words are not replaced without asking.** If the app's Song form already has other words, it asks first.
+4. **A named start keeps its page.** In the app a song started from a sample, a challenge or a titled template, and a video
+   opened for one song, show no choices, because another choice would throw that start away.
+5. **Files in the app are behind one chip.** Own audio, the picture and reference links open inside the box. Closing them does not
+   stop an upload.
+6. **Nothing typed is lost on the way.** On the web, lyrics hold the page until they are saved, and the description and title
+   wait in the tab for the way back. In the app, words the person turned down on the Song page are what the next choice gets.
+   Words sent to a Create form that is uploading or sending wait until that is done; anything typed there in the meantime wins.
+   On the web, a type with nothing on sale opens the model Create falls back to, with the words.
+7. **Also fixed with the switch off:** in the app, choosing Image or Video on the Song page could leave Create on the type it had.
+   On the web, Home and the box refused more than 280 characters for an AI Music Video, which is the app's limit; they now use
+   the limit of the page itself (3,500).
+
 ## Later
 
-Song and AI Music Video inside the box, then skills. Their own screens stay until every control passes its tests on both.
+Skills inside the box. The earlier layouts stay until the box has been on without a loss.

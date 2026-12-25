@@ -10,6 +10,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { BrandName } from '../BrandName';
 import { MusicPlayerProvider } from './MusicMiniPlayer';
 import { MusicCreateIcon } from './MusicCreateIcon';
+import { useOneCreateBox } from '../OneCreateBoxFlag';
 
 // The server page takes it from here: a client file it names itself is written into 135 route manifests (38 KiB).
 export { MusicVideoLoader } from './video/MusicVideoLoader';
@@ -20,6 +21,9 @@ const LINKS = [
   { href: '/app/music/beats', labelKey: 'app.music.beat.shell.editor', key: 'editor', icon: 'studio', editor: true },
   { href: '/app/music/library', labelKey: 'app.music.beat.ui.library', key: 'library', icon: 'library', library: true },
 ];
+
+// The pages the one Create box is drawn on (ADR-0406): its own choices replace the first two links here.
+const BOX_PAGES = new Set(['/app/music/create', '/app/music/videos/new']);
 
 const previewEvent = 'veyrnox:music-preview-gate';
 const previewEnabled = () => {
@@ -40,6 +44,14 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
   const { t } = useI18n();
   const shell = (key) => t(`app.music.beat.shell.${key}`);
   const [enabled, setEnabled] = useState(initialEnabled);
+  const boxed = useOneCreateBox() && BOX_PAGES.has(pathname);
+  const links = LINKS.filter((link) => {
+    if (boxed && BOX_PAGES.has(link.href)) return false;
+    if (link.videos) return videosMode;
+    if (link.editor) return editorMode;
+    if (link.library) return !serverMode || libraryMode;
+    return true;
+  });
 
   useEffect(() => {
     if (serverMode) return undefined;
@@ -80,6 +92,13 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
             )}
           </section>
         </Main>
+      ) : boxed ? (
+        <Main>
+          {links.length ? <nav aria-label={shell('nav')} className="mx-auto flex max-w-3xl justify-end gap-2 px-4 pt-3 sm:px-8">
+            {links.map((link) => <Link key={link.href} href={link.href} className="vx-press inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-vx-fg-muted hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent"><MusicCreateIcon name={link.icon} className="h-4 w-4" />{t(link.labelKey)}</Link>)}
+          </nav> : null}
+          {children}
+        </Main>
       ) : (
         <>
           <div className="border-b border-vx-border bg-vx-panel/80 backdrop-blur-xl">
@@ -95,12 +114,7 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
           </div>
           <div className="mx-auto grid min-h-[calc(100dvh-8rem)] max-w-[1600px] lg:grid-cols-[96px_minmax(0,1fr)]">
             <nav aria-label={shell('nav')} className="sticky top-0 z-20 flex max-w-full gap-1 overflow-x-auto border-b border-vx-border bg-vx-panel/95 p-2 text-sm font-bold backdrop-blur-xl lg:top-16 lg:h-[calc(100dvh-4rem)] lg:flex-col lg:gap-2 lg:border-b-0 lg:border-r lg:px-2 lg:py-4">
-              {LINKS.filter((link) => {
-                  if (link.videos) return videosMode;
-                  if (link.editor) return editorMode;
-                  if (link.library) return !serverMode || libraryMode;
-                  return true;
-              }).map((entry) => {
+              {links.map((entry) => {
                   const link = entry;
                   const active = pathname === link.href
                     || pathname.startsWith(`${link.href}/`)

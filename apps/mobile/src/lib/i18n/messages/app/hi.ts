@@ -9410,6 +9410,7 @@ export default {
   "musicLicensed.beatTemplates": "बीट टेम्पलेट",
   "musicLicensed.keptNotice": "आपका संगीत टेक्स्ट रखा गया है। इसे टेम्पलेट से बदलें?",
   "musicLicensed.keptNoticeLyrics": "आपके बोल और शैलियाँ रखी गई हैं। टेम्पलेट इस्तेमाल करने के लिए वर्णन पर जाएँ।",
+  "musicLicensed.keptWords": "आपके गाने का टेक्स्ट रखा गया है। इसे अभी लिखे गए टेक्स्ट से बदलें?",
   "musicLicensed.replace": "टेम्पलेट से बदलें",
   "music.progressUnknown": "{position} सेकंड",
   "app.music.video.mode.title": "म्यूज़िक वीडियो मोड",

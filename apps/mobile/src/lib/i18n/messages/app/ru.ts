@@ -9646,6 +9646,7 @@ export default {
   "musicLicensed.beatTemplates": "Шаблоны битов",
   "musicLicensed.keptNotice": "Ваш текст сохранён. Заменить его шаблоном?",
   "musicLicensed.keptNoticeLyrics": "Ваш текст песни и стили сохранены. Переключитесь на «Описание», чтобы использовать шаблон.",
+  "musicLicensed.keptWords": "Текст для песни сохранён. Заменить его тем, что вы только что написали?",
   "musicLicensed.replace": "Заменить шаблоном",
   "music.progressUnknown": "{position} с",
   "app.music.video.mode.title": "Режим клипа",

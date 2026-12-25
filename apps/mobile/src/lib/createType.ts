@@ -6,11 +6,13 @@ export type FormType = 'image' | 'video';
 export const isFormType = (value: unknown): value is FormType => value === 'image' || value === 'video';
 
 // The Song and Music Video pages ask the Create tab for Image or Video: they have no models of their own to choose from.
-let requested: FormType | null = null;
+// The one Create box sends the words along (ADR-0406).
+export interface RequestedType { readonly type: FormType; readonly words: string }
+let requested: RequestedType | null = null;
 const listeners = new Set<() => void>();
-export function requestCreateType(type: FormType): void { requested = type; listeners.forEach(fn => fn()); }
+export function requestCreateType(type: FormType, words = ''): void { requested = { type, words }; listeners.forEach(fn => fn()); }
 /** The type that was asked for, once. */
-export function takeRequestedCreateType(): FormType | null { const type = requested; requested = null; return type; }
+export function takeRequestedCreateType(): RequestedType | null { const taken = requested; requested = null; return taken; }
 export function subscribeRequestedCreateType(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; }
 
 export async function readCreateType(cache: Cache = appCache, userId: string | undefined = getCacheUser()): Promise<FormType> {

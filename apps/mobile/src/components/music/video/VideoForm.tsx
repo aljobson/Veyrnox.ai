@@ -26,6 +26,9 @@ import { PromptBox } from '../../create/PromptBox';
 import { OptionChip, OptionChipRow } from '../../create/OptionChip';
 import { OptionSheet } from '../../create/OptionSheet';
 import { ComposerStatus } from '../../create/ComposerStatus';
+import { CreateBox } from '../../create/CreateBox';
+import { MusicStudioButton, MusicTypeRow, useBoxFiles } from '../../create/MusicBoxParts';
+import { oneCreateBox } from '../../../lib/oneCreateBox';
 import { VideoSongStep, PartPicker, asDraftSong } from './VideoSongStep';
 import { PromptPinned, VideoTextField, videoSheets } from './VideoParts';
 import { VideoOwnAudio } from './VideoOwnAudio';
@@ -174,14 +177,23 @@ export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled 
         {action.reQuote ? <Button variant="tertiary" disabled={action.noQuote} loading={quoting} label={action.again} onPress={action.reQuote} /> : null}
     </View>;
     // Every panel covers the form, so each one shows the prompt above its content (A7). Only the Look panel edits it.
+    const files = <>
+        <VideoOwnAudio api={who.api} chosenId={song?.own ? song.versionId : null} disabled={Boolean(press.held || press.busy)} onUse={form.choose} onRemoved={form.changeSong} />
+        <VideoVisual />
+        <MusicReferenceLinksCard api={who.api} />
+    </>;
+    const oneBox = oneCreateBox(), boxFiles = useBoxFiles(files, false);
     const pinnedPrompt = <PromptPinned label={t('app.music.video.look.label')} value={look} />;
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={footer}>
         {tabs}
         <VideoPending press={press} />
+        <CreateBox on={oneBox}>
         <PromptBox testID="video-look" title={t('app.music.video.look.label')} accessibilityLabel={[t('app.music.video.look.label'), (touched || look ? problem(lookProblem) : null)].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
             placeholder={t('app.music.video.look.cinematic.text')} value={look} onChangeText={typeLook} onFocus={() => setPromptFocused(true)} onBlur={() => { setPromptFocused(false); setTouched(true); }}
             notice={promptFocused ? null : limitNotice}
             counter={`${number(promptCount)}/${number(PROMPT_MAX)}`} enhanceIcon="magicWand" onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
+        {/* Opened for one song: another choice would throw that start away, so it is not offered. */}
+        {oneBox && !initialSong ? <MusicTypeRow making="musicVideo" words={look} /> : null}
         <OptionChipRow>
             <OptionChip arrow={false} icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />
             <OptionChip arrow={false} icon="cube" setting={t('app.music.video.model.label')} value={modelLabel} onPress={() => setSheet('model')} />
@@ -191,12 +203,13 @@ export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled 
             <OptionChip arrow={false} icon="palette" setting={t('app.music.video.step.look')} value={lookId ? t(`app.music.video.look.${lookId}.name`) : undefined} disabled={!song} onPress={() => setSheet('look')} />
             <OptionChip arrow={false} icon="slideshow" setting={t('app.music.video.step.storyboard')} disabled={!song} onPress={() => setSheet('shots')} />
             <OptionChip arrow={false} icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
+            {oneBox ? boxFiles.chip : null}
         </OptionChipRow>
+        {oneBox ? boxFiles.panel : null}
         {/* Length waits for a song; shape and quality can be chosen before one (S4). */}
         {!song ? <Text variant="caption" tone="secondary" testID="video-needs-song">{t('app.music.video.part.needsSong')}</Text> : null}
-        <VideoOwnAudio api={who.api} chosenId={song?.own ? song.versionId : null} disabled={Boolean(press.held || press.busy)} onUse={form.choose} onRemoved={form.changeSong} />
-        <VideoVisual />
-        <MusicReferenceLinksCard api={who.api} />
+        </CreateBox>
+        {oneBox ? null : files}
         <ComposerStatus messages={[
             refusal,
             action.kind === 'credits' && quote && quote.balance < quote.total_credits && !action.error
@@ -212,6 +225,7 @@ export function VideoForm({ who, initialSong, initialWords, tabs, modelsEnabled 
         {/* On the website both notes are there at once: what is missing, and that the price comes first. */}
         {!quote && !quoting ? <Text variant="caption" tone="secondary">{t('app.music.video.receipt.before')}</Text> : null}
         <Button variant="tertiary" accessibilityRole="link" label={t('app.music.video.back')} onPress={() => router.push('/music/videos' as never)} />
+        {oneBox && !initialSong ? <MusicStudioButton /> : null}
         <OptionSheet title={t('app.music.video.step.song')} visible={sheet === 'song'} onClose={() => setSheet(null)} pinned={pinnedPrompt}>
             {form.ready ? <VideoSongStep initialSongList={form.initialSongList} who={who} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong}
                 onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}

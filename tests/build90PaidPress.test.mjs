@@ -72,6 +72,14 @@ test('a public song belongs only to the initiating account or current sign-in', 
     changeSongAccount(id);
     assert.equal(records.size, 0);
   }
+  // The same words that come back keep the song's title; other words are another song.
+  for (const [prompt, kept] of [['a slow waltz', 'Dusk'], ['a fast waltz', undefined]]) {
+    stageSong(prompt, 'one');
+    records.set('vx:offer-song', JSON.stringify({ userId: 'one', description: ' a slow waltz ', title: 'Dusk', at: Date.now() }));
+    const taken = takeSong('one');
+    assert.equal(taken.idea?.title, kept);
+    assert.equal(taken.savedPrompt, kept ? undefined : prompt);
+  }
   records.set(PUBLIC_SONG, JSON.stringify({ prompt: 'legacy', saved_at: Date.now() }));
   assert.equal(takeSong('other').savedPrompt, undefined);
 });

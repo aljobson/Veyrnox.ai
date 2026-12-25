@@ -15,11 +15,11 @@ const TYPES: readonly { type: CreateType; chip: Parameters<typeof t>[0] }[] = [
 ];
 
 /** The one Create box: the ringed card that holds the words, the files, what to make and its settings. `on` false draws the parts bare. */
-export function CreateBox({ on, top, children }: { on: boolean; top: RefObject<number>; children: ReactNode }) {
+export function CreateBox({ on, top, children }: { on: boolean; top?: RefObject<number>; children: ReactNode }) {
     const s = useThemedStyles(sheets);
     const typing = useKeyboardOpen();
     if (!on) return <>{children}</>;
-    return <View testID="create-one-box" onLayout={event => { top.current = event.nativeEvent.layout.y; }}>
+    return <View testID="create-one-box" onLayout={event => { if (top) top.current = event.nativeEvent.layout.y; }}>
         <PromptRing active={typing}><Card style={s.card}>{children}</Card></PromptRing>
     </View>;
 }

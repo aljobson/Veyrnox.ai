@@ -42,5 +42,7 @@ export function takeSong(userId) {
   }
   const incoming = take(PUBLIC_SONG);
   const idea = take(OFFER);
-  return incoming?.prompt ? { savedPrompt: incoming.prompt } : { idea };
+  // The same words came back from another choice: the song they belong to keeps its title.
+  if (incoming?.prompt && incoming.prompt.trim() !== idea?.description?.trim?.()) return { savedPrompt: incoming.prompt };
+  return { idea };
 }

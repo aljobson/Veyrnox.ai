@@ -552,31 +552,36 @@ describe('the page has the website’s choices, names and order', () => {
     const TYPES = ['Image', 'Video', t('create.goal.musicVideo'), t('create.goal.song')];
     // The types are in a drop-down menu: its button names the current one and opens the list.
     const GOAL = t('app.create.goal.label');
-    const openTypes = () => press('button', GOAL);
-    const choose = async (label: string) => { await openTypes(); await press('menuitem', label); };
-    const types = () => roles('menuitem').map(n => n.props.accessibilityLabel);
+    // In the one Create box (ADR-0406) the four types are buttons, all on screen at once.
+    const BOX = process.env.EXPO_PUBLIC_ONE_CREATE_BOX === 'true';
+    const row = () => nodes(p => p.testID === 'create-type-row')[0]?.queryAll(n => n.props.accessibilityRole === 'button') ?? [];
+    const openTypes = async () => { if (!BOX) await press('button', GOAL); };
+    const choose = async (label: string) => { await openTypes(); if (!BOX) { await press('menuitem', label); return; }
+        await act(async () => row().find(n => n.props.accessibilityLabel === label)!.props.onClick({ nativeEvent: {} })); await flush(); };
+    const typeNodes = () => BOX ? row() : roles('menuitem').slice(0, 4);
+    const openFiles = async () => { if (BOX) await press('button', t('create.workspace.references')); };
     beforeEach(() => { takeRequestedCreateType(); mockPick.mockReset(); mockDiscard.mockClear(); });
 
     test.each(['on', 'off', 'down'] as const)('the four types are there while music video is %s, and Beats beside them', async state => {
         flag = state; route = songRoute();
         await render(<NewMusicVideo />);
-        await openTypes(); expect(types()).toEqual([...TYPES, t('beat.title')]);
-        expect(roles('menuitem').filter(n => n.props.accessibilityState?.selected).map(n => n.props.accessibilityLabel)).toEqual([TYPES[2]]);
-        await press('menuitem', t('beat.title')); expect(mockPush).toHaveBeenCalledWith('/beats');
+        await openTypes(); expect(typeNodes().map(n => n.props.accessibilityLabel)).toEqual(TYPES);
+        expect(typeNodes().filter(n => n.props.accessibilityState?.selected).map(n => n.props.accessibilityLabel)).toEqual([TYPES[2]]);
+        await press(BOX ? 'button' : 'menuitem', t('beat.title')); expect(mockPush).toHaveBeenCalledWith('/beats');
     });
     test('another type takes the place of this page, so pages do not pile up', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);
-        await choose(TYPES[3]); expect(mockReplace).toHaveBeenCalledWith('/music/create');
-        await choose(TYPES[0]); expect(mockDismissTo).toHaveBeenCalledWith('/create'); expect(takeRequestedCreateType()).toBe('image');
-        await choose(TYPES[1]); expect(takeRequestedCreateType()).toBe('video');
+        await choose(TYPES[3]); expect(mockReplace).toHaveBeenCalledWith(BOX ? { pathname: '/music/create', params: {} } : '/music/create');
+        await choose(TYPES[0]); expect(mockDismissTo).toHaveBeenCalledWith('/create'); expect(takeRequestedCreateType()).toEqual({ type: 'image', words: '' });
+        await choose(TYPES[1]); expect(takeRequestedCreateType()).toEqual({ type: 'video', words: '' });
         await choose(TYPES[2]);
         expect(mockPush).not.toHaveBeenCalled(); expect(mockReplace).toHaveBeenCalledTimes(1); expect(mockDismissTo).toHaveBeenCalledTimes(2);
     });
     test.each([[ID(4), 0], ['not-a-song', 1]])('opened with song %s there are %s menus for the type', async (song, count) => {
         mockParams = { song }; route = songRoute();
         await render(<NewMusicVideo />);
-        expect(roles('button').filter(n => n.props.accessibilityLabel === GOAL)).toHaveLength(count);
+        expect(BOX ? nodes(p => p.testID === 'create-type-row') : roles('button').filter(n => n.props.accessibilityLabel === GOAL)).toHaveLength(count);
     });
     test('the box has its title, and the way to all videos is on the page', async () => {
         route = songRoute();
@@ -628,7 +633,7 @@ describe('the page has the website’s choices, names and order', () => {
     const pictures = () => nodes(p => p.accessibilityLabel === t('musicVideo.visual.yours')).length;
     test('a visual is shown, replaced and removed on the phone only: the request for the price is the same without it', async () => {
         route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
-        await render(<NewMusicVideo />);
+        await render(<NewMusicVideo />); await openFiles();
         expect(text()).toContain(t('musicVideo.visual.hint'));
         await fill(); await waitForQuote();
         mockPick.mockResolvedValueOnce(picture('file:///one.jpg')).mockResolvedValueOnce(picture('file:///two.jpg')).mockResolvedValueOnce({ images: [], problem: null });
@@ -645,7 +650,7 @@ describe('the page has the website’s choices, names and order', () => {
     });
     test('a picture that cannot be read says so; one picked after the page closed is thrown away', async () => {
         route = songRoute();
-        await render(<NewMusicVideo />);
+        await render(<NewMusicVideo />); await openFiles();
         mockPick.mockResolvedValueOnce({ images: [], problem: 'failed' });
         await click(t('musicVideo.visual.attach')); expect(text()).toContain(t('chat.attach.photoFailed'));
         let done!: (x: unknown) => void; mockPick.mockReturnValueOnce(new Promise(r => { done = r; }));
@@ -653,6 +658,14 @@ describe('the page has the website’s choices, names and order', () => {
         await act(async () => root.unmount()); root = createRoot();
         await act(async () => { done(picture('file:///late.jpg')); }); await flush();
         expect(mockDiscard).toHaveBeenCalledWith('file:///late.jpg');
+    });
+    (BOX ? test : test.skip)('in the one box the words go along, and closing the files keeps the picture', async () => {
+        mockParams = { idea: 'Rain on glass' }; route = songRoute();
+        await render(<NewMusicVideo />); await openFiles();
+        mockPick.mockResolvedValueOnce(picture('file:///one.jpg')); await click(t('musicVideo.visual.attach'));
+        await openFiles(); expect(pictures()).toBeGreaterThan(0); expect(mockDiscard).not.toHaveBeenCalledWith('file:///one.jpg');
+        await choose(TYPES[3]); expect(mockReplace).toHaveBeenCalledWith({ pathname: '/music/create', params: { templatePrompt: 'Rain on glass' } });
+        await choose(TYPES[1]); expect(takeRequestedCreateType()).toEqual({ type: 'video', words: 'Rain on glass' });
     });
 });
 

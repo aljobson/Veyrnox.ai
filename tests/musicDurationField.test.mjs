@@ -132,6 +132,7 @@ function formHarness(mode) {
     '../../../../lib/licensedTrackTemplates.js': { resolveInitialDescription: () => 'Warm piano' },
     '../../../lib/authClient': { getStoredUserId: () => null, onSessionChange: () => () => {} },
     './MusicCreateSession': { MusicCreateSession: { Provider: 'test-provider' }, useMusicCreateSession: () => ({}) },
+    '../OneCreateBoxFlag': { useOneCreateBox: () => false },
     './MusicSimpleFields': { MusicSimpleFields: 'test-simple-fields' },
     './MusicCreateControlsRow': { MusicCreateControlsRow: 'test-controls-row', MusicModelChoices: 'test-model-choices' },
     './MusicCreateAction': { MusicCreateAction: 'test-create-action' },

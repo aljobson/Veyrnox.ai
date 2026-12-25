@@ -39,7 +39,7 @@ export function CustomDraftFields({ custom, entitlements, busy, clearQuote, quot
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [upgradeError, setUpgradeError] = useState('');
   const limits = entitlements?.custom_drafts || { lyrics_max: 3000, styles_max: 500, title_max: 80 };
-  const { pendingConfirmation } = useMusicCreateSession();
+  const { pendingConfirmation, kinds } = useMusicCreateSession();
   const editor = useRef(null);
   const assistant = useMusicLyricsAssistant(custom, limits);
   const selectedModel = entitlements?.models?.find((item) => item.id === custom.draft.model_id) || entitlements?.models?.[0];
@@ -60,15 +60,15 @@ export function CustomDraftFields({ custom, entitlements, busy, clearQuote, quot
   }, [clearQuote, custom.draft.lyrics, custom.draft.styles, custom.draft.title, custom.draft.model_id]);
 
   if (!custom.loaded && (custom.status === 'loading' || custom.status === 'idle')) {
-    return <div aria-busy="true" className="space-y-3"><div className="vx-shimmer h-48 rounded-2xl bg-vx-base"/><div className="vx-shimmer h-12 rounded-xl bg-vx-base"/><div className="vx-shimmer h-12 rounded-xl bg-vx-base"/></div>;
+    return <>{kinds}<div aria-busy="true" className="space-y-3"><div className="vx-shimmer h-48 rounded-2xl bg-vx-base"/><div className="vx-shimmer h-12 rounded-xl bg-vx-base"/><div className="vx-shimmer h-12 rounded-xl bg-vx-base"/></div></>;
   }
   if (custom.loadFailed) {
     return (
-      <section role="alert" className="rounded-2xl border border-vx-danger/50 bg-vx-danger/10 p-5 text-sm text-vx-fg-body">
+      <>{kinds}<section role="alert" className="rounded-2xl border border-vx-danger/50 bg-vx-danger/10 p-5 text-sm text-vx-fg-body">
         <p className="font-bold text-vx-danger">Draft unavailable</p>
         <p className="mt-2">{sunoError(t, custom.error)}</p>
         <button type="button" onClick={custom.retry} className="mt-4 min-h-11 rounded-full border border-vx-danger px-4 font-bold text-vx-danger">Retry draft load</button>
-      </section>
+      </section></>
     );
   }
   const previousTextAction = custom.previousText ? <button type="button" onClick={custom.copyPreviousText} className="min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.copyPreviousText')}</button> : null;

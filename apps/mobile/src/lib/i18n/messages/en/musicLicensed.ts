@@ -17,5 +17,6 @@ export default {
     'musicLicensed.beatTemplates': 'Beat templates',
     'musicLicensed.keptNotice': 'Your music text was kept. Replace it with the template?',
     'musicLicensed.keptNoticeLyrics': 'Your lyrics and styles were kept. Switch to Describe to use the template.',
+    'musicLicensed.keptWords': 'Your song words were kept. Replace them with what you just wrote?',
     'musicLicensed.replace': 'Replace with template',
 } as const;

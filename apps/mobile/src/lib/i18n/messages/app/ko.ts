@@ -9292,6 +9292,7 @@ export default {
   "musicLicensed.beatTemplates": "비트 템플릿",
   "musicLicensed.keptNotice": "입력한 음악 텍스트를 유지했습니다. 템플릿으로 바꿀까요?",
   "musicLicensed.keptNoticeLyrics": "가사와 스타일을 유지했습니다. 템플릿을 쓰려면 설명으로 전환하세요.",
+  "musicLicensed.keptWords": "노래에 입력한 텍스트를 유지했습니다. 방금 쓴 내용으로 바꿀까요?",
   "musicLicensed.replace": "템플릿으로 바꾸기",
   "music.progressUnknown": "{position}초",
   "app.music.video.mode.title": "뮤직비디오 모드",

@@ -1,11 +1,12 @@
 import { buildSamplePrompt, DISCOVER_SEEDS } from '../src/lib/music/discoverSeeds';
 import { act } from 'react';
-import { createRoot, type Root } from 'test-renderer';
+import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import * as RN from 'react-native';
 import MusicCreate from '../src/app/(app)/music/create';
 import { useRequestedType } from '../src/components/create/createHost';
 import { ApiError, type ApiClient } from '../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
+import { PROMPT_MAX as VIDEO_WORDS_MAX } from '../src/lib/music/video/shared';
 import { requestCreateType, takeRequestedCreateType } from '../src/lib/createType';
 import { t } from '../src/lib/i18n';
 import { getMusicCreateSession } from '../src/lib/music/createSession';
@@ -55,23 +56,28 @@ const TYPES = ['Image', 'Video', t('create.goal.musicVideo'), t('create.goal.son
 // The choices are in a drop-down menu: its button names the current one and opens the list.
 const GOAL = t('app.create.goal.label');
 const openChoices = () => press('button', GOAL);
-const choose = async (label: string) => { await openChoices(); await press('menuitem', label); };
+// In the one Create box (ADR-0406) the four choices are buttons inside it, all on screen at once.
+const BOX = process.env.EXPO_PUBLIC_ONE_CREATE_BOX === 'true';
+const row = () => root.container.queryAll(n => n.props.testID === 'create-type-row')[0]?.queryAll(n => n.props.accessibilityRole === 'button') ?? [];
+const choices = async () => { if (!BOX) await openChoices(); return BOX ? row() : all('menuitem').slice(0, 4); };
+const labels = (nodes: readonly TestInstance[]) => nodes.map(n => String(n.props.accessibilityLabel));
+const choose = async (label: string) => { const found = (await choices()).find(n => n.props.accessibilityLabel === label)!; await act(async () => found.props.onClick({ nativeEvent: {} })); };
 const sent = (end: string) => mockApi.request.mock.calls.filter(([path]) => String(path).endsWith(end));
 
 test('the four Create choices are above the form, with Song selected, and the Music Studio beside them', async () => {
     await mount();
-    await openChoices();
-    expect(names('menuitem')).toEqual([...TYPES, t('beat.title')]);
-    expect(all('menuitem').slice(0, 4).map(n => n.props.accessibilityState.selected)).toEqual([false, false, false, true]);
-    await press('menuitem', t('beat.title')); expect(mockPush).toHaveBeenCalledWith('/beats');
+    const shown = await choices();
+    expect(labels(shown)).toEqual(TYPES);
+    expect(shown.map(n => n.props.accessibilityState.selected)).toEqual([false, false, false, true]);
+    await press(BOX ? 'button' : 'menuitem', t('beat.title')); expect(mockPush).toHaveBeenCalledWith('/beats');
 });
 test.each([['off', new ApiError(404, 'not_found')], ['not loaded', new ApiError(500, 'server')]])('the choices stay on screen when songs are %s', async (_name, error) => {
-    mockApi.request.mockRejectedValue(error); await mount(); await openChoices();
-    expect(names('menuitem').slice(0, 4)).toEqual(TYPES);
+    mockApi.request.mockRejectedValue(error); await mount();
+    expect(labels(await choices())).toEqual(TYPES);
 });
 test('the choices are on screen while the page loads', async () => {
     mockApi.request.mockImplementation(() => new Promise(() => {})); await mount();
-    expect(shows(t('music.loading'))).toBe(true); await openChoices(); expect(names('menuitem').slice(0, 4)).toEqual(TYPES);
+    expect(shows(t('music.loading'))).toBe(true); expect(labels(await choices())).toEqual(TYPES);
 });
 test.each([{ sample: 'one' }, { challenge: 'one' }, { templatePrompt: 'Warm piano' }])('a song started from %p has no type choices: it is already a song', async params => {
     mockParams = params as unknown as Record<string, string>; await mount();
@@ -79,8 +85,8 @@ test.each([{ sample: 'one' }, { challenge: 'one' }, { templatePrompt: 'Warm pian
 });
 test('another choice never puts a second page on top of this one', async () => {
     await mount();
-    await choose(TYPES[2]); expect(mockReplace).toHaveBeenCalledWith('/music/videos/new');
-    await choose(TYPES[1]); expect(mockDismissTo).toHaveBeenCalledWith('/create'); expect(takeRequestedCreateType()).toBe('video');
+    await choose(TYPES[2]); expect(mockReplace).toHaveBeenCalledWith(BOX ? { pathname: '/music/videos/new', params: {} } : '/music/videos/new');
+    await choose(TYPES[1]); expect(mockDismissTo).toHaveBeenCalledWith('/create'); expect(takeRequestedCreateType()).toEqual({ type: 'video', words: '' });
     await choose(TYPES[3]); expect(mockPush).not.toHaveBeenCalled();
 });
 test('the Create tab answers a choice made before and after it was there, once', async () => {
@@ -88,8 +94,8 @@ test('the Create tab answers a choice made before and after it was there, once',
     const Tab = ({ active }: { active: boolean }) => { useRequestedType(open, active); return null; };
     requestCreateType('video');
     await act(async () => root.render(<Tab active={false} />)); expect(open).not.toHaveBeenCalled();
-    await act(async () => root.render(<Tab active />)); expect(open.mock.calls).toEqual([['video']]);
-    await act(async () => requestCreateType('image')); expect(open.mock.calls).toEqual([['video'], ['image']]);
+    await act(async () => root.render(<Tab active />)); expect(open.mock.calls).toEqual([['video', '']]);
+    await act(async () => requestCreateType('image', 'a red kite')); expect(open.mock.calls).toEqual([['video', ''], ['image', 'a red kite']]);
     await act(async () => root.render(<Tab active={false} />)); await act(async () => root.render(<Tab active />));
     expect(open).toHaveBeenCalledTimes(2);
 });
@@ -138,7 +144,8 @@ test('a change after the price asks for a new price before anything is made', as
     expect(sent('/generation-quotes')).toHaveLength(2); expect(sent('/generations')).toHaveLength(0);
 });
 test('Attach your audio is on the Describe side, under the website name', async () => {
-    await mount(); expect(shows(t('music.create.attachAudio'))).toBe(true);
+    await mount(); if (BOX) await press('button', t('create.workspace.references'));
+    expect(shows(t('music.create.attachAudio'))).toBe(true);
     await press('tab', t('music.create.lyrics')); expect(shows(t('music.create.attachAudio'))).toBe(false);
 });
 test('Your songs has the website’s plain name, starts closed when there are none and opens by itself for a new one', async () => {
@@ -280,10 +287,78 @@ test.each([true, false])('personal words get a working choice even with a price 
     mockParams = licensed ? { templatePrompt: 'Warm piano' } : { sample: 'pocket-theory' };
     await mount();
     expect(prompt()).toBe('My own idea');
-    expect(shows(t('musicLicensed.keptNotice'))).toBe(true);
+    const plain = BOX && licensed; // words without a title are the person's own, not a template
+    expect(shows(t(plain ? 'musicLicensed.keptWords' : 'musicLicensed.keptNotice'))).toBe(true);
     expect(names('button')).not.toContain(t('paywallOffer.createPrice', { credits: quote.total_credits }));
-    await press('button', t('musicLicensed.replace'));
+    await press('button', t(plain ? 'beat.pattern.replaceAction' : 'musicLicensed.replace'));
     expect(prompt()).toBe(licensed ? 'Warm piano' : buildSamplePrompt(DISCOVER_SEEDS[1]));
     expect(flow.attempts.snapshot()).toBeNull();
     expect(sent('/generations')).toHaveLength(0);
+});
+
+(BOX ? describe : describe.skip)('the one Create box', () => {
+    const inBox = (test: (p: Record<string, unknown>) => boolean) => root.container.queryAll(n => n.props.testID === 'create-one-box')[0].queryAll(n => test(n.props));
+    const files = () => root.container.queryAll(n => n.props.testID === 'create-box-files')[0];
+    test('the words, the choices, the settings and the files are inside it', async () => {
+        await mount();
+        expect(inBox(p => p.accessibilityLabel === t('music.create.prompt') && typeof p.onChangeText === 'function')).toHaveLength(1);
+        expect(inBox(p => p.testID === 'create-type-row')).toHaveLength(1);
+        expect(inBox(p => p.testID === 'create-option-chips')).toHaveLength(1);
+        expect(files()).toBeUndefined();
+        await press('button', t('create.workspace.references'));
+        expect(inBox(p => p.testID === 'create-box-files')).toHaveLength(1);
+    });
+    test('closing the files hides them and keeps them, so an upload goes on', async () => {
+        await mount(); await press('button', t('create.workspace.references')); await press('button', t('create.workspace.references'));
+        expect(RN.StyleSheet.flatten(files().props.style).display).toBe('none');
+    });
+    test('the description goes along to every other choice', async () => {
+        await mount(); await type(t('music.create.prompt'), ' A slow waltz ');
+        await choose(TYPES[2]); expect(mockReplace).toHaveBeenCalledWith({ pathname: '/music/videos/new', params: { idea: 'A slow waltz' } });
+        await choose(TYPES[0]); expect(takeRequestedCreateType()).toEqual({ type: 'image', words: 'A slow waltz' });
+    });
+    test('words too long for a music video stay here, and it says by how much', async () => {
+        await mount(); await type(t('music.create.prompt'), 'a'.repeat(VIDEO_WORDS_MAX + 2)); await choose(TYPES[2]);
+        expect(mockReplace).not.toHaveBeenCalled();
+        expect(shows(t('facelessReel.over', { over: 2 }))).toBe(true);
+    });
+    test('lyrics are never handed on as a description', async () => {
+        await mount(); await type(t('music.create.prompt'), 'A slow waltz'); await press('tab', t('music.create.lyrics'));
+        await choose(TYPES[0]); expect(takeRequestedCreateType()).toEqual({ type: 'image', words: '' });
+    });
+    test('words handed over can go on to another choice, and come back without a question', async () => {
+        mockParams = { templatePrompt: 'A slow waltz' }; await mount();
+        expect(prompt()).toBe('A slow waltz'); expect(labels(row())).toEqual(TYPES);
+        await type(t('music.create.prompt'), 'A fast waltz');
+        await act(async () => root.unmount()); root = createRoot(); mockParams = { templatePrompt: 'A fast waltz' }; await mount();
+        expect(prompt()).toBe('A fast waltz'); expect(shows(t('musicLicensed.keptWords'))).toBe(false);
+    });
+    test('a template with its own title still offers no other choice', async () => {
+        mockParams = { templatePrompt: 'Warm piano', templateTitle: 'Dusk' }; await mount();
+        expect(row()).toHaveLength(0);
+    });
+    const reopen = async (params: Record<string, string>) => { await act(async () => root.unmount()); root = createRoot(); mockParams = params; await mount(); };
+    test('words turned down here go back as they came: the older song words never replace them', async () => {
+        await mount(); await type(t('music.create.prompt'), 'A slow waltz'); await reopen({ templatePrompt: 'A red kite' });
+        expect(shows(t('musicLicensed.keptWords'))).toBe(true);
+        for (const _ of ['offer open', 'cancelled']) {
+            await choose(TYPES[0]); expect(takeRequestedCreateType()).toEqual({ type: 'image', words: 'A red kite' });
+            if (shows(t('musicLicensed.keptWords'))) await press('button', t('beatLabs.cancel'));
+        }
+        expect(prompt()).toBe('A slow waltz');
+        await type(t('music.create.prompt'), 'A slow waltz at dusk');
+        await choose(TYPES[0]); expect(takeRequestedCreateType()).toEqual({ type: 'image', words: 'A slow waltz at dusk' });
+    });
+    test('the choices are still there after Chat, which comes back without the words in the address', async () => {
+        mockParams = { templatePrompt: 'A slow waltz' }; await mount();
+        mockParams = {}; await mount();
+        expect(labels(row())).toEqual(TYPES);
+    });
+    test('words handed over leave the title that was typed', async () => {
+        mockParams = { templatePrompt: 'A slow waltz' }; await mount();
+        const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+        await act(async () => flow.edit({ title: 'Dusk' }));
+        await reopen({ templatePrompt: 'A fast waltz' });
+        expect(prompt()).toBe('A fast waltz'); expect(flow.snapshot().input.title).toBe('Dusk');
+    });
 });
