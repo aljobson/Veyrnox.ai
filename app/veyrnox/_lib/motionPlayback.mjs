@@ -146,7 +146,7 @@ export async function sampleClip(file, positions, signal) {
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
       if (!blob) throw Error('frame');
-      frames.push(new File([blob], 'Veyrnox-frame-' + (frames.length + 1) + '.jpg', { type: blob.type }));
+      frames.push(new File([blob], 'Veyrnox.ai-frame-' + (frames.length + 1) + '.jpg', { type: blob.type }));
     }
     return frames;
   } finally {
