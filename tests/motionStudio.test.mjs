@@ -35,6 +35,12 @@ test('storefront only accepts an authenticated public store product lookup', asy
     return Response.json({title:'Shirt', variants:[{title:'Red', price:1299}]});
   });
   assert.equal((await POST(request())).status, 401);
+  const oversized = new Request('https://veyrnox.ai/api/v1/storefront', {
+    method: 'POST', headers: { 'x-veyrnox-auth-id': crypto.randomUUID() },
+    body: JSON.stringify({ url, padding: 'x'.repeat(4096) }),
+  });
+  assert.equal(oversized.headers.has('content-length'), false);
+  assert.equal((await POST(oversized)).status, 400);
   assert.equal(fetch.mock.callCount(), 0);
   const result = await POST(request({'x-veyrnox-auth-id': crypto.randomUUID()}));
   assert.equal(result.status, 200);

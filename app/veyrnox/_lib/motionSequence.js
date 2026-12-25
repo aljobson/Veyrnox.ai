@@ -30,7 +30,7 @@ export function savedSequence() {
       || !(value.length === null || typeof value.length === 'string')
       || !Number.isSafeInteger(value.credits) || value.credits < 1 || value.credits > 1000000
       || !(value.seconds === null || Number.isInteger(value.seconds))
-      || !(value.aspect === project.ratio || (value.references && value.aspect === null))
+      || !(value.aspect === project.ratio || ((value.references || value.garment) && value.aspect === null))
       || (value.garment !== undefined && (value.kind !== 'image' || value.references !== null
         || !Array.isArray(value.garment) || value.garment.length !== 2
         || !value.garment.every(ref => ref?.slot === 'image' && Object.keys(ref).length === 3 &&
