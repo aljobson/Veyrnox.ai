@@ -48,7 +48,7 @@ export default function BeatPromptDock({ open, disabled = false }) {
       <button type="button" className={button} onClick={() => { setAdding(false); setStyleError(''); }}>{t('app.music.beat.dock.styleCancel')}</button>
       {styleError && <p role="alert" className="w-full text-sm text-vx-danger">{styleError}</p>}
     </div>}
-    <form className="flex flex-wrap items-center gap-2 rounded-3xl bg-vx-panel p-2 md:flex-nowrap md:rounded-full shadow-lg shadow-black/30" onSubmit={e => { e.preventDefault(); create(); }}>
+    <form className="flex flex-wrap items-center gap-2 rounded-2xl bg-vx-panel p-2 md:flex-nowrap md:rounded-full shadow-lg shadow-black/30" onSubmit={e => { e.preventDefault(); create(); }}>
       <label className="min-w-0 flex-1 basis-full md:basis-0"><span className="sr-only">{t('app.music.beat.ui.describe.the.part')}</span>
         <input className={`${input} w-full rounded-full border-0 bg-vx-base`} maxLength={400} disabled={disabled} value={prompt} placeholder={t(EXAMPLE_PROMPT_KEYS[0])} onChange={e => setPrompt(e.target.value)} />
       </label>
