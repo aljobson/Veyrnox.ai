@@ -26,7 +26,7 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-vx-accent';
 
 /** Draws the edited picture into `canvas` at `size`, the same way for the preview and for the PNG. */
 function drawEdit(canvas, img, edit, size) {
-  const rotated = rotatedSize(img.naturalWidth, img.naturalHeight, edit.rotate);
+  const rotated = rotatedSize(img.width, img.height, edit.rotate);
   const crop = cropRect(rotated.width, rotated.height, edit);
   canvas.width = size.width;
   canvas.height = size.height;
@@ -43,7 +43,7 @@ function drawEdit(canvas, img, edit, size) {
   ctx.translate(rotated.width / 2, rotated.height / 2);
   ctx.scale(edit.mirror ? -1 : 1, 1);
   ctx.rotate((edit.rotate * Math.PI) / 180);
-  ctx.translate(-img.naturalWidth / 2, -img.naturalHeight / 2);
+  ctx.translate(-img.width / 2, -img.height / 2);
   ctx.drawImage(img, 0, 0);
   ctx.restore();
   if (!hasFilter && !neutral) {
@@ -93,6 +93,7 @@ export default function PhotoWorkbench() {
   const say = (key, vars) => tOr(t, 'app.create.photoWorkbench.' + key, photoWorkbenchCopy[key], vars);
   const baseId = useId();
   const canvasRef = useRef(null);
+  const beforeRef = useRef(null);
   const loadToken = useRef(0);
   const lastChange = useRef({ key: '', at: 0 });
   const mounted = useRef(true);
@@ -110,10 +111,20 @@ export default function PhotoWorkbench() {
     return () => { mounted.current = false; };
   }, []);
 
-  // Revoke the object URL when the photo is replaced and when the component goes away.
+  // Both previews paint decoded pixels. The original file never becomes a DOM URL.
   useEffect(() => {
-    const url = source?.url;
-    return () => { if (url) URL.revokeObjectURL(url); };
+    if (!source) return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        if (beforeRef.current) drawEdit(beforeRef.current, source.img, DEFAULT_EDIT, previewSize(source));
+      } catch {
+        setError(unreadable);
+      }
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      source.img.close();
+    };
   }, [source]);
 
   const geometry = useMemo(() => {
@@ -149,33 +160,31 @@ export default function PhotoWorkbench() {
     const sizeProblem = checkFileSize(file.size);
     if (sizeProblem) return fail(sizeProblem);
     setBusy('loading');
-    let url = '';
+    let img;
     try {
       const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
       if (token !== loadToken.current || !mounted.current) return;
-      if (!sniffImageType(head)) return fail('type');
-      url = URL.createObjectURL(file);
-      const img = new Image();
-      img.src = url;
-      await img.decode();
+      const type = sniffImageType(head);
+      if (!type) return fail('type');
+      img = await createImageBitmap(file.slice(0, file.size, type), { imageOrientation: 'from-image' });
       if (token !== loadToken.current || !mounted.current) {
-        URL.revokeObjectURL(url);
+        img.close();
         return;
       }
-      const decodedProblem = checkDecodedSize(img.naturalWidth, img.naturalHeight);
+      const decodedProblem = checkDecodedSize(img.width, img.height);
       if (decodedProblem) {
-        URL.revokeObjectURL(url);
+        img.close();
         return fail(decodedProblem);
       }
       lastChange.current = { key: '', at: 0 };
-      setSource({ url, img, width: img.naturalWidth, height: img.naturalHeight, name: file.name });
+      setSource({ img, width: img.width, height: img.height, name: file.name });
       setEdit(DEFAULT_EDIT);
       setPast([]);
       setExportChoice('original');
       setBusy('');
-      setStatus(say('loaded', { width: String(img.naturalWidth), height: String(img.naturalHeight) }));
+      setStatus(say('loaded', { width: String(img.width), height: String(img.height) }));
     } catch {
-      if (url) URL.revokeObjectURL(url);
+      img?.close();
       if (token === loadToken.current && mounted.current) fail('unreadable');
     }
   }
@@ -294,7 +303,7 @@ export default function PhotoWorkbench() {
           <div className="grid min-w-0 content-start gap-4 @md:grid-cols-2">
             <figure className={`${panel} m-0`}>
               <figcaption className="mb-2 text-sm font-bold">{say('before')}</figcaption>
-              <img src={source.url} alt={say('beforeAlt')} className="mx-auto block h-auto max-h-[60vh] w-auto max-w-full rounded-xl" data-testid="photo-workbench-before" />
+              <canvas ref={beforeRef} role="img" aria-label={say('beforeAlt')} className="mx-auto block h-auto max-h-[60vh] w-auto max-w-full rounded-xl" data-testid="photo-workbench-before" />
               <p className="mt-2 text-xs text-vx-fg-muted">{say('dimensions', { width: source.width, height: source.height })}</p>
             </figure>
             <figure className={`${panel} m-0`}>
