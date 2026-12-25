@@ -28,7 +28,9 @@ Open **Templates → Veyrnox.ai motion templates → Browse all** or use the sam
 
 ## AI workflows
 
-**AI workflows** opens guided skills and the live Tools directory. Existing route flags, account checks and availability apply. **Create AI shots** opens the project-specific controls.
+**AI workflows** opens guided skills and the live Tools directory. Existing route flags, account checks and availability apply. Each card shows the price per video shot and the estimated total for the starting scenes. **Generate** opens a review of every shot using the lowest-priced compatible video model. Review alone spends no credits. The final confirmation checks the live price again. If the catalogue is unavailable, retry pricing.
+
+Open the template title to edit first. **Change model or edit prompts** lets you choose images, videos, a model or a Library reference. The header total follows those choices and the number of scenes. Exporting existing footage is free.
 
 1. Write a shared subject and art direction, then edit the action of each scene. An empty subject uses the original Veyrnox.ai concept.
 2. Choose image or video. For reference-based generation select a Library image. Private device files are never automatically uploaded. Some reference models inherit the source proportions.

@@ -1,6 +1,16 @@
 import { tOr } from '../../../lib/i18n/translate.mjs';
 
 const english = {
+  "generateButton": "Generate",
+  "generateLabel": "Generate {name} · {total} credits",
+  "generateTotal": "Generate · {total} credits",
+  "shotCost": "{count} shots × {price} credits",
+  "singleCost": "1 shot · {price} credits",
+  "priceRetry": "Retry prices",
+  "priceSettings": "Choose a model",
+  "pricingHint": "Review shots and confirm the total before spending credits.",
+  "changeSetup": "Change model or edit prompts",
+  "priceMissing": "No video price for this format",
   "translateCues": "Translate subtitles",
   "translateHelp": "Your browser may download a language pack. Review the translated lines before replacing captions. Timing and audio stay unchanged. Applying clears word highlights.",
   "translateFrom": "Source language",
