@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
-import { workflowOffers } from '../app/veyrnox/_lib/createWorkflows.js';
-import { workflowPresets } from '../app/veyrnox/_lib/workflowPresets.mjs';
-import { remixMedia } from '../app/veyrnox/_lib/remixMedia.mjs';
+import { workflowOffers, workflowPresets } from '../app/veyrnox/_lib/createWorkflows.js';
+import { remixMedia } from '../app/veyrnox/_lib/motionMedia.mjs';
 import { studioCards, studioProject } from '../app/veyrnox/_lib/studioCards.mjs';
 import { exportSize } from '../app/veyrnox/_lib/imageExport.mjs';
 

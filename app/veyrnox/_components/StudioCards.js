@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { studioCards, studioProject } from '../_lib/studioCards.mjs';
 import { paintCard } from '../_lib/cardArt.mjs';
-import { remixMedia } from '../_lib/remixMedia.mjs';
+import { remixMedia } from '../_lib/motionMedia.mjs';
 import { motionQuote } from '../_lib/motionDraft.js';
 import { projectArchive } from '../_lib/projectArchive.mjs';
 import { downloadMotion } from '../_lib/motionExport.mjs';

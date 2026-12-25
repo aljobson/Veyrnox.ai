@@ -10,17 +10,19 @@ import { finishingText } from '../../_lib/finishingText.js';
 import { useEffect, useRef, useState } from 'react';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { publicSlotMax, sourceList, setSlotSources } from '../../../../lib/generationSourceSlots.mjs';
-import { workflows, workflowOffers, workflowQuote } from '../../_lib/createWorkflows.js';
+import { workflows, workflowOffers, workflowQuote, workflowPresets } from '../../_lib/createWorkflows.js';
 import { templateImageFileError } from '../../_lib/templateMediaHandoff.js';
 import { button, field } from '../../_components/motionControls.js';
 
 import { workflowCopy as copy } from '../../../../lib/i18n/messages/motion/workshop.mjs';
 import { seedance25Models } from '../../../../lib/seedance25Client.mjs';
-import { workflowPresets } from '../../_lib/workflowPresets.mjs';
+import { STUDIO_DESTINATIONS } from '../../_lib/studioNavigation.js';
+import { useEditorEnabled } from '../../_components/EditorFlag';
+import { useMultitrackEnabled } from '../../_components/editor/MultitrackFlag';
 import { ReferenceSequence } from '../../_components/ReferenceSequence';
 import { remixOptions, frameFields } from '../../_lib/createWorkflows.js';
 
-const NativeVideoAction = dynamic(() => import('../../_components/NativeVideoAction'), { ssr:false });
+const editorRoute = STUDIO_DESTINATIONS.find(item=>item.key==='editor')?.href;
 const CreateDesk = dynamic(() => import('../../_components/CreateDesk'), { ssr:false });
 const FinishGeneratedImage = dynamic(() => import('../../_components/FinishGeneratedImage'), { ssr:false });
 const FinishGeneratedVideo = dynamic(() => import('../../_components/FinishGeneratedVideo'), { ssr:false });
@@ -325,6 +327,8 @@ export function MotionSettingsPicker({ state, onExample }) {
     else url.searchParams.delete('finish');
     window.history.replaceState(window.history.state, '', url);
   }
+  const editor = useEditorEnabled();
+  const multitrack = useMultitrackEnabled();
   const nativeId = { extend:'seedance-2.5-extend', restyle:'seedance-2.5-edit' }[mode];
   const native = nativeId && seedance25Models(state.models).find(item=>item.id===nativeId && !item.premium);
   const images = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('image/'));
@@ -345,7 +349,10 @@ export function MotionSettingsPicker({ state, onExample }) {
           {Object.keys(workflows).map(key => <option key={key} value={key}>{say(key)}</option>)}
         </select>
       </label>
-      {native && !local && <NativeVideoAction model={native} key={native.id} tr={tr}/>}
+      {editorRoute && editor && multitrack && native && !local && <div data-testid="native-video" className="space-y-2 rounded-xl border border-vx-field p-3">
+        <Link href={editorRoute} prefetch={false} className={button}>{tr('wholeClip')} · {native.name}</Link>
+        <p className="text-sm text-vx-fg-body">{tr('wholeClipNote')}</p>
+      </div>}
       {finish && <button type="button" className={button + ' w-full'} aria-pressed={local}
         onClick={() => select(mode, !local)}>{tr(local ? 'back' : finish === 'photo' ? 'localPhoto' : 'local')}</button>}
       {local && (finish === 'photo' ? <PhotoWorkbench /> : <WorkflowFinisher mode={finish} say={tr} key={mode} />)}

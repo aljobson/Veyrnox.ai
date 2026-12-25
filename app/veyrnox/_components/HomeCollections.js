@@ -5,8 +5,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { homeCollectionsCopy } from '../../../lib/i18n/messages/motion/homeLinks.mjs';
 import { editorLink } from '../_lib/motionEvents.mjs';
-import { remixMedia } from '../_lib/remixMedia.mjs';
-import { motionMedia } from '../_lib/motionMedia.mjs';
+import { motionMedia, remixMedia } from '../_lib/motionMedia.mjs';
 
 // A fragment survives Back and reload without storing the visitor's searches or drafts.
 const readHash = () => window.location.hash;
