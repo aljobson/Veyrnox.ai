@@ -1,22 +1,15 @@
 import localFont from 'next/font/local';
 import './veyrnox.css';
 import './live-slider.css';
-import { JobWatcher } from './_components/JobWatcher';
-import { MusicWatcher } from './_components/MusicWatcher';
-import { GenerationStatusBar } from './_components/GenerationStatusBar';
-import { ReadyCelebration } from './_components/ReadyCelebration';
-import { AccountBoundary } from './_components/AccountBoundary';
-import { FirstRunFlagProvider, SharedNavProvider } from './_components/FirstRunFlag';
-import { FirstRunSinceProvider } from './_components/FirstRunSince';
+import {
+  JobWatcher, MusicWatcher, GenerationStatusBar, ReadyCelebration,
+  AccountBoundary, FirstRunFlagProvider, SharedNavProvider, FirstRunSinceProvider,
+  PublishFlagProvider, EditorFlagProvider, ProjectsFlagProvider, OddlingsPublicFlagProvider, HideWhileHardPaywall,
+} from './_components/LayoutClient';
 import { firstRunSince } from '../../lib/firstResult.js';
 import { appRuntimeFlag } from '../../lib/appRuntime.js';
-import { PublishFlagProvider } from './_components/PublishFlag';
-import { EditorFlagProvider } from './_components/EditorFlag';
 import { musicUiEnabled } from '../../lib/musicBackend.js';
-import { ProjectsFlagProvider } from './_components/ProjectsFlag';
-import { OddlingsPublicFlagProvider } from './_components/OddlingsPublicFlag';
 import MascotAssistant from './_components/MascotAssistant';
-import { HideWhileHardPaywall } from './_components/HideWhileHardPaywall';
 import { publishEnabled, publishShellAvailable } from '../../lib/social/publishFeature.js';
 import { oddlingsPublicEnabled } from './_lib/oddlingsPublicFlag';
 import { MusicQueueProvider } from './_components/music/MusicQueue';
