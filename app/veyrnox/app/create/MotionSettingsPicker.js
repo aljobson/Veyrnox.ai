@@ -19,6 +19,7 @@ import { seedance25Models } from '../../../../lib/seedance25Client.mjs';
 import { STUDIO_DESTINATIONS } from '../../_lib/studioNavigation.js';
 import { useEditorEnabled } from '../../_components/EditorFlag';
 import { useMultitrackEnabled } from '../../_components/editor/MultitrackFlag';
+import { readUpscaleInput, upscaleFits } from '../../_lib/upscaleInput.mjs';
 import { ReferenceSequence } from '../../_components/ReferenceSequence';
 import { remixOptions, frameFields } from '../../_lib/createWorkflows.js';
 
@@ -30,7 +31,7 @@ const PhotoWorkbench = dynamic(() => import('../../_components/PhotoWorkbench'),
 const WorkflowFinisher = dynamic(() => import('../../_components/WorkflowFinisher'), { ssr: false });
 
 function finishingMode(mode) {
-  if (['image', 'edit', 'still'].includes(mode)) return 'photo';
+  if (['image', 'edit', 'still', 'upscale'].includes(mode)) return 'photo';
   if (['animate', 'restyle', 'extend', 'frames', 'video'].includes(mode)) return mode;
   return mode === 'film' ? 'video' : '';
 }
@@ -59,6 +60,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const [files, setFiles] = useState([]);
   const [sequence,setSequence] = useState(false);
   const [sampleCount,setSampleCount] = useState(3);
+  const [dimensions,setDimensions]=useState(null);
   const [status, setStatus] = useState('');
   const [consent, setConsent] = useState(false);
   const [loop, setLoop] = useState(false);
@@ -97,6 +99,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     pro: offers.find(item => /\bpro\b/i.test(item.model.name)),
   };
   function selectModel(id) {
+    if (mode==='upscale' && id!==model.id) setConsent(false);
     if (video && id !== model.id) setCount(1);
     if (mode==='restyle' && id!==model.id) {
       pending.current?.abort();
@@ -109,7 +112,9 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     setTier('');
   }
   const sampled = !!flow.samples;
-  const needsFiles = sampled || mode === 'frames';
+  const upscale=mode==='upscale';
+  const fits=!upscale || upscaleFits(model.media?.image,dimensions);
+  const needsFiles = sampled || mode === 'frames' || upscale;
   const occupied = needsFiles && Object.values(state.sources).some(value => sourceList(value).length);
   const frameLimit = end ? 2 : publicSlotMax(model.media?.image);
   // Odd counts preserve an exact midpoint between the start and end samples.
@@ -134,7 +139,8 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     setConsent(false);
     setStatus('');
     setSequence(false);
-    if (sampled) setFiles([]);
+    if (upscale) setDimensions(null);
+    if (sampled || upscale) setFiles([]);
     else setFiles(previous => Object.assign([...previous], { [index]: null }));
     if (!file) return;
     try {
@@ -147,6 +153,12 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
         setFiles(frames);
       } else {
         if (templateImageFileError(file) || !['image/jpeg','image/png','image/webp'].includes(file.type)) throw Error('format');
+        if (upscale) {
+          setStatus(say('reading'));
+          const size=await readUpscaleInput(file);
+          if (controller.signal.aborted) return;
+          setDimensions(size);
+        }
         setFiles(previous => Object.assign([...previous], { [index]: file }));
       }
       setStatus('');
@@ -155,6 +167,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     }
   }
   function prepare() {
+    if (!fits) return;
     state.pickGoal(model.kind);
     state.chooseModel(model.id);
     if (ratio) state.setAspect(ratio);
@@ -264,7 +277,17 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
         </select>
         <span className="text-xs text-vx-fg-muted">{tr('sampleNote')}</span>
       </label>}
-      {!sampled ? <ReferenceSequence files={files} limit={frameLimit} change={reorder} read={read} say={say} tr={tr}/> :
+      {upscale ? <>
+        <label className="block">{tr('upSource')}<input className={field} type="file" accept="image/jpeg,image/png,image/webp"
+          onChange={event=>read(event.target.files?.[0],0)}/></label>
+        {model.media.image.maxPixels && <p>{tr('upPixels',{count:model.media.image.maxPixels})}</p>}
+        {model.media.image.maxSide && <p>{tr('upSide',{count:model.media.image.maxSide})}</p>}
+        {dimensions && <div data-testid="upscale-measure" className="space-y-2">
+          <Preview file={files[0]}/>
+          <p>{dimensions.width} × {dimensions.height} → {dimensions.width*2} × {dimensions.height*2}</p>
+          {!fits && <p role="alert">{tr('upLimit')}</p>}
+        </div>}
+      </> : !sampled ? <ReferenceSequence files={files} limit={frameLimit} change={reorder} read={read} say={say} tr={tr}/> :
         frameFields.clip.map((key, index) => <label key={key} className="block">
         {say(key)}<input type="file" className={field} accept="video/mp4,video/webm,video/quicktime"
           onChange={event => read(event.target.files?.[0], index)} />
@@ -277,7 +300,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
         {sequence && <WorkflowFinisher mode="sequence" say={tr} sequence={files} target={target}
           key={JSON.stringify([target,...files.map(f=>[f.name,f.size,f.lastModified])])}/>}
       </>}
-      {complete && <label className="flex items-start gap-2"><input type="checkbox" checked={consent}
+      {complete && fits && <label className="flex items-start gap-2"><input type="checkbox" checked={consent}
         onChange={event => setConsent(event.target.checked)} />{say('rights')}</label>}
     </>)}
     {mode === 'restyle' && !hasPrompt && <label className="block">{say('remix')}
@@ -285,7 +308,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
         {remixOptions.map(key => <option key={key} value={key}>{say(key)}</option>)}
       </select>
     </label>}
-    {hasPrompt ? <p>{say('promptHint')}</p> : copy[exampleKey] && <label className="flex items-start gap-2">
+    {upscale ? null : hasPrompt ? <p>{say('promptHint')}</p> : copy[exampleKey] && <label className="flex items-start gap-2">
       <input type="checkbox" checked={example} onChange={event => setExample(event.target.checked)} />
       <span>{say('example')}<span className="mt-1 block text-xs text-vx-fg-body">{say(exampleKey)}</span></span>
     </label>}
@@ -296,7 +319,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
       </span>
     </p>
     <button type="button" className={button + ' w-full text-vx-accent'} onClick={prepare}
-      disabled={needsFiles && (occupied || !complete || !consent || !!status)}>
+      disabled={needsFiles && (!fits || occupied || !complete || !consent || !!status)}>
       {say('apply')}
     </button>
   </div>;
@@ -305,6 +328,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
 export function MotionSettingsPicker({ state, onExample }) {
   const [mode, setMode] = useState('video');
   const [open, setOpen] = useState(false);
+  const [filmTool,setFilmTool] = useState(null);
   const [local, setLocal] = useState(false);
   const finish = finishingMode(mode);
   const tr = finishingText(state.t);
@@ -314,7 +338,7 @@ export function MotionSettingsPicker({ state, onExample }) {
     const key = new URLSearchParams(window.location.search).get('workflow');
     if (!Object.hasOwn(workflows, key)) return;
     const localRequested = new URLSearchParams(window.location.search).get('finish') === '1';
-    const frame = requestAnimationFrame(() => { setMode(key); setOpen(true); setLocal(localRequested && !!finishingMode(key)); });
+    const frame = requestAnimationFrame(() => { setMode(key); setFilmTool(new URLSearchParams(window.location.search).get('filmTool')); setOpen(true); setLocal(localRequested && !!finishingMode(key)); });
     return () => cancelAnimationFrame(frame);
   }, []);
   const say = key => tOr(state.t, 'app.workflow.' + key, copy[key]);
@@ -322,6 +346,8 @@ export function MotionSettingsPicker({ state, onExample }) {
     setMode(next);
     setLocal(useLocal);
     const url = new URL(window.location.href);
+    setFilmTool(null);
+    url.searchParams.delete('filmTool');
     url.searchParams.set('workflow', next);
     if (useLocal) url.searchParams.set('finish', '1');
     else url.searchParams.delete('finish');
@@ -355,7 +381,7 @@ export function MotionSettingsPicker({ state, onExample }) {
       </div>}
       {finish && <button type="button" className={button + ' w-full'} aria-pressed={local}
         onClick={() => select(mode, !local)}>{tr(local ? 'back' : finish === 'photo' ? 'localPhoto' : 'local')}</button>}
-      {local && (finish === 'photo' ? <PhotoWorkbench /> : <WorkflowFinisher mode={finish} say={tr} key={mode} />)}
+      {local && (finish === 'photo' ? <PhotoWorkbench /> : <WorkflowFinisher mode={finish} say={tr} key={mode} tool={filmTool} />)}
       <div hidden={local}><Settings label={tr} onExample={onExample} key={mode} mode={mode} state={state} say={say} apply={next => { setDraft(next); setApplied(true); setOpen(false); }} /></div>
       {mode !== 'sound' && <details data-testid="studio-shortcuts" className="space-y-2">
         <summary className="cursor-pointer py-2 font-semibold">{tr(finish === 'photo' ? 'productTools' : 'moreShots')}</summary>
