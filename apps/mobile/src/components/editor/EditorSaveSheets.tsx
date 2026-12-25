@@ -7,12 +7,13 @@ import type { EditorSaveSync } from './useEditorSaveSync';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
 
-export function EditorSaveSheets({ sync }: { sync: EditorSaveSync }) {
+/** `held`: another sheet is still up or closing, so this one waits its turn. */
+export function EditorSaveSheets({ sync, held = false }: { sync: EditorSaveSync; held?: boolean }) {
     const reducedMotion = useReducedMotionResolved();
     const conflict = sync.sheet === 'conflict', recovery = sync.sheet === 'recovery';
     return <>
         {sync.retryVisible ? <Button label={t('editor.retryNow')} variant="tertiary" onPress={() => void sync.save()} /> : null}
-        <Modal visible={conflict || recovery} transparent animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={() => {}} accessibilityViewIsModal>
+        <Modal visible={!held && (conflict || recovery)} transparent animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={() => {}} accessibilityViewIsModal>
             <View style={saveSheetStyles.backdrop}><Card style={saveSheetStyles.surface} accessibilityViewIsModal>
                 <Text variant="title2" accessibilityRole="header">{t(conflict ? 'editor.conflict' : 'editor.restore')}</Text>
                 {sync.problem ? <Text accessibilityRole="alert">{sync.problem}</Text> : null}
