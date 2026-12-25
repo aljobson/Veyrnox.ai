@@ -98,6 +98,32 @@ test('page maps each refusal; ledger reason never leaves Worker', async () => {
     results.read_privacy_export_page = { ok: true, rows: [{ id: auth, delta: 4, reason: 'op-note-secret' }], next: null };
     assert.deepEqual(await (await get('section=credit_history')).json(), { rows: [{ id: auth, delta: 4, kind: 'adjustment' }], next: null });
 });
+test('a creation error is the public code, never the provider wording, and no error stays null', async () => {
+    const stored = [null, 'timeout', 'script_refused', 'Acme Video GmbH: account 4411 out of quota'];
+    results.read_privacy_export_page = { ok: true, rows: stored.map(error_code => ({ id: auth, state: 'REFUNDED', error_code })), next: null };
+    const body = await (await get('section=creations')).json();
+    assert.deepEqual(body.rows, [null, 'timeout', 'topic_refused', 'provider_error'].map(error_code => ({ id: auth, state: 'REFUNDED', error_code })));
+});
+test('the shared read limiter also guards the start, before an export is recorded', async () => {
+    process.env.ACCOUNT_READ_RATE_LIMIT_ENABLED = 'true';
+    for (const [rate, status, code, retryAfter] of [
+        [{ ok: false, code: 'NOT_FOUND' }, 404, 'account_not_found', null],
+        [{ ok: false, code: 'RATE_LIMITED', retry_after_seconds: 12 }, 429, 'read_throttled', '12'],
+        [new Error('private database text'), 503, 'rate_limit_unavailable', '30'],
+    ]) {
+        results.consume_account_read_request = rate; calls = [];
+        const res = await post(); assert.equal(res.headers.get('retry-after'), retryAfter);
+        await error(res, status, code); assert.deepEqual(calls.map(c => c.name), ['consume_account_read_request']);
+    }
+    results.consume_account_read_request = { ok: true }; calls = [];
+    results.start_privacy_export = { ok: true, export_id: auth, as_of: 'now', expires_at: 'later', resumed: false };
+    assert.equal((await post()).status, 200);
+    assert.deepEqual(calls.map(c => c.name), ['consume_account_read_request', 'start_privacy_export']);
+    for (const [code, status] of Object.entries({ mfa_required: 403, account_restricted: 403, account_not_found: 404, rate_limited: 429 })) {
+        results.start_privacy_export = { ok: false, error: code, retry_after_seconds: 123 };
+        await error(await post(), status, code);
+    }
+});
 test('limiter distinguishes deleted users, temporary throttles, failure and success', async () => {
     process.env.ACCOUNT_READ_RATE_LIMIT_ENABLED = 'true';
     for (const [rate, status, code] of [
@@ -117,7 +143,19 @@ test('thrown RPCs do not expose text in answers or logs', async () => {
     const logged = []; console.error = (...args) => logged.push(args);
     results.start_privacy_export = results.read_privacy_export_page = new Error('secret database payload');
     await error(await post(), 502, 'export_unavailable'); await error(await get(), 502, 'export_unavailable');
-    assert.deepEqual(logged, [['export_unavailable'], ['export_unavailable']]);
+    assert.deepEqual(logged, [['export_unavailable', { section: 'start', status: 0 }], ['export_unavailable', { section: 'profile', status: 0 }]]);
+});
+test('a failure log names the section and upstream status and nothing the database or the person wrote', async () => {
+    const logged = []; console.error = (...args) => logged.push(args);
+    globalThis.fetch = async () => Response.json({ code: 'XX000', message: `secret row of ${auth}` }, { status: 500 });
+    await error(await post(), 502, 'export_unavailable'); await error(await get('section=comments'), 502, 'export_unavailable');
+    globalThis.fetch = async () => Response.json({ ok: false, error: `secret row of ${auth}` });
+    await error(await get('section=music_beats'), 502, 'export_unavailable');
+    assert.deepEqual(logged, [
+        ['export_unavailable', { section: 'start', status: 500 }],
+        ['export_unavailable', { section: 'comments', status: 500 }],
+        ['export_unavailable', { section: 'music_beats', status: 200 }],
+    ]);
 });
 const BEAT_READERS = { music_beats: 'read_music_beat_export_page', music_beat_versions: 'read_music_beat_version_export_page' };
 test('saved beats and their versions are export sections with their own bounded readers', async () => {
