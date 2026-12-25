@@ -1,6 +1,6 @@
 # ADR-0406: One Create box
 
-Status: Accepted 2026-12-25 (owner asked for it in chat after a mock-up). Ships switched off.
+Status: Accepted 2026-12-25 (owner asked for it in chat after a mock-up). Shipped switched off; on in production since Amendment 2.
 
 ## Context
 
@@ -43,6 +43,12 @@ The owner asked for this in chat. The same switches turn it on.
 7. **Also fixed with the switch off:** in the app, choosing Image or Video on the Song page could leave Create on the type it had.
    On the web, Home and the box refused more than 280 characters for an AI Music Video, which is the app's limit; they now use
    the limit of the page itself (3,500).
+
+## Amendment 2 (2026-12-25): switched on
+
+The owner asked for it in chat. `oneCreateBox` is true in production's `APP_RUNTIME_FLAGS`, and the app is built with
+`EXPO_PUBLIC_ONE_CREATE_BOX=true` from build 104. Prices, orders and what is sent to the server stay as they were. To go back on the
+web, remove the key and deploy. A built app keeps the value it was built with.
 
 ## Later
 
