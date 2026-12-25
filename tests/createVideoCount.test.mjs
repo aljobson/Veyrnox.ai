@@ -28,9 +28,11 @@ test('Create changes the quote for four videos and allocates one free slot befor
     assert.ok(!control(tree,'count'));
     const quantity = find(tree,n=>n.props?.icon==='gridFour' && n.props?.options?.length===4);
     assert.ok(quantity);
+    assert.equal(quantity.props['aria-label'],'Videos');
     assert.equal(quantity.props.value,1);
     quantity.props.onChange(4);
     tree = await h.settle();
+    assert.equal(find(tree,n=>n.props?.['data-testid']==='video-batch-size').props.children,'Video batch · 4 outputs');
     assert.equal(generate(tree).props.amount,51);
     assert.equal(h.requests.length,0);
     await generate(tree).props.onClick();
