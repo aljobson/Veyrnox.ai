@@ -1,6 +1,7 @@
 import { startVoice } from './motionVoice.mjs';
 import { drawMotion } from './motionRenderer.mjs';
 import { coreFormats, formats } from './motionFormats.mjs';
+import { clipRange } from './motionCuts.mjs';
 import { shotPrompt } from './motionTemplates.mjs';
 import { projectArchive } from './projectArchive.mjs';
 import { subtitlesSrt, subtitlesVtt } from './subtitleTranscript.js';
@@ -67,9 +68,10 @@ export function motionFormat(withAudio = false) {
 // Record the same full-resolution canvas the creator sees. A hidden tab
 // throttles animation frames, so cancel instead of returning a frozen movie.
 export async function recordMotion(canvas, template, project, pictures, signal, onTime, reel) {
-  const voice = startVoice(pictures.voice, 0, project.seconds * project.scenes.length, true);
+  const {from,to} = clipRange(project);
+  const voice = startVoice(pictures.voice, from, to, true);
   try {
-    await Promise.all([voice?.ready, seekMotion(project, pictures, reel, 0, signal)]);
+    await Promise.all([voice?.ready, seekMotion(project, pictures, reel, from, signal)]);
     return await capture(canvas, template, project, pictures, signal, onTime, reel, voice);
   } finally { voice?.close(); }
 }
@@ -81,7 +83,7 @@ function capture(canvas, template, project, pictures, signal, onTime, reel, voic
     const stream = canvas.captureStream(30);
     if (voice) stream.addTrack(voice.stream.getAudioTracks()[0]);
     const chunks = [];
-    const total = project.scenes.length * project.seconds;
+    const {from,to} = clipRange(project);
     let recorder, frame, finished = false;
     function stop() {
       pauseMotion(pictures, reel);
@@ -120,8 +122,8 @@ function capture(canvas, template, project, pictures, signal, onTime, reel, voic
       const start = performance.now();
       function paint(now) {
         try {
-          const time = Math.max(0, (now - start) / 1000);
-          if (time >= total) {
+          const time = from + Math.max(0, (now - start) / 1000);
+          if (time >= to) {
             finished = true;
             stop();
             return;
