@@ -237,3 +237,10 @@ test('a card is as tall as its pictures need, and a crop never starts at the hea
     await pressTab(1);
     expect(shown()).toEqual({ position: 'top', shape: 16 / 9 });
 });
+
+test('on a wide screen the tabs, cards and Sign in share one centred column', async () => {
+    await mount();
+    const capped = nodes().flatMap(node => [node.props.style, node.props.contentContainerStyle]).map(style => StyleSheet.flatten(style)).filter(style => style?.maxWidth);
+    expect(capped).toHaveLength(2); // the tab row, and the list that holds the heading, the cards and Sign in
+    for (const style of capped) expect(style).toMatchObject({ width: '100%', maxWidth: 512, alignSelf: 'center', padding: 16 });
+});

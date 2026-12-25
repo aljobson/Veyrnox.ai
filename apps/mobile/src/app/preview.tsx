@@ -225,6 +225,9 @@ function Synopsis({ value }: { value: string }) {
     </View>;
 }
 
+// On a tablet or in landscape the tabs, headings, cards and Sign in stay one column.
+const column = { width: '100%', maxWidth: 512, alignSelf: 'center' } as const;
+
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     bar: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
@@ -232,17 +235,17 @@ const styles = StyleSheet.create({
     barSpacer: { width: 48, height: 48 },
     backText: { color: colors.text, fontSize: 32, lineHeight: 36 },
     barTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
-    tabs: { flexDirection: 'row', gap: 8, padding: 16, paddingBottom: 0 },
+    tabs: { ...column, flexDirection: 'row', gap: 8, padding: 16, paddingBottom: 0 },
     tab: { flex: 1, minHeight: 60, paddingHorizontal: 8, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     tabOn: { backgroundColor: colors.accent, borderColor: colors.accent },
     tabText: { width: '100%', minHeight: 44, color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: '600', textAlign: 'center', textAlignVertical: 'center' },
     tabTextOn: { color: colors.accentInk },
     scroll: { flex: 1 },
-    body: { flexGrow: 1, padding: 16 },
+    body: { ...column, flexGrow: 1, padding: 16 },
     listHeader: { gap: 12, marginBottom: 12 },
     separator: { height: 12 },
     heading: { color: colors.text, fontSize: 20, fontWeight: '700' },
-    card: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+    card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
     poster: { aspectRatio: 16 / 9, backgroundColor: colors.border, overflow: 'hidden' },
     posterTall: { aspectRatio: 4 / 5 },
     posterFallback: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
