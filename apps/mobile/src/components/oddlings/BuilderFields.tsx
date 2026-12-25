@@ -6,34 +6,42 @@ import { MIN_TARGET } from '../../lib/a11y';
 import { t } from '../../lib/i18n';
 import { MOTIONS, SCENES, SHOWS, TONES, type Picks } from '../../lib/oddlingsBuilder';
 import { colors } from '../../theme';
+import { useOptionLists, type OptionChipBinding } from '../create/OptionList';
+import { PickList } from './PickList';
 
 interface Props {
     picks: Picks;
     scene: string;
     motionId: string;
     onText: (key: string, value: string) => void;
-    onOpen: (key: 'oddling_voice' | 'oddling_show' | 'motion') => void;
+    onMotion: (id: string) => void;
     onScene: (value: string) => void;
 }
 
 const known = (table: readonly (readonly [string, string])[], value: string | undefined) => (table.some(([label]) => label === value) ? (value as string) : t('oddlings.build.notSet'));
 
+const named = (table: readonly (readonly [string, string])[]) => table.map(([value]) => ({ value, label: displayLabel(value) }));
+
 // The creator's own words: name, voice, why people follow them, the recurring show, canon and the first scene.
-export function BuilderFields({ picks, scene, motionId, onText, onOpen, onScene }: Props) {
+export function BuilderFields({ picks, scene, motionId, onText, onMotion, onScene }: Props) {
+    const lists = useOptionLists<'oddling_voice' | 'oddling_show' | 'motion'>();
     return (
         <View>
             <Label text={t('oddlings.build.name')} />
             <TextInput style={styles.input} value={picks.oddling_name || ''} maxLength={40} onChangeText={(v) => onText('oddling_name', v)} accessibilityLabel={t('oddlings.build.name')} />
             <Label text={t('oddlings.build.voice')} />
-            <Row text={displayLabel(known(TONES, picks.oddling_voice))} label={t('oddlings.build.voice')} onPress={() => onOpen('oddling_voice')} />
+            <Row text={displayLabel(known(TONES, picks.oddling_voice))} label={t('oddlings.build.voice')} opener={lists.opener('oddling_voice')} />
+            <PickList title={t('oddlings.build.voice')} choices={named(TONES)} value={picks.oddling_voice || ''} onPick={value => onText('oddling_voice', value)} {...lists.list('oddling_voice')} />
             <Label text={t('oddlings.build.reason')} />
             <TextInput style={styles.input} value={picks.oddling_obsession || ''} maxLength={140} onChangeText={(v) => onText('oddling_obsession', v)} accessibilityLabel={t('oddlings.build.reason')} />
             <Label text={t('oddlings.build.show')} />
-            <Row text={displayLabel(known(SHOWS, picks.oddling_show))} label={t('oddlings.build.show')} onPress={() => onOpen('oddling_show')} />
+            <Row text={displayLabel(known(SHOWS, picks.oddling_show))} label={t('oddlings.build.show')} opener={lists.opener('oddling_show')} />
+            <PickList title={t('oddlings.build.show')} choices={named(SHOWS)} value={picks.oddling_show || ''} onPick={value => onText('oddling_show', value)} {...lists.list('oddling_show')} />
             <Label text={t('oddlings.build.canon')} />
             <TextInput style={[styles.input, styles.multi]} value={picks.oddling_rule || ''} maxLength={160} multiline onChangeText={(v) => onText('oddling_rule', v)} accessibilityLabel={t('oddlings.build.canon')} />
             <Label text={t('oddlings.build.motion')} />
-            <Row text={displayLabel(MOTIONS.find((m) => m.id === motionId)?.name ?? MOTIONS[0].name)} label={t('oddlings.build.motion')} onPress={() => onOpen('motion')} />
+            <Row text={displayLabel(MOTIONS.find((m) => m.id === motionId)?.name ?? MOTIONS[0].name)} label={t('oddlings.build.motion')} opener={lists.opener('motion')} />
+            <PickList title={t('oddlings.build.motion')} choices={MOTIONS.map(motion => ({ value: motion.id, label: displayLabel(motion.name) }))} value={motionId} onPick={onMotion} {...lists.list('motion')} />
             <Label text={t('oddlings.build.scene')} />
             <TextInput style={[styles.input, styles.multi]} value={scene} maxLength={300} multiline onChangeText={onScene} accessibilityLabel={t('oddlings.build.scene')} />
             <View style={styles.chips}>
@@ -49,11 +57,11 @@ export function BuilderFields({ picks, scene, motionId, onText, onOpen, onScene 
 
 const Label = ({ text }: { text: string }) => <Text style={styles.label}>{text}</Text>;
 
-function Row({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
+function Row({ text, label, opener }: { text: string; label: string; opener: OptionChipBinding }) {
     return (
-        <Pressable accessibilityRole="button" accessibilityLabel={rawText(`${label}: ${text}`)} style={styles.row} onPress={onPress}>
+        <Pressable ref={opener.ref} accessibilityRole="button" accessibilityLabel={rawText(`${label}: ${text}`)} accessibilityState={{ expanded: opener.expanded }} style={styles.row} onPress={opener.onPress}>
             <Text style={styles.rowText}>{text}</Text>
-            <Icon name="caretRight" size={24} tint={styles.chev.color} />
+            <Icon name="caretDown" size={20} tint={opener.expanded ? colors.accent : styles.chev.color} />
         </Pressable>
     );
 }

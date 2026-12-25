@@ -5,6 +5,7 @@ import { headerCreditsOptions } from '../../../components/HeaderChips';
 import { PromptBox } from '../../../components/create/PromptBox';
 import { OptionChip, OptionChipRow, ToggleChip } from '../../../components/create/OptionChip';
 import { MusicModeSwitch } from '../../../components/music/MusicModeSwitch';
+import { OptionChoices, OptionList, useOptionLists } from '../../../components/create/OptionList';
 import { OptionSheet } from '../../../components/create/OptionSheet';
 import { ComposerStatus } from '../../../components/create/ComposerStatus';
 import { CreateAction } from '../../../components/create/CreateAction';
@@ -21,7 +22,7 @@ import { MusicCoWrite, MusicLyricReviewBody } from '../../../components/music/Mu
 import { MusicOwnedSourcesCard } from '../../../components/music/MusicOwnedSourcesCard';
 import { MusicReferenceLinksCard } from '../../../components/music/MusicReferenceLinksCard';
 import { MusicRightsTick } from '../../../components/music/MusicRightsTick';
-import { MusicStyleSheet } from '../../../components/music/MusicStyleSheet';
+import { MusicStyleList } from '../../../components/music/MusicStyleList';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicSunoDuration } from '../../../components/music/MusicSunoControls';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -50,7 +51,7 @@ const messageKey = (code: string) => code === 'rights' ? 'rights_required' : KNO
 const HINTS = { style_required: 'app.music.suno.hint.style_required', lyrics_required: 'app.music.suno.hint.lyrics_required', rights: 'app.music.suno.hint.rights_required' } as const;
 const HINT_ORDER = ['style_required', 'lyrics_required', 'rights'] as const;
 const PRICE_PAUSE_MS = 700;
-type Sheet = 'model' | 'version' | 'duration' | 'style' | 'language' | 'review';
+type List = 'model' | 'version' | 'duration' | 'style' | 'language';
 // Create sessions survive Back. Sound controls rewrite the prompt, so track its origin instead of comparing text.
 type SongFlow = ReturnType<typeof useMusicCreate>['flow'];
 const templateStarts = new WeakSet<SongFlow>();
@@ -60,8 +61,9 @@ export default function MusicCreate() {
     const { generation: sessionGeneration = 0 } = useAuth();
     const router = useRouter();
     const { sample, challenge, lyricHandoff, templatePrompt, templateTitle } = useLocalSearchParams<{ sample?: string; challenge?: string; lyricHandoff?: string; templatePrompt?: string; templateTitle?: string }>();
-    const [sheet, setSheet] = useState<Sheet | null>(null);
-    const closeSheet = () => setSheet(null);
+    const lists = useOptionLists<List>();
+    const [reviewing, setReviewing] = useState(false);
+    const closeReview = () => setReviewing(false);
     // Opened for one sound, challenge or template: choosing another type would throw that start away, so the choice is not offered.
     const [started] = useState(() => !!(sample || challenge || templatePrompt));
     // The one Create box (ADR-0406) hands plain words over, and they go along again: only a named start would be thrown away.
@@ -228,16 +230,54 @@ export default function MusicCreate() {
     const types = started && !plainStart ? null : oneBox ? <MusicTypeRow making="song" words={!simple ? '' : brought && split.text === brought.over ? brought.words : split.text} />
         : <CreateTypeTabs value="song" onChange={openType} onStudio={() => router.push('/beats')} />;
     const chips = <OptionChipRow>
-        {engines.length > 1 ? <OptionChip icon="cube" setting={t('create.model')} value={model?.name ?? t('chat.model.title')} onPress={() => setSheet('model')} /> : null}
+        {engines.length > 1 ? <OptionChip icon="cube" setting={t('create.model')} value={model?.name ?? t('chat.model.title')} {...lists.opener('model')} /> : null}
         <ToggleChip icon={input.instrumental ? 'musicNote' : 'microphone'} setting={t('music.create.instrumental')} value={t(input.instrumental ? 'music.create.instrumental' : 'music.about.vocals')}
             on={input.instrumental} disabled={!model?.controls.instrumental || voiceLocked} onChange={on => updateDirection({ ...direction, voice: on ? 'Instrumental' : '' }, on)} />
-        {!input.instrumental && songLanguages.length > 0 ? <OptionChip icon="globe" setting={t('music.create.songLanguage')} value={selectedLanguage} onPress={() => setSheet('language')} /> : null}
+        {!input.instrumental && songLanguages.length > 0 ? <OptionChip icon="globe" setting={t('music.create.songLanguage')} value={selectedLanguage} {...lists.opener('language')} /> : null}
         {simple && suno && !describe.duration ? <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={t('music.create.suno.gender.auto')} disabled disabledHint={t('music.create.suno.autoLength')} onPress={() => undefined} />
-            : <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={`${input.duration}s`} spoken={t('music.create.duration', { seconds: input.duration })} onPress={() => setSheet('duration')} />}
-        {versions.length > 1 ? <OptionChip icon="sparkle" setting={t('music.create.suno.model')} value={versionName(input.sunoModel)} onPress={() => setSheet('version')} /> : null}
-        <OptionChip icon="sliders" setting={t('music.create.suno.style')} onPress={() => setSheet('style')} />
+            : <OptionChip icon="timer" setting={t('music.create.suno.duration')} value={`${input.duration}s`} spoken={t('music.create.duration', { seconds: input.duration })} {...lists.opener('duration')} />}
+        {versions.length > 1 ? <OptionChip icon="sparkle" setting={t('music.create.suno.model')} value={versionName(input.sunoModel)} {...lists.opener('version')} /> : null}
+        <OptionChip icon="sliders" setting={t('music.create.suno.style')} {...lists.opener('style')} />
         {hasBoxFiles ? boxFiles.chip : null}
     </OptionChipRow>;
+    const modelList = lists.list('model'), versionList = lists.list('version'), languageList = lists.list('language');
+    const seconds = model?.controls.duration_seconds;
+    const optionLists = e ? <>
+        <OptionList title={t('chat.model.title')} {...modelList}>
+            {suno ? <Text variant="footnote" tone="secondary">{t('music.create.suno.offer')}</Text> : null}
+            <OptionChoices label={t('chat.model.title')} value={input.model_id} choices={engines.map(m => {
+                const status = modelState(m, e);
+                return { value: m.id, label: status === 'locked_plan' ? t('music.create.paidModel', { model: m.name }) : m.name, disabled: status === 'unavailable' };
+            })} onPick={id => {
+                const instrumentalOnly = engines.find(m => m.id === id)?.controls.instrumental === 'required';
+                edit({ model_id: id, ...(instrumentalOnly ? { instrumental: true, vocalGender: 'auto' as const } : {}) });
+                modelList.onClose();
+            }} />
+        </OptionList>
+        <OptionList title={t('music.create.suno.model')} {...versionList}>
+            <OptionChoices label={t('music.create.suno.model')} value={input.sunoModel} choices={versions.map(id => ({ value: id, label: versionName(id) }))}
+                onPick={sunoModel => { edit({ sunoModel }); versionList.onClose(); }} />
+        </OptionList>
+        <OptionList title={t('music.create.songLanguage')} {...languageList}>
+            <Text variant="footnote" tone="secondary">{t('music.create.songLanguageHint')}</Text>
+            <OptionChoices label={t('music.create.songLanguage')} value={input.songLanguage || 'auto'}
+                choices={[{ value: 'auto', label: t('music.create.songLanguageAuto') }, ...songLanguages.map(lang => ({ value: lang.code, label: lang.label }))]}
+                onPick={songLanguage => { edit({ songLanguage }); languageList.onClose(); }} />
+        </OptionList>
+        <OptionList title={t('music.create.suno.duration')} {...lists.list('duration')} stays>
+            {suno && seconds ? <MusicSunoDuration value={input.duration} bounds={seconds} onChange={duration => edit({ duration })} /> : <View style={s.switchRow}>
+                <Text style={s.grow}>{t('music.create.duration', { seconds: input.duration })}</Text>
+                <Chip label="−5" accessibilityLabel={t('music.create.shorter')} disabled={!seconds || input.duration <= seconds.min}
+                    accessibilityState={{ disabled: !seconds || input.duration <= seconds.min }} onPress={() => edit({ duration: input.duration - 5 })} />
+                <Chip label="+5" accessibilityLabel={t('music.create.longer')} disabled={!seconds || input.duration >= seconds.max}
+                    accessibilityState={{ disabled: !seconds || input.duration >= seconds.max }} onPress={() => edit({ duration: input.duration + 5 })} />
+            </View>}
+            {model?.controls.duration_price_block_seconds === 60 ? <Text>{t('music.create.durationPriceHint')}</Text> : null}
+            {input.duration > 60 ? <Text>{t('music.create.longerGenerationHint')}</Text> : null}
+        </OptionList>
+        <MusicStyleList {...lists.list('style')} api={api} input={input} model={model} entitlements={e} sources={inspirationSources}
+            direction={direction} directionError={directionError} onDirection={updateDirection} onChange={edit} />
+    </> : null;
     // Saved words never fill a new song silently: the screen says they were restored and offers a clean start.
     const restoredNotice = input.mode === 'custom' && state.restored ? <View style={s.startFrom}>
         <MusicNotice message={t('music.create.draftRestored')} />
@@ -310,7 +350,7 @@ export default function MusicCreate() {
             flow.tracker.activeCount() >= e.concurrency_limit ? { text: t('music.create.no_slot') } : null,
             directionError ? { text: directionError, danger: true } : null,
             lyricNotice ? { text: lyricNotice } : null,
-            lyricReview ? { text: t('music.lyricAssistant.reviewTitle'), action: <Button variant="tertiary" label={t('music.lyricAssistant.reviewInMusic')} onPress={() => setSheet('review')} /> } : null,
+            lyricReview ? { text: t('music.lyricAssistant.reviewTitle'), action: <Button variant="tertiary" label={t('music.lyricAssistant.reviewInMusic')} onPress={() => { lists.setOpen(null); setReviewing(true); }} /> } : null,
             reasons.includes('over_length') ? { text: t('music.create.over_length'), danger: true } : null,
             missing ? { text: t(HINTS[missing]) } : null,
             !simple && state.draft && state.saveStatus === 'saving' ? { text: t('music.draft.saving') } : null,
@@ -340,7 +380,7 @@ export default function MusicCreate() {
         } };
     const applyReview = () => {
         if (!lyricReview) return;
-        closeSheet();
+        closeReview();
         const activeLimit = e && model ? effectiveLyricsLimit(model, e) : null;
         if (!activeLimit || Array.from(lyricReview.lyrics).length > activeLimit) {
             setLyricReview(null); setLyricNotice(t('music.lyricAssistant.overLength')); return;
@@ -382,54 +422,15 @@ export default function MusicCreate() {
                             </>}
                         {oneBox ? types : null}
                         {chips}
+                        {optionLists}
                         {hasBoxFiles ? boxFiles.panel : null}
                         {simple && suno && !describe.duration ? <Text variant="footnote" tone="secondary">{t('music.create.suno.autoLength')}</Text> : null}
                         {sung ? <MusicRightsTick checked={state.rights} onChange={rights => { setLyricNotice(null); edit({}, rights); }} /> : null}
                         {/* The server quote: what the daily allowance covers, the balance after and when it expires. */}
                         {pending && !ambiguous && !offer ? <MusicQuoteCard quote={pending.quote} /> : null}
                         </CreateBox>
-                        <OptionSheet title={t('chat.model.title')} visible={sheet === 'model'} onClose={closeSheet}>
-                        {engines.length > 1 ? <View style={s.chips}>
-                            {suno ? <Text variant="footnote" tone="secondary">{t('music.create.suno.offer')}</Text> : null}
-                            {engines.map(m => {
-                                const status = modelState(m, e);
-                                return <Chip key={m.id} selected={input.model_id === m.id}
-                                    label={status === 'locked_plan' ? t('music.create.paidModel', { model: m.name }) : m.name}
-                                    disabled={status === 'unavailable'} accessibilityState={{ disabled: status === 'unavailable' }}
-                                    onPress={() => { if (status !== 'unavailable') {
-                                        edit({ model_id: m.id, ...(m.controls.instrumental === 'required' ? { instrumental: true, vocalGender: 'auto' as const } : {}) });
-                                    } }} />;
-                            })}
-                        </View> : null}
-                        </OptionSheet>
-                        <OptionSheet title={t('music.create.suno.model')} visible={sheet === 'version'} onClose={closeSheet}>
-                            <View style={s.chips}>{versions.map(id => <Chip key={id} selected={input.sunoModel === id} label={versionName(id)} onPress={() => edit({ sunoModel: id })} />)}</View>
-                        </OptionSheet>
-                        <OptionSheet title={t('music.create.songLanguage')} visible={sheet === 'language'} onClose={closeSheet}>
-                            <Text variant="footnote" tone="secondary">{t('music.create.songLanguageHint')}</Text>
-                            <View style={s.chips}>
-                                <Chip selected={!input.songLanguage || input.songLanguage === 'auto'} label={t('music.create.songLanguageAuto')}
-                                    onPress={() => { edit({ songLanguage: 'auto' }); closeSheet(); }} />
-                                {songLanguages.map(lang => <Chip key={lang.code} selected={input.songLanguage === lang.code} label={lang.label}
-                                    onPress={() => { edit({ songLanguage: lang.code }); closeSheet(); }} />)}
-                            </View>
-                        </OptionSheet>
-                        <OptionSheet title={t('music.create.suno.duration')} visible={sheet === 'duration'} onClose={closeSheet}>
-                            {suno && model?.controls.duration_seconds ? <MusicSunoDuration value={input.duration} bounds={model.controls.duration_seconds}
-                                onChange={duration => edit({ duration })} /> : <View style={s.switchRow}>
-                                <Text style={s.grow}>{t('music.create.duration', { seconds: input.duration })}</Text>
-                                <Chip label="−5" accessibilityLabel={t('music.create.shorter')} disabled={!model?.controls.duration_seconds || input.duration <= model.controls.duration_seconds.min}
-                                    accessibilityState={{ disabled: !model?.controls.duration_seconds || input.duration <= model.controls.duration_seconds.min }} onPress={() => edit({ duration: input.duration - 5 })} />
-                                <Chip label="+5" accessibilityLabel={t('music.create.longer')} disabled={!model?.controls.duration_seconds || input.duration >= model.controls.duration_seconds.max}
-                                    accessibilityState={{ disabled: !model?.controls.duration_seconds || input.duration >= model.controls.duration_seconds.max }} onPress={() => edit({ duration: input.duration + 5 })} />
-                            </View>}
-                            {model?.controls.duration_price_block_seconds === 60 ? <Text>{t('music.create.durationPriceHint')}</Text> : null}
-                            {input.duration > 60 ? <Text>{t('music.create.longerGenerationHint')}</Text> : null}
-                        </OptionSheet>
-                        <MusicStyleSheet visible={sheet === 'style'} onClose={closeSheet} api={api} input={input} model={model} entitlements={e} sources={inspirationSources}
-                            direction={direction} directionError={directionError} onDirection={updateDirection} onChange={edit} />
-                        <OptionSheet title={t('music.lyricAssistant.reviewTitle')} visible={sheet === 'review' && !!lyricReview && sung} onClose={closeSheet}>
-                            {lyricReview ? <MusicLyricReviewBody lyrics={lyricReview.lyrics} current={input.lyrics} onApply={applyReview} onDiscard={() => { closeSheet(); setLyricReview(null); }} /> : null}
+                        <OptionSheet title={t('music.lyricAssistant.reviewTitle')} visible={reviewing && !!lyricReview && sung} onClose={closeReview}>
+                            {lyricReview ? <MusicLyricReviewBody lyrics={lyricReview.lyrics} current={input.lyrics} onApply={applyReview} onDiscard={() => { closeReview(); setLyricReview(null); }} /> : null}
                         </OptionSheet>
                         {state.conflict ? <View style={s.content}>
                             <Text>{t('music.create.conflict')}</Text>
@@ -461,7 +462,6 @@ export default function MusicCreate() {
     </SafeKeyboardFormScrollView>;
 }
 const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.md },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: ds.space.sm },
     startFrom: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     switchRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm, paddingRight: ds.space.xs },
     grow: { flex: 1 },

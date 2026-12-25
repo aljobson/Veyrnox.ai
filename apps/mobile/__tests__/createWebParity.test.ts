@@ -7,7 +7,7 @@ describe('the native Create workspace mirrors the website contract', () => {
     const screen = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'CreateForm.tsx'), 'utf8');
 
     // The form opens its panels from this file.
-    const sheets = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'CreateOptionSheets.tsx'), 'utf8');
+    const sheets = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'CreateOptionLists.tsx'), 'utf8');
     const action = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'CreateAction.tsx'), 'utf8');
     const composer = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'CreateComposer.tsx'), 'utf8');
     // Phone one-screen layout: references, prompt, setting chips, one status line, pinned paid button.
@@ -34,8 +34,8 @@ describe('the native Create workspace mirrors the website contract', () => {
         expect(screen).toContain("skillPromptHref('prompt-writer', prompt, model.id)");
         expect(sheets).toContain("skillPromptHref('fix-my-prompt', prompt, model.id)");
         expect(screen).not.toContain("router.push('/chat/skills')");
-        // Each link in More closes the sheet first, then opens a page the app really has.
-        expect(sheets).toContain('const leave = (href: Parameters<typeof router.push>[0]) => { onClose(); router.push(href); };');
+        // Each link in More closes the list first, then opens a page the app really has.
+        expect(sheets).toContain('const leave = (href: Parameters<typeof router.push>[0]) => { lists.setOpen(null); router.push(href); };');
         expect(sheets).toContain("leave('/oddlings')");
         expect(sheets).toContain("leave('/chat/skills')");
     });

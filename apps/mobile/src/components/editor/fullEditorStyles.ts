@@ -37,6 +37,7 @@ export const styles = StyleSheet.create({
     previewAreaWide: { flex: 0.9, minWidth: 120, paddingHorizontal: 8 },
     previewHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }, eyebrow: { color: colors.muted, fontSize: 12, fontWeight: '900', letterSpacing: 1.2 }, previewMeta: { color: colors.muted, fontSize: 12 },
     simplePreviewFooter: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
+    shapeStrip: { flex: 1 }, shapeStripContent: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     previewAspect: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: -8, paddingHorizontal: 7 },
     previewAspectText: { color: colors.accent, fontSize: 13, fontWeight: '800' },
     safeAreaStrip: { flexGrow: 0, marginBottom: 5 }, safeAreaControls: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6 }, safeAreaHelp: { color: colors.muted, fontSize: 12, marginBottom: 5 },

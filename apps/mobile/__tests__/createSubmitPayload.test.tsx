@@ -38,9 +38,10 @@ let root: Root;
 const all = () => root.container.queryAll(() => true);
 const button = (match: (label: string) => boolean) => all().find(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && typeof n.props.onClick === 'function' && match(n.props.accessibilityLabel));
 const press = async (match: (label: string) => boolean) => { const node = button(match); expect(node).toBeDefined(); await act(async () => { node!.props.onClick({ nativeEvent: {} }); }); };
+const choose = async (match: (label: string) => boolean) => { const node = all().find(n => n.props.accessibilityRole === 'radio' && typeof n.props.onClick === 'function' && match(String(n.props.accessibilityLabel))); expect(node).toBeDefined(); await act(async () => { node!.props.onClick({ nativeEvent: {} }); }); };
 const open = async (modelId: string) => { mockParams = { modelId }; await act(async () => root.render(<Create />)); };
 const type = async (value: string) => { await act(async () => all().find(n => n.props.accessibilityLabel === t('mobile.prompt') && n.props.onChangeText)!.props.onChangeText(value)); };
-const shape = async (value: string) => { await press(label => label.startsWith(`${t('opt.aspect')}: `)); await press(label => label === value || label.startsWith(`${value},`) || label.startsWith(`${value} `)); };
+const shape = async (value: string) => { await press(label => label.startsWith(`${t('opt.aspect')}: `)); await choose(label => label === value || label.startsWith(`${value},`) || label.startsWith(`${value} `)); };
 const generate = () => press(isCreateButton);
 const paid = () => mockRequest.mock.calls.filter(([path, init]) => path === '/api/v1/generations' && init?.method === 'POST');
 const bodies = () => paid().map(([, init]) => JSON.parse(init.body));
@@ -70,7 +71,7 @@ test('every shape says which networks use it, by the same names as on the websit
 
 test('three pictures send three requests, each with its own key and its own price', async () => {
     await open('nano-banana'); await type('A red kite over the sea'); await shape('1:1');
-    await press(label => label === `${t('opt.count')}: ×1`); await press(label => label === '3');
+    await press(label => label === `${t('opt.count')}: ×1`); await choose(label => label === '3');
     await generate();
     const sent = bodies();
     const one = { model_id: 'nano-banana', idempotency_key: expect.stringMatching(KEY), confirmed_credits: 5, max_charge_credits: 5, inputs: { aspect_ratio: '1:1', prompt: 'A red kite over the sea' }, references: [] };
@@ -81,7 +82,7 @@ test('three pictures send three requests, each with its own key and its own pric
 test('a video sends its length, shape and the price of that length', async () => {
     await open('clip'); await type('Waves rolling on a beach'); await shape('16:9');
     await press(label => label === `${t('chat.make.length')}: ${plural('form.seconds', 5)}`);
-    await press(label => label.startsWith(`${plural('form.seconds', 10)}, `));
+    await choose(label => label.startsWith(`${plural('form.seconds', 10)}, `));
     await generate();
     expect(bodies()).toEqual([{ model_id: 'clip', idempotency_key: expect.stringMatching(KEY), confirmed_credits: 14, max_charge_credits: 14,
         inputs: { aspect_ratio: '16:9', prompt: 'Waves rolling on a beach', duration_seconds: 10 }, references: [] }]);

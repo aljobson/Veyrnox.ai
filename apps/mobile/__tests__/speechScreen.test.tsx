@@ -53,7 +53,7 @@ const button = (label: string) => root.container.queryAll(node => node.props.acc
 const generate = () => button(plural('speech.generate', 6));
 const click = async (node: TestInstance) => { await act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); };
 const render = async () => { await act(async () => root.render(<Speech />)); };
-// One-screen layout: controls live in option sheets opened by "<Setting>: <value>" chips.
+// One-screen layout: controls open on the page, under the chips: "<Setting>: <value>" chips.
 const chip = (setting: string) => root.container.queryAll(node => typeof node.props.onClick === 'function'
     && ((l: string) => l === rawText(setting) || l.startsWith(`${rawText(setting)}: `))(String(node.props.accessibilityLabel ?? '')))[0];
 const openSheet = async (setting: string) => click(chip(setting));
@@ -190,12 +190,12 @@ test('native input limit and counter include whitespace; validation remains a ba
     await write(' ' + 'x'.repeat(500));
     expect(generate().props.accessibilityState.disabled).toBe(true);
 });
-test('voice tones are translated in the selected button, rows and accessibility labels', async () => {
+test('voice tones are translated in the rows and accessibility labels', async () => {
     setLocaleFromDevice(['es']); await render();
     const voice = TTS_VOICES[0];
     const tone = t(`speech.tone.${voice.tone}`), gender = t(`speech.gender.${voice.gender}`);
     expect(tone).not.toBe(voice.tone);
-    await openVoice(); await click(button(`${voice.label} · ${tone} · ${gender}`));
+    await openVoice();
     expect(textOf(root.container)).toContain(`${tone} · ${gender}`);
     expect(root.container.queryAll(node => node.props.accessibilityRole === 'radio' && node.props.accessibilityLabel === `${voice.label}, ${tone}, ${gender}`).length).toBeGreaterThan(0);
 });
@@ -273,8 +273,7 @@ test('Qwen hides MiniMax delivery controls and audition actions, uses 600 charac
     await openExamples(); expect(textOf(root.container)).toContain(t('speech.example.0'));
     for (const key of ['pauses', 'interjections']) expect(textOf(root.container)).not.toContain(t(`speech.${key}`));
     await openVoice(); expect(textOf(root.container)).not.toContain(t('speech.audition.title'));
-    const voiceButton = button(`Cherry · ${t('speech.gender.female')}`);
-    await click(voiceButton);
+    expect(button(`Cherry, ${t('speech.gender.female')}`)).toBeDefined();
     expect(button(t('speech.audition.testVoice', { voice: 'Cherry' }))).toBeUndefined();
     expect(button(t('speech.audition.add', { voice: 'Cherry' }))).toBeUndefined();
     const input = root.container.queryAll(node => node.props.onChangeText && node.props.accessibilityLabel === t('speech.script'))[0];
@@ -290,12 +289,11 @@ test('switching models resets voice/language and flags an over-limit script with
     mockCatalog = [mockModel, qwenModel]; await render(); await openMore(); await click(button('English'));
     await openModel(); await click(button(qwenModel.name));
     await openMore(); expect(button(t('speech.auto')).props.accessibilityState.selected).toBe(true);
-    await openVoice(); expect(button(`Cherry · ${t('speech.gender.female')}`)).toBeDefined();
-    await click(button(`Cherry · ${t('speech.gender.female')}`));
+    await openVoice(); expect(button(`Cherry, ${t('speech.gender.female')}`).props.accessibilityState).toMatchObject({ checked: true });
     await click(button(`Serena, ${t('speech.gender.female')}`)); await openMore(); await click(button('French'));
     await write('x'.repeat(600)); await openModel(); await click(button(mockModel.name));
     const voice = TTS_VOICES[0];
-    await openVoice(); expect(button(`${voice.label} · ${t(`speech.tone.${voice.tone}`)} · ${t(`speech.gender.${voice.gender}`)}`)).toBeDefined();
+    await openVoice(); expect(button(`${voice.label}, ${t(`speech.tone.${voice.tone}`)}, ${t(`speech.gender.${voice.gender}`)}`).props.accessibilityState).toMatchObject({ checked: true });
     expect(generate().props.accessibilityState.disabled).toBe(true);
     await openMore(); expect(button(t('speech.auto')).props.accessibilityState.selected).toBe(true);
     expect(statusText()).toContain(t('speech.tooLong'));

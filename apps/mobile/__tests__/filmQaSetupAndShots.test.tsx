@@ -30,6 +30,7 @@ const has = (text: string) => textOf(root.container).includes(text);
 const controls = (role: string) => root.container.queryAll(n => n.props.accessibilityRole === role);
 const button = (label: string) => controls('button').find(n => n.props.accessibilityLabel === label || textOf(n) === label)!;
 const click = async (node: any) => { expect(node).toBeDefined(); await act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); };
+const choice = (label: string) => controls('radio').find(n => n.props.accessibilityLabel === label)!;
 const press = async (label: string) => click(button(label));
 async function open(label: string) { await click(controls('button').find(n => String(n.props.accessibilityLabel ?? '').startsWith(`${label}, `))); }
 async function stage(index: number) { await click(controls('tab').find(n => n.props.accessibilityLabel === FILM_STAGES[index][1])); }
@@ -64,7 +65,6 @@ test('setup model pickers list prices and hide edit-only and reference models', 
     await open(t('film.imagemodel'));
     expect(has(`Name image · ${plural('create.from', 3)}`)).toBe(true);
     expect(has('Name edit')).toBe(false);
-    await press(t('oddlings.build.done'));
     await open(t('film.videomodel'));
     expect(has(`Name video · ${plural('create.from', 40)}`)).toBe(true);
     expect(has('Name optional')).toBe(true);

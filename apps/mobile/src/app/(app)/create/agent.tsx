@@ -7,7 +7,7 @@ import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrol
 import { headerCreditsOptions } from '../../../components/HeaderChips';
 import { PromptBox } from '../../../components/create/PromptBox';
 import { OptionChip, OptionChipRow } from '../../../components/create/OptionChip';
-import { OptionSheet } from '../../../components/create/OptionSheet';
+import { OptionChoices, OptionList, useOptionLists } from '../../../components/create/OptionList';
 import { ComposerStatus } from '../../../components/create/ComposerStatus';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -35,7 +35,7 @@ export default function Agent() {
     const router = useRouter();
     const balance = useBalance();
     const resume = useAgentResume(api);
-    const [sheet, setSheet] = useState<string | null>(null);
+    const lists = useOptionLists<'aspect' | 'narration' | 'more'>(), aspectList = lists.list('aspect');
     const [draft] = useState(readVideoAgentDraft);
     const [brief, setBrief] = useState(draft?.brief ?? '');
     const [narration, setNarration] = useState(draft?.narration ?? '');
@@ -163,10 +163,44 @@ export default function Agent() {
             <Text variant="caption" tone={expired ? 'danger' : 'secondary'}>{expired ? t('videoAgent.expired') : t('videoAgent.expires', { minutes: String(left) })}</Text>
         </Card> : null}
         <OptionChipRow>
-            <OptionChip icon="expand" setting={t('videoAgent.aspect')} value={aspect} onPress={() => setSheet('aspect')} />
-            <OptionChip icon="microphone" setting={t('create.composer.narration')} onPress={() => setSheet('narration')} />
-            <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
+            <OptionChip icon="expand" setting={t('videoAgent.aspect')} value={aspect} {...lists.opener('aspect')} />
+            <OptionChip icon="microphone" setting={t('create.composer.narration')} {...lists.opener('narration')} />
+            <OptionChip icon="sliders" setting={t('create.composer.more')} {...lists.opener('more')} />
         </OptionChipRow>
+        <OptionList title={t('videoAgent.aspect')} {...aspectList}>
+            <OptionChoices label={t('videoAgent.aspect')} value={aspect} disabled={formDisabled} choices={ASPECTS.map(value => ({ value, label: value }))}
+                onPick={value => { if (value !== aspect) changeAspect(value); aspectList.onClose(); }} />
+        </OptionList>
+        <OptionList title={t('videoAgent.narration')} {...lists.list('narration')} stays>
+            <Text variant="caption" style={styles.count}>{narration.length}/{MAX_NARRATION_LENGTH}</Text>
+            <TextField
+                containerStyle={styles.inputGap}
+                style={[styles.input, styles.narration]}
+                value={narration}
+                onChangeText={changeNarration}
+                placeholder={t('videoAgent.narrationPlaceholder')}
+                multiline
+                maxLength={MAX_NARRATION_LENGTH}
+                editable={!formDisabled}
+                accessibilityLabel={t('videoAgent.narration')}
+            />
+            <Text variant="caption" style={styles.help}>{t('videoAgent.narrationHelp')}</Text>
+            {!narrationResult.ok ? <Text variant="caption" style={styles.inlineError} accessibilityRole="alert">{t('videoAgent.narrationLimit')}</Text> : null}
+        </OptionList>
+        <OptionList title={t('create.composer.more')} {...lists.list('more')} stays>
+            <Text variant="caption">{t('videoAgent.refund')}</Text>
+            <Card style={[styles.card, styles.before]}>
+                <Text variant="title2" style={styles.beforeTitle}>{t('videoAgent.before')}</Text>
+                <Text variant="callout" style={styles.stepTitle}>{t('videoAgent.writing')}</Text>
+                <View style={styles.tips}>
+                    {TIPS.map((number) => <Text variant="footnote" key={number} style={styles.tip}>• {t(`videoAgent.tip${number}`)}</Text>)}
+                </View>
+                <Text variant="callout" style={[styles.stepTitle, styles.helpHeading]}>{t('videoAgent.after')}</Text>
+                <Text variant="footnote" style={styles.stepBody}>{t('videoAgent.afterHelp')}</Text>
+                <Text variant="callout" style={[styles.stepTitle, styles.helpHeading]}>{t('videoAgent.money')}</Text>
+                <Text variant="footnote" style={styles.stepBody}>{t('videoAgent.moneyHelp')}</Text>
+            </Card>
+        </OptionList>
         <ComposerStatus messages={[
             showLibrary ? resumeMessage : null,
             error ? { text: error, danger: true, action: showLibrary ? libraryButton : null } : null,
@@ -175,49 +209,6 @@ export default function Agent() {
             plan && balanceState === 'unavailable' ? { text: t(retrying ? 'videoAgentBalance.checking' : 'videoAgentBalance.unavailable'), action: <Button variant="tertiary" label={t('videoAgentBalance.retry')} disabled={retrying || !!busy} onPress={() => void retryBalance()} /> } : null,
             resumeMessage,
         ]} />
-        <OptionSheet title={t('videoAgent.aspect')} visible={sheet === 'aspect'} onClose={() => setSheet(null)}>
-            <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t('videoAgent.aspect')}>
-                {ASPECTS.map(value => <Chip key={value} accessibilityRole="radio" accessibilityState={{ selected: aspect === value }} disabled={formDisabled} onPress={() => changeAspect(value)} label={value} selected={aspect === value} />)}
-            </View>
-        </OptionSheet>
-        <OptionSheet title={t('videoAgent.narration')} visible={sheet === 'narration'} onClose={() => setSheet(null)}>
-                    <View style={[styles.labelRow, styles.fieldGap]}>
-                        <Text variant="callout" style={styles.fieldLabel}>{t('videoAgent.narration')}</Text>
-                        <Text variant="caption" style={styles.count}>{narration.length}/{MAX_NARRATION_LENGTH}</Text>
-                    </View>
-                    <TextField
-                        containerStyle={styles.inputGap}
-                        style={[styles.input, styles.narration]}
-                        value={narration}
-                        onChangeText={changeNarration}
-                        placeholder={t('videoAgent.narrationPlaceholder')}
-
-                        multiline
-                        maxLength={MAX_NARRATION_LENGTH}
-                        editable={!formDisabled}
-                        accessibilityLabel={t('videoAgent.narration')}
-                    />
-                    <Text variant="caption" style={styles.help}>{t('videoAgent.narrationHelp')}</Text>
-                    {!narrationResult.ok ? <Text variant="caption" style={styles.inlineError} accessibilityRole="alert">{t('videoAgent.narrationLimit')}</Text> : null}
-
-        </OptionSheet>
-        <OptionSheet title={t('create.composer.more')} visible={sheet === 'more'} onClose={() => setSheet(null)}>
-            <Button variant="tertiary" label={t('videoAgent.before')} onPress={() => setSheet('help')} />
-            <Text variant="caption">{t('videoAgent.refund')}</Text>
-        </OptionSheet>
-        <OptionSheet title={t('videoAgent.before')} visible={sheet === 'help'} onClose={() => setSheet(null)}>
-                <Card style={[styles.card, styles.before]}>
-                    <Text variant="title2" style={styles.beforeTitle}>{t('videoAgent.before')}</Text>
-                    <Text variant="callout" style={styles.stepTitle}>{t('videoAgent.writing')}</Text>
-                    <View style={styles.tips}>
-                        {TIPS.map((number) => <Text variant="footnote" key={number} style={styles.tip}>• {t(`videoAgent.tip${number}`)}</Text>)}
-                    </View>
-                    <Text variant="callout" style={[styles.stepTitle, styles.helpHeading]}>{t('videoAgent.after')}</Text>
-                    <Text variant="footnote" style={styles.stepBody}>{t('videoAgent.afterHelp')}</Text>
-                    <Text variant="callout" style={[styles.stepTitle, styles.helpHeading]}>{t('videoAgent.money')}</Text>
-                    <Text variant="footnote" style={styles.stepBody}>{t('videoAgent.moneyHelp')}</Text>
-                </Card>
-        </OptionSheet>
     </SafeKeyboardFormScrollView>;
 }
 

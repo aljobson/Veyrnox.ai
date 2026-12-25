@@ -87,7 +87,7 @@ test('the default form has no in-body balance and no receipt or cost card', asyn
     expect(texts()).not.toContain(t('create.receipt.refund'));
 });
 
-test('every chip in the row is labelled; Model drops its list down on the page and each other chip opens its own sheet', async () => {
+test('every chip in the row is labelled, and each one drops its own list down on the page: nothing covers the form', async () => {
     await open('clip');
     const [row] = byTestID('create-option-chips');
     expect(row).toBeDefined();
@@ -98,26 +98,48 @@ test('every chip in the row is labelled; Model drops its list down on the page a
         `${t('opt.aspect')}: ${chips[2].props.accessibilityLabel.split(': ')[1]}`,
         t('create.composer.more'),
     ]);
-    const [modelChip, ...sheetChips] = chips;
+    const [modelChip, ...listChips] = chips;
     await press(modelChip);
     expect(byTestID('model-dropdown')).toHaveLength(1);
     expect(openSheets()).toHaveLength(0);
     await press(modelChip);
     expect(byTestID('model-dropdown')).toHaveLength(0);
     expect(modelChip.props.accessibilityHint).toBe(t('create.composer.opensOptions'));
-    for (const chip of sheetChips) {
+    for (const chip of listChips) {
         expect(chip.props.accessibilityLabel).toMatch(/^.+(: .+)?$/);
         expect(chip.props.accessibilityRole).toBe('button');
         expect(chip.props.accessibilityHint).toBe(t('create.composer.opensOptions'));
-        expect(openSheets()).toHaveLength(0);
+        expect(chip.props.accessibilityState.expanded).toBe(false);
         await press(chip);
-        expect(openSheets()).toHaveLength(1);
-        await act(async () => { openSheets()[0].props.onRequestClose(); });
+        expect(byTestID('option-list')).toHaveLength(1); // the list before it closed
+        expect(chip.props.accessibilityState.expanded).toBe(true);
         expect(openSheets()).toHaveLength(0);
     }
+    // One list at a time, the Model list included.
+    await press(modelChip);
+    expect(byTestID('option-list')).toHaveLength(0); expect(byTestID('model-dropdown')).toHaveLength(1);
+    await press(listChips[0]);
+    expect(byTestID('model-dropdown')).toHaveLength(0); expect(byTestID('option-list')).toHaveLength(1);
+    await press(listChips[0]);
+    expect(byTestID('option-list')).toHaveLength(0);
 });
 
-test('the Duration sheet lists each length with its catalog figure', async () => {
+test('the shape changes on the same screen: the words and the price stay, the chip shows the new shape and the list closes', async () => {
+    await open('clip', 'A red kite');
+    const shapeChip = () => button(label => label.startsWith(`${t('opt.aspect')}: `))!;
+    const words = () => all().find(n => n.props.accessibilityLabel === t('mobile.prompt') && n.props.onChangeText)!.props.value;
+    const price = generateButton()!.props.accessibilityLabel;
+    await press(shapeChip());
+    expect(words()).toBe('A red kite'); expect(generateButton()!.props.accessibilityLabel).toBe(price);
+    const shapes = all().filter(n => n.props.accessibilityRole === 'radio');
+    expect(shapes.filter(n => n.props.accessibilityState.checked)).toHaveLength(1);
+    const other = shapes.find(n => !n.props.accessibilityState.checked)!, name = other.props.accessibilityLabel;
+    await press(other);
+    expect(shapeChip().props.accessibilityLabel).toBe(`${t('opt.aspect')}: ${name}`);
+    expect(byTestID('option-list')).toHaveLength(0); expect(words()).toBe('A red kite');
+});
+
+test('the Duration list shows each length with its catalog figure', async () => {
     await open('clip');
     expect(texts()).not.toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
     await press(button(label => label === `${t('chat.make.length')}: ${plural('form.seconds', 5)}`));

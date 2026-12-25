@@ -4,7 +4,7 @@ import { AiConsentHost } from '../src/components/AiConsentHost';
 import { LegalSheet, LegalSheetContent } from '../src/components/legal/LegalSheet';
 import { ChatSettings } from '../src/components/chat/ChatSettings';
 import { ModelPicker } from '../src/components/chat/ModelPicker';
-import { PickSheet } from '../src/components/oddlings/PickSheet';
+import { PickList } from '../src/components/oddlings/PickList';
 
 let mockAsk: (() => Promise<boolean>) | null;
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { setPrompter: (fn: typeof mockAsk) => { mockAsk = fn; } } }));
@@ -24,7 +24,7 @@ jest.mock('../src/components/legal/LegalDocumentView', () => ({ LegalDocumentVie
 jest.mock('../src/components/ui', () => {
     const React = jest.requireActual('react');
     return Object.fromEntries([
-        ...['Text', 'TextField', 'Button', 'Card', 'Icon'].map(name => [name, (props: any) => React.createElement(name, props)]),
+        ...['Text', 'TextField', 'Button', 'Card', 'Chip', 'Icon'].map(name => [name, (props: any) => React.createElement(name, props)]),
         ['themedStyles', (fn: any) => fn], ['useThemedStyles', (fn: any) => fn({})],
     ]);
 });
@@ -100,7 +100,7 @@ test('model and option picker escape closes without choosing an item', async () 
     await act(async () => modalEscape()());
     await press('Close model list');
     expect(close).toHaveBeenCalledTimes(2); expect(pick).not.toHaveBeenCalled();
-    await act(async () => root.render(<PickSheet title="Options" choices={[]} value="" onPick={pick} onClose={close} />));
-    await act(async () => modalEscape()());
+    await act(async () => root.render(<PickList visible title="Options" choices={[]} value="" onPick={pick} onClose={close} />));
+    await act(async () => root.container.queryAll(n => n.props.testID === 'option-list')[0].props.onAccessibilityEscape());
     expect(close).toHaveBeenCalledTimes(3); expect(pick).not.toHaveBeenCalled();
 });

@@ -11,7 +11,7 @@ import { t } from '../../lib/i18n';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
 
-const RATIOS: readonly CanvasAspect[] = ['9:16', '16:9', '1:1', '4:5'];
+export const RATIOS: readonly CanvasAspect[] = ['9:16', '16:9', '1:1', '4:5'];
 const BACKGROUND_SWATCHES = ['#000000', '#FFFFFF', '#292A2D', '#9B9B9F', '#FF3B30', '#FF9500', '#FFD60A', '#34C759', '#00C7BE', '#0A84FF', '#5E5CE6'] as const;
 
 function gcd(a: number, b: number): number {
@@ -20,7 +20,7 @@ function gcd(a: number, b: number): number {
     return x;
 }
 
-function originalAspect(timeline: Timeline): CanvasAspect | null {
+export function originalAspect(timeline: Timeline): CanvasAspect | null {
     const media = Object.values(timeline.media).find(item => (item.kind === 'video' || item.kind === 'image') && Number(item.width) > 0 && Number(item.height) > 0);
     if (!media) return null;
     const sourceWidth = Number(media.width), sourceHeight = Number(media.height);

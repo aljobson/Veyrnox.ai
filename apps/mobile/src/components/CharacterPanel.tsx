@@ -1,13 +1,11 @@
-import { displayLabel } from '../lib/displayLabels';
 import { Text, Button, Card, themedStyles, useThemedStyles } from './ui';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { MIN_TARGET } from '../lib/a11y';
 import { plural, t } from '../lib/i18n';
-import { CATEGORIES, GROUPS, changePick, groupById, randomizeStyle, swatchOf, type Picks } from '../lib/oddlingsBuilder';
+import { CATEGORIES, GROUPS, changePick, randomizeStyle, type Picks } from '../lib/oddlingsBuilder';
 import { ds } from '../theme';
 import { CategoryList } from './oddlings/CategoryList';
-import { PickSheet, type PickChoice } from './oddlings/PickSheet';
 
 interface Props {
     readonly on: boolean;
@@ -22,14 +20,7 @@ interface Props {
 export function CharacterPanel({ on, picks, onToggle, onChange }: Props) {
     const styles = useThemedStyles(sheets);
     const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
-    const [open, setOpen] = useState<string | null>(null);
     const chosen = GROUPS.filter((g) => picks[g.id]).length;
-
-    const sheet = useMemo(() => {
-        const group = open ? groupById(open) : null;
-        if (!group) return null;
-        return { title: displayLabel(group.label), choices: group.options.map(([value, , label]) => ({ value, label: displayLabel(label), swatch: swatchOf(group.id, value) })) as PickChoice[] };
-    }, [open]);
 
     return (
         <Card style={styles.box}>
@@ -46,11 +37,10 @@ export function CharacterPanel({ on, picks, onToggle, onChange }: Props) {
                         <Action label={t('oddlings.build.randomize')} onPress={() => onChange(randomizeStyle(picks))} />
                         <Action label={t('oddlings.build.clear')} disabled={chosen === 0} onPress={() => onChange({})} />
                     </View>
-                    <CategoryList categoryId={categoryId} picks={picks} onCategory={setCategoryId} onOpen={setOpen} />
+                    <CategoryList categoryId={categoryId} picks={picks} onCategory={setCategoryId} onPick={(id, value) => onChange(changePick(picks, id, value))} />
                     <Text variant="caption" tone="tertiary" style={styles.muted}>{t('oddlings.build.adults')}</Text>
                 </>
             ) : null}
-            {sheet && open ? <PickSheet title={sheet.title} choices={sheet.choices} value={picks[open] || ''} onPick={(v) => onChange(changePick(picks, open, v))} onClose={() => setOpen(null)} /> : null}
         </Card>
     );
 }

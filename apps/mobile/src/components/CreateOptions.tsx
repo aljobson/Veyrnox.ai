@@ -53,9 +53,9 @@ export function CreateOptions({ only, options, values, showCount, resolution, au
     return (
         <View style={styles.wrap}>
             {(!only || only === 'aspect') && options.aspects.length > 0 ? (
-                <Group label={t('opt.aspect')}>
+                <Group label={t('opt.aspect')} titled={!only}>
                     {options.aspects.map((a) => (
-                        <Chip key={a} label={aspectLabel(a)} accessibilityLabel={rawText(a)} selected={values.aspect === a} onPress={() => set({ aspect: a })} />
+                        <Chip key={a} label={aspectLabel(a)} accessibilityLabel={rawText(a)} {...radio(values.aspect === a)} onPress={() => set({ aspect: a })} />
                     ))}
                 </Group>
             ) : null}
@@ -63,21 +63,21 @@ export function CreateOptions({ only, options, values, showCount, resolution, au
             {options.resolutions.length > 0 ? (
                 <Group label={t('opt.resolution')}>
                     {options.resolutions.map((r) => (
-                        <Chip key={r} label={r} accessibilityLabel={rawText(r)} selected={resolution === r} onPress={() => set({ resolution: r })} />
+                        <Chip key={r} label={r} accessibilityLabel={rawText(r)} {...radio(resolution === r)} onPress={() => set({ resolution: r })} />
                     ))}
                 </Group>
             ) : null}
             {options.tiers.length > 0 ? (
                 <Group label={t('opt.resolution')}>
                     {options.tiers.map((r) => (
-                        <Chip key={r.id} label={tierLabel?.(r.id) ?? r.id} accessibilityLabel={rawText(tierLabel?.(r.id) ?? r.id)} selected={tier === r.id} onPress={() => set({ tier: r.id })} />
+                        <Chip key={r.id} label={tierLabel?.(r.id) ?? r.id} accessibilityLabel={rawText(tierLabel?.(r.id) ?? r.id)} {...radio(tier === r.id)} onPress={() => set({ tier: r.id })} />
                     ))}
                 </Group>
             ) : null}
             {options.audioChoice ? (
                 <Group label={t('opt.audio')}>
-                    <Chip label={t('opt.audioOn')} accessibilityLabel={t('opt.audioOn')} selected={audio === true} onPress={() => set({ audio: true })} />
-                    <Chip label={t('opt.audioOff')} accessibilityLabel={t('opt.audioOff')} selected={audio === false} onPress={() => set({ audio: false })} />
+                    <Chip label={t('opt.audioOn')} accessibilityLabel={t('opt.audioOn')} {...radio(audio === true)} onPress={() => set({ audio: true })} />
+                    <Chip label={t('opt.audioOff')} accessibilityLabel={t('opt.audioOff')} {...radio(audio === false)} onPress={() => set({ audio: false })} />
                 </Group>
             ) : null}
             {outputPrice && (options.resolutions.length > 0 || options.audioChoice) ? (
@@ -128,9 +128,9 @@ export function CreateOptions({ only, options, values, showCount, resolution, au
             ) : null}
             </>}
             {showCount && only !== 'aspect' ? (
-                <Group label={t('opt.count')}>
+                <Group label={t('opt.count')} titled={only !== 'count'}>
                     {IMAGE_COUNTS.map((n) => (
-                        <Chip key={n} label={String(n)} accessibilityLabel={rawText(String(n))} selected={values.count === n} onPress={() => set({ count: n })} />
+                        <Chip key={n} label={String(n)} accessibilityLabel={rawText(String(n))} {...radio(values.count === n)} onPress={() => set({ count: n })} />
                     ))}
                 </Group>
             ) : null}
@@ -186,11 +186,14 @@ export function CreateOptions({ only, options, values, showCount, resolution, au
     );
 }
 
-function Group({ label, children }: { readonly label: string; readonly children: React.ReactNode }) {
+const radio = (checked: boolean) => ({ accessibilityRole: 'radio', accessibilityState: { checked }, selected: checked }) as const;
+
+/** `titled={false}` when what is around it already shows the name. */
+function Group({ label, titled = true, children }: { readonly label: string; readonly titled?: boolean; readonly children: React.ReactNode }) {
     const styles = useThemedStyles(sheets);
     return (
-        <View style={styles.group} accessibilityLabel={rawText(label)}>
-            <Text variant="bodyStrong" tone="secondary" style={styles.label}>{label}</Text>
+        <View style={styles.group} accessibilityRole="radiogroup" accessibilityLabel={rawText(label)}>
+            {titled ? <Text variant="bodyStrong" tone="secondary" style={styles.label}>{label}</Text> : null}
             <View style={styles.chips}>{children}</View>
         </View>
     );
