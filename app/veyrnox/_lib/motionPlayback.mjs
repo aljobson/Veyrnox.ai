@@ -1,3 +1,5 @@
+import { motionMedia } from './motionMedia.mjs';
+
 // A single template reel spans the full timeline. Imported clips have their
 // own clock, so inserting or moving a scene cannot shift another clip's in point.
 function ready(video, event, signal) {
@@ -19,15 +21,19 @@ function ready(video, event, signal) {
 }
 
 export async function motionVideo(source, signal) {
+  // Imported clips are blobs. A template ID must resolve through the published media catalogue.
+  const local = source instanceof Blob;
+  const preview = local ? null : motionMedia(source);
+  if (!local && !preview) throw new Error('media');
   const video = document.createElement('video');
-  const local = typeof source !== 'string';
   video.muted = true;
   video.playsInline = true;
   video.preload = 'auto';
-  video.src = local ? URL.createObjectURL(source) : source;
+  const objectUrl = local ? URL.createObjectURL(source) : null;
+  video.src = objectUrl ?? preview + '.mp4';
   video.close = () => {
     video.pause();
-    if (local) URL.revokeObjectURL(video.src);
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
     video.removeAttribute('src');
     video.load();
   };

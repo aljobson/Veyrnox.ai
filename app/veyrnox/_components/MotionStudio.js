@@ -133,13 +133,13 @@ export default function MotionStudio({ initial, resume, onClose }) {
     if (!base) return;
     const controller = new AbortController();
     let clip;
-    motionVideo(base + '.mp4', controller.signal).then(video => {
+    motionVideo(template.id, controller.signal).then(video => {
       if (controller.signal.aborted) return video.close();
       clip = video;
       setBackground(video);
     }).catch(() => { if (!controller.signal.aborted) setReelError(true); });
     return () => { controller.abort(); clip?.close(); };
-  }, [base]);
+  }, [base, template.id]);
   useEffect(() => () => pauseMotion(images, reel), [images, reel]);
   useEffect(() => {
     if (recording || loading) return;
