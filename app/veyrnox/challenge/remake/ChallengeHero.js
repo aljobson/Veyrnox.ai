@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { VIEW_REWARDS, formatDay, lastDay } from '../../../../lib/remakeChallenge.js';
 import { rich } from '../../../../lib/i18n/rich';
-import { tOr } from '../../../../lib/i18n/translate.mjs';
 
 const primary = 'vx-press inline-flex min-h-13 items-center rounded-full bg-vx-accent px-8 text-base font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover';
 const secondary = 'inline-flex min-h-11 items-center text-[15px] font-bold text-vx-fg-body underline decoration-vx-border decoration-2 underline-offset-[6px] hover:text-vx-fg hover:decoration-vx-accent';
@@ -27,8 +26,8 @@ export function ChallengeHero({ challenge, phase, say, t }) {
   return (
     <div className="grid items-end gap-14 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
       <div>
-        <h1 className="vx-display vx-title-detail max-w-[13ch]">{tOr(t, 'challenge.title', 'Put yourself in the scene. Post\u00a0it. Earn\u00a0credits.')}</h1>
-        <p className="mt-6 max-w-[46ch] text-lg leading-[1.6] text-vx-fg-body">{tOr(t, 'challenge.lead', 'The Remake Challenge: swap yourself into a Veyrnox.ai scene, share it as an Instagram Reel, and earn credits for the views it reaches.')}</p>
+        <h1 className="vx-display vx-title-detail max-w-[13ch]">{t('challenge.title')}</h1>
+        <p className="mt-6 max-w-[46ch] text-lg leading-[1.6] text-vx-fg-body">{t('challenge.lead')}</p>
         <p className="mt-6 max-w-[46ch] font-bold" data-challenge-phase={phase}>{say(`status.${phase}`, days)}</p>
         <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
           <PrimaryAction challenge={challenge} phase={phase} say={say} />

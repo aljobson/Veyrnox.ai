@@ -2,7 +2,6 @@ import LegalLink from '../../../../components/LegalLink';
 import { ENTITY } from '../../../legal/_lib/entity';
 import { CREDIT_DAYS, REELS_PER_PERSON, formatDay, lastDay } from '../../../../lib/remakeChallenge.js';
 import { rich } from '../../../../lib/i18n/rich';
-import { tOr } from '../../../../lib/i18n/translate.mjs';
 
 const link = 'font-bold underline underline-offset-4 hover:text-vx-accent';
 
@@ -19,7 +18,7 @@ export function ChallengeRules({ challenge, say, t }) {
   };
   return (
     <section aria-labelledby="rules" className="mt-24 max-w-[860px] sm:mt-32">
-      <h2 id="rules" className="vx-display text-[34px] sm:text-[44px]">{tOr(t, 'challenge.rules.title', 'Rules')}</h2>
+      <h2 id="rules" className="vx-display text-[34px] sm:text-[44px]">{t('challenge.rules.title')}</h2>
       <dl className="mt-8 border-t border-vx-border">
         {Object.entries(rules).map(([rule, vars]) => (
           <div key={rule} className="grid gap-1 border-b border-vx-border py-4 sm:grid-cols-[220px_1fr] sm:gap-6">
@@ -37,7 +36,7 @@ export function ChallengeRules({ challenge, say, t }) {
           email: <a className={link} href={`mailto:${ENTITY.email}`}>{ENTITY.email}</a>,
         })}
       </p>
-      <p className="mt-3 text-sm leading-[1.65] text-vx-fg-muted">{tOr(t, 'challenge.release', 'This challenge is not sponsored, endorsed or administered by, or associated with, Instagram or Meta. By entering, you release Instagram and Meta from any responsibility for it.')}</p>
+      <p className="mt-3 text-sm leading-[1.65] text-vx-fg-muted">{t('challenge.release')}</p>
     </section>
   );
 }

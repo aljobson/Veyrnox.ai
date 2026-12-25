@@ -1,6 +1,5 @@
 import { CLAIM_DAYS, VIEW_REWARDS } from '../../../../lib/remakeChallenge.js';
 import { rich } from '../../../../lib/i18n/rich';
-import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { CopyButton } from '../../_components/CopyButton';
 
 const link = 'font-bold underline underline-offset-4 hover:text-vx-accent';
@@ -34,7 +33,7 @@ export function ChallengeSteps({ challenge, phase, say, t }) {
     <section aria-labelledby="how-to-enter" className="mt-24 sm:mt-32">
       {claiming
         ? <h2 id="how-to-enter" className={heading}>{say('steps.claimTitle')}</h2>
-        : <h2 id="how-to-enter" className={heading}>{tOr(t, 'challenge.steps.title', 'How to enter')}</h2>}
+        : <h2 id="how-to-enter" className={heading}>{t('challenge.steps.title')}</h2>}
       <ol className="mt-8 grid gap-10 lg:grid-cols-3 lg:gap-8">
         {claiming ? null : <Step title={say('step1.title')} body={say('step1.body')} />}
         {claiming ? null : (
