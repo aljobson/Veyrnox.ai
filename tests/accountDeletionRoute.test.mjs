@@ -167,3 +167,51 @@ test('a database failure leaks nothing and does not reach Auth', async () => {
     assert.deepEqual(await res.json(), { error: 'deletion_unavailable' });
     assert.equal(calls.some((c) => c.startsWith('auth:')), false);
 });
+
+test('an Apple code disconnects Apple only after the account is gone, and the answer says whether it worked', async () => {
+    const { privateKey } = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const key = Buffer.from(await crypto.subtle.exportKey('pkcs8', privateKey)).toString('base64');
+    process.env.APPLE_SIGNIN_KEY = JSON.stringify({ kid: 'ABC123DEFG', key });
+    const withApple = (rpcs, { authDelete = 200, revoke = 200 } = {}) => {
+        stub({ rpcs, authDelete });
+        const backend = globalThis.fetch;
+        globalThis.fetch = async (url, init) => {
+            const u = new URL(url);
+            if (u.pathname.startsWith('/auth/v1/admin/users/') && !init.method) {
+                calls.push('auth:read');
+                return Response.json({ identities: [{ provider: 'email', identity_data: { sub: auth } }, { provider: 'apple', identity_data: { sub: 'apple-1' } }] });
+            }
+            if (u.host !== 'appleid.apple.com') return backend(url, init);
+            calls.push(`apple:${u.pathname}`);
+            return u.pathname === '/auth/token' ? Response.json({ refresh_token: 'r', id_token: `h.${Buffer.from('{"sub":"apple-1"}').toString('base64url')}.s` }) : new Response(null, { status: revoke });
+        };
+    };
+    const request = { confirmation_token: TOKEN, apple_authorization_code: 'c0123.0.abc' };
+    const erased = { ok: true, replayed: false, state: 'erased' };
+    try {
+        withApple({ erase_account: erased });
+        assert.deepEqual(await (await del(request)).json(), { deleted: true, replayed: false, apple_revoked: true });
+        assert.deepEqual(calls, ['erase_account', 'auth:read', `auth:DELETE:${auth}`, 'complete_account_deletion', 'apple:/auth/token', 'apple:/auth/revoke']);
+
+        withApple({ erase_account: erased }, { revoke: 400 });
+        const refused = await del(request);
+        assert.equal(refused.status, 200, 'Apple refusing does not undo a deletion');
+        assert.equal((await refused.json()).apple_revoked, false);
+
+        // Nothing reaches Apple while the account still exists, so the same one-time code can be sent again.
+        for (const [rpcs, options] of [
+            [{ erase_account: { ok: false, error: 'deletion_blocked', blockers: ['account_frozen'] } }, {}],
+            [{ erase_account: erased }, { authDelete: 500 }],
+        ]) {
+            calls = [];
+            withApple(rpcs, options);
+            await del(request);
+            assert.ok(!calls.some((c) => c.startsWith('apple:')), calls.join());
+        }
+
+        calls = [];
+        withApple({ erase_account: erased });
+        for (const code of ['a&b', 7, null, '']) assert.equal((await (await del({ ...request, apple_authorization_code: code })).json()).apple_revoked, false);
+        assert.ok(!calls.some((c) => c.startsWith('apple:')));
+    } finally { delete process.env.APPLE_SIGNIN_KEY; }
+});
