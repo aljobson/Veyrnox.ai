@@ -11,6 +11,7 @@ import { CreateFileNotice } from './CreateFileNotice';
 import { CreateChips } from './CreateChips';
 import { CreateKindTabs } from './CreateKindTabs';
 import { CreateStatus } from './CreateStatus';
+import { MotionSettingsPicker } from './MotionSettingsPicker';
 import { CreateAction } from './CreateAction';
 import { CreateNotices } from './CreateNotices';
 import { createInputBlockers, inputsRefused } from '../../_lib/createReadiness';
@@ -30,6 +31,7 @@ export function CreateForm({
       replacement={promptDisplay.hidden ? <TemplatePromptReady assistantTarget="create.prompt" ready={hydrated} onEdit={promptDisplay.reveal} status={promptDisplay.status} /> : null}>
       <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
     </PromptBox>;
+  const workflow = <MotionSettingsPicker onExample={setPrompt} key={state.accountEpoch} state={state} />;
   const files = <><CreateSources {...state} /><CreateFileNotice {...state} /></>;
   const chips = <CreateChips {...state} state={state} />;
   const action = <CreateAction {...state} />;
@@ -46,6 +48,7 @@ export function CreateForm({
     </section>;
   if (oneBox) return <div className="space-y-4">
     <div className="vx-prompt-ring" data-testid="create-one-box"><div className="space-y-3 rounded-2xl border border-vx-border bg-vx-panel p-3 sm:p-4">
+      {workflow}
       {brief}
       {files}
       {!oddlingTransfer && <CreateKindTabs {...state} />}
@@ -57,6 +60,7 @@ export function CreateForm({
     <CreateNotices {...state} />
   </div>;
   return <div className="space-y-3">
+    {workflow}
     {brief}
     {files}
     {chips}

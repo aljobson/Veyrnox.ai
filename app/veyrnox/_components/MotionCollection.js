@@ -4,6 +4,7 @@ import { projects, openProject } from '../_lib/motionProjects.mjs';
 import MotionProjects from './MotionProjects.js';
 import { Icon } from './Icon.js';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { motionText } from '../_lib/motionText.js';
@@ -17,6 +18,7 @@ import { motionQuote } from '../_lib/motionDraft.js';
 import { planSequence, savedSequence } from '../_lib/motionSequence.js';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
 
+const DesignWorkshop = dynamic(() => import('./DesignWorkshop'), { ssr: false });
 const MotionStudio = dynamic(() => import('./MotionStudio'), { ssr: false });
 const MotionWorkflows = dynamic(() => import('./MotionWorkflows'), { ssr: false });
 const picks = ['first-light', 'lookbook', 'push', 'pour'].map(id => motionTemplates.find(item => item.id === id));
@@ -94,6 +96,7 @@ export function MotionCollection() {
   const initialCopy=useRef(say);
   const [library,setLibrary]=useState(false);
   const [slug,setSlug]=useState('');
+  const [artboard,setArtboard] = useState(null);
   const [workflows, setWorkflows] = useState(false);
   const [aspect,setAspect] = useState('');
   const [intent,setIntent] = useState('');
@@ -144,6 +147,7 @@ export function MotionCollection() {
     function restore() {
       const params = new URLSearchParams(location.search);
       const filters = filterState(params,collections);
+      setArtboard(params.get('artboard'));
       setExpanded(filters.expanded);
       setGroup(filters.group);
       setIntent(filters.intent);
@@ -227,6 +231,16 @@ export function MotionCollection() {
           </button>
           <input type="file" ref={source} accept=".json,application/json" hidden onChange={load} />
           <button className={button} type="button" onClick={() => source.current.click()}>{say('load')}</button>
+          <button type="button" className={button} aria-expanded={artboard!==null} onClick={()=>{
+            const url=new URL(window.location.href);
+            if(artboard!==null) url.searchParams.delete('artboard');
+            else url.searchParams.set('artboard','announcement');
+            url.searchParams.delete('motion');
+            url.searchParams.delete('motionProject');
+            window.history.replaceState(window.history.state,'',url);
+            setArtboard(url.searchParams.get('artboard'));
+          }}>{say('designWorkshop')}</button>
+          <Link href="/app/create?workflow=video" className={button + ' inline-flex items-center text-vx-accent'}>{say('createWorkflow')}</Link>
           <button className={button} type="button" aria-expanded={workflows} onClick={() => setWorkflows(!workflows)}>
             {workflows ? say('hideTools') : say('tools')}
           </button>
@@ -240,6 +254,7 @@ export function MotionCollection() {
         </div>
       </div>
       {error && <p role="alert" className="mt-3 text-vx-warn">{say('invalid')}</p>}
+      {artboard!==null && <DesignWorkshop initial={artboard} catalog={catalog} say={say} />}
       {library && <MotionProjects say={say} catalog={catalog} open={(value,key,offer)=>{
         setSlug(key);
         setResume(offer?planSequence(value,'video',offer):null);
