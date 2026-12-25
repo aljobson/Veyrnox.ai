@@ -69,7 +69,8 @@ If a build starts failing after a dependency change, bisect these three first.
 - **Account deletion** (ADR-0111): a tombstone, never a `DELETE` of `public.users`.
   `prepare_account_deletion` / `erase_account` / `complete_account_deletion` are the
   only writers; a Frozen or held account is refused, the balance is left as it is
-  (no ledger row). A new table that references `users` must be classified in
+  (no ledger row). A plan that still renews is refused; a cancelled one ends with the account (0745). Apple is disconnected
+  with the optional `APPLE_SIGNIN_KEY` secret, and a failure there never stops a deletion. A new table that references `users` must be classified in
   `scripts/test-account-deletion.mjs`. The route is off unless
   `ACCOUNT_DELETION_ENABLED` is `"true"`. In production it is a Worker *secret*
   binding (set with `wrangler secret put`), never a `wrangler.jsonc` var: a var of

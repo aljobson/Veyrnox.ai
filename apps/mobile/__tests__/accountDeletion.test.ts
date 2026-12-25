@@ -33,7 +33,7 @@ describe('prepareDeletion', () => {
 describe('confirmDeletion', () => {
     test('sends the token as a JSON body to DELETE /api/v1/account', async () => {
         const request = jest.fn().mockResolvedValue({ deleted: true, replayed: false });
-        expect(await confirmDeletion(api(request), 'tok')).toEqual({ kind: 'deleted' });
+        expect(await confirmDeletion(api(request), 'tok')).toEqual({ kind: 'deleted', appleRevoked: false });
         const [path, init] = request.mock.calls[0];
         expect(path).toBe('/api/v1/account');
         expect(init.method).toBe('DELETE');

@@ -21,7 +21,8 @@
 import { NextResponse } from 'next/server';
 import { accountReadLimit } from '../../../../lib/accountReadLimit.js';
 import { rpc, select, count, envConfig, SupabaseError } from '../../../../packages/db/supabase-client.js';
-import { accountDeletionEnabled, deleteAuthUser } from '../../../../lib/accountDeletion.js';
+import { accountDeletionEnabled, appleSubject, deleteAuthUser } from '../../../../lib/accountDeletion.js';
+import { isAppleAuthorizationCode, revokeAppleAccess } from '../../../../lib/appleTokenRevocation.js';
 
 import { ageConfirmationEnabled } from '../../../../lib/minimumAge.js';
 
@@ -123,7 +124,12 @@ export async function GET(req) {
  * single use for the erasure and bound to this account; sending it again after
  * the account is gone answers 200 with { deleted: true, replayed: true }.
  *
- * Response (200): { deleted: true, replayed: boolean, forfeited_credits?: number }
+ * Optional: { apple_authorization_code } from a fresh Sign in with Apple in the
+ * iPhone app. Once the account is gone it is used to disconnect Apple, and the
+ * answer carries apple_revoked. A missing, malformed or refused code never stops
+ * the deletion.
+ *
+ * Response (200): { deleted: true, replayed: boolean, forfeited_credits?: number, apple_revoked?: boolean }
  * Errors: 400 body_invalid | confirmation_invalid | confirmation_expired,
  *   401 not_authenticated, 404 not_found (flag off), 409 deletion_blocked
  *   (with blockers[]), 502 deletion_incomplete (data erased, sign-in removal
@@ -170,6 +176,10 @@ export async function DELETE(req) {
         return NextResponse.json({ deleted: true, replayed: true }, { headers: noStore });
     }
 
+    const appleCode = body.apple_authorization_code;
+    const canRevokeApple = isAppleAuthorizationCode(appleCode);
+    const appleId = canRevokeApple ? await appleSubject(authId, cfg).catch(() => null) : null;
+
     let gone = false;
     try {
         gone = await deleteAuthUser(authId, cfg);
@@ -184,9 +194,11 @@ export async function DELETE(req) {
         // The person is gone either way; the record catches up on the next send.
         console.error('[api/v1/account] completion record failed:', err && err.message);
     }
+    const appleRevoked = canRevokeApple && await revokeAppleAccess(appleCode, appleId);
     return NextResponse.json({
         deleted: true,
         replayed: erased.replayed === true,
         ...(Number.isInteger(erased.forfeited_credits) ? { forfeited_credits: erased.forfeited_credits } : {}),
+        ...(appleCode === undefined ? {} : { apple_revoked: appleRevoked }),
     }, { headers: noStore });
 }

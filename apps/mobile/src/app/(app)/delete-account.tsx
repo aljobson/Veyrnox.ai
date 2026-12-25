@@ -3,8 +3,8 @@ import { isAccountChanged } from '../../auth/sessionTask';
 import { t } from '../../lib/i18n';
 import { english } from '../../lib/i18n/binding';
 import { Stack, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { PRIVACY_EMAIL } from '../../lib/account';
 import { getCacheUser } from '../../lib/appCache';
@@ -12,6 +12,7 @@ import { eraseProjectSyncChoices } from '../../lib/projectSyncPreference';
 import { eraseLocalBeats } from '../../lib/beatNative/eraseLocal';
 import { forgetVideoPresses } from '../../lib/music/video/pressStorage';
 import { blockerText, confirmDeletion, prepareDeletion, type Forfeit, type Prepared } from '../../lib/accountDeletion';
+import { requestAppleCode, signsInWithApple } from '../../lib/appleDisconnect';
 import { colors, fonts } from '../../theme';
 import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../components/KeyboardFormScrollView';
@@ -21,12 +22,15 @@ const CONFIRM_WORD = 'DELETE';
 type View_ = { readonly step: 'loading' } | { readonly step: 'prepared'; readonly result: Prepared } | { readonly step: 'erasing' };
 
 export default function DeleteAccount() {
-    const { api, signOut, sessionGeneration, beginSessionTask } = useAuth();
+    const { api, signOut, sessionGeneration, beginSessionTask, getAccessToken, appleNativeAvailable } = useAuth();
     const router = useRouter();
     const [view, setView] = useState<View_>({ step: 'loading' });
     const [typed, setTyped] = useState('');
     const [note, setNote] = useState<string | null>(null);
     const [forfeit, setForfeit] = useState<Forfeit>({ credits: 0, freeCredits: 0 });
+
+    const appleClosed = useRef(false);
+    const dataErased = useRef(false);
 
     const prepare = useCallback(async () => {
         setView({ step: 'loading' });
@@ -46,11 +50,22 @@ export default function DeleteAccount() {
             setNote(null);
             setView({ step: 'erasing' });
             const owner = getCacheUser();
-            const out = await confirmDeletion(api, token);
+            const usesApple = signsInWithApple(await getAccessToken().catch(() => null));
+            // Closing Apple's sheet once keeps the account. The next tap deletes without it, so it is never a trap.
+            const apple = usesApple && appleNativeAvailable && !appleClosed.current ? await requestAppleCode() : null;
+            if (!task.current()) return;
+            if (apple?.kind === 'closed' && !dataErased.current) {
+                appleClosed.current = true;
+                setNote(t('deleteaccount.appleClosed'));
+                setView({ step: 'prepared', result: { kind: 'ready', forfeit, token } });
+                return;
+            }
+            const out = await confirmDeletion(api, token, apple?.kind === 'code' ? apple.code : undefined);
             // The account is gone whatever the session did meanwhile.
             if (out.kind === 'deleted' && owner) await eraseProjectSyncChoices(owner).catch(() => undefined);
             if (!task.current()) return;
             if (out.kind === 'deleted') {
+                if (usesApple && !out.appleRevoked) Alert.alert(t('deleteaccount.appleManualTitle'), t('deleteaccount.appleManual'));
                 // The server has removed the sign-in; this only clears what the app holds.
                 if (owner) { await eraseLocalBeats(owner); await forgetVideoPresses(owner); }
                 const done = signOut(task.gen);
@@ -65,6 +80,7 @@ export default function DeleteAccount() {
                 return;
             }
             if (out.kind === 'retry') {
+                dataErased.current = true;
                 setNote(t('deleteaccount.yourdataiserasedbutfinishingtook'));
             } else if (out.kind === 'blocked') {
                 setNote(out.blockers.map(blockerText).join('\n'));
@@ -145,6 +161,7 @@ function Prepared_({ result, typed, setTyped, note, onErase, onRetry }: Prepared
             <Forfeits forfeit={result.forfeit} />
             <Text accessibilityLanguage="en" style={styles.body}>{english('deleteaccount.thiserasesyouraccountandwhatis')}</Text>
             <Text style={styles.body}>{t('deleteaccount.ifyousubscribedintheAppStore')}</Text>
+            <Text style={styles.body}>{t('deleteaccount.planTimeEnds')}</Text>
             <Text style={styles.label}>{t('deleteaccount.typetoconfirm', { value1: CONFIRM_WORD })}</Text>
             <TextInput
                 accessibilityLabel={rawText(t('deleteaccount.typetoconfirm', { value1: CONFIRM_WORD }))}

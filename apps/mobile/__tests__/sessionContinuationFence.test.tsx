@@ -78,7 +78,7 @@ jest.mock('expo-router', () => ({ useFocusEffect: (cb: () => void) => require('r
 
 beforeEach(() => {
     jest.mocked(prepareDeletion).mockResolvedValue({ kind: 'ready', token: 'delete-token', forfeit: { credits: 0, freeCredits: 0 } });
-    jest.mocked(confirmDeletion).mockResolvedValue({ kind: 'deleted' });
+    jest.mocked(confirmDeletion).mockResolvedValue({ kind: 'deleted', appleRevoked: false });
     mockPush.unregister.mockResolvedValue();
 });
 async function confirmButton(label: string) {
