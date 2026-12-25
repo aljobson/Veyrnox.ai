@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { studioCards, studioProject } from '../_lib/studioCards.mjs';
 import { paintCard } from '../_lib/cardArt.mjs';
+import { motionMedia } from '../_lib/motionMedia.mjs';
 import { motionQuote } from '../_lib/motionDraft.js';
 import { projectArchive } from '../_lib/projectArchive.mjs';
 import { downloadMotion } from '../_lib/motionExport.mjs';
@@ -40,6 +41,7 @@ function CardEditor({card,say,catalog,launch}) {
   const {live,models,loading,reload}=catalog;
   const quote=motionQuote(live && !loading ? models : [],project,0,card.kind,false,choice);
   const video=card.kind==='video';
+  const starter=video && motionMedia(card.template);
   async function download(all) {
     setBusy(true);
     setError(false);
@@ -65,6 +67,11 @@ function CardEditor({card,say,catalog,launch}) {
   }
   return <div className="min-w-0 space-y-3 rounded-xl border border-vx-border bg-vx-base p-4">
     <h4 className="text-lg font-bold">{card.name}</h4>
+    {starter && <figure className="space-y-2">
+      <video controls playsInline muted preload="none" className="max-h-80 w-full rounded-xl bg-black"
+        poster={starter+'.jpg'} src={starter+'.mp4'} aria-label={say('starterExample')}/>
+      <figcaption className="text-xs text-vx-fg-muted">{say('starterExample')}</figcaption>
+    </figure>}
     {artwork && <>
       <Artwork card={card} title={title} detail={detail} colour={colour} canvasRef={ref}/>
       <div className="flex items-end gap-2">
@@ -84,7 +91,7 @@ function CardEditor({card,say,catalog,launch}) {
     </label>
     <ol className="list-inside list-decimal text-vx-fg-body">{card.steps.map(step=><li key={step}>{step}</li>)}</ol>
     {!!quote.offers.length && <select className={field} aria-label={say('cardModel')} value={quote.selected.id} onChange={e=>setChoice(e.target.value)}>
-      {quote.offers.map(offer=><option value={offer.id} key={offer.id}>{offer.name} {offer.length || ''} · {say('estimate',{count:offer.credits})}</option>)}
+      {quote.offers.map(offer=><option value={offer.id} key={offer.id}>{offer.name} {offer.length && !offer.name.includes(offer.length) ? offer.length : ''} · {say('estimate',{count:offer.credits})}</option>)}
     </select>}
     <p className="text-xs text-vx-fg-muted">{say(video?'cardClips':'cardImages',{count:card.steps.length,ratio:project.ratio})}</p>
     <div className="flex flex-wrap gap-2">

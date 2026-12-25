@@ -1,5 +1,10 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import { modelAspectRatios } from '../../_lib/tokens.js';
+import { IMAGE_COUNTS, imageCount, takesImageCount } from '../../_lib/imageBatch.js';
+import { payableAfterSwitch } from '../../_lib/createSwitchPrice.js';
+import { finishingCopy } from '../../../../lib/i18n/messages/motion/finishing.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { sourceList, setSlotSources } from '../../../../lib/generationSourceSlots.mjs';
@@ -9,6 +14,15 @@ import { button, field } from '../../_components/motionControls.js';
 
 import { workflowCopy as copy } from '../../../../lib/i18n/messages/motion/workshop.mjs';
 import { remixOptions, frameFields } from '../../_lib/createWorkflows.js';
+
+const PhotoWorkbench = dynamic(() => import('../../_components/PhotoWorkbench'), { ssr: false });
+const WorkflowFinisher = dynamic(() => import('../../_components/WorkflowFinisher'), { ssr: false });
+
+function finishingMode(mode) {
+  if (['image', 'edit', 'still'].includes(mode)) return 'photo';
+  if (['animate', 'restyle', 'extend', 'frames', 'video'].includes(mode)) return mode;
+  return mode === 'film' ? 'video' : '';
+}
 
 function Preview({ file }) {
   const ref = useRef(null);
@@ -20,9 +34,12 @@ function Preview({ file }) {
   return <img ref={ref} alt="" className="h-20 min-w-0 flex-1 rounded-lg bg-vx-base object-contain" />;
 }
 
-function Settings({ state, mode, apply, say, onExample }) {
+function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const flow = workflows[mode];
   const offers = workflowOffers(state.models, mode);
+  const [count, setCount] = useState(state.count);
+  const [aspect, setAspect] = useState(state.aspect);
+  const [search, setSearch] = useState('');
   const [choice, setChoice] = useState('');
   const [duration, setDuration] = useState(null);
   const [tier, setTier] = useState('');
@@ -39,6 +56,12 @@ function Settings({ state, mode, apply, say, onExample }) {
   if (!offer) return <p role="status">{say('noModel')}</p>;
   const { model, durations, end } = offer;
   const quote = workflowQuote(offer, duration, tier);
+  const ratios = modelAspectRatios(model);
+  const ratio = ratios.includes(aspect) ? aspect : ratios[0];
+  const copies = imageCount(model, count);
+  const payable = payableAfterSwitch(model, { seconds: quote.seconds, resolution: quote.tier?.id,
+    count: copies, freeMap: state.freeMap });
+  const matching = offers.filter(item => item.model.name.toLowerCase().includes(search.trim().toLowerCase()));
   const tiers = model.resolutionTiers?.options || [];
   // Shortcuts only switch to real offers. Never infer speed or quality from the price.
   const shortcuts = {
@@ -86,6 +109,8 @@ function Settings({ state, mode, apply, say, onExample }) {
   function prepare() {
     state.pickGoal(model.kind);
     state.chooseModel(model.id);
+    if (ratio) state.setAspect(ratio);
+    if (takesImageCount(model)) state.setCount(copies);
     state.setResolution(quote.tier?.id || '');
     if (quote.seconds) state.setDuration(quote.seconds + 's');
     state.setCinemaOn(!!flow.cinema);
@@ -111,6 +136,22 @@ function Settings({ state, mode, apply, say, onExample }) {
         {offers.map(item => <option key={item.model.id} value={item.model.id}>{item.model.name}</option>)}
       </select>
     </label>
+    {offers.length > 1 && <details className="rounded-xl border border-vx-border p-3">
+      <summary className="cursor-pointer font-semibold">{tr('compare')} · {offers.length}</summary>
+      <input className={field} type="search" aria-label={tr('find')} placeholder={tr('find')}
+        value={search} onChange={e => setSearch(e.target.value)} />
+      <p className="my-2 text-xs text-vx-fg-muted">{tr('base')} · {tr('priceEach')}</p>
+      {!matching.length && <p role="status">{tr('empty')}</p>}
+      {matching.map(item => {
+        const base = workflowQuote(item, null, '');
+        return <button key={item.model.id} type="button" aria-pressed={item.model.id === model.id}
+          className="flex min-h-12 w-full flex-wrap items-center justify-between gap-1 border-t border-vx-border py-2 text-start hover:text-vx-accent aria-pressed:text-vx-accent"
+          onClick={() => selectModel(item.model.id)}>
+          <span>{item.model.name}<span className="block text-xs">{[base.length,base.resolution].filter(Boolean).join(' · ')}</span></span>
+          <strong>{state.creditLabel(base.price)}</strong>
+        </button>;
+      })}
+    </details>}
     {quote.length && <label className="block">{say('duration')} · <strong>{quote.length}</strong>
       {durations.length > 1 && <input className="block min-h-9 w-full accent-vx-accent" type="range"
         min="0" max={durations.length - 1} step="1" value={durations.indexOf(quote.seconds)}
@@ -121,6 +162,16 @@ function Settings({ state, mode, apply, say, onExample }) {
         {tiers.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}
       </select>
     </label> : quote.resolution && <p>{say('resolution')} · {quote.resolution}</p>}
+    {!!ratios.length && <label className="block">{tr('ratios')}
+      <select className={field} value={ratio} onChange={e => setAspect(e.target.value)}>
+        {ratios.map(item => <option key={item}>{item}</option>)}
+      </select>
+    </label>}
+    {takesImageCount(model) && <label className="block">{tr('count')}
+      <select className={field} value={copies} onChange={e => setCount(Number(e.target.value))}>
+        {IMAGE_COUNTS.map(n => <option key={n} value={n}>{n}</option>)}
+      </select>
+    </label>}
     {model.takesLoop && <label className="flex gap-2"><input type="checkbox" checked={loop}
       onChange={event => setLoop(event.target.checked)} />{say('loop')}</label>}
     {needsFiles && (occupied ? <p role="alert">{say('clear')}</p> : <>
@@ -144,6 +195,9 @@ function Settings({ state, mode, apply, say, onExample }) {
     </label>}
     <p className="text-sm text-vx-fg-body" aria-live="polite">
       <strong className="text-vx-fg">{state.creditLabel(quote.price)}</strong> {say('note')}
+      <span className="mt-1 block text-vx-accent" data-testid="workflow-total">
+        {tr('total')} · {state.creditLabel(payable)}
+      </span>
     </p>
     <button type="button" className={button + ' w-full text-vx-accent'} onClick={prepare}
       disabled={needsFiles && (occupied || !complete || !consent || !!status)}>
@@ -155,14 +209,27 @@ function Settings({ state, mode, apply, say, onExample }) {
 export function MotionSettingsPicker({ state, onExample }) {
   const [mode, setMode] = useState('video');
   const [open, setOpen] = useState(false);
+  const [local, setLocal] = useState(false);
+  const finish = finishingMode(mode);
+  const tr = key => tOr(state.t, 'app.workflow.finish.' + key, finishingCopy[key]);
   const [applied, setApplied] = useState(false);
   useEffect(() => {
     const key = new URLSearchParams(window.location.search).get('workflow');
     if (!Object.hasOwn(workflows, key)) return;
-    const frame = requestAnimationFrame(() => { setMode(key); setOpen(true); });
+    const requested = new URLSearchParams(window.location.search).get('finish') === '1';
+    const frame = requestAnimationFrame(() => { setMode(key); setOpen(true); setLocal(requested && !!finishingMode(key)); });
     return () => cancelAnimationFrame(frame);
   }, []);
   const say = key => tOr(state.t, 'app.workflow.' + key, copy[key]);
+  function select(next, useLocal) {
+    setMode(next);
+    setLocal(useLocal);
+    const url = new URL(window.location.href);
+    url.searchParams.set('workflow', next);
+    if (useLocal) url.searchParams.set('finish', '1');
+    else url.searchParams.delete('finish');
+    window.history.replaceState(window.history.state, '', url);
+  }
   if (!state.workflowReady) return null;
   return <section data-testid="create-workflow" className="min-w-0 space-y-3 text-sm">
     <button type="button" className={button + ' w-full text-vx-accent'} aria-expanded={open}
@@ -170,11 +237,14 @@ export function MotionSettingsPicker({ state, onExample }) {
     {applied && <p role="status" className="text-vx-fg-body">{say('prepared')}</p>}
     {open && <div className="space-y-3 rounded-2xl border border-vx-border bg-vx-panel p-4">
       <label className="block font-bold">{say('select')}
-        <select className={field} value={mode} onChange={event => setMode(event.target.value)}>
+        <select className={field} value={mode} onChange={event => select(event.target.value, false)}>
           {Object.keys(workflows).map(key => <option key={key} value={key}>{say(key)}</option>)}
         </select>
       </label>
-      <Settings onExample={onExample} key={mode} mode={mode} state={state} say={say} apply={() => { setApplied(true); setOpen(false); }} />
+      {finish && <button type="button" className={button + ' w-full'} aria-pressed={local}
+        onClick={() => select(mode, !local)}>{tr(local ? 'back' : finish === 'photo' ? 'localPhoto' : 'local')}</button>}
+      {local && (finish === 'photo' ? <PhotoWorkbench /> : <WorkflowFinisher mode={finish} say={tr} key={mode} />)}
+      <div hidden={local}><Settings label={tr} onExample={onExample} key={mode} mode={mode} state={state} say={say} apply={() => { setApplied(true); setOpen(false); }} /></div>
     </div>}
   </section>;
 }

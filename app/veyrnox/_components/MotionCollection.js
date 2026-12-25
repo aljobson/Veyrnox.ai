@@ -149,6 +149,7 @@ export function MotionCollection() {
     function restore() {
       const params = new URLSearchParams(location.search);
       const filters = filterState(params,collections);
+      setWorkflows(params.get('tools') === 'motion');
       setArtboard(params.get('artboard'));
       setStudioCard(params.get('studioCard'));
       setExpanded(filters.expanded);
@@ -248,7 +249,13 @@ export function MotionCollection() {
           <button type="button" className={button} aria-expanded={studioCard!==null}
             onClick={()=>toggleWorkshop('studioCard',studioCard===null?'arch':null)}>{say('studioCards')}</button>
           <Link href="/app/create?workflow=video" className={button + ' inline-flex items-center text-vx-accent'}>{say('createWorkflow')}</Link>
-          <button className={button} type="button" aria-expanded={workflows} onClick={() => setWorkflows(!workflows)}>
+          <button className={button} type="button" aria-expanded={workflows} onClick={() => {
+            const url = new URL(window.location.href);
+            if (workflows) url.searchParams.delete('tools');
+            else url.searchParams.set('tools','motion');
+            window.history.replaceState(window.history.state,'',url);
+            setWorkflows(!workflows);
+          }}>
             {workflows ? say('hideTools') : say('tools')}
           </button>
           {saved && <button className={button} type="button" onClick={() => {

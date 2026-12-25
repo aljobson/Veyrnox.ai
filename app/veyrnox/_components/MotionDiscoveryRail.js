@@ -1,4 +1,5 @@
 'use client';
+import { useCinemaPreview } from '../social-cinema/preview.js';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { useI18n } from '../../../components/I18nProvider';
@@ -6,7 +7,8 @@ import { tOr } from '../../../lib/i18n/translate.mjs';
 
 import { buildReminder, dayStamp, motionLink } from '../_lib/motionReminder.mjs';
 import { discoveryCopy } from '../../../lib/i18n/messages/motion/workshop.mjs';
-
+import { CAMPAIGNS, editorLink, posterFor } from '../_lib/motionEvents.mjs';
+import { MotionEvents, useEventsCopy } from './MotionEvents';
 
 // Goal collections the Templates page already understands (motionDiscovery.mjs `goals`).
 const GOALS = ['viral', 'marketing', 'presenter', 'shop', 'design', 'business', 'season'];
@@ -37,6 +39,38 @@ function GoalLinks({ say }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function CampaignRow() {
+  const { say } = useEventsCopy();
+  return (
+    <section aria-label={say('campaignsTitle')} className="mt-4">
+      <ul aria-label={say('campaignsLabel')} data-testid="motion-campaigns" className="flex snap-x gap-3 overflow-x-auto pb-2">
+        {CAMPAIGNS.map((campaign) => {
+          const poster = posterFor(campaign.template);
+          return (
+            <li key={campaign.id} className="w-44 shrink-0 snap-start sm:w-52">
+              <Link
+                href={editorLink(campaign.template)}
+                data-testid={`motion-campaign-${campaign.id}`}
+                className="block h-full overflow-hidden rounded-2xl border border-vx-border bg-vx-panel transition-[border-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-vx-accent"
+              >
+                <span className="relative block aspect-video bg-vx-base">
+                  {poster && <img src={poster} alt="" width={320} height={180} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+                  <span className="absolute start-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">Veyrnox.ai</span>
+                </span>
+                <span className="block p-3">
+                  <span className="block text-xs font-semibold text-vx-accent">{say('kind.' + campaign.kind)}</span>
+                  <span className="mt-0.5 block text-sm font-bold">{say("campaign." + campaign.id + ".name")}</span>
+                  <span className="mt-1 block text-xs text-vx-fg-muted">{say("campaign." + campaign.id + ".idea")}</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -128,12 +162,14 @@ export function MotionDiscoveryRail({ models = [], live = false }) {
   const { t, locale } = useI18n();
   const say = (key, vars) => tOr(t, 'app.explore.motion.' + key, discoveryCopy[key], vars);
   // The agent has no fallback catalog row, so it shows only once the live catalog lists it with a price.
+  const profiles = useCinemaPreview();
   const agent = live ? models.find((model) => model.id === AGENT_MODEL_ID) : null;
   const showAgent = agent?.takesPlan && !agent.gated && Number.isSafeInteger(agent.credits) && agent.credits > 0;
   return (
     <section aria-labelledby="motion-rail-title" className="mb-10" data-testid="motion-discovery-rail">
       <h2 id="motion-rail-title" className="vx-display text-balance text-[24px] sm:text-[28px]">{say('title')}</h2>
       <div className="mt-3"><GoalLinks say={say} /></div>
+      <CampaignRow />
       <details className="group mt-3">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-bold text-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent">
           {say('more')}
@@ -142,10 +178,14 @@ export function MotionDiscoveryRail({ models = [], live = false }) {
           <EventPlanner say={say} />
           {showAgent && <AgentSpotlight say={say} agent={agent} locale={locale} />}
         </div>
+        {profiles && <Link href="/social-cinema#profile-title" className="me-5 inline-flex min-h-11 items-center text-sm font-bold text-vx-accent underline">
+          {say('joinProfile')}
+        </Link>}
         <Link href="/social-cinema" data-testid="motion-cinema-link" className="mt-3 inline-flex min-h-11 items-center text-sm font-bold text-vx-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-vx-accent">
           {say('cinema')}
         </Link>
       </details>
+      <MotionEvents />
     </section>
   );
 }
