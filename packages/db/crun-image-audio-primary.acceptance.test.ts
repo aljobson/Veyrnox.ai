@@ -40,6 +40,15 @@ describe('CRUN image/audio activation (0674)', { skip: !process.env.DATABASE_URL
     assert.deepEqual(rows, [{ id: 'nano-banana-3', ...sold }, { id: 'nano-banana-3-edit', ...sold }]);
   });
 
+  it('sells both Seedance 2.6 Flash offers at 99 credits on one proved Crun route each (0739, 0740)', async () => {
+    const { rows } = await pool.query(`SELECT c.id, c.active, c.credits_5s, r.priority, r.supplier, r.state,
+        r.endpoint = c.provider_endpoint AND r.cost_per_unit = c.provider_cost_per_unit AS matches, r.parity_record IS NOT NULL AS proved
+      FROM public.model_catalog c JOIN public.model_routes r ON r.model_id = c.id
+      WHERE c.id IN ('seedance-2.6-flash','seedance-2.6-flash-photo') ORDER BY c.id`);
+    const sold = { active: true, credits_5s: 99, priority: 1, supplier: 'crun', state: 'active', matches: true, proved: true };
+    assert.deepEqual(rows, [{ id: 'seedance-2.6-flash', ...sold }, { id: 'seedance-2.6-flash-photo', ...sold }]);
+  });
+
   it('keeps the intended secondary route order', async () => {
     const { rows } = await pool.query(`SELECT model_id, priority, supplier, endpoint, state,
         parity_record IS NOT NULL AS proved
