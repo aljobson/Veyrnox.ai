@@ -554,7 +554,7 @@ const zh = {
     'app.music.video.part.portrait': '竖屏',
     'app.music.video.part.landscape': '横屏',
     'app.music.video.look.label': '用你自己的话描述风格',
-    'app.music.video.look.help': '用于每个镜头。可选择上方的风格，也可自己填写。',
+    'app.music.video.look.help': '用于每个镜头。可选择一种风格，也可自己填写。',
     'app.music.video.look.cinematic.name': '电影感',
     'app.music.video.look.cinematic.text': '电影感，浅景深，温暖的傍晚光线，细腻的胶片颗粒',
     'app.music.video.look.neon.name': '霓虹都市',

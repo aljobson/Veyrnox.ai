@@ -554,7 +554,7 @@ const ru = {
     'app.music.video.part.portrait': 'Вертикальный',
     'app.music.video.part.landscape': 'Горизонтальный',
     'app.music.video.look.label': 'Стиль своими словами',
-    'app.music.video.look.help': 'Применяется к каждому кадру. Выберите вариант выше или опишите свой.',
+    'app.music.video.look.help': 'Применяется к каждому кадру. Выберите стиль или опишите свой.',
     'app.music.video.look.cinematic.name': 'Кино',
     'app.music.video.look.cinematic.text': 'Кинематографично, малая глубина резкости, тёплый вечерний свет, лёгкое плёночное зерно',
     'app.music.video.look.neon.name': 'Неоновый город',
