@@ -1,0 +1,211 @@
+'use client';
+
+import { Icon } from './Icon.js';
+import dynamic from 'next/dynamic';
+import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../../components/I18nProvider.jsx';
+import { motionText } from '../_lib/motionText.js';
+import { collections, findMotion, motionTemplates, readMotion, startMotion } from '../_lib/motionTemplates.mjs';
+import { drawMotion } from '../_lib/motionRenderer.mjs';
+import { motionMedia } from '../_lib/motionMedia.mjs';
+import { TemplatePreview } from './TemplatePreview.js';
+import { savedSequence } from '../_lib/motionSequence.js';
+import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
+
+const MotionStudio = dynamic(() => import('./MotionStudio'), { ssr: false });
+const MotionWorkflows = dynamic(() => import('./MotionWorkflows'), { ssr: false });
+const picks = ['first-light', 'lookbook', 'push', 'pour'].map(id => motionTemplates.find(item => item.id === id));
+const button = 'vx-press min-h-11 rounded-full border border-vx-border bg-vx-panel px-4 text-sm font-bold hover:border-vx-accent';
+
+function Graphic({ item, active }) {
+  const canvas = useRef(null);
+  useEffect(() => {
+    const element = canvas.current;
+    const ctx = element.getContext('2d');
+    if (!ctx) return;
+    const project = startMotion(item);
+    const start = performance.now();
+    let frame;
+    function paint(now) {
+      drawMotion(ctx, item, project, (now - start) / 1000, [], true);
+      if (active) frame = requestAnimationFrame(paint);
+    }
+    paint(start);
+    return () => cancelAnimationFrame(frame);
+  }, [active, item]);
+  return <canvas ref={canvas} width={560} height={340} className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />;
+}
+
+function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label }) {
+  const base = motionMedia(item.id);
+  return (
+    <li className="relative flex flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel hover:border-vx-accent focus-within:border-vx-accent"
+        onPointerEnter={event => {
+          if (event.pointerType === 'mouse' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) onPreview(item.id);
+        }}
+        onPointerLeave={() => onPreview(null)}>
+      <div className={`relative overflow-hidden bg-vx-base ${item.ratio === '16:9' ? 'aspect-video' : item.ratio === '1:1' ? 'aspect-square' : 'aspect-[4/5]'}`}>
+        {base ? <TemplatePreview src={base + '.mp4'} poster={base + '.jpg'} name={item.name} />
+          : <Graphic item={item} active={active} />}
+        <span className="pointer-events-none absolute start-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white">Veyrnox.ai</span>
+        <button className="absolute end-2 top-2 z-10 grid size-11 place-items-center rounded-full bg-black/60 text-white aria-pressed:text-vx-accent"
+          type="button" aria-label={label} aria-pressed={pinned} onClick={onPin}>
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+            <path d="M6 3h12v18l-6-4-6 4z" />
+          </svg>
+        </button>
+      </div>
+      <button type="button" onClick={onOpen} className="grow text-start after:absolute after:inset-0">
+        <span className="block px-3 py-3 sm:px-4">
+          <span className="block text-xs font-medium text-vx-fg-muted">{item.collection} · {item.ratio}</span>
+          <span className="mt-1 flex items-center justify-between gap-2 text-base font-bold">{item.name}<Icon name="arrowUpRight" className="text-vx-accent rtl:-scale-x-100" /></span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+export function MotionCollection() {
+  const { t } = useI18n();
+  const say = motionText(t);
+  const [expanded, setExpanded] = useState(false);
+  const [workflows, setWorkflows] = useState(false);
+  const [group, setGroup] = useState('');
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(12);
+  const [active, setActive] = useState(null);
+  const [project, setProject] = useState(null);
+  const [saved, setSaved] = useState(null);
+  const [resume, setResume] = useState(null);
+  const [pins, setPins] = useState([]);
+  const [onlyPins, setOnlyPins] = useState(false);
+  const [temporary, setTemporary] = useState(false);
+  useEffect(() => {
+    function restorePins() {
+      setTemporary(false);
+      setOnlyPins(false);
+      try {
+        const ids = JSON.parse(localStorage.getItem('vx:motion:pins:' + (getStoredUserId() || 'local')));
+        setPins(Array.isArray(ids) ? motionTemplates.filter(item => ids.includes(item.id)).map(item => item.id) : []);
+      } catch { setPins([]); }
+    }
+    restorePins();
+    let owner = getStoredUserId();
+    return onSessionChange(() => {
+      if (owner !== getStoredUserId()) { owner = getStoredUserId(); restorePins(); }
+    });
+  }, []);
+  function togglePin(id) {
+    const next = pins.includes(id) ? pins.filter(key => key !== id) : [...pins, id];
+    setPins(next);
+    try { localStorage.setItem('vx:motion:pins:' + (getStoredUserId() || 'local'), JSON.stringify(next)); }
+    catch { setTemporary(true); }
+  }
+  useEffect(() => {
+    const refresh = () => setSaved(savedSequence());
+    refresh();
+    return onSessionChange(refresh);
+  }, [project]);
+  const [error, setError] = useState(false);
+  const source = useRef(null);
+  const matches = findMotion(group, query).filter(item => !onlyPins || pins.includes(item.id));
+  const shown = expanded ? matches.slice(0, limit) : picks;
+  const open = value => { setActive(null); setError(false); setProject(value); };
+
+  useEffect(() => {
+    function restore() {
+      const params = new URLSearchParams(location.search);
+      const target = params.get('collection');
+      const valid = target === 'motion-all' || collections.some(entry => entry.id === target);
+      setExpanded(valid);
+      setGroup(valid && target !== 'motion-all' ? target : '');
+      setLimit(12);
+      setQuery('');
+      setActive(null);
+    }
+    restore();
+    const id = new URLSearchParams(location.search).get('motion');
+    const item = motionTemplates.find(template => template.id === id);
+    const frame = item && requestAnimationFrame(() => setProject(startMotion(item)));
+    window.addEventListener('popstate', restore);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('popstate', restore);
+    };
+  }, []);
+
+  function show(next) {
+    setWorkflows(false);
+    setOnlyPins(false);
+    setExpanded(next !== null);
+    setGroup(next || '');
+    setQuery('');
+    setLimit(12);
+    setActive(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('motion');
+    if (next === null) url.searchParams.delete('collection');
+    else url.searchParams.set('collection', next || 'motion-all');
+    window.history.replaceState(null, '', url);
+  }
+  async function load(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const value = file.size <= 300000 && readMotion(JSON.parse(await file.text()));
+      if (value) open(value);
+      else setError(true);
+    } catch { setError(true); }
+  }
+
+  return (
+    <section id="motion-templates" className="my-8 rounded-2xl border border-vx-border bg-vx-panel/40 p-4 sm:p-6" aria-labelledby="motion-heading">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 id="motion-heading" className="vx-display text-2xl sm:text-3xl">{say('title')}</h2>
+          <p className="mt-2 text-sm text-vx-fg-muted">{say('intro')}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input type="file" ref={source} accept=".json,application/json" hidden onChange={load} />
+          <button className={button} type="button" onClick={() => source.current.click()}>{say('load')}</button>
+          <button className={button} type="button" aria-expanded={workflows} onClick={() => setWorkflows(!workflows)}>
+            {workflows ? say('hideTools') : say('tools')}
+          </button>
+          {saved && <button className={button} type="button" onClick={() => {
+            const latest = savedSequence();
+            if (latest) { setResume(latest); open(latest.project); }
+          }}>{say('resume')}</button>}
+          <button className={button + ' text-vx-accent'} type="button" aria-expanded={expanded} onClick={() => show(expanded ? null : '')}>
+            {expanded ? say('compact') : say('all', { count: motionTemplates.length })}
+          </button>
+        </div>
+      </div>
+      {error && <p role="alert" className="mt-3 text-vx-warn">{say('invalid')}</p>}
+      {workflows && <MotionWorkflows say={say} />}
+      {temporary && <p role="status">{say('temporary')}</p>}
+      {expanded && (
+        <div className="mt-5 flex flex-wrap gap-3">
+          <select className="min-h-11 rounded-xl border border-vx-border bg-vx-panel px-3" aria-label={say('collection')} value={group} onChange={event => show(event.target.value)}>
+            <option value="">{say('groups')}</option>
+            {collections.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+          </select>
+          <input type="search" value={query} onChange={event => { setQuery(event.target.value); setLimit(12); }} className="min-h-11 min-w-0 grow rounded-xl border border-vx-border bg-vx-panel px-4" aria-label={say('search')} placeholder={say('search')} />
+          <button type="button" className={button + ' aria-pressed:border-vx-accent'} aria-pressed={onlyPins} onClick={() => {
+            setOnlyPins(!onlyPins); setLimit(12);
+          }}>{say('bookmarks', { count: pins.length })}</button>
+          <span className="self-center text-sm text-vx-fg-muted" role="status">{shown.length} / {matches.length}</span>
+        </div>
+      )}
+      {shown.length ? (
+        <ul className="mt-5 grid grid-cols-2 items-start gap-3 lg:grid-cols-4">
+          {shown.map(item => <MotionCard key={item.id} item={item} active={!project && active === item.id} onPreview={setActive}
+            pinned={pins.includes(item.id)} onPin={() => togglePin(item.id)} label={say('bookmark', { name: item.name })}
+            onOpen={() => open(startMotion(item))} />)}
+        </ul>
+      ) : <button type="button" className={button + ' mt-4'} onClick={() => show('')}>{say('reset')}</button>}
+      {expanded && matches.length > limit && <button type="button" className={button + ' mt-4'} onClick={() => setLimit(limit + 12)}>{say('more')}</button>}
+      {project && <MotionStudio initial={project} resume={resume} onClose={() => { setProject(null); setResume(null); }} />}
+    </section>
+  );
+}

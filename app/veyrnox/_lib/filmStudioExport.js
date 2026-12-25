@@ -1,3 +1,4 @@
+import { projectArchive } from './projectArchive.mjs';
 import { STUDIO_FOLDERS, SHOT_LANES, assetKey, isLocked, referenceSheet, shotAssets, testMatrix, testPrompt } from './filmStudio.js';
 import { parseFilm } from './filmStudioStorage.js';
 const cell = v => String(v ?? '').replaceAll('|','\\|').replaceAll('\n','<br>');
@@ -26,15 +27,5 @@ export function studioFiles(film) {
 
 // Store-only ZIP keeps the document export independent of a server or compression library.
 export function studioZip(film) {
-  const encode=s=>new TextEncoder().encode(s), local=[], central=[];let offset=0;
-  const crc=bytes=>{let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^(c&1?0xedb88320:0);}return(c^0xffffffff)>>>0;};
-  for(const [path,content] of Object.entries(studioFiles(film))){
-    const name=encode(`${filmFilename(film)}/${path}`), data=encode(content), checksum=crc(data);
-    const header=new Uint8Array(30),h=new DataView(header.buffer);h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(12,33,true);h.setUint32(14,checksum,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);
-    local.push(header,name,data);
-    const entry=new Uint8Array(46),e=new DataView(entry.buffer);e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(14,33,true);e.setUint32(16,checksum,true);e.setUint32(20,data.length,true);e.setUint32(24,data.length,true);e.setUint16(28,name.length,true);e.setUint32(38,path.endsWith('/')?0x10:0,true);e.setUint32(42,offset,true);central.push(entry,name);offset+=header.length+name.length+data.length;
-  }
-  const size=central.reduce((s,b)=>s+b.length,0), end=new Uint8Array(22),e=new DataView(end.buffer),count=central.length/2;
-  e.setUint32(0,0x06054b50,true);e.setUint16(8,count,true);e.setUint16(10,count,true);e.setUint32(12,size,true);e.setUint32(16,offset,true);
-  const result=new Uint8Array(offset+size+22);let at=0;for(const part of [...local,...central,end]){result.set(part,at);at+=part.length;}return result;
+  return projectArchive(filmFilename(film), studioFiles(film));
 }

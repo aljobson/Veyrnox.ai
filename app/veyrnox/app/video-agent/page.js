@@ -18,6 +18,7 @@ import { ERROR_COPY, failedJobCopy } from '../../_lib/createErrors';
 import useVeyErrorMood from '../../_lib/useVeyErrorMood';
 import { pushJobHistory, readJobHistory, jobsToWatch } from '../../_lib/jobHistory';
 import { pickResumable } from '../../_lib/videoAgentResume';
+import { takeAgentBrief } from '../../_lib/motionBrief.js';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
 import { jobStateUi } from '../../_lib/studioStates';
 import { videoAgentBalanceState } from '../../_lib/authenticatedMedia';
@@ -92,6 +93,11 @@ export default function VideoAgent() {
   useEffect(() => {
     if (resumed.current) return;
     resumed.current = true;
+    queueMicrotask(() => {
+      if (!mounted.current) return;
+      const draft = takeAgentBrief();
+      if (draft) { setBrief(draft.brief); setAspect(draft.aspect); }
+    });
     const pending = pickResumable(jobsToWatch(readJobHistory()), MODEL_ID);
     if (pending) startJobs(pending);
   }, [startJobs]);
