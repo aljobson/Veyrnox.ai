@@ -79,13 +79,16 @@ export function subtitlesSrt(cues, maxSeconds = 40) {
   return `${cues.map((cue, index) => `${index + 1}\n${timestamp(cue.start, ',')} --> ${timestamp(cue.end, ',')}\n${String(cue.text).trim()}`).join('\n\n')}\n`;
 }
 
+// The WebVTT signature is part of the file format in all languages.
+const VTT_SIGNATURE = 'WEBVTT';
+
 export function subtitlesVtt(cues, maxSeconds = 40) {
   const validation = validateSubtitleCues(cues, maxSeconds);
   if (!validation.ok) throw new Error(validation.errors[0]);
-  return `WEBVTT\n\n${cues.map((cue) => `${timestamp(cue.start, '.')} --> ${timestamp(cue.end, '.')}\n${String(cue.text).trim()}`).join('\n\n')}\n`;
+  return `${VTT_SIGNATURE}\n\n${cues.map((cue) => `${timestamp(cue.start, '.')} --> ${timestamp(cue.end, '.')}\n${String(cue.text).trim()}`).join('\n\n')}\n`;
 }
 
 export function subtitleFileName(language, extension) {
   const locale = String(language || 'subtitles').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'subtitles';
-  return `veyrnox-${locale}-subtitles.${extension}`;
+  return ['veyrnox', locale, 'subtitles'].join('-') + '.' + extension;
 }

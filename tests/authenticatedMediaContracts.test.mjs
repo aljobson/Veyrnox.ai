@@ -90,6 +90,7 @@ function agent(balance, loading = false) {
   let stateIndex = 0;
   const fakeReact = { ...React, useState: initial => [stateIndex++ === 2 ? 'A lighthouse' : initial === null ? nullStates.shift() : initial === true ? loading : initial, () => {}], useEffect() {}, useCallback: fn => fn, useRef: value => ({ current: value }) };
   const { default: Page } = load('app/veyrnox/app/video-agent/page.js', {
+    '../../_lib/motionBrief.js': { takeAgentBrief: () => undefined },
     '../../_components/HardPaywallFlag': { usePaidPress: () => (_, send) => send },
     react: fakeReact,
     '../../_components/create/CreatePageLayout': load('app/veyrnox/_components/create/CreatePageLayout.jsx'),
