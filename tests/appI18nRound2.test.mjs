@@ -24,6 +24,13 @@ test('round 2 completes all seven files without exemptions for UI copy', () => {
   }
 });
 
+test('the English cast count reads correctly for one character and for many', async () => {
+  const t = translator('en', await appMessagesFor('en'));
+  const count = (family, value) => t(pluralKey(t, 'en', family, value), { count: value });
+  assert.deepEqual([1, 16].map((value) => count('app.oddlings.humans', value)), ['1 human original', '16 human originals']);
+  assert.deepEqual([1, 4].map((value) => count('app.oddlings.beings', value)), ['1 other being', '4 other beings']);
+});
+
 test('English rendered text stays on the approved baseline outside intentional Oddlings changes', async () => {
   const baseline = JSON.parse(readFileSync('tests/fixtures/app-round2-english-main.json', 'utf8'));
   const messages = await appMessagesFor('en');
