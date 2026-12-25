@@ -25,7 +25,7 @@ import { replaySwapScene } from '../../../../lib/swapSceneReplay.js';
 import { loadSwapScene } from '../../../../lib/swapSceneGate.js';
 import { checkSwapRequest, resolveSwapVideo } from '../../../../lib/swapSceneGeneration.js';
 import { hasRuntimeReplay } from '../../../../lib/runtimeReplay.js';
-import { validateInputs } from '../../../../lib/generationInputValidation.js';
+import { LONG_VIDEO_SECONDS, validateInputs } from '../../../../lib/generationInputValidation.js';
 import { SPEECH_CONTROL_KEYS } from '../../../../lib/speechInputs.js';
 import { isFeatureKilled } from '../../../../lib/runtimeSwitchCache.js';
 import { featurePaused } from '../../../../lib/runtimeAdmission.js';
@@ -39,7 +39,7 @@ import { requestWaitUntil } from '../../../../lib/requestWaitUntil.js';
 import { resolveRouteSet } from '../../../../lib/supplierRoutesDispatch.js';
 import { NextResponse } from 'next/server';
 import { rpc, select, envConfig } from '../../../../packages/db/supabase-client.js';
-import { declaredInputs, trimPromptInput, checkSource } from '../../../../lib/modelCapabilities.js';
+import { declaredInputs, trimPromptInput, checkSource, lengthsFor } from '../../../../lib/modelCapabilities.js';
 import { withDerivedAspect } from '../../../../lib/crunKlingO1Reference.js';
 import { freeAllowanceOn as isFreeAllowanceOn, takeFreeJobDetailed } from '../../../../lib/freeJob.js';
 import { templateStartId } from '../../../../lib/templateStart.js';
@@ -510,6 +510,10 @@ export async function POST(req) {
     if (defaultPrompt && !(typeof inputs.prompt === 'string' && inputs.prompt.trim())) inputs = { ...inputs, prompt: defaultPrompt };
     // A record that needs a frame shape (Crun Kling O1 reference) gets it from the uploaded video's own size, never from the client.
     const modelInputs = withDerivedAspect(record, record.strictInputs ? trimPromptInput(inputs) : declaredInputs(record, inputs, { serverMedia: !!(templateClip || templateSwap || catalogTemplate) }), sources);
+    // Some builders pin their one length and ignore this field, but the price follows it: a longer clip needs a model that sells it.
+    if (LONG_VIDEO_SECONDS.includes(modelInputs.duration_seconds) && !lengthsFor(record).includes(modelInputs.duration_seconds)) {
+        return NextResponse.json({ error: 'duration_not_supported' }, { status: 400 });
+    }
     // Refuse before the debit anything the provider request cannot express at
     // the priced unit (a longer clip, an aspect ratio the model lacks, ...).
     const providerCheck = provider.check(record, modelRow, modelInputs);

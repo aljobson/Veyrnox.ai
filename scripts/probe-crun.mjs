@@ -15,6 +15,9 @@
  *   node scripts/probe-crun.mjs kling-3 --image <https url>   # about $0.44, 1080p image to video
  *   node scripts/probe-crun.mjs nano-banana-3     # about $0.014, one 2K image
  *   node scripts/probe-crun.mjs nano-banana-3-edit --image <https url>   # about $0.014, one 2K edit
+ *   node scripts/probe-crun.mjs seedance-2-6-flash     # about $0.32, 5 s 720p with sound
+ *   node scripts/probe-crun.mjs seedance-2-6-flash-photo --image <https url>   # about $0.32, 5 s 720p from a photo
+ *   node scripts/probe-crun.mjs seedance-2-6-flash-max --yes   # about $3.79, 30 s 1080p: does it fit the 60 MB copy limit?
  *   node scripts/probe-crun.mjs veo --yes         # about $1.00, needs --yes
  *   unset CRUN_API_KEY
  *
@@ -52,6 +55,10 @@ const PROBES = {
     'kling-2-6': { endpoint: 'crun:kling/v2-6', usd: 0.27, inputs: { duration_seconds: 5 } },
     'magi-2': { endpoint: 'crun:sandai/magi-2-t2v', usd: 0.41, inputs: { duration_seconds: 5 } },
     happywan: { endpoint: 'crun:happywan-t2v', usd: 0.3125, inputs: { duration_seconds: 5 } },
+    'seedance-2-6-flash': { endpoint: 'crun:bytedance/seedance2-6-flash-t2v', usd: 0.32, inputs: { duration_seconds: 5 } },
+    'seedance-2-6-flash-photo': { endpoint: 'crun:bytedance/seedance2-6-flash-i2v', usd: 0.32, needsImage: true,
+        inputs: { duration_seconds: 5, prompt: 'The camera moves slowly closer while soft light shifts across the scene.' } },
+    'seedance-2-6-flash-max': { endpoint: 'crun:bytedance/seedance2-6-flash-t2v', usd: 3.79, needsYes: true, inputs: { duration_seconds: 30, resolution: '1080p' } },
     'kling-3': { endpoint: 'crun:kling/v3', usd: 0.44, inputs: { duration_seconds: 5 }, needsImage: true },
 };
 // Scene 2 of a staging Auto Short, word for word; its first try failed on Veo 3.1 Lite on 2026-12-23.
@@ -63,7 +70,7 @@ PROBES['seedance-mini-person'] = {
     },
 };
 const POLL_MS = 5000;
-const TIMEOUT_MS = 10 * 60 * 1000;
+const TIMEOUT_MS = 20 * 60 * 1000; // A 30 s 1080p clip can take longer than ten minutes.
 
 export function chooseProbe(argv) {
     const keepAt = argv.indexOf('--keep');

@@ -546,3 +546,18 @@ The owner's two paid probes each cost 2.8 Crun credits in Crun's log, as staged:
 2720x1530 JPEG from `static.mediaoss.bar`, which the R2 copy allows. 0738 sets both offers active at 5 credits with one active
 Crun route each and no fallback, so a job Crun refuses is refunded. Web, phone and the developer API list them from the catalog.
 The edit tools, templates and Oddlings stay on Nano Banana Pro. Other aspect ratios, several photos and people are not proved.
+
+## Amendment 2026-12-24: Seedance 2.6 Flash, staged inactive (0739)
+
+0739 adds `seedance-2.6-flash` (text to video) and `seedance-2.6-flash-photo` (one start photo) with `active = false` and no route
+row, so nothing can buy them. Both make one clip of 5, 10, 15, 20 or 30 s with sound, at 720p or 1080p. Crun lists 13 credits a second
+at 720p and 26 at 1080p, so 5 s is 98 credits at 720p (cost $0.3155) and 195 at 1080p (ADR-0386, Crun credits x 1.5). Those are list
+prices that Crun calls estimates: it bills on real token use. Its BytePlus option costs more and is never sent.
+Not sold: 480p, a last frame, .mov, and the reference, edit and extend model, whose video input is billed by the second too.
+Activation is a later migration (route rows and `active = true`) after billed probes with `node scripts/probe-crun.mjs`:
+`seedance-2-6-flash`, `seedance-2-6-flash-photo` and `seedance-2-6-flash-max` (30 s at 1080p). The last one matters because the sweep
+refuses a video over 60 MB: if that clip is larger, the 30 s 1080p choice must go before activation.
+The gateway's shared length list now holds 5, 10, 15, 20 and 30 s, and a clip over 10 s is refused before the debit unless the chosen
+model sells that length: some builders make one fixed length whatever is asked, while the price follows the length asked for.
+Also before activation: the MCP `generate_video` tool takes only 5 or 10 s and no resolution, and the developer and MCP estimates quote
+the 720p price for a 1080p clip (the order is then refused with the right price, not overcharged).
