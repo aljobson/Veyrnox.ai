@@ -1,3 +1,4 @@
+import { startVoice } from './motionVoice.mjs';
 import { drawMotion } from './motionRenderer.mjs';
 import { formats, shotPrompt } from './motionTemplates.mjs';
 import { projectArchive } from './projectArchive.mjs';
@@ -18,6 +19,7 @@ export function motionDocuments(project) {
   });
   return {
     'project.json': JSON.stringify(project, null, 2),
+    ...(project.words?.length ? { 'words.json': JSON.stringify({ words: project.words.map(({text,start,end})=>({word:text,start,end})) },null,2) } : {}),
     'shots.txt': shots.join('\n\n'),
     ...(project.cues?.length ? {
       'transcript.srt': subtitlesSrt(project.cues, project.seconds * project.scenes.length),
@@ -54,20 +56,29 @@ export function downloadMotion(blob, file) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function motionFormat() {
+export function motionFormat(withAudio = false) {
   if (!globalThis.MediaRecorder?.isTypeSupported || !globalThis.HTMLCanvasElement?.prototype.captureStream) return null;
-  return ['video/mp4;codecs=avc1.42E01F', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/mp4']
+  const audioFormats = withAudio ? ['video/mp4;codecs=avc1.42E01F,mp4a.40.2'] : [];
+  return [...audioFormats, 'video/mp4;codecs=avc1.42E01F', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/mp4']
     .find(type => MediaRecorder.isTypeSupported(type)) || null;
 }
 
 // Record the same full-resolution canvas the creator sees. A hidden tab
 // throttles animation frames, so cancel instead of returning a frozen movie.
 export async function recordMotion(canvas, template, project, pictures, signal, onTime, reel) {
-  await seekMotion(project, pictures, reel, 0, signal);
+  const voice = startVoice(pictures.voice, 0, project.seconds * project.scenes.length, true);
+  try {
+    await Promise.all([voice?.ready, seekMotion(project, pictures, reel, 0, signal)]);
+    return await capture(canvas, template, project, pictures, signal, onTime, reel, voice);
+  } finally { voice?.close(); }
+}
+
+function capture(canvas, template, project, pictures, signal, onTime, reel, voice) {
   return new Promise((resolve, reject) => {
-    const mimeType = motionFormat();
+    const mimeType = motionFormat(!!voice);
     if (!mimeType || signal.aborted || document.hidden) return reject(new Error('unsupported'));
     const stream = canvas.captureStream(30);
+    if (voice) stream.addTrack(voice.stream.getAudioTracks()[0]);
     const chunks = [];
     const total = project.scenes.length * project.seconds;
     let recorder, frame, finished = false;
@@ -104,6 +115,7 @@ export async function recordMotion(canvas, template, project, pictures, signal, 
       signal.addEventListener('abort', cancel, { once: true });
       document.addEventListener('visibilitychange', visibility);
       recorder.start();
+      voice?.play();
       const start = performance.now();
       function paint(now) {
         try {

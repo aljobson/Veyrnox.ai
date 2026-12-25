@@ -1,6 +1,6 @@
 # Veyrnox.ai motion templates
 
-Open **Templates → Veyrnox.ai motion templates → Browse all** or use the same collection on Home. The catalogue includes 127 editable projects across 13 collections. Each has a shot direction, format, title and three starting scenes. Search by subject or effect. A collection can be shared with `/app/templates?collection=launch#motion-templates`.
+Open **Templates → Veyrnox.ai motion templates → Browse all** or use the same collection on Home. The catalogue includes 127 editable projects across 13 collections. Each has a shot direction, format, title and three starting scenes. Search by subject or effect and filter by aspect ratio. A collection can be shared with `/app/templates?collection=launch#motion-templates`.
 
 ## Creating a film
 
@@ -8,8 +8,22 @@ Open **Templates → Veyrnox.ai motion templates → Browse all** or use the sam
 - Bookmark a template to find it again on this browser. Use **Copy template link** to share the original starter without personal edits, prompts or media.
 - Toggle the template reel in empty scenes or attach a photo or muted clip. Import from the device or Library. A photo set fills available slots, then adds scenes up to eight. A failed import leaves the previous timeline in place.
 - Edit the brand name, colour, headlines, captions and scene order. Projects-enabled workspaces can copy Brand Kit values. Choose 2, 3, 4, 5, 6, 8 or 10 seconds per scene. The template reel spans the timeline and loops on long edits. Personal and generated clips start at their own beginning and loop or trim to fit.
-- Export a silent MP4 or WebM in real time while keeping the tab visible. The scene pack has stills at 720 × 1280, 1080 × 1080 and 1280 × 720, a project, shot descriptions and timed titles in SRT format. Local exports spend no credits.
+- Export an MP4 or WebM with any enabled voice track in real time while keeping the tab visible. The scene pack has stills at 720 × 1280, 1080 × 1080 and 1280 × 720, a project, shot descriptions and timed titles in SRT format. Local exports spend no credits.
 - Save a project to reopen its layout and text. Imported media and job credentials are excluded. Personal media must be reattached. Only known catalogue IDs can select template footage.
+
+## From speech to a finished edit
+
+1. Open **Transcript** and use a local scene clip or choose a browser-supported audio or video file up to 250 MB. Set the source start time. The current timeline determines the maximum excerpt, up to 80 seconds.
+2. Choose one of 11 spoken languages and select **Transcribe speech**. The first run loads about 65 MB of model data. Recognition runs on this device. The source file stays local. To use sound without recognition, choose the audio-only option.
+3. Review the phrases or select individual words. English filler detection deselects common sounds for review. With joining off, selections change only the captions. With joining on, the selected audio and presenter excerpts play consecutively from the beginning. The scene timeline keeps its length.
+4. Apply up to 80 selected captions. Check the preview, correct any transcription errors, adjust the voice volume and place a presenter at either side or full frame. Word display uses model timestamps. Editing the transcript clears those timings to prevent mismatches.
+5. Save a project for captions and layout, or export video for the finished result. Reattach local audio and presenter footage after reopening. A scene pack includes timed words when available. Video formats and audio codecs depend on the browser.
+
+## Story and layout
+
+**Story planner** offers 24 editable outlines. Start with an outline, a text file, caption phrases or up to eight lines of script, each up to 100 characters. Review the draft before replacing scenes. Recurring character, location, prop and style details accompany each generated shot. These are prompt instructions and cannot guarantee consistency.
+
+**Layout and export** includes title placement, framing, transitions, preview margins and 12 PNG sizes for social and print artwork. The current frame is redrawn at the chosen size. Guides stay out of saved images.
 
 ## AI workflows
 
@@ -30,7 +44,7 @@ Open **Templates → Veyrnox.ai motion templates → Browse all** or use the sam
 
 The browser stores one resumable shot list per account per tab. Export a project to move it between devices. Specialist tools open their existing Veyrnox.ai workflows.
 
-- **Storefronts** accept public HTTPS product links from approved Shopify shops. Set the server variable `STOREFRONT_ALLOWED_HOSTS` to a comma-separated list of exact hostnames such as `demo.myshopify.com`. An empty list disables remote lookups. Wildcards and redirects are rejected. For other stores, import a CSV, JSON or saved HTML file with structured product data. Select a variant before applying its details. Photography is supplied separately. Workspaces with Publish can also choose a saved product.
+- **Storefronts** accept public HTTPS product links from approved Shopify shops. Set the server variable `STOREFRONT_ALLOWED_HOSTS` to a comma-separated list of exact hostnames such as `demo.myshopify.com`. An empty list disables remote lookups. Wildcards and redirects are rejected. For other stores, import a CSV, JSON or saved HTML file with structured product data. Paste structured data or choose a file. Select a variant before applying its details. Download a ZIP of separate product projects and shot directions to prepare a catalogue without sending generation jobs. Each draft uses the starter template and current branding, without the open project’s script or transcript. Photography is supplied separately. Workspaces with Publish can also choose a saved product.
 - **Garment transfer** uses two ordered image references, the person first and the garment second. Review the selected model, permissions and credit estimate before generating looks. Generated previews illustrate styling and cannot guarantee physical fit.
-- **Transcript** accepts text, SRT or WebVTT. Edit, split, merge and time captions, burn them into the video or download the subtitle file. This edits the caption track only. It does not transcribe or cut audio.
+- **Transcript** accepts text, SRT or WebVTT. Edit, split, merge and time captions, burn them into the video or download the subtitle file. Text corrections leave the sound unchanged. Use automatic transcription and join selections to cut the recording.
 - **Publish** opens the existing composer for a generated video or an eligible MP4 export after upload and rights confirmation. Account permissions and upload limits apply. Select destinations and review the post there. Exporting alone never posts a video.

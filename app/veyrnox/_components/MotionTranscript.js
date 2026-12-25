@@ -1,5 +1,6 @@
 'use client';
 
+import MotionSpeech from './MotionSpeech.js';
 import { useState } from 'react';
 import { importCaptions, splitCaption } from '../_lib/motionCaptions.mjs';
 import { subtitlesSrt, subtitlesVtt, validateSubtitleCues } from '../_lib/subtitleTranscript.js';
@@ -10,13 +11,13 @@ const formats = ['srt', 'vtt'];
 const field = 'w-full min-w-0 rounded-lg border border-vx-border bg-vx-base p-2';
 const button = 'min-h-11 rounded-xl border border-vx-border px-3 hover:border-vx-accent disabled:opacity-50';
 
-export default function MotionTranscript({ project, patch, seek, say }) {
+export default function MotionTranscript({ clip, track, apply, project, patch, seek, say }) {
   const [script, setScript] = useState('');
   const [error, setError] = useState(false);
   const duration = project.seconds * project.scenes.length;
   const cues = project.cues || [];
   const check = validateSubtitleCues(cues, duration);
-  const replace = next => { setError(false); patch({ cues: next }); };
+  const replace = next => { setError(false); patch({ cues: next, words: undefined, wordMode:false }); };
   const edit = (i, change) => replace(cues.map((cue,j) => i === j ? { ...cue, ...change } : cue));
   const splice = (i, n, ...changes) => {
     const result = [...cues];
@@ -28,6 +29,8 @@ export default function MotionTranscript({ project, patch, seek, say }) {
     catch { setError(true); }
   }
   return <div className="space-y-3">
+    <MotionSpeech project={project} clip={clip} track={track} apply={apply} say={say} />
+    {!!project.words?.length && <label className="block"><input type="checkbox" checked={!!project.wordMode} onChange={e=>patch({ wordMode:e.target.checked })}/> {say('oneWord')}</label>}
     <label className="block">{say('script')}
       <textarea className={field} rows={3} maxLength={50000} value={script} onChange={e => setScript(e.target.value)} />
     </label>
