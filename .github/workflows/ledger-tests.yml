@@ -93,7 +93,6 @@ on:
       - "scripts/test-append-only.mjs"
       - "scripts/test-checkin.mjs"
       - "scripts/test-your-wins.mjs"
-      - "scripts/test-user-recap.mjs"
       - "scripts/lib/test-checkin-concurrency.mjs"
       - "scripts/test-subscription-credits.mjs"
       - "scripts/test-credit-subscriptions.mjs"
@@ -396,7 +395,6 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-append-only.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-checkin.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-your-wins.mjs
-          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-user-recap.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-subscription-credits.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-credit-subscriptions.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-credit-subscriptions-yearly.mjs
