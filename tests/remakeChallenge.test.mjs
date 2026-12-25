@@ -9,7 +9,7 @@ import * as lib from '../lib/remakeChallenge.js';
 import { isUnknownStaticPage } from '../lib/unknownStaticPage.js';
 import { publicProductInventory } from '../lib/productKnowledge.js';
 import { remakeChallengeText } from '../lib/remakeChallengeText.js';
-import { translator } from '../lib/i18n/translate.mjs';
+import { translator, tOr } from '../lib/i18n/translate.mjs';
 import { rich } from '../lib/i18n/rich.js';
 import { ENTITY } from '../app/legal/_lib/entity.js';
 
@@ -78,13 +78,13 @@ function load(name) {
   const anchor = { __esModule: true, default: ({ element, ...props }) => React.createElement('a', props) };
   const mocks = {
     'react/jsx-runtime': jsx, 'next/link': anchor, '../../../../components/LegalLink': anchor, '../../../legal/_lib/entity': { ENTITY },
-    '../../../../lib/remakeChallenge.js': lib, '../../../../lib/i18n/rich': { rich }, '../../_components/CopyButton': { CopyButton: ({ label, value }) => React.createElement('button', { 'data-copy': value }, label) },
+    '../../../../lib/remakeChallenge.js': lib, '../../../../lib/i18n/rich': { rich }, '../../../../lib/i18n/translate.mjs': { tOr }, '../../_components/CopyButton': { CopyButton: ({ label, value }) => React.createElement('button', { 'data-copy': value }, label) },
   };
   const mod = { exports: {} };
   new Function('require', 'exports', 'module', out)((id) => { assert.ok(mocks[id], `unexpected import ${id}`); return mocks[id]; }, mod.exports, mod);
   return mod.exports[name];
 }
-const render = (name, props) => renderToStaticMarkup(React.createElement(load(name), { challenge, say: remakeChallengeText(translator('en')), ...props }));
+const render = (name, props) => renderToStaticMarkup(React.createElement(load(name), { challenge, t: translator('en'), say: remakeChallengeText(translator('en')), ...props }));
 
 test('the main action follows the phase', () => {
   const expected = { upcoming: ['Pick a scene', 'Opens 5 January 2027'], open: ['Pick a scene', '31 January 2027'], claiming: ['Claim on Instagram', '14 February 2027'], over: ['See all templates', 'claims are closed'] };

@@ -37,12 +37,12 @@ export default async function RemakeChallengePage() {
     <div className="min-h-dvh">
       <MarketingNav />
       <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28">
-        <ChallengeHero challenge={challenge} phase={phase} say={say} />
-        {phase === 'over' ? null : <ChallengeSteps challenge={challenge} say={say} />}
+        <ChallengeHero challenge={challenge} phase={phase} say={say} t={t} />
+        {phase === 'over' ? null : <ChallengeSteps challenge={challenge} say={say} t={t} />}
         {phase === 'open' || phase === 'upcoming' ? (
           <div id="scenes" className="mt-24 scroll-mt-24 sm:mt-32"><SwapRow /></div>
         ) : null}
-        <ChallengeRules challenge={challenge} say={say} />
+        <ChallengeRules challenge={challenge} say={say} t={t} />
       </Main>
       <FooterForest locale={locale} t={t} flush />
     </div>

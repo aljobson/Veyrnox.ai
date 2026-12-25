@@ -1,5 +1,4 @@
 import { legalKnowledgeSource } from './legal-knowledge-source.mjs';
-import { remakeChallengeCopy } from '../../lib/i18n/messages/challenge/en.mjs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveI18nSource, controlLabels, referencedControlLabels } from './vey-knowledge-i18n.mjs';
@@ -141,14 +140,11 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
   return [...visited].map((file) => ({ file, source: sourceCache.get(file) }));
 }
 
-// The challenge page reads its words with say(), from its own message file (lib/remakeChallengeText.js).
-const isChallengeFile = (file) => file.replaceAll(path.sep, '/').includes('/veyrnox/challenge/remake/');
-
 function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) {
   const route = routeFromPage(root, pageFile);
-  const resolved = modules.map(({ file, source }) => {
+  const resolved = modules.map(({ source }) => {
     if (!knowledgeCache.has(source)) knowledgeCache.set(source, {
-      copy: isChallengeFile(file) ? resolveI18nSource(source.replaceAll('say(', 't('), remakeChallengeCopy) : resolveI18nSource(source),
+      copy: resolveI18nSource(source),
       // Preserve nested links while resolving their localized href attributes.
       references: resolveI18nSource(source, undefined, { attributesOnly: true }),
     });

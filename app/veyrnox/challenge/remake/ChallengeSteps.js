@@ -1,5 +1,6 @@
 import { CLAIM_DAYS, VIEW_REWARDS } from '../../../../lib/remakeChallenge.js';
 import { rich } from '../../../../lib/i18n/rich';
+import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { CopyButton } from '../../_components/CopyButton';
 
 const link = 'font-bold underline underline-offset-4 hover:text-vx-accent';
@@ -23,11 +24,11 @@ function Step({ title, body, children }) {
   );
 }
 
-export function ChallengeSteps({ challenge, say }) {
+export function ChallengeSteps({ challenge, say, t }) {
   const message = <a className={link} href={challenge.messageUrl} target="_blank" rel="noopener noreferrer">{say('step3.message', { handle: challenge.handle })}</a>;
   return (
     <section aria-labelledby="how-to-enter" className="mt-24 sm:mt-32">
-      <h2 id="how-to-enter" className="vx-display text-[34px] sm:text-[44px]">{say('steps.title')}</h2>
+      <h2 id="how-to-enter" className="vx-display text-[34px] sm:text-[44px]">{tOr(t, 'challenge.steps.title', 'How to enter')}</h2>
       <ol className="mt-8 grid gap-10 lg:grid-cols-3 lg:gap-8">
         <Step title={say('step1.title')} body={say('step1.body')} />
         <Step title={say('step2.title')} body={say('step2.body')}>
