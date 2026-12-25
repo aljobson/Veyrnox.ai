@@ -13,7 +13,7 @@ Object.assign(process.env, {
 const { POST } = await import('../app/api/v1/generations/route.js');
 const AUTH = '11111111-1111-4111-8111-111111111111';
 const JOB = '22222222-2222-4222-8222-222222222222';
-const FLASH = { id: 'seedance-2.6-flash', provider: 'crun', provider_endpoint: 'crun:bytedance/seedance2-6-flash-t2v', modality: 'text-to-video', credits_5s: 98, active: true, gated_flag: false };
+const FLASH = { id: 'seedance-2.6-flash', provider: 'crun', provider_endpoint: 'crun:bytedance/seedance2-6-flash-t2v', modality: 'text-to-video', credits_5s: 99, active: true, gated_flag: false };
 const MAGI = { ...FLASH, id: 'magi-2', provider_endpoint: 'crun:sandai/magi-2-t2v', credits_5s: 128 };
 
 // The real route handler and Crun adapter on a fake network: no credentials, no spend.
@@ -39,13 +39,19 @@ async function order(model, inputs) {
 }
 
 test('every length sold is admitted, charged by the second and sent as ordered', async () => {
-    for (const [duration_seconds, resolution, credits] of [[5, '720p', 98], [15, '720p', 294], [20, '720p', 392], [30, '720p', 588], [30, '1080p', 1170]]) {
-        const { status, body, debits, sent } = await order(FLASH, { duration_seconds, resolution });
+    for (const [duration_seconds, credits] of [[5, 99], [10, 198], [15, 297], [20, 396], [30, 594]]) {
+        const { status, body, debits, sent } = await order(FLASH, { duration_seconds });
         assert.equal(status, 200, JSON.stringify(body));
         assert.deepEqual(debits, [credits]);
         assert.equal(sent[0].input.duration, duration_seconds);
-        assert.equal(sent[0].input.resolution, resolution);
+        assert.equal(sent[0].input.resolution, '720p');
     }
+});
+
+test('a 1080p order is refused before any charge', async () => {
+    const { status, debits, sent } = await order(FLASH, { duration_seconds: 5, resolution: '1080p' });
+    assert.equal(status, 400);
+    assert.deepEqual([debits, sent], [[], []]);
 });
 
 test('a model with one fixed length refuses a longer clip before any charge', async () => {
