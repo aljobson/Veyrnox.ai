@@ -109,8 +109,10 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
     ? path.join(productRoot, 'veyrnox/_components/SwapComposer.js') : null;
   // 128, not 96, since the 2026-11-15 template imports: each import batch adds a data module to the catalog's
   // import graph, and at 96 the home page's receipt component fell outside the walk.
-  // Create now separates its state and controls into small modules. Keep its complete UI in the bounded scan.
-  const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 256 : 128;
+  // The local film controls add twelve imports before Create's editor export
+  // and one before the Templates workflow panel. Keep both in the help index.
+  const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 268
+    : pageFile.endsWith('/app/templates/page.js') ? 129 : 128;
   while (queue.length && visited.size < moduleLimit) {
     const file = queue.shift();
     if (visited.has(file)) continue;

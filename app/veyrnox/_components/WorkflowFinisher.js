@@ -1,6 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { motionPass, processingLimit } from '../_lib/filmTools.mjs';
+import { FilmControls, filmPreset } from './FilmControls';
+import { FilmRepair } from './FilmRepair';
+import { FilmPicture } from './FilmPicture';
+import { FilmCheck } from './FilmCheck';
 import { videoSizes } from '../_lib/motionFormats.mjs';
 import { button, field, primary } from './motionControls.js';
 
@@ -38,6 +43,9 @@ function Preview({ result, say }) {
   return <div className="space-y-2">
     <video controls playsInline ref={ref} className="max-h-80 w-full rounded-xl bg-black" />
     <p>{result.seconds.toFixed(2)}s · {say(result.audio ? 'withAudio' : 'silent')}</p>
+    <p className="tabular-nums">{result.width} × {result.height} · {result.frameRate} fps</p>
+    {result.tool==='optical-flow' && <p>{say('filmInterpolated',{count:result.interpolationFrames})}</p>}
+    {result.noPersonFrames>0 && <p>{say('filmMissing',{count:result.noPersonFrames})}</p>}
     <button className={primary} type="button" onClick={() => {
       const link = document.createElement('a');
       link.href = ref.current.src;
@@ -47,12 +55,15 @@ function Preview({ result, say }) {
   </div>;
 }
 
-export default function WorkflowFinisher({ mode, say, initial = {}, target, sequence }) {
-  const [options,setOptions] = useState({
+export default function WorkflowFinisher({ mode, say, initial = {}, target, sequence, tool }) {
+  const [options,setOptions] = useState(()=>({
+    ...(mode==='video' ? filmPreset(tool) : {}),
+    continuation:'join',
     seconds: 2, movement: 'in', transition: 'cut', height: videoSizes[target]?.[1] || 720, aspect: target==='4K' ? '16:9' : 'source',
     effect: mode === 'restyle' ? 'mono' : 'none', amount: 100, audio: true,
-  });
+  }));
   const [files,setFiles] = useState(initial);
+  const [revision,setRevision]=useState(0);
   const [allowed,setAllowed] = useState(false);
   const [result,setResult] = useState(null);
   const [progress,setProgress] = useState(null);
@@ -60,7 +71,11 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
   const current = useRef(null);
   useEffect(() => () => current.current?.abort(), []);
   const busy = progress !== null;
-  const slots = sequence ? sequence.map((file,i)=>({id:'photo-'+i,kind:'image',file})) : slotsFor[mode].map(([id,kind,optional]) => ({ id, kind, optional, file: files[id] }));
+  const single=mode==='video';
+  const motion=single && Object.hasOwn(motionPass,options.tool);
+  const hold=mode==='extend' && options.continuation==='hold';
+  const reuse=mode==='extend' && options.continuation!=='join';
+  const slots = sequence ? sequence.map((file,i)=>({id:'photo-'+i,kind:'image',file})) : slotsFor[mode].filter(([id])=>!reuse || id!=='next').map(([id,kind,optional]) => ({ id, kind, optional, file: files[id] }));
   const ready = slots.every(slot => slot.file || slot.optional);
   const hasVideo = slots.some(s => s.kind === 'video' && (!s.optional || s.file));
   function reset() { setResult(null); setError(''); }
@@ -69,13 +84,13 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
     setOptions(prev => ({ ...prev, [key]: value }));
   }
   function choose(key) {
-    const values = choices[key];
-    const label = say(({seconds:'hold', aspect:'shape', height:'export'})[key] || key);
+    const values = key==='seconds' && mode==='frames' ? [1/30,0.5,...choices.seconds] : choices[key];
+    const label = say(({seconds:hold?'holdExtra':'hold', aspect:'shape', height:'export'})[key] || key);
     return <label className="block min-w-0">{label}
       <select className={field} value={options[key]} onChange={event => change(key,
         typeof options[key] === 'number' ? Number(event.target.value) : event.target.value)}>
         {values.map(item => <option key={item} value={item}>
-          {key === 'height' ? (item === 2160 && options.aspect === '16:9' ? '4K · 2160p' : item + 'p') :
+          {item===1/30 ? say('singleFrame') : key === 'height' ? (item === 2160 && options.aspect === '16:9' ? '4K · 2160p' : item + 'p') :
             typeof item === 'number' || item.includes(':') ? item : say(item)}
         </option>)}
       </select>
@@ -92,7 +107,7 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
       const output = await finishMovie(mode, slots, options, job.signal, setProgress);
       if (!job.signal.aborted) setResult(output);
     } catch (err) {
-      if (!job.signal.aborted) setError(['invalid','limit'].includes(err.message) ? err.message : fallbackError);
+      if (!job.signal.aborted) setError(['invalid','limit','filmNoSubject','toolLimit'].includes(err.message) ? err.message : fallbackError);
     } finally {
       current.current = null;
       setProgress(null);
@@ -102,8 +117,19 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
   return <section className="min-w-0 space-y-3 text-sm" data-testid="workflow-finisher">
     <h3 className="text-base font-bold">{say(mode)}</h3>
     <p>{say(mode+'Help')}</p>
-    <p className="text-xs text-vx-fg-muted">{say('localHint')}</p>
+    <p className="text-xs text-vx-fg-muted">{motion ? say('filmMotion',{seconds:processingLimit(options.tool)}) : say('localHint')}</p>
     <fieldset disabled={busy} className="min-w-0 space-y-3">
+      {single && <FilmControls options={options} change={change} say={say} motion={motion} onSelect={key=>{
+        reset();
+        setOptions(prev=>({...prev,...filmPreset(key)}));
+      }}/>}
+      {mode==='extend' && <label className="block">{say('continuation')}
+        <select className={field} value={options.continuation} onChange={event=>{setAllowed(false);change('continuation',event.target.value);}}>
+          <option value="join">{say('joinClip')}</option>
+          <option value="hold">{say('holdLast')}</option>
+          <option value="loop">{say('repeatClip')}</option>
+        </select>
+      </label>}
       {!sequence && slots.map(({ id, kind, file }) => <div key={id}>
         {file && <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="min-w-0 break-all text-xs font-semibold">{say(id)} · {file.name}</span>
@@ -116,7 +142,7 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
           reset();
           setAllowed(false);
           const picked = event.target.files?.[0];
-          if (picked) setFiles({ ...files, [id]: picked });
+          if (picked) {setRevision(n=>n+1);setFiles({ ...files, [id]: picked });}
           event.target.value = '';
         }}/>
         </label>
@@ -124,9 +150,18 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
       {sequence && <ol className="list-inside list-decimal break-all">
         {slots.map(slot=><li key={slot.id}>{slot.file.name}</li>)}
       </ol>}
+      {!motion && <>
+      {single && <>
+        {files.original && <FilmCheck key={revision} file={files.original} options={options} say={say}/>}
+        <FilmPicture key={'picture-'+options.tool} value={options.picture} onChange={v=>change('picture',v)} say={say}
+          expanded={['enhance','animation','denoise','relight'].includes(options.tool)}/>
+        <FilmRepair key={'repair-'+options.tool} value={options.repair} onChange={v=>change('repair',v)} say={say}
+          expanded={['subtitles','erase'].includes(options.tool)}/>
+      </>}
+      {hold && <p>{say('silentTail')}</p>}
       {slots.length > 1 && controls.transition}
       {(mode === 'animate' || sequence) && controls.movement}
-      {slots.some(s => s.kind === 'image') && controls.seconds}
+      {(hold || slots.some(s => s.kind === 'image')) && controls.seconds}
       {hasVideo && <>
         {controls.effect}
         {options.effect !== 'none' && <label className="block">{say('amount')} · {options.amount}%
@@ -141,6 +176,7 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
         {controls.height}
       </div>
       <p className="text-xs text-vx-fg-muted">{say('resize')}</p>
+      </>}
       <label className="flex items-start gap-2"><input type="checkbox" checked={allowed}
         onChange={event => setAllowed(event.target.checked)}/>{say('rights')}</label>
     </fieldset>

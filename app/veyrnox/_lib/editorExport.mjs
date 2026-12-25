@@ -54,7 +54,7 @@ export async function exportBlocker(size = { width: 1280, height: 720 }, options
  * Render the timeline to an MP4 Blob. `blobs` maps media id to the file's bytes. `onProgress({ stage, done, total })`.
  * Rejects with an AbortError when `signal` aborts; any partial output is discarded.
  */
-export async function exportTimeline(tl, blobs, { signal = new AbortController().signal, height = 720, frameRate = 30, format = 'mp4', quality = 'standard', bitrate = EXPORT_BITRATES[quality], fitMode = 'contain', hardwareAcceleration = 'prefer-software', videoFrameTimeoutMs = 30000, finalizeTimeoutMs = 30000, onProgress = () => {}, onPreview = null } = {}) {
+export async function exportTimeline(tl, blobs, { signal = new AbortController().signal, height = 720, frameRate = 30, format = 'mp4', quality = 'standard', bitrate = EXPORT_BITRATES[quality], fitMode = 'contain', hardwareAcceleration = 'prefer-software', videoFrameTimeoutMs = 30000, finalizeTimeoutMs = 30000, onProgress = () => {}, onPreview = null, finishFrame = null } = {}) {
     if (signal.aborted) throw abortError();
     if(!Number.isFinite(bitrate)||bitrate<128000||bitrate>32000000)throw new Error('Choose a supported video bitrate.');
     const total = totalFrames(tl);
@@ -63,7 +63,7 @@ export async function exportTimeline(tl, blobs, { signal = new AbortController()
     if (settingsProblem) throw new Error(settingsProblem);
     if (!['contain', 'cover'].includes(fitMode)) throw new Error('Choose valid frame fitting.');
     if (!['no-preference', 'prefer-hardware', 'prefer-software'].includes(hardwareAcceleration)) throw new Error('Choose valid video encoder acceleration.');
-    const memoryProblem = exportMemoryProblem(tl, height, quality, bitrate); if (memoryProblem) throw new Error(memoryProblem);
+    const memoryProblem = exportMemoryProblem(tl, height, quality, bitrate, finishFrame ? 6 : 0); if (memoryProblem) throw new Error(memoryProblem);
     const outputFrames = Math.ceil(total / FPS * frameRate);
     const { width: W, height: H } = timelineSize(tl, height);
     const blocked = await exportBlocker({ width: W, height: H }, { frameRate, bitrate });
@@ -122,6 +122,7 @@ export async function exportTimeline(tl, blobs, { signal = new AbortController()
             paintFrame(g, W, H, layers, await resolvePictures(layers, (k, time, relatedMediaId) => relatedMediaId
                 ? images.get(relatedMediaId) ?? relatedReaders.get(`${relatedMediaId}:${tl.video[k].id}`)?.at(time)
                 : readers[k].at(time)), fitMode);
+            finishFrame?.(g, W, H);
             if (onPreview && (i === 0 || (i + 1) % frameRate === 0)) {
                 try {
                     const previewWidth = Math.min(480, W), previewHeight = Math.max(1, Math.round(H * previewWidth / W));

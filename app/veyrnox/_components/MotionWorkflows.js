@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { workflows } from '../_lib/createWorkflows.js';
+import { filmTools, filmToolHref } from '../_lib/filmTools.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 import { studioShortcuts } from '../_lib/studioShortcuts.mjs';
 import { workflowCopy } from '../../../lib/i18n/messages/motion/workshop.mjs';
@@ -44,6 +45,7 @@ export default function MotionWorkflows({ say }) {
     { id:'studio', title:tr('studio'), items:studioShortcuts.map(({ href, key }) => ({ href, label:tr(key) })) },
     { id:'guided', title:tr('guided'), items:Object.keys(workflows).map(key =>
       ({ label:tOr(t, 'app.workflow.'+key, workflowCopy[key]), href:'/app/create?workflow='+key })) },
+    { id:'film-tools', title:tr('filmGroup'), items:filmTools.map(tool=>({label:tr('film.'+tool),href:filmToolHref(tool)})) },
     { id:'local', title:tr('freeTools'), items:['video','frames','extend','restyle','animate','edit'].map(key =>
       ({ label:tr(key==='edit'?'localPhoto':key==='video'?'resizeClip':key), href:'/app/create?workflow='+key+'&finish=1' })) },
   ];
