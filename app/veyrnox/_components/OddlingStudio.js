@@ -25,6 +25,7 @@ import { OddlingStorySections } from './OddlingStorySections';
 import { chip, segment } from './oddlingStyles';
 import {
   CHARACTER_GROUPS,
+  ODDLING_ARCHETYPES,
   writeOddlingDraft,
 } from '../_lib/character';
 import { writeStudioDraft } from '../_lib/landingDraft';
@@ -335,10 +336,21 @@ export default function OddlingStudio() {
     ? t('app.oddlings.priceLine', { model: videoModel.name, credits: t(pluralKey(t, locale, 'app.editor.generation.credits', videoModel.credits), { count: number(videoModel.credits) }) })
     : t('app.oddlings.loadingPrice');
 
+  const castCount = (key, kind) => {
+    const count = ODDLING_ARCHETYPES.filter((item) => item.kind === kind).length;
+    return t(pluralKey(t, locale, key, count), { count: number(count) });
+  };
+  const humanCount = castCount('app.oddlings.humans', 'human');
+  const beingCount = castCount('app.oddlings.beings', 'creature');
+
   return (
     <>
-      <div data-oddling-studio className="grid min-h-[calc(100dvh-4rem)] items-start gap-3 p-2 sm:p-3 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
-        <aside data-assistant-target="oddlings.builder" data-assistant-loaded-passport={loadedPassportId || undefined} className="flex min-w-0 flex-col rounded-2xl border border-vx-border bg-vx-panel lg:sticky lg:top-[4.75rem] lg:h-[calc(100dvh-5.5rem-var(--vx-notice-room,0px))]">
+      <div data-oddling-studio className="grid min-h-[calc(100dvh-4rem)] items-start gap-3 p-2 sm:p-3 lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-cols-[400px_minmax(0,1fr)]">
+        <header className="min-w-0 px-2 pt-3 text-center lg:col-start-2 lg:row-start-1 lg:pt-5">
+          <p className="text-sm font-semibold text-vx-accent">{humanCount} · {beingCount}</p>
+          <h1 className="vx-display mx-auto mt-2 max-w-3xl text-4xl sm:text-5xl xl:text-6xl">{t("app.oddlings.libraryTitle")}</h1>
+        </header>
+        <aside data-assistant-target="oddlings.builder" data-assistant-loaded-passport={loadedPassportId || undefined} className="flex min-w-0 flex-col rounded-2xl border border-vx-border bg-vx-panel lg:sticky lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:top-[4.75rem] lg:h-[calc(100dvh-5.5rem-var(--vx-notice-room,0px))]">
           <div ref={builderScroll} className="space-y-2 p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-width:thin]">
             <div className="grid grid-cols-2 rounded-full bg-vx-base p-1" role="tablist" aria-label={t("app.oddlings.creationMode")}>
               <button type="button" role="tab" aria-selected={mode === 'portrait'} onClick={() => setMode('portrait')} className={segment(mode === 'portrait')}>{t("app.oddlings.create")}</button>
@@ -347,7 +359,7 @@ export default function OddlingStudio() {
             <div className="relative overflow-hidden rounded-xl bg-black">
               <Image src="/oddlings/oddling-hair-parade.webp" alt="" width={1600} height={800} priority sizes="(max-width: 1024px) 100vw, 400px" className="h-32 w-full object-cover object-[50%_12%] sm:h-40 lg:h-32" />
               <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/20 to-transparent" />
-              <h1 data-testid="oddling-title" className="vx-display absolute inset-x-0 bottom-0 p-3.5 text-2xl text-white">{t("app.oddlings.title")}</h1>
+              <h2 data-testid="oddling-title" className="vx-display absolute inset-x-0 bottom-0 p-3.5 text-2xl text-white">{t("app.oddlings.title")}</h2>
             </div>
 
             {mode === 'motion' && <OddlingMotionPanel portrait={portrait} motionId={motionId} onMotion={setMotionId} priceLine={motionPrice} />}
@@ -372,7 +384,7 @@ export default function OddlingStudio() {
             handingOff={handingOff} cost={generationCost} modelName={generationModel?.name} creditWarning={creditWarning} notice={notice} />
         </aside>
 
-        <section aria-label={t("app.oddlings.library")} className="min-w-0 px-2 pb-16 pt-3 sm:px-4">
+        <section aria-label={t("app.oddlings.library")} className="min-w-0 px-2 pb-16 pt-3 sm:px-4 lg:col-start-2 lg:row-start-2">
           <div className="inline-flex rounded-full border border-vx-border bg-vx-panel p-1" role="tablist" aria-label={t("app.oddlings.workspace")}>
             <button type="button" role="tab" aria-selected={workspace === 'explore'} onClick={() => setWorkspace('explore')} className={segment(workspace === 'explore')}><Icon name="gridFour" size={16} />{t("label.Explore")}</button>
             <button type="button" role="tab" data-assistant-target="oddlings.history" aria-selected={workspace === 'history'} onClick={() => setWorkspace('history')} className={segment(workspace === 'history')}><Icon name="history" size={16} />{t('app.oddlings.history', { count: number(library.length) })}</button>
@@ -380,10 +392,7 @@ export default function OddlingStudio() {
           {workspace === 'explore' ? (
             <>
               <div className="mt-4"><OddlingHeroStrip onSheet={setSheet} playing={explore.previewsPlaying && motionAllowed} /></div>
-              <div className="mx-auto mt-6 max-w-3xl text-center">
-                <h2 className="vx-display text-4xl sm:text-5xl xl:text-6xl">{t("app.oddlings.libraryTitle")}</h2>
-                <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-vx-fg-body">{t("app.oddlings.exploreIntro")}</p>
-              </div>
+              <p className="mx-auto mt-6 max-w-xl text-center text-sm leading-relaxed text-vx-fg-body">{t("app.oddlings.exploreIntro")}</p>
               <OddlingExplore explore={explore} onSheet={setSheet} onRecreate={loadOddling} onAnimate={animateOddling} />
             </>
           ) : <OddlingHistory items={library} highlightedId={highlightedPassportId} onLoad={loadPassport} />}

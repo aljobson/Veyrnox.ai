@@ -30,6 +30,7 @@ test('English rendered text stays on the approved baseline outside intentional O
   for (const [index, scenario] of scenarios.entries()) {
     const text = visibleText(withoutPromptCount(renderScenario(scenario, 'en', messages)));
     if (scenario.area === 'oddlings') {
+      assert.match(text, /^16 human originals · 4 other beingsYour original character, your recurring hit\.Create Oddling/, 'the count and headline lead the page');
       assert.match(text, /Start fresh/);
       assert.match(text, /Image to transform · optional/);
       assert.match(text, /Flux\.2 \[pro\] · Opens Create · no charge until confirmed/);
@@ -57,7 +58,7 @@ for (const locale of ['de', 'ja', 'ar']) {
       if (scenario.name === 'ApiKeys') { assert.ok(html.includes('value="90"')); assert.ok(html.includes('posts:read')); }
     }
     const t = translator(locale, messages);
-    for (const family of ['app.editor.generation.credits', 'app.publish.calendar.showing', 'app.create.credits', 'app.create.moreCredits', 'app.create.generateImagesFree', 'app.create.generateImagesPaid', 'app.create.freeLeft']) {
+    for (const family of ['app.editor.generation.credits', 'app.publish.calendar.showing', 'app.oddlings.humans', 'app.oddlings.beings', 'app.create.credits', 'app.create.moreCredits', 'app.create.generateImagesFree', 'app.create.generateImagesPaid', 'app.create.freeLeft']) {
       for (const count of [0, 1, 2, 3, 11, 21, 102]) assert.ok(messages[pluralKey(t, locale, family, count)], `${locale} ${family} ${count}`);
     }
   });
