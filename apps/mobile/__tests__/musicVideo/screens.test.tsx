@@ -9,6 +9,7 @@ import { LibraryItem } from '../../src/components/LibraryItem';
 import { ApiError } from '../../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../../src/lib/appCache';
 import { resetVideosState } from '../../src/lib/music/video/videosState';
+import { SONG_PROMPT_MAX } from '../../src/lib/music/createHandoff';
 import { MUSIC_VIDEO_MODELS, buildProductionLook } from '../../src/lib/music/video/shared';
 import { english } from '../../src/lib/i18n/binding';
 import { MUSIC_VIDEO_TEMPLATES } from '../../../../app/veyrnox/_lib/music/video/templates.mjs';
@@ -669,6 +670,16 @@ describe('the page has the website’s choices, names and order', () => {
         const body = JSON.parse(posts('quote')[0][1].body);
         expect(Object.keys(body).sort()).toEqual(QUOTE_KEYS);
         await click(t('musicVideo.visual.remove')); expect(pictures()).toBe(0); expect(mockDiscard).toHaveBeenCalledWith('file:///two.jpg');
+    });
+    (BOX ? test : test.skip)('words too long for a song stay here whole, and it says by how much', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        const long = 'a'.repeat(SONG_PROMPT_MAX + 2);
+        await act(async () => fields().find(f => f.props.testID === 'video-look')!.props.onChangeText(long)); await flush();
+        await choose(TYPES[3]);
+        expect(mockReplace).not.toHaveBeenCalled();
+        expect(text()).toContain(t('facelessReel.over', { over: 2 }));
+        expect(fields().find(f => f.props.testID === 'video-look')!.props.value).toBe(long);
     });
     test('a picture that cannot be read says so; one picked after the page closed is thrown away', async () => {
         route = songRoute();
