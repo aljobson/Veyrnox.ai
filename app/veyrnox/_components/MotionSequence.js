@@ -45,10 +45,12 @@ export function MotionSequence({ initial, say, close, apply, hasMedia, next }) {
   const balance = useOfferBalance(true);
   const { live, loading, models, reload } = useCatalog();
   const { project, shots, credits, kind } = plan;
+  const versions = plan.variantScene !== undefined;
+  const [take, setTake] = useState(0);
   const remaining = shots.filter(shot => !shot.id).length;
   const failed = shots.findIndex(shot => shot.failed);
   const complete = shots.every(shot => shot.state === 'succeeded');
-  const options = complete && kind === 'image' && live && !loading
+  const options = complete && !versions && kind === 'image' && live && !loading
     ? motionOffers(models, project, 0, 'video', true).filter(offer =>
       shots.every((_, i) => motionOffers(models, project, i, 'video', true).some(item => item.id === offer.id)))
     : [];
@@ -66,7 +68,7 @@ export function MotionSequence({ initial, say, close, apply, hasMedia, next }) {
     setBusy(true);
     try {
       if (action === 'apply') {
-        await apply(plan, job.signal);
+        await apply(versions ? {...plan,shots:[plan.shots[take]]} : plan, job.signal);
         if (!job.signal.aborted) close();
       } else {
         await runSequence(plan, { signal: job.signal, approved: action === 'pay', consent, replace, update: setPlan });
@@ -102,7 +104,7 @@ export function MotionSequence({ initial, say, close, apply, hasMedia, next }) {
       <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-vx-border bg-vx-base">
         <header className="flex items-start justify-between gap-3 p-5">
           <div>
-            <h2 id="sequence-heading" className="vx-display text-2xl">{say('sequence')}</h2>
+            <h2 id="sequence-heading" className="vx-display text-2xl">{versions ? say(shots.length===1?'oneTakeHeader':'takeHeader',{scene:plan.variantScene+1,count:shots.length}) : say('sequence')}</h2>
             <p className="mt-2 text-sm">{plan.name} · {plan.aspect || say('referenceRatio')} · {shots.length} × {credits} {say('each')}{plan.length && ' · ' + plan.length}</p>
           </div>
           <button type="button" className={button} onClick={cancel}>{say('close')}</button>
@@ -112,13 +114,13 @@ export function MotionSequence({ initial, say, close, apply, hasMedia, next }) {
           {shots.map((shot, i) => (
             <li key={shot.key} className="space-y-3 rounded-2xl border border-vx-border bg-vx-panel p-4">
               <div className="flex flex-wrap justify-between gap-2 text-sm">
-                <strong>{i + 1} · {project.scenes[i].title}</strong>
+                <strong>{i + 1} · {project.scenes[plan.variantScene ?? i].title}</strong>
                 <span role="status" className="text-vx-accent">{status(shot)}</span>
               </div>
-              <p className="break-words text-sm leading-6 text-vx-fg-muted">{shotPrompt(project, i, kind, !!plan.garment)}</p>
+              <p className="break-words text-sm leading-6 text-vx-fg-muted">{shotPrompt(project, plan.variantScene ?? i, kind, !!plan.garment)}</p>
               {publish && shot.state === 'succeeded' && <a className="block text-vx-accent" href={'/app/publish?job='+encodeURIComponent(shot.id)}>{say('publishShot')}</a>}
               {plan.references && <Result id={plan.references[i]} kind="image" name={say('source')} say={say} reference />}
-              {shot.state === 'succeeded' && <Result id={shot.id} kind={kind} name={project.scenes[i].title} say={say} />}
+              {shot.state === 'succeeded' && <Result id={shot.id} kind={kind} name={project.scenes[plan.variantScene ?? i].title} say={say} />}
               {!busy && (shot.failed || complete) && <button className={button} type="button" onClick={() => retake(i)}>
                 {say('retake', { count: credits })}
               </button>}
@@ -137,9 +139,13 @@ export function MotionSequence({ initial, say, close, apply, hasMedia, next }) {
                   {say('animate', { total: animator.credits * shots.length })}
                 </button>
               </div>}
-              <p>{say('applyInfo', { seconds: project.seconds })}</p>
-              {hasMedia && <label className="block"><input type="checkbox" checked={replaceMedia} onChange={e => setReplaceMedia(e.target.checked)} /> {say('replaceAll')}</label>}
-              <button className={primary} type="button" disabled={hasMedia && !replaceMedia} onClick={() => work('apply')}>{say('assemble')}</button>
+              {versions ? <label className="block">{say('takeSelect')}
+                <select className="ms-2 min-h-11 rounded-xl bg-vx-panel px-3" value={take} onChange={e=>setTake(Number(e.target.value))}>
+                  {shots.map((shot,i)=><option key={shot.key} value={i}>{say('takeLabel',{number:i+1})}</option>)}
+                </select>
+              </label> : <p>{say('applyInfo', { seconds: project.seconds })}</p>}
+              {hasMedia && <label className="block"><input type="checkbox" checked={replaceMedia} onChange={e => setReplaceMedia(e.target.checked)} /> {say(versions?'replaceTake':'replaceAll')}</label>}
+              <button className={primary} type="button" disabled={hasMedia && !replaceMedia} onClick={() => work('apply')}>{versions?say('applyTake',{scene:plan.variantScene+1}):say('assemble')}</button>
             </> : failed >= 0 ? <p role="alert">{say('stoppedFailed')}</p>
             : active ? <button type="button" className={button} onClick={() => work('read')}>{say('check')}</button>
             : <>
