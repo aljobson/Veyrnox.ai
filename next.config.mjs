@@ -157,6 +157,7 @@ const nextConfig = {
       { source: '/veyrnox/guides/:id', destination: '/guides/:id', permanent: true },
       { source: '/veyrnox/models', destination: '/models', permanent: true },
       { source: '/veyrnox/models/:id', destination: '/models/:id', permanent: true },
+      { source: '/veyrnox/challenge/remake', destination: '/challenge/remake', permanent: true },
       { source: '/veyrnox/oddlings', destination: '/oddlings', permanent: true },
       { source: '/veyrnox/oddlings/:id', destination: '/oddlings/:id', permanent: true },
       { source: '/veyrnox/design-system', destination: '/design-system', permanent: true },
@@ -195,6 +196,7 @@ const nextConfig = {
         { source: '/models', destination: '/veyrnox/models' },
         { source: '/models/:id', destination: '/veyrnox/models/:id' },
         { source: '/compare/:pair', destination: '/veyrnox/compare/:pair' },
+        { source: '/challenge/remake', destination: '/veyrnox/challenge/remake' },
         { source: '/oddlings', destination: '/veyrnox/oddlings' },
         // An id never contains a dot, so the sheet images in public/oddlings
         // (oddling-cast.webp and the rest) are not captured here, and the
