@@ -23,7 +23,18 @@ export function useGalleryMotionAllowed() {
     () => false);
 }
 
-function PuppetCanvas({ id, playing }) {
+function subscribeHover(notify) {
+  const hover = window.matchMedia('(hover: hover)');
+  hover.addEventListener('change', notify);
+  return () => hover.removeEventListener('change', notify);
+}
+
+/** False on a touch screen, where a card cannot be pointed at. */
+export function useCanHover() {
+  return useSyncExternalStore(subscribeHover, () => window.matchMedia('(hover: hover)').matches, () => true);
+}
+
+function PuppetCanvas({ id, playing, image: imageUrl }) {
   const { t } = useI18n();
   const canvas = useRef(null);
   const control = useRef(null);
@@ -78,14 +89,14 @@ function PuppetCanvas({ id, playing }) {
     };
     image.onerror = fail;
     element.addEventListener('webglcontextlost', fail);
-    image.src = `/oddlings/portraits/${id}.webp`;
+    image.src = imageUrl;
     return () => {
       disposed = true; stop(); control.current = null;
       image.onload = null; image.onerror = null;
       element.removeEventListener('webglcontextlost', fail);
       renderer?.destroy();
     };
-  }, [id]);
+  }, [id, imageUrl]);
   return <>
     <canvas ref={canvas} width={512} height={768} aria-hidden="true"
       data-testid={`oddling-puppet-${id}`} data-rig-id={id}
@@ -96,7 +107,8 @@ function PuppetCanvas({ id, playing }) {
 }
 
 // Presentation only: no generation, upload, audio, or credit-bearing action.
-export function OddlingGalleryPreview({ id, playing, children }) {
+// `onDemand` mounts the canvas only while it plays: a browser keeps a small number of WebGL contexts, fewer than the wall has cards.
+export function OddlingGalleryPreview({ id, playing, children, image = `/oddlings/portraits/${id}.webp`, onDemand = false, className = 'aspect-[4/5] bg-vx-base' }) {
   const frame = useRef(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -107,10 +119,10 @@ export function OddlingGalleryPreview({ id, playing, children }) {
   }, []);
   return (
     <div ref={frame} data-testid={`oddling-preview-${id}`} data-preview-running={playing && visible}
-      className="flex aspect-[4/5] items-center justify-center overflow-hidden bg-vx-base">
+      className={`flex items-center justify-center overflow-hidden ${className}`}>
       <div className={styles.portrait}>
         {children}
-        {visible && puppetRig(id) && <PuppetCanvas id={id} playing={playing && visible} />}
+        {visible && (!onDemand || playing) && puppetRig(id) && <PuppetCanvas id={id} image={image} playing={playing && visible} />}
       </div>
     </div>
   );

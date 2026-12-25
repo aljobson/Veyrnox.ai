@@ -12,11 +12,10 @@ export function OddlingExploreFilters({ source, kind, onSource, onKind }) {
   const counts = exploreKindCounts(source);
   return (
     <>
-      <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label={t("app.oddlings.explore.source")}>
+      <div className="mt-6 flex flex-wrap justify-center gap-2" role="tablist" aria-label={t("app.oddlings.explore.source")}>
         {ODDLING_EXPLORE_TABS.map(({ id, label }) => <button key={id} type="button" role="tab" aria-selected={source === id} onClick={() => onSource(id)} className={chip(source === id)}>{label}</button>)}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("app.oddlings.explore.showLabel")}>
-        <span className="text-xs font-semibold text-vx-fg-faint">{t("app.oddlings.explore.show")}</span>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2" role="group" aria-label={t("app.oddlings.explore.showLabel")}>
         {ODDLING_KIND_FILTERS.map(({ id }) => (
           <button key={id} type="button" aria-pressed={kind === id} disabled={!counts[id]} onClick={() => onKind(id)} className={`${chip(kind === id)} disabled:cursor-not-allowed disabled:opacity-40`}>
             {id === 'human' ? t('app.oddlings.explore.human') : t('oddlings.group.creature')} · {locale === 'en' ? counts[id] : counts[id].toLocaleString(localeTag(locale))}

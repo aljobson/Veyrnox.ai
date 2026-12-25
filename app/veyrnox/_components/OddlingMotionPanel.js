@@ -11,7 +11,7 @@ import { ODDLING_MOTIONS } from '../_lib/oddlingStudio';
 export function OddlingMotionPanel({ portrait, priceLine, motionId, onMotion }) {
   const { t } = useI18n();
   return (
-    <section className="mt-5 rounded-2xl border border-vx-accent/30 bg-vx-accent/[0.04] p-4">
+    <section className="rounded-xl border border-vx-accent/30 bg-vx-accent/[0.04] p-4">
       {portrait && <><Image src={portrait.image} alt={t('app.oddlings.motion.frame', { name: portrait.name })} width={1024} height={1536} className="mx-auto mb-3 h-56 w-full object-contain" /><p className="mb-3 text-xs text-vx-fg-body">{t('app.oddlings.motion.photo', { name: portrait.name })}</p></>}
       <p className="mb-3 text-xs text-vx-accent">{priceLine}</p>
       <span className="text-xs font-semibold text-vx-accent">{t("app.oddlings.motion.title")}</span>

@@ -15,6 +15,12 @@ export const ODDLING_KIND_FILTERS = [
 // to look different from each other (body, hair, fashion, a creature).
 export const ODDLING_HERO_IDS = ['duchess-volume', 'pam-bouffant', 'madame-scissors', 'tuesday-triangle', 'mossbyte'];
 
+// The wall shows each character on white (public/oddlings/cards, cut from the same portrait at the same size, so a
+// puppet rig fits both). A few are framed from the waist up so the wall is not one repeated silhouette.
+export const ODDLING_CLOSE_UP_IDS = ['bughead-brenda', 'vera-static', 'mister-monday', 'taffy-tessa', 'auntie-antenna', 'mossbyte', 'receipt-wraith'];
+export const cardImage = (id) => `/oddlings/cards/${id}.webp`;
+export const isCloseUp = (id) => ODDLING_CLOSE_UP_IDS.includes(id);
+
 const DEEP_LINK_PARAM = 'oddling';
 const DEEP_LINK_MAX = 80;
 
