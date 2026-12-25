@@ -4,12 +4,14 @@
 -- Evidence (owner's paid probes, 2026-12-25, Crun prod key, scripts/probe-crun.mjs; charges read in crun.ai/logs):
 --   text   task e5f715f8-d3ad-4299-8a8b-b1cf165e50ea: 65.73 Crun credits, 82 s, 5.06 s 1280x720 H.264 with sound, 4,198,505 bytes.
 --   photo  task 92c18957-dda5-48ad-93e3-0b45a01bf729: 65.73 Crun credits, 87 s, 5.06 s 1280x720 H.264 with sound, 5,515,992 bytes.
---   Both outputs on static.mediaoss.bar (on the R2 copy allowlist).
+--   long   task ea784d77-4a5a-486e-bdca-fa565636034a: 391.69 Crun credits, 152 s, 30.08 s 1280x720 H.264 with sound, 24,684,848
+--          bytes (the copy limit is 60 MB). Six units cover it: 391.69 x 1.5 = 588 <= 594.
+--   All outputs on static.mediaoss.bar (on the R2 copy allowlist).
 -- Price: 0739 staged the list price (65 Crun credits, 98 ours). Crun billed 65.73, so 65.73 / 206 = $0.3191 and
 --   ceil(65.73 x 1.5) = 99. Floor (cost x 1,000,000 <= credits x 3245): 319,100 <= 321,255. Longer clips cost whole 5 s units.
 -- 1080p is not sold: a 30 s 1080p probe (task 44349123-52d1-44b7-8d68-dc2d5f4aeef9, 786.88 Crun credits, 24,988,774 bytes) came back
 --   as 10-bit HEVC, which some browsers cannot play. The Worker of this change refuses the choice.
--- NOT established: a 720p clip longer than 5 s, people, or aspect ratios other than 16:9.
+-- NOT established: a photo clip longer than 5 s, people, or aspect ratios other than 16:9.
 -- Apply after 0739 and after the Worker without the 1080p choice is live.
 -- Idempotent. Rollback: a forward migration setting active = false for both rows.
 
