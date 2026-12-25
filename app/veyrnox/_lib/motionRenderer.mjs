@@ -117,6 +117,27 @@ function copy(ctx, text, x, bottom, width, maxHeight, initial, weight, color) {
   return bottom;
 }
 
+function drawWave(ctx,w,h,accent,{style,bars}) {
+  const unit=Math.min(w,h);
+  ctx.save();
+  ctx.translate(w*.5,h*.5);
+  ctx.fillStyle=accent;
+  ctx.shadowColor='#04060b99';
+  ctx.shadowBlur=unit*.008;
+  const step=w*.78/bars.length;
+  for(const [index,level] of bars.entries()){
+    const height=unit*(.007+level*.21);
+    if(style==='ring'){
+      ctx.rotate(TAU/bars.length);
+      ctx.fillRect(-unit*.006,unit*.19,unit*.012,height*.72);
+    }else{
+      const x=(index-bars.length/2)*step;
+      ctx.fillRect(x,-height/2,step*.7,height);
+    }
+  }
+  ctx.restore();
+}
+
 export function drawMotion(ctx, template, project, time, pictures = [], artwork = false) {
   const { width: w, height: h } = ctx.canvas;
   const raw = Math.max(0, time / project.seconds);
@@ -124,6 +145,8 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
   const phase = raw - Math.floor(raw);
   const scene = project.scenes[index];
   const image = pictures[index];
+  const next=pictures[index+1];
+  const blending=image && scene.camera?.blend && next && !next.videoWidth && project.scenes[index+1];
   const accent = project.accent;
   const size = Math.min(w, h);
   const pad = size * 0.078;
@@ -132,6 +155,12 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
   ctx.fillRect(0, 0, w, h);
   if (image) {
     drawSource(ctx,scene,index,phase,pictures);
+    if(blending){
+      ctx.save();
+      ctx.globalAlpha=phase*phase*(3-2*phase);
+      drawSource(ctx,project.scenes[index+1],index+1,0,pictures);
+      ctx.restore();
+    }
   } else {
     ctx.save();
     const wide = w > h * 1.2;
@@ -152,12 +181,13 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
     const width = full ? w : size * scale;
     const height = full ? h : Math.min(h * 0.38, width * video.videoHeight / video.videoWidth);
     const x = full ? 0 : layout === 'right' ? w - width - pad : pad;
-    const y = full ? 0 : (h - height) / 2;
+    const y = full ? 0 : pad + (h - height - pad*2) * (pictures.voice.vertical ?? .5);
     const fit = Math.max(width / video.videoWidth, height / video.videoHeight);
     const sw = width / fit, sh = height / fit;
     ctx.drawImage(video, (video.videoWidth-sw)/2, (video.videoHeight-sh)/2, sw, sh, x,y,width,height);
     if (!full) { ctx.strokeStyle = accent; ctx.lineWidth = size * .004; ctx.strokeRect(x,y,width,height); }
   }
+  if (pictures.wave && !artwork) drawWave(ctx,w,h,accent,pictures.wave);
   if (!artwork) {
     const shade = ctx.createLinearGradient(0, 0, 0, h);
     shade.addColorStop(0, '#04060bbd');
@@ -190,9 +220,10 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
     }
     ctx.fillStyle = '#050711';
     if (project.transition === 'fade') {
-      ctx.globalAlpha = clamp(Math.max(1 - phase * 10, phase * 10 - 9));
+      const joined=image && !image.videoWidth && project.scenes[index-1]?.camera?.blend && pictures[index-1];
+      ctx.globalAlpha = clamp(Math.max(joined?0:1 - phase * 10, blending?0:phase * 10 - 9));
       ctx.fillRect(0,0,w,h);
-    } else if (project.transition !== 'cut') {
+    } else if (!blending && project.transition !== 'cut') {
       ctx.fillRect(0, 0, w, h * clamp((phase - 0.93) / 0.07));
     }
   }

@@ -49,6 +49,12 @@ In **Versions of this scene**, review one to four independent takes. The approva
 
 [The English catalogue](../../lib/i18n/messages/motion/en.mjs) includes original shot directions. Each approved card has a muted H.264 web copy and a JPEG poster. Keep source videos, job ledgers and credentials outside public assets. Update [the media manifest](../../app/veyrnox/_lib/motionMedia.mjs) after reviewing the crop, motion and framing. A missing or unapproved video uses the motion graphics treatment.
 
+## Project drafts
+
+The 250 project drafts are separate from the 127 video previews. Search by subject or choose a collection. Each draft opens with three editable shots, camera and colour settings and a brief. Add your own footage or review a live generation quote. The price changes with the selected model and settings. Opening a draft does not submit a job.
+
+Copy the starter link to share the original draft. Use Save project to preserve your edits. A shared link contains only the starter selection.
+
 ## Camera and effects
 
 Choose a scene with template footage, a photo or a video. Pick a camera movement or choose a custom start and end crop. Apply a colour treatment to one scene or copy the look to all scenes. Each scene keeps its own framing and layout. Save the project to keep these settings. The preview and video export use the same renderer.
@@ -59,6 +65,12 @@ Split layouts use photos from neighbouring scenes and repeat the current source 
 
 Start with a project frame or choose a local JPEG, PNG or WebP design. Place it on one of 21 illustrated products. Set the background, surface, fit, scale and rotation. Choose a square, landscape or portrait export. Download a PNG or select up to six formats for a ZIP. Mockups are separate from the timeline and use no generation credits.
 
+## Export sizes
+
+Choose separate resolutions for video and PNG frames. The size menu shows exact dimensions for the current aspect ratio. The video fits within the selected frame, up to 3840 × 2160 in landscape or 2160 × 3840 in portrait. PNGs can reach 4096 pixels on the long side. Browser and encoder limits apply. Resizing cannot recover source detail or change the model price.
+
+To blend one scene into a still image, add a photo to the next scene and enable the blend in Camera and effects. This uses a local dissolve between frames.
+
 ## Trim and highlights
 
 Open the range controls under the preview. Adjust the start and end or choose a length that fits the timeline. Play and export use the same range, including the presenter, audio and burned captions. Download clip SRT to start the selected subtitles at zero. Reset the range with Full timeline. A saved project keeps the whole timeline and the selected range. Changing the scene count or length clears that selection.
@@ -68,6 +80,20 @@ Apply a timed transcript to suggest up to three passages. Search a phrase and ch
 ## Public links
 
 Import products accepts public detail links from Amazon US, eBay US, Etsy, TikTok Shop and Mercado Libre Mexico, plus public posts from X, LinkedIn and SoundCloud. Use the full page address. The signed-in importer reads public page metadata with a fixed list of hosts and paths. It ignores tracking parameters and excludes redirects, embedded media and restricted pages. If a page has no readable preview, enter the title, description and any price manually. Check the text before applying it. Post excerpts fill available scenes in order. Add licensed media separately.
+
+## Build a campaign
+
+Choose a campaign style and placement. Review the subject, opening line, detail, offer and closing action. The four-shot draft sets the framing, text, format and camera movements. Applying a draft keeps local scene media and checks whether existing media or captions would fall outside the new timeline. Review any existing audio, captions and recurring details before exporting.
+
+Download seven project formats to keep the current project intact. The ZIP contains an editable project and shot directions for each placement. Open a project and choose a compatible model to generate. These files exclude media, captions and private project notes.
+
+## Photo and illustration
+
+Use a library image or describe the subject. Search 51 treatments and edit the art direction. Review one image for the current scene or a set with different views, one per scene. Check the reference, model, prompts and total before generating. Applying a set can replace existing media. Generated views can vary in product details, so check them against your original. Background removal and upscaling open available tools in a separate tab.
+
+## Audio and presenter position
+
+In Transcript, attach a local recording and apply it with or without recognition. Choose waveform bars or a pulse ring to animate the recent audio level. Speech filtering reduces low rumble and compresses louder passages. For a video overlay, use the left or right layout, then set its size and vertical position. These controls belong to the local audio track and must be reapplied when relinking media.
 
 ## Release checks and limits
 

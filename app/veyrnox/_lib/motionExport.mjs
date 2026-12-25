@@ -1,6 +1,6 @@
 import { startVoice } from './motionVoice.mjs';
 import { drawMotion } from './motionRenderer.mjs';
-import { coreFormats, formats } from './motionFormats.mjs';
+import { coreFormats, formats, outputSize, videoSizes } from './motionFormats.mjs';
 import { clipRange } from './motionCuts.mjs';
 import { shotPrompt } from './motionTemplates.mjs';
 import { projectArchive } from './projectArchive.mjs';
@@ -69,11 +69,16 @@ export function motionFormat(withAudio = false) {
 // throttles animation frames, so cancel instead of returning a frozen movie.
 export async function recordMotion(canvas, template, project, pictures, signal, onTime, reel) {
   const {from,to} = clipRange(project);
+  const original=[canvas.width,canvas.height];
   const voice = startVoice(pictures.voice, from, to, true);
   try {
     await Promise.all([voice?.ready, seekMotion(project, pictures, reel, from, signal)]);
+    if(project.movieSize) [canvas.width,canvas.height]=outputSize(project.ratio,project.movieSize,videoSizes);
     return await capture(canvas, template, project, pictures, signal, onTime, reel, voice);
-  } finally { voice?.close(); }
+  } finally {
+    if(project.movieSize) [canvas.width,canvas.height]=original;
+    voice?.close();
+  }
 }
 
 function capture(canvas, template, project, pictures, signal, onTime, reel, voice) {
@@ -107,7 +112,8 @@ function capture(canvas, template, project, pictures, signal, onTime, reel, voic
     }
     try {
       const ctx = canvas.getContext('2d');
-      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5000000 });
+      const videoBitsPerSecond = Math.min(30000000,Math.max(5000000,canvas.width*canvas.height*4));
+      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond });
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       recorder.onerror = () => fail(new Error('encoder'));
       recorder.onstop = () => {
