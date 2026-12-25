@@ -53,11 +53,11 @@ export default function BeatPromptDock({ open, disabled = false }) {
         <input className={`${input} w-full rounded-full border-0 bg-vx-base`} maxLength={400} disabled={disabled} value={prompt} placeholder={t(EXAMPLE_PROMPT_KEYS[0])} onChange={e => setPrompt(e.target.value)} />
       </label>
       <label className="min-w-0 flex-1 md:flex-none"><span className="sr-only">{t('app.music.beat.dock.instrument')}</span>
-        <select className={`${input} w-full rounded-full border-0 bg-vx-base px-4`} disabled={disabled} value={family} onChange={e => setFamily(e.target.value)}>
+        <select className={`${input} w-full md:w-auto rounded-full border-0 bg-vx-base px-4`} disabled={disabled} value={family} onChange={e => setFamily(e.target.value)}>
           <option value="">{`${t('app.music.beat.dock.instrument')}: ${t('app.music.beat.dock.family.custom')}`}</option>{DOCK_FAMILIES.map(f => <option key={f} value={f}>{t(`app.music.beat.dock.family.${f}`)}</option>)}</select>
       </label>
       <label className="min-w-0 flex-1 md:flex-none"><span className="sr-only">{t('app.music.beat.ui.key')}</span>
-        <select className={`${input} w-full rounded-full border-0 bg-vx-base px-4`} disabled={disabled} value={key} onChange={e => setKey(e.target.value)}>
+        <select className={`${input} w-full md:w-auto rounded-full border-0 bg-vx-base px-4`} disabled={disabled} value={key} onChange={e => setKey(e.target.value)}>
           <option value="">{`${t('app.music.beat.ui.key')}: ${t('app.music.beat.ui.auto')}`}</option>{BEAT_AI_KEYS.map(k => <option key={k} value={k}>{k}</option>)}</select>
       </label>
       <button type="submit" className={`${action} w-full shrink-0 rounded-full px-6 md:w-auto`} disabled={disabled || !text}>{t('app.music.beat.ui.generate')}</button>
