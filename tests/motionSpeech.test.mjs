@@ -5,7 +5,19 @@ import { speechEdit, wordChoices, presenterTime } from '../app/veyrnox/_lib/moti
 import { storyboard, productArchive, sizes, plans } from '../app/veyrnox/_lib/motionPlans.mjs';
 import { readMotion, startMotion, motionTemplates, shotPrompt } from '../app/veyrnox/_lib/motionTemplates.mjs';
 import { motionDocuments } from '../app/veyrnox/_lib/motionExport.mjs';
+import { localVideo, templateVideo } from '../app/veyrnox/_lib/motionPlayback.mjs';
 import { readProducts } from '../app/veyrnox/_lib/motionProducts.mjs';
+
+test('local clips and catalogue IDs have separate inputs and reject non-video data before creating players', async () => {
+  await assert.rejects(templateVideo(new Blob(['not a template'])), /media/);
+  await assert.rejects(templateVideo('https://example.org/clip.mp4'), /media/);
+  await assert.rejects(localVideo('first-light'), /media/);
+  await assert.rejects(localVideo(new Blob(['short'])), /media/);
+  await assert.rejects(localVideo(new Blob(['This is plain text'], {type:'video/mp4'})), /media/);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(localVideo(new Blob(['unused']),controller.signal),{name:'AbortError'});
+});
 
 const project = startMotion(motionTemplates[0]);
 const { cues: groups } = speechResultCaptions({ text:'One two three', chunks:[
