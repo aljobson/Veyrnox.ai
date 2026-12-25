@@ -6,9 +6,6 @@ import { templateById } from './templates.mjs';
 // written into every shot that is sent (promptRules.mjs).
 export const LOOK_MAX = 200;
 export const SHOT_MAX = 800;
-// The phone app's prompt box only. The site's box takes the chosen model's own limit, as Create a Video does (promptMaxOf in
-// model.mjs). With a prompt this long the longest default shot and a full character still fit SHOT_MAX in every language.
-export const PROMPT_MAX = 280;
 export const CHARACTER_MAX = 200;
 export const MIN_SECONDS = 5;
 export const MAX_SECONDS = 30;

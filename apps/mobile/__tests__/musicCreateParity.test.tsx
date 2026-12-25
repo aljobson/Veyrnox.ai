@@ -6,7 +6,7 @@ import MusicCreate from '../src/app/(app)/music/create';
 import { useRequestedType } from '../src/components/create/createHost';
 import { ApiError, type ApiClient } from '../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
-import { PROMPT_MAX as VIDEO_WORDS_MAX } from '../src/lib/music/video/shared';
+import { SONG_PROMPT_MAX } from '../src/lib/music/createHandoff';
 import { requestCreateType, takeRequestedCreateType } from '../src/lib/createType';
 import { t } from '../src/lib/i18n';
 import { getMusicCreateSession } from '../src/lib/music/createSession';
@@ -317,10 +317,10 @@ test.each([true, false])('personal words get a working choice even with a price 
         await choose(TYPES[2]); expect(mockReplace).toHaveBeenCalledWith({ pathname: '/music/videos/new', params: { idea: 'A slow waltz' } });
         await choose(TYPES[0]); expect(takeRequestedCreateType()).toEqual({ type: 'image', words: 'A slow waltz' });
     });
-    test('words too long for a music video stay here, and it says by how much', async () => {
-        await mount(); await type(t('music.create.prompt'), 'a'.repeat(VIDEO_WORDS_MAX + 2)); await choose(TYPES[2]);
-        expect(mockReplace).not.toHaveBeenCalled();
-        expect(shows(t('facelessReel.over', { over: 2 }))).toBe(true);
+    test('the longest song description goes to a music video whole, because that takes more', async () => {
+        const longest = 'a'.repeat(SONG_PROMPT_MAX);
+        await mount(); await type(t('music.create.prompt'), longest); await choose(TYPES[2]);
+        expect(mockReplace).toHaveBeenCalledWith({ pathname: '/music/videos/new', params: { idea: longest } });
     });
     test('lyrics are never handed on as a description', async () => {
         await mount(); await type(t('music.create.prompt'), 'A slow waltz'); await press('tab', t('music.create.lyrics'));

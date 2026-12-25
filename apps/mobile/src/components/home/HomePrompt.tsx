@@ -7,7 +7,7 @@ import { t } from '../../lib/i18n';
 import type { CatalogModel, Kind } from '../../lib/media';
 import { ds } from '../../theme';
 import { SONG_PROMPT_MAX } from '../../lib/music/createHandoff';
-import { PROMPT_MAX as VIDEO_WORDS_MAX } from '../../lib/music/video/shared';
+import { MUSIC_VIDEO_MODELS } from '../../lib/music/video/shared';
 import type { CreateType } from '../create/CreateTypeTabs';
 import { Button, Card, Chip, Text, TextField, themedStyles, useThemedStyles } from '../ui';
 import { PromptRing } from './PromptRing';
@@ -15,7 +15,7 @@ import { PromptRing } from './PromptRing';
 const CHOICES = [
     { type: 'image', chip: 'mediaKind.image', action: 'explore.makeImage' },
     { type: 'video', chip: 'mediaKind.video', action: 'explore.makeVideo' },
-    { type: 'musicVideo', chip: 'explore.kind.musicVideo', action: 'create.goal.musicVideo', max: VIDEO_WORDS_MAX },
+    { type: 'musicVideo', chip: 'explore.kind.musicVideo', action: 'create.goal.musicVideo', max: MUSIC_VIDEO_MODELS[0].promptMax },
     { type: 'song', chip: 'explore.kind.song', action: 'create.goal.song', max: SONG_PROMPT_MAX },
 ] as const satisfies readonly { type: CreateType; chip: string; action: string; max?: number }[];
 

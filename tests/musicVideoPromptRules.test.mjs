@@ -21,8 +21,11 @@ const en = tOf(await appMessagesFor('en'));
 const styleOf = (id, templateId = null) => (templateId ? en(`app.music.video.template.${templateId}.look`) : en(`app.music.video.look.${id}.text`));
 const LINE = 'x'.repeat(120);
 
-test('A2: one shared limit each for the phone prompt (280) and the character (200), and no second copy', () => {
-  assert.equal(board.PROMPT_MAX, 280);
+// A prompt this long always fits, whatever the language, style and character.
+const ALWAYS_FITS = 280;
+
+test('A2: one shared limit for the character (200); the prompt takes the limit of the model on the site and in the app', () => {
+  assert.equal('PROMPT_MAX' in board, false);
   assert.equal(board.CHARACTER_MAX, 200);
   assert.equal(board.LOOK_MAX, 200);
   assert.equal(board.SHOT_MAX, 800);
@@ -34,7 +37,7 @@ test('A8: text over a limit is cut only with a flag the screen can show, by code
   assert.deepEqual(rules.limitText('abcd', 3), { text: 'abc', cut: true });
   const emoji = '😀'.repeat(5);
   assert.deepEqual(rules.limitText(emoji, 3), { text: '😀'.repeat(3), cut: true });
-  assert.equal(rules.limitText('a'.repeat(281), board.PROMPT_MAX).text.length, 280);
+  assert.equal(rules.limitText('a'.repeat(281), 280).text.length, 280);
 });
 
 test('A3: the look carries mode, style, a default performer when no character is typed, and the singing line; <= 200 in every combination', () => {
@@ -68,7 +71,7 @@ test('A3: the prompt and the character are written into every shot that is sent,
   assert.doesNotMatch(board.buildProductionLook({ mode: 'story', style: styleOf('film') }), /Rain on the window|fox/);
 });
 
-test('A4: the longest default shot, with a full prompt and character, fits 800 in all 11 languages', async () => {
+test('A4: the longest default shot, with a 280-character prompt and a full character, fits 800 in all 11 languages', async () => {
   let worst = { length: 0 };
   for (const { code } of LOCALES) {
     const t = tOf(await appMessagesFor(code));
@@ -78,7 +81,7 @@ test('A4: the longest default shot, with a full prompt and character, fits 800 i
         // Four shots of 8 seconds and six of 5 seconds hold every framing there is.
         const shots = [8, 5].flatMap((shotSeconds) => board.buildStoryboard(t, { lyrics: Array(6).fill(LINE).join('\n'), part, mode, templateId, shotSeconds }));
         assert.equal(shots.length, 10);
-        const sent = rules.composeShots(shots, { prompt: 'p'.repeat(board.PROMPT_MAX), character: 'c'.repeat(board.CHARACTER_MAX) });
+        const sent = rules.composeShots(shots, { prompt: 'p'.repeat(ALWAYS_FITS), character: 'c'.repeat(board.CHARACTER_MAX) });
         for (const text of sent) {
           if (cp(text) > worst.length) worst = { length: cp(text), code, mode, templateId };
           assert.equal(board.textProblem(text, board.SHOT_MAX), null, `${code} ${mode} ${templateId}: ${cp(text)}`);
