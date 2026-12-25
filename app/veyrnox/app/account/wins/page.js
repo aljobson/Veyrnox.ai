@@ -11,6 +11,7 @@ import { WinsHighlights } from '../../../_components/wins/WinsHighlights';
 import { WinsTimeline } from '../../../_components/wins/WinsTimeline';
 import { WinsModels } from '../../../_components/wins/WinsModels';
 import { WinsEditing, WinsSocial } from '../../../_components/wins/WinsPanels';
+import { RecapLink } from '../../../_components/recap/RecapLink';
 import { useYourWins } from '../../../_lib/yourWins';
 export default function YourWins() {
     const { t, locale } = useI18n();
@@ -21,6 +22,7 @@ export default function YourWins() {
     const value = data?.[range];
     return <><AppNav /><Main className="mx-auto max-w-[1100px] space-y-6 px-4 py-10 sm:px-8">
         <h1 className="text-3xl font-black">{t('wins.title')}</h1>
+        {data?.recap === true && <RecapLink />}
         {!value ? <p className="text-vx-fg-muted">{t(loading ? 'wins.loading' : 'wins.unavailable')}</p> : <>
             <div role="group" aria-label={t('wins.title')} className="flex gap-2">{Object.entries({ week: t('wins.week'), all: t('wins.all') }).map(([key, label]) => <button key={key} type="button" aria-pressed={range === key} onClick={() => setRange(key)} className={`min-h-12 rounded-full border px-5 ${range === key ? 'border-vx-accent bg-vx-accent/10' : 'border-vx-border'}`}>{label}</button>)}</div>
             <WinsHero value={value} period={t(`wins.${range}`)} />

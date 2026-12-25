@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { rpc, envConfig, SupabaseError } from '../../../../packages/db/supabase-client.js';
 import { yourWinsEnabled, winsProjection } from '../../../../lib/yourWins.js';
+import { recapAllowed } from '../../../../lib/recap.js';
 import { accountReadLimit } from '../../../../lib/accountReadLimit.js';
 import { isUuidLoose } from '../../../../lib/validate.js';
 import { isConfigured as r2IsConfigured, envConfig as r2EnvConfig } from '../../../../packages/adapters/r2.js';
@@ -32,7 +33,11 @@ export async function GET(req) {
             .catch(() => console.error('[wins] video lengths unavailable'));
         const detail = new URL(req.url).searchParams.get('view') === 'detail';
         const result = await readWins(authId, detail, cfg);
-        if (result?.ok === true) return json(winsProjection(result, process.env, { detail }));
+        if (result?.ok === true) {
+            // The page offers the recap only when the server says so (ADR-0407). A failed check hides the link, not the page.
+            const recap = detail && await recapAllowed(authId, cfg).catch(() => false);
+            return json({ ...winsProjection(result, process.env, { detail }), ...(recap ? { recap } : {}) });
+        }
         if (result?.code === 'ACCOUNT_UNAVAILABLE') return json({ error: 'account_unavailable' }, 403);
     } catch { /* Never log upstream payloads. */ }
     console.error('[wins] request failed');
