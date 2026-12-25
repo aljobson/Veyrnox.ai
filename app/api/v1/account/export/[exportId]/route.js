@@ -2,6 +2,15 @@ import { rpc, envConfig } from '../../../../../../packages/db/supabase-client.js
 import { privacyExportEnabled, UUID_RE, exportJson as json, exportCursor, exportLedgerRow, exportPageLimit } from '../../../../../../lib/privacyExport.js';
 import { missingDedicatedExportReader } from '../../../../../../lib/privacyExportCompatibility.js';
 import { withClientModelIds } from '../../../../../../lib/privateModelIds.js';
+import { musicBeatCloudEnabled } from '../../../../../../lib/musicBackend.js';
+
+const DEDICATED_READERS = Object.freeze({
+    music_albums: 'read_music_album_export_page',
+    music_daily_allowance: 'read_music_daily_allowance_export_page',
+    music_beats: 'read_music_beat_export_page',
+    music_beat_versions: 'read_music_beat_version_export_page',
+});
+const BEAT_SECTIONS = Object.freeze(['music_beats', 'music_beat_versions']);
 
 export async function GET(req, context) {
     const authId = req.headers.get('x-veyrnox-auth-id');
@@ -20,10 +29,7 @@ export async function GET(req, context) {
     let result;
     try {
         const aal = req.headers.get('x-veyrnox-auth-aal') || 'aal1';
-        const dedicatedReader = {
-            music_albums: 'read_music_album_export_page',
-            music_daily_allowance: 'read_music_daily_allowance_export_page',
-        }[args.p_section];
+        const dedicatedReader = DEDICATED_READERS[args.p_section];
         result = dedicatedReader
             ? await rpc(dedicatedReader, { p_auth_id: authId, p_aal: aal, p_export_id: exportId,
                 p_after: args.p_after, p_key: args.p_key, p_page_size: null }, cfg)
@@ -31,7 +37,9 @@ export async function GET(req, context) {
     } catch (error) {
         // Code can deploy before its dedicated migration. A missing reader means
         // rows for that section cannot exist yet, so preserve the legal export.
-        if (['music_albums', 'music_daily_allowance'].includes(args.p_section)
+        // Beat tables are older than their reader: with cloud saving on, rows may exist and must not be left out silently.
+        if (Object.hasOwn(DEDICATED_READERS, args.p_section)
+            && !(BEAT_SECTIONS.includes(args.p_section) && musicBeatCloudEnabled())
             && missingDedicatedExportReader(error)) result = { ok: true, rows: [], next: null };
         /* never return or log database text */
     }
