@@ -54,8 +54,16 @@ test('signs the client secret the way Apple asks', async () => {
         Buffer.from(signature, 'base64url'), new TextEncoder().encode(`${head}.${body}`)), true);
 });
 
+test('without a linked Apple identity the one-time code is never exchanged', async () => {
+    apple();
+    for (const subject of [null, undefined, '']) {
+        assert.equal(await revokeAppleAccess(CODE, subject, env), false);
+    }
+    assert.deepEqual(calls, []);
+});
+
 test('a different Apple ID on the phone is left alone and reported as not disconnected', async () => {
-    for (const [answer, subject] of [[idToken('someone-else'), SUBJECT], [idToken(SUBJECT), null], ['garbage', SUBJECT], [undefined, SUBJECT]]) {
+    for (const [answer, subject] of [[idToken('someone-else'), SUBJECT], ['garbage', SUBJECT], [undefined, SUBJECT]]) {
         calls = [];
         apple({ token: { status: 200, body: { refresh_token: 'r-secret', id_token: answer } } });
         assert.equal(await revokeAppleAccess(CODE, subject, env), false);
