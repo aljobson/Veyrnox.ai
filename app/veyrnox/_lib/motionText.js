@@ -67,7 +67,7 @@ const english = {
   "importUrl": "Read product",
   "importFeed": "Import CSV, JSON or saved HTML",
   "fromShop": "Veyrnox.ai products",
-  "storeHint": "Use a public myshopify.com product link or a catalogue file with up to 500 items. Review prices and currency. Add your product photography separately.",
+  "storeHint": "Use a product link from an approved Shopify store or a catalogue file with up to 500 items. Review prices and currency. Add your product photography separately.",
   "reading": "Reading catalogue…",
   "importError": "No products imported. Check the store address or try a CSV with Title, SKU and Price columns.",
   "variant": "Product or variant",

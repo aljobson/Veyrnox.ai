@@ -13,13 +13,15 @@ export function productLink(value) {
   } catch { return ''; }
 }
 
-export function storeEndpoint(url) {
+export function storeEndpoint(url, allowedHosts = '') {
   const clean = productLink(url);
   if (!clean) return null;
   const { hostname, pathname } = new URL(clean);
-  if (!/^[a-z0-9][a-z0-9-]{0,62}\.myshopify\.com$/.test(hostname)) return null;
+  // Select the destination from operator configuration, never from the submitted link.
+  const shop = allowedHosts.split(',').map(host => host.trim().toLowerCase()).find(host => host === hostname);
+  if (!shop || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.myshopify\.com$/.test(shop)) return null;
   const path = pathname.match(/^\/(?:collections\/[\w-]+\/)?products\/([\w-]+)(?:\.js|\.json)?\/?$/);
-  return path ? 'https://' + hostname + '/products/' + path[1] + '.js' : null;
+  return path ? 'https://' + shop + '/products/' + path[1] + '.js' : null;
 }
 
 function csvRows(text) {

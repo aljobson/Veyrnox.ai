@@ -13,7 +13,8 @@ export async function POST(request) {
   try {
     body = JSON.parse(new TextDecoder().decode(await readBoundedBody(request.body, 4096, request.signal)));
   } catch { return reply({ error: 'invalid_request' }, 400); }
-  const endpoint = typeof body?.url === 'string' && body.url.length <= 1024 && storeEndpoint(body.url);
+  const endpoint = typeof body?.url === 'string' && body.url.length <= 1024
+    && storeEndpoint(body.url, process.env.STOREFRONT_ALLOWED_HOSTS);
   if (!endpoint) return reply({ error: 'unsupported_store' }, 400);
   // Rebuild only an allowed public product endpoint. No store credentials,
   // arbitrary ports, private hosts, forwarded headers or redirects.

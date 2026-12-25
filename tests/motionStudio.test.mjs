@@ -23,10 +23,10 @@ test('storefront only accepts an authenticated public store product lookup', asy
   const url = 'https://demo.myshopify.com/collections/sale/products/shirt?tracking=1';
   for (const bad of ['http://demo.myshopify.com', 'https://demo.myshopify.com.example.org',
     'https://localhost', 'https://a.b.myshopify.com', 'https://x@demo.myshopify.com', 'https://demo.myshopify.com:8443']) {
-    assert.equal(storeEndpoint(bad + '/products/item'), null);
+    assert.equal(storeEndpoint(bad + '/products/item', 'demo.myshopify.com'), null);
   }
-  const request = (headers = {}) => new Request('https://veyrnox.ai/api/v1/storefront', {
-    method: 'POST', body: JSON.stringify({url}), headers,
+  const request = (headers = {}, link = url) => new Request('https://veyrnox.ai/api/v1/storefront', {
+    method: 'POST', body: JSON.stringify({url: link}), headers,
   });
   const fetch = t.mock.method(globalThis, 'fetch', async (target, options) => {
     assert.equal(target, 'https://demo.myshopify.com/products/shirt.js');
@@ -41,8 +41,20 @@ test('storefront only accepts an authenticated public store product lookup', asy
   });
   assert.equal(oversized.headers.has('content-length'), false);
   assert.equal((await POST(oversized)).status, 400);
+  const previous = process.env.STOREFRONT_ALLOWED_HOSTS;
+  t.after(() => {
+    if (previous === undefined) delete process.env.STOREFRONT_ALLOWED_HOSTS;
+    else process.env.STOREFRONT_ALLOWED_HOSTS = previous;
+  });
+  const auth = { 'x-veyrnox-auth-id': crypto.randomUUID() };
+  delete process.env.STOREFRONT_ALLOWED_HOSTS;
+  assert.equal((await POST(request(auth))).status, 400);
+  process.env.STOREFRONT_ALLOWED_HOSTS = '*.myshopify.com';
+  assert.equal((await POST(request(auth))).status, 400);
+  process.env.STOREFRONT_ALLOWED_HOSTS = 'other.myshopify.com, DEMO.myshopify.com ';
+  assert.equal((await POST(request(auth, 'https://unlisted.myshopify.com/products/shirt'))).status, 400);
   assert.equal(fetch.mock.callCount(), 0);
-  const result = await POST(request({'x-veyrnox-auth-id': crypto.randomUUID()}));
+  const result = await POST(request(auth));
   assert.equal(result.status, 200);
   assert.equal((await result.json()).items[0].price, '12.99');
   fetch.mock.mockImplementation(() => Response.redirect('https://example.com/', 302));
