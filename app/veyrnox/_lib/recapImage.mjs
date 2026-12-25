@@ -68,7 +68,8 @@ export async function drawRecapImage(card, { scope, locale }) {
     const colours = { hue: token(card.hue), fg: token('fg'), body: token('fg-body') };
     // Fonts arrive in pieces by alphabet, so every word drawn is named, not only the headline.
     const words = [card.figure ?? '', card.headline, card.line, card.period, APP_NAME].join(' ');
-    await Promise.all([500, 700, 900].map(weight => document.fonts.load(`${weight} 60px ${family}`, words)));
+    // Settled, not all: the list ends in a stand-in for Arial, and one missing font (Android, Linux) rejects the whole request.
+    await Promise.allSettled([500, 700, 900].map(weight => document.fonts.load(`${weight} 60px ${family}`, words)));
     const canvas = Object.assign(document.createElement('canvas'), { width: IMAGE_WIDTH, height: IMAGE_HEIGHT });
     const c = canvas.getContext('2d');
     const measureAt = (weight, px, value) => { c.font = `${weight} ${px}px ${family}`; return c.measureText(value).width; };

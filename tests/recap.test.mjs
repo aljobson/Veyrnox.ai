@@ -158,11 +158,11 @@ test('lines break between words, keep punctuation, and lose nothing', () => {
     assert.ok(wrapLines('毎日欠かさず何かを作りました。', 6, measure, 'ja').every(line => !line.startsWith('。')));
 });
 
-test('the picture waits for the fonts of every word on it, not only the headline', async t => {
+test('the picture asks for the fonts of every word on it, and is still drawn when the stand-in font is missing', async t => {
     const samples = [], before = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
     t.after(() => Object.assign(globalThis, before));
     globalThis.getComputedStyle = () => ({ getPropertyValue: () => '0 0 0', fontFamily: 'Test', direction: 'rtl' });
-    globalThis.document = { fonts: { load: async (font, sample) => { samples.push(sample); } }, createElement: () => { throw new Error('fonts are loaded'); } };
+    globalThis.document = { fonts: { load: async (font, sample) => { samples.push(sample); throw new DOMException('no Arial here', 'NetworkError'); } }, createElement: () => { throw new Error('fonts are loaded'); } };
     const card = { figure: '٦٩', headline: 'صور', line: 'من أصل ١٠٧', period: 'نوفمبر ٢٠٢٦', hue: 'accent' };
     await assert.rejects(drawRecapImage(card, { scope: {}, locale: 'ar' }), /fonts are loaded/);
     assert.equal(samples.length, 3);
