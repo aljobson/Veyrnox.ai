@@ -8,7 +8,8 @@ import { mediaGenerationSources } from '../_lib/chatMedia.js';
 import { motionOffers } from '../_lib/motionDraft.js';
 import { planSequence } from '../_lib/motionSequence.js';
 import { downloadMotion } from '../_lib/motionExport.mjs';
-import { productArchive } from '../_lib/motionPlans.mjs';
+import { publicSource } from '../_lib/motionLinks.mjs';
+import { articleBeats, productArchive } from '../_lib/motionPlans.mjs';
 import { productProject, readProducts } from '../_lib/motionProducts.mjs';
 import { listSocialCommerceProducts } from '../../lib/socialBusinessClient.js';
 import { assertSocialBrandSnapshot, getSocialBrandSnapshot } from '../../lib/socialBrandSelection.js';
@@ -26,6 +27,21 @@ export function ProductImport({ project, patch, say }) {
   const [status, setPhase] = useState('');
   const publish = usePublishEnabled();
   const product = items[index];
+  const source = publicSource(url);
+  const revise = changes => setItems(items.map((item,i)=>i===index?{...item,...changes}:item));
+  function applySource() {
+    if (product.kind !== 'post') return patch(productProject(product, project));
+    const copy=articleBeats(product.description).split('\n');
+    const steps=say('stepsarticle').split('|');
+    patch({
+      subject:product.title.trim(), direction:product.description, footage:false,
+      product:{url:product.url,sku:''},
+      scenes:project.scenes.map((scene,i)=>({
+        ...scene, title:i===0?product.title.slice(0,60):'', line:copy[i]||'',
+        step:steps[Math.round(i*(steps.length-1)/Math.max(1,project.scenes.length-1))],
+      })),
+    });
+  }
   async function load(read) {
     setItems([]);
     setPhase('busy');
@@ -38,11 +54,12 @@ export function ProductImport({ project, patch, say }) {
   return <div className="space-y-3">
     <fieldset disabled={status === 'busy'} className="min-w-0 space-y-3">
       <label className="block">{say('productLink')}
-        <input className={field} type="url" value={url} placeholder={say('storeExample')} onChange={e=>setUrl(e.target.value)} />
+        <input className={field} type="url" maxLength={1024} value={url} placeholder={say('storeExample')} onChange={e=>{setUrl(e.target.value);setItems([]);setPhase('');}} />
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} disabled={!url} onClick={()=>load(async ()=>
           (await gatewayFetch('/storefront',{method:'POST',body:JSON.stringify({url})})).items)}>{say('importUrl')}</button>
+        {source && <button type="button" className={button} onClick={()=>load(()=>[{...source,title:'',description:'',price:'',sku:'',variant:''}])}>{say('manualLink')}</button>}
         <label className={button + ' flex cursor-pointer items-center focus-within:border-vx-accent'}>{say('importFeed')}
           <input type="file" className="sr-only" accept=".csv,.json,.html,.htm" onChange={e=>{
             const file=e.target.files?.[0]; e.target.value='';
@@ -65,15 +82,23 @@ export function ProductImport({ project, patch, say }) {
     <p className="text-xs text-vx-fg-muted">{say('storeHint')}</p>
     {status && <p role="status">{status==='busy' ? say('reading') : say('importError')}</p>}
     {product && <>
+      {product.kind ? <div className="space-y-2">
+        <p className="break-words text-xs text-vx-fg-muted">{product.url}</p>
+        <label className="block">{say('linkedTitle')}<input type="text" maxLength={100} className={field} value={product.title} onChange={e=>revise({title:e.target.value})}/></label>
+        <label className="block">{say('linkedInfo')}<textarea maxLength={320} rows={4} className={field} value={product.description} onChange={e=>revise({description:e.target.value})}/></label>
+        {product.kind==='product' ? <label className="block">{say('linkedPrice')}<input type="text" maxLength={24} className={field} value={product.price} onChange={e=>revise({price:e.target.value})}/></label>
+          : <p className="text-xs text-vx-fg-muted">{say('linkedStory')}</p>}
+      </div> : <>
       <select className={field} aria-label={say('variant')} value={index} onChange={e=>setIndex(Number(e.target.value))}>
         {items.map((p,i)=><option key={i} value={i}>{[p.title,p.variant,p.sku,p.price].filter(Boolean).join(' · ')}</option>)}
       </select>
       <p className="break-words">{product.description}</p>
+      </>}
       {items.length>1 && <>
         <p className="text-xs text-vx-fg-muted">{say('bulkHelp')}</p>
         <button type="button" className={button} onClick={()=>downloadMotion(productArchive(items,project),'products.zip')}>{say('exportAll',{count:items.length})}</button>
       </>}
-      <button type="button" className={button} onClick={()=>patch(productProject(product,project))}>{say('applyProduct')}</button>
+      <button type="button" className={button} disabled={!product.title.trim()} onClick={applySource}>{say('applyProduct')}</button>
     </>}
     {project.product && <p className="break-words text-vx-accent">{[project.subject,project.product.sku,project.product.url].filter(Boolean).join(' · ')}</p>}
   </div>;

@@ -1,6 +1,8 @@
 import { motionConcepts, packs } from '../../../lib/i18n/messages/motion/en.mjs';
 import { productLink } from './motionProducts.mjs';
 import { validateSubtitleCues } from './subtitleTranscript.js';
+import { clipRange } from './motionCuts.mjs';
+import { readCamera } from './motionCamera.mjs';
 import { formats, palette, sceneLengths } from './motionFormats.mjs';
 export const collections = packs.map(([id, name]) => ({ id, name }));
 export const motionTemplates = packs.flatMap(([group, collection, layout, ratio, steps, entries]) =>
@@ -44,6 +46,7 @@ export function readMotion(value) {
     valid(cue?.text,500) && ['number','string'].includes(typeof cue.start) && ['number','string'].includes(typeof cue.end))
     || (cues.length && !validateSubtitleCues(cues,seconds*value.scenes.length).ok))) return null;
   return { version: 1, template: template.id, ratio, accent, brand, subject, direction, seconds, footage: value.footage === true,
+    ...(value.trim ? {trim:clipRange(value)} : {}),
     ...(words?.length ? { words:words.map(({start,end,text})=>({start,end,text})), wordMode:value.wordMode===true } : {}),
     ...(cues ? { cues:cues.map(({start,end,text})=>({start:Number(start),end:Number(end),text})) } : {}),
     ...(Number.isInteger(value.captionTop) && value.captionTop>=0 && value.captionTop<=81 ? {captionTop:value.captionTop} : {}),
@@ -53,8 +56,8 @@ export function readMotion(value) {
     ...(typeof value.treatment==='string' && Object.hasOwn(renderModes,value.treatment) ? {treatment:value.treatment} : {}),
     ...(Object.keys(elements).length ? {elements} : {}),
     ...(['fade','cut','wipe'].includes(value.transition) ? {transition:value.transition} : {}),
-    scenes: value.scenes.map(({ title, line, step, zoom, horizontal, vertical, position }) => ({
-      title, line, step,
+    scenes: value.scenes.map(({ title, line, step, zoom, horizontal, vertical, position, camera }) => ({
+      title, line, step, ...readCamera(camera),
       ...(Number.isInteger(zoom) && zoom>=100 && zoom<=250 ? {zoom} : {}),
       ...(Number.isInteger(horizontal) && horizontal>=0 && horizontal<=100 ? {horizontal} : {}),
       ...(Number.isInteger(vertical) && vertical>=0 && vertical<=100 ? {vertical} : {}),
