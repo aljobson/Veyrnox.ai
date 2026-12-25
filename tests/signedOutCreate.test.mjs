@@ -102,7 +102,7 @@ test('the screen calls no signed-in API, submits nothing and keeps the words out
 });
 
 test('the Create layout wraps the page in the gate, inside the switch', () => {
-  assert.match(source('app/veyrnox/app/create/layout.js'), /<FirstRunFlagProvider enabled=\{appRuntimeFlag\('firstRun'\)\}><SignedOutCreateGate>\{children\}<\/SignedOutCreateGate><\/FirstRunFlagProvider>/);
+  assert.match(source('app/veyrnox/app/create/layout.js'), /<FirstRunFlagProvider enabled=\{appRuntimeFlag\('firstRun'\)\}><OneCreateBoxProvider enabled=\{appRuntimeFlag\('oneCreateBox'\)\}><SignedOutCreateGate>\{children\}<\/SignedOutCreateGate><\/OneCreateBoxProvider><\/FirstRunFlagProvider>/);
 });
 
 test('the new strings are in every language', async () => {

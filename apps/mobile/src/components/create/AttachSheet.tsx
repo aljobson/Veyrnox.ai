@@ -70,9 +70,11 @@ function SourceTilesList({ items, onPick, links }: { items: readonly AttachItem[
         })}
     </ScrollView>;
 }
-export function AttachSheet({ visible, selected, onClose, items, children, scroll }: {
+export function AttachSheet({ visible, selected, onClose, items, children, scroll, within }: {
     visible: boolean; selected: string | null; onClose: () => void; items: readonly AttachItem[]; children: ReactNode;
     scroll: RefObject<ComponentRef<typeof ScrollView> | null>;
+    /** The top of the box around it: a layout inside a box is measured from that box. */
+    within?: RefObject<number>;
 }) {
     const top = useRef(0);
     const positions = useRef<Record<string, number>>({});
@@ -80,10 +82,10 @@ export function AttachSheet({ visible, selected, onClose, items, children, scrol
         if (!visible) return;
         Keyboard.dismiss();
         const frame = requestAnimationFrame(() => scroll.current?.scrollTo({
-            y: Math.max(0, top.current + (selected ? positions.current[selected] ?? 0 : 0) - 56), animated: false,
+            y: Math.max(0, (within?.current ?? 0) + top.current + (selected ? positions.current[selected] ?? 0 : 0) - 56), animated: false,
         }));
         return () => cancelAnimationFrame(frame);
-    }, [visible, selected, scroll]);
+    }, [visible, selected, scroll, within]);
     // Keep upload controllers mounted without covering the composer or pushing a route.
     return <View testID="create-attach-panel" accessibilityViewIsModal={false} style={visible ? { gap: ds.space.sm } : { display: 'none' }}
         onLayout={event => { if (visible) top.current = event.nativeEvent.layout.y; }}>

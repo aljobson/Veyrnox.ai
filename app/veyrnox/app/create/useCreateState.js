@@ -481,7 +481,7 @@ export function useCreateState() {
     continuationError, focusCreateControl, keptTemplateModel, templateDuration, templateImageRequired, templateImageSource,
     templateImageCount, fidelity, templateBlocked, voice, photoContract, boundCount, setVoice, animationPortrait,
     portraitStatus, animationMismatch, missingModel, attachNotice, sourceFit, leftOut, filesLeftOut, switchOffer, switchOfferCost, templatePriceModel, switchForFiles: edit(switchForFiles), addFilesOpen,
-    attachFiles, templatesOpen, goal, applyTemplate, templatePicking, templatePickError, setTemplatePickError, libraryFor,
+    attachFiles, templatesOpen, goal, typed, applyTemplate, templatePicking, templatePickError, setTemplatePickError, libraryFor,
     setLibraryFor, pickSource, drawing, applyDrawing, setDrawing, sourceTemplateId, sending, setTemplateSlotsBusy, setSources,
     setConsent, setSourcesConverting, sourceEpoch, offerNew, cancel, onSubmit, editedAfterResult, sourceBlocked, missingPrompt,
     promptTooLong, missingVoice, balance, payable, missingSource, missingConsent, activeBatch, unsupportedSource, sourceRefused, n, cost,

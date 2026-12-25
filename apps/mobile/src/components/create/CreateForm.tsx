@@ -6,7 +6,7 @@ import { PromptBox } from './PromptBox';
 import { OptionChip, OptionChipRow } from './OptionChip';
 import { CreateOptionSheets } from './CreateOptionSheets';
 import { CreateResultPlaceholder } from './CreateResultPlaceholder';
-import { CreateTypeTabs, type CreateType } from './CreateTypeTabs';
+import { CreateTypeTabs, type CreateType } from './CreateTypeTabs'; import { CreateBox, CreateTypeRow } from './CreateBox'; import { useHandedType } from './useHandedType'; import { oneCreateBox } from '../../lib/oneCreateBox';
 import { CreateAction } from './CreateAction';
 import { CreateJourneyRail, CreateReadiness } from './CreateJourney';
 import { createActionKey, inputBlockers, journeyStep } from '../../lib/createJourney';
@@ -88,7 +88,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const router = useRouter();
     const profileEpoch = firstRunEnabled() ? accountEpoch : 0;
     const sceneServices = useRef({ api, router, beginSessionTask });
-    const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null), chipsTop = useRef(0);
+    const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null), chipsTop = useRef(0), boxTop = useRef(0); const oneBox = oneCreateBox();
     useEffect(() => { sceneServices.current = { api, router, beginSessionTask }; }, [api, router, beginSessionTask]);
     const loadedEntry = useRef<{ swap?: string; modelId: string } | null>(null);
     const [publicModel, setModel] = useState<CatalogModel | null>(null);
@@ -271,8 +271,9 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
         refresh: blocked => { fetchCatalog().then(all => { const again = all.find(m => m.id === model?.id); if (!again || blocked()) return; setCatalog(all); setModel(again); setRefreshKey(key => key + 1); }).catch(() => undefined); },
     });
     const switchTo = (id: string, files = references, leaves = false) => { if (model) void modelSwitch.change(model, catalog.find(m => m.id === id), target => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, files, { ...handedSources, ...(leaves ? { left: leaveType(model, target, files) } : {}) })); };
+    const templatePromptHidden = !!template && !!model && kindOf(model.modality) === 'video' && !swapScene && typeof presetPrompt === 'string' && prompt === presetPrompt && revealedPrompt !== presetPrompt, handed = useHandedType(flushDraft);
     const openType = async (type: CreateType) => {
-        if (type === 'musicVideo' || type === 'song') { await flushDraft(); router.push(type === 'song' ? '/music/create' : '/music/videos/new'); return; }
+        handed.clear(); if (type === 'musicVideo' || type === 'song') return handed.hand(type, oneBox && !templatePromptHidden ? prompt : null); // a template's private prompt never leaves
         if (!model) { host?.openType(type); return; }
         const { model: next, held } = returnToType(catalog, type, handedSources?.left); // back on a type: its own model and the files the other one did not take
         if (next) switchTo(next.id, [...references, ...held], true); else setError(t('create.noModels', { kind: t(type === 'image' ? 'library.type.image' : 'library.type.video') }));
@@ -292,7 +293,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const { contract: loadedContract, loading: contractLoading, retry: retryContract } = useTemplateContract(swapScene ? null : template?.id);
     const offline = useIsOffline();
     if (!model || (swap !== undefined && swapScene?.id !== swap)) return host
-        ? <View style={styles.screen}><View style={styles.tabs}><CreateTypeTabs value={host.type} onChange={openType} /></View>
+        ? <View style={styles.screen}><View style={styles.tabs}><CreateTypeTabs value={host.type} onChange={openType} />{handed.notice(prompt)}</View>
             <ModelUnavailable error={error} fromTemplate={false} recovery={{ label: t(error === t('form.modelGone') ? 'form.modelGoneChoose' : 'recovery.retry'), onPress: host.recover }} /><View style={styles.tabs}>{host.below}</View></View>
         : <ModelUnavailable error={error} fromTemplate={!!template || !!tpl} />;
     const isVideo = kindOf(model.modality) === 'video';
@@ -319,7 +320,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const requestPrompt = !cameraOn && !characterOn ? templateBoundPrompt(contract, text, modelId, references.length) : text;
     let request: SubmitRequest = { analyticsKind: kindOf(model.modality), modelId: model.id, swap: swapScene?.id, prompt: requestPrompt, templateId: prompt === contract?.sourcePrompt && !cameraOn && !characterOn && (contract?.class !== 'bound' || references.length === contract.slotCount) ? fidelityTemplateId(contract, requestPrompt, modelId, { ...settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier, loop: opts.loop }), duration_seconds: !swapScene && isVideo ? duration : null }) : undefined, confirmedCredits: unit, durationSeconds: !swapScene && isVideo ? duration : null, references, sourceRights: hasReference ? true : undefined, textKey: text_?.key, extraInputs: settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier, loop: opts.loop }), preset: !swapScene && templatePreset ? template?.id ?? undefined : undefined };
     if (request.templateId && typeof request.extraInputs?.negative_prompt === 'string') request = { ...request, extraInputs: { ...request.extraInputs, negative_prompt: request.extraInputs.negative_prompt.trimEnd() } };
-    const templatePromptHidden = !!template && isVideo && !swapScene && typeof presetPrompt === 'string' && prompt === presetPrompt && revealedPrompt !== presetPrompt; const signature = generationSignature(request, n);
+    const signature = generationSignature(request, n);
     const revealTemplatePrompt = async () => { const id = placeholderTemplateId(prompt); if (id) { setRevealing('loading'); const full = await fetchPrivatePrompt(api, id); if (!full) { setRevealing('error'); return; } setRecoveredPrompt(full.own); setPrompt(full.own); } setRevealing('idle'); setRevealedPrompt(prompt); }; // private template: Edit prompt reads the words (ADR-0351 am. 23)
     const matchingRetry = retry.current?.signature === signature ? retry.current : null;
     // Only an unchanged request retains its confirmed items and retry price.
@@ -423,15 +424,14 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     // Made for one model or one template: there is no other type to switch to. The question gives way as soon as the person writes.
     const typed = !swapScene && !creativeFeature(typeof recipe === 'string' ? recipe : undefined) && !boundCount && isFormType(kindOf(model.modality));
     const question = !prompt.trim() && !results ? host?.question : null;
+    const files = <>{boundCount && !photosUnavailable ? <TemplatePhotoSlots key={`${template?.id}:${modelId}`} count={boundCount} hints={phonePhotoHints(contract)} model={model} api={api} references={references} onReferences={setReferences} onBusy={busy => setSending(previous => ({ ...previous, image: busy }))} /> : null}
+            {sourceItems.length > 0 && <SourceTiles api={api} items={sourceItems} onPick={key => { setSourceSlot(key); setSheet('attach'); }} />}</>;
     return <SmartCutShapeSession key={owner}>
         <CreateComposer scrollRef={scrollRef} footer={footer} inTab={!!host} below={host?.below} result={results || question ? null : <CreateResultPlaceholder />}>
-            {typed ? <CreateTypeTabs value={isVideo ? 'video' : 'image'} onChange={openType} disabled={busy || waiting} /> : null}
-            <CreateJourneyRail step={step} />
+            {typed && !oneBox ? <CreateTypeTabs value={isVideo ? 'video' : 'image'} onChange={openType} disabled={busy || waiting} /> : null}{oneBox ? null : <CreateJourneyRail step={step} />}
             {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
             {results ? <RevealOnFirstLayout scroll={scrollRef}><CreateResult api={api} batch={results} catalog={catalog} onTerminal={resultSettled} /></RevealOnFirstLayout> : null}
-            {boundCount && !photosUnavailable ? <TemplatePhotoSlots key={`${template?.id}:${modelId}`} count={boundCount} hints={phonePhotoHints(contract)} model={model} api={api} references={references} onReferences={setReferences} onBusy={busy => setSending(previous => ({ ...previous, image: busy }))} /> : null}
-            {sourceItems.length > 0 && <SourceTiles api={api} items={sourceItems} onPick={key => { setSourceSlot(key); setSheet('attach'); }} />}
-            {isVideo && intro && !prompt && !restored ? <Text tone="secondary">{intro.example}</Text> : null}
+            <CreateBox on={oneBox} top={boxTop}>{oneBox ? null : files}{isVideo && intro && !prompt && !restored ? <Text tone="secondary">{intro.example}</Text> : null}
             {text_ && (!isVideo || intro !== undefined) ? templatePromptHidden ? <TemplatePromptReady status={revealing} onEdit={revealTemplatePrompt} /> : <PromptBox {...(revealedPrompt !== null && revealedPrompt === presetPrompt ? { autoFocus: true } : {})}
                             value={prompt}
                             onChangeText={value => editDraft(() => setPrompt(value))}
@@ -442,12 +442,13 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                             counter={`${text.length}/${text_.max}`} onAttach={() => { setSourceSlot(null); setSheet('attach'); }}
                             onEnhance={() => router.push(skillPromptHref('prompt-writer', prompt, model.id))} onTemplates={template || results ? undefined : () => router.push('/create/presets')}
                         /> : null}
-            <AttachSheet scroll={scrollRef} visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
+            {oneBox ? files : null}<AttachSheet scroll={scrollRef} within={oneBox ? boxTop : undefined} visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
                 <UploadLimitNote model={model} />
                 {!swapScene && !boundCount && <AttachMore freeMap={freeLoading ? null : freeMap} hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={uploading} scroll={scrollRef} onUnresolved={setUnresolvedFile} onBusy={setAttaching} onPlaced={added => placeAttached(slots, added)} onOpen={openHere && (route => openHere(entryOf(route)))} />}
                 {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
             </AttachSheet>
             {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}
+            {typed && oneBox ? <CreateTypeRow value={isVideo ? 'video' : 'image'} onChange={type => void openType(type)} disabled={busy || waiting} /> : null}{handed.notice(prompt)}
             <OptionChipRow onLayout={event => { chipsTop.current = event.nativeEvent.layout.y; }}>
                 <OptionChip icon="cube" setting={t('create.model')} value={modelLabel} onPress={changeModel} expanded={changeModel ? modelSwitch.picking : undefined} />
                 {/* No prompt box (hidden template prompt, or a model without text) means no paperclip: attaching stays one chip away. */}
@@ -458,7 +459,8 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 {takesImageCount(model) ? <OptionChip icon="gridFour" setting={t('opt.count')} value={`×${n}`} onPress={() => setSheet('count')} /> : null}
                 <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
             </OptionChipRow>
-            {modelSwitch.picking && changeModel ? <RevealOnFirstLayout scroll={scrollRef} from={chipsTop}><ModelDropdown visible models={choices} currentId={model.id} freeLeft={freeMap} attachedKinds={references.map(referenceKind)} onPick={switchTo} /></RevealOnFirstLayout> : null}
+            {modelSwitch.picking && changeModel ? <RevealOnFirstLayout scroll={scrollRef} from={chipsTop} within={oneBox ? boxTop : undefined}><ModelDropdown visible models={choices} currentId={model.id} freeLeft={freeMap} attachedKinds={references.map(referenceKind)} onPick={switchTo} /></RevealOnFirstLayout> : null}
+            </CreateBox>
             <ComposerStatus messages={[
                 error ? { text: error, danger: true, action: matchingRetry && !disabled ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void generate()} /> : null } : null,
                 offline ? { text: t('net.offlineAction'), testID: 'create-offline' } : null,

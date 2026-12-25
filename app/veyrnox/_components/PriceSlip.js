@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { MUSIC_VIDEO_DRAFT, writeStudioDraft } from '../_lib/landingDraft';
+import { writeStudioDraft } from '../_lib/landingDraft';
+import { CREATE_KINDS, HANDED_OVER, openHandedKind } from '../_lib/createKinds';
 import { AFFORDABLE_START_MODEL_ID, distinctShelfNames } from '../_lib/tokens';
 import { catalogStarterModel, promptModels, starterVideoModel } from '../_lib/starterModels';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { creditLabel, sourceDurationLimit } from '../_lib/modelPricing';
 import { useI18n } from '../../../components/I18nProvider';
 import { PromptCount, PromptOver, promptUse } from './PromptCount';
-import { getSession, getStoredUserId } from '../../lib/authClient';
-import { cancelSongHandoff, stageSong } from '../../lib/songHandoff.mjs';
+import { cancelSongHandoff } from '../../lib/songHandoff.mjs';
 
 // The prompt box both web homes open on: say what to make, pick image, video, AI Music Video or song,
 // and the button prints what it will charge. Generate opens the studio on the
@@ -20,11 +20,6 @@ import { cancelSongHandoff, stageSong } from '../../lib/songHandoff.mjs';
 // The price is the catalog row's credits, doubled for a 10 s video: the same
 // rule app/create applies to the button it charges from. Nothing here is
 // sold; the studio quotes again before it debits.
-
-const KINDS = [['image', 'home.models.image'], ['video', 'home.models.video'], ['musicVideo', 'slip.musicVideo'], ['song', 'slip.song']];
-// These two have their own screens, which choose the model and quote the price. The box only hands them the words.
-const HANDED_OVER = { musicVideo: { promptMax: 280 }, song: { promptMax: 500 } };
-const SONG_STUDIO = '/app/music/create';
 
 const CHOICE = 'vx-press rounded-full px-3.5 py-1.5 text-xs font-semibold text-vx-fg-body pointer-coarse:min-h-11 aria-pressed:bg-vx-fg aria-pressed:text-vx-base';
 
@@ -73,23 +68,11 @@ export function PriceSlip({ models, priceReady = true, onStart }) {
     if (kind !== model.kind) setModelId(kindStart[kind].id);
   }
 
-  function openSong() {
-    stageSong(prompt.trim(), getStoredUserId());
-    if (getSession()?.access_token) { router.push(SONG_STUDIO); return; }
-    window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail: { mode: 'sign_up', returnTo: SONG_STUDIO } }));
-  }
-
   function onSubmit(e) {
     e.preventDefault();
     if (promptTooLong) return;
     onStart?.();
-    if (handedKind === 'song') { openSong(); return; }
-    if (handedKind === 'musicVideo') {
-      // With storage off the words are lost, but the form still opens.
-      try { writeStudioDraft(window.sessionStorage, { prompt: prompt.trim(), model: MUSIC_VIDEO_DRAFT }); } catch { /* opens empty */ }
-      router.push('/app/music/videos/new');
-      return;
-    }
+    if (handedKind) { openHandedKind(handedKind, prompt.trim(), router); return; }
     try {
       writeStudioDraft(window.sessionStorage, { prompt: prompt.trim(), model: model.id });
     } catch {
@@ -117,8 +100,8 @@ export function PriceSlip({ models, priceReady = true, onStart }) {
       <PromptOver t={t} locale={locale} used={used} max={max} className="mt-2 text-sm font-bold" />
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={KINDS.map(([, key]) => t(key)).join(' / ')} className="inline-flex max-w-full flex-wrap rounded-2xl border border-vx-border p-0.5">
-          {KINDS.filter(([kind]) => HANDED_OVER[kind] || kind === model.kind || kindStart[kind]).map(([kind, key]) => (
+        <div role="group" aria-label={CREATE_KINDS.map(([, key]) => t(key)).join(' / ')} className="inline-flex max-w-full flex-wrap rounded-2xl border border-vx-border p-0.5">
+          {CREATE_KINDS.filter(([kind]) => HANDED_OVER[kind] || kind === model.kind || kindStart[kind]).map(([kind, key]) => (
             <button key={kind} type="button" aria-pressed={kind === kindNow} className={CHOICE}
               onClick={() => chooseKind(kind)}>
               {t(key)}
