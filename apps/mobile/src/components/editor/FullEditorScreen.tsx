@@ -72,7 +72,7 @@ import { LocalExportSheet } from './LocalExportSheet';
 import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet';
 import { SimpleEditorBar, SimpleEditorSheet, SimpleEditorTray, type SheetRow, type SimpleSheetName, type SimpleDockTab } from './SimpleEditorChrome';
 import { EditorTour } from './EditorTour';
-import { hasSeenEditorTour, markEditorTourSeen } from '../../lib/editorTourStore';
+import { useFirstOpenNotices } from './useFirstOpenNotices';
 import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
 import * as DocumentPicker from 'expo-document-picker';
@@ -136,9 +136,6 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const fileWaitTicket = useRef(0);
     const [fileImport, setFileImport] = useState<{ status: 'idle' | 'waiting' | 'unavailable'; asset?: PickedEditorAsset }>({ status: 'idle' });
     // Simple view is the default: preview, short timeline and Add / AI Edit / More. "All editing tools" opens the full set.
-    const [tourOpen, setTourOpen] = useState(false);
-    // The simple editor's first-open tour; shown once per device, then remembered.
-    useEffect(() => { if (startAdvanced) return; let live = true; void hasSeenEditorTour().then(seen => { if (live && !seen) setTourOpen(true); }); return () => { live = false; }; }, [startAdvanced]);
     const [advanced, setAdvanced] = useState(startAdvanced); const [sheet, setSheet] = useState<SimpleSheetName | null>(null); const [panelOpen, setPanelOpen] = useState(false);
     // The selection whose tool row the person closed with Cut; tapping any clip again makes a new selection and reopens it.
     const [trayClosedFor, setTrayClosedFor] = useState<Selection | null>(null);
@@ -158,7 +155,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const [renameBusy, setRenameBusy] = useState(false);
     const syncedName = useRef(name);
     useEffect(() => { if (syncedName.current !== name) { syncedName.current = name; setDisplayName(name); setRenameDraft(name); } }, [name]);
-    const bestCut = useBestCutEditor(session, projectId, startBestCut); const thumbLinks = useAssetLinks(api);
+    const firstOpen = useFirstOpenNotices({ draftDecided: sync.draftDecided, saveSheetOpen: !!sync.sheet, privacyNotice, simple: !advanced });
+    const bestCut = useBestCutEditor(session, projectId, startBestCut && firstOpen.done); const thumbLinks = useAssetLinks(api);
     const { aiQuote, setAiQuote, aiEditOpen, setAiEditOpen, retained, setRetained } = useAiEditAvailability(api, projectId);
     const [aiAnnouncement, setAiAnnouncement] = useState<string | null>(null); useAnnouncement(aiAnnouncement);
     const [sceneAnnouncement, setSceneAnnouncement] = useState<string | null>(null); useAnnouncement(sceneAnnouncement);
@@ -708,7 +706,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         <Text numberOfLines={sync.phoneOnly ? undefined : 1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={[styles.simpleSaveText, sync.phoneOnly && styles.simpleSaveWideText]}>{sync.saving ? t('editor.saving') : dirty || nothingToSay ? t('projects.save') : sync.phoneOnly ? saveStatus : t('editor.saved')}</Text>
     </Pressable>;
     if (bestCut.focused && bestCut.result && !bestCut.sheet && ready) return bestCut.result;
-    return <View style={[styles.screen, {
+    return <View pointerEvents={firstOpen.closing ? 'none' : 'auto'} style={[styles.screen, {
         paddingTop: topInset,
         paddingLeft: insets?.left ?? 0,
         paddingRight: insets?.right ?? 0,
@@ -896,7 +894,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         </ScrollView>
         </EditorToolSheet> : null}
         </View>
-        {advanced || !tourOpen ? null : <EditorTour onDone={() => { setTourOpen(false); void markEditorTourSeen(); }} />}
+        {firstOpen.shown === 'tour' ? <EditorTour onDone={firstOpen.finishTour} /> : null}
         {advanced ? null : <SimpleEditorBar active={simpleDockTab} trayOpen={!!simpleTrayRows} onOpen={openSimpleEditorTool} />}
         {advanced || !simpleTrayRows ? null : <SimpleEditorTray rows={simpleTrayRows} />}
         {coverRestoreFrame !== null ? <EditorCoverSheet initial={document.cover ?? { frame: coverRestoreFrame, text: '', text_color: '#FFFFFF' }} frameStore={frameStore} total={total}
@@ -948,7 +946,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         {voiceoverAt !== null ? <VoiceoverSheet key={projectId} projectId={projectId} startFrame={voiceoverAt} fps={timeline.fps} ready={ready} beginImport={beginImport}
             preparePicked={preparePicked} insert={placeVoiceover} onAdded={onVoiceoverAdded} onClose={() => { setVoiceoverAt(null); setTargetTrackId(null); }} /> : null}
         <AssetPackLibrarySheet key={`asset-pack-${projectId}`} visible={assetPackAt !== null && ready} playhead={timecode(assetPackAt ?? 0, timeline.fps)} onClose={() => { setAssetPackAt(null); setTargetTrackId(null); }} onAdd={addPackAsset} />
-        <EditorSaveSheets sync={sync} /><EditorVersionsSheet sync={sync} api={api} projectId={projectId} />
+        <EditorSaveSheets sync={sync} held={firstOpen.shown !== 'save'} /><EditorVersionsSheet sync={sync} api={api} projectId={projectId} />
         {libraryKind ? <LibraryChooser editorSheet api={api} kind={libraryKind} onClose={() => { setLibraryKind(null); setTargetTrackId(null); }} onPick={(choice) => importLibrary(choice, libraryKind)} /> : null}
         <Modal visible={renameOpen} transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={() => { if (!renameBusy) setRenameOpen(false); }} accessibilityViewIsModal>
             <View style={styles.noticeBackdrop}><View style={styles.renameCard}>
@@ -967,7 +965,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             </View></View>
         </Modal>
         {/* Required privacy acknowledgement: escape must not imply consent. */}
-        <Modal visible={privacyNotice} transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={acknowledgePrivacy} accessibilityViewIsModal><View style={styles.noticeBackdrop}><View
+        <Modal visible={firstOpen.shown === 'privacy'} transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={acknowledgePrivacy} accessibilityViewIsModal><View style={styles.noticeBackdrop}><View
             style={styles.noticeCard}><Text accessibilityRole="header" style={styles.noticeTitle}>{t('editor.privacyTitle')}</Text><Text
             style={styles.body}>{t('editor.privacySummary')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('editor.privacyConfirm')} style={[styles.primary, touchTarget]}
             onPress={acknowledgePrivacy}><Text style={styles.primaryText}>{t('editor.privacyConfirm')}</Text></Pressable></View></View></Modal>
