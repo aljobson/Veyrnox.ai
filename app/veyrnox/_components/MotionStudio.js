@@ -10,7 +10,7 @@ import { motionMedia } from '../_lib/motionMedia.mjs';
 import { MotionSequence } from './MotionSequence.js';
 import { gatewayFetch } from '../_lib/gateway.js';
 import { startVoice } from '../_lib/motionVoice.mjs';
-import { sceneSource, motionFrame, motionVideo, pauseMotion } from '../_lib/motionPlayback.mjs';
+import { sceneSource, motionFrame, localVideo, templateVideo, pauseMotion } from '../_lib/motionPlayback.mjs';
 import { downloadMotion, motionFormat, recordMotion, scenePack } from '../_lib/motionExport.mjs';
 import { useProjectsEnabled } from './ProjectsFlag.js';
 import { useEditorResource } from './editor/useEditorResource.js';
@@ -167,7 +167,7 @@ export default function MotionStudio({ initial, resume, onClose }) {
     if (!base) return;
     const controller = new AbortController();
     let clip;
-    motionVideo(template.id, controller.signal).then(video => {
+    templateVideo(template.id, controller.signal).then(video => {
       if (controller.signal.aborted) return video.close();
       clip = video;
       setBackground(video);
@@ -277,7 +277,7 @@ export default function MotionStudio({ initial, resume, onClose }) {
         if (!result.ok || Number(result.headers.get('content-length')) > 80000000) throw Error('file');
         const blob = await result.blob();
         if (blob.size > 80000000) throw Error('size');
-        staged.push(plan.kind === 'video' ? await motionVideo(blob, signal) : await readPhoto(blob));
+        staged.push(plan.kind === 'video' ? await localVideo(blob, signal) : await readPhoto(blob));
       }
       current();
       images.forEach(release);
@@ -342,7 +342,7 @@ export default function MotionStudio({ initial, resume, onClose }) {
       }
       const video = ['video/mp4', 'video/webm'].includes(input.type);
       if (video && input.size > 80000000) throw Error('size');
-      const bitmap = video ? await motionVideo(input) : await readPhoto(input);
+      const bitmap = video ? await localVideo(input) : await readPhoto(input);
       if (!alive.current) { bitmap.close(); return; }
       resources.current.add(bitmap);
       replace(bitmap);

@@ -25,18 +25,44 @@ function ready(video, event, signal) {
   });
 }
 
-export async function motionVideo(source, signal) {
-  // Imported clips are blobs. A template ID must resolve through the published media catalogue.
-  const local = source instanceof Blob;
-  const preview = local ? null : motionMedia(source);
-  if (!local && !preview) throw new Error('media');
+// The catalogue is the sole source of remote paths. Imported files never
+// participate in a path lookup, including when reopening a presenter clip.
+export async function templateVideo(id, signal) {
+  const preview = motionMedia(id);
+  if (!preview) throw Error('media');
+  const video = createPlayer();
+  video.src = preview + '.mp4';
+  return loadPlayer(video, signal);
+}
+
+export async function localVideo(file, signal) {
+  if (!(file instanceof Blob) || !file.size) throw Error('media');
+  signal?.throwIfAborted();
+  // Use the supported container header, not the supplied filename or MIME label.
+  const header = new DataView(await file.slice(0,12).arrayBuffer());
+  signal?.throwIfAborted();
+  if (header.byteLength < 12) throw Error('media');
+  const webm = header.getUint32(0) === 0x1a45dfa3;
+  const atom = header.getUint32(4);
+  // ISO BMFF / QuickTime may start with ftyp, moov, mdat, wide or free.
+  if (!webm && ![0x66747970,0x6d6f6f76,0x6d646174,0x77696465,0x66726565].includes(atom)) throw Error('media');
+  const type = webm ? 'video/webm' : file.type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
+  const video = createPlayer();
+  const objectUrl = URL.createObjectURL(file.slice(0,file.size,type));
+  video.src = objectUrl;
+  localSources.set(video,file);
+  return loadPlayer(video, signal, objectUrl);
+}
+
+function createPlayer() {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
   video.preload = 'auto';
-  const objectUrl = local ? URL.createObjectURL(source) : null;
-  video.src = objectUrl ?? preview + '.mp4';
-  if (local) localSources.set(video, source);
+  return video;
+}
+
+async function loadPlayer(video, signal, objectUrl) {
   video.close = () => {
     localSources.delete(video);
     video.pause();
