@@ -14,6 +14,8 @@ export interface Request {
     readonly scopes: readonly string[];
     // The request names a publish scope: the Publish wording of the summary applies.
     readonly publish: boolean;
+    // Set when the person approved this assistant before: there is nothing to ask, only this address to open.
+    readonly returnTo?: string;
 }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -68,11 +70,27 @@ export function safeRedirect(value: unknown, registered?: string | null): string
     }
 }
 
+// The answer for an assistant approved before names no registered address to compare with. Supabase Auth has already
+// matched it, so the assistant's own app scheme is allowed as well as https; plain http is not.
+function safeReturn(value: unknown): string | null {
+    if (typeof value !== 'string' || value.length > 2048) return null;
+    try {
+        const u = new URL(value);
+        return BLOCKED.has(u.protocol) || u.protocol === 'http:' ? null : u.toString();
+    } catch {
+        return null;
+    }
+}
+
 const enc = encodeURIComponent;
 
 export async function fetchRequest(getToken: TokenSource, id: string): Promise<Request> {
     if (!validAuthorizationId(id)) throw new AuthError(400, 'invalid_request');
-    return parseRequest(await authedCall(getToken, `/auth/v1/oauth/authorizations/${enc(id)}`, { method: 'GET' }));
+    const body = rec(await authedCall(getToken, `/auth/v1/oauth/authorizations/${enc(id)}`, { method: 'GET' }));
+    if (body.redirect_url === undefined) return parseRequest(body);
+    const returnTo = safeReturn(body.redirect_url);
+    if (!returnTo) throw new AuthError(502, 'no_redirect');
+    return { ...parseRequest(null), returnTo };
 }
 
 export async function decide(getToken: TokenSource, id: string, action: 'approve' | 'deny', registered?: string | null): Promise<string> {

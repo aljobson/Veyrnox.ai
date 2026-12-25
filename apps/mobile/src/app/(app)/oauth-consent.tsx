@@ -17,7 +17,9 @@ export default function OAuthConsent() {
     const { getAccessToken, beginSessionTask } = useAuth();
     const router = useRouter();
     const [loaded, setLoaded] = useState<{ id: string; request: Request } | null>(null);
-    const request = loaded?.id === id ? loaded.request : null;
+    const current = loaded?.id === id ? loaded.request : null;
+    const returnTo = current?.returnTo;
+    const request = returnTo ? null : current;
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState<'approve' | 'deny' | null>(null);
 
@@ -32,6 +34,14 @@ export default function OAuthConsent() {
             live = false;
         };
     }, [getAccessToken, id]);
+
+    useEffect(() => {
+        if (!returnTo) return;
+        Linking.openURL(returnTo).then(
+            () => router.replace('/'),
+            (err) => setError(t(consentErrorKey(err))),
+        );
+    }, [returnTo, router]);
 
     async function choose(action: 'approve' | 'deny') {
         if (!request || busy) return;

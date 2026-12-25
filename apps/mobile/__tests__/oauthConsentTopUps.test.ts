@@ -52,6 +52,16 @@ describe('consent calls', () => {
         expect((await fetchRequest(token, ID)).name).toBe('Desk');
         expect(String(fetchMock.mock.calls[0][0])).toContain(`/auth/v1/oauth/authorizations/${ID}`);
     });
+    test('an assistant approved before is sent straight back, only to a safe address', async () => {
+        for (const good of ['https://desk.example/cb?code=1&state=s', 'myassistant://auth/callback?code=1&state=s']) {
+            fetchMock.mockResolvedValue(res(200, { redirect_url: good }));
+            expect((await fetchRequest(token, ID)).returnTo).toBe(good);
+        }
+        for (const bad of ['javascript:alert(1)', 'intent://x#Intent;end', 'file:///etc/passwd', 'http://192.168.0.1/cb', '', null]) {
+            fetchMock.mockResolvedValue(res(200, { redirect_url: bad }));
+            await expect(fetchRequest(token, ID)).rejects.toMatchObject({ code: 'no_redirect' });
+        }
+    });
     test('sends approve or deny and returns the safe address', async () => {
         fetchMock.mockResolvedValue(res(200, { redirect_url: 'https://desk.example/cb?code=1' }));
         expect(await decide(token, ID, 'approve')).toBe('https://desk.example/cb?code=1');

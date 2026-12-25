@@ -30,7 +30,11 @@ export function OAuthConsent({ authorizationId, publishOpen = false }) {
     let cancelled = false;
     if (!authorizationId || !signedIn) return undefined;
     getOAuthAuthorizationDetails(authorizationId).then((data) => {
-      if (!cancelled) { setDetails(data); setState('ready'); }
+      if (cancelled) return;
+      // Already approved: Supabase has settled the request and answers with the assistant's own return address.
+      if (data?.redirect_url) { window.location.assign(data.redirect_url); return; }
+      setDetails(data);
+      setState('ready');
     }).catch((error) => {
       if (!cancelled) { setMessage(error?.message || t('oauth.unavailable')); setState('error'); }
     });
