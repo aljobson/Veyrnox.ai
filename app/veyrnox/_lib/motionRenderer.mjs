@@ -117,6 +117,27 @@ function copy(ctx, text, x, bottom, width, maxHeight, initial, weight, color) {
   return bottom;
 }
 
+function drawWave(ctx,w,h,accent,{style,bars}) {
+  const unit=Math.min(w,h);
+  ctx.save();
+  ctx.translate(w*.5,h*.5);
+  ctx.fillStyle=accent;
+  ctx.shadowColor='#04060b99';
+  ctx.shadowBlur=unit*.008;
+  const step=w*.78/bars.length;
+  for(const [index,level] of bars.entries()){
+    const height=unit*(.007+level*.21);
+    if(style==='ring'){
+      ctx.rotate(TAU/bars.length);
+      ctx.fillRect(-unit*.006,unit*.19,unit*.012,height*.72);
+    }else{
+      const x=(index-bars.length/2)*step;
+      ctx.fillRect(x,-height/2,step*.7,height);
+    }
+  }
+  ctx.restore();
+}
+
 export function drawMotion(ctx, template, project, time, pictures = [], artwork = false) {
   const { width: w, height: h } = ctx.canvas;
   const raw = Math.max(0, time / project.seconds);
@@ -152,12 +173,13 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
     const width = full ? w : size * scale;
     const height = full ? h : Math.min(h * 0.38, width * video.videoHeight / video.videoWidth);
     const x = full ? 0 : layout === 'right' ? w - width - pad : pad;
-    const y = full ? 0 : (h - height) / 2;
+    const y = full ? 0 : pad + (h - height - pad*2) * (pictures.voice.vertical ?? .5);
     const fit = Math.max(width / video.videoWidth, height / video.videoHeight);
     const sw = width / fit, sh = height / fit;
     ctx.drawImage(video, (video.videoWidth-sw)/2, (video.videoHeight-sh)/2, sw, sh, x,y,width,height);
     if (!full) { ctx.strokeStyle = accent; ctx.lineWidth = size * .004; ctx.strokeRect(x,y,width,height); }
   }
+  if (pictures.wave && !artwork) drawWave(ctx,w,h,accent,pictures.wave);
   if (!artwork) {
     const shade = ctx.createLinearGradient(0, 0, 0, h);
     shade.addColorStop(0, '#04060bbd');

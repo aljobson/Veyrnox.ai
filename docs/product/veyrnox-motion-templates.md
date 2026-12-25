@@ -69,6 +69,20 @@ Apply a timed transcript to suggest up to three passages. Search a phrase and ch
 
 Import products accepts public detail links from Amazon US, eBay US, Etsy, TikTok Shop and Mercado Libre Mexico, plus public posts from X, LinkedIn and SoundCloud. Use the full page address. The signed-in importer reads public page metadata with a fixed list of hosts and paths. It ignores tracking parameters and excludes redirects, embedded media and restricted pages. If a page has no readable preview, enter the title, description and any price manually. Check the text before applying it. Post excerpts fill available scenes in order. Add licensed media separately.
 
+## Build a campaign
+
+Choose a campaign style and placement. Review the subject, opening line, detail, offer and closing action. The four-shot draft sets the framing, text, format and camera movements. Applying a draft keeps local scene media and checks whether existing media or captions would fall outside the new timeline. Review any existing audio, captions and recurring details before exporting.
+
+Download seven project formats to keep the current project intact. The ZIP contains an editable project and shot directions for each placement. Open a project and choose a compatible model to generate. These files exclude media, captions and private project notes.
+
+## Photo and illustration
+
+Use a library image or describe the subject. Search 51 treatments and edit the art direction. Review one image for the current scene or a set with different views, one per scene. Check the reference, model, prompts and total before generating. Applying a set can replace existing media. Generated views can vary in product details, so check them against your original. Background removal and upscaling open available tools in a separate tab.
+
+## Audio and presenter position
+
+In Transcript, attach a local recording and apply it with or without recognition. Choose waveform bars or a pulse ring to animate the recent audio level. Speech filtering reduces low rumble and compresses louder passages. For a video overlay, use the left or right layout, then set its size and vertical position. These controls belong to the local audio track and must be reapplied when relinking media.
+
 ## Release checks and limits
 
 The browser stores one resumable shot list per account per tab. Export a project to move it between devices. Specialist tools open their existing Veyrnox.ai workflows.

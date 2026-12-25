@@ -66,6 +66,7 @@ export function readMotion(value) {
 }
 
 const renderModes = {
+  singleArtwork:'One original artwork following the requested medium and composition. Keep the subject consistent. No added lettering or watermarks',
   realFrame: 'Photoreal live action', drawnFrame:'Original hand-drawn animation with consistent linework',
   clayFrame:'Handcrafted clay figures with stop-motion movement', dimensionalFrame:'Original cinematic 3D animation',
   graphicFrame:'Clean graphic shapes with precise movement and negative space',
