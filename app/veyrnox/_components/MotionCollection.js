@@ -91,6 +91,7 @@ export function MotionCollection() {
   const catalog = useCatalog();
   const say = motionText(t);
   const [expanded, setExpanded] = useState(false);
+  const initialCopy=useRef(say);
   const [library,setLibrary]=useState(false);
   const [slug,setSlug]=useState('');
   const [workflows, setWorkflows] = useState(false);
@@ -161,7 +162,7 @@ export function MotionCollection() {
       if(record){
         const base=motionTemplates.find(t=>t.id===record.template);
         setSlug(record.slug);
-        setProject(openProject(record,startMotion(base)));
+        setProject(openProject({...record,subject:initialCopy.current('project.'+record.slug)},startMotion(base)));
       } else setProject(startMotion(item));
     });
     window.addEventListener('popstate', restore);

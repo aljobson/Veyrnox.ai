@@ -15,7 +15,7 @@ export default function MotionProjects({say,catalog,open}) {
   const [group,setGroup]=useState('');
   const [limit,setLimit]=useState(8);
   const {live,models,loading,reload}=catalog;
-  const matches=catalogItems.filter(({record,item})=>(!group || item.group===group)
+  const matches=catalogItems.map(({item,record})=>({item,record:{...record,subject:say('project.'+record.slug)}})).filter(({record,item})=>(!group || item.group===group)
     && [record.subject,item.name,item.collection].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   return <section className="my-4 rounded-2xl border border-vx-border p-4" aria-label={say('draftLibrary')}>
     <p className="text-sm text-vx-fg-muted">{say('libraryHint')}</p>

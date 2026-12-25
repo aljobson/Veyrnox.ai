@@ -1,6 +1,8 @@
 import { tOr } from '../../../lib/i18n/translate.mjs';
+import { projectSubjects } from '../../../lib/i18n/messages/motion/en.mjs';
 
 const english = {
+  ...Object.fromEntries(Object.entries(projectSubjects).map(([slug,text])=>['project.'+slug,text])),
   "projectCount": "{count} project drafts",
   "draftLibrary": "Project drafts",
   "projectCategory": "Draft collection",
