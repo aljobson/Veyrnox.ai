@@ -1,0 +1,129 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { studioCards, studioProject } from '../_lib/studioCards.mjs';
+import { paintCard } from '../_lib/cardArt.mjs';
+import { motionQuote } from '../_lib/motionDraft.js';
+import { projectArchive } from '../_lib/projectArchive.mjs';
+import { downloadMotion } from '../_lib/motionExport.mjs';
+import { button, field, primary } from './motionControls.js';
+
+const groups=Array.from(new Set(studioCards.map(item=>item.group)));
+const pixels=(canvas)=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('png'))));
+const colourFor=card=>card.accent || '#71f2cd';
+
+function Artwork({card,title,detail,colour,canvasRef,small=false}) {
+  const local=useRef(null);
+  const mark=card.group==='marks';
+  useEffect(()=>{
+    paintCard(local.current,card,title ?? card.title,detail ?? card.detail,colour || colourFor(card));
+  },[card,title,detail,colour]);
+  return <canvas ref={node=>{local.current=node;if(canvasRef)canvasRef.current=node;}}
+    width={small?192:mark?1200:1920} height={small?(mark?192:108):mark?1200:1080}
+    className={'mx-auto w-full object-contain '+(mark?'bg-white ':'bg-slate-500 ')+(small?'max-h-20':'max-h-64')}
+    aria-label={card.name} />;
+}
+
+function CardEditor({card,say,catalog,launch}) {
+  const [title,setTitle]=useState(card.title || '');
+  const [detail,setDetail]=useState(card.detail || '');
+  const [colour,setColour]=useState(colourFor(card));
+  const [subject,setSubject]=useState(card.subject);
+  const [choice,setChoice]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(false);
+  const ref=useRef(null);
+  const active=useRef(false);
+  useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
+  const artwork=!!card.title;
+  const project=studioProject(card,subject);
+  const {live,models,loading,reload}=catalog;
+  const quote=motionQuote(live && !loading ? models : [],project,0,card.kind,false,choice);
+  const video=card.kind==='video';
+  async function download(all) {
+    setBusy(true);
+    setError(false);
+    try {
+      if(!all){
+        const image=await pixels(ref.current);
+        if(active.current)downloadMotion(image,card.id+'.png');
+        return;
+      }
+      const files={};
+      const canvas=document.createElement('canvas');
+      canvas.width=ref.current.width;canvas.height=ref.current.height;
+      for(const item of studioCards.filter(item=>item.group===card.group)){
+        if(!active.current)return;
+        const logo=item.group==='marks';
+        paintCard(canvas,item,logo || item===card ? title : item.title,item===card?detail:item.detail,
+          item===card?colour:colourFor(item));
+        files[item.id+'.png']=new Uint8Array(await (await pixels(canvas)).arrayBuffer());
+      }
+      if(active.current)downloadMotion(new Blob([projectArchive('Veyrnox.ai',files)],{type:'application/zip'}),card.group+'.zip');
+    } catch {setError(true);}
+    finally {setBusy(false);}
+  }
+  return <div className="min-w-0 space-y-3 rounded-xl border border-vx-border bg-vx-base p-4">
+    <h4 className="text-lg font-bold">{card.name}</h4>
+    {artwork && <>
+      <Artwork card={card} title={title} detail={detail} colour={colour} canvasRef={ref}/>
+      <div className="flex items-end gap-2">
+        <label className="min-w-0 grow">{say('designTitle')}<input type="text" className={field} maxLength={48} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+        <input type="color" className="size-11" aria-label={say('designaccent')} value={colour} onChange={e=>setColour(e.target.value)}/>
+      </div>
+      {card.group==='panels' && <label className="block">{say('cardCaption')}<input className={field} value={detail} maxLength={65} onChange={e=>setDetail(e.target.value)}/></label>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy} className={button} onClick={()=>download(false)}>{say('transparentPng')}</button>
+        <button type="button" disabled={busy} className={button} onClick={()=>download(true)}>{say(card.group==='marks'?'logoArchive':'overlayArchive')}</button>
+      </div>
+      {error && <p role="alert">{say('designSaveError')}</p>}
+      <p className="text-vx-fg-body">{say(card.group==='marks'?'logoNote':'overlayNote')}</p>
+    </>}
+    <label className="block font-semibold">{say('cardSubject')}
+      <textarea className={field} rows={3} value={subject} maxLength={160} onChange={e=>setSubject(e.target.value)}/>
+    </label>
+    <ol className="list-inside list-decimal text-vx-fg-body">{card.steps.map(step=><li key={step}>{step}</li>)}</ol>
+    {!!quote.offers.length && <select className={field} aria-label={say('cardModel')} value={quote.selected.id} onChange={e=>setChoice(e.target.value)}>
+      {quote.offers.map(offer=><option value={offer.id} key={offer.id}>{offer.name} {offer.length || ''} · {say('estimate',{count:offer.credits})}</option>)}
+    </select>}
+    <p className="text-xs text-vx-fg-muted">{say(video?'cardClips':'cardImages',{count:card.steps.length,ratio:project.ratio})}</p>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={button} disabled={!subject.trim()} onClick={()=>launch(project,card.kind)}>{say('editProject')}</button>
+      <button type="button" className={primary} disabled={loading||!subject.trim()||(live&&!quote.total)}
+        onClick={()=>live?launch(project,card.kind,quote.selected):reload()}>
+        {quote.total?say('projectGenerate',{total:quote.total}):say(loading?'checking':live?'priceMissing':'priceRetry')}
+      </button>
+    </div>
+  </div>;
+}
+
+export default function StudioCards({initial,say,catalog,launch}) {
+  const [selected,setSelected]=useState(initial);
+  const card=studioCards.find(item=>item.id===selected) || studioCards[0];
+  function select(item) {
+    setSelected(item.id);
+    const url=new URL(window.location.href);
+    url.searchParams.set('studioCard',item.id);
+    url.hash='motion-templates';
+    window.history.replaceState(window.history.state,'',url);
+  }
+  return <section className="mt-5 space-y-4 text-sm" data-testid="studio-cards">
+    <h3 className="vx-display text-2xl">{say('studioCards')}</h3>
+    <div className="flex flex-wrap gap-2">
+      {groups.map(group=><button type="button" key={group} aria-pressed={group===card.group}
+        className={button+' aria-pressed:border-vx-accent aria-pressed:text-vx-accent'}
+        onClick={()=>select(studioCards.find(item=>item.group===group))}>{say('cards'+group)}</button>)}
+    </div>
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid max-h-64 grid-cols-2 gap-2 overflow-auto pe-1 sm:grid-cols-3 lg:max-h-[38rem]">
+        {studioCards.filter(item=>item.group===card.group).map(item=><button type="button"
+          key={item.id} aria-pressed={item.id===card.id} onClick={()=>select(item)}
+          className="min-h-14 min-w-0 space-y-2 rounded-xl border border-vx-border bg-vx-panel p-2 text-start font-semibold hover:border-vx-accent aria-pressed:border-vx-accent aria-pressed:text-vx-accent">
+          {item.title && <Artwork small card={item}/>}
+          <span className="block">{item.name}</span>
+        </button>)}
+      </div>
+      <CardEditor key={card.id} card={card} catalog={catalog} say={say} launch={launch}/>
+    </div>
+  </section>;
+}
