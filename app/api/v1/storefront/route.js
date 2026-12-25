@@ -19,9 +19,9 @@ export async function POST(request) {
   // arbitrary ports, private hosts, forwarded headers or redirects.
   try {
     const signal = AbortSignal.timeout(9000);
-    const response = await fetch(endpoint, { redirect: 'error', credentials: 'omit', signal,
+    const response = await fetch(endpoint, { redirect: 'manual', credentials: 'omit', signal,
       headers: { Accept: 'application/json' } });
-    if (!response.ok || !response.body || Number(response.headers.get('content-length')) > limit) throw Error('product');
+    if (response.redirected || !response.ok || !response.body || Number(response.headers.get('content-length')) > limit) throw Error('product');
     const bytes = await readBoundedBody(response.body, limit, signal);
     return reply({ items: readProducts(JSON.parse(new TextDecoder().decode(bytes)), endpoint.slice(0, -3)) });
   } catch { return reply({ error: 'store_unavailable' }, 422); }

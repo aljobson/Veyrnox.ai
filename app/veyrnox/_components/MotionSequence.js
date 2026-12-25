@@ -99,7 +99,7 @@ export function MotionSequence({ initial, say, close, apply, hasMedia, next }) {
 
   return (
     <Modal aria-labelledby="sequence-heading" onCancel={cancel} className="items-center justify-center p-3">
-      <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-vx-border bg-vx-base">
+      <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-vx-border bg-vx-base">
         <header className="flex items-start justify-between gap-3 p-5">
           <div>
             <h2 id="sequence-heading" className="vx-display text-2xl">{say('sequence')}</h2>

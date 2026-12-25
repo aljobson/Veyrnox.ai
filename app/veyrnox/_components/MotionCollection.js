@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from './Icon.js';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
@@ -57,7 +58,7 @@ function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label }) {
       <button type="button" onClick={onOpen} className="grow text-start after:absolute after:inset-0">
         <span className="block px-3 py-3 sm:px-4">
           <span className="block text-xs font-medium text-vx-fg-muted">{item.collection} · {item.ratio}</span>
-          <span className="mt-1 flex items-center justify-between gap-2 text-base font-bold">{item.name}<span aria-hidden="true" className="text-vx-accent">↗</span></span>
+          <span className="mt-1 flex items-center justify-between gap-2 text-base font-bold">{item.name}<Icon name="arrowUpRight" className="text-vx-accent rtl:-scale-x-100" /></span>
         </span>
       </button>
     </li>
@@ -159,7 +160,7 @@ export function MotionCollection() {
   }
 
   return (
-    <section id="motion-templates" className="my-8 rounded-3xl border border-vx-border bg-vx-panel/40 p-4 sm:p-6" aria-labelledby="motion-heading">
+    <section id="motion-templates" className="my-8 rounded-2xl border border-vx-border bg-vx-panel/40 p-4 sm:p-6" aria-labelledby="motion-heading">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 id="motion-heading" className="vx-display text-2xl sm:text-3xl">{say('title')}</h2>

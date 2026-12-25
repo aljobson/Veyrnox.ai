@@ -30,7 +30,7 @@ test('storefront only accepts an authenticated public store product lookup', asy
   });
   const fetch = t.mock.method(globalThis, 'fetch', async (target, options) => {
     assert.equal(target, 'https://demo.myshopify.com/products/shirt.js');
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     assert.equal(options.credentials, 'omit');
     return Response.json({title:'Shirt', variants:[{title:'Red', price:1299}]});
   });
@@ -45,6 +45,9 @@ test('storefront only accepts an authenticated public store product lookup', asy
   const result = await POST(request({'x-veyrnox-auth-id': crypto.randomUUID()}));
   assert.equal(result.status, 200);
   assert.equal((await result.json()).items[0].price, '12.99');
+  fetch.mock.mockImplementation(() => Response.redirect('https://example.com/', 302));
+  assert.equal((await POST(request({'x-veyrnox-auth-id': crypto.randomUUID()}))).status, 422);
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test('catalogue variants retain SKU and product copy without imported markup', () => {

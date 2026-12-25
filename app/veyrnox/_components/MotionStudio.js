@@ -417,7 +417,7 @@ export default function MotionStudio({ initial, resume, onClose }) {
 
   return (
     <Modal aria-labelledby="motion-title" onCancel={close} className="items-center justify-center p-2 sm:p-6">
-      <div className="max-h-[96dvh] w-full max-w-6xl overflow-y-auto overscroll-contain rounded-3xl border border-vx-border bg-vx-base">
+      <div className="max-h-[96dvh] w-full max-w-6xl overflow-y-auto overscroll-contain rounded-2xl border border-vx-border bg-vx-base">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-vx-border bg-vx-base px-5 py-3">
           <div>
             <p className="text-xs font-semibold text-vx-accent">{say('wordmark')} {template.collection}</p>
