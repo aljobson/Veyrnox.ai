@@ -220,7 +220,8 @@ test('rendered chrome keeps safe-area clearance, 48pt Back, balanced wrapping ta
         const style = StyleSheet.flatten(label.props.style);
         expect(style).toMatchObject({ lineHeight: 22, textAlign: 'center' });
         // iPhone draws text at the top of a box taller than its lines, so the label takes its own height and the button centres it.
-        expect(style.minHeight ?? style.height).toBeUndefined();
+        expect(style.minHeight).toBeUndefined();
+        expect(style.height).toBeUndefined();
         expect(label.props.maxFontSizeMultiplier).toBeUndefined();
     }
     const list = nodes().find(node => node.props.contentContainerStyle !== undefined && node.queryAll(child => child.props.accessibilityLabel === t('preview.signIn')).length > 0)!;
