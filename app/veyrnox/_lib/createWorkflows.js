@@ -14,6 +14,7 @@ export const workflows = {
   video: { modality: 'text-to-video' },
   film: { modality: 'text-to-video', cinema: true },
   image: { modality: 'text-to-image' },
+  upscale: { modality: 'image-to-image', images: 1 },
   edit: { modality: 'image-to-image', images: 1 },
   still: { modality: 'text-to-image', cinema: true },
   sound: { modality: 'text-to-audio' },
@@ -23,9 +24,12 @@ export function workflowOffers(models, mode) {
   if (!Object.hasOwn(workflows, mode)) return [];
   const flow = workflows[mode];
   return models.flatMap(model => {
-    if (!model.id || model.gated || model.premium || !model.takesPrompt || model.takesPlan ||
+    if (!model.id || model.gated || model.premium || model.takesPlan ||
       model.takesTopic || model.takesVoice || model.isEdit || model.isSpeech ||
       model.modality !== flow.modality || !Number.isSafeInteger(model.credits) || model.credits < 1) return [];
+    if (mode === 'upscale') {
+      if (model.kind !== 'image' || model.takesPrompt || !['topaz-upscale','upscale-2x-clean'].includes(publicModelId(model.id))) return [];
+    } else if (!model.takesPrompt) return [];
     if (mode === 'sound' && !['suno-sounds', 'elevenlabs-sound-effects'].includes(model.id)) return [];
     const media = model.media || {};
     const end = mode === 'frames' && !!media.endImage;
