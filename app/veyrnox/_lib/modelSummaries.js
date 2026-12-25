@@ -7,6 +7,8 @@ const SUMMARY = {
   'kling-3.0-i2v': 'Animate a source image with strong motion control.',
   'kling-3.0-standard-i2v': 'Animate a source image faster, at a lower resolution than Kling 3.0 Pro.',
   'seedance-2.0-fast': 'Fast multi-shot concepts with image guidance.',
+  'seedance-2.6-flash': 'Videos with sound from a prompt, 5 to 30 seconds long.',
+  'seedance-2.6-flash-photo': 'Bring one photo to life with sound, 5 to 30 seconds long.',
   'magi-2': '1080p text-to-video with sound, in many aspect ratios.',
   'kling-avatar-v2': 'Talking avatar from a portrait and supplied audio.',
   latentsync: 'Synchronise a source video to supplied audio.',
@@ -38,6 +40,8 @@ const SUMMARY = {
 const BADGES = {
   'kling-3.0-i2v': ['Image ref', '5 / 10s'],
   'kling-3.0-standard-i2v': ['Image ref', '5 / 10s'],
+  'seedance-2.6-flash': ['With sound', '5 to 30s'],
+  'seedance-2.6-flash-photo': ['Image ref', '5 to 30s'],
   'kling-avatar-v2': ['Image + audio', '5s'],
   latentsync: ['Video + audio', 'Lip sync'],
   'nano-banana-pro-edit': ['Image ref', 'Edit'],

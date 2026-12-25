@@ -561,3 +561,15 @@ The gateway's shared length list now holds 5, 10, 15, 20 and 30 s, and a clip ov
 model sells that length: some builders make one fixed length whatever is asked, while the price follows the length asked for.
 Also before activation: the MCP `generate_video` tool takes only 5 or 10 s and no resolution, and the developer and MCP estimates quote
 the 720p price for a 1080p clip (the order is then refused with the right price, not overcharged).
+
+## Amendment 2026-12-25: Seedance 2.6 Flash goes live at 720p only (0740)
+
+The owner's paid probes each cost 65.73 Crun credits for 5 s at 720p, not the listed 65: text to video (task
+`e5f715f8-d3ad-4299-8a8b-b1cf165e50ea`) and one start photo (task `92c18957-dda5-48ad-93e3-0b45a01bf729`). So 0740 sells both at 99
+credits per 5 s (cost $0.3191) instead of the staged 98, with one active Crun route each and no fallback: a refused job is refunded.
+Lengths stay 5, 10, 15, 20 and 30 s. The MCP `generate_video` tool still takes 5 or 10 s until its own reviewed change.
+1080p is not sold. A 30 s 1080p probe (task `44349123-52d1-44b7-8d68-dc2d5f4aeef9`, 786.88 Crun credits) was 25 MB, inside the 60 MB
+copy limit, but it arrived as 10-bit HEVC, which some browsers cannot play, and nothing here converts a finished clip. Crun's contract
+has no codec choice. A 1080p order is refused before the debit. Selling it needs a conversion step first.
+A 30 s 720p probe (task `ea784d77-4a5a-486e-bdca-fa565636034a`) cost 391.69 Crun credits, inside the six units charged (594 credits),
+and came back as 30 s of H.264 at 25 MB. A photo clip longer than 5 s, people, and other aspect ratios are not proved.
