@@ -1,6 +1,17 @@
 import { clipCredits } from './tokens.js';
 import { freeLeftFor } from './freeAllowance.js';
-import { allocationSnapshot, imageCount } from './imageBatch.js';
+import { allocationSnapshot, imageCount, IMAGE_COUNTS } from './imageBatch.js';
+
+// Video batches require an explicit selection. Never inherit an image count or a saved draft count.
+export function takesVideoCount(model) {
+  return model?.kind === 'video' && ['text-to-video', 'image-to-video'].includes(model.modality)
+    && !!model.takesPrompt && !model.gated && !model.premium && !model.isEdit
+    && !model.takesPlan && !model.takesTopic && !model.takesVoice && !model.swap && !model.isSpeech;
+}
+
+export function videoOutputs(model, value) {
+  return takesVideoCount(model) && IMAGE_COUNTS.includes(value) ? value : 1;
+}
 
 /** The output tier in use: the one picked when this model sells it, otherwise the model's base tier. */
 export function activeTierOf(model, resolution) {
@@ -19,9 +30,10 @@ export function unitPrice(model, tier, seconds) {
 const settledSeconds = (model, seconds) => !model.durations?.length || model.durations.includes(seconds) ? seconds : model.durations[0];
 
 /** What Create will show after a switch to `model`: the form keeps its count, tier and length wherever the model takes them. */
-export function payableAfterSwitch(model, { seconds, resolution, count, freeMap }) {
+export function payableAfterSwitch(model, { seconds, resolution, count, freeMap, videoCount = 1 }) {
   const unit = unitPrice(model, activeTierOf(model, resolution), settledSeconds(model, seconds));
-  return allocationSnapshot({ accepted: Array(imageCount(model, count)).fill(null), unknown: new Set() }, unit, freeLeftFor(freeMap, model.id)).payable;
+  const quantity = model.kind === 'video' ? videoOutputs(model, videoCount) : imageCount(model, count);
+  return allocationSnapshot({ accepted: Array(quantity).fill(null), unknown: new Set() }, unit, freeLeftFor(freeMap, model.id)).payable;
 }
 
 /** What `model` costs at this clip length, or at its own first length when it does not sell this one. Display only: the server sets the charge. */

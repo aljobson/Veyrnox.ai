@@ -4,6 +4,10 @@ import { projectSubjects } from '../../../lib/i18n/messages/motion/en.mjs';
 const english = {
   ...Object.fromEntries(Object.entries(projectSubjects).map(([slug,text])=>['project.'+slug,text])),
   "designSize": "{w} × {h} px",
+  "editShots": "Edit the shot list",
+  "shotNumber": "Shot {number}",
+  "restoreShots": "Restore original shots",
+  "downloadExample": "Download starter MP4",
   "starterExample": "Veyrnox.ai starter footage. Generate to render the edited brief.",
   "studioCards": "Studio cards",
   "cardsmarks": "Logos",
