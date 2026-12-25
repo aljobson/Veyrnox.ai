@@ -8,6 +8,7 @@ import { AuthWaveStatusBar, AuthWaveStrip, AuthWaves } from '../components/AuthW
 import { AuthIntro, claimAuthIntro } from '../components/AuthIntro';
 import { Logo } from '../components/Logo';
 import { SignedInRedirect } from '../components/SignedInRedirect';
+import { VeyCharacter } from '../components/VeyCharacter';
 import { Button, Icon, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
 import { FontStatus } from '../components/ui/FontStatus';
 import { ConsentRow } from '../components/ui/ConsentRow';
@@ -30,6 +31,7 @@ function Emoji({ children }: { children: string }) {
 const WAVE_LOGO = { ...colors, text: WAVE_INK, accent: WAVE_MARK_ACCENT };
 
 const HEADER_LOGO_SIZE = 60;
+const HEADER_VEY_WIDTH = 64;
 
 export default function SignIn() {
     const { appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, status } = useAuth();
@@ -147,7 +149,11 @@ export default function SignIn() {
                     <Logo size={HEADER_LOGO_SIZE} palette={WAVE_LOGO} />
                     {!creating ? <Text variant="caption" style={styles.onWave}>{t('signIn.kicker')}</Text> : null}
                     <Text variant="display" style={styles.onWave}>{creating ? t('tryCreate.signUpTitle') : t('signIn.title')}</Text>
-                    <Text style={styles.onWaveMuted}>{creating ? t('tryCreate.signUpBody') : t('signIn.subtitle')}</Text>
+                    {/* The owner asked for Vey back on 2026-12-25. Vey is decoration here, so it adds no button above the consent box. */}
+                    <View style={styles.welcomeRow}>
+                        <Text style={styles.welcome}>{creating ? t('tryCreate.signUpBody') : t('signIn.subtitle')}</Text>
+                        <VeyCharacter width={HEADER_VEY_WIDTH} mood="wave" />
+                    </View>
                 </View>
                 {/* The owner chose this layout by picture on 2026-12-12 and the waves on 2026-12-20. On 2026-12-24 the owner found it
                     too colourful and asked for the brand colours. Keep it unless the owner asks for a change. loginLook.test.tsx pins it. */}
@@ -234,7 +240,8 @@ const sheets = themedStyles((p, _, scheme) => ({
     screen: { flexGrow: 1, gap: ds.space.lg },
     head: { gap: ds.space.sm, paddingBottom: WAVE_EDGE_ROOM },
     onWave: { color: WAVE_INK },
-    onWaveMuted: { color: WAVE_INK_MUTED },
+    welcomeRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.md },
+    welcome: { flex: 1, minWidth: 0, color: WAVE_INK_MUTED },
     ready: { color: loginLook.accent[scheme].accent },
     promiseRow: { flexDirection: 'row', gap: ds.space.sm },
     promiseTile: { flex: 1, minWidth: 0, minHeight: 92, justifyContent: 'space-between', gap: ds.space.sm, padding: ds.space.sm, borderRadius: ds.radius.lg, backgroundColor: loginLook.accent[scheme].wash },

@@ -47,6 +47,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('../src/components/BrandIntro', () => ({ BrandIntro: () => null }));
 jest.mock('../src/components/Logo', () => ({ Logo: () => null }));
+jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: (props: object) => require('react').createElement('vey', props) }));
 jest.mock('../src/auth/TurnstileView', () => ({ TurnstileView: () => null }));
 jest.mock('../src/lib/haptics', () => ({ playSelection: jest.fn(), playSuccess: jest.fn(), playError: jest.fn() }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.Modal];
@@ -287,6 +288,21 @@ describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
         await show();
         expect(all(n => n.type === 'NativeApple')[0].props.buttonStyle).toBe(scheme === 'dark' ? 3 : 2);
     });
+});
+
+// The owner asked for Vey back on 2026-12-25, after the wave header had dropped the wordmark Vey ran along.
+test.each([undefined, 'existing', 'onboarding', 'preview', 'create'])('from=%s shows one waving Vey on the waves, beside the welcome line', async from => {
+    await show(from);
+    const veys = all(n => n.type === 'vey');
+    expect(veys).toHaveLength(1);
+    expect(veys[0].props).toMatchObject({ mood: 'wave' });
+    // Decoration here: it must not add a button before the consent box.
+    expect(veys[0].props.interactive).toBeFalsy();
+    const row = veys[0].parent!;
+    expect(textOf(row)).toBe(t(from === 'create' ? 'tryCreate.signUpBody' : 'signIn.subtitle'));
+    expect(flat(row).flexDirection).toBe('row');
+    // Long translations and large text wrap beside Vey instead of pushing it off the screen.
+    expect(flat(row.queryAll(n => n.type === 'Text')[0])).toMatchObject({ flex: 1, minWidth: 0 });
 });
 
 test('the link targets are 44 points', async () => {
