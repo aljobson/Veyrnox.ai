@@ -48,10 +48,22 @@ test('every imported trend is paired with the audited artwork and draft metadata
     assert.equal(hash(video), row.videoSha256, row.id);
     assert.notEqual(row.videoSha256, row.excludedClipSha256, row.id);
     assert.equal(video.toString('ascii', 4, 8), 'ftyp', row.id);
-    if (row.previewOrigin) {
+    if (item.previewSeconds != null || row.previewOrigin) {
+      assert.ok(['silent-excerpt', 'archived-excerpt', 'library-excerpt'].includes(row.previewOrigin), row.id);
       assert.equal(item.previewSeconds, 4, row.id);
       assert.equal(item.previewSeconds, row.previewSeconds, row.id);
       assert.equal(!!row.videoUrl, row.previewOrigin === 'silent-excerpt', row.id);
+      if (row.previewOrigin === 'library-excerpt') {
+        assert.equal(hash(asset(row.previewSourcePath)), row.previewSourceSha256, row.id);
+      }
+      if (row.previewOrigin === 'archived-excerpt') {
+        assert.match(row.previewSourceCommit, /^[a-f0-9]{40}$/, row.id);
+        assert.match(row.excludedClipSha256, /^[a-f0-9]{64}$/, row.id);
+      }
+      if (row.posterOrigin) {
+        assert.equal(row.posterOrigin, 'preview-frame', row.id);
+        assert.ok(row.posterSeconds >= 0 && row.posterSeconds < item.previewSeconds, row.id);
+      }
     }
     assert.equal('prompt' in item, false);
   }
