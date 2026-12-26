@@ -20,6 +20,8 @@ Proof: `adminTelemetry.test.mjs` covers disabled no-op, normalization, bounded a
 
 The owner chose to add wording to the public Privacy Policy before the switch is turned on. The policy now names the counts (b090, b091), their retention (b092) and the lawful basis, legitimate interests (b078), in all eleven languages. The mobile app carries the same text from its next build.
 
-The wording says "may count", so it is true with the switch on or off. "About 90 days" holds while collection is on, because pruning runs on ingest. If the switch is turned off, rows already stored stay until collection resumes or an operator deletes them; do not leave it off for long without clearing `traffic_hourly` and `route_usage_hourly`.
+The wording says "may count", so it is true with the switch on or off.
 
-This amendment changes no code and turns nothing on. Merging the wording is not the confirmation the decision above asks for: the owner still confirms the privacy conclusion when enabling the switch.
+"About 90 days" has to hold in both states too. Pruning ran only on ingest, so turning collection off would have kept stored rows. Migration 0757 adds `telemetry_retention_sweep()`, a daily cron job that deletes rows older than 90 days from both hourly tables whatever the switch says. Ingest still prunes as before. No API role can call the sweep. `scripts/test-telemetry-retention.mjs` proves it with collection off.
+
+This amendment turns nothing on. Merging the wording is not the confirmation the decision above asks for: the owner still confirms the privacy conclusion when enabling the switch.
