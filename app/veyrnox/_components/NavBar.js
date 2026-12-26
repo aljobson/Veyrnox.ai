@@ -446,7 +446,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
                 href="/app/credits"
                 data-testid="app-credit-balance"
                 aria-label={t('app.nav.balance', { count: fmt })}
-                className="relative flex min-h-6 items-center gap-1.5 leading-none text-vx-fg transition-opacity hover:opacity-80 max-[429px]:pointer-coarse:min-h-9 max-[429px]:pointer-coarse:before:absolute max-[429px]:pointer-coarse:before:-inset-x-2 max-[429px]:pointer-coarse:before:-inset-y-1"
+                className="relative flex min-h-6 items-center gap-1.5 leading-none text-vx-fg hover:underline max-[429px]:pointer-coarse:min-h-9 max-[429px]:pointer-coarse:before:absolute max-[429px]:pointer-coarse:before:-inset-x-2 max-[429px]:pointer-coarse:before:-inset-y-1"
               >
                 <SharedIcon name="coins" size={20} />
                 <span className="font-vx-mono text-xs font-semibold text-vx-money vx-num">
@@ -458,7 +458,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
               <Link
                 href="/app/library"
                 aria-label={t('app.nav.libraryCount', { count: assetFmt, unit: assetWord })}
-                className="flex min-h-6 items-center gap-1.5 leading-none transition-opacity hover:opacity-80 max-[429px]:hidden"
+                className="flex min-h-6 items-center gap-1.5 leading-none hover:underline max-[429px]:hidden"
               >
                 {/* Stacked (430-639px), keeps the count's first digit under the balance's. */}
                 <span aria-hidden="true" className="w-5 sm:hidden" />
