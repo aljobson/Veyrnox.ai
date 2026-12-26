@@ -134,10 +134,11 @@ function Account({ initialQuery }) {
         <GrantForm key={`${lookup.user.id}-grant`} userId={lookup.user.id} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} />
         <GrantForm key={`${lookup.user.id}-clawback`} userId={lookup.user.id} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} clawback pack={ledger?.balance ? ledger.balance.balance - (ledger.balance.free_balance ?? 0) - ledger.balance.subscription_balance : null} />
       </div>}
+      {!lookup && <CustomerList onOpen={choose} />}
+      {/* Straight after the credit forms, which can ask for a code. The history below can be long. */}
+      <div className="mt-10"><MfaPanel /></div>
       {ledger && <Entries rows={ledger.entries} />}
       {ledger && <Actions rows={ledger.actions} />}
-      {!lookup && <CustomerList onOpen={choose} />}
-      <div className="mt-10"><MfaPanel /></div>
     </div>
   );
 }
