@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { CatalogTemplateRun } from './CatalogTemplateRun.js';
 import { TemplatePreview } from './TemplatePreview.js';
-import { MotionCollection } from './MotionCollection.js';
+import dynamic from 'next/dynamic';
 import {
   MUSIC_SAMPLE_PREVIEW_SECONDS,
   startMusicSamplePreview,
@@ -19,6 +19,12 @@ import { PreviewFailed } from './PreviewFailed';
 import { MusicPreviewWaveform } from './music/MusicPreviewWaveform.jsx';
 import { musicPreviewClipFor } from '../../../lib/musicPreviewClips.js';
 import { CRUN_TEMPLATE_SUBJECT_FILTERS, crunSubjectCopyKeys, crunSubjectFilterMatches } from '../../../lib/crunTemplateSubject.js';
+
+// Keep the fragment target available while the browser loads the editing tools.
+const MotionCollection = dynamic(() => import('./MotionCollection.js').then(mod => mod.MotionCollection), {
+  ssr: false,
+  loading: () => <div id="motion-templates" aria-busy="true" className="min-h-96 rounded-2xl bg-vx-panel" />,
+});
 
 const PROVIDERS = [
   { id: 'kling', labelKey: 'app.templates.provider.kling', detailKey: 'app.templates.provider.klingDetail' },

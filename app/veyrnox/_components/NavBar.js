@@ -305,7 +305,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
     ...studioMenuItems(t, flags),
     ...APP_BROWSE_CATEGORIES,
   ].map((item) => [item.href, item])).values()];
-  const sidebarSections = sharedNav ? sharedSidebarSections(t, flags) : studioSidebarSections(t, flags);
+  const destinations = sharedNav ? sharedSidebarSections(t, flags) : studioSidebarSections(t, flags);
   // Keep the first three destinations together on the creation surfaces.
   // All gated links still come from the same list as the rest of the app.
   const studio = !immersive && ['explore', 'templates', 'create', 'video', 'image'].includes(activeKey);
@@ -313,15 +313,15 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
     key: kind, href: '/app?studio=' + kind, label: t('home.models.' + kind), icon: kind,
   }));
   const firstLinks = ['create', 'templates'];
-  const groups = studio ? [
-    { id: 'start', fixed: true, items: firstLinks.flatMap(key => sidebarSections.flatMap(section => section.items.filter(item => item.key === key))) },
-    ...sidebarSections.map((section, index) => ({
+  const sidebarSections = studio ? [
+    { id: 'start', fixed: true, items: firstLinks.flatMap(key => destinations.flatMap(section => section.items.filter(item => item.key === key))) },
+    ...destinations.map((section, index) => ({
       ...section, items: [
         ...(index ? [] : mediums),
         ...section.items.filter(item => !firstLinks.includes(item.key)),
       ],
     })),
-  ] : sidebarSections;
+  ] : destinations;
   // Stored identity is display metadata, not authorization. It needs no
   // network to draw the nav while the HttpOnly session restores. Google puts
   // one in user_metadata, and public.users has no such column. The endpoint
@@ -380,7 +380,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
   return (
     <>
     {!immersive && <AppSidebar
-      sections={groups}
+      sections={sidebarSections}
       homeLabel={t('label.Home')}
       logoLabel={t('ui.home')}
       accountLabel={account?.name}

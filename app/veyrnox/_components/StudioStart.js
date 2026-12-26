@@ -16,23 +16,25 @@ import { PromptCount, PromptOver } from './PromptCount';
 import { Icon } from './Icon';
 import styles from './StudioFrame.module.css';
 
-const text = (t, key) => tOr(t, 'app.studioStart.' + key, studioStart[key]);
+const studioCopy = t => key => tOr(t, 'app.studioStart.' + key, studioStart[key]);
 
 export function StudioTitle({ mode }) {
   const { t } = useI18n();
-  return <p>{text(t, mode ? mode + 'Title' : 'home')}</p>;
+  const say = studioCopy(t);
+  return <p>{say(mode ? mode + 'Title' : 'home')}</p>;
 }
 
 export function StudioBanner() {
   const { t } = useI18n();
+  const say = studioCopy(t);
   const [visible, setVisible] = useState(true);
   if (!visible) return null;
   return <div className={styles.banner}>
     <a href="#gallery-season">
-      <strong>{text(t, 'collection')}</strong>
-      <span>{text(t, 'see')}</span>
+      <strong>{say('collection')}</strong>
+      <span>{say('see')}</span>
     </a>
-    <button type="button" aria-label={text(t, 'dismiss')} onClick={() => setVisible(false)}><Icon name="close" /></button>
+    <button type="button" aria-label={say('dismiss')} onClick={() => setVisible(false)}><Icon name="close" /></button>
   </div>;
 }
 
@@ -52,6 +54,7 @@ export function StudioComposer({
   unit, priceReady, prompt, setPrompt, used, max, promptTooLong, onSubmit,
 }) {
   const { t, locale } = useI18n();
+  const say = studioCopy(t);
   const [aspect, setAspect] = useState('');
   const [resolution, setResolution] = useState(null);
   const tier = activeTierOf(model, resolution?.model === model.id ? resolution.id : '');
@@ -65,16 +68,16 @@ export function StudioComposer({
     {!mode && <div className={styles.tabs} role="group" aria-label={t('slip.aria')}>
       {['video', 'image'].map(kind => kindStart[kind] && <button key={kind} type="button"
         aria-pressed={kindNow === kind} onClick={() => chooseKind(kind)}>{t('home.models.' + kind)}</button>)}
-      <Link href="/app/chat">{text(t, 'assistant')}</Link>
+      <Link href="/app/chat">{say('assistant')}</Link>
     </div>}
     <form onSubmit={e => onSubmit(e, ratio, tier?.id, publicModelId(model.id))} data-testid="home-prompt" className={styles.composer} aria-label={t('slip.aria')}>
       <div className={styles.prompt}>
-        {!music && <Link href={'/app/create?workflow=' + refMode} aria-label={text(t, 'reference')} title={text(t, 'reference')}>
+        {!music && <Link href={'/app/create?workflow=' + refMode} aria-label={say('reference')} title={say('reference')}>
           <Icon name="plus" size={18} />
         </Link>}
         <label className="sr-only" htmlFor="slip-prompt">{t('slip.prompt')}</label>
         <textarea id="slip-prompt" rows={3} value={prompt} onChange={e => setPrompt(e.target.value)}
-          placeholder={music ? t('slip.placeholder') : text(t, kindNow)}
+          placeholder={music ? t('slip.placeholder') : say(kindNow)}
           aria-describedby="slip-prompt-count" aria-invalid={promptTooLong} />
       </div>
       <div className={styles.usage}>
@@ -86,18 +89,18 @@ export function StudioComposer({
           <select aria-label={t('slip.model')} value={model.id} onChange={e => setModelId(e.target.value)}>
             {choices.map(m => <option key={m.id} value={m.id}>{nameOf(m)}</option>)}
           </select>
-          {ratio && <select aria-label={text(t, 'aspect')} value={ratio} onChange={e => setAspect(e.target.value)}>
+          {ratio && <select aria-label={say('aspect')} value={ratio} onChange={e => setAspect(e.target.value)}>
             {options.map(value => <option key={value}>{value}</option>)}
           </select>}
           {video && (lengths.length > 1
             ? <select aria-label={t('slip.length')} value={seconds} onChange={e => setSeconds(Number(e.target.value))}>
               {lengths.map(s => <option key={s} value={s}>{outputDurationLabel(model, s)}</option>)}
             </select> : <span>{outputDurationLabel(model, seconds)}</span>)}
-          {tier ? <select aria-label={text(t, 'resolution')} value={tier.id}
+          {tier ? <select aria-label={say('resolution')} value={tier.id}
             onChange={e => setResolution({ model: model.id, id: e.target.value })}>
             {model.resolutionTiers.options.map(option => <option key={option.id}>{option.id}</option>)}
           </select> : model.presentation?.resolutionLabel && <span>{model.presentation.resolutionLabel}</span>}
-          <button type="submit" disabled={promptTooLong} aria-label={text(t, 'settings')} title={text(t, 'settings')}><Icon name="sliders" size={18} /></button>
+          <button type="submit" disabled={promptTooLong} aria-label={say('settings')} title={say('settings')}><Icon name="sliders" size={18} /></button>
         </>}
         <button type="submit" className={styles.generate} disabled={promptTooLong}>
           {t('slip.generate')}
@@ -108,7 +111,7 @@ export function StudioComposer({
       <p className="sr-only" aria-live="polite">{priceReady && !music ? [nameOf(model), unit, creditLabel(cost), t('slip.back', { n: cost })].join(', ') : ''}</p>
     </form>
     {!mode && <div className={styles.chips}>
-      {routes.map(([key, icon, href]) => <Link key={key} href={href} prefetch={false}><Icon name={icon} />{text(t, key)}</Link>)}
+      {routes.map(([key, icon, href]) => <Link key={key} href={href} prefetch={false}><Icon name={icon} />{say(key)}</Link>)}
       {CREATE_KINDS.filter(([kind]) => HANDED_OVER[kind]).map(([kind, key]) =>
         <button type="button" key={kind} onClick={() => chooseKind(kind)} aria-pressed={kindNow === kind}>
           <Icon name="music" />{t(key)}
@@ -119,11 +122,12 @@ export function StudioComposer({
 
 export function StudioModels({ models, kind }) {
   const { t } = useI18n();
+  const say = studioCopy(t);
   const names = distinctShelfNames(models);
   return <section className={styles.models}>
     <header>
-      <h2>{text(t, 'models')}</h2>
-      <Link href={'/app/create?workflow=' + kind}>{text(t, 'advanced')}<Icon name="sliders" /></Link>
+      <h2>{say('models')}</h2>
+      <Link href={'/app/create?workflow=' + kind}>{say('advanced')}<Icon name="sliders" /></Link>
     </header>
     <div>
       {promptModels(models, kind).map(model => {

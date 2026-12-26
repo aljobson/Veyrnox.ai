@@ -22,13 +22,14 @@ export default async function TemplatesPage({ searchParams }) {
   const discovery = !selection;
   const { t } = await getT();
   const catalog = readyTemplateCatalog();
+  const say = key => tOr(t, 'app.studioStart.' + key, studioStart[key]);
 
   return (
     <div className={styles.frame}>
       <AppNav active="templates" />
       <Main className={styles.main}>
         {discovery ? <>
-          <header className={styles.templates}><h1>{tOr(t, 'app.studioStart.templates', studioStart.templates)}</h1></header>
+          <header className={styles.templates}><h1>{say('templates')}</h1></header>
           <StudioGallery />
         </> : <header className="max-w-4xl">
           <p className="text-sm font-semibold text-vx-accent">{t('app.templates.eyebrow')}</p>

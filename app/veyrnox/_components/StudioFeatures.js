@@ -18,6 +18,7 @@ const features = [
   { id: 'avatar', base: '/examples/talking-avatar', href: '/app/features/talking-avatar' },
   { id: 'animal', base: '/examples/talking-animals', href: '/app/features/talking-animals' },
 ];
+const filmFrames = ['guest', 'journey', 'documentary', 'science'];
 const picks = ['guest', 'night', 'stop-motion', 'gift-wrap', 'pet-school', 'documentary', 'journey', 'science', 'quest'];
 
 // Only the poster is requested until someone hovers or navigates with the keyboard.
@@ -55,7 +56,7 @@ function Artwork({ id, say }) {
     <>
       {id === 'avatar' && (
         <span className={styles.frames}>
-          {['guest', 'journey', 'documentary', 'science'].map(key => (
+          {filmFrames.map(key => (
             <Image key={key} src={motionMedia(key) + '.jpg'} width={200} height={112} loading="eager" alt="" />
           ))}
         </span>

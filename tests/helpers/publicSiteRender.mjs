@@ -48,6 +48,12 @@ export function fixture(locale, route, { consentReady = false, states = {}, sign
       const base = id.startsWith('@/') ? path.resolve(root, id.slice(2)) : path.resolve(path.dirname(absolute), id);
       const target = [base, `${base}.js`, `${base}.jsx`, `${base}.mjs`, `${base}.ts`, `${base}.tsx`].find(existsSync);
       if (!target) throw new Error(`Cannot resolve ${id} in ${relative}`);
+      // Offline renderers don't bundle CSS. Resolve class names from the
+      // actual stylesheet so component markup and accessible copy still render.
+      if (target.endsWith('.module.css')) {
+        const names = [...readFileSync(target, 'utf8').matchAll(/\.([a-zA-Z_][\w-]*)/g)];
+        return { __esModule: true, default: Object.fromEntries(names.map(([, key]) => [key, key])) };
+      }
       if (target.endsWith('.mjs')) return require(target);
       if (target.endsWith('.json')) return { __esModule: true, default: JSON.parse(readFileSync(target, 'utf8')) };
       return load(target);
