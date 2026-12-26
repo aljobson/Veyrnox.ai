@@ -317,7 +317,7 @@ try {
         'music_voice_profiles', 'music_voice_events', 'music_voice_receipts',
         'user_ai_controls', 'ai_limit_policy', // operator AI switch/limit and reason, no customer content; a tombstoned account stays switched off (ADR-0327)
         // money and its audit trail
-        'credit_balances', 'ledger_entries', 'top_ups', 'top_up_flagged_orders', 'account_actions', 'referral_rewards', 'referrals',
+        'credit_balances', 'ledger_entries', 'top_ups', 'top_up_flagged_orders', 'account_actions', 'referral_rewards', 'referral_earnings', 'referrals',
         'editor_manual_commit_receipts', 'editor_manual_commit_operations', // content-free debit/delivery tombstones; source identifiers are retained only as SHA-256 hashes
         'music_daily_allowance_claims', // same-day budget facts retained with user_id anonymized
         'store_customers', 'provider_spend_reservations', 'unknown_submit_settlements', // ids and fixed words (ADR-0401)
