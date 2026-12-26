@@ -35,10 +35,14 @@ export function parseBrands(body: unknown): Brand[] {
         const role = ROLES.find((x) => x === r.role);
         if (!id || !role) continue;
         const label = typeof r.label === 'string' && r.label.trim() ? r.label.trim().slice(0, LABEL_MAX) : t('publishBrand.brand');
-        out.push({ id, label, timezone: typeof r.timezone === 'string' ? r.timezone : null, role, paid: r.paid === true });
+        out.push({ id, label: role === 'owner' ? label : brandLabel(label, r.owner_email), timezone: typeof r.timezone === 'string' ? r.timezone : null, role, paid: r.paid === true });
     }
     return out;
 }
+
+// Someone else's brand names its owner, because most brands keep the name they started with.
+export const brandLabel = (label: string, ownerEmail: unknown): string =>
+    typeof ownerEmail === 'string' && ownerEmail.trim() ? `${label} (${ownerEmail.trim().slice(0, 254)})` : label;
 
 export const roleLabel = (role: string): string => (role ? role.charAt(0).toUpperCase() + role.slice(1) : '');
 

@@ -5,7 +5,7 @@ import { t } from './i18n';
 export const PLAN_LOCK_KEYS = [
     'ads.err.plan', 'approvals.err.plan', 'autolists.err.plan', 'calendar.err.plan', 'commerce.err.plan', 'contacts.err.plan',
     'dev.err.plan', 'drafts.err.plan', 'inbox.err.plan', 'insights.err.plan', 'queue.err.plan', 'queues.err.plan',
-    'reports.err.plan', 'smartlink.err.plan', 'team.err.plan',
+    'reports.err.plan', 'smartlink.err.plan', 'team.err.plan', 'publish.thisneedsthePublishPlan',
 ] as const;
 
 export function isPlanLockKey(key: string): boolean {

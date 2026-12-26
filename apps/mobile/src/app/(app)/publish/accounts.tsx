@@ -3,7 +3,7 @@ import { Text as StatusText } from '../../../components/ui/Text';
 import { Button, Card, Text as ThemedText, themedStyles, useThemedStyles } from '../../../components/ui';
 import { NetworkLogo } from '../../../components/publish/NetworkLogo';
 import { networkName } from '../../../lib/networkLogos';
-import { needsReconnectBy } from '../../../lib/publishDashboard';
+import { accessNotice, listedAccounts } from '../../../lib/publishDashboard';
 import { publishScope } from '../../../lib/usePublishRole';
 import { subscribeCacheUser } from '../../../lib/appCache';
 import { brandStore } from '../../../lib/publishBrand';
@@ -56,6 +56,8 @@ export default function Accounts() {
         return () => { generation.current++; pending.current = null; userOff(); brandOff(); };
     }, [load]);
 
+    const accounts = data ? listedAccounts(data.accounts) : [];
+
     function confirmDisconnect(a: PublishAccount) {
         if (data?.brandRole !== 'owner' || pending.current) return;
         const version = generation.current, scope = publishScope();
@@ -88,10 +90,10 @@ export default function Accounts() {
                 <ActivityIndicator color={colors.accent} />
             ) : (
                 <FlatList
-                    data={data.accounts}
+                    data={accounts}
                     keyExtractor={(a) => a.id}
                     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); }} />}
-                    ListHeaderComponent={<View><Text style={styles.muted}>{data.accountLimit === null ? t('publishWorkflows.accountsUnlimited', { count: data.accounts.length }) : t('publish.ofaccounts', { value1: data.accounts.length, value2: data.accountLimit })}</Text>{data.brandRole !== 'owner' ? <ThemedText tone="secondary">{t('publishParity.accounts.ownerOnly')}</ThemedText> : null}{notice ? <StatusText variant="inherit" style={styles.notice} accessibilityLiveRegion="polite">{notice}</StatusText> : null}</View>}
+                    ListHeaderComponent={<View><Text style={styles.muted}>{data.accountLimit === null ? t('publishWorkflows.accountsUnlimited', { count: accounts.length }) : t('publish.ofaccounts', { value1: accounts.length, value2: data.accountLimit })}</Text>{data.brandRole !== 'owner' ? <ThemedText tone="secondary">{t('publishParity.accounts.ownerOnly')}</ThemedText> : null}{notice ? <StatusText variant="inherit" style={styles.notice} accessibilityLiveRegion="polite">{notice}</StatusText> : null}</View>}
                     ListEmptyComponent={<Text style={styles.muted}>{t('publish.noaccountsareconnectedyet')}</Text>}
                     ListFooterComponent={data.brandRole === 'owner' ?
                         <View>
@@ -100,8 +102,9 @@ export default function Accounts() {
                             </Pressable>
                         </View> : undefined
                     }
-                    renderItem={({ item }) => (
-                        <SwipeRow fullSwipe actions={data.brandRole === 'owner' ? [
+                    renderItem={({ item }) => {
+                        const access = accessNotice(item);
+                        return <SwipeRow fullSwipe actions={data.brandRole === 'owner' ? [
                             { key: 'disconnect', label: t('accounts.disconnectAction'), accessibilityLabel: rawText(t('accounts.disconnect', { name: item.displayName })), tone: 'danger', onPress: () => confirmDisconnect(item) },
                         ] : []}>
                         <Card style={rowStyles.row}>
@@ -110,12 +113,12 @@ export default function Accounts() {
                                 <ThemedText variant="bodyStrong">{item.displayName}</ThemedText>
                                 <View style={rowStyles.network}><NetworkLogo network={item.network} /><ThemedText tone="secondary">{networkName(item.network)}</ThemedText></View>
                                 <ThemedText tone={item.status === 'active' ? 'accent' : 'warning'}>{accountStatusLabel(item.status)}</ThemedText>
-                                {needsReconnectBy(item) ? <ThemedText tone="secondary">{t('publish.reconnectby', { value1: date(item.tokenExpiresAt) ?? '' })}</ThemedText> : null}
+                                {access ? <ThemedText tone="warning">{t(access, { value1: date(item.tokenExpiresAt) ?? '' })}</ThemedText> : null}
                                 {data.brandRole === 'owner' ? <Button variant="tertiary" tone="danger" label={t('accounts.disconnectAction')} accessibilityLabel={rawText(t('accounts.disconnect', { name: item.displayName }))} onPress={() => confirmDisconnect(item)} /> : null}
                             </View>
                         </Card>
-                        </SwipeRow>
-                    )}
+                        </SwipeRow>;
+                    }}
                 />
             )}
         </View>

@@ -14,7 +14,7 @@ jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscri
 jest.mock('expo-file-system', () => ({ File: class { exists = true; size = 200; uri: string; constructor(uri: string) { this.uri = uri; } delete() { mockDeleted(this.uri); } }, Paths: { cache: { uri: 'file:///cache/' } } }));
 jest.mock('../src/lib/chatResizer', () => ({ loadManipulator: () => ({ ImageManipulator: { manipulate: () => ({ renderAsync: async () => ({ saveAsync: mockSave }) }) }, SaveFormat: { JPEG: 'jpeg' } }) }));
 jest.mock('expo-image', () => ({ Image: (props: object) => require('react').createElement(require('react-native').View, { ...props, testID: 'upload-preview' }) }));
-jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), launchCameraAsync: jest.fn(), requestCameraPermissionsAsync: jest.fn() }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), launchCameraAsync: jest.fn(), requestCameraPermissionsAsync: jest.fn(), VideoExportPreset: { H264_1920x1080: 6 } }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('../src/lib/uploads', () => ({ putFromDisk: jest.fn() }));
 void [RN.Pressable, RN.Text, RN.View, RN.StyleSheet];
@@ -65,6 +65,14 @@ test('Photos preserves multiple picker items in order and cleans every cached co
     expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(expect.objectContaining({ allowsMultipleSelection: true, orderedSelection: true, selectionLimit: 4 }));
     expect(onSelect).toHaveBeenLastCalledWith([{ uploadId: 'u1', mediaType: 'image' }, { uploadId: 'u2', mediaType: 'image' }]);
     expect(mockDeleted).toHaveBeenCalledWith('file:///cache/one'); expect(mockDeleted).toHaveBeenCalledWith('file:///cache/two');
+});
+
+test('iPhone videos are asked for as MP4, and iPhone photos can be picked from Files', async () => {
+    jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: true, assets: null });
+    await render(); await pick();
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(expect.objectContaining({ videoExportPreset: 6 }));
+    await press('publishUploads.rights', 'checkbox'); await press('publishUploads.files');
+    expect(jest.mocked(DocumentPicker.getDocumentAsync).mock.calls[0][0]?.type).toEqual(expect.arrayContaining(['image/heic', 'image/heif', 'video/mp4']));
 });
 
 test('account change while a multiple Files picker is open discards every late copy', async () => {
@@ -162,7 +170,7 @@ test('remove selected clears parent; removing unselected does not', async () => 
 test('Files and camera use the specified pickers; no microphone', async () => {
     jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValueOnce({ canceled: true, assets: null });
     await render(); await press('publishUploads.rights', 'checkbox'); await press('publishUploads.files');
-    expect(DocumentPicker.getDocumentAsync).toHaveBeenCalledWith({ type: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'], copyToCacheDirectory: true, multiple: false });
+    expect(DocumentPicker.getDocumentAsync).toHaveBeenCalledWith({ type: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'image/heic', 'image/heif'], copyToCacheDirectory: true, multiple: false });
     jest.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValueOnce({ granted: true } as ImagePicker.CameraPermissionResponse);
     jest.mocked(ImagePicker.launchCameraAsync).mockResolvedValueOnce(picked());
     await press('publishUploads.rights', 'checkbox'); await press('publishUploads.camera');

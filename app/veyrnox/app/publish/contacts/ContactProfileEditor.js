@@ -3,8 +3,9 @@ import { useI18n } from '../../../../../components/I18nProvider';
 
 import { tOr } from '../../../../../lib/i18n/translate.mjs';
 import { useState } from 'react';
+import { typedTags } from '../../../../../lib/social/tagRule.js';
 
-const input = 'rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
+const input = 'min-w-0 max-w-full rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
 const button = 'rounded-full border border-vx-border px-4 py-2 text-sm font-bold disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
 
 export default function ContactProfileEditor({ contact, editable, onSave }) {
@@ -15,16 +16,17 @@ export default function ContactProfileEditor({ contact, editable, onSave }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
-  if (!editable) return <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+  const [invalidTags, setInvalidTags] = useState(false);
+  if (!editable) return <div className="mt-4 grid grid-cols-1 gap-3 break-words text-sm sm:grid-cols-2">
     <p><strong>{t("app.publish.contactProfile.consent")}</strong> <span className="capitalize">{tOr(t, `app.publish.contactProfile.status.${status}`, status)}</span></p>
     <p><strong>{t("app.publish.contactProfile.tagsLabel")}</strong> {tags || t("app.publish.contactProfile.none")}</p>
     {notes && <p className="sm:col-span-2"><strong>{t("app.publish.contactProfile.notesLabel")}</strong> {notes}</p>}
   </div>;
 
   async function save() {
-    const normalized = [...new Set(tags.split(',').map((value) => value.trim().toLowerCase()).filter(Boolean))];
-    if (normalized.length > 10 || normalized.some((value) => value.length > 32 || !/^[a-z0-9][a-z0-9 _-]*$/.test(value))) {
-      setError(t("app.publish.contactProfile.limit")); return;
+    const normalized = typedTags(tags);
+    if (!normalized) {
+      setInvalidTags(true); return;
     }
     setSaving(true); setSaved(false); setError('');
     try { await onSave({ tags: normalized, subscriptionStatus: status, notes }); setTags(normalized.join(', ')); setSaved(true); }
@@ -32,12 +34,13 @@ export default function ContactProfileEditor({ contact, editable, onSave }) {
     finally { setSaving(false); }
   }
 
-  return <div className="mt-4 grid gap-3 sm:grid-cols-2">
+  return <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
     <label className="grid gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.contactImport.consent")}<select className={input} value={status} onChange={(event) => { setStatus(event.target.value); setSaved(false); }}>
         <option value="unknown">{t("app.publish.contacts.unknown")}</option><option value="subscribed">{t("app.publish.contacts.subscribed")}</option><option value="unsubscribed">{t("app.publish.contacts.unsubscribed")}</option>
       </select>
     </label>
-    <label className="grid gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.contactProfile.tags")}<input className={input} value={tags} maxLength={329} placeholder={t("app.publish.contactProfile.example")} onChange={(event) => { setTags(event.target.value); setSaved(false); }} />
+    <label className="grid gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.contactProfile.tags")}<input className={input} value={tags} maxLength={400} aria-invalid={invalidTags} placeholder={t("app.publish.contactProfile.example")} onChange={(event) => { setTags(event.target.value); setSaved(false); setInvalidTags(false); }} />
+      {invalidTags && <span role="alert" className="text-sm font-normal text-vx-danger">{t("app.publish.contactProfile.limit")}</span>}
     </label>
     <label className="grid gap-1 text-xs font-bold text-vx-fg-muted sm:col-span-2">{t("app.publish.contactImport.notes")}<textarea className={`${input} min-h-24 resize-y`} value={notes} maxLength={2000} placeholder={t("app.publish.contactProfile.context")} onChange={(event) => { setNotes(event.target.value); setSaved(false); }} />
     </label>

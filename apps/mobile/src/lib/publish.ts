@@ -1,5 +1,6 @@
 import { t } from './i18n';
 import { ApiError, type ApiClient } from './api';
+import { postFailureKey } from '../../../../lib/social/postNotices.js';
 
 // ADR-0121: read-only Publish screens over /api/v1/social/*. Everything here is parsed defensively:
 // the server is the source of truth, and provider text (last_error, captions) is data, never markup.
@@ -159,19 +160,19 @@ export function parsePosts(body: unknown): PublishPost[] {
 export const postStatusLabel = (s: string): string =>
     ({ draft: t('publish.draft'), scheduled: t('publish.scheduled'), published: t('publish.published'), failed: t('publish.failed'), canceled: t('publish.canceled') })[s] ?? t('publish.unknown');
 
+// The server calls a post published once any network has it, so a post another network rejected says so here.
+export const postLabel = (post: Pick<PublishPost, 'status' | 'targets'>): string =>
+    post.status === 'published' && post.targets.some((target) => target.publishStatus === 'failed') ? t('publish.partlyPublished') : postStatusLabel(post.status);
+
 export const targetStatusLabel = (s: string): string =>
     ({ pending: t('publish.waiting'), publishing: t('publish.publishing'), submitted: t('publish.senttothenetwork'), delivered: t('publish.delivered'), published: t('publish.published'), failed: t('publish.failed') })[s] ?? t('publish.unknown');
 
 export const accountStatusLabel = (s: string): string =>
     ({ active: t('publish.connected'), expired: t('publish.needstobereconnected'), revoked: t('publish.accesswasremoved'), error: t('publish.needsattention') })[s] ?? t('publish.needsattention');
 
-// Provider text shown as plain text in a bounded box: control characters removed, cut at 300.
-export function boundedError(text: string | null): string | null {
-    // eslint-disable-next-line no-control-regex
-    const clean = (text ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
-    if (!clean) return null;
-    return clean.length > 300 ? `${clean.slice(0, 300)}…` : clean;
-}
+// The stored reason is a code or the network's own words, so a person gets a plain sentence instead.
+export const failureText = (target: Pick<PostTarget, 'publishStatus' | 'lastError'>): string | null =>
+    target.publishStatus === 'failed' ? t(postFailureKey(target.lastError)) : null;
 
 export interface AnalyticsDay {
     readonly date: string;
@@ -238,6 +239,12 @@ export async function fetchPosts(api: ApiClient, cursor?: PostsCursor): Promise<
 export async function fetchAnalytics(api: ApiClient, accountId: string, from: string, to: string): Promise<Analytics> {
     return parseAnalytics(await api.request(`/api/v1/social/analytics?accountId=${encodeURIComponent(accountId)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`));
 }
+
+// A fresh first page laid over what is shown, keeping the older pages already loaded.
+export const refreshPosts = (shown: readonly PublishPost[], first: readonly PublishPost[]): PublishPost[] => {
+    const fresh = new Set(first.map((p) => p.id));
+    return first.length ? [...first, ...shown.filter((p) => !fresh.has(p.id))] : [];
+};
 
 // Adds a page to what is shown, skipping posts already shown. `added` is false when the page brought nothing new,
 // which stops paging even if a server ignores the cursor and sends the same page again.

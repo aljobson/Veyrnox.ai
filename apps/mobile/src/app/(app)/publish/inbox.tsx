@@ -6,6 +6,7 @@ import { Button, Card, Chip, Text, TextField } from '../../../components/ui';
 import { themedStyles, useThemedStyles } from '../../../components/ui/AppearanceContext';
 import { UnlockCard } from '../../../components/UnlockCard';
 import { InboxFilters } from '../../../components/publish/InboxFilters';
+import { LoadError } from '../../../components/publish/LoadError';
 import { NetworkLogo } from '../../../components/publish/NetworkLogo';
 import { ApiError } from '../../../lib/api';
 import { subscribeCacheUser } from '../../../lib/appCache';
@@ -26,7 +27,7 @@ export default function Inbox() {
     const [accounts, setAccounts] = useState<PublishAccount[]>([]);
     const [error, setError] = useState<string | null>(null), [locked, setLocked] = useState(false);
     const [refreshing, setRefreshing] = useState(false), [scopeTick, setScopeTick] = useState(0);
-    const scopeGeneration = useRef(0), listingSeq = useRef(0), accountsSeq = useRef(0), currentApi = useRef(api);
+    const scopeGeneration = useRef(0), listingSeq = useRef(0), accountsSeq = useRef(0), loadingMore = useRef(false), currentApi = useRef(api);
     currentApi.current = api;
     useEffect(() => {
         const reset = () => {
@@ -39,11 +40,26 @@ export default function Inbox() {
     }, []);
     const load = useCallback(async () => {
         const scopeVersion = scopeGeneration.current, seq = ++listingSeq.current, scope = inboxScope();
+        loadingMore.current = false;
         const valid = () => scopeVersion === scopeGeneration.current && seq === listingSeq.current && scope === inboxScope() && api === currentApi.current;
         try { const next = await fetchInboxListing(api, filter); if (valid()) { setListing(next); setError(null); setLocked(false); } }
         catch (err) { if (valid()) { setListing(null); setLocked(err instanceof ApiError && err.status === 402); setError(err instanceof ApiError && err.status === 402 ? null : t(inboxErrorKey(err))); } }
         finally { if (valid()) setRefreshing(false); }
     }, [api, filter, scopeTick]);
+    async function loadMore() {
+        const cursor = listing?.nextCursor, seq = listingSeq.current, scope = inboxScope();
+        if (!cursor || loadingMore.current) return;
+        const valid = () => seq === listingSeq.current && scope === inboxScope() && api === currentApi.current;
+        loadingMore.current = true;
+        try {
+            const next = await fetchInboxListing(api, filter, cursor);
+            if (!valid()) return;
+            const seen = new Set(listing.threads.map(thread => thread.id));
+            setListing({ ...next, threads: [...listing.threads, ...next.threads.filter(thread => !seen.has(thread.id))] });
+            setError(null);
+        } catch (err) { if (valid()) setError(t(inboxErrorKey(err))); }
+        finally { if (valid()) loadingMore.current = false; }
+    }
     useFocusEffect(useCallback(() => { void load(); return () => { listingSeq.current++; }; }, [load]));
     useEffect(() => {
         const scopeVersion = scopeGeneration.current, seq = ++accountsSeq.current, scope = inboxScope();
@@ -60,7 +76,7 @@ export default function Inbox() {
         {expanded ? <InboxFilters filter={filter} accounts={accounts} members={listing?.members ?? null} tags={listing?.tags ?? []} onChange={setFilter} onClear={clear} /> : null}
         <View style={s.chips}>{STATES.map(state => <Chip key={state} label={listing ? t('publishOps.inbox.count', { label: t(`inbox.state.${state}`), count: listing.counts[state] }) : t(`inbox.state.${state}`)} selected={filter.state === state} onPress={() => setFilter(f => ({ ...f, state }))} />)}</View>
         <View style={s.chips}>{([null, ...KINDS] as const).map(kind => <Chip key={kind ?? 'any'} label={t(`inbox.kind.${kind ?? 'any'}`)} selected={filter.kind === kind} onPress={() => setFilter(f => ({ ...f, kind }))} />)}</View>
-        {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
+        {error && !listing ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
         {!listing && !error ? <ActivityIndicator accessibilityState={{ busy: true }} /> : null}
     </View>;
     return <View style={s.screen}>
@@ -68,6 +84,8 @@ export default function Inbox() {
         {locked ? <UnlockCard feature="inbox" onUnlocked={() => void load()} /> : <FlatList
             data={listing?.threads ?? []} keyExtractor={item => item.id} contentContainerStyle={s.list}
             ListHeaderComponent={header} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
+            onEndReached={() => { void loadMore(); }}
+            ListFooterComponent={listing && error ? <LoadError message={error} onRetry={() => { void loadMore(); }} /> : listing?.nextCursor ? <ActivityIndicator /> : undefined}
             ListEmptyComponent={listing ? <Text tone="secondary">{t(filter.accountId ? 'publishOps.inbox.emptyAccount' : active ? 'publishOps.inbox.emptyFiltered' : 'inbox.none')}</Text> : undefined}
             renderItem={({ item }) => <Card style={s.card} onPress={() => router.push({ pathname: '/publish/inbox-thread', params: { id: item.id } })}
                 accessibilityLabel={rawText(t('publishOps.inbox.rowLabel', { name: item.name, network: networkName(item.network), kind: t(`inbox.kind.${item.kind}`), unread: item.unread ? t('inbox.unread', { count: item.unread }) : '', priority: t(`publishOps.priority.${item.priority}`) }))}>

@@ -10,6 +10,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { useCallback, useEffect, useState } from 'react';
 import { gatewayFetch } from '../../_lib/gateway.js';
 import { NETWORKS } from '../../../lib/socialConnectClient.js';
+import { ConfirmDialog } from '../../_components/ConfirmDialog';
 import { approveDraftBatch, discardDrafts, listSocialDrafts } from '../../../lib/socialPostsClient.js';
 
 const button = 'rounded-full border border-vx-border px-4 py-2 text-sm font-bold disabled:opacity-50';
@@ -51,6 +52,7 @@ export function DraftReview({ onApproved }) {
     const [approvalEnabled, setApprovalEnabled] = useState(true);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(null);
+    const [confirm, setConfirm] = useState(null);
 
     const load = useCallback(async () => {
         setError('');
@@ -70,8 +72,8 @@ export function DraftReview({ onApproved }) {
             const out = await fn();
             await load();
             return out;
-        } catch {
-            setError(message);
+        } catch (err) {
+            setError(err?.body?.error === 'awaiting_review' ? t('app.publish.drafts.awaitingReview') : message);
             return null;
         } finally {
             setBusy(null);
@@ -80,9 +82,20 @@ export function DraftReview({ onApproved }) {
 
     if (drafts === null && !error) return <p className="text-sm text-vx-fg-muted">{t("cinema.titlePage.loading")}</p>;
     const batches = groupByBatch(drafts || []);
+    const ready = (batch) => batch.posts.filter((p) => p.awaiting_review !== true).length;
+
+    function discard() {
+        const { batchId, postId } = confirm;
+        setConfirm(null);
+        act(`discard:${postId || batchId}`, () => discardDrafts(batchId, postId),
+            postId ? t("app.publish.drafts.discardFailed") : t("app.publish.drafts.discardBatchFailed"));
+    }
 
     return <div className="space-y-6">
         {error && <p role="alert" className="text-sm text-vx-danger">{error}</p>}
+        {confirm && <ConfirmDialog tone="danger" title={confirm.postId ? t('app.publish.drafts.discardConfirm') : t('app.publish.drafts.discardAllConfirm')}
+            body={t('app.publish.drafts.discardConfirmBody')} confirmLabel={confirm.postId ? t('app.publish.drafts.discard') : t('app.publish.drafts.discardAll')}
+            onConfirm={discard} onCancel={() => setConfirm(null)} />}
         {!approvalEnabled && <p className="text-sm text-vx-fg-muted">{t("app.publish.drafts.paused")}</p>}
         {drafts && batches.length === 0 && (
             <p className="text-sm text-vx-fg-muted">{approvalEnabled ? t("app.publish.drafts.emptyWeekly") : t("app.publish.drafts.empty")}</p>
@@ -91,22 +104,22 @@ export function DraftReview({ onApproved }) {
             <div key={batch.id} className="rounded-xl border border-vx-border p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <span className="text-sm font-bold text-vx-fg">{t(pluralKey(t, locale, 'app.publish.drafts.count', batch.posts.length), { count: locale === 'en' ? batch.posts.length : batch.posts.length.toLocaleString(localeTag(locale)) })}</span>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <button
                             type="button" className={button} disabled={busy !== null}
-                            onClick={() => act(`discard:${batch.id}`, () => discardDrafts(batch.id), t("app.publish.drafts.discardBatchFailed"))}
+                            onClick={() => setConfirm({ batchId: batch.id })}
                         >
                             {busy === `discard:${batch.id}` ? t("app.publish.drafts.discarding") : t("app.publish.drafts.discardAll")}
                         </button>
-                        <button
+                        {ready(batch) > 0 ? <button
                             type="button" className={primaryButton} disabled={busy !== null || !approvalEnabled}
                             onClick={async () => {
                                 const out = await act(`approve:${batch.id}`, () => approveDraftBatch(batch.id), t("app.publish.drafts.approveBatchFailed"));
                                 if (out && onApproved) onApproved(out);
                             }}
                         >
-                            {busy === `approve:${batch.id}` ? t("app.publish.drafts.approving") : t('app.publish.drafts.approve', { count: locale === 'en' ? batch.posts.length : batch.posts.length.toLocaleString(localeTag(locale)) })}
-                        </button>
+                            {busy === `approve:${batch.id}` ? t("app.publish.drafts.approving") : t('app.publish.drafts.approve', { count: locale === 'en' ? ready(batch) : ready(batch).toLocaleString(localeTag(locale)) })}
+                        </button> : <span className="self-center text-sm text-vx-fg-muted">{t('app.publish.drafts.awaitingReview')}</span>}
                     </div>
                 </div>
                 <ul className="space-y-3">
@@ -118,10 +131,11 @@ export function DraftReview({ onApproved }) {
                                     {new Date(p.scheduled_at).toLocaleString(localeTag(locale))} · {(p.networks || []).map(network => tOr(t, `app.publish.network.${network}`, networkLabel(network))).join(', ')}
                                 </p>
                                 {p.global_text && <p className="text-sm text-vx-fg mt-1 wrap-break-word">{p.global_text}</p>}
+                                {p.awaiting_review === true && ready(batch) > 0 && <p className="mt-1 text-xs text-vx-fg-muted">{t('app.publish.drafts.awaitingReview')}</p>}
                                 <button
                                     type="button" className="mt-2 text-xs font-bold text-vx-fg-muted underline disabled:opacity-50"
                                     disabled={busy !== null}
-                                    onClick={() => act(`discard:${p.id}`, () => discardDrafts(batch.id, p.id), t("app.publish.drafts.discardFailed"))}
+                                    onClick={() => setConfirm({ batchId: batch.id, postId: p.id })}
                                 >
                                     {busy === `discard:${p.id}` ? t("app.publish.drafts.discarding") : t("app.publish.drafts.discard")}
                                 </button>

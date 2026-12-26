@@ -18,7 +18,7 @@ function stub(results = {}) {
     return Response.json(results[name] ?? ({
       consume_account_read_request: { ok: true }, consume_social_post_write_request: { ok: true },
       get_or_create_default_social_brand: { ok: true, brand_id: brand, role: 'owner' },
-      list_social_inbox_contacts: { ok: true, contacts: [{ external_id: 'person-1', tags: [] }] },
+      list_social_inbox_contacts_page: { ok: true, contacts: [{ external_id: 'person-1', tags: [] }] },
       update_social_inbox_contact: { ok: true, tags: ['vip'], subscription_status: 'subscribed' },
       import_social_inbox_contacts: { ok: true, imported: 2 },
     })[name]);
@@ -30,9 +30,10 @@ test('lists filtered contacts for a paid inbox brand', async () => {
   stub();
   const response = await GET(request(`?accountId=${account}&network=instagram&subscriptionStatus=subscribed&search=alex&tag=vip`));
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { contacts: [{ external_id: 'person-1', tags: [] }], brandRole: 'owner' });
-  assert.deepEqual(calls.at(-1), { name: 'list_social_inbox_contacts', args: { p_auth_id: auth, p_brand_id: brand,
-    p_account_id: account, p_network: 'instagram', p_subscription_status: 'subscribed', p_search: 'alex', p_tag: 'vip' } });
+  assert.deepEqual(await response.json(), { contacts: [{ external_id: 'person-1', tags: [] }], brandRole: 'owner', total: null, next_cursor: null });
+  assert.deepEqual(calls.at(-1), { name: 'list_social_inbox_contacts_page', args: { p_auth_id: auth, p_brand_id: brand,
+    p_account_id: account, p_network: 'instagram', p_subscription_status: 'subscribed', p_search: 'alex', p_tag: 'vip',
+    p_before: null, p_before_account_id: null, p_before_external_id: null } });
 });
 
 test('rejects malformed contact filters before storage is read', async () => {
@@ -67,7 +68,7 @@ test('rejects malformed contact updates before write limiting or storage', async
 
 test('maps database access boundaries without exposing internal errors', async () => {
   for (const [code, status] of [['PLAN_REQUIRED', 402], ['FORBIDDEN', 403], ['CONTACT_NOT_FOUND', 404], ['BROKEN', 502]]) {
-    stub({ list_social_inbox_contacts: { ok: false, code } });
+    stub({ list_social_inbox_contacts_page: { ok: false, code } });
     const response = await GET(request()); assert.equal(response.status, status);
     assert.deepEqual(await response.json(), { error: status === 502 ? 'internal' : code.toLowerCase() });
   }

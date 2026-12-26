@@ -26,7 +26,7 @@ export async function fetchCandidates(token, fetcher = fetch) {
 // Persist the container before polling, so routine processing never retries
 // creation. Media must remain accessible at our signed proxy while it processes.
 export async function publishStep(token, { externalAccountId, caption, mediaType, mediaUrl, state = {} }, fetcher = fetch, beforePublish = async () => {}) {
-    requireImage(mediaType);
+    if (mediaType !== 'text') requireImage(mediaType);
     if (!/^\d+$/.test(externalAccountId)) throw new Error('invalid_account');
     if (state.post_id) {
         const data = await jsonRequest(`${BASE}/${state.post_id}?fields=permalink`, { headers: bearer(token) }, fetcher);
@@ -34,7 +34,7 @@ export async function publishStep(token, { externalAccountId, caption, mediaType
     }
     if (state.submission_started) throw new Error('provider_result_unknown_reconcile_before_retry');
     if (!state.container_id) {
-        const data = await formToken(`${BASE}/${externalAccountId}/threads`, { media_type: 'IMAGE', image_url: mediaUrl, text: caption }, fetcher, bearer(token));
+        const data = await formToken(`${BASE}/${externalAccountId}/threads`, mediaType === 'text' ? { media_type: 'TEXT', text: caption } : { media_type: 'IMAGE', image_url: mediaUrl, text: caption }, fetcher, bearer(token));
         if (!data.id) throw new Error('missing_container_id');
         return { inProgress: true, providerState: { container_id: data.id, started_at: new Date().toISOString() }, nextCheckAt: new Date(Date.now() + 30000).toISOString() };
     }

@@ -1,3 +1,4 @@
+import { zoneName } from '../../../../lib/social/zoneName.js';
 import { t } from './i18n';
 import type { ApiClient } from './api';
 
@@ -68,14 +69,14 @@ export const sortSlots = (slots: readonly QueueSlot[]): QueueSlot[] => [...slots
 // A key into the catalog for what is wrong, or null.
 export function validateQueue(q: QueueInput): string | null {
     if (!q.name.trim() || q.name.trim().length > QUEUE_NAME_MAX) return 'queues.err.name';
-    if (!q.timezone.trim() || q.timezone.length > 64) return 'queues.err.timezone';
+    if (q.timezone.length > 64 || !zoneName(q.timezone)) return 'queues.err.timezone';
     if (q.accountIds.length < 1 || q.accountIds.length > 20) return 'queues.err.accounts';
     if (q.slots.length < 1 || q.slots.length > MAX_SLOTS) return 'queues.err.slots';
     return null;
 }
 
 export const saveQueue = (api: ApiClient, q: QueueInput) =>
-    api.request<{ queue_id?: string }>('/api/v1/social/queues', json('PUT', { id: q.id, name: q.name.trim(), timezone: q.timezone.trim(), accountIds: q.accountIds, slots: sortSlots(q.slots), enabled: q.enabled }));
+    api.request<{ queue_id?: string }>('/api/v1/social/queues', json('PUT', { id: q.id, name: q.name.trim(), timezone: zoneName(q.timezone) ?? q.timezone.trim(), accountIds: q.accountIds, slots: sortSlots(q.slots), enabled: q.enabled }));
 
 export const deleteQueue = (api: ApiClient, id: string) => api.request(`/api/v1/social/queues?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
 

@@ -3,6 +3,7 @@ import { calendarEnabled, publishPlansEnabled } from '../../../../../../../lib/s
 import { readPublishEntitlement } from '../../../../../../../lib/social/publishPlanApi.js';
 import { socialPostWriteLimit } from '../../../../../../../lib/socialPostWriteLimit.js';
 import { instant, UUID_RE } from '../../../../../../../lib/social/calendar.js';
+import { schedulableInstant } from '../../../../../../../lib/social/scheduleLimit.js';
 import {
     assertPinnedBrand,
     CALENDAR_WRITE_ROLES,
@@ -21,7 +22,7 @@ export async function PATCH(req,{params}) {
     const {id}=await params;
     if(!UUID_RE.test(id||''))return NextResponse.json({error:'invalid_post_id'},{status:400,headers:NO_STORE});
     let body;try{body=await req.json();}catch{return NextResponse.json({error:'invalid_body'},{status:400,headers:NO_STORE});}
-    if(!instant(body?.scheduledAt)||Date.parse(body.scheduledAt)<=Date.now()||!instant(body?.expectedAt))return NextResponse.json({error:'invalid_schedule'},{status:400,headers:NO_STORE});
+    if(!schedulableInstant(body?.scheduledAt)||Date.parse(body.scheduledAt)<=Date.now()||!instant(body?.expectedAt))return NextResponse.json({error:'invalid_schedule'},{status:400,headers:NO_STORE});
     const pinned=validateRequestedBrand(req);
     if(pinned.error)return pinned.error;
     const cfg=envConfig();

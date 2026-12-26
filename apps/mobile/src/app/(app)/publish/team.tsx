@@ -11,14 +11,18 @@ import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollVi
 import { touchTarget } from '../../../lib/a11y';
 import { formatLocale, t } from '../../../lib/i18n';
 import { roleLabel } from '../../../lib/publishBrand';
-import { canManage, canRevoke, changeRole, fetchTeam, inviteErrorKey, inviteMember, removeMember, revokeInvite, rolesFor, teamActionErrorKey, teamErrorKey, validEmail, type ChangeableRole, type Invitation_, type Member, type Team } from '../../../lib/publishTeam';
+import { canManage, canRevoke, changeRole, fetchTeam, inviteErrorKey, inviteMember, removeMember, revokeInvite, rolesFor, teamActionErrorKey, teamErrorKey, validEmail, type ChangeableRole, type Invitation, type Invitation_, type Member, type Team } from '../../../lib/publishTeam';
 import { usePublishApi } from '../../../lib/usePublishApi';
+import { usePublishAccess } from '../../../lib/usePublishRole';
 import { colors, LIST_END_PADDING } from '../../../theme';
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(formatLocale()) : '');
 
+const invitationLine = (i: Invitation): string => t(i.expired ? 'app.publish.team.expired' : 'app.publish.team.expires', { role: roleLabel(i.role), date: day(i.expiresAt) });
+
 export default function TeamScreen() {
     const api = usePublishApi();
+    const needsPlan = usePublishAccess(api)?.paid === false;
     const [team, setTeam] = useState<Team | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
@@ -182,9 +186,9 @@ export default function TeamScreen() {
                     {team.invitations.length > 0 ? <Text style={styles.heading} accessibilityRole="header">{t('team.invited')}</Text> : null}
                     {team.invitations.map((i) => (
                         <View key={i.id} style={styles.row}>
-                            <View accessible accessibilityLabel={rawText(`${i.email}, ${roleLabel(i.role)}, ${i.status}`)}>
+                            <View accessible accessibilityLabel={rawText(`${i.email}, ${invitationLine(i)}`)}>
                                 <Text style={styles.name}>{i.email}</Text>
-                                <Text style={styles.muted}>{roleLabel(i.role)} · {i.status}{i.expiresAt ? ` · ${t('team.expires', { date: day(i.expiresAt) })}` : ''}</Text>
+                                <Text style={styles.muted}>{invitationLine(i)}</Text>
                             </View>
                             {canRevoke(team.actorRole, i.role) && i.status === 'pending' ? (
                                 <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel={t('team.revokeLabel', { email: i.email })} style={[styles.link, touchTarget]} onPress={() => revoke(i.id, i.email)}>
@@ -193,7 +197,7 @@ export default function TeamScreen() {
                             ) : null}
                         </View>
                     ))}
-                    {mayChange ? (
+                    {mayChange && needsPlan ? <PlanLocked message={t('team.err.plan')} /> : mayChange ? (
                         <View style={styles.row}>
                             <Text style={styles.heading} accessibilityRole="header">{t('team.inviteHeading')}</Text>
                             <TextInput style={styles.input} value={inviteEmail} onChangeText={setInviteEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder={t('team.inviteEmail')} accessibilityLabel={t('team.inviteEmail')} placeholderTextColor={colors.muted} />

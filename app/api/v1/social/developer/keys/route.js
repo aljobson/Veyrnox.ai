@@ -23,7 +23,8 @@ function setup(req) {
 function mapped(result) {
   if (result?.ok) return null;
   const code = result?.code || 'INTERNAL';
-  const status = code === 'PLAN_REQUIRED' ? 402 : code === 'FORBIDDEN' ? 403
+  if (code === 'PLAN_REQUIRED') return NextResponse.json({ error: 'publish_plan_required' }, { status: 402 });
+  const status = code === 'FORBIDDEN' ? 403
     : ['BRAND_NOT_FOUND', 'API_KEY_NOT_FOUND'].includes(code) ? 404
       : ['API_KEY_LIMIT', 'KEY_COLLISION'].includes(code) ? 409
         : code === 'INVALID_INPUT' ? 400 : 502;

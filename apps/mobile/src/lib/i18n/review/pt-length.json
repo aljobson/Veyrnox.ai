@@ -5512,5 +5512,17 @@
     "english": "Add the required {slot}",
     "translation": "Adicione o arquivo obrigatório: {slot}",
     "ratio": 1.65
+  },
+  {
+    "id": "app.publish.activity.action.queue_social_post",
+    "english": "Queued a post",
+    "translation": "Colocou uma publicação na fila",
+    "ratio": 2.31
+  },
+  {
+    "id": "app.publish.activity.action.reply_created",
+    "english": "Sent an inbox reply",
+    "translation": "Enviou uma resposta da caixa de entrada",
+    "ratio": 2.05
   }
 ]

@@ -19,7 +19,7 @@
   "app.editor.projectFiles.help": "Project files contain your edits and media details. Keep the original media and font files; reopening may require relinking them.",
   "app.editor.voiceover.help": "Records from your microphone on this device and places the take at the playhead. Maximum 10 minutes.",
   "app.editor.typography.spacing": "Letter spacing (pixels at 720p)",
-  "app.publish.contactProfile.limit": "Use up to 10 tags with letters, numbers, spaces, hyphens or underscores.",
+  "app.publish.contactProfile.limit": "Use up to 10 tags of up to 32 characters each, without < or >.",
   "app.editor.lyrics.help": "Paste lyrics you have permission to use, one display line per line. Match them to existing word timestamps from imported subtitles or local automatic captions. Review recognition before aligning, especially singing. This replaces the selected timed captions and adds karaoke highlighting; Undo restores them. It makes no paid request.",
   "app.editor.lyrics.empty": "Import timestamped VTT or enhanced LRC, or create local automatic captions first. Evenly distributed word timing is an estimate.",
   "app.editor.picture.help": "Colour keying works with plain backgrounds. Noise reduction preserves strong edges; relighting adds a soft exposure spot. These tools run locally.",

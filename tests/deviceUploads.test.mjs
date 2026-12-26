@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const uploads = readFileSync(new URL('../app/veyrnox/app/publish/DeviceUploads.js', import.meta.url), 'utf8');
-const messages = readFileSync(new URL('../lib/i18n/messages/app/studiothreedot.mjs', import.meta.url), 'utf8');
+const messages = readFileSync(new URL('../lib/i18n/messages/app/en/publish-uploads.mjs', import.meta.url), 'utf8');
 
 test('Publish device files remain local until a separate private upload action', () => {
     assert.match(uploads, /app\.publish\.uploads\.transfer\.local/);

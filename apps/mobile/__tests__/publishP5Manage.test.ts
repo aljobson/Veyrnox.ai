@@ -10,9 +10,10 @@ const apiWith = (result: unknown) => {
 
 describe('team', () => {
     test('reads members and invitations and never an invitation link', () => {
-        const t = parseTeam({ brand_name: 'Acme', actor_role: 'owner', members: [{ user_id: 'u1', email: 'a@x.test', role: 'owner', joined_at: '2026-10-01T00:00:00Z' }, { email: 'no-id@x.test' }], invitations: [{ id: 'i1', email: 'b@x.test', role: 'editor', status: 'pending', expires_at: '2026-10-30T00:00:00Z', url: 'https://example.test/secret' }] });
+        const t = parseTeam({ brand_name: 'Acme', actor_role: 'owner', members: [{ user_id: 'u1', email: 'a@x.test', role: 'owner', joined_at: '2026-10-01T00:00:00Z' }, { email: 'no-id@x.test' }], invitations: [{ id: 'i1', email: 'b@x.test', role: 'editor', status: 'pending', expires_at: '2099-10-30T00:00:00Z', url: 'https://example.test/secret' }] });
         expect(t.members).toHaveLength(1);
-        expect(t.invitations[0]).toEqual({ id: 'i1', email: 'b@x.test', role: 'editor', status: 'pending', expiresAt: '2026-10-30T00:00:00Z' });
+        expect(t.invitations[0]).toEqual({ id: 'i1', email: 'b@x.test', role: 'editor', status: 'pending', expiresAt: '2099-10-30T00:00:00Z', expired: false });
+        expect(parseTeam({ invitations: [{ id: 'i1', email: 'b@x.test', expires_at: '2026-10-30T00:00:00Z' }] }).invitations[0].expired).toBe(true);
         expect(JSON.stringify(t)).not.toContain('secret');
     });
     test('error keys', () => {
@@ -26,7 +27,7 @@ describe('activity', () => {
         const a = parseActivity({ events: [{ id: 'e1', source: 'publish', action: 'invite_member', actor_email: null, detail: { role: 'editor' }, created_at: '2026-10-19T10:00:00Z' }, { id: '', action: 'x' }], next_cursor: { created_at: '2026-10-19T10:00:00Z', id: 'e1', source: 'publish' } });
         expect(a.events).toHaveLength(1);
         expect(a.events[0].actor).toBe('System');
-        expect(a.events[0].detail).toBe('{"role":"editor"}');
+        expect(a.events[0].detail).toBe('Editor');
         expect(a.next).toEqual({ created_at: '2026-10-19T10:00:00Z', id: 'e1', source: 'publish' });
         expect(parseActivity({ events: [], history_limited: true }).limited).toBe(true);
     });
@@ -42,7 +43,11 @@ describe('activity', () => {
         expect(enc).toMatch(/^[A-Za-z0-9_-]+$/);
         expect(JSON.parse(atob(enc.replace(/-/g, '+').replace(/_/g, '/')))).toEqual(c);
     });
-    test('labels', () => expect(actionLabel('invite_member')).toBe('Invite member'));
+    test('labels', () => {
+        expect(actionLabel('role_changed')).not.toMatch(/_|app\./);
+        expect(actionLabel('role_changed')).not.toBe(actionLabel('something_new'));
+        expect(actionLabel('something_new')).toBe('Updated publishing settings');
+    });
 });
 
 describe('queue admin', () => {

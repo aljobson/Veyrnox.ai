@@ -7,7 +7,7 @@ import { KeyboardScreen } from '../../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
 import { touchTarget } from '../../../lib/a11y';
 import { t } from '../../../lib/i18n';
-import { STATUSES, contactsErrorKey, fetchContacts, parseTags, saveContact, validateEdit, type Contact, type Subscription } from '../../../lib/publishContacts';
+import { STATUSES, TAG_HELP, contactsErrorKey, fetchContact, parseTags, saveContact, validateEdit, type Contact, type Subscription } from '../../../lib/publishContacts';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { colors, LIST_END_PADDING } from '../../../theme';
 
@@ -33,10 +33,10 @@ export default function ContactEdit() {
     useEffect(() => {
         const valid = nextRead('page');
         canEditRef.current = false; setCanEdit(false);
-        fetchContacts(api)
+        fetchContact(api, accountId ?? '', externalId ?? '')
             .then((r) => {
                 if (!valid()) return;
-                const c = r.contacts.find((x) => x.accountId === accountId && x.externalId === externalId);
+                const c = r.contact;
                 if (!c) {
                     setProblem(t('contacts.err.gone'));
                     return;
@@ -90,7 +90,7 @@ export default function ContactEdit() {
                 </View>
                 <Text style={styles.label}>{t('contacts.tags')}</Text>
                 <TextInput editable={canEdit} style={styles.input} value={tags} onChangeText={setTags} autoCapitalize="none" accessibilityLabel={t('contacts.tags')} placeholderTextColor={colors.muted} />
-                <Text style={styles.muted}>{t('contacts.tagsHint')}</Text>
+                <Text style={styles.muted}>{t(TAG_HELP)}</Text>
                 <Text style={styles.label}>{t('contacts.notes')}</Text>
                 <TextInput editable={canEdit} style={[styles.input, styles.multi]} multiline value={notes} onChangeText={setNotes} maxLength={2000} accessibilityLabel={t('contacts.notes')} placeholderTextColor={colors.muted} />
                 {!canEdit ? <Text style={styles.muted}>{t('contacts.readOnly')}</Text> : null}

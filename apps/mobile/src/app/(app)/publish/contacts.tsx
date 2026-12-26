@@ -7,13 +7,15 @@ import { LoadError } from '../../../components/publish/LoadError';
 import { PlanLocked } from '../../../components/publish/PlanLocked';
 import { isPlanLockMessage } from '../../../lib/publishPlanLocked';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { touchTarget } from '../../../lib/a11y';
 import { t } from '../../../lib/i18n';
 import { STATUSES, contactsErrorKey, fetchContacts, type Contact, type Subscription } from '../../../lib/publishContacts';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { colors, LIST_END_PADDING } from '../../../theme';
+
+const contactId = (c: Contact) => `${c.accountId}:${c.externalId}`;
 
 export default function Contacts() {
     const api = usePublishApi();
@@ -25,16 +27,42 @@ export default function Contacts() {
     const [status, setStatus] = useState<Subscription | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [cursor, setCursor] = useState<string | null>(null);
+    const listing = useRef(0), loadingMore = useRef(false);
 
     const load = useCallback(async () => {
+        const version = ++listing.current;
+        loadingMore.current = false;
         try {
-            setContacts((await fetchContacts(api, { search, status })).contacts);
+            const page = await fetchContacts(api, { search, status });
+            if (version !== listing.current) return;
+            setContacts(page.contacts);
+            setCursor(page.nextCursor);
             setError(null);
         } catch (err) {
+            if (version !== listing.current) return;
             setContacts(null);
             setError(t(contactsErrorKey(err)));
         }
     }, [api, search, status]);
+
+    async function loadMore() {
+        if (!cursor || loadingMore.current) return;
+        const version = listing.current;
+        loadingMore.current = true;
+        try {
+            const page = await fetchContacts(api, { search, status, cursor });
+            if (version !== listing.current) return;
+            const seen = new Set((contacts ?? []).map(contactId));
+            setContacts([...(contacts ?? []), ...page.contacts.filter((c) => !seen.has(contactId(c)))]);
+            setCursor(page.nextCursor);
+            setError(null);
+        } catch (err) {
+            if (version === listing.current) setError(t(contactsErrorKey(err)));
+        } finally {
+            if (version === listing.current) loadingMore.current = false;
+        }
+    }
 
     useFocusEffect(useCallback(() => { void load(); }, [load]));
     const locked = !contacts && isPlanLockMessage(error);
@@ -59,7 +87,9 @@ export default function Contacts() {
             ) : (
                 <FlatList
                     data={contacts}
-                    keyExtractor={(c) => `${c.accountId}:${c.externalId}`}
+                    keyExtractor={contactId}
+                    onEndReached={() => { void loadMore(); }}
+                    ListFooterComponent={error ? <LoadError message={error} onRetry={() => { void loadMore(); }} /> : cursor ? <ActivityIndicator color={colors.accent} /> : undefined}
                     contentContainerStyle={{ paddingBottom: LIST_END_PADDING }}
                     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
                     ListEmptyComponent={<Text style={styles.muted}>{t('contacts.none')}</Text>}

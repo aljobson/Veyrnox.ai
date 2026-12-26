@@ -20,7 +20,6 @@ export default {
     "publishOps.inbox.rowLabel": "{name}, {network}, {kind}, {unread}, {priority}",
     "publishOps.inbox.meta": "{network} · {kind} · {account}",
     "publishOps.inbox.saveTags": "Save tags",
-    "publishOps.inbox.tagTooLong": "Each tag must be at most 32 characters.",
     "publishOps.inbox.readOnlyConnection": "Read only for this connection. Replies are unavailable.",
     "publishOps.inbox.triageRole": "Your role can triage conversations but cannot reply.",
     "publishOps.inbox.readOnlyRole": "Your role can read conversations but cannot change them.",

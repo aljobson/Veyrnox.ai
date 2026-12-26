@@ -5692,5 +5692,11 @@
     "english": "Use this part",
     "translation": "Использовать эту часть",
     "ratio": 1.69
+  },
+  {
+    "id": "app.publish.activity.action.queue_social_post",
+    "english": "Queued a post",
+    "translation": "Публикация добавлена в очередь",
+    "ratio": 2.31
   }
 ]

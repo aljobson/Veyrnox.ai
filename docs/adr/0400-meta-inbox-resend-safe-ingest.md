@@ -85,3 +85,13 @@ could be lost at the cut-off. A body over 1 MiB was refused with 413 at the edge
 - Alerts A1 to A7 and the runbook `docs/runbooks/meta-inbox-webhook.md` cover resends, rejected events, inactive
   accounts, oversized bodies, edge refusals and signature spikes.
 - Rollback is a Worker rollback; 0676 stays: the previous production Worker uses only the 0299 and 0320 functions.
+
+## Amendment 1 (2026-12-26): the account's own comments
+
+Meta also sends the comments the connected account writes. Instagram ones were stored as a new customer's message, so a reply sent
+from Publish came back as an unread conversation with a suggested reply.
+
+- A comment whose `from.id` is the account's own id is stored as the outbound reply in the conversation named by `parent_id`, through
+  `ingest_social_inbox_own_comment` (migration 0752). It matches the reply Publish already saved by its message id, or by its text
+  when Meta's copy arrives first, so nothing is stored twice.
+- It creates no contact, unread count or suggested reply. If it answers no stored conversation it is dropped.

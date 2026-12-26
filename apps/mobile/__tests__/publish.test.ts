@@ -1,7 +1,7 @@
 import { ApiError, type ApiClient } from '../src/lib/api';
 import {
     accountStatusLabel,
-    boundedError,
+    failureText,
     fetchAccounts,
     fetchAnalytics,
     fetchPost,
@@ -98,16 +98,18 @@ describe('wording', () => {
     });
 });
 
-describe('boundedError', () => {
-    test('is null when empty and strips control characters', () => {
-        expect(boundedError(null)).toBeNull();
-        expect(boundedError('  ')).toBeNull();
-        expect(boundedError('bad\u0000 thing\u0007')).toBe('bad thing');
+describe('failureText', () => {
+    test('a rejected post gets a sentence, never the stored code', () => {
+        const reason = failureText({ publishStatus: 'failed', lastError: 'provider_result_unknown_reconcile_before_retry' });
+        expect(reason).toBeTruthy();
+        expect(reason).not.toMatch(/_|app\./);
     });
-    test('cuts a long provider message to 300 characters', () => {
-        const out = boundedError('x'.repeat(900)) as string;
-        expect(out.length).toBeLessThanOrEqual(301);
-        expect(out.endsWith('…')).toBe(true);
+    test('a disconnected account is told apart from an unknown failure', () => {
+        const disconnected = failureText({ publishStatus: 'failed', lastError: 'account_disconnected' });
+        expect(disconnected).not.toBe(failureText({ publishStatus: 'failed', lastError: 'Something the network wrote' }));
+    });
+    test('says nothing for a network that has not failed', () => {
+        expect(failureText({ publishStatus: 'pending', lastError: 'account_disconnected' })).toBeNull();
     });
 });
 

@@ -30,7 +30,7 @@ export function ReportScheduleFields({ enabled, deliveryEnabled, value, onChange
         </select>
       </label>}
       {deliveryEnabled ? <>
-        <label className="text-sm font-bold sm:col-span-2">{t("app.publish.schedule.recipients")}<textarea required aria-label={t("app.publish.schedule.recipients")} rows={2} placeholder={t("app.publish.schedule.example")} className={`${input} mt-1 block w-full`} value={value.deliveryRecipients.join(', ')} onChange={(event) => change('deliveryRecipients', event.target.value.split(/[\s,;]+/).filter(Boolean))}/>
+        <label className="text-sm font-bold sm:col-span-2">{t("app.publish.schedule.recipients")}<textarea required aria-label={t("app.publish.schedule.recipients")} rows={2} placeholder={t("app.publish.schedule.example")} className={`${input} mt-1 block w-full`} value={value.deliveryRecipients} onChange={(event) => change('deliveryRecipients', event.target.value)}/>
           <span className="mt-1 block text-xs font-normal text-vx-fg-muted">{t("app.publish.schedule.limit")}</span>
         </label>
         <label className="text-sm font-bold">{t("app.publish.schedule.format")}<select aria-label={t("app.publish.schedule.format")} className={`${input} mt-1 block w-full`} value={value.deliveryFormat} onChange={(event) => change('deliveryFormat', event.target.value)}><option value="pdf">{t("app.publish.schedule.pdf")}</option><option value="pptx">{t("app.publish.schedule.powerpoint")}</option></select>

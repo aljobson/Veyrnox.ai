@@ -59,7 +59,9 @@ describe('Publish workflow reads', () => {
         ]);
     });
 
-    test.each([402, 403, 404, 503])('status %i degrades quietly without raw errors or a purchase', async (status) => {
+    test('a missing plan is named', () => expect(workflowErrorKey(new ApiError(402, 'plan_required'))).toBe('publish.thisneedsthePublishPlan'));
+
+    test.each([403, 404, 503])('status %i degrades quietly without raw errors or a purchase', async (status) => {
         const error = new ApiError(status, 'private_server_detail');
         const api = { request: jest.fn().mockRejectedValue(error) } as unknown as ApiClient;
         await expect(fetchWorkflows(api)).rejects.toBe(error);

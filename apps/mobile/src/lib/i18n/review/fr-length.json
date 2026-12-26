@@ -8656,5 +8656,35 @@
     "english": "Use this part",
     "translation": "Utiliser cette partie",
     "ratio": 1.62
+  },
+  {
+    "id": "app.publish.activity.action.queue_social_post",
+    "english": "Queued a post",
+    "translation": "Publication mise en file",
+    "ratio": 1.85
+  },
+  {
+    "id": "app.publish.activity.action.reply_created",
+    "english": "Sent an inbox reply",
+    "translation": "Réponse envoyée depuis la boîte de réception",
+    "ratio": 2.32
+  },
+  {
+    "id": "app.publish.activity.action.save_workflow",
+    "english": "Saved an inbox workflow",
+    "translation": "Workflow de boîte de réception enregistré",
+    "ratio": 1.78
+  },
+  {
+    "id": "app.publish.activity.action.update_workflow",
+    "english": "Updated an inbox workflow",
+    "translation": "Workflow de boîte de réception mis à jour",
+    "ratio": 1.64
+  },
+  {
+    "id": "app.publish.activity.action.save_ad_campaign",
+    "english": "Saved an ad campaign",
+    "translation": "Campagne publicitaire enregistrée",
+    "ratio": 1.65
   }
 ]

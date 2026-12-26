@@ -45,3 +45,15 @@ test('records 304 responses and typed failures without leaking provider bodies',
   assert.equal(reports.find((r) => r.name === 'record_social_publish_autolist_refresh').args.p_not_modified, true);
   assert.equal(reports.find((r) => r.name === 'fail_social_publish_autolist_refresh').args.p_error, 'unsafe_feed_url');
 });
+
+test('a queue with only picture networks is named as the reason, not a broken feed', async () => {
+  let reported;
+  const rpcCall = async (name, args) => {
+    if (name === 'claim_due_social_publish_autolists') return { ok: true, autolists: [{ id: 'a1', feed_url: 'https://example.com/feed.xml', auto_schedule: true }] };
+    if (name === 'schedule_social_publish_autolist_items') return { ok: false, code: 'NO_TEXT_ACCOUNTS' };
+    if (name === 'fail_social_publish_autolist_refresh') reported = args.p_error;
+    return { ok: true };
+  };
+  await runSocialAutolistSweep({ env: enabled, cfg, rpcCall, fetcher: async () => new Response('<rss><channel><item><title>A</title><link>https://example.com/a</link></item></channel></rss>', { headers: { 'content-type': 'application/rss+xml' } }) });
+  assert.equal(reported, 'no_text_accounts');
+});

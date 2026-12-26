@@ -12,6 +12,7 @@ import BrandSwitcher from '../BrandSwitcher';
 import { ReportScheduleFields } from './ReportScheduleFields';
 import { pluralKey, tOr } from '../../../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../../../lib/i18n/locales.mjs';
+import { isReportEmail, MAX_REPORT_RECIPIENTS, parseReportRecipients } from '../../../../../lib/social/reportRecipients.js';
 import { BrandName } from '../../../_components/BrandName';
 
 const currentAccount=()=>getSession()?.user?.id||'';
@@ -19,7 +20,8 @@ const noAccount=()=>'';
 const button='rounded-full border border-vx-border px-4 py-2 text-sm font-bold disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
 const input='rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-sm';
 const editableRoles=new Set(['owner','manager','editor','analyst']);
-const empty={id:null,name:'',accountId:'',rangeDays:30,comparePrevious:true,includeContent:true,reportTitle:'',accentColor:'#38bdf8',deliveryCadence:'manual',deliveryHourUtc:9,deliveryWeekday:1,deliveryDay:1,deliveryRecipients:[],deliveryReplyTo:'',deliveryMessage:'',deliveryFormat:'pdf'};
+const empty={id:null,name:'',accountId:'',rangeDays:30,comparePrevious:true,includeContent:true,reportTitle:'',accentColor:'#38bdf8',deliveryCadence:'manual',deliveryHourUtc:9,deliveryWeekday:1,deliveryDay:1,deliveryRecipients:'',deliveryReplyTo:'',deliveryMessage:'',deliveryFormat:'pdf'};
+const saveErrors={report_name_taken:'app.publish.reports.nameTaken',invalid_recipients:'app.publish.reports.recipientCount',invalid_reply_to:'app.publish.reports.badReplyTo'};
 const networkLabel=(network)=>NETWORKS.find((item)=>item.key===network)?.label||network;
 
 export default function Reports(){
@@ -38,25 +40,31 @@ function ReportTemplates(){
   const number = value => locale === 'en' ? String(value) : value.toLocaleString(localeTag(locale));
   const daysLabel = count => t(pluralKey(t, locale, 'app.publish.reports.days', count), { count: number(count) });
   const deliverySummary = template => ['weekly', 'monthly'].includes(template.delivery_cadence) ? t(pluralKey(t, locale, 'app.publish.reports.recipients', template.delivery_recipients?.length || 0), { format: template.delivery_format?.toUpperCase() || 'PDF', count: number(template.delivery_recipients?.length || 0) }) : t('app.publish.reports.manualHelp');
-  const [accounts,setAccounts]=useState([]),[templates,setTemplates]=useState(null),[role,setRole]=useState('viewer'),[scheduledEnabled,setScheduledEnabled]=useState(false),[exportsEnabled,setExportsEnabled]=useState(false),[deliveryEnabled,setDeliveryEnabled]=useState(false);
+  const [accounts,setAccounts]=useState([]),[templates,setTemplates]=useState(null),[role,setRole]=useState(null),[scheduledEnabled,setScheduledEnabled]=useState(false),[exportsEnabled,setExportsEnabled]=useState(false),[deliveryEnabled,setDeliveryEnabled]=useState(false);
   const [form,setForm]=useState(empty),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
-  const [deleteTarget,setDeleteTarget]=useState(null);
-  const load=useCallback(async()=>{setError('');try{
+  const [deleteTarget,setDeleteTarget]=useState(null),[planRequired,setPlanRequired]=useState(false);
+  const fail=useCallback((err,key)=>{if(err?.status===402)setPlanRequired(true);else setError(t(key,{max:MAX_REPORT_RECIPIENTS}));},[t]);
+  const load=useCallback(async()=>{setError('');setPlanRequired(false);try{
     const [accountResult,reportResult]=await Promise.all([listSocialAccounts(),listSocialReportTemplates()]);
     setAccounts((accountResult.accounts||[]).filter((item)=>item.status==='active'));setTemplates(reportResult.templates||[]);setRole(reportResult.brandRole||accountResult.brandRole||'viewer');setScheduledEnabled(reportResult.scheduledReportsEnabled===true);setExportsEnabled(reportResult.reportExportsEnabled===true);setDeliveryEnabled(reportResult.reportDeliveryEnabled===true);
-  }catch(err){setTemplates([]);setError(err?.code==='publish_plan_required'?t("app.publish.reports.planRequired"):t("app.publish.reports.loadFailed"));}},[t]);
+  }catch(err){setTemplates([]);setRole(null);fail(err,'app.publish.reports.loadFailed');}},[fail]);
   useEffect(()=>{void Promise.resolve().then(load);},[load]);
   const canEdit=editableRoles.has(role);
-  async function save(event){event.preventDefault();setBusy(true);setError('');setMessage('');try{
-    await saveSocialReportTemplate(form);setForm(empty);setMessage(t("app.publish.reports.saved"));await load();
-  }catch(err){setError(err?.code==='report_name_taken'?t("app.publish.reports.nameTaken"):t("app.publish.reports.saveFailed"));}finally{setBusy(false);}}
+  async function save(event){event.preventDefault();setError('');setMessage('');
+    const typed=parseReportRecipients(form.deliveryRecipients),scheduled=form.deliveryCadence!=='manual';
+    const wrong=scheduled?typed.filter((address)=>!isReportEmail(address)):[];
+    if(wrong.length){setError(t('app.publish.reports.badRecipients',{addresses:wrong.join(', ')}));return;}
+    setBusy(true);try{
+    await saveSocialReportTemplate({...form,deliveryRecipients:typed.filter(isReportEmail)});setForm(empty);setMessage(t("app.publish.reports.saved"));await load();
+  }catch(err){fail(err,saveErrors[err?.body?.error]||'app.publish.reports.saveFailed');}finally{setBusy(false);}}
   async function remove(id){setDeleteTarget(null);setBusy(true);setError('');setMessage('');try{await deleteSocialReportTemplate(id);setMessage(t("app.publish.reports.deleted"));if(form.id===id)setForm(empty);await load();}
-    catch{setError(t("app.publish.reports.deleteFailed"));}finally{setBusy(false);}}
-  async function download(id,format){setBusy(true);setError('');setMessage('');try{await downloadSocialReport(id,format);setMessage(t(format === 'pptx' ? 'app.publish.reports.pptxDownloaded' : 'app.publish.reports.pdfDownloaded'));}catch{setError(t("app.publish.reports.buildFailed"));}finally{setBusy(false);}}
+    catch(err){fail(err,'app.publish.reports.deleteFailed');}finally{setBusy(false);}}
+  async function download(id,format){setBusy(true);setError('');setMessage('');try{await downloadSocialReport(id,format);setMessage(t(format === 'pptx' ? 'app.publish.reports.pptxDownloaded' : 'app.publish.reports.pdfDownloaded'));}catch(err){fail(err,'app.publish.reports.buildFailed');}finally{setBusy(false);}}
   if(templates===null)return <p className="text-sm text-vx-fg-muted">{t("app.publish.reports.loading")}</p>;
+  if(planRequired)return <p role="alert" className="text-sm">{t("app.publish.reports.planRequired")} <Link href="/app/publish/plan" className="font-bold text-vx-accent underline">{t("app.publish.smartlink.viewPlan")}</Link></p>;
   return <div className="space-y-6">
     {message&&<p role="status" className="text-sm text-vx-accent">{message}</p>}
-    {error&&<p role="alert" className="text-sm text-vx-danger">{error}</p>}
+    {error&&<p role="alert" className="text-sm text-vx-danger">{error}{!role&&<> <button type="button" className={button} onClick={()=>void load()}>{t("recovery.retry")}</button></>}</p>}
     {canEdit&&<form data-testid="publish-reports-form" onSubmit={save} className="space-y-4 rounded-2xl border border-vx-border p-5" aria-labelledby="report-template-form">
       <div><h2 id="report-template-form" className="text-lg font-black">{form.id?t("app.publish.reports.edit"):t("app.publish.reports.new")}</h2></div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -70,15 +78,15 @@ function ReportTemplates(){
       </div>
       <div className="flex flex-wrap gap-3"><button type="submit" className={`${button} bg-vx-accent text-vx-accent-ink`} disabled={busy}>{busy?t("social.saving"):t("app.publish.reports.save")}</button>{form.id&&<button type="button" className={button} disabled={busy} onClick={()=>setForm(empty)}>{t("app.publish.reports.cancel")}</button>}</div>
     </form>}
-    <section className="rounded-2xl border border-vx-border p-5"><h2 className="text-lg font-black">{t("app.publish.reports.savedTemplates")}</h2>
+    {role&&<section className="rounded-2xl border border-vx-border p-5"><h2 className="text-lg font-black">{t("app.publish.reports.savedTemplates")}</h2>
       {!templates.length?<p className="mt-3 text-sm text-vx-fg-muted">{t("app.publish.reports.empty")}</p>:<ul className="mt-4 space-y-3">{templates.map((template)=>{
         const params=new URLSearchParams({days:String(template.range_days),compare:template.compare_previous?'1':'0',content:template.include_content?'1':'0',accent:template.accent_color});
         if(template.account_id)params.set('account',template.account_id);if(template.report_title)params.set('reportTitle',template.report_title);
         const delivery=template.delivery_cadence==='weekly'?t("app.publish.reports.weekly"):template.delivery_cadence==='monthly'?t("app.publish.reports.monthly"):t("app.publish.reports.manual");
-        return <li key={template.id} className="rounded-xl border border-vx-border p-4" style={{borderInlineStartColor:template.accent_color,borderInlineStartWidth:4}}><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold">{template.name}</h3><p className="mt-1 text-xs text-vx-fg-muted">{template.range_days===365?t("app.publish.analytics.period365"):daysLabel(template.range_days)} · {template.account_id?t("app.publish.reports.oneAccount"):t("app.publish.analytics.allAccounts")} · {template.compare_previous?t("app.publish.reports.comparison"):t("app.publish.reports.noComparison")} · {template.include_content?t("app.publish.reports.contentIncluded"):t("app.publish.reports.summaryOnly")} · {delivery}</p><p className="mt-1 text-xs text-vx-fg-muted">{deliverySummary(template)}</p>{template.delivery_cadence!=='manual'&&template.next_delivery_at&&<p className="mt-1 text-xs text-vx-fg-muted">{t('app.publish.reports.nextRun', { date: new Date(template.next_delivery_at).toLocaleString(localeTag(locale)) })}{template.last_delivery_status?t('app.publish.reports.lastRun', { status: tOr(t, `app.publish.reports.status.${template.last_delivery_status}`, t('app.publish.reports.status.failed')) }):''}{template.last_delivery_error?` (${tOr(t, `app.publish.reports.error.${template.last_delivery_error}`, template.last_delivery_error)})`:''}</p>}</div><div className="flex flex-wrap gap-3"><Link className={`${button} bg-vx-accent text-vx-accent-ink`} href={`/app/publish/analytics?${params}`}>{t("app.publish.reports.run")}</Link>{exportsEnabled&&<><button type="button" className={button} disabled={busy} onClick={()=>download(template.id,'pdf')}>{t("app.publish.reports.pdf")}</button><button type="button" className={button} disabled={busy} onClick={()=>download(template.id,'pptx')}>{t("app.publish.reports.pptx")}</button></>}{canEdit&&<><button type="button" className={button} disabled={busy} onClick={()=>setForm({id:template.id,name:template.name,accountId:template.account_id||'',rangeDays:template.range_days,comparePrevious:template.compare_previous,includeContent:template.include_content,reportTitle:template.report_title||'',accentColor:template.accent_color,deliveryCadence:template.delivery_cadence||'manual',deliveryHourUtc:template.delivery_hour_utc??9,deliveryWeekday:template.delivery_weekday??1,deliveryDay:template.delivery_day??1,deliveryRecipients:template.delivery_recipients||[],deliveryReplyTo:template.delivery_reply_to||'',deliveryMessage:template.delivery_message||'',deliveryFormat:template.delivery_format||'pdf'})}>{t("label.Edit")}</button><button type="button" className={`${button} text-vx-danger`} disabled={busy} onClick={()=>setDeleteTarget(template)}>{t("app.publish.composer.delete")}</button></>}</div></div></li>;
+        return <li key={template.id} className="rounded-xl border border-vx-border p-4" style={{borderInlineStartColor:template.accent_color,borderInlineStartWidth:4}}><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold">{template.name}</h3><p className="mt-1 text-xs text-vx-fg-muted">{template.range_days===365?t("app.publish.analytics.period365"):daysLabel(template.range_days)} · {template.account_id?t("app.publish.reports.oneAccount"):t("app.publish.analytics.allAccounts")} · {template.compare_previous?t("app.publish.reports.comparison"):t("app.publish.reports.noComparison")} · {template.include_content?t("app.publish.reports.contentIncluded"):t("app.publish.reports.summaryOnly")} · {delivery}</p><p className="mt-1 text-xs text-vx-fg-muted">{deliverySummary(template)}</p>{template.delivery_cadence!=='manual'&&template.next_delivery_at&&<p className="mt-1 text-xs text-vx-fg-muted">{t('app.publish.reports.nextRun', { date: new Date(template.next_delivery_at).toLocaleString(localeTag(locale)) })}{template.last_delivery_status?t('app.publish.reports.lastRun', { status: tOr(t, `app.publish.reports.status.${template.last_delivery_status}`, t('app.publish.reports.status.failed')) }):''}{template.last_delivery_error?` (${tOr(t, `app.publish.reports.error.${template.last_delivery_error}`, template.last_delivery_error)})`:''}</p>}</div><div className="flex flex-wrap gap-3"><Link className={`${button} bg-vx-accent text-vx-accent-ink`} href={`/app/publish/analytics?${params}`}>{t("app.publish.reports.run")}</Link>{exportsEnabled&&<><button type="button" className={button} disabled={busy} onClick={()=>download(template.id,'pdf')}>{t("app.publish.reports.pdf")}</button><button type="button" className={button} disabled={busy} onClick={()=>download(template.id,'pptx')}>{t("app.publish.reports.pptx")}</button></>}{canEdit&&<><button type="button" className={button} disabled={busy} onClick={()=>setForm({id:template.id,name:template.name,accountId:template.account_id||'',rangeDays:template.range_days,comparePrevious:template.compare_previous,includeContent:template.include_content,reportTitle:template.report_title||'',accentColor:template.accent_color,deliveryCadence:template.delivery_cadence||'manual',deliveryHourUtc:template.delivery_hour_utc??9,deliveryWeekday:template.delivery_weekday??1,deliveryDay:template.delivery_day??1,deliveryRecipients:(template.delivery_recipients||[]).join(', '),deliveryReplyTo:template.delivery_reply_to||'',deliveryMessage:template.delivery_message||'',deliveryFormat:template.delivery_format||'pdf'})}>{t("label.Edit")}</button><button type="button" className={`${button} text-vx-danger`} disabled={busy} onClick={()=>setDeleteTarget(template)}>{t("app.publish.composer.delete")}</button></>}</div></div></li>;
       })}</ul>}
-    </section>
-    {!canEdit&&<p className="text-sm text-vx-fg-muted">{t('app.publish.reports.roleHelp', { role: tOr(t, `app.publish.role.${role}`, role) })}</p>}
+    </section>}
+    {role&&!canEdit&&<p className="text-sm text-vx-fg-muted">{t('app.publish.reports.roleHelp', { role: tOr(t, `app.publish.role.${role}`, role) })}</p>}
     {deleteTarget&&<ConfirmDialog title={t('app.publish.ads.deleteTitle', { name: deleteTarget.name })} body={t("app.publish.reports.deleteHelp")} confirmLabel={t("app.publish.reports.delete")} tone="danger" onCancel={()=>setDeleteTarget(null)} onConfirm={()=>remove(deleteTarget.id)}/>}
   </div>;
 }

@@ -22,7 +22,7 @@ export function PublishMediaSelection({ items, max, onChange, disabled }: {
                     const off = disabled || (action === 'earlier' && index === 0) || (action === 'later' && index === items.length - 1);
                     return <Pressable key={action} style={touchTarget} accessibilityRole="button" accessibilityState={{ disabled: off }} disabled={off}
                         onPress={() => action === 'remove' ? onChange(items.filter((_, i) => i !== index)) : move(index, action === 'earlier' ? -1 : 1)}>
-                        <Text style={{ color: colors.text }}>{t(action === 'remove' ? 'app.publish.common.remove' : `app.publish.carousel.${action}`)}</Text>
+                        <Text style={{ color: off ? colors.muted : colors.text, opacity: off ? 0.5 : 1 }}>{t(action === 'remove' ? 'app.publish.common.remove' : `app.publish.carousel.${action}`)}</Text>
                     </Pressable>;
                 })}
             </View>

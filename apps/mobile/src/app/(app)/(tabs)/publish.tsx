@@ -18,7 +18,7 @@ import { formatLocale, t } from '../../../lib/i18n';
 import { MENU_ICONS, type MenuIcon } from '../../../lib/menuIcons';
 import { fetchAccounts, fetchPosts, publishErrorMessage, type PublishAccountsState, type PublishPost } from '../../../lib/publish';
 import { brandStore, fetchBrands, reconcileBrand, roleLabel, type Brand } from '../../../lib/publishBrand';
-import { accountsRenewingSoon, canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, nextUpTitle, publishSummary, type PublishDestinationId } from '../../../lib/publishDashboard';
+import { accessNotice, accountsRenewingSoon, canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, nextUpTitle, publishSummary, type PublishDestinationId } from '../../../lib/publishDashboard';
 import { PublishingWins } from '../../../components/publish/PublishingWins';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { VeyCardPeek, peekRoom } from '../../../components/VeyCardPeek';
@@ -211,7 +211,7 @@ export default function Publish() {
                     </View>
 
                     {renewing.map((account) => (
-                        <Text key={account.id} variant="footnote" style={styles.error} accessibilityRole="alert">{`${account.displayName}: ${t('publish.reconnectby', { value1: new Date(account.tokenExpiresAt as string).toLocaleDateString(formatLocale()) })}`}</Text>
+                        <Text key={account.id} variant="footnote" style={styles.error} accessibilityRole="alert">{`${account.displayName}: ${t(accessNotice(account) ?? 'app.publish.accessEnds', { value1: new Date(account.tokenExpiresAt as string).toLocaleDateString(formatLocale()) })}`}</Text>
                     ))}
 
                     <Card accessibilityRole="button" style={[styles.nextCard]} onPress={() => router.push(summary.nextScheduled ? '/publish/calendar' : canCreate && summary.connected ? '/publish/compose' : '/publish/posts')}>

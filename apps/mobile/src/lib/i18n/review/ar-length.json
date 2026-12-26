@@ -3070,5 +3070,11 @@
     "english": "AI character",
     "translation": "شخصية بالذكاء الاصطناعي",
     "ratio": 1.92
+  },
+  {
+    "id": "app.publish.activity.action.queue_social_post",
+    "english": "Queued a post",
+    "translation": "تمت إضافة منشور إلى قائمة الانتظار",
+    "ratio": 2.62
   }
 ]

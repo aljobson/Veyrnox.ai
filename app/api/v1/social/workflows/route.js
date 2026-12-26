@@ -57,6 +57,8 @@ export async function PUT(req) {
     || !replyText || replyText.length > 8000 || typeof body?.enabled !== 'boolean') {
     return NextResponse.json({ error: 'invalid_workflow' }, { status: 400, headers });
   }
+  // The matcher looks for the whole text, so a list would never match. Turning an old rule like that off still works.
+  if (body.enabled && /[,،、，]/.test(keyword)) return NextResponse.json({ error: 'one_keyword_only' }, { status: 400, headers });
   const brand = await resolveBrand(resolved.authId, resolved.cfg, 'api/v1/social/workflows:PUT', {
     request: req, allowedRoles: ['owner', 'manager', 'editor'],
   });

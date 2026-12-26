@@ -6,6 +6,7 @@ import { resolveBrand } from '../../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../../lib/validate.js';
+import { cleanTags } from '../../../../../../lib/social/tagRule.js';
 const ACTIONS = new Set(['read', 'unread', 'resolve', 'reopen']);
 const WORKFLOW_ACTIONS = new Set(['assign', 'unassign', 'priority', 'tags']);
 const PRIORITIES = new Set(['normal', 'high', 'urgent']);
@@ -63,11 +64,9 @@ export async function PATCH(req, context) {
         if (Object.keys(body).length !== 2 || !PRIORITIES.has(body.priority)) return NextResponse.json({ error: 'invalid_priority' }, { status: 400, headers });
         value = { priority: body.priority };
     } else {
-        if (Object.keys(body).length !== 2 || !Array.isArray(body.tags) || body.tags.length > 10
-            || body.tags.some((tag) => typeof tag !== 'string' || tag.trim().length < 1 || tag.trim().length > 32)) {
-            return NextResponse.json({ error: 'invalid_tags' }, { status: 400, headers });
-        }
-        value = { tags: body.tags };
+        const tags = cleanTags(body.tags);
+        if (Object.keys(body).length !== 2 || !tags) return NextResponse.json({ error: 'invalid_tags' }, { status: 400, headers });
+        value = { tags };
     }
     const brand = await resolveBrand(resolved.authId, resolved.cfg, 'api/v1/social/inbox/thread:PATCH', { request: req, allowedRoles: ['owner', 'manager', 'editor', 'reviewer'] });
     if (brand.error) return brand.error;

@@ -15,6 +15,8 @@ import {
     deleteWorkflow, draftOf, fetchWorkflows, fetchWorkflowPlan, planManagementKey, planPeriodKey, saveWorkflow, workflowErrorKey,
     type Workflow, type WorkflowDraft, type WorkflowPlan,
 } from '../../../lib/publishWorkflows';
+import { PlanLocked } from '../../../components/publish/PlanLocked';
+import { isPlanLockKey } from '../../../lib/publishPlanLocked';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { colors, LIST_END_PADDING } from '../../../theme';
 
@@ -136,6 +138,7 @@ export default function Workflows() {
                     </View>
                 }
                 ListEmptyComponent={
+                    currentWorkflows?.message && isPlanLockKey(currentWorkflows.message) ? <PlanLocked message={t(currentWorkflows.message)} /> :
                     <StatusText variant="inherit" style={styles.muted} accessibilityLiveRegion="polite">
                         {t(currentWorkflows?.message ?? (currentWorkflows ? 'publishWorkflows.empty' : 'publishWorkflows.loading'))}
                     </StatusText>

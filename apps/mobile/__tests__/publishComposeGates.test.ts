@@ -29,6 +29,6 @@ for (const role of roles) for (const status of ['scheduled', 'canceled', 'publis
         expect(result.reschedule).toBe(permitted && pending && status === 'scheduled');
         expect(result.cancel).toBe(permitted && pending && status === 'scheduled' && updatedAt !== null);
         expect(result.restore).toBe(permitted && pending && status === 'canceled' && updatedAt !== null);
-        expect(result.note).toBe(role === null ? null : !permitted && ['scheduled', 'canceled'].includes(status) ? 'publishParity.post.readOnly' : permitted && !pending ? 'publishParity.post.locked' : null);
+        expect(result.note).toBe(role === null || !['scheduled', 'canceled'].includes(status) ? null : !permitted ? 'publishParity.post.readOnly' : !pending ? 'publishParity.post.locked' : null);
     });
 }

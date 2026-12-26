@@ -12,6 +12,8 @@ import NetworkLogo from './NetworkLogo.js';
 import { JobThumb } from '../../_components/JobThumb.js';
 import { gatewayFetch } from '../../_lib/gateway.js';
 import { ownedPublishUpload } from '../../_lib/editorDelivery.mjs';
+import { postFailureKey } from '../../_lib/publishPresentation.js';
+import { MAX_SCHEDULE_AHEAD_MS } from '../../../../lib/social/scheduleLimit.js';
 import { NETWORKS } from '../../../lib/socialConnectClient.js';
 import { createSocialApproval, createSocialPost, listSocialPosts, newIdempotencyKey } from '../../../lib/socialPostsClient.js';
 import { ContentPresets, MediaPicker } from './ComposerPickers.js';
@@ -75,6 +77,14 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
     const [approvalPolicy, setApprovalPolicy] = useState('all');
     const [reviewLinks, setReviewLinks] = useState([]);
     const idempotencyKey = useRef(newIdempotencyKey());
+
+    const unsaved = Boolean(caption.trim() || Object.values(networkText).some((text) => text.trim()));
+    useEffect(() => {
+        if (!unsaved) return undefined;
+        const warn = (event) => { event.preventDefault(); event.returnValue = ''; };
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [unsaved]);
 
     useEffect(() => {
         if (!queuesEnabled) return;
@@ -208,6 +218,7 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
         if (!publishNow && !useQueue && !schedule) {
             setError(t("app.publish.composer.futureRequired")); return;
         }
+        if (!publishNow && !useQueue && Date.parse(schedule) - Date.now() > MAX_SCHEDULE_AHEAD_MS) { setError(t("app.publish.composer.scheduleTooFar")); return; }
         const reviewers = reviewerEmails.split(/[\n,;]/).map((email) => email.trim().toLowerCase()).filter(Boolean);
         if (useApproval && (reviewers.length < 1 || reviewers.length > 10 || reviewers.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) {
             setError(t("app.publish.composer.reviewersRequired")); return;
@@ -437,7 +448,7 @@ function TargetBadge({ target }) {
     const tone = target.publish_status === 'published' || target.publish_status === 'delivered' ? 'text-vx-accent'
         : target.publish_status === 'failed' ? 'text-vx-danger' : 'text-vx-fg-muted';
     return (
-        <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${tone}`} title={target.last_error || ''}>
+        <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${tone}`}>
             <NetworkLogo network={target.network} className="h-3.5 w-3.5" />
             {tOr(t, `app.publish.network.${target.network}`, networkLabel(target.network))}: {tOr(t, `app.publish.composer.status.${target.publish_status}`, target.publish_status)}
             {target.platform_post_url && target.publish_status === 'published' && (
@@ -460,6 +471,8 @@ function PostThumbs({ media }) {
     );
 }
 
+const POSTS_PAGE = 50;
+
 export function ScheduledPosts({ refreshToken, scheduleEnabled = true, onReuse }) {
   const { t, locale } = useI18n();
     const [posts, setPosts] = useState(null);
@@ -471,20 +484,23 @@ export function ScheduledPosts({ refreshToken, scheduleEnabled = true, onReuse }
     const scope = useRef(null);
     const busy = useRef(false);
     const [loadError, setLoadError] = useState('');
+    const [hasMore, setHasMore] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
 
     const load = useCallback(async () => {
         scope.current?.client.retire();
         const snapshot = getSocialBrandSnapshot();
         const view = { client: calendarClient(snapshot, () => setLoadError(t('app.publish.calendar.accessChanged'))) };
         scope.current = view;
-        setLoadError(''); setCancel(null); setPosts(null); setChecking(false); busy.current = false;
+        setLoadError(''); setCancel(null); setPosts(null); setChecking(false); setHasMore(false); setLoadingMore(false); busy.current = false;
         try {
-            const res = await listSocialPosts({ limit: 50, brandSnapshot: snapshot });
+            const res = await listSocialPosts({ limit: POSTS_PAGE, brandSnapshot: snapshot });
             if (scope.current !== view || !view.client.current()) return;
             if (!res?.brand_id || (snapshot.brandId && snapshot.brandId !== res.brand_id)) throw new Error('brand_changed');
             view.brand = res.brand_id;
             view.role = res.brandRole;
             setPosts(res.posts || []);
+            setHasMore(res.posts?.length === POSTS_PAGE);
             setCalendarOpen(res.calendarEnabled === true);
         } catch {
             if (scope.current === view) setLoadError(t("app.publish.composer.postsLoad"));
@@ -496,6 +512,25 @@ export function ScheduledPosts({ refreshToken, scheduleEnabled = true, onReuse }
         queueMicrotask(() => { if (active) load(); });
         return () => { active = false; stop(); scope.current?.client.retire(); scope.current = null; };
     }, [load, refreshToken]);
+
+    async function loadMore() {
+        const view = scope.current;
+        const last = posts[posts.length - 1];
+        const valid = () => scope.current === view && view?.client.current();
+        if (loadingMore || !valid()) return;
+        setLoadingMore(true); setNotice('');
+        try {
+            const res = await listSocialPosts({ limit: POSTS_PAGE, beforeCreatedAt: last.created_at, beforeId: last.id, brandSnapshot: getSocialBrandSnapshot() });
+            if (!valid()) return;
+            const older = res.posts || [];
+            setPosts((current) => [...current, ...older.filter((post) => !current.some((item) => item.id === post.id))]);
+            setHasMore(older.length === POSTS_PAGE);
+        } catch {
+            if (valid()) setNotice(t("app.publish.composer.postsLoad"));
+        } finally {
+            if (valid()) setLoadingMore(false);
+        }
+    }
 
     // The history row lacks updated_at and claim state. Obtain a fresh, scoped
     // Calendar row before offering confirmation. Only v2 can authorize a write.
@@ -563,11 +598,15 @@ export function ScheduledPosts({ refreshToken, scheduleEnabled = true, onReuse }
                             <div className="flex flex-wrap gap-x-3 gap-y-1">
                                 {(p.targets || []).map((target) => <TargetBadge key={target.id} target={target} />)}
                             </div>
+                            {(p.targets || []).filter((target) => target.publish_status === 'failed').map((target) => <p key={target.id} className="mt-2 text-xs text-vx-fg-body">
+                                <strong>{tOr(t, `app.publish.network.${target.network}`, networkLabel(target.network))}:</strong> {t(postFailureKey(target.last_error))}
+                            </p>)}
                         </div>
                     </div>
                 </li>
             ))}
         </ul>
+        {hasMore && <button type="button" className={`${button} mt-4`} disabled={loadingMore} onClick={loadMore}>{loadingMore ? t("cinema.titlePage.loading") : t("app.publish.composer.loadMore")}</button>}
         </div>
     );
 }

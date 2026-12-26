@@ -57,6 +57,9 @@ function readWebCatalog(code: string): Record<string, string> {
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'music-suno.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'account.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish-team.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish-contact-profile.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish-contact-import.mjs')),
         // Smart Cut locale modules spread the English-first catalog and override what they translate.
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'smart-cut.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'editor-sheet.mjs')),

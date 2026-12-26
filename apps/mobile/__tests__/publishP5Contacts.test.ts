@@ -1,5 +1,5 @@
 import { ApiError, type ApiClient } from '../src/lib/api';
-import { contactsErrorKey, fetchContacts, parseContacts, parseTags, saveContact, validateEdit, type Contact } from '../src/lib/publishContacts';
+import { contactsErrorKey, fetchContacts, parseContacts, TAG_HELP, parseTags, saveContact, validateEdit, type Contact } from '../src/lib/publishContacts';
 
 const c = (o: Partial<Contact> = {}): Contact => ({ accountId: 'a1', network: 'instagram', accountName: 'Studio', externalId: 'ext1', name: 'Lee', lastActiveAt: null, messages: 3, unread: 1, tags: [], status: 'unknown', notes: '', ...o });
 const apiWith = (result: unknown) => {
@@ -25,13 +25,13 @@ describe('contacts', () => {
     });
     test('tag text is split, lowercased, de-duplicated; bad tags are reported', () => {
         expect(parseTags('VIP, press ,vip,')).toEqual({ tags: ['vip', 'press'], rejected: [] });
-        expect(parseTags('ok, bad!').rejected).toEqual(['bad!']);
+        expect(parseTags('ok, vip!, a<b').rejected).toEqual(['a<b']);
         expect(parseTags('x'.repeat(33)).rejected).toHaveLength(1);
     });
     test('validation', () => {
         expect(validateEdit('a, b', '')).toBeNull();
-        expect(validateEdit('bad!', '')).toBe('contacts.err.tag');
-        expect(validateEdit(Array.from({ length: 11 }, (_, i) => `t${i}`).join(','), '')).toBe('contacts.err.tooManyTags');
+        expect(validateEdit('a<b', '')).toBe(TAG_HELP);
+        expect(validateEdit(Array.from({ length: 11 }, (_, i) => `t${i}`).join(','), '')).toBe(TAG_HELP);
         expect(validateEdit('a', 'x'.repeat(2001))).toBe('contacts.err.notes');
     });
     test('save patches with the account and external id', async () => {

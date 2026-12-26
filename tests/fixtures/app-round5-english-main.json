@@ -17,7 +17,7 @@
   {
     "area": "workflows",
     "name": "WorkflowManager",
-    "text": "Your rulesUser workflow unchangedAll connected accounts · message · exact “User keyword unchanged”On1234 suggestions createdEditDeleteNew workflowNameAccountAll connected accountsActivityMessages, comments and reviewsMessagesCommentsReviewsKeywordMatchContainsExactSuggested replyEnabledSave workflow"
+    "text": "Your rulesUser workflow unchangedAll connected accounts · message · exact “User keyword unchanged”On1234 suggestions createdEditDeleteNew workflowNameAccountAll connected accountsActivityMessages, comments and reviewsMessagesCommentsReviewsKeywordOne word or phrase per rule.MatchContainsExactSuggested replyEnabledSave workflow"
   },
   {
     "area": "insights",
@@ -97,7 +97,7 @@
   {
     "area": "contacts",
     "name": "ContactsDashboard",
-    "text": "AccountAll accountsNetworkAll networksInstagramLinkedInXTikTokYouTubeFacebookThreadsPinterestBlueskyTwitchGoogle Business ProfileConsentAny statusUnknownSubscribedUnsubscribedSearchSearchUser contact unchangedLast active Oct 18, 2026, 12:34 PMInstagram · User account unchanged · 1 conversations · 1234 messages · 2 unread"
+    "text": "AccountAll accountsNetworkAll networksInstagramLinkedInXTikTokYouTubeFacebookThreadsPinterestBlueskyTwitchGoogle Business ProfileConsentAny statusUnknownSubscribedUnsubscribedSearchSearchUser contact unchangedLast active Oct 18, 2026, 12:34 PMInstagram · User account unchanged · 1 conversation · 1234 messages · 2 unread"
   },
   {
     "area": "mfa",

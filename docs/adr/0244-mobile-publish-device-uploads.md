@@ -6,7 +6,7 @@ This amends ADR-0122's device-upload non-goal. Compose and approval creation sha
 
 The phone reads the exact size from `new File(uri).size`, after any conversion, because the signed PUT binds Content-Length. Native UploadTask streams the file without loading it into JavaScript memory and supplies Content-Length. The phone sends a neutral local-date filename, never the device filename. HTTPS upload hosts must end in `.r2.cloudflarestorage.com`; development additionally accepts the HTTP API origin for the mock server.
 
-HEIC/HEIF is rendered once as full-size JPEG. Other unsupported types, including iPhone `.mov`, are refused. The camera captures photos only and never requests microphone permission. Picked and converted cache copies are discarded on completion, failure, cancellation, account change and unmount, including late picker/conversion results. Remote image previews disable disk caching and transitions.
+HEIC/HEIF is rendered once as full-size JPEG. iPhone `.mov` videos chosen from Photos come back from iOS as H.264 MP4 at up to 1080p (amended 2026-12-26); a `.mov` from Files, and other unsupported types, are refused. The camera captures photos only and never requests microphone permission. Picked and converted cache copies are discarded on completion, failure, cancellation, account change and unmount, including late picker/conversion results. Remote image previews disable disk caching and transitions.
 
 Rights wording is binding from `lib/i18n/messages/app/en/publish.mjs`, key `app.publish.uploads.rights`: “I own this content or have permission to store and publish it.” Each attempt requires a fresh checkbox tick. Uploading selects media; only the existing confirmed post/approval path sends a post. Preparing a file blocks those send paths, including previously opened confirmation callbacks.
 
@@ -14,7 +14,7 @@ Every retry reserves a new URL; no automatic retry or foreground retry occurs. F
 
 An iOS background session can finish the PUT while the app is suspended. If the runtime survives, completion continues when JavaScript resumes. A killed runtime is never resumed by the phone. GET lists ready uploads only. Account, cancellation and mounted signals remain independent: unmount aborts and cleans up without state updates or parent callbacks, per frozen-plan Revision 3.
 
-The existing packages suffice. Updated camera and photo permission wording requires a new native development build before the host's staging tests (large HEIC, 90 MB MP4 progress/cancel, network drop, 60-second suspension, MOV refusal, approval and flag off). No native build or publishing is part of this source change.
+The existing packages suffice. Updated camera and photo permission wording requires a new native development build before the host's staging tests (large HEIC, 90 MB MP4 progress/cancel, network drop, 60-second suspension, MOV conversion, approval and flag off). No native build or publishing is part of this source change.
 
 ## Decisions for the owner
 

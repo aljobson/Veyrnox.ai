@@ -54,12 +54,14 @@ export async function saveEditorRender(file, { idempotencyKey, consent, call, tr
     return { id: reservation.id, url: `/app/library#render-${reservation.id}` };
 }
 
+const PUBLISH_UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'video/mp4']);
+
 export async function ownedPublishUpload(call, id) {
     if (!isUuidLoose(id || '')) throw fail('invalid_upload', 'Choose a saved upload from your account.');
     const page = await call('/social/uploads');
-    const upload = page?.uploads?.find(item => item.id === id && item.mime_type === 'video/mp4');
+    const upload = page?.uploads?.find(item => item.id === id && PUBLISH_UPLOAD_TYPES.has(item.mime_type));
     if (!upload || typeof upload.url !== 'string' || !upload.url.startsWith('https://')) throw fail('upload_unavailable', 'This upload is unavailable. Choose media from your current account.');
-    return { uploadId: upload.id, mediaType: 'video', thumbUrl: upload.url };
+    return { uploadId: upload.id, mediaType: upload.mime_type.split('/')[0], thumbUrl: upload.url };
 }
 
 /** Ready means both deployed capability and an active, released connected account. */

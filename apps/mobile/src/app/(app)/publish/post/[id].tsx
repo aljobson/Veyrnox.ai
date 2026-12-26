@@ -9,7 +9,7 @@ import { AddressText } from '../../../../components/AddressText';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { boundedError, fetchPost, fetchPosts, findPost, postStatusLabel, publishErrorMessage, targetStatusLabel, type PublishPost } from '../../../../lib/publish';
+import { failureText, fetchPost, fetchPosts, findPost, postLabel, publishErrorMessage, targetStatusLabel, type PublishPost } from '../../../../lib/publish';
 import { WhenPicker, whenFrom } from '../../../../components/WhenPicker';
 import { cancelPost, composeErrorMessage, reschedulePost, restorePost } from '../../../../lib/publishCompose';
 import { colors } from '../../../../theme';
@@ -77,16 +77,16 @@ export default function PostDetail() {
     const actions = postActions(post, role);
     return (
         <ScrollView style={styles.screen} contentContainerStyle={styles.body}>
-            <Stack.Screen options={{ title: postStatusLabel(post.status) }} />
-            {post.scheduledAt ? <Text style={styles.muted}>{post.status === 'canceled' ? t('publish.wasscheduledfor') : t('publish.scheduledfor')} {new Date(post.scheduledAt).toLocaleString(formatLocale())}</Text> : null}
+            <Stack.Screen options={{ title: postLabel(post) }} />
+            {post.scheduledAt ? <Text style={styles.muted}>{post.status === 'canceled' || post.status === 'failed' ? t('publish.wasscheduledfor') : t('publish.scheduledfor')} {new Date(post.scheduledAt).toLocaleString(formatLocale())}</Text> : null}
             <Text style={styles.text}>{post.text || t('calendar.noText')}</Text>
             {post.targets.map((t) => {
-                const err = boundedError(t.lastError);
+                const reason = failureText(t);
                 return (
-                    <Card key={t.id} style={targetStyles.card} accessible accessibilityLabel={rawText(`${networkName(t.network)}, ${targetStatusLabel(t.publishStatus)}`)}>
+                    <Card key={t.id} style={targetStyles.card} accessible accessibilityLabel={rawText([networkName(t.network), targetStatusLabel(t.publishStatus), reason].filter(Boolean).join(', '))}>
                         <View style={targetStyles.row}><NetworkLogo network={t.network} /><ThemedText variant="bodyStrong">{networkName(t.network)}</ThemedText></View>
                         <Text style={[styles.state, t.publishStatus === 'failed' && styles.bad]}>{targetStatusLabel(t.publishStatus)}</Text>
-                        {err ? <Text style={styles.errBox}>{err}</Text> : null}
+                        {reason ? <Text style={styles.errBox}>{reason}</Text> : null}
                         {t.url ? <AddressText address={t.url} /> : null}
                     </Card>
                 );

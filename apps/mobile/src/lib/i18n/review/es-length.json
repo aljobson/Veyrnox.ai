@@ -2514,12 +2514,6 @@
     "ratio": 2
   },
   {
-    "id": "publish.reconnectby",
-    "english": "Reconnect by {value1}",
-    "translation": "Vuelve a conectar antes del {value1}",
-    "ratio": 1.71
-  },
-  {
     "id": "publish.cancelpost",
     "english": "Cancel post",
     "translation": "Cancelar publicación",
@@ -5721,6 +5715,24 @@
     "id": "app.create.modelPicker.clear",
     "english": "Clear model search",
     "translation": "Borrar la búsqueda de modelos",
+    "ratio": 1.61
+  },
+  {
+    "id": "app.publish.activity.action.queue_social_post",
+    "english": "Queued a post",
+    "translation": "Añadió una publicación a la cola",
+    "ratio": 2.46
+  },
+  {
+    "id": "app.publish.activity.action.reply_created",
+    "english": "Sent an inbox reply",
+    "translation": "Envió una respuesta de la bandeja de entrada",
+    "ratio": 2.32
+  },
+  {
+    "id": "app.publish.activity.action.save_workflow",
+    "english": "Saved an inbox workflow",
+    "translation": "Guardó un flujo de bandeja de entrada",
     "ratio": 1.61
   }
 ]

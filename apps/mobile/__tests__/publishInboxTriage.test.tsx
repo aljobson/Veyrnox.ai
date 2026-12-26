@@ -36,8 +36,8 @@ test.each(['viewer', 'reviewer', 'editor'])('footer and controls for %s', async 
     for (const key of ['publish.resolve', 'publish.assign', 'publishOps.priority.high', 'publishOps.inbox.saveTags']) expect(buttons(root, t(key)).length > 0).toBe(r !== 'viewer');
     expect(buttons(root, t('publish.sendreply'))).toHaveLength(0);
 });
-test.each(['a'.repeat(33), '😀'.repeat(17)])('invalid tag sends no write: %s', async tag => {
-    await render(); mockRequest.mockClear(); await input(root, t('publishOps.inbox.tags'), tag); await press(root, t('publishOps.inbox.saveTags')); expect(patches()).toEqual([]); expect(textOf(root.container)).toContain(t('publishOps.inbox.tagTooLong'));
+test.each(['a'.repeat(33), '😀'.repeat(33)])('invalid tag sends no write: %s', async tag => {
+    await render(); mockRequest.mockClear(); await input(root, t('publishOps.inbox.tags'), tag); await press(root, t('publishOps.inbox.saveTags')); expect(patches()).toEqual([]); expect(textOf(root.container)).toContain(t('app.publish.contactProfile.limit'));
 });
 test('web-created Unicode tags survive edits', async () => {
     await render(); mockRequest.mockClear(); await input(root, t('publishOps.inbox.tags'), 'café, vip'); await press(root, t('publishOps.inbox.saveTags'));

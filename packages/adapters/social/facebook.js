@@ -86,8 +86,16 @@ export async function fetchCandidates(token, fetcher = fetch) {
     throw new Error('too_many_pages');
 }
 export async function publishPost(token, { externalAccountId, caption, mediaType, mediaUrl, media }, fetcher = fetch, beforePublish = async () => {}) {
-    requireImage(mediaType);
+    if (mediaType !== 'text') requireImage(mediaType);
     if (!/^\d+$/.test(externalAccountId)) throw new Error('invalid_page');
+    if (mediaType === 'text') {
+        await beforePublish();
+        const post = await facebookRequest(`${BASE}/${externalAccountId}/feed`, { method: 'POST',
+            headers: { ...bearer(token), 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ message: caption }).toString() }, fetcher);
+        if (!post.id) throw new Error('missing_post_id');
+        return { platformPostId: post.id, platformPostUrl: `https://www.facebook.com/${post.id}` };
+    }
     if (media?.length > 1) {
         const items = imageItems(media, mediaType, mediaUrl, 10);
         const attached = [];

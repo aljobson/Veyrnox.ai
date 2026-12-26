@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
+import { isMissingRpc } from '../../../../../lib/accountHandle.js';
 import { accountReadLimit } from '../../../../../lib/accountReadLimit.js';
 import { publishPlansEnabled, socialInboxEnabled } from '../../../../../lib/social/publishFeature.js';
 import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { decodePageCursor, encodePageCursor } from './pageCursor.js';
+import { cleanTag } from '../../../../../lib/social/tagRule.js';
 const STATES = new Set(['all', 'unread', 'unresolved', 'resolved']);
 const KINDS = new Set(['message', 'comment', 'review']);
 const PRIORITIES = new Set(['normal', 'high', 'urgent']);
@@ -24,12 +27,13 @@ export async function GET(req) {
     const search = url.searchParams.get('search')?.trim() || null;
     const assignee = url.searchParams.get('assignee') || null;
     const priority = url.searchParams.get('priority') || null;
-    const tag = url.searchParams.get('tag')?.trim().toLowerCase() || null;
+    const tagParam = url.searchParams.get('tag')?.trim() || null, tag = tagParam && cleanTag(tagParam);
+    const cursorParam = url.searchParams.get('cursor'), cursor = cursorParam ? decodePageCursor(cursorParam, 2) : null;
     if ((accountId && !isUuidLoose(accountId)) || !STATES.has(state) || (kind && !KINDS.has(kind)) || (search && search.length > 100)) {
         return NextResponse.json({ error: 'invalid_filter' }, { status: 400, headers });
     }
     if ((assignee && assignee !== 'unassigned' && !isUuidLoose(assignee)) || (priority && !PRIORITIES.has(priority))
-        || (tag && (tag.length > 32 || !/^[a-z0-9][a-z0-9 _-]*$/.test(tag)))) {
+        || (tagParam && !tag) || (cursorParam && !cursor)) {
         return NextResponse.json({ error: 'invalid_filter' }, { status: 400, headers });
     }
     const limited = await accountReadLimit(authId, cfg, { counts: { all: 0, unread: 0, unresolved: 0 }, threads: [] });
@@ -39,11 +43,20 @@ export async function GET(req) {
     });
     if (brand.error) return brand.error;
     try {
-        const result = await rpc('list_social_inbox', { p_auth_id: authId, p_brand_id: brand.brandId,
+        const args = { p_auth_id: authId, p_brand_id: brand.brandId,
             p_account_id: accountId, p_state: state, p_kind: kind, p_search: search,
-            p_assignee: assignee, p_priority: priority, p_tag: tag }, cfg);
+            p_assignee: assignee, p_priority: priority, p_tag: tag };
+        let result;
+        try { result = await rpc('list_social_inbox_page', { ...args, p_before: cursor?.[0] ?? null, p_before_id: cursor?.[1] ?? null }, cfg); }
+        catch (error) {
+            // Deployed before migration 0752: the first page, as before.
+            if (cursor || !isMissingRpc(error, 'list_social_inbox_page')) throw error;
+            result = await rpc('list_social_inbox', args, cfg);
+        }
+        const last = result?.has_more === true ? result.threads?.at(-1) : null;
         if (result?.ok === true) return NextResponse.json({ brand_id: brand.brandId, counts: result.counts,
-            members: result.members || [], tags: result.tags || [], threads: result.threads || [] }, { headers });
+            members: result.members || [], tags: result.tags || [], threads: result.threads || [],
+            next_cursor: last ? encodePageCursor([last.latest_message_at, last.id]) : null }, { headers });
         const status = result?.code === 'PLAN_REQUIRED' ? 402 : result?.code === 'ACCOUNT_NOT_FOUND' ? 404 : result?.code === 'INVALID_FILTER' ? 400 : 502;
         return NextResponse.json({ error: String(result?.code || 'internal').toLowerCase() }, { status, headers });
     } catch (error) {

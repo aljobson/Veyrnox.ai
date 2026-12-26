@@ -5,6 +5,7 @@ import { approvalSigningSecret, createApprovalToken } from '../../../../../lib/s
 import { publishPlansEnabled, socialApprovalsEnabled, socialContentVariantsEnabled } from '../../../../../lib/social/publishFeature.js';
 import { readPublishEntitlement } from '../../../../../lib/social/publishPlanApi.js';
 import { parsePostVariants } from '../../../../../lib/social/postVariants.js';
+import { schedulableInstant } from '../../../../../lib/social/scheduleLimit.js';
 import { carouselAdmission, postCapabilityError } from '../../../../../lib/social/postCapabilities.js';
 import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { socialUploadsEnabled } from '../../../../../lib/social/uploadPolicy.js';
@@ -84,7 +85,7 @@ export async function POST(req) {
     const policy = body?.policy;
     const youtubeVisibility = body?.youtubeVisibility;
     const rawNetworkText = body?.networkText;
-    if (typeof scheduledAt !== 'string' || Number.isNaN(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now()) return NextResponse.json({ error: 'invalid_schedule' }, { status: 400 });
+    if (!schedulableInstant(scheduledAt) || Date.parse(scheduledAt) <= Date.now()) return NextResponse.json({ error: 'invalid_schedule' }, { status: 400 });
     if (globalText != null && (typeof globalText !== 'string' || globalText.length > 4000)) return NextResponse.json({ error: 'invalid_global_text' }, { status: 400 });
     if (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(idempotencyKey)) return NextResponse.json({ error: 'invalid_idempotency_key' }, { status: 400 });
     if (!Array.isArray(accountIds) || accountIds.length < 1 || accountIds.length > 20 || !accountIds.every(isUuid)) return NextResponse.json({ error: 'invalid_account_ids' }, { status: 400 });

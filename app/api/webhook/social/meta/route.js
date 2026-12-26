@@ -60,7 +60,8 @@ const codeOf = (err) => {
 const row = (e) => ({ network: e.network, external_account_id: e.externalAccountId, provider_thread_id: e.providerThreadId,
     kind: e.kind, provider_message_id: e.providerMessageId, direction: e.direction, body: e.body, media: e.media,
     participant_external_id: e.participantExternalId, participant_name: e.participantName, participant_avatar_url: e.participantAvatarUrl,
-    subject: e.subject, provider_url: e.providerUrl, can_reply: e.canReply, sent_at: e.sentAt });
+    subject: e.subject, provider_url: e.providerUrl, can_reply: e.canReply, sent_at: e.sentAt,
+    ...(e.ownComment ? { own_comment: true } : {}) });
 /** Keep the fact that a message arrived when its content cannot be stored. */
 const placeholder = (e) => ({ ...row(e), body: null, media: [], participant_name: null, participant_avatar_url: null,
     subject: null, provider_url: null, sent_at: new Date().toISOString() });
@@ -144,7 +145,7 @@ async function handle(req, held, arrivedAt) {
         if (r?.ok === true && r.thread_id && r.message_id) {
             outcome[i] = r.idempotent ? 'duplicate' : 'stored';
             saved[i] = { thread_id: r.thread_id, message_id: r.message_id, checked: r.checked === true };
-        } else if (r?.ok === false && r.code === 'ACCOUNT_NOT_FOUND') outcome[i] = 'ignored';
+        } else if (r?.ok === false && ['ACCOUNT_NOT_FOUND', 'NO_CONVERSATION'].includes(r.code)) outcome[i] = 'ignored';
         else if (r?.ok === false && r.code === 'ACCOUNT_INACTIVE') outcome[i] = 'inactive';
         else if (r?.ok === false && r.code === 'INVALID_EVENT') return 'invalid';
         else if (r?.ok === false && r.code === 'BUSY') { outcome[i] = 'retry'; lastCode = '55P03'; busy.add(threadKey(events[i])); }

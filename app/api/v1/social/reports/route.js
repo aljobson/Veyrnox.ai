@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { accountReadLimit } from '../../../../../lib/accountReadLimit.js';
 import { socialPostWriteLimit } from '../../../../../lib/socialPostWriteLimit.js';
 import { socialReportDeliveryEnabled, socialReportExportsEnabled, socialReportsEnabled, socialScheduledReportsEnabled } from '../../../../../lib/social/publishFeature.js';
+import { isReportEmail, MAX_REPORT_RECIPIENTS } from '../../../../../lib/social/reportRecipients.js';
 import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
@@ -10,8 +11,6 @@ const RANGES = new Set([7, 30, 90, 365]);
 const COLOR = /^#[0-9a-f]{6}$/i;
 const CADENCES = new Set(['manual', 'weekly', 'monthly']);
 const FORMATS = new Set(['pdf', 'pptx']);
-// Bound every repeated group so validation remains constant-cost for request data.
-const EMAIL = /^[^\s<>@]{1,64}@[^\s<>@]{1,185}\.[^\s<>@]{1,63}$/;
 
 function setup(req) {
   const authId = req.headers.get('x-veyrnox-auth-id');
@@ -25,7 +24,8 @@ function setup(req) {
 function mapped(result) {
   if (result?.ok) return null;
   const code = result?.code;
-  const status = code === 'PLAN_REQUIRED' ? 402 : code === 'FORBIDDEN' ? 403
+  if (code === 'PLAN_REQUIRED') return NextResponse.json({ error: 'publish_plan_required' }, { status: 402 });
+  const status = code === 'FORBIDDEN' ? 403
     : ['BRAND_NOT_FOUND', 'REPORT_NOT_FOUND'].includes(code) ? 404
       : ['REPORT_NAME_TAKEN', 'REPORT_LIMIT'].includes(code) ? 409
         : code?.startsWith('INVALID_') ? 400 : 502;
@@ -70,9 +70,10 @@ export async function PUT(req) {
     || (deliveryCadence !== 'manual' && (!Number.isInteger(deliveryHourUtc) || deliveryHourUtc < 0 || deliveryHourUtc > 23))
     || (deliveryCadence === 'weekly' && (!Number.isInteger(deliveryWeekday) || deliveryWeekday < 1 || deliveryWeekday > 7))
     || (deliveryCadence === 'monthly' && (!Number.isInteger(deliveryDay) || deliveryDay < 1 || deliveryDay > 28))
-    || deliveryRecipients.length > 10 || deliveryRecipients.some((value) => value.length > 254 || !EMAIL.test(value))
-    || (deliveryCadence !== 'manual' && !deliveryRecipients.length) || (deliveryReplyTo && (deliveryReplyTo.length > 254 || !EMAIL.test(deliveryReplyTo)))
     || deliveryMessage.length > 1000 || !FORMATS.has(deliveryFormat)) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+  if (deliveryRecipients.length > MAX_REPORT_RECIPIENTS || !deliveryRecipients.every(isReportEmail)
+    || (deliveryCadence !== 'manual' && !deliveryRecipients.length)) return NextResponse.json({ error: 'invalid_recipients' }, { status: 400 });
+  if (deliveryReplyTo && !isReportEmail(deliveryReplyTo)) return NextResponse.json({ error: 'invalid_reply_to' }, { status: 400 });
   const limited = await socialPostWriteLimit(authId, cfg); if (limited) return limited;
   const brand = await resolveBrand(authId, cfg, 'api/v1/social/reports:PUT', { request: req, allowedRoles: ['owner', 'manager', 'editor', 'analyst'] }); if (brand.error) return brand.error;
   try {

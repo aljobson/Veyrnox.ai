@@ -49,7 +49,7 @@ export async function GET(req) {
         if (!resolved) return NextResponse.json({ error: 'invalid_brand_id' }, { status: 400 });
         const result = await rpc('list_social_team', { p_auth_id: authId, p_brand_id: resolved }, cfg);
         const response = mapped(result); if (response) return response;
-        return NextResponse.json({ brand_id: result.brand_id, brand_name: result.brand_name, actor_role: result.actor_role,
+        return NextResponse.json({ brand_id: result.brand_id, brand_name: result.brand_name, ...(result.owner_email ? { owner_email: result.owner_email } : {}), actor_role: result.actor_role,
             members: result.members || [], invitations: await withLinks(result.invitations, new URL(req.url).origin, signingSecret) }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (err) {
         console.error('[api/v1/social/team:GET] failed:', err instanceof SupabaseError ? err.status : 0);
