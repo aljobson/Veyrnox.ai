@@ -331,11 +331,16 @@ export default function Library() {
     return (
         <View style={styles.screen}>
             <Stack.Screen options={{ title: t('label.Library') }} />
-            <Text variant="title2" tone="primary" style={styles.heading} accessibilityRole="header">{t('label.Library')}</Text>
+            <View style={styles.titleRow}>
+                <Text variant="title2" tone="primary" style={styles.heading} accessibilityRole="header">{t('label.Library')}</Text>
+                <PreviewToggle iconOnly />
+                <Button variant="tertiary" size="sm" iconOnly icon={view === 'grid' ? 'textLines' : 'gridFour'} style={styles.viewButton}
+                    label={t(`library.view.${view === 'grid' ? 'list' : 'grid'}`)} onPress={() => setView(view === 'grid' ? 'list' : 'grid')} />
+            </View>
             <View style={styles.headerActions}>
-                {musicAvailable ? <VividCard hue="purple" icon="vinylRecord" title={t('music.title')} layout="mini" accessibilityLabel={t('music.title')} onPress={() => router.push('/music' as never)} /> : null}
-                <VividCard hue="orange" icon="scissors" title={t('app.library.openSmartCut')} layout="mini" accessibilityLabel={t('app.library.openSmartCut')} accessibilityHint={t('app.explore.smartCutStart')} onPress={() => router.push('/smart-cut')} />
-                <VividCard hue="blue" icon="folder" title={t('library.videoFiles')} layout="mini" accessibilityLabel={t('library.videoFilesLabel')} onPress={() => router.push('/library/files')} />
+                {musicAvailable ? <VividCard hue="purple" icon="vinylRecord" title={t('music.title')} layout="mini" style={styles.destination} accessibilityLabel={t('music.title')} onPress={() => router.push('/music' as never)} /> : null}
+                <VividCard hue="orange" icon="scissors" title={t('app.library.openSmartCut')} layout="mini" style={styles.destination} accessibilityLabel={t('app.library.openSmartCut')} accessibilityHint={t('app.explore.smartCutStart')} onPress={() => router.push('/smart-cut')} />
+                <VividCard hue="blue" icon="folder" title={t('library.videoFiles')} layout="mini" style={styles.destination} accessibilityLabel={t('library.videoFilesLabel')} onPress={() => router.push('/library/files')} />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.barScroll} contentContainerStyle={styles.bar} accessibilityLabel={t('library.filter.type')}>
                 {KIND_FILTERS.map((f) => (
@@ -346,8 +351,6 @@ export default function Library() {
                 {STATE_FILTERS.filter((f) => f !== 'all').map((f) => (
                     <Chip key={f} label={t(`library.state.${f}`)} selected={stateFilter === f} onPress={() => setStateFilter(stateFilter === f ? 'all' : f)} />
                 ))}
-                <PreviewToggle />
-                <Chip label={t(`library.view.${view === 'grid' ? 'list' : 'grid'}`)} selected={false} onPress={() => setView(view === 'grid' ? 'list' : 'grid')} />
             </ScrollView>
             {deleteNote ? <Text variant="body" tone="danger" accessibilityRole="alert">{deleteNote}</Text> : null}
             {unreachable ? <View><Text variant="body" tone="danger">{t('libraryCreate.unreachable')}</Text><Button label={t('recovery.retry')} onPress={() => { failures.current = 0; setUnreachable(false); }} /></View> : null}
@@ -436,7 +439,10 @@ const sheets = themedStyles((p) => ({
     barScroll: { flexGrow: 0, flexShrink: 0, marginBottom: ds.space.sm },
     bar: { flexDirection: 'row', gap: ds.space.sm },
     screen: { flex: 1, backgroundColor: p.bg, paddingHorizontal: ds.space.gutter, paddingVertical: ds.space.lg },
-    heading: { color: p.textPrimary, marginBottom: ds.space.xs },
-    headerActions: { flexDirection: 'row', gap: ds.space.sm, marginVertical: ds.space.sm },
+    titleRow: { flexDirection: 'row', alignItems: 'center' },
+    heading: { flex: 1, color: p.textPrimary },
+    viewButton: { paddingHorizontal: 0 },
+    headerActions: { flexDirection: 'row', gap: ds.space.sm, marginTop: ds.space.xs, marginBottom: ds.space.sm },
+    destination: { minHeight: 68, paddingVertical: ds.space.xs, gap: ds.space.xs },
     noMatch: { alignItems: 'flex-start', gap: ds.space.sm, paddingVertical: ds.space.md },
 }));
