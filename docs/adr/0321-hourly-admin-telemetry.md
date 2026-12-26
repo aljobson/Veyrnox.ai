@@ -15,3 +15,11 @@ Reports suppress each hourly traffic dimension tuple with fewer than five views,
 This is a new visitor data flow. It is server-side only; no client beacon, cookie, new hostname or CSP change is introduced. No consent-banner change is claimed on that basis. The owner must confirm this conclusion and the retention wording with their privacy advice before enabling telemetry.
 
 Proof: `adminTelemetry.test.mjs` covers disabled no-op, normalization, bounded aggregation, deferred flush, errors and SQL allowlist parity. The host runs `test-admin-panel-telemetry.mjs` for real aggregation, access, privacy, retention and replay.
+
+## Amendment 1 — The privacy policy says so first (2026-12-26)
+
+The owner chose to add wording to the public Privacy Policy before the switch is turned on. The policy now names the counts (b090, b091), their retention (b092) and the lawful basis, legitimate interests (b078), in all eleven languages. The mobile app carries the same text from its next build.
+
+The wording says "may count", so it is true with the switch on or off. "About 90 days" holds while collection is on, because pruning runs on ingest. If the switch is turned off, rows already stored stay until collection resumes or an operator deletes them; do not leave it off for long without clearing `traffic_hourly` and `route_usage_hourly`.
+
+This amendment changes no code and turns nothing on. Merging the wording is not the confirmation the decision above asks for: the owner still confirms the privacy conclusion when enabling the switch.

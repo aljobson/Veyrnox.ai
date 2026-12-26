@@ -60,10 +60,11 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 12 December: section 3A of the Terms also describes yearly plans (b019, b020, b023, b024).
 // 23 December: the Acceptable Use Policy allows labelled parody of public figures (b005, b011, b034-b041; ADR-0330 amendment 1).
 // 26 December: referral rewards cover every payment for credits, not only the first pack (terms b014, refund b011, privacy b067; ADR-0411).
+// 26 December: website page views may be counted in hourly totals (privacy b078, b090-b092; ADR-0321 amendment 1).
 const amendments0317 = {
   terms: { keys: [], previousDate: '17 November 2026', currentDate: '26 December 2026' },
   refund: { keys: [], previousDate: '17 November 2026', currentDate: '26 December 2026' },
-  privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087', 'b088', 'b089'], previousDate: '28 October 2026', currentDate: '26 December 2026' },
+  privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087', 'b088', 'b089', 'b090', 'b092'], previousDate: '28 October 2026', currentDate: '26 December 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
   aup: { keys: ['b034', 'b035', 'b036', 'b037', 'b038', 'b039', 'b040', 'b041'], previousDate: '7 November 2026', currentDate: '23 December 2026' },
 };
