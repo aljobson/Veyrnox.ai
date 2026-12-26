@@ -156,6 +156,11 @@ export async function sampleLook(file, signal) {
 }
 
 export async function sampleClip(file, positions, signal, tailSeconds, minSide = 0) {
+  const { frames } = await sampleClipWithDuration(file, positions, signal, tailSeconds, minSide);
+  return frames;
+}
+
+export async function sampleClipWithDuration(file, positions, signal, tailSeconds, minSide = 0) {
   const video = await localVideo(file, signal);
   const canvas = document.createElement('canvas');
   try {
@@ -176,7 +181,7 @@ export async function sampleClip(file, positions, signal, tailSeconds, minSide =
       if (!blob) throw Error('frame');
       frames.push(new File([blob], 'Veyrnox.ai-frame-' + (frames.length + 1) + '.jpg', { type: blob.type }));
     }
-    return frames;
+    return { frames, seconds: video.duration };
   } finally {
     video.close();
     canvas.width = canvas.height = 0;
