@@ -95,6 +95,21 @@ test('CreateResult handles every ready job once, including assets ready at mount
     expect(events).toHaveLength(2);
 });
 
+test('results shown one by one but made together carry their shared group', async () => {
+    const shown = (id: string, index: number) => <CreateResult key={id} api={mockApi as unknown as ApiClient} batch={{ ...batch([id]), group: { id: 'motion:1', size: 2, index } }} catalog={[]} onTerminal={() => {}} />;
+    await act(async () => root.render(<>{shown('one', 0)}{shown('two', 1)}</>));
+    expect(events.map(event => 'ready' in event && event.ready)).toEqual([expect.objectContaining({ jobId: 'one', momentId: 'motion:1', count: 2, index: 0 }), expect.objectContaining({ jobId: 'two', momentId: 'motion:1', count: 2, index: 1 })]);
+});
+
+test('a finished video tile takes the height of its player, and a picture keeps its shape', async () => {
+    const frame = () => RN.StyleSheet.flatten(root.container.queryAll(node => node.props.testID === 'result-frame')[0].props.style);
+    mockResults.set('one', { state: 'succeeded', job: {}, asset: { url: 'https://example.test/result.mp4', mime_type: 'video/mp4' } });
+    await act(async () => root.render(<CreateResult api={mockApi as unknown as ApiClient} batch={{ ...batch(), kind: 'video', aspect: '9:16' }} catalog={[]} onTerminal={() => {}} />));
+    expect(frame().aspectRatio).toBeUndefined();
+    await act(async () => root.render(<CreateResult key="picture" api={mockApi as unknown as ApiClient} batch={{ ...batch(['two']), aspect: '9:16' }} catalog={[]} onTerminal={() => {}} />));
+    expect(frame().aspectRatio).toBeCloseTo(9 / 16);
+});
+
 test.each(['Home', 'job screen', 'CreateResult'])('%s wins the claim; the other two paths cannot celebrate the same job', async (first) => {
     noteLocalSubmission('one');
     const home = async () => { await act(async () => { celebrateFinished([job('one')], async () => mockAsset); }); };
