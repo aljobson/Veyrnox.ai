@@ -17,4 +17,4 @@ export function outputSize(ratio,selection,options) {
 }
 
 export const clipLengths = [6,15,30,60];
-export const sceneLengths = [2, 3, 4, 5, 6, 8, 10];
+export const sceneLengths = [2, 3, 4, 5, 6, 8, 10, 15, 20, 30];

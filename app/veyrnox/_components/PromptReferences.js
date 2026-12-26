@@ -31,7 +31,7 @@ function Thumbnail({ file, remove, say }) {
 
 // Only the files visible here cross into Create, once, in this tab. Full
 // video upload is a separate, explicit choice with a measured price.
-export function usePromptReferences({ video, music, models, say, priceReady }) {
+export function usePromptReferences({ video, music, models, say, priceReady, textModel }) {
   const router = useRouter();
   const input = useRef(null);
   const pending = useRef(null);
@@ -52,7 +52,11 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
   const fits = (model, count) => publicSlotMax(model.media.image) >= count;
   const endpoints = plan.mode === 'frames' ? pairs.filter(m => nativeEndpoints(m, { images: files, finish: plan })) : [];
   const choices = [...endpoints, ...offers.filter(m => fits(m, files.length) && !endpoints.includes(m))];
-  const model = choices.find(item => item.id === selected) || choices[0];
+  // Keep an explicitly chosen long clip on the corresponding photo offer.
+  // Native frame pairs keep priority when two endpoints were requested.
+  const preferred = !endpoints.length && textModel === 'seedance-2.6-flash'
+    ? choices.find(item => item.id === 'seedance-2.6-flash-photo') : null;
+  const model = choices.find(item => item.id === selected) || preferred || choices[0];
   const original = items.length === 1 ? items[0].file : null;
   const clip = priceReady && !music && video && nativeClipOffer(clipCatalog, plan.mode, original, items[0]?.seconds);
   const fullClip = clip && whole?.file === original && whole.modelId === clip.id && whole.credits === clip.credits

@@ -163,6 +163,21 @@ const beats = (candidate, incumbent) => {
   return candidate.price < incumbent.price;
 };
 
+// Steps are scoped to one model. The provider's billing option can differ
+// from delivered time (e.g. 5s billed for a fixed 8s clip).
+export function videoLengthChoices(model, resolve) {
+  if (model?.kind !== 'video' || model.gated || model.premium || model.isEdit
+    || model.takesPlan || model.takesTopic || !Array.isArray(model.durations)) return [];
+  const steps = new Map();
+  for (const seconds of model.durations) {
+    if (!isPositiveInteger(seconds)) continue;
+    const { label, price } = resolve(seconds);
+    if (!isPositiveInteger(price) || !/^[1-9]\d*s$/.test(label) || steps.has(label)) continue;
+    steps.set(label, { label, seconds, price });
+  }
+  return [...steps.values()].sort((a, b) => parseInt(a.label, 10) - parseInt(b.label, 10));
+}
+
 export function nativeSizeChoices(offers, currentId, seconds, resolve) {
   if (!Array.isArray(offers) || typeof resolve !== 'function') return [];
 

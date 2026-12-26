@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { studioCards, studioPhotoPoster, studioProject } from '../_lib/studioCards.mjs';
 import { paintCard } from '../_lib/cardArt.mjs';
 import { remixMedia } from '../_lib/motionMedia.mjs';
-import { motionQuote } from '../_lib/motionDraft.js';
+import { clipSummary, motionPricing, motionQuote, withClipTiming } from '../_lib/motionDraft.js';
 import { projectArchive } from '../_lib/projectArchive.mjs';
 import { downloadMotion } from '../_lib/motionExport.mjs';
 import { button, field, generate } from './motionControls.js';
-import { TemplatePhoto } from './MotionPromptDraft.js';
+import { ClipLength, TemplatePhoto } from './MotionPromptDraft.js';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
 
 const groups=Array.from(new Set(studioCards.map(item=>item.group)));
@@ -42,6 +42,7 @@ function CardEditor({card,say,catalog,launch}) {
   const [colour,setColour]=useState(colourFor(card));
   const [subject,setSubject]=useState(card.subject);
   const [choice,setChoice]=useState('');
+  const [clipLength,setClipLength]=useState(null);
   const [photoSession,setPhotoSession]=useState(0);
   const [busy,setBusy]=useState(false);
   const [reading,setReading]=useState(false);
@@ -56,6 +57,7 @@ function CardEditor({card,say,catalog,launch}) {
       setPhotoSession(value=>value+1);
       setReading(false);
       setChoice('');
+      setClipLength(null);
     });
   },[]);
   const [error,setError]=useState(false);
@@ -68,9 +70,9 @@ function CardEditor({card,say,catalog,launch}) {
   const project=studioProject({...card,steps},subject);
   const {live,models,loading,reload}=catalog;
   const priced=live && !loading ? models : [];
-  const quote=motionQuote(priced,project,0,card.kind,!!reference,choice);
+  const quote=motionPricing(priced,project,0,card.kind,!!reference,choice,clipLength);
   const photoAvailable=reading || !!reference || !!motionQuote(priced,project,0,card.kind,true).total;
-  const options={kind:card.kind,reference,choice:quote.selected?.id};
+  const options={kind:card.kind,reference,choice:video ? quote.choice : quote.selected?.id,clipLength:quote.requested};
   const ratio=reference && quote.selected?.draft.aspect===null ? say('referenceRatio') : project.ratio;
   const starter=video && remixMedia(card.id);
   const player=useRef(null);
@@ -101,7 +103,8 @@ function CardEditor({card,say,catalog,launch}) {
   }
   function open(offer) {
     player.current?.pause();
-    launch(project,card.kind,offer,options);
+    const output = video && (offer || quote.requested) ? withClipTiming(project, quote.selected?.length) : project;
+    launch(output,card.kind,offer,options);
   }
   return <div className="min-w-0 space-y-3 rounded-xl border border-vx-border bg-vx-base p-4">
     <h4 className="text-lg font-bold">{card.name}</h4>
@@ -124,9 +127,10 @@ function CardEditor({card,say,catalog,launch}) {
     </section>}
     {photoAvailable && <TemplatePhoto key={photoSession} reference={reference} say={say} busy={reading} setBusy={setReading}
       select={value=>{setReference(value);setChoice('');}} />}
+    {video && <ClipLength {...quote} setClipLength={setClipLength} setChoice={setChoice} say={say} disabled={reading} />}
     <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-vx-border text-sm text-vx-fg-muted">
       <span aria-live="polite">{ratio} · {quote.total
-        ? video ? say('clips',{count:steps.length,length:quote.selected.length})
+        ? video ? clipSummary(say,steps.length,quote.selected.length)
           : say(steps.length===1?'singleCost':'shotCost',{count:steps.length,price:quote.selected.credits})
         : say(loading?'checking':'unpriced')}</span>
       <button type="button" className="min-h-11 font-semibold text-vx-accent hover:underline"
@@ -138,7 +142,7 @@ function CardEditor({card,say,catalog,launch}) {
     </button>
     <details data-testid={video?'remix-shots':'image-shots'} className="space-y-3">
       <summary className="cursor-pointer py-2 font-semibold">{say(video?'editShots':'changeSetup')}</summary>
-      {!!quote.offers.length && <select className={field} aria-label={say('cardModel')} value={quote.selected.id} onChange={e=>setChoice(e.target.value)}>
+      {!video && !!quote.offers.length && <select className={field} aria-label={say('cardModel')} value={quote.selected.id} onChange={e=>setChoice(e.target.value)}>
         {quote.offers.map(offer=><option value={offer.id} key={offer.id}>{offer.name} {offer.length && !offer.name.includes(offer.length) ? offer.length : ''} · {say('estimate',{count:offer.credits})}</option>)}
       </select>}
       <label className="block font-semibold">{say('cardSubject')}
