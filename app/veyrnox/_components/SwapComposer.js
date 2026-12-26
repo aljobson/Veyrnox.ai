@@ -92,9 +92,13 @@ export function SwapComposer({ offer }) {
       <TemplatePhotoExample kind={fullBody ? 'fullBody' : 'face'} limits="swap" />
       <p className="mt-2 text-vx-fg-muted">{t('presets.swap.scene')}</p>
     </details>
-    <p className="text-xs leading-relaxed text-vx-fg-muted">{t('presets.swap.rights')}{' '}
-      <a className="underline underline-offset-2" href="/legal/terms">{t('presets.swap.terms')}</a> · <a className="underline underline-offset-2" href="/legal/aup">{t('presets.swap.aup')}</a>
-    </p>
+    <div className="text-xs leading-relaxed text-vx-fg-muted">
+      <p>{t('presets.swap.rights')}</p>
+      <div className="mt-1 flex flex-wrap gap-x-3 font-semibold">
+        <a className="inline-flex min-h-7 items-center underline underline-offset-2" href="/legal/terms">{t('presets.swap.terms')}</a>
+        <a className="inline-flex min-h-7 items-center underline underline-offset-2" href="/legal/aup">{t('presets.swap.aup')}</a>
+      </div>
+    </div>
     <p className="text-xs leading-relaxed text-vx-fg-muted">{t('presets.swap.privacy')}</p>
     {!online && <p role="status">{t('presets.swap.offline')}</p>}
     {!accountId && <p role="status">{t('presets.swap.session')} <button className={swapControl} onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t('presets.swap.signin')}</button></p>}
