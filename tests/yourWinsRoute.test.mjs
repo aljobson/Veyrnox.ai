@@ -97,7 +97,7 @@ test('real web card hides unavailable data and omits all streak content when abs
         '../../../lib/i18n/translate.mjs':{pluralKey},
         '../../../components/I18nProvider':{useI18n:()=>({t:translator('en',messages),locale:'en'})},
         '../_lib/yourWins':{useYourWins:()=>({data,owner,loading}),nextMilestone:helpers.nextMilestone},
-        './VeyCardPeek':{VeyCardPeek:()=>null},'./Icon':{Icon:()=>null},'./YourWinsCelebration':{YourWinsCelebration:()=>null},
+        './VeyCardPeek':{VeyCardPeek:()=>null},'./Icon':{IconRow:()=>null},'./YourWinsCelebration':{YourWinsCelebration:()=>null},
     }).YourWinsCard;
     assert.equal(renderToStaticMarkup(createElement(Card)),'');
     // The templates sit below the card on Home, so its space is held while it loads: only for a signed-in reader, and never on the link row.
