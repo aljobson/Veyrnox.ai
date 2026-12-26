@@ -10,7 +10,7 @@ import { formatLocale, t } from '../src/lib/i18n';
 import type { Job } from '../src/lib/media';
 
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
-jest.mock('../src/components/library/LibraryMedia', () => ({ LibraryMedia: () => null }));
+jest.mock('../src/components/library/LibraryMedia', () => ({ LibraryMedia: (props: any) => jest.requireActual('react').createElement('LibraryMedia', props) }));
 void [RN.View, RN.Text, RN.StyleSheet, RN.Pressable];
 const NOW = Date.parse('2026-10-29T12:00:00Z');
 const job: Job = { job_id: 'a', state: 'succeeded', credits: 3, model_id: 'm', created_at: '2026-10-01', has_asset: true };
@@ -84,4 +84,26 @@ test.each([{ held: true }, { state: 'failed' as const }, { has_asset: false }, {
 });
 test.each([{ grid: true }, { kind: 'image' as const }, { kind: 'video' as const }])('tile/non-audio hides lip sync: %p', async props => {
     await renderAudio(props); expect(text(t('library.useForLipSync'))).toHaveLength(0);
+});
+
+const picture = () => root.container.queryAll(n => (n.type as string) === 'LibraryMedia')[0];
+test('a grid tile runs its picture to the card edge and pads only the words', async () => {
+    await render();
+    expect(picture().props.flush).toBe(true);
+    for (let node = picture().parent; node; node = node.parent) {
+        const { padding = 0, paddingVertical, paddingHorizontal } = RN.StyleSheet.flatten(node.props.style) ?? {};
+        expect([paddingVertical ?? padding, paddingHorizontal ?? padding]).toEqual([0, 0]);
+    }
+    const words = RN.StyleSheet.flatten(text('Model')[0].parent!.props.style);
+    expect(Number(words.paddingHorizontal)).toBeGreaterThan(0);
+});
+test('a list row keeps its small inset picture', async () => {
+    await renderAudio();
+    expect(picture().props.flush).toBe(false);
+});
+test('the status label over a picture is the same dark pill in the light theme', async () => {
+    await render({ state: 'failed', has_asset: false });
+    const label = text(t('library.refunded.other', { count: 3 }))[0] ?? root.container.queryAll(n => n.children.some(c => typeof c === 'string' && /3 credits/.test(c)))[0];
+    expect(RN.StyleSheet.flatten(label.props.style).color).toBe(tokensForScheme('light').onMedia);
+    expect(RN.StyleSheet.flatten(label.parent!.props.style).backgroundColor).toBe(tokensForScheme('light').mediaShade);
 });
