@@ -16,6 +16,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { readAuthSettings } from '../../lib/authProviders.js';
 import { passkeysSupported, registerPasskey, listPasskeys, deletePasskey } from '../../lib/passkeys.js';
 import { PASSKEY_NAME_MAX, cleanPasskeyName, passkeyDates, usablePasskeys, passkeyErrorCode } from '../_lib/passkeyList.js';
+import { IconTile } from './Icon';
 
 const never = () => () => {};
 const cannot = () => false;
@@ -98,7 +99,7 @@ export function PasskeyPanel() {
 
   return (
     <section className="rounded-2xl border border-vx-border p-5" aria-labelledby="passkeys-title">
-      <h2 id="passkeys-title" className="font-bold mb-2">{t("app.account.passkeys.title")}</h2>
+      <h2 id="passkeys-title" className="mb-2 flex items-center gap-3 font-bold"><IconTile name="user" />{t("app.account.passkeys.title")}</h2>
       <p className="text-sm text-vx-fg-muted mb-4">{t("app.account.passkeys.help")}</p>
 
       {passkeys && passkeys.length > 0 && (
