@@ -900,6 +900,7 @@ const fr = {
     'app.music.video.own.err.inUse': 'Un clip musical utilise encore cet audio. Supprimez-le quand le clip sera terminé.',
     'app.music.video.own.err.off': 'L’audio envoyé n’est pas disponible pour le moment. Choisissez une chanson de votre bibliothèque.',
     'app.music.video.own.err.upload': 'L’audio n’a pas été enregistré. Réessayez.',
+    'musicDiscover.lic.useTemplate': 'Utiliser comme modèle',
 } as const;
 
 export default fr;

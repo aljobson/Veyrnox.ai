@@ -93,11 +93,12 @@ test('Cinema control tracks play/pause and position/duration, and announces load
     expect(button().props.accessibilityState.busy).toBe(true);
 });
 
-test('Cinema poster scrim keeps small text above 4.5:1 even on white', async () => {
+test('the shade behind the Cinema words keeps small text above 4.5:1 even on a white poster', async () => {
     await act(async () => root.render(<TitleCard item={{ id: 'title', title: 'Title', creator: 'Creator', synopsis: 'Synopsis', contentType: 'FILM', durationSeconds: 60 } as never} height={800} playing={false} onPlay={jest.fn()} onOpen={jest.fn()} onReport={jest.fn()} />));
-    const shade = root.container.queryAll(n => /^rgba\(10,10,11,/.test(style(n).backgroundColor ?? ''))[0];
-    const alpha = Number(style(shade).backgroundColor.match(/[\d.]+/g).at(-1));
+    let shade = root.container.queryAll(n => n.children.includes('Synopsis'))[0].parent;
+    while (shade && !/^rgba\(/.test(style(shade).backgroundColor ?? '')) shade = shade.parent;
+    const [red, green, blue, alpha] = style(shade).backgroundColor.match(/[\d.]+/g).map(Number);
     const lum = (rgb: number[]) => rgb.map(c => c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
-    const background = lum([10, 10, 11].map(c => c * alpha + 255 * (1 - alpha)));
+    const background = lum([red, green, blue].map(c => c * alpha + 255 * (1 - alpha)));
     expect((lum([212, 212, 216]) + .05) / (background + .05)).toBeGreaterThanOrEqual(4.5);
 });
