@@ -900,6 +900,7 @@ const ar = {
     'app.music.video.own.err.inUse': 'لا يزال فيديو موسيقي يستخدم هذا الملف. أزله بعد انتهاء الفيديو.',
     'app.music.video.own.err.off': 'الملفات الصوتية المرفوعة غير متاحة الآن. اختر أغنية من مكتبتك.',
     'app.music.video.own.err.upload': 'لم يُحفظ الملف الصوتي. حاول مرة أخرى.',
+    'musicDiscover.lic.useTemplate': 'استخدام كقالب',
 } as const;
 
 export default ar;

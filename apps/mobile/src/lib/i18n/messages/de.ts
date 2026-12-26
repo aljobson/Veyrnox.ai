@@ -900,6 +900,7 @@ const de = {
     'app.music.video.own.err.inUse': 'Ein Musikvideo verwendet dieses Audio noch. Entferne es, wenn das Video fertig ist.',
     'app.music.video.own.err.off': 'Hochgeladenes Audio ist gerade nicht verfügbar. Wähle einen Song aus deiner Bibliothek.',
     'app.music.video.own.err.upload': 'Das Audio wurde nicht gespeichert. Versuche es erneut.',
+    'musicDiscover.lic.useTemplate': 'Als Vorlage verwenden',
 } as const;
 
 export default de;

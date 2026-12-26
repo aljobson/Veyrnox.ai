@@ -89,12 +89,12 @@ beforeEach(() => {
     publication = jest.spyOn(balanceEvents, 'publishBalance'); root = createRoot();
 });
 afterEach(async () => { await act(async () => root.unmount()); publication.mockRestore(); jest.useRealTimers(); });
-test('Generate stays in place, shows a tile and re-reads balance; New generation clears without POST', async () => {
+test('Generate stays in place, shows a tile and re-reads balance; Create another clears without POST', async () => {
     await render(); await click(generate()); expect(mockRouter.replace).not.toHaveBeenCalled(); expect(controls(t('publishReporting.open'))).toHaveLength(1);
     expect(mockApi.getBalance).toHaveBeenCalled(); expect(publication).toHaveBeenCalledWith('owner', 20); expect(publication).not.toHaveBeenCalledWith('owner', 999);
     await settleJobs(); await click(controls(t('libraryCreate.newNoCharge'))[0]); expect(mockPost).toHaveBeenCalledTimes(1); expect(controls(t('publishReporting.open'))).toHaveLength(0);
 });
-test('the button stays disabled "Creating…" while the job runs and turns into New generation once it finishes', async () => {
+test('the button stays disabled "Creating…" while the job runs and turns into Create another once it finishes', async () => {
     await render(); await click(generate());
     const busy = () => controls(t('job.running'))[0];
     expect(busy().props.accessibilityState.disabled).toBe(true);
@@ -157,7 +157,7 @@ test('Try again is not offered while there is no error', async () => {
     await render();
     expect(controls(t('recovery.retry'))).toHaveLength(0);
 });
-test('New generation is disabled during a partial retry; account switch drops late accepted jobs', async () => {
+test('Create another is disabled during a partial retry; account switch drops late accepted jobs', async () => {
     mockPost.mockResolvedValueOnce({ job_id: 'one' }).mockRejectedValueOnce(new ApiError(0, 'network'));
     await render(); await count(2); await click(generate());
     const post = deferred<any>(); mockPost.mockReturnValueOnce(post.promise); await click(generate());
