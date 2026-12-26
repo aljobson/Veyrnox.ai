@@ -1,4 +1,6 @@
 'use client';
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -18,6 +20,11 @@ import { hasRealAnswer, orderStarts } from '../_lib/firstProfile';
 import { useFirstProfile } from '../_lib/useFirstProfile';
 import { Icon } from '../_components/Icon';
 import { MotionDiscoveryRail } from '../_components/MotionDiscoveryRail';
+
+import StudioFeatures from '../_components/StudioFeatures';
+import StudioGallery from '../_components/StudioGallery';
+import { StudioBanner, StudioComposer, StudioTitle, StudioModels } from '../_components/StudioStart';
+import styles from '../_components/StudioFrame.module.css';
 
 function StarterIcon({ name }) {
   return (
@@ -66,6 +73,15 @@ function StarterCard({ href, label, description, icon, suggested }) {
 }
 
 export default function Explore() {
+  return <Suspense fallback={<Home />}><StudioView /></Suspense>;
+}
+
+function StudioView() {
+  const mode = useSearchParams().get('studio');
+  return <Home mode={mode === 'video' || mode === 'image' ? mode : undefined} />;
+}
+
+function Home({ mode }) {
   const { t } = useI18n();
   const { models, live } = useCatalog();
   // The vibe check (ADR-0251): an invitation while no choice is on record, and the order of templates once there is one.
@@ -74,19 +90,26 @@ export default function Explore() {
   const profile = useFirstProfile();
   const suggestedLabel = (index) => (index === 0 && profile.ready && hasRealAnswer(profile) ? t('app.create.firstRun.suggested') : null);
   return (
-    <div className="min-h-dvh">
+    <div className={styles.frame}>
+      {!mode && <StudioBanner />}
       {/* No balance prop: AppNav reads the signed-in balance itself. This
           used to pass a hardcoded 823, so the pill showed a number that
           belonged to nobody. */}
-      <AppNav active="explore" />
+      <AppNav active={mode || "explore"} />
       <FirstRunFlow />
-      <Main className="mx-auto max-w-[1400px] px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
-        <header className="mx-auto max-w-3xl text-center">
-          <h1 className="vx-display text-balance text-[40px] sm:text-[56px]">{t('app.explore.start')}</h1>
-          <div className="vx-prompt-ring mt-6">
-            <PriceSlip models={models} priceReady={live} onStart={() => { void recordHomeStart('create'); }} />
+      <Main className={styles.main}>
+        <header className={styles.hero} data-mode={mode}>
+          <h1 className="sr-only">{t('app.explore.start')}</h1>
+          <StudioTitle mode={mode} />
+          <div className="vx-prompt-ring mt-0">
+            <PriceSlip key={mode || "explore"} mode={mode} composer={StudioComposer} models={models} priceReady={live} onStart={() => { void recordHomeStart('create'); }} />
           </div>
         </header>
+        <StudioFeatures promoOnly={!!mode} />
+        {mode === 'image' && live && <StudioModels models={models} kind={mode} />}
+        {mode === 'video' && <div className="my-12"><StudioGallery shelvesOnly /></div>}
+        {mode === 'video' && live && <StudioModels models={models} kind={mode} />}
+        {!mode && <>
 
         {/* `relative` keeps the cards' screen-reader text inside this scroller; without it the whole page scrolls sideways on a phone. */}
         <section aria-label={t('app.explore.start')} className="relative -mx-4 my-6 flex gap-2 overflow-x-auto [scrollbar-width:none] scroll-ps-4 px-4 py-1 sm:mx-0 sm:my-8 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:p-0 xl:grid-cols-4">
@@ -123,6 +146,8 @@ export default function Explore() {
           </span>
         </Link>
         <YourWinsCard />
+        </>}
+        {mode !== 'video' && <div className="my-12"><StudioGallery home /></div>}
         {live && <MotionDiscoveryRail models={models} live={live} />}
         <section aria-labelledby="explore-presets-title" className="mb-12">
           <h2 id="explore-presets-title" className="vx-display text-balance text-[30px] sm:text-[38px]">{t.label('Templates')}</h2>

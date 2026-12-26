@@ -111,8 +111,10 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
   // import graph, and at 96 the home page's receipt component fell outside the walk.
   // The local film controls add twelve imports before Create's editor export
   // and one before the Templates workflow panel. Keep both in the help index.
-  const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 268
-    : pageFile.endsWith('/app/templates/page.js') ? 129 : 128;
+  // Also include the shared gallery, composer and finishing dependencies.
+  const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 269
+    : pageFile.endsWith('/app/templates/page.js') ? 135
+    : pageFile.endsWith('/app/page.js') ? 140 : 128;
   while (queue.length && visited.size < moduleLimit) {
     const file = queue.shift();
     if (visited.has(file)) continue;

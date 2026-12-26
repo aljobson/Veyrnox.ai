@@ -96,6 +96,12 @@ export function useCreateArrival({
       if (wanted) {
         if (!preset && params.get('model')) { urlModel.current = wanted; linkModel.current = params.get('model'); }
         setModelId(wanted);
+        if (!strict && !preset && !replay && params.get('model')) {
+          const tier = params.get('resolution');
+          if (arrivalModel?.resolutionTiers?.options?.some(option => option.id === tier)) setResolution(tier);
+          const ratio = params.get('aspect');
+          if (arrivalModel?.aspects?.includes(ratio)) incomingAspect.current = ratio;
+        }
         // Show only the arriving model's kind (video template = video models), not every kind.
         setGoal(catalogModels.find((m) => m.id === wanted)?.kind || 'all');
       }

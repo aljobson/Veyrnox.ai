@@ -7,7 +7,8 @@ import { modelAspectRatios } from '../../_lib/tokens.js';
 import { IMAGE_COUNTS, imageCount, takesImageCount } from '../../_lib/imageBatch.js';
 import { payableAfterSwitch, takesVideoCount, videoOutputs } from '../../_lib/createSwitchPrice.js';
 import { finishingText } from '../../_lib/finishingText.js';
-import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { publicSlotMax, sourceList, setSlotSources } from '../../../../lib/generationSourceSlots.mjs';
 import { workflows, workflowOffers, workflowQuote, workflowPresets } from '../../_lib/createWorkflows.js';
@@ -59,14 +60,15 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const [tier, setTier] = useState('');
   const [files, setFiles] = useState([]);
   const [sequence,setSequence] = useState(false);
-  const [sampleCount,setSampleCount] = useState(3);
+  const [sampleCount,setSampleCount] = useState(flow.images);
+  const [tailSeconds,setTailSeconds] = useState(2);
+  const [lockEndpoints,setLockEndpoints] = useState(false);
   const [dimensions,setDimensions]=useState(null);
   const [status, setStatus] = useState('');
   const [consent, setConsent] = useState(false);
   const [loop, setLoop] = useState(false);
   const [example, setExample] = useState(false);
   const [style, setStyle] = useState('painting');
-  const exampleKey = (mode === 'restyle' ? style : mode) + 'Prompt';
   const pending = useRef(null);
   const originalClip = useRef(null);
   useEffect(() => () => pending.current?.abort(), []);
@@ -98,32 +100,31 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     standard: offers.find(item => /\bstandard\b/i.test(item.model.name)),
     pro: offers.find(item => /\bpro\b/i.test(item.model.name)),
   };
-  function selectModel(id) {
+  const sampled = !!flow.samples;
+  function selectModel(id, requestedCount) {
     if (mode==='upscale' && id!==model.id) setConsent(false);
     if (video && id !== model.id) setCount(1);
-    if (mode==='restyle' && id!==model.id) {
-      pending.current?.abort();
-      setFiles([]);
-      setStatus('');
-      setConsent(false);
+    if (sampled && id!==model.id) {
+      const limit = publicSlotMax(offers.find(item => item.model.id === id)?.model.media?.image);
+      resample(requestedCount || (sampleTotal <= limit ? sampleTotal : flow.images));
     }
     setChoice(id);
     setDuration(null);
     setTier('');
   }
-  const sampled = !!flow.samples;
   const upscale=mode==='upscale';
   const fits=!upscale || upscaleFits(model.media?.image,dimensions);
   const needsFiles = sampled || mode === 'frames' || upscale;
   const occupied = needsFiles && Object.values(state.sources).some(value => sourceList(value).length);
   const frameLimit = end ? 2 : publicSlotMax(model.media?.image);
   // Odd counts preserve an exact midpoint between the start and end samples.
-  const sampleCounts = Array.from({ length: Math.floor((frameLimit-1)/2) }, (_,i) => 3+2*i);
+  const sampleCounts = sampled ? Array.from({ length: 1 + Math.floor((frameLimit-flow.images)/2) }, (_,i) => flow.images+2*i) : [];
   const sampleTotal = sampleCounts.includes(sampleCount) ? sampleCount : flow.images;
-  const samplePoints = mode==='restyle' ? Array.from({length:sampleTotal},(_,i)=>i/(sampleTotal-1)) : flow.samples;
+  const motionOffer = mode === 'extend' && frameLimit < 3 && offers.find(item => publicSlotMax(item.model.media?.image) >= 3);
+  const exampleKey = (mode === 'restyle' ? style : mode === 'extend' && sampleTotal > 1 ? 'tail' : mode) + 'Prompt';
   const complete = mode === 'frames'
     ? files.length >= 2 && files.length <= frameLimit && files.filter(Boolean).length === files.length
-    : files.filter(Boolean).length === (samplePoints?.length || flow.images);
+    : files.filter(Boolean).length === sampleTotal;
   const hint = say(end ? 'nativeHint' : mode + 'Hint');
   const hasPrompt = !!state.typed?.trim();
   function reorder(next) {
@@ -132,7 +133,12 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     setSequence(false);
     setFiles(next);
   }
-  async function read(file, index) {
+  function resample(count, seconds = tailSeconds) {
+    setSampleCount(count);
+    setTailSeconds(seconds);
+    read(originalClip.current, 0, count, seconds);
+  }
+  async function read(file, index, count = sampleTotal, seconds = tailSeconds) {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
@@ -140,6 +146,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     setStatus('');
     setSequence(false);
     if (upscale) setDimensions(null);
+    if (sampled) originalClip.current = file;
     if (sampled || upscale) setFiles([]);
     else setFiles(previous => Object.assign([...previous], { [index]: null }));
     if (!file) return;
@@ -147,9 +154,9 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
       if (sampled) {
         setStatus(say('reading'));
         const { sampleClip } = await import('../../_lib/motionPlayback.mjs');
-        const frames = await sampleClip(file, samplePoints, controller.signal);
+        const points = count === 1 ? [1] : Array.from({length:count},(_,i)=>i/(count-1));
+        const frames = await sampleClip(file, points, controller.signal, mode === 'extend' ? seconds : undefined);
         if (controller.signal.aborted) return;
-        originalClip.current = file;
         setFiles(frames);
       } else {
         if (templateImageFileError(file) || !['image/jpeg','image/png','image/webp'].includes(file.type)) throw Error('format');
@@ -185,9 +192,9 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
       state.setConsent(consent);
     }
     const seed = mode === 'frames' ? { first:files[0], last:files.at(-1) }
-      : mode === 'extend' ? { original:originalClip.current } : null;
-    const finishMode = seed || mode === 'restyle' ? mode : 'video';
-    apply({ mode:finishMode, modelId:model.id, files:seed || {}, target });
+      : mode === 'extend' ? { original:originalClip.current }
+      : mode === 'restyle' ? { soundtrack:originalClip.current } : null;
+    apply({ mode:seed ? mode : 'video', modelId:model.id, files:seed || {}, target, lockEndpoints });
   }
   return <div className="space-y-3">
     <p className="text-vx-fg-body">{hint}</p>
@@ -267,15 +274,19 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     {model.takesLoop && <label className="flex gap-2"><input type="checkbox" checked={loop}
       onChange={event => setLoop(event.target.checked)} />{say('loop')}</label>}
     {needsFiles && (occupied ? <p role="alert">{say('clear')}</p> : <>
-      {mode==='restyle' && sampleCounts.length>1 && <label className="block">{tr('sampleCount')}
-        <select value={sampleTotal} className={field} onChange={event=>{
-          pending.current?.abort();
-          reorder([]);
-          setSampleCount(Number(event.target.value));
-        }}>
+      {motionOffer && <button type="button" className={button+' w-full whitespace-normal'} onClick={()=>selectModel(motionOffer.model.id,3)}>
+        {tr('motionContext')} · {motionOffer.model.name} · {state.creditLabel(motionOffer.price)}
+      </button>}
+      {sampleCounts.length>1 && <label className="block">{tr('sampleCount')}
+        <select value={sampleTotal} className={field} onChange={event=>resample(Number(event.target.value))}>
           {sampleCounts.map(n=><option key={n}>{n}</option>)}
         </select>
-        <span className="text-xs text-vx-fg-muted">{tr('sampleNote')}</span>
+        <span className="text-xs text-vx-fg-muted">{tr(mode === 'extend' ? 'tailNote' : 'sampleNote')}</span>
+      </label>}
+      {mode==='extend' && sampleTotal > 1 && <label className="block">{tr('tailSeconds')}
+        <select value={tailSeconds} className={field} onChange={event=>resample(sampleTotal, Number(event.target.value))}>
+          {[1,2,3].map(n=><option key={n} value={n}>{n}s</option>)}
+        </select>
       </label>}
       {upscale ? <>
         <label className="block">{tr('upSource')}<input className={field} type="file" accept="image/jpeg,image/png,image/webp"
@@ -296,6 +307,8 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
       {status && <p role="status">{status}</p>}
       {sampled && <div className="grid grid-cols-3 gap-2">{files.map((file, index) => file && <Preview key={index} file={file} />)}</div>}
       {mode==='frames' && complete && <>
+        <label className="flex items-start gap-2"><input type="checkbox" checked={lockEndpoints}
+          onChange={event=>setLockEndpoints(event.target.checked)}/>{tr('lockAfter')}</label>
         <button className={button} type="button" aria-expanded={sequence}
           onClick={()=>setSequence(!sequence)}>{tr(sequence?'closeTimeline':'openTimeline')}</button>
         {sequence && <WorkflowFinisher mode="sequence" say={tr} sequence={files} target={target}
@@ -326,6 +339,26 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   </div>;
 }
 
+// Sidebar links can switch workflows without unmounting Create.
+function WorkflowRoute({ setMode, setFilmTool, setOpen, setLocal, setApplied }) {
+  const params = useSearchParams();
+  const key = params.get('workflow');
+  const local = params.get('finish') === '1';
+  const tool = params.get('filmTool');
+  useEffect(() => {
+    if (!Object.hasOwn(workflows, key)) return;
+    const frame = requestAnimationFrame(() => {
+      setMode(key);
+      setFilmTool(tool);
+      setOpen(true);
+      setApplied(false);
+      setLocal(local && !!finishingMode(key));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [key, local, tool, setMode, setFilmTool, setOpen, setApplied, setLocal]);
+  return null;
+}
+
 export function MotionSettingsPicker({ state, onExample }) {
   const [mode, setMode] = useState('video');
   const [open, setOpen] = useState(false);
@@ -335,13 +368,6 @@ export function MotionSettingsPicker({ state, onExample }) {
   const tr = finishingText(state.t);
   const [applied, setApplied] = useState(false);
   const [draft,setDraft] = useState(null);
-  useEffect(() => {
-    const key = new URLSearchParams(window.location.search).get('workflow');
-    if (!Object.hasOwn(workflows, key)) return;
-    const localRequested = new URLSearchParams(window.location.search).get('finish') === '1';
-    const frame = requestAnimationFrame(() => { setMode(key); setFilmTool(new URLSearchParams(window.location.search).get('filmTool')); setOpen(true); setLocal(localRequested && !!finishingMode(key)); });
-    return () => cancelAnimationFrame(frame);
-  }, []);
   const say = key => tOr(state.t, 'app.workflow.' + key, copy[key]);
   function select(next, useLocal) {
     setMode(next);
@@ -361,6 +387,9 @@ export function MotionSettingsPicker({ state, onExample }) {
   const images = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('image/'));
   const videos = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('video/'));
   return <>
+    <Suspense fallback={null}>
+      <WorkflowRoute {...{ setMode, setFilmTool, setOpen, setLocal, setApplied }} />
+    </Suspense>
     {images.length > 0 && <FinishGeneratedImage jobs={images} draft={draft} />}
     {videos.length > 0 && <FinishGeneratedVideo jobs={videos} say={tr} draft={draft} />}
     <div hidden={!state.workflowReady}>
