@@ -58,7 +58,7 @@ export async function GET(req) {
       result = await rpc('list_social_inbox_contacts_page', { ...args, p_before: cursor?.[0] ?? null,
         p_before_account_id: cursor?.[1] ?? null, p_before_external_id: cursor?.[2] ?? null }, cfg);
     } catch (err) {
-      // Deployed before migration 0753: the first page, as before.
+      // Deployed before migration 0757: the first page, as before.
       if (cursor || !isMissingRpc(err, 'list_social_inbox_contacts_page')) throw err;
       result = await rpc('list_social_inbox_contacts', args, cfg);
     }

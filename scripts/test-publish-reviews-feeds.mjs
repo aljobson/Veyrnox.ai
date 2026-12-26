@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0754 and 0755 (ADR-0413): reviews, feeds, shared brands and account deletion.
+// 0758 and 0759 (ADR-0413): reviews, feeds, shared brands and account deletion.
 // Runs against the full migration replay. Everything is rolled back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

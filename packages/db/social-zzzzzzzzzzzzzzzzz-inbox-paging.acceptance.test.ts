@@ -7,7 +7,7 @@ import pg from 'pg';
 type Row = Record<string, any>;
 
 // One connection, one transaction, rolled back at the end: nothing is left in the database.
-describe('inbox paging, own comments and contact re-import (0753)', { skip: !process.env.DATABASE_URL }, () => {
+describe('inbox paging, own comments and contact re-import (0757)', { skip: !process.env.DATABASE_URL }, () => {
   let db: pg.Client; let auth: string; let brand: string; let account: string; let external: string;
   const value = async (sql: string, args: unknown[] = []): Promise<any> => (await db.query(sql, args)).rows[0]?.value;
 
