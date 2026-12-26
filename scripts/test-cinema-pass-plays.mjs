@@ -115,6 +115,7 @@ try {
   await assert.rejects(earnings(viewer, `${monthStart.slice(0, 7)}-01`), (e) => e.code === '42501');
   const operator = await person();
   await q('UPDATE public.users SET is_admin=true WHERE auth_id=$1', [operator]);
+  await q("INSERT INTO public.admin_roles(user_id,role) SELECT id,'owner' FROM public.users WHERE auth_id=$1", [operator]);
   assert.equal((await earnings(operator, `${monthStart.slice(0, 7)}-15`)).code, 'INVALID_MONTH');
   const report = await earnings(operator, `${monthStart.slice(0, 7)}-01`);
   assert.equal(report.ok, true);

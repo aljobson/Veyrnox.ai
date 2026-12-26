@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- These arguments alias caller-owned useRef objects, not immutable props. Keep the extracted effects and submit body verbatim. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { currentFinish, finishPlan } from '../../_lib/referencePlan.mjs';
 import { applySwapScene } from '../../_lib/swapSceneForm';
 import { sourceList, generationSlotKind, generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
@@ -36,6 +37,7 @@ export function useCreateArrival({
   // UAT I-3: the id the link carried (?model=veo-3.1-a1), not the internal id it maps to (veo-3.1-kie).
   const linkModel = useRef('');
   const incomingAspect = incomingAspectRef;
+  const [finishing, setFinishing] = useState(null);
   const attachSeq = attachSeqRef;
 
   useEffect(() => {
@@ -96,6 +98,9 @@ export function useCreateArrival({
       else if (!strict && hadTemplateMedia) clearTemplateMediaHandoff(window);
       const arrivalModel = (arrivalModels || catalogModels).find((candidate) => candidate.id === wanted);
       const handedMedia = takenTemplateMedia && arrivalModel?.media?.image && generationSlotKind('image') === 'image' ? takenTemplateMedia : null;
+      if (!strict && !preset && !replay && (!referenceKey || handedMedia)) {
+        setFinishing(finishPlan(arrivalModel, params, handedMedia));
+      }
       if (wanted) {
         if (!preset && params.get('model')) { urlModel.current = wanted; linkModel.current = params.get('model'); }
         setModelId(wanted);
@@ -185,6 +190,7 @@ export function useCreateArrival({
       setSources(restoredSources); setConsent(true); setAnimationPortrait(null); setTier(null);
     },
     reset: () => {
+      setFinishing(null);
       const privateForm = new URLSearchParams(window.location.search).has('videoFit');
       setStrictVideo(privateForm ? { expired: true } : null); incomingDraft.current = false;
       if (privateForm) arrivalApplied.current = true;
@@ -220,5 +226,6 @@ export function useCreateArrival({
 
 
   const transferCurrent = typeof incomingDraft.current === 'function' ? incomingDraft.current : () => true;
-  return { draftRecovery: { ...draftRecovery, transferCurrent } };
+  const promptFinish = currentFinish(finishing, modelId, sourceList(sources.image));
+  return { draftRecovery: { ...draftRecovery, transferCurrent }, promptFinish };
 }

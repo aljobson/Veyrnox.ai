@@ -76,7 +76,7 @@ function WorkspaceColors({ say, apply }) {
   );
 }
 
-export default function MotionStudio({ initial, projectSlug, resume, onClose, catalog, startTool = '', initialItem }) {
+export default function MotionStudio({ initial, projectSlug, resume, onClose, catalog, startTool = '', initialItem, initialPricing }) {
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
   const template = motionTemplates.find(item => item.id === initial.template);
@@ -159,8 +159,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const index = Math.min(project.scenes.length - 1, Math.floor(time / project.seconds));
   const scene = project.scenes[index];
   const [kind,setKind] = useState('video');
-  const [choice,setChoice] = useState('');
-  const [reference,setReference] = useState(null);
+  const [choice,setChoice] = useState(initialPricing?.choice || '');
+  const [reference,setReference] = useState(initialPricing?.reference || null);
   const { live, models, loading:pricingLoading, reload } = catalog;
   const [clipLength,setClipLength] = useState(null);
   const priced = live && !pricingLoading;

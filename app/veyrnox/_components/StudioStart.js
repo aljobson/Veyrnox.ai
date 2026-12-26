@@ -57,6 +57,8 @@ export function StudioComposer(props) {
   const unit = video ? t('slip.unitClip', { length: outputDurationLabel(model, seconds) }) : t('slip.unitImage');
   const [aspect, setAspect] = useState('');
   const [resolution, setResolution] = useState(null);
+  const [output, setOutput] = useState(null);
+  const saveSize = output?.kind === kindNow ? output.size : '';
   const tier = activeTierOf(model, resolution?.model === model.id ? resolution.id : '');
   const cost = unitPrice(model, tier, seconds);
   const options = model.aspects || [];
@@ -64,8 +66,8 @@ export function StudioComposer(props) {
   function submit(event) {
     event.preventDefault();
     if (refs.blocked || promptTooLong) return;
-    if (refs.attached) refs.review({ prompt, ratio, seconds, resolution: tier?.id, onStart });
-    else onSubmit(event, ratio, tier?.id, publicModelId(model.id));
+    if (refs.attached) refs.review({ prompt, ratio, seconds, resolution: tier?.id, saveSize, onStart });
+    else onSubmit(event, ratio, tier?.id, publicModelId(model.id), saveSize);
   }
   return <>
     {!mode && <div className={styles.tabs} role="group" aria-label={t('slip.aria')}>
@@ -90,7 +92,8 @@ export function StudioComposer(props) {
       </div>
       <div className={styles.controls}>
         {music ? <span>{t('slip.quoted')}</span> : <>
-          {!!choices.length && <StudioPicker attached={refs.attached} {...{ video, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
+          {!!choices.length && <StudioPicker attached={refs.attached} reference={refs.options} saveSize={saveSize}
+            setSaveSize={size => setOutput({ kind: kindNow, size })} {...{ video, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
             ratio, setAspect, tier, setResolution, priceReady, say, t }} />}
         </>}
         <button type="submit" className={styles.generate} disabled={promptTooLong || refs.blocked}>

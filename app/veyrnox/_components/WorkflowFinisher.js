@@ -63,8 +63,9 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
     ...(mode==='video' ? filmPreset(tool) : {}),
     continuation:'join', overlapFrames: 8,
     lockEndpoints, fadeFrames: 6, fitEndpoints: false, replaceAudio: false,
-    transferLook: false, lookStrength: 65,
-    seconds: 2, movement: 'in', transition: 'cut', height: videoSizes[target]?.[1] || 720, aspect: target==='4K' ? '16:9' : 'source',
+    transferLook: mode === 'restyle' && !!initial.soundtrack && !!initial.original, lookStrength: 65,
+    seconds: 2, movement: 'in', transition: mode === 'extend' && initial.original && initial.next ? 'dissolve' : 'cut',
+    height: videoSizes[target]?.[1] || 720, aspect: target==='4K' ? '16:9' : 'source',
     effect: mode === 'restyle' && !initial.original ? 'mono' : 'none', amount: 100, audio: true,
   }));
   const [files,setFiles] = useState(initial);

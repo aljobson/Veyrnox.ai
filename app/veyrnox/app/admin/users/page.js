@@ -324,7 +324,7 @@ function message(code, reasonMax = 200) {
     no_token: 'Sign in with an administrator account.',
     unauthenticated: 'Sign in with an administrator account.',
     not_admin: 'This account is not an administrator.',
-    permission_denied: 'Only an owner can grant or take back credits.',
+    permission_denied: 'Only an owner can move credits or release evidence. Your role may not cover this account view.',
     mfa_required: 'Unlock this session with your authenticator above, then try again.',
     account_frozen: 'This account is frozen. Review it and unfreeze it before changing its credits.',
     account_deleted: 'This account was deleted; its balance is left as it is.',

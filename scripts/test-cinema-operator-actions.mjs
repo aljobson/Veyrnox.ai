@@ -18,7 +18,10 @@ const complete = (actor, operation, refund = `re_${randomUUID().replaceAll('-', 
 async function person(admin = false, role = null) {
   const actor = randomUUID();
   await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [actor, `${actor}@example.invalid`]);
-  if (admin) await q('UPDATE public.users SET is_admin=true WHERE auth_id=$1', [actor]);
+  if (admin) {
+    await q('UPDATE public.users SET is_admin=true WHERE auth_id=$1', [actor]);
+    await q("INSERT INTO public.admin_roles(user_id,role) SELECT id,'owner' FROM public.users WHERE auth_id=$1", [actor]);
+  }
   if (role) {
     await value('SELECT public.create_cinema_profile($1,$2,$3) AS value', [actor, randomUUID(), { username: await activateTestPublicHandle(c, actor, 'cinema'), display_name: role }]);
     await q('UPDATE public.cinema_memberships SET role=$2 WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)', [actor, role]);
