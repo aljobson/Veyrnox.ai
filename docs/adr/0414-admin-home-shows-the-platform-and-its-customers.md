@@ -30,7 +30,7 @@ negative ledger row, so credits that expired or were taken back counted as use.
 
 ## Consequences
 
-- Three indexes on `created_at` (jobs, ledger, open accounts) keep these reads off full scans. Building them blocks writes briefly.
+- Three indexes on `created_at` (jobs, ledger, open accounts) keep these reads off full scans. Building them blocks writes briefly: production held 1,729 creations, 2,112 ledger rows and 57 accounts on 2026-12-26, 1.5 MB in all.
 - Both functions only read. No ledger, balance or job row is written, and both refuse a frozen or deleted administrator.
 - Until 0755 is applied, the overview and the list answer 503. The page says so and still shows the last 24 hours.
 - Migration 0756 lets the visit counter name the two new addresses.
