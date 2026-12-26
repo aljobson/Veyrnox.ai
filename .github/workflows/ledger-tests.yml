@@ -55,6 +55,7 @@ on:
       - "scripts/test-cinema-posters.mjs"
       - "scripts/test-cinema-weighted-rankings.mjs"
       - "scripts/test-admin-credit-grant-guards.mjs"
+      - "scripts/test-admin-platform-overview.mjs"
       - "scripts/test-scan-hold-hardening.mjs"
       - "scripts/test-cinema-free-plays.mjs"
       - "scripts/test-cinema-free-lease.mjs"
@@ -366,6 +367,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-admin-credit-grant-guards.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-scan-hold-hardening.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-admin-role-matrix.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-admin-platform-overview.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-cinema-operator-actions.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-cinema-administrator-provisioning.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-ledger-backstops.mjs
