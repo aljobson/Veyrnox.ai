@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentFinish, finishPlan, referencePlan, nativeClipOffer, nativeEndpoints, nativeSizeChoices } from '../app/veyrnox/_lib/referencePlan.mjs';
+import { currentFinish, finishPlan, referencePlan, nativeClipOffer, nativeEndpoints, nativeSizeChoices, videoLengthChoices } from '../app/veyrnox/_lib/referencePlan.mjs';
 import { searchStudioModels } from '../app/veyrnox/_lib/searchStudioModels.mjs';
 
 const photo = () => new Blob(['photo'], { type: 'image/jpeg' });
@@ -104,4 +104,20 @@ test('search never auto-matches an unlisted release to a related model or its pr
   assert.deepEqual(searchStudioModels(rows, 'seedance-2.6 FLASH').matches, [rows[0]]);
   assert.deepEqual(searchStudioModels(rows, '720p').matches, rows);
   assert.deepEqual(searchStudioModels(rows, '').matches, rows);
+});
+
+test('the selected video controls all rail stops and their billable options', () => {
+  const flash = { kind: 'video', id: 'flash', durations: [30, 5, 15, 10, 20, 30] };
+  const quote = seconds => ({ label: seconds + 's', price: seconds / 5 * 99 });
+  assert.deepEqual(videoLengthChoices(flash, quote).map(item => item.price), [99, 198, 297, 396, 594]);
+  const fixed = { ...flash, id: 'fixed', durations: [5] };
+  for (const label of ['6s', '8s']) {
+    assert.deepEqual(videoLengthChoices(fixed, () => ({ label, price: 23 })), [{ label, seconds: 5, price: 23 }]);
+  }
+  assert.deepEqual(videoLengthChoices({ ...flash, durations: [5, 10] }, quote).map(item => item.label), ['5s', '10s']);
+  for (const invalid of [{ gated: true }, { premium: true }, { kind: 'image' }, { isEdit: true },
+    { takesPlan: true }, { takesTopic: true }, { durations: [null, '30', -5, 1.5] }]) {
+    assert.deepEqual(videoLengthChoices({ ...flash, ...invalid }, quote), []);
+  }
+  assert.deepEqual(videoLengthChoices(flash, () => ({ label: '8s', price: null })), []);
 });

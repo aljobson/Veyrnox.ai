@@ -15,3 +15,13 @@ Reports suppress each hourly traffic dimension tuple with fewer than five views,
 This is a new visitor data flow. It is server-side only; no client beacon, cookie, new hostname or CSP change is introduced. No consent-banner change is claimed on that basis. The owner must confirm this conclusion and the retention wording with their privacy advice before enabling telemetry.
 
 Proof: `adminTelemetry.test.mjs` covers disabled no-op, normalization, bounded aggregation, deferred flush, errors and SQL allowlist parity. The host runs `test-admin-panel-telemetry.mjs` for real aggregation, access, privacy, retention and replay.
+
+## Amendment 1 — The privacy policy says so first (2026-12-26)
+
+The owner chose to add wording to the public Privacy Policy before the switch is turned on. The policy now names the counts (b090, b091), their retention (b092) and the lawful basis, legitimate interests (b078), in all eleven languages. The mobile app carries the same text from its next build.
+
+The wording says "may count", so it is true with the switch on or off.
+
+"About 90 days" has to hold in both states too. Pruning ran only on ingest, so turning collection off would have kept stored rows. Migration 0757 adds `telemetry_retention_sweep()`, a daily cron job that deletes rows older than 90 days from both hourly tables whatever the switch says. Ingest still prunes as before. No API role can call the sweep. `scripts/test-telemetry-retention.mjs` proves it with collection off.
+
+This amendment turns nothing on. Merging the wording is not the confirmation the decision above asks for: the owner still confirms the privacy conclusion when enabling the switch.

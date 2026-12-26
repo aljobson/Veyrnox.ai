@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useI18n } from '../../../components/I18nProvider.jsx';
 import { writeStudioDraft } from '../_lib/landingDraft.js';
 import { planSequence, planVersions } from '../_lib/motionSequence.js';
 import { agentBrief, saveAgentBrief } from '../_lib/motionBrief.js';
 import { shotPrompt } from '../_lib/motionTemplates.mjs';
 import { LibraryPicker } from './LibraryPicker.js';
 import { field, button, primary } from './motionControls.js';
+import { clipSummary } from '../_lib/motionDraft.js';
+import styles from './StudioPicker.module.css';
 
 export async function readPhoto(input) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(input.type) || input.size > 12 * 1024 * 1024) throw new Error('photo');
@@ -80,11 +83,40 @@ export function ReferenceImage({ reference, className }) {
   return <img ref={image} src={reference.url || undefined} alt={reference.label} className={className} />;
 }
 
+export function ClipLength({ lengths, selected, offers, choice, setClipLength, setChoice, say, disabled = false }) {
+  const { t } = useI18n();
+  if (!selected) return null;
+  const index = lengths.findIndex(n => selected.length === n + 's');
+  const steps = index === -1 ? [null, ...lengths] : lengths;
+  const position = Math.max(index, 0);
+  return <div className="min-w-0 text-sm">
+    <span className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2">
+      <span>{say('sourceLength')}</span>
+      <select aria-label={say('cardModel')} value={choice} disabled={disabled}
+        className="min-h-8 max-w-full truncate rounded-lg bg-vx-panel px-2 text-xs"
+        onChange={event => setChoice(event.target.value)}>
+        <option value="">{t('app.canvasV2.auto')}{!choice && ' · ' + selected.name}</option>
+        {offers.map(offer => <option key={offer.id} value={offer.id}>
+          {offer.name} · {offer.available.length > 1 ? offer.available.join(' / ') + 's' : offer.length}
+        </option>)}
+      </select>
+    </span>
+    <span className={styles.rail} style={{ '--wash': 'rgb(var(--vx-fg) / .055)' }}>
+      {steps.length > 1 ? <input type="range" className={styles.range} min={0} max={steps.length-1} step={1}
+        aria-label={say('sourceLength')} aria-valuetext={selected.length}
+        value={position} disabled={disabled} style={{ '--p': position / (steps.length-1) }}
+        onChange={event => setClipLength(steps[Number(event.target.value)])} />
+        : <small className="grow text-vx-fg-muted">{say('defaultLength')}</small>}
+      <span>{selected.length}</span>
+    </span>
+  </div>;
+}
+
 export function PromptDraft({ project, index, say, save, review, pricing }) {
   const router = useRouter();
   const { kind, setKind, setChoice, reference, setReference, offers, selected, total, loading, reload } = pricing;
   const [count,setCount] = useState(1);
-  const {lengths,requested,setClipLength} = pricing;
+  const {requested,setClipLength} = pricing;
   const agentSupported = ['9:16','1:1','16:9'].includes(project.ratio);
   const [picking, setPicking] = useState(false);
   const [brief, setBrief] = useState(null);
@@ -115,19 +147,18 @@ export function PromptDraft({ project, index, say, save, review, pricing }) {
         <option value="video">{say('video')}</option>
         <option value="image">{say('image')}</option>
       </select>
-      {lengths.length>0 && <label className="block">{say('sourceLength')}
-        <select className={field} value={requested ?? ''} onChange={e=>{setClipLength(Number(e.target.value)||null);setChoice('');}}>
-          <option value="">{say('defaultLength')}</option>
-          {lengths.map(n=><option key={n} value={n}>{say('modelSeconds',{seconds:n})}</option>)}
-        </select>
-      </label>}
-      {selected ? (
+      {kind==='video' && <ClipLength {...pricing} say={say} />}
+      {requested && <button type="button" className="min-h-11 text-sm text-vx-accent" onClick={() => {
+        setClipLength(null);
+      }}>{say('defaultLength')}</button>}
+      {selected ? kind !== 'video' && (
         <select className={field} aria-label={say('model')} value={selected.id} onChange={event => setChoice(event.target.value)}>
           {offers.map(offer => <option key={offer.id} value={offer.id}>
             {offer.name} · {offer.length ? offer.length + ' · ' : ''}{say('estimate', { count: offer.credits })}
           </option>)}
         </select>
       ) : <p className="text-sm" role="status">{loading ? say('checking') : say('unpriced')} {!loading && <button type="button" className="text-vx-accent" onClick={reload}>{say('retry')}</button>}</p>}
+      {total && kind==='video' && <p className="text-sm text-vx-fg-muted" aria-live="polite">{clipSummary(say, project.scenes.length, selected.length)}</p>}
       {total && <button className={primary} type="button" onClick={() => review(planSequence(project, kind, selected, reference?.id ? project.scenes.map(() => reference.id) : null, reference?.file))}>
         {say('reviewAll', { count: project.scenes.length, total })}
       </button>}

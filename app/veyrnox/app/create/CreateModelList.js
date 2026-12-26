@@ -5,13 +5,25 @@ import { freeLeftFor } from '../../_lib/freeAllowance';
 import { Icon } from '../../_components/Icon';
 import { useState } from 'react';
 import { filterModelsForPicker } from '../../_lib/createModelPicker';
+import { outputDurationLabel } from '../../_lib/chatMedia';
+import { sourceDurationLimit } from '../../_lib/modelPricing';
+import { VIDEO_UNIT_SECONDS } from '../../_lib/tokens';
+
+// A billing unit can stand for a fixed clip or a source-dependent length.
+function videoLengths(model) {
+  if (model.kind !== 'video' || model.gated || !model.durations?.length || sourceDurationLimit(model)) return [];
+  return [...new Set(model.durations.map(seconds => outputDurationLabel(model, seconds)))];
+}
 
 export function CreateModelList({
     t, catalogStatus, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel, modelSwapIssueText, modelId,
     freeMap, locale, number, receiptLayout
 }) {
   const [query, setQuery] = useState('');
-  const pickerModels = query ? filterModelsForPicker(visibleModels, query) : visibleModels;
+  const lengthQuery = catalogStatus === 'live' && /^\d+s$/i.test(query.trim()) ? query.trim().toLowerCase() : '';
+  const pickerModels = lengthQuery
+    ? visibleModels.filter(model => videoLengths(model).includes(lengthQuery))
+    : query ? filterModelsForPicker(visibleModels, query) : visibleModels;
   return (<>            <div className="flex items-baseline justify-between mb-3">
               <span className="text-xs font-semibold text-vx-fg-muted">{t("app.create.modelHeading")}</span>
               {catalogStatus === 'live' ? (
@@ -62,6 +74,8 @@ export function CreateModelList({
               )}
               <div role="group" aria-label={t("pricing.col.model")} aria-describedby={linkedTemplate ? 'create-template-model-note' : undefined} className="flex flex-col gap-2">
                 {pickerModels.map((m) => {
+                  const lengths = catalogStatus === 'live' ? videoLengths(m) : [];
+                  const priceUnit = lengths.length > 1 && m.durations[0] === VIDEO_UNIT_SECONDS ? ` / ${lengths[0]}` : '';
                   const issue = modelSwapIssue(m);
                   const reason = issue ? modelSwapIssueText(issue) : '';
                   const reasonId = reason ? `create-model-reason-${m.id}` : undefined;
@@ -81,7 +95,8 @@ export function CreateModelList({
                     <span className="flex items-center gap-2 min-w-0">
                       {modelId === m.id ? <Icon name="check" size={14} /> : null}
                       <span className="min-w-0 text-start">
-                        <span className="block truncate text-sm font-bold">{m.name}</span>
+                        <span className="block break-words text-sm font-bold">{m.name}</span>
+                        {lengths.length > 1 && <span className="mt-0.5 block text-xs text-vx-fg-muted">{lengths.join(' · ')}</span>}
                       </span>
                       {m.gated && (
                         <span className="text-xs font-semibold text-vx-money shrink-0">{t("app.create.premium")}</span>
@@ -90,7 +105,7 @@ export function CreateModelList({
                     </span>
                     {freeLeftFor(freeMap, m.id) > 0
                       ? <span className="font-vx-mono text-[12px] font-bold text-vx-accent shrink-0">{t(pluralKey(t,locale,'app.create.freeRemaining',freeLeftFor(freeMap,m.id)),{count:number(freeLeftFor(freeMap,m.id))})}</span>
-                      : <span className="font-vx-mono text-[12px] font-bold text-vx-money vx-num shrink-0">{receiptLayout && modelId === m.id ? null : `${number(m.credits)} cr`}</span>}
+                      : <span className="font-vx-mono text-[12px] font-bold text-vx-money vx-num shrink-0">{receiptLayout && modelId === m.id ? null : `${number(m.credits)} cr${priceUnit}`}</span>}
                   </button>
                     {reason ? <p id={reasonId} className="px-3 pb-2 text-xs leading-5 text-vx-fg-muted">{reason}</p> : null}
                   </div>;
