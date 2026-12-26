@@ -5,7 +5,7 @@ import { plans, additionalPlans, planTreatment, articleBeats, savedDetails } fro
 import { goals, starts, filterState } from '../app/veyrnox/_lib/motionDiscovery.mjs';
 import { formats, outputSize, videoSizes, stillSizes } from '../app/veyrnox/_lib/motionFormats.mjs';
 import { motionQuote, clipLengths } from '../app/veyrnox/_lib/motionDraft.js';
-import { validShotCount, currentPrice } from '../app/veyrnox/_lib/motionSequence.js';
+import { validShotCount, currentPrice, planSequence, planVersions, runSequence } from '../app/veyrnox/_lib/motionSequence.js';
 import { framing, readCamera, drawSource, layouts, movements } from '../app/veyrnox/_lib/motionCamera.mjs';
 import { mockups, mockSizes, renderMockup } from '../app/veyrnox/_lib/motionMockups.mjs';
 import { publicSource, pageDetails } from '../app/veyrnox/_lib/motionLinks.mjs';
@@ -172,6 +172,27 @@ test('all layouts and artwork formats draw media and balance canvas transforms',
   }
 });
 const model={id:'sample',modality:'text-to-video',takesPrompt:true,aspects:['9:16'],promptMax:2000,durations:[5,10],credits:9};
+
+test('a local reference uses image pricing on every clip, including a retake', async () => {
+  const image = { ...model, id:'photo', modality:'image-to-video', media:{image:{required:true}}, credits:15, aspects:null };
+  const quote = motionQuote([model,image],project,0,'video',true);
+  assert.equal(quote.total,15*project.scenes.length);
+  const file = new File(['fixture'],'photo.jpg',{type:'image/jpeg'});
+  const plan = planSequence(project,'video',quote.selected,null,file);
+  assert.equal(currentPrice(plan,[image]),true);
+  assert.equal(currentPrice(plan,[model]),false);
+  assert.equal(currentPrice(plan,[{...image,credits:16}]),false);
+  const take = planVersions(project,'video',quote.selected,0,1,null,file);
+  assert.equal(currentPrice(take,[image]),true);
+  // A File is never eligible for persistence or submission, even on a paid press.
+  await assert.rejects(runSequence(plan,{approved:true, consent:true}),/source/);
+  const { file: local, ...draft } = plan;
+  assert.equal(local,file);
+  const upload = 'uploads/'+crypto.randomUUID()+'/'+crypto.randomUUID()+'.jpg';
+  assert.equal(currentPrice({...draft,upload},[image]),true);
+  await assert.rejects(runSequence({...draft,upload:'https://example.com/photo.jpg'},{}),/source/);
+  await assert.rejects(runSequence({...draft,upload,references:[crypto.randomUUID()]},{}),/source/);
+});
 
 test('all goals and starting tools resolve to real catalogue entries',()=>{
   for(const list of Object.values(goals)) {
