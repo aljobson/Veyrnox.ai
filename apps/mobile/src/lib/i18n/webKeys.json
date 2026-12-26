@@ -896,5 +896,6 @@
   "app.music.video.own.err.full",
   "app.music.video.own.err.inUse",
   "app.music.video.own.err.off",
-  "app.music.video.own.err.upload"
+  "app.music.video.own.err.upload",
+  "musicDiscover.lic.useTemplate"
 ]

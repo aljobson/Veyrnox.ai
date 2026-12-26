@@ -21,6 +21,8 @@ export interface LibraryMediaProps {
     audio?: { playing: boolean; toggle(): void };
     /** A thumbnail too small for the label: the row prints it beside the title instead. */
     labelOutside?: boolean;
+    /** The card clips the picture, so it has no corners of its own. */
+    flush?: boolean;
     /** On screen now: a video plays silently. */
     moving?: boolean;
 }
@@ -31,7 +33,7 @@ function VisibleVideo({ url, posterTime }: { url: string; posterTime?: number })
     return <LibraryVideoPreview url={url} startTime={startTime} />;
 }
 
-export function LibraryMedia({ job, kind, link, poster, coverUri, title, audio, labelOutside = false, moving = false }: LibraryMediaProps) {
+export function LibraryMedia({ job, kind, link, poster, coverUri, title, audio, labelOutside = false, flush = false, moving = false }: LibraryMediaProps) {
     const styles = useThemedStyles(sheets);
     const still = useReducedMotion();
     const paused = usePreviewsPaused();
@@ -41,7 +43,7 @@ export function LibraryMedia({ job, kind, link, poster, coverUri, title, audio, 
     const status = rowStatus(job);
     const held = status === 'held' || link?.kind === 'held';
     const file = shownFile(job, link);
-    return <View style={styles.frame}>
+    return <View style={[styles.frame, flush && styles.flush]}>
         {held ? <><Text variant="caption" tone="secondary">{t('library.status.held')}</Text><Text variant="caption" tone="tertiary">{t('libraryCreate.heldBody')}</Text></>
             : status === 'creating' ? <LoadingState label={t('library.status.creating')} size="small" />
             : file?.mime.startsWith('image/') ? <Image source={{ uri: file.url }} cachePolicy="memory" contentFit="cover" style={styles.fill} accessibilityLabel={t('job.title')} />
@@ -60,6 +62,7 @@ export function LibraryMedia({ job, kind, link, poster, coverUri, title, audio, 
 }
 const sheets = themedStyles(p => ({
     frame: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bgElevated2, overflow: 'hidden', borderRadius: 8 },
+    flush: { borderRadius: 0 },
     fill: { width: '100%', height: '100%' },
     control: { position: 'absolute', bottom: 0, end: 0, width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'flex-end', padding: 4 },
     dot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accent }, dotInk: { color: p.onAccent },
