@@ -15,7 +15,7 @@ export function ticks(max, count = 4) {
   const top = Math.max(1, Math.ceil(Number(max) || 0));
   const rough = top / count;
   const power = 10 ** Math.floor(Math.log10(rough));
-  const step = Math.max(1, [1, 2, 5, 10].map((n) => n * power).find((n) => n >= rough));
+  const step = Math.max(1, [1, 2, 5].map((n) => n * power).find((n) => n >= rough) ?? 10 * power);
   return Array.from({ length: Math.ceil(top / step) + 1 }, (_, i) => i * step);
 }
 
