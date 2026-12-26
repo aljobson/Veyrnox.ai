@@ -6,6 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
+import { parseJsonc } from '../scripts/check-migration-ledger.mjs';
+import { adminCreditGrantsOn } from '../lib/appRuntime.js';
 
 register('data:text/javascript,' + encodeURIComponent(
     `export async function resolve(s, c, next) { return next(s === 'next/server' ? 'next/server.js' : s, c); }`,
@@ -141,6 +143,32 @@ test('RPC refusals map to typed errors: not_admin 403, unknown user 404, others 
         const down = await GET(request('GET', ADMIN, undefined, `?user_id=${USER}`));
         assert.deepEqual([down.status, await down.json()], [502, { error: 'internal' }]);
     });
+});
+
+test('the adminCreditGrants runtime key opens grants only when it is exactly true', async () => {
+    const noVar = { ...CONFIGURED, ADMIN_CREDIT_GRANTS_ENABLED: undefined };
+    const send = (POST) => POST(request('POST', ADMIN, { user_id: USER, credits: 5, reason: 'note' }));
+    const calls = stubRpc(() => Response.json({ ok: true, action_id: 'a', entry_id: 'e', credits_delta: 5, balance_after: 5 }));
+    for (const flags of [undefined, '', '{bad', '{}', '{"adminCreditGrants":"true"}', '{"adminCreditGrants":1}', '{"adminCreditGrants":false}']) {
+        await withEnv({ ...noVar, APP_RUNTIME_FLAGS: flags }, async ({ POST }) => {
+            const refused = await send(POST);
+            assert.deepEqual([refused.status, await refused.json()], [503, { error: 'grants_not_open' }], String(flags));
+        });
+    }
+    assert.equal(calls.length, 0);
+    await withEnv({ ...noVar, APP_RUNTIME_FLAGS: '{"adminCreditGrants":true}' }, async ({ POST }) => {
+        assert.equal((await send(POST)).status, 201);
+        const stale = await POST(request('POST', { ...ADMIN, 'x-veyrnox-auth-mfa-at': String(Math.floor(Date.now() / 1000) - 301) }, { user_id: USER, credits: 5, reason: 'note' }));
+        assert.deepEqual([stale.status, await stale.json()], [403, { error: 'mfa_required' }]);
+    });
+    assert.equal(calls.length, 1);
+});
+
+test('manual grants are on in production and stay off in staging', () => {
+    const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+    assert.equal(adminCreditGrantsOn(config.vars), true);
+    assert.equal(config.vars.ADMIN_REQUIRE_AAL2, 'true', 'grants never open without the administrator second factor');
+    assert.equal(adminCreditGrantsOn(config.env.staging.vars), false);
 });
 
  test('grant switch and fresh MFA hold even when the general AAL flag is off', async () => {
