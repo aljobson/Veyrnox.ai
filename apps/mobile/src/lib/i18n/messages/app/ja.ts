@@ -4679,7 +4679,7 @@ export default {
   "referrals.codesonlyworkfornewaccounts": "コードは新しいアカウントでのみ使用できます。",
   "referrals.couldnotloadthisCheckyourconnection": "読み込めませんでした。接続をご確認ください。",
   "referrals.couldnotusethatcodeTryagain": "そのコードを使用できませんでした。もう一度お試しください。",
-  "referrals.doneYourfriendearnsCreditswhenyou": "完了しました。初めてクレジットパックを購入すると、友達がクレジットを獲得します。",
+  "referrals.doneYourfriendearnsCreditswhenyou": "完了しました。あなたがクレジットの支払いをすると、友達がクレジットを獲得できます。",
   "referrals.friendsreferralcode10lettersand": "友達の紹介コード、英数字10文字",
   "referrals.haveafriendscode": "友達のコードをお持ちですか？",
   "referrals.makeAIimagesvideoandaudiowith": "Veyrnox.aiで一緒にAI画像・動画・音声を作りましょう：{value1}",

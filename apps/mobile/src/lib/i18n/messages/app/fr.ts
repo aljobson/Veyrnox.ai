@@ -4836,7 +4836,7 @@ export default {
   "referrals.codesonlyworkfornewaccounts": "Les codes fonctionnent uniquement pour les nouveaux comptes.",
   "referrals.couldnotloadthisCheckyourconnection": "Impossible de charger ce contenu. Vérifiez votre connexion.",
   "referrals.couldnotusethatcodeTryagain": "Impossible d’utiliser ce code. Réessayez.",
-  "referrals.doneYourfriendearnsCreditswhenyou": "Terminé. Votre ami gagne des crédits lorsque vous achetez votre premier pack de crédits.",
+  "referrals.doneYourfriendearnsCreditswhenyou": "Terminé. Votre ami peut gagner des crédits lorsque vous payez pour des crédits.",
   "referrals.friendsreferralcode10lettersand": "Code de parrainage d’un ami, 10 lettres et chiffres",
   "referrals.haveafriendscode": "Vous avez le code d’un ami ?",
   "referrals.makeAIimagesvideoandaudiowith": "Créez avec moi des images, des vidéos et de l’audio par IA sur Veyrnox.ai : {value1}",
