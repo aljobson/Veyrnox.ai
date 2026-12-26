@@ -111,7 +111,9 @@ export default function FinishGeneratedImage({ jobs, draft }) {
     <h3 className="text-base font-semibold">{tr('title')}</h3>
     {jobs.length > 1 && <label className="block">{tr('chooseOutput')}
       <select className={field} value={job.job_id} onChange={event => setChoice(event.target.value)}>
-        {jobs.map((item, index) => <option key={item.job_id} value={item.job_id}>{index + 1} · {item.model_name}</option>)}
+        {jobs.map((item, index) => <option key={item.job_id} value={item.job_id}>
+          {[tr('imageNumber',{number:index+1}),item.model_name?.trim()].filter(Boolean).join(' · ')}
+        </option>)}
       </select>
     </label>}
     <ExportImage key={job.job_id} job={job} tr={tr} target={draft?.modelId===job.model_id ? draft?.target?.toLowerCase() : undefined} />

@@ -30,9 +30,12 @@ export default function CreateDesk({ state, onExample }) {
       try {
         if (offer && !offer.gated) href = replayHref(entry.job_id, readGenerationReplay(entry.job_id));
       } catch { /* Display the cached label even when replay is unavailable. */ }
-      return { id:entry.job_id, kind:offer?.kind, name:offer?.name, href,
-        text:[entry.name,entry.prompt].find(value => typeof value === 'string' && value.trim()) };
-    }));
+      const submitted = new Date(entry.submitted_at);
+      const date = Number.isFinite(entry.submitted_at) && Number.isFinite(submitted.getTime())
+        ? submitted.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}) : '';
+      const title = [entry.name,entry.prompt].find(value => typeof value === 'string' && value.trim());
+      return { id:entry.job_id, kind:offer?.kind, name:offer?.name?.trim(), href, text:title || date };
+    }).filter(row => row.text || row.name || row.href));
     reload();
     window.addEventListener('storage',reload);
     window.addEventListener(JOBS_CHANGED_EVENT,reload);
@@ -43,7 +46,9 @@ export default function CreateDesk({ state, onExample }) {
   }, [view, models]);
   const current = view === 'current';
   const rows = current ? ideas : history;
-  const matches = rows.filter(row => (kind === 'all' || kind === row.kind) &&
+  const kinds = ['all', ...['image','video','audio'].filter(id=>rows.some(row=>row.kind===id))];
+  const selectedKind = kinds.includes(kind) ? kind : 'all';
+  const matches = rows.filter(row => (selectedKind === 'all' || selectedKind === row.kind) &&
     [row.name,row.text].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   function reset() { setLimit(6); setKind('all'); setQuery(''); }
   const value = prompt?.trim() || '';
@@ -60,7 +65,7 @@ export default function CreateDesk({ state, onExample }) {
       {views.map(id => <button type="button" className={chip} key={id} aria-pressed={view === id}
         onClick={() => { reset(); setView(id); }}>{say(id)}</button>)}
     </div>
-    {current && <>
+    {current && model?.takesPrompt && <>
       <p className="text-xs text-vx-fg-muted">{say('note')}</p>
       <button type="button" className={button} disabled={!value || duplicate || ideas.length >= 20}
         onClick={() => {
@@ -69,36 +74,41 @@ export default function CreateDesk({ state, onExample }) {
         }}>{say(duplicate ? 'saved' : 'save')}</button>
       {ideas.length >= 20 && <p role="status">{say('full')}</p>}
     </>}
-    <div className="flex flex-wrap items-end gap-2">
+    {rows.length > 0 && <div className="flex flex-wrap items-end gap-2">
       <input type="search" className={field+' min-w-0 flex-1 basis-36'} aria-label={say('search')} placeholder={say('search')}
         value={query} onChange={event=>setQuery(event.target.value)} />
-      <select className={field+' min-w-0 flex-1 basis-32'} aria-label={say('filter')} value={kind} onChange={event=>setKind(event.target.value)}>
-        {['all','image','video','audio'].map(id=><option key={id} value={id}>{say(id)}</option>)}
-      </select>
+      {kinds.length > 1 && <select className={field+' min-w-0 flex-1 basis-32'} aria-label={say('filter')} value={selectedKind} onChange={event=>setKind(event.target.value)}>
+        {kinds.map(id=><option key={id} value={id}>{say(id)}</option>)}
+      </select>}
       {styles.map(id=><button type="button" key={id} className={chip} aria-pressed={layout === id} onClick={()=>setLayout(id)}>{say(id)}</button>)}
-    </div>
+    </div>}
     {!matches.length ? <div role="status">
-      <p>{say(rows.length ? 'emptyFilter' : current ? 'empty' : 'emptyHistory')}</p>
+      <p>{say(rows.length ? 'emptyFilter' : !current ? 'emptyHistory' : model?.takesPrompt ? 'empty' : 'noPrompt')}</p>
       {rows.length > 0 && <button type="button" className={button} onClick={reset}>{say('clear')}</button>}
     </div> : <ul className={'grid gap-2 '+(layout === 'grid' ? 'sm:grid-cols-2' : '')}>
       {matches.slice(0,limit).map(row=><li key={row.id} className="min-w-0 space-y-2 rounded-xl border border-vx-field p-3">
         <p className="text-xs font-semibold">{row.name || say('fallback')}</p>
-        <p className="line-clamp-4 wrap-anywhere">{row.text}</p>
-        <div className="flex flex-wrap gap-2">
+        {row.text && <p className="line-clamp-4 wrap-anywhere">{row.text}</p>}
+        {(current || row.href) && <div className="flex flex-wrap gap-2">
           {current && <>{promptButton(row.text)}<button className={button} type="button"
             onClick={()=>setIdeas(ideas.filter(item=>item.id !== row.id))}>{say('remove')}</button></>}
           {row.href && <Link prefetch={false} href={row.href} className="inline-flex min-h-11 items-center text-vx-accent underline"
             target="_blank" rel="noopener noreferrer">{say('reopen')}</Link>}
-        </div>
+        </div>}
       </li>)}
     </ul>}
     {matches.length > limit && <button type="button" className={button} onClick={()=>setLimit(limit+6)}>{say('more')}</button>}
     {current && model?.takesPrompt && <div className="space-y-2">
       <p className="text-xs font-semibold">{say('starter')}</p>
-      <div className="flex flex-wrap gap-2">{starters.map(id=>{
-        const next = (value ? prompt.trimEnd()+'\n' : '') + say(id+'Text');
-        return <button type="button" key={id} className={button} title={say(id+'Text')}
-          disabled={next.length>promptLimit} onClick={()=>onExample(next)}>{say(id)}</button>;
+      <div className="grid gap-2 sm:grid-cols-2">{starters.map(id=>{
+        const line = say(id+'Text');
+        const next = (value ? prompt.trimEnd()+'\n' : '') + line;
+        return <button type="button" key={id}
+          className="rounded-xl border border-vx-field p-3 text-start hover:border-vx-accent disabled:opacity-45"
+          disabled={next.length>promptLimit || value===line} onClick={()=>onExample(next)}>
+          <strong className="block">{say(id)}</strong>
+          <span className="text-xs text-vx-fg-body">{line}</span>
+        </button>;
       })}</div>
     </div>}
     <div className="flex flex-wrap gap-x-4">

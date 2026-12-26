@@ -92,7 +92,9 @@ export default function FinishGeneratedVideo({ jobs, say, draft }) {
     <h3 className="text-base font-semibold">{say('resultTitle')}</h3>
     {jobs.length > 1 && <label className="block">{say('chooseOutput')}
       <select className={field} value={job.job_id} onChange={event=>setChoice(event.target.value)}>
-        {jobs.map((item,index)=><option key={item.job_id} value={item.job_id}>{index+1} · {item.model_name}</option>)}
+        {jobs.map((item,index)=><option key={item.job_id} value={item.job_id}>
+          {[say('videoNumber',{number:index+1}),item.model_name?.trim()].filter(Boolean).join(' · ')}
+        </option>)}
       </select>
     </label>}
     <ImportClip key={job.job_id} job={job} say={say} draft={draft?.modelId === job.model_id ? draft : null} />
