@@ -1,5 +1,5 @@
 import { rawText } from '../../lib/i18n/translate';
-import { t } from '../../lib/i18n';
+import { formatLocale, t } from '../../lib/i18n';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -8,7 +8,16 @@ import { attachMessage, attachReferral, fetchReferrals, friendsLine, referralLin
 import { colors, vividHue } from '../../theme';
 import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../components/KeyboardFormScrollView';
-import { useAppearance } from '../../components/ui';
+import { Text as UiText, useAppearance } from '../../components/ui';
+
+function Total({ label, credits }: { readonly label: string; readonly credits: number }) {
+    return (
+        <View accessible style={styles.total}>
+            <UiText variant="footnote" tone="secondary">{label}</UiText>
+            <UiText variant="bodyStrong" style={styles.totalValue}>{credits.toLocaleString(formatLocale())}</UiText>
+        </View>
+    );
+}
 
 export default function Referrals() {
     const { api } = useAuth();
@@ -62,7 +71,7 @@ export default function Referrals() {
                     <Text style={styles.body1}>{t('referrals.referralsarenotavailablerightnow')}</Text>
                 ) : (
                     <>
-                        <Text style={styles.body1}>{t('referrals.whenafriendyoureferbuystheir')} {t('referrals.afriendwhousesyourcodegetsno')}</Text>
+                        <Text style={styles.body1}>{info.program ? t('referrals.program', { percent: info.program.percent, months: info.program.months }) : t('referrals.whenafriendyoureferbuystheir')} {t('referrals.afriendwhousesyourcodegetsno')}</Text>
                         <View style={[styles.codeBox, { backgroundColor: codeTone.fill, borderColor: codeTone.edge }]}>
                             <Text style={[styles.label, { color: codeTone.foregroundMuted }]}>{t('referrals.yourcode')}</Text>
                             <Text selectable style={[styles.code, { color: codeTone.foreground }]} accessibilityLabel={rawText(t('referrals.yourreferralcode', { value1: info.code.split('').join(' ') }))}>
@@ -73,6 +82,12 @@ export default function Referrals() {
                             <Text style={[styles.buttonText, { color: shareTone.foreground }]}>{t('referrals.shareyourlink')}</Text>
                         </Pressable>
                         <Text style={styles.muted}>{friendsLine(info.referred)}</Text>
+                        {info.program || info.pending || info.earned ? (
+                            <View style={styles.totals}>
+                                <Total label={t('referrals.pending')} credits={info.pending} />
+                                <Total label={t('referrals.earned')} credits={info.earned} />
+                            </View>
+                        ) : null}
                     </>
                 )}
 
@@ -110,6 +125,9 @@ const styles = StyleSheet.create({
     button: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingVertical: 16, alignItems: 'center' },
     buttonText: { color: colors.accentInk, fontWeight: '700', fontSize: 16 },
     muted: { color: colors.muted },
+    totals: { flexDirection: 'row', flexWrap: 'wrap', gap: 32 },
+    total: { gap: 2 },
+    totalValue: { fontVariant: ['tabular-nums'] },
     attach: { gap: 10, paddingTop: 12 },
     input: { color: colors.text, backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 16 },
     secondary: { borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
