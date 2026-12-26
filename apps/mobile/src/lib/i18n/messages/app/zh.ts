@@ -4679,7 +4679,7 @@ export default {
   "referrals.codesonlyworkfornewaccounts": "推荐码仅适用于新账户。",
   "referrals.couldnotloadthisCheckyourconnection": "无法加载。请检查网络连接。",
   "referrals.couldnotusethatcodeTryagain": "无法使用该推荐码。请重试。",
-  "referrals.doneYourfriendearnsCreditswhenyou": "完成。你购买第一个积分包时，好友将获得积分。",
+  "referrals.doneYourfriendearnsCreditswhenyou": "完成。你付费获取积分时，好友可获得积分。",
   "referrals.friendsreferralcode10lettersand": "好友的推荐码，10 位字母和数字",
   "referrals.haveafriendscode": "有好友的推荐码？",
   "referrals.makeAIimagesvideoandaudiowith": "和我一起在 Veyrnox.ai 创作 AI 图像、视频和音频：{value1}",
