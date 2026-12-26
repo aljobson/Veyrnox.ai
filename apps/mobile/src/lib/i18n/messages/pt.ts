@@ -900,6 +900,7 @@ const pt = {
     'app.music.video.own.err.inUse': 'Um videoclipe ainda está usando este áudio. Remova-o quando o vídeo terminar.',
     'app.music.video.own.err.off': 'O áudio enviado não está disponível agora. Escolha uma música da sua biblioteca.',
     'app.music.video.own.err.upload': 'O áudio não foi salvo. Tente novamente.',
+    'musicDiscover.lic.useTemplate': 'Usar como modelo',
 } as const;
 
 export default pt;

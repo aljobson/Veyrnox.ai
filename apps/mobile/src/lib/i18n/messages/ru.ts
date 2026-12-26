@@ -900,6 +900,7 @@ const ru = {
     'app.music.video.own.err.inUse': 'Музыкальное видео ещё использует это аудио. Удалите его, когда видео будет готово.',
     'app.music.video.own.err.off': 'Загруженное аудио сейчас недоступно. Выберите песню из библиотеки.',
     'app.music.video.own.err.upload': 'Аудио не сохранено. Попробуйте снова.',
+    'musicDiscover.lic.useTemplate': 'Использовать как шаблон',
 } as const;
 
 export default ru;

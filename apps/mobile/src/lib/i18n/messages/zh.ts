@@ -900,6 +900,7 @@ const zh = {
     'app.music.video.own.err.inUse': '仍有音乐视频在使用此音频。请在视频完成后再删除。',
     'app.music.video.own.err.off': '上传的音频目前不可用。请从你的资料库中选择歌曲。',
     'app.music.video.own.err.upload': '音频未保存。请重试。',
+    'musicDiscover.lic.useTemplate': '用作模板',
 } as const;
 
 export default zh;
