@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../auth/AuthProvider';
+import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import { mediaApi, type Job } from '../../lib/media';
@@ -20,15 +21,17 @@ export function LatestCreations() {
     const router = useRouter();
     const links = useAssetLinks(api);
     const styles = useThemedStyles(sheets);
-    const [jobs, setJobs] = useState<readonly Job[]>([]);
+    const owner = useSyncExternalStore(subscribeCacheUser, getCacheUser, getCacheUser);
+    const [latest, setLatest] = useState<{ owner: typeof owner; jobs: readonly Job[] } | null>(null);
     useEffect(() => {
         let live = true;
         mediaApi(api).listJobs().then(
-            page => { if (live) setJobs(collapseMusicVideos(page.jobs).filter(hasPicture).slice(0, SHOWN)); },
+            page => { if (live) setLatest({ owner, jobs: collapseMusicVideos(page.jobs).filter(hasPicture).slice(0, SHOWN) }); },
             () => { /* The figures above stand on their own. */ },
         );
         return () => { live = false; };
-    }, [api]);
+    }, [api, owner]);
+    const jobs = latest && latest.owner === owner ? latest.jobs : [];
     if (!jobs.length) return null;
     return <View style={styles.box}>
         <View style={styles.head}>
@@ -36,7 +39,7 @@ export function LatestCreations() {
             <Button size="sm" variant="tertiary" label={t('wins.openLibrary')} onPress={() => router.push('/library')} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-            {jobs.map(job => <Pressable key={job.job_id} accessibilityRole="button" accessibilityLabel={rawText(job.label || t('wins.latest'))} onPress={() => router.push(jobHref(job))}>
+            {jobs.map((job, index) => <Pressable key={job.job_id} accessibilityRole="button" accessibilityLabel={rawText(job.label || `${job.model_name || t('wins.latest')} ${index + 1}`)} onPress={() => router.push(jobHref(job))}>
                 <JobThumb links={links} jobId={job.job_id} size={THUMB} />
             </Pressable>)}
         </ScrollView>

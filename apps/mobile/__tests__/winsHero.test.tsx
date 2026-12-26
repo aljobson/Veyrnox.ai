@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import YourWinsScreen from '../src/app/(app)/wins';
 import { t } from '../src/lib/i18n';
+import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import type { Job } from '../src/lib/media';
 import type { YourWins } from '../src/lib/yourWins';
 
@@ -28,7 +29,7 @@ beforeEach(() => {
     mockData = { ok: true, week_start: '2026-12-21T00:00:00Z', week: period(3), all: period(42), milestones: [] };
     mockListJobs.mockResolvedValue({ jobs: [], next: null });
 });
-afterEach(async () => { await act(async () => root.unmount()); });
+afterEach(async () => { await act(async () => root.unmount()); resetCacheUser(); });
 const draw = async () => { await act(async () => root.render(<YourWinsScreen />)); };
 const byId = (id: string) => root.container.queryAll((n) => n.props.testID === id);
 const thumbs = () => root.container.queryAll((n) => String(n.props.testID).startsWith('thumb-')).map((n) => n.props.testID);
@@ -60,4 +61,24 @@ test.each([['there are none', () => mockListJobs.mockResolvedValue({ jobs: [], n
     await draw();
     expect(says(t('wins.latest'))).toBe(false);
     expect(byId('wins-hero')).toHaveLength(1);
+});
+
+test('a picture without a name says its model and its place in the row', async () => {
+    mockListJobs.mockResolvedValue({ jobs: [job('a', { model_name: 'Nano Banana' }), job('b', { model_name: 'Nano Banana' }), job('c')], next: null });
+    await draw();
+    for (const [i, words] of ['Nano Banana 1', 'Nano Banana 2', `${t('wins.latest')} 3`].entries()) {
+        await press(words);
+        expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/job/[id]', params: { id: ['a', 'b', 'c'][i] } });
+    }
+});
+
+test('one account never sees the pictures of the account before it', async () => {
+    await bindCacheUser('first');
+    mockListJobs.mockResolvedValue({ jobs: [job('mine')], next: null });
+    await draw();
+    expect(thumbs()).toEqual(['thumb-mine']);
+    mockListJobs.mockRejectedValue(new Error('offline'));
+    await act(async () => { await bindCacheUser('second'); });
+    expect(mockListJobs).toHaveBeenCalledTimes(2);
+    expect(thumbs()).toEqual([]);
 });
