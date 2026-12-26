@@ -27,8 +27,9 @@ test('the launchpad is usable at narrow widths and names the template gallery', 
 });
 
 // Owner, 2026-12-24: both homes open on the prompt box, then pictures. This replaces the 2026-11-26 rule against one here.
-test('the signed-in home opens on the prompt box, then pictures, then everything else', () => {
-  const order = ['<PriceSlip', '<StarterCard href="/app/create"', '<SwapRow />', '<HomeTemplateCatalog />', '<VibeOffer', 'href="/app/oddlings"'].map((part) => page.lastIndexOf(part));
+// Owner, 2026-12-25: Oddlings and Wins sit above every list of templates, not at the bottom of a long page.
+test('the signed-in home opens on the prompt box, then pictures, then Oddlings and Wins, then the templates', () => {
+  const order = ['<PriceSlip', '<StarterCard href="/app/create"', '<SwapRow />', 'href="/app/oddlings"', '<YourWinsCard />', '<MotionDiscoveryRail', 'id="explore-presets-title"', '<HomeTemplateCatalog />', '<VibeOffer'].map((part) => page.lastIndexOf(part));
   assert.ok(order.every((at) => at > 0), 'every part is on the page');
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.match(page, /priceReady=\{live\}/, 'no price is shown until the live catalog answers');
