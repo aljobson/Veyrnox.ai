@@ -12,7 +12,7 @@
 }
 
 .gallery button { cursor: pointer; }
-.gallery :is(button, a):focus-visible { outline: 2px solid var(--ember); outline-offset: -3px; }
+.gallery :is(button, a):focus-visible { outline: 2px solid rgb(var(--vx-accent)); outline-offset: -3px; }
 
 .search {
   display: flex;
@@ -30,7 +30,7 @@
   box-shadow: 0 -9px 44px -18px #fe602e89;
   cursor: text;
 }
-.search:focus-within { border-color: var(--ember); }
+.search:focus-within { border-color: rgb(var(--vx-accent)); }
 .search input {
   flex: 1;
   min-width: 0;
@@ -63,11 +63,11 @@
   font-size: 12px;
   color: rgb(var(--vx-fg-body));
 }
-.filters svg { color: light-dark(#973b1b, #ffb392); }
+.filters svg { color: rgb(var(--vx-accent)); }
 .filters button:is(:hover, [aria-pressed=true]), .explore button:is(:hover, [aria-pressed=true]) {
   color: rgb(var(--vx-fg));
-  border-color: var(--ember);
-  background: color-mix(in srgb, var(--ember) 17%, transparent);
+  border-color: rgb(var(--vx-accent) / .75);
+  background: rgb(var(--vx-accent) / .12);
 }
 .discovery h2 { margin: 32px 0 16px; font-size: 18px; line-height: 28px; font-weight: 600; }
 .explore { align-items: flex-start; font-size: 14px; }
@@ -217,7 +217,7 @@
   font-size: 12px;
   font-weight: 600;
 }
-.remix svg { color: #ffb392; }
+.remix svg { color: #3ee6c4; }
 .poster:is(:hover, :focus-visible) .remix {
   color: #180a05;
   background: var(--ember);
@@ -228,7 +228,7 @@
   display: block;
   font-size: 12px;
   margin-top: 5px;
-  color: #ffc2a8;
+  color: #87f1dc;
   font-variant-numeric: tabular-nums;
 }
 .back, .forward {
