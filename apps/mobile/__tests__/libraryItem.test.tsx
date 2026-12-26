@@ -102,7 +102,7 @@ test('a list row keeps its small inset picture', async () => {
     expect(picture().props.flush).toBe(false);
 });
 test('the status label over a picture is the same dark pill in the light theme', async () => {
-    await render({ state: 'failed', has_asset: false });
+    await render({ state: 'failed', refunded: true, has_asset: false });
     const label = text(plural('library.refunded', 3))[0];
     expect(RN.StyleSheet.flatten(label.props.style).color).toBe(tokensForScheme('light').onMedia);
     expect(RN.StyleSheet.flatten(label.parent!.props.style).backgroundColor).toBe(tokensForScheme('light').mediaShade);
