@@ -159,10 +159,10 @@ function renderMenu(props) {
   });
   return renderToStaticMarkup(React.createElement(MobileMenu, props));
 }
-function renderNav(value, pathname = '/app/music/create', active = 'music') {
+function renderNav(value, pathname = '/app/music/create', active = 'music', bar = 'AppNav') {
   const flag = load('app/veyrnox/_components/FirstRunFlag.js', {});
   let menu;
-  const { AppNav } = load('app/veyrnox/_components/NavBar.js', {
+  const { [bar]: Bar } = load('app/veyrnox/_components/NavBar.js', {
     'next/link': { __esModule: true, default: ({ href, children, ...p }) => React.createElement('a', { href, ...p }, children) },
     'next/navigation': { usePathname: () => pathname },
     './FirstRunFlag': flag,
@@ -175,7 +175,7 @@ function renderNav(value, pathname = '/app/music/create', active = 'music') {
     '../_lib/gateway': { gatewayFetch: async () => ({}), GatewayError: class extends Error {} },
     '../../lib/authClient': { getStoredSession: () => null, onSessionChange: () => () => {} }, '../_lib/account': { accountLabel: () => null },
   });
-  const html = renderToStaticMarkup(React.createElement(flag.SharedNavProvider, value, React.createElement(AppNav, { active })));
+  const html = renderToStaticMarkup(React.createElement(flag.SharedNavProvider, value, React.createElement(Bar, { active })));
   const aside = html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
   return { aside, menu, hrefs: [...aside.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]).slice(1), current: [...aside.matchAll(/<a href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]) };
 }
@@ -263,4 +263,24 @@ test('the open phone menu draws the headings, a glyph on every row and no repeat
   const rows = [...html.matchAll(/data-menu-row="[^"]*"[\s\S]*?<\/a>/g)].map((m) => m[0]);
   assert.equal(rows.length, menu.items.filter((x) => !WEB_MENU_TOOL_KEY_SET.has(x.key)).length);
   for (const row of rows) assert.match(row, /<i data-icon="\w+"/);
+});
+
+test('the public site menu keeps its rows and headings and draws a different icon on every row', () => {
+  const { menu } = renderNav({}, '/pricing', undefined, 'MarketingNav');
+  assert.deepEqual(menu.items.map(({ href, label, group, studioHref }) => ({ href, label, group, studioHref })),
+    NAV_CATEGORIES.map(({ href, label, group, studioHref }) => ({ href, label, group, studioHref })));
+  const html = renderMenu(menu);
+  assert.deepEqual([...html.matchAll(/data-menu-group="([^"]*)"/g)].map((m) => m[1]), ['Discover', 'Product', 'Learn', 'Build']);
+  const rows = [...html.matchAll(/data-menu-row="([^"]*)"[\s\S]*?<\/a>/g)];
+  assert.equal(rows.length, new Set(NAV_CATEGORIES.map((x) => x.href)).size);
+  const icons = rows.map(([row, href]) => [href, row.match(/<i data-icon="(\w+)"/)?.[1]]);
+  for (const [href, icon] of icons) assert.ok(PHOSPHOR[icon], `${href} has no icon`);
+  assert.equal(new Set(icons.map(([, icon]) => icon)).size, icons.length, `an icon is used twice: ${icons}`);
+});
+
+test('a page listed in both phone menus has the same icon in each', () => {
+  const site = new Map(renderNav({}, '/pricing', undefined, 'MarketingNav').menu.items.map((x) => [x.href, x.glyph]));
+  const studio = renderNav({ enabled: false, music: true }, '/app/library', 'library').menu.items.filter((x) => site.has(x.href));
+  assert.ok(studio.length > 8);
+  for (const { href, glyph } of studio) assert.equal(site.get(href), glyph, href);
 });
