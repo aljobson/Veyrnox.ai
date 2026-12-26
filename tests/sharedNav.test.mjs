@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as nav from '../app/veyrnox/_lib/studioNavigation.js';
-import { NAV_CATEGORIES } from '../app/veyrnox/_lib/tokens.js';
+import { NAV_CATEGORIES, navHref } from '../app/veyrnox/_lib/tokens.js';
+import * as toolIcons from '../app/veyrnox/_lib/toolIcons.mjs';
+import { PHOSPHOR } from '../app/veyrnox/_components/phosphorIcons.mjs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import site from '../lib/i18n/messages/en.mjs';
 import { appRuntimeFlag } from '../lib/appRuntime.js';
@@ -13,6 +15,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { visibleHubStudios } from '../app/veyrnox/_lib/audioStudios.mjs';
 
+const { WEB_MENU_TOOL_KEY_SET } = toolIcons;
 const en = await appMessagesFor('en');
 const t = Object.assign((key) => en[key] ?? key, { label: (name) => site[`label.${name}`] ?? name });
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -138,7 +141,25 @@ function load(path, mocks) {
   new Function('require', 'module', 'exports', js)((id) => mocks[id] ?? (id.startsWith('.') ? new Proxy({}, { get: (_, k) => (k === '__esModule' ? true : () => null) }) : require(id)), output, output.exports);
   return output.exports;
 }
-function renderNav(value, pathname = '/app/music/create') {
+// MobileMenu opened, with useState answering true for `open` only.
+function renderMenu(props) {
+  let calls = 0;
+  const { MobileMenu } = load('app/veyrnox/_components/MobileMenu.js', {
+    react: { ...React, useState: (initial) => React.useState(calls++ === 0 ? true : initial) },
+    'next/link': { __esModule: true, default: ({ href, children, ...p }) => React.createElement('a', { href, ...p }, children) },
+    'next/navigation': { usePathname: () => '/app/library' },
+    './Icon': { Icon: ({ name }) => React.createElement('i', { 'data-icon': name }) },
+    './ToolIcon': { ToolIcon: ({ name }) => React.createElement('i', { 'data-tool': name }) },
+    './OddlingsPublicFlag': { useOddlingsPublic: () => true },
+    '../_lib/tokens': { navHref, SUPPORT_EMAIL: 'support@example.test' },
+    '../_lib/feedbackLinks.mjs': { feedbackLinks: () => [] },
+    '../_lib/toolIcons.mjs': toolIcons,
+    '../../../lib/i18n/localeCookie.mjs': { isAppLocalePath: () => true },
+    '../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en', href: (h) => h }) },
+  });
+  return renderToStaticMarkup(React.createElement(MobileMenu, props));
+}
+function renderNav(value, pathname = '/app/music/create', active = 'music') {
   const flag = load('app/veyrnox/_components/FirstRunFlag.js', {});
   let menu;
   const { AppNav } = load('app/veyrnox/_components/NavBar.js', {
@@ -154,7 +175,7 @@ function renderNav(value, pathname = '/app/music/create') {
     '../_lib/gateway': { gatewayFetch: async () => ({}), GatewayError: class extends Error {} },
     '../../lib/authClient': { getStoredSession: () => null, onSessionChange: () => () => {} }, '../_lib/account': { accountLabel: () => null },
   });
-  const html = renderToStaticMarkup(React.createElement(flag.SharedNavProvider, value, React.createElement(AppNav, { active: 'music' })));
+  const html = renderToStaticMarkup(React.createElement(flag.SharedNavProvider, value, React.createElement(AppNav, { active })));
   const aside = html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
   return { aside, menu, hrefs: [...aside.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]).slice(1), current: [...aside.matchAll(/<a href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]) };
 }
@@ -170,14 +191,64 @@ test('rendered on: one heading, More; Music is current on a Music page; the phon
   assert.notEqual(menu.navLabel, menu.items[0].group, 'the menu and its first group do not share a name');
 });
 
-test('rendered off: the old groups, in the old order, with nothing current and a flat phone menu', () => {
+test('rendered off: the old sidebar groups in the old order, and a phone menu under headings', () => {
   for (const value of [{ enabled: false, music: true }, { enabled: 'true', music: true }, {}]) {
     const { aside, menu, hrefs, current } = renderNav(value);
     assert.deepEqual(hrefs.filter(href => href !== '/app/canvas'), ['/app', ...OFF[7].sidebar.flatMap((s) => s.items.map((x) => x[1]))]);
     assert.ok(hrefs.includes('/app/canvas'));
     assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['tools', 'assets']);
     assert.deepEqual(current, []);
-    assert.equal(menu.grouped, false);
-    assert.deepEqual(menu.items.filter(x => x.href !== '/app/canvas').slice(0, OFF[7].menu.length).map((x) => [x.href, t.label(x.label)]), OFF[7].menu);
+    assert.equal(menu.sharedNav, false);
+    // The same rows in the same order; only the first one is renamed, to match the sidebar and the phone app.
+    const [first, ...rest] = OFF[7].menu;
+    assert.deepEqual(menu.items.filter(x => x.href !== '/app/canvas').slice(0, OFF[7].menu.length).map((x) => [x.href, t.label(x.label)]), [[first[0], 'Home'], ...rest]);
   }
+});
+
+const BROWSE = NAV_CATEGORIES.filter((item) => !item.href.startsWith('/app/') && !item.studioHref);
+
+test('off: the phone menu names no destination twice, and keeps a public page whose studio row is switched off', () => {
+  for (const [i, f] of combos) {
+    const items = nav.studioPhoneMenu(t, f, BROWSE);
+    const names = items.map((x) => t.label(x.label));
+    assert.equal(new Set(names).size, names.length, `menu ${i} repeats a name: ${names}`);
+    assert.equal(new Set(items.map((x) => x.href)).size, items.length);
+    assert.equal(items.some((x) => x.href === '/publish'), !f.publish);
+    for (const [href] of OFF[i].menu) assert.ok(items.some((x) => x.href === href), `menu ${i} keeps ${href}`);
+    for (const href of ['/models', '/editors', '/pricing', '/guides', '/mcp', '/developers', '/#faq']) assert.ok(items.some((x) => x.href === href), `menu ${i} keeps ${href}`);
+  }
+});
+
+test('off: the phone menu puts your own pages under Assets and the public site under Browse', () => {
+  const items = nav.studioPhoneMenu(t, all, BROWSE);
+  assert.deepEqual([...new Set(items.map((x) => x.group))], ['Studio', 'Assets', 'Browse']);
+  assert.deepEqual(items.filter((x) => x.group === 'Assets').map((x) => x.key), ['library', 'brandKit', 'credits', 'chat', 'templates']);
+  assert.deepEqual(items.filter((x) => x.group === 'Browse').map((x) => x.href), ['/models', '/editors', '/pricing', '/guides', '/mcp', '/developers', '/#faq']);
+});
+
+test('every phone menu row has an icon, with the switch on or off', () => {
+  for (const enabled of [true, false]) {
+    for (const path of ['/app/library', '/app/music/create']) {
+      const { menu } = renderNav({ enabled, music: true }, path);
+      assert.equal(menu.grouped, true);
+      for (const item of menu.items) assert.ok(PHOSPHOR[item.glyph], `${item.href} has no icon (${item.glyph})`);
+    }
+  }
+});
+
+test('on the creation pages Home stays first and Video and Image sit in its group', () => {
+  for (const enabled of [true, false]) {
+    const { menu } = renderNav({ enabled, music: true }, '/app/create', 'create');
+    assert.deepEqual(menu.items.slice(0, 3).map((x) => x.href), ['/app', '/app?studio=video', '/app?studio=image']);
+    assert.deepEqual([...new Set(menu.items.slice(0, 3).map((x) => x.group))], ['Studio']);
+  }
+});
+
+test('the open phone menu draws the headings, a glyph on every row and no repeated name', () => {
+  const { menu } = renderNav({ enabled: false, music: true }, '/app/library', 'library');
+  const html = renderMenu(menu);
+  assert.deepEqual([...html.matchAll(/data-menu-group="([^"]+)"/g)].map((m) => m[1]), ['Studio', 'Assets', 'Browse']);
+  const rows = [...html.matchAll(/data-menu-row="[^"]*"[\s\S]*?<\/a>/g)].map((m) => m[0]);
+  assert.equal(rows.length, menu.items.filter((x) => !WEB_MENU_TOOL_KEY_SET.has(x.key)).length);
+  for (const row of rows) assert.match(row, /<i data-icon="\w+"/);
 });

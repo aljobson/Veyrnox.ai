@@ -24,7 +24,7 @@ import { HelpLauncher } from './HelpLauncher';
 import { useI18n } from '../../../components/I18nProvider';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { pluralKey } from '../../../lib/i18n/translate.mjs';
-import { activeStudioDestination, sharedActiveKey, sharedMenuItems, sharedSidebarSections, studioActiveCandidates, studioMenuItems, studioSidebarSections } from '../_lib/studioNavigation';
+import { activeStudioDestination, sharedActiveKey, sharedMenuItems, sharedSidebarSections, studioActiveCandidates, studioPhoneMenu, studioSidebarSections } from '../_lib/studioNavigation';
 
 // Studio pages keep the making tools in the tab strip. This complementary
 // list makes the rest of the public site reachable from that same header,
@@ -109,6 +109,11 @@ const SIDE_ICONS = {
   scissors: 'scissors', palette: 'palette', cutWave: 'waveform', folder: 'folder', library: 'books', coins: 'coins',
   compass: 'compass', template: 'layout', cube: 'cube', book: 'bookOpen', send: 'send', plug: 'plug', slate: 'filmSlate',
   skills: 'sparkle',
+};
+// The public pages in the phone menu have no icon of their own in the site list.
+const BROWSE_ICONS = {
+  '/models': 'cube', '/tools': 'toolbox', '/editors': 'scissors', '/publish': 'send', '/pricing': 'coins', '/#explore': 'compass',
+  '/guides': 'bookOpen', '/mcp': 'plug', '/developers': 'treeStructure', '/#faq': 'question', '/social-cinema': 'film',
 };
 
 function Icon({ name, size = 16, className = '' }) {
@@ -298,13 +303,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
   const flags = { projects: projectsEnabled, publish: publishEnabled, editor: editorEnabled };
   const activeCandidates = studioActiveCandidates(flags);
   const activeKey = sharedNav ? sharedActiveKey(active, pathname, activeCandidates) : active ?? activeStudioDestination(pathname, activeCandidates);
-  // The public taxonomy intentionally mentions some destinations in more
-  // than one group. The compact app menu is one flat list, so keep the first
-  // useful occurrence of each route instead of rendering duplicate links.
-  const menuItems = sharedNav ? sharedMenuItems(t, flags, APP_BROWSE_CATEGORIES) : [...new Map([
-    ...studioMenuItems(t, flags),
-    ...APP_BROWSE_CATEGORIES,
-  ].map((item) => [item.href, item])).values()];
+  const menuItems = sharedNav ? sharedMenuItems(t, flags, APP_BROWSE_CATEGORIES) : studioPhoneMenu(t, flags, APP_BROWSE_CATEGORIES);
   const destinations = sharedNav ? sharedSidebarSections(t, flags) : studioSidebarSections(t, flags);
   // Keep the first three destinations together on the creation surfaces.
   // All gated links still come from the same list as the rest of the app.
@@ -312,6 +311,9 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
   const mediums = ['video', 'image'].map(kind => ({
     key: kind, href: '/app?studio=' + kind, label: t('home.models.' + kind), icon: kind,
   }));
+  const [menuHome, ...menuRest] = menuItems;
+  const phoneMenu = [menuHome, ...(studio ? mediums.map((item) => ({ ...item, group: menuHome.group })) : []), ...menuRest]
+    .map((item) => ({ ...item, glyph: SIDE_ICONS[item.icon] ?? BROWSE_ICONS[item.href] }));
   const firstLinks = ['create', 'templates'];
   const sidebarSections = studio ? [
     { id: 'start', fixed: true, items: firstLinks.flatMap(key => destinations.flatMap(section => section.items.filter(item => item.key === key))) },
@@ -402,9 +404,10 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
         {!immersive && <Logo wordmark className="hidden sm:inline-flex" />}
       </Link>
       <MobileMenu
-        items={studio ? [...mediums, ...menuItems] : menuItems}
+        items={phoneMenu}
         languageMenu
-        grouped={sharedNav}
+        grouped
+        sharedNav={sharedNav}
         activeHref={activeCandidates.find((item) => item.key === activeKey)?.href}
         buttonLabel={t("app.nav.menu")}
         navLabel={t(sharedNav ? 'app.nav.menu' : 'app.nav.studio')}
