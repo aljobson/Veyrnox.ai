@@ -3,7 +3,7 @@ import { pluralKey } from '../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../components/I18nProvider';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
 import { CopyButton } from './CopyButton';
 
@@ -21,12 +21,17 @@ export function ReferralPanel() {
       .catch(() => {}); // no panel is the safe answer
     return () => { live = false; };
   }, []);
+  const section = useRef(null);
+  // /app/account#refer opens before the panel exists, so go to it once it does, unless the reader has already moved.
+  useEffect(() => {
+    if (info && window.location.hash === '#refer' && window.scrollY < 1) section.current?.scrollIntoView({ block: 'start' });
+  }, [info]);
   if (!info) return null;
   const link = `${window.location.origin}/?ref=${info.code}`;
   const { program, pending, earned } = info;
   const number = (value) => value.toLocaleString(localeTag(locale));
   return (
-    <section id="refer" className="scroll-mt-24 rounded-2xl border border-vx-border p-5" aria-labelledby="refer-heading">
+    <section ref={section} id="refer" className="scroll-mt-24 rounded-2xl border border-vx-border p-5" aria-labelledby="refer-heading">
       <h2 id="refer-heading" className="font-bold mb-2">{t("app.account.referral.title")}</h2>
       {program ? (
         <p className="text-sm text-vx-fg-muted mb-4">

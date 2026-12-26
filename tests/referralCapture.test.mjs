@@ -1,3 +1,5 @@
+import * as React from 'react';
+import { fixture } from './helpers/publicSiteRender.mjs';
 import { resolveI18nSource } from '../scripts/lib/vey-knowledge-i18n.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,6 +84,25 @@ test('the panel promises Credits only, never money, and the account page mounts 
     assert.match(panel, /Nothing is paid out as money/);
     assert.doesNotMatch(panel, /\bwallet\b|\bfunds\b|withdraw|payout|earnings/i);
     assert.match(read('../app/veyrnox/app/account/page.js'), /<ReferralPanel \/>/);
+});
+
+test('/app/account#refer goes to the panel once it has loaded, and never moves a reader who has scrolled', async () => {
+    const saved = globalThis.window;
+    for (const [hash, scrollY, moves] of [['#refer', 0, 1], ['#refer', 300, 0], ['', 0, 0]]) {
+        let info = null; let scrolled = 0; const effects = [];
+        const hooks = { ...React, useState: () => [info, (value) => { info = value; }], useRef: () => ({ current: { scrollIntoView: () => { scrolled += 1; } } }), useEffect: (run) => { effects.push(run); } };
+        globalThis.window = { location: { origin: 'https://v.test', hash }, scrollY };
+        try {
+            const { ReferralPanel } = fixture('en', '/app/account', { moduleMocks: { react: hooks, '../../../components/I18nProvider': { useI18n: () => ({ t: Object.assign((key) => key, { messages: {} }), locale: 'en' }) }, '../_lib/gateway': { gatewayFetch: async () => ({ enabled: true, code: 'ABCDEFGHJK' }) } } }).load('app/veyrnox/_components/ReferralPanel.js');
+            assert.equal(ReferralPanel(), null);
+            effects.splice(0).forEach((run) => run());
+            assert.equal(scrolled, 0, 'nothing to go to before the panel exists');
+            await new Promise((done) => { setImmediate(done); });
+            assert.ok(ReferralPanel());
+            effects.at(-1)();
+            assert.equal(scrolled, moves, `${hash || 'no hash'} at ${scrollY}`);
+        } finally { globalThis.window = saved; }
+    }
 });
 
 test('the storage notice is re-prompted once when it gains an item: the acknowledgement value is versioned, not the old "ack"', () => {

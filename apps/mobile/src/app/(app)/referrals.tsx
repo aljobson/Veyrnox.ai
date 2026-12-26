@@ -8,13 +8,13 @@ import { attachMessage, attachReferral, fetchReferrals, friendsLine, referralLin
 import { colors, vividHue } from '../../theme';
 import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../components/KeyboardFormScrollView';
-import { useAppearance } from '../../components/ui';
+import { Text as UiText, useAppearance } from '../../components/ui';
 
 function Total({ label, credits }: { readonly label: string; readonly credits: number }) {
     return (
         <View accessible style={styles.total}>
-            <Text style={styles.muted}>{label}</Text>
-            <Text style={styles.totalValue}>{credits.toLocaleString(formatLocale())}</Text>
+            <UiText variant="footnote" tone="secondary">{label}</UiText>
+            <UiText variant="bodyStrong" style={styles.totalValue}>{credits.toLocaleString(formatLocale())}</UiText>
         </View>
     );
 }
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     muted: { color: colors.muted },
     totals: { flexDirection: 'row', flexWrap: 'wrap', gap: 32 },
     total: { gap: 2 },
-    totalValue: { color: colors.text, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    totalValue: { fontVariant: ['tabular-nums'] },
     attach: { gap: 10, paddingTop: 12 },
     input: { color: colors.text, backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 16 },
     secondary: { borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
