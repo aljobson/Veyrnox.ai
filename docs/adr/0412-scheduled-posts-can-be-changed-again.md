@@ -1,6 +1,6 @@
 # ADR-0412 — Scheduled posts can be cancelled, moved and restored again
 
-Status: accepted; takes effect when migration 0748 is applied.
+Status: accepted; takes effect when migration 0749 is applied.
 Date: 2026-12-26.
 
 ## Context
@@ -24,6 +24,6 @@ The Calendar tests replaced the database with a stub, so the missing access was 
 
 ## Consequences
 
-- The release that is already live works as soon as 0748 is applied. No deploy is needed.
+- The release that is already live works as soon as 0749 is applied. No deploy is needed.
 - To go back, revoke the four grants. The Calendar becomes read only again.
 - `scripts/test-publish-calendar-open.mjs` runs in CI against the full migration replay, as `service_role`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0748 (ADR-0412): scheduled posts can be cancelled, moved and restored from the Calendar.
+// 0749 (ADR-0412): scheduled posts can be cancelled, moved and restored from the Calendar.
 // Runs against the full migration replay. Everything is rolled back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -44,7 +44,7 @@ const statusOf = async (id) => (await one('SELECT status FROM public.social_post
 
 await c.query('BEGIN');
 try {
-    const sql = (await readFile(new URL('../packages/db/schema/supabase/0748_social_calendar_open.sql', import.meta.url), 'utf8')).replace(/^(BEGIN|COMMIT);$/gm, '');
+    const sql = (await readFile(new URL('../packages/db/schema/supabase/0749_social_calendar_open.sql', import.meta.url), 'utf8')).replace(/^(BEGIN|COMMIT);$/gm, '');
     await c.query(sql); await c.query(sql);
 
     // Calendar: the owner and a manager can list, move, cancel and restore; nobody else can.

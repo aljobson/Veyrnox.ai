@@ -1,4 +1,4 @@
--- 0748: people can cancel, move and restore scheduled posts again (ADR-0412).
+-- 0749: people can cancel, move and restore scheduled posts again (ADR-0412).
 -- 0694 closed both generations of the Calendar functions until a gateway hook was installed. The hook never was, while the
 -- Calendar itself stayed on, so every post in it was read only. The v2 functions keep their brand, owner, role, plan and
 -- version checks; only the hook's receipt goes, replaced by a lock timeout they set themselves. The old functions stay closed.
