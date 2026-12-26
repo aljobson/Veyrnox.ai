@@ -8,6 +8,7 @@ import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supaba
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
 import { CURRENCIES } from '../commerce/currencies.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const NETWORKS=new Set(['meta','google','tiktok','linkedin','twitter']);
 const MODES=new Set(['standalone','boost']);
 const OBJECTIVES=new Set(['awareness','traffic','engagement','leads','sales']);
@@ -34,7 +35,7 @@ function cleanAudience(value){
 
 export async function GET(req){const{authId,cfg,error}=setup(req);if(error)return error;const limited=await accountReadLimit(authId,cfg,{campaigns:[]});if(limited)return limited;const brand=await resolveBrand(authId,cfg,'api/v1/social/ads:GET',{request:req,allowedRoles:['owner','manager','editor','reviewer','analyst','viewer']});if(brand.error)return brand.error;try{const result=await rpc('list_social_ad_campaigns',{p_auth_id:authId,p_brand_id:brand.brandId},cfg);return mapped(result)||NextResponse.json({campaigns:result.campaigns||[],brandRole:brand.role},{headers});}catch(err){console.error('[api/v1/social/ads:GET] failed:',err instanceof SupabaseError?err.status:0);return NextResponse.json({error:'internal'},{status:502,headers});}}
 
-export async function PUT(req){const{authId,cfg,error}=setup(req);if(error)return error;const limitedBody=await limitRequestBody(req);if(limitedBody.response)return limitedBody.response;let body;try{body=await limitedBody.request.json();}catch{return NextResponse.json({error:'invalid_body'},{status:400,headers});}
+export async function PUT(req){const{authId,cfg,error}=setup(req);if(error)return error;const limitedBody=await limitRequestBody(req);if(limitedBody.response)return limitedBody.response;let body;try{body=await readBody(limitedBody.request);}catch{return NextResponse.json({error:'invalid_body'},{status:400,headers});}
   const id=body?.id==null?null:body.id,sourcePostId=body?.sourcePostId==null||body.sourcePostId===''?null:body.sourcePostId,name=typeof body?.name==='string'?body.name.trim():'',currency=typeof body?.currency==='string'?body.currency.trim().toUpperCase():'',audience=cleanAudience(body?.audience),destinationUrl=https(body?.destinationUrl),leadFormUrl=https(body?.leadFormUrl),startsAt=date(body?.startsAt),endsAt=date(body?.endsAt);
   const invalid=(id&&!isUuidLoose(id))||(sourcePostId&&!isUuidLoose(sourcePostId))||!NETWORKS.has(body?.network)||!MODES.has(body?.mode)||!OBJECTIVES.has(body?.objective)||!name||name.length>120||(body?.mode==='boost'&&!sourcePostId)?'invalid_body':!CURRENCIES.includes(currency)?'invalid_currency':!Number.isInteger(body?.dailyBudgetCents)||body.dailyBudgetCents<100||body.dailyBudgetCents>100000000?'invalid_budget':!audience?'invalid_audience':body?.destinationUrl&&destinationUrl===null?'invalid_destination_url':body?.leadFormUrl&&leadFormUrl===null?'invalid_lead_form_url':startsAt===undefined||endsAt===undefined||(endsAt&&(!startsAt||endsAt<=startsAt))?'invalid_dates':null;
   if(invalid)return NextResponse.json({error:invalid},{status:400,headers});

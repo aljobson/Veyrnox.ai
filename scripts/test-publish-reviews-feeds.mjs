@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0753 and 0754 (ADR-0413): reviews, feeds, shared brands and account deletion.
+// 0754 and 0755 (ADR-0413): reviews, feeds, shared brands and account deletion.
 // Runs against the full migration replay. Everything is rolled back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -51,7 +51,7 @@ const statusOf = async (id) => (await one('SELECT status FROM public.social_post
 
 await c.query('BEGIN');
 try {
-    for (const file of ['0753_social_review_and_feeds', '0754_account_deletion_publish_posts']) {
+    for (const file of ['0754_social_review_and_feeds', '0755_account_deletion_publish_posts']) {
         const sql = (await readFile(new URL(`../packages/db/schema/supabase/${file}.sql`, import.meta.url), 'utf8')).replace(/^(BEGIN|COMMIT);$/gm, '');
         await c.query(sql); await c.query(sql);
     }
@@ -75,6 +75,8 @@ try {
     const asked2 = await review(owner, dropped, batch2);
     assert.equal((await call('discard_social_post_drafts', owner.auth, owner.brand, batch2, null)).discarded, 1);
     assert.equal((await one('SELECT status FROM public.social_approval_requests WHERE id = $1', [asked2.request])).status, 'canceled');
+    assert.equal((await one(`SELECT count(*)::int n FROM public.social_approval_events WHERE request_id = $1 AND action = 'canceled' AND actor_user_id IS NOT NULL`,
+        [asked2.request])).n, 1, 'the review log says who withdrew it');
 
     // Feeds.
     const feed = async (who, accounts, auto) => {

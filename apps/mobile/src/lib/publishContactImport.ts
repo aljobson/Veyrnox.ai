@@ -2,7 +2,8 @@ import { cleanTags } from '../../../../lib/social/tagRule.js';
 import { ApiError, type ApiClient } from './api';
 import { contactsErrorKey, parseTags, STATUSES, validateEdit, type Subscription } from './publishContacts';
 
-export interface ImportContact { externalId: string; name: string; tags: string[]; subscriptionStatus: Subscription; notes: string }
+// What is left out keeps the value a contact with this ID already has; an empty one clears it.
+export interface ImportContact { externalId: string; name: string; tags?: string[]; subscriptionStatus?: Subscription; notes?: string }
 export interface ManualFields { externalId: string; name: string; tags: string; subscriptionStatus: Subscription; notes: string }
 export function manualContact(fields: ManualFields): { contact: ImportContact; error?: never } | { error: string; contact?: never } {
     const externalId = fields.externalId.trim(), name = fields.name.trim();
@@ -10,7 +11,8 @@ export function manualContact(fields: ManualFields): { contact: ImportContact; e
     if (externalId.length > 256 || name.length > 120 || !STATUSES.includes(fields.subscriptionStatus)) return { error: 'contacts.err.invalid' };
     const error = validateEdit(fields.tags, fields.notes);
     if (error) return { error };
-    return { contact: { externalId, name, tags: parseTags(fields.tags).tags, subscriptionStatus: fields.subscriptionStatus, notes: fields.notes.trim() } };
+    const { tags } = parseTags(fields.tags), notes = fields.notes.trim();
+    return { contact: { externalId, name, ...(tags.length ? { tags } : {}), subscriptionStatus: fields.subscriptionStatus, ...(notes ? { notes } : {}) } };
 }
 // Port of lib/social/contactCsv.js. Keep header, row and validation behavior in step with the web.
 const REQUIRED = ['external_id', 'name'];
@@ -42,7 +44,8 @@ export function parseContactCsv(text: string): { contacts: ImportContact[]; erro
         const tags = cleanTags((item.tags || '').split('|').filter(value => value.trim()));
         const status = (item.subscription_status || 'unknown').toLowerCase() as Subscription;
         if (!item.external_id || item.external_id.length > 256 || !item.name || item.name.length > 120 || tags === null || !STATUSES.includes(status) || (item.notes || '').length > 2000) return { error: 'publishOps.csv.row', row: index + 2 };
-        contacts.push({ externalId: item.external_id, name: item.name, tags, subscriptionStatus: status, notes: item.notes || '' });
+        contacts.push({ externalId: item.external_id, name: item.name, ...(headers.includes('tags') ? { tags } : {}),
+            ...(headers.includes('subscription_status') ? { subscriptionStatus: status } : {}), ...(headers.includes('notes') ? { notes: item.notes || '' } : {}) });
     }
     if (contacts.length > 250) return { error: 'publishOps.csv.tooMany' };
     if (new Set(contacts.map(item => item.externalId)).size !== contacts.length) return { error: 'publishOps.csv.duplicate' };

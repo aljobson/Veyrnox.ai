@@ -44,6 +44,8 @@ test('an own comment is marked for storage and never gets a suggested reply', as
   const { status, calls } = await deliver({ ok: true, idempotent: false, thread_id: '11111111-1111-4111-8111-111111111111', message_id: '22222222-2222-4222-8222-222222222222' });
   assert.equal(status, 200);
   assert.deepEqual([calls[0].args.p_events[0].own_comment, calls[0].args.p_events[0].direction], [true, 'outbound']);
+  // Its own id is the thread and the parent goes beside it, so a database without 0753 cannot confuse it with a reply being sent.
+  assert.deepEqual([calls[0].args.p_events[0].provider_thread_id, calls[0].args.p_events[0].parent_id], [calls[0].args.p_events[0].provider_message_id, 'c1']);
   assert.deepEqual(calls.map((call) => call.name), ['ingest_social_inbox_events']);
 });
 

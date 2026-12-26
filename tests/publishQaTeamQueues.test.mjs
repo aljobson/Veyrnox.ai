@@ -62,6 +62,23 @@ test('the brand switcher tells brands with the same label apart', async () => {
   assert.deepEqual(page.nodes().filter((node) => node.type === 'option').map((node) => page.text(node)), ['My Brand · owner', 'My Brand (owner@example.com) · viewer', 'Old · viewer']);
 });
 
+test('switching brand with a half-written post asks first and changes nothing until confirmed', async () => {
+  let unsaved = true; const chosen = [], had = globalThis.window; let reloads = 0;
+  globalThis.window = { location: { reload() { reloads += 1; } } };
+  const page = mount('app/veyrnox/app/publish/BrandSwitcher.jsx', 'default', { mocks: {
+    './unsavedPost.js': { hasUnsavedPost: () => unsaved, setUnsavedPost: (value) => { unsaved = value; } },
+    '../../../lib/socialBrandClient.js': { listSocialBrands: async () => ({ brands: [{ id: 'a', label: 'A', role: 'owner' }, { id: 'b', label: 'B', role: 'manager' }] }),
+      getSelectedSocialBrand: () => 'a', setSelectedSocialBrand: (id) => chosen.push(id) } } });
+  await page.settle();
+  const select = () => page.nodes().find((node) => node.type === 'select');
+  const pick = () => page.act(() => select().props.onChange({ target: { value: 'b' } }));
+  await pick(); await page.act(() => page.dialog().props.onCancel());
+  assert.deepEqual([chosen, reloads, select().props.value, page.dialog()], [[], 0, 'a', undefined]);
+  await pick(); await page.act(() => page.dialog().props.onConfirm());
+  assert.deepEqual([chosen, reloads, unsaved], [['b'], 1, false]);
+  globalThis.window = had;
+});
+
 function queuesPage(client = {}) {
   return mount('app/veyrnox/app/publish/queues/page.js', 'Queues', { expose: ['Queues'], mocks: {
     '../BrandSwitcher': nothing, '../../../_components/Main': { Main: 'main' },

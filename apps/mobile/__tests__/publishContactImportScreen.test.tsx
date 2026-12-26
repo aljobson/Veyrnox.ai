@@ -45,7 +45,7 @@ test('only active accounts, Cancel sends nothing, Add sends exact body once', as
     await render(); expect(textOf(root.container)).not.toContain('Revoked account'); await manualConfirm();
     expect(alert.mock.calls.at(-1)![2].some((b: any) => b.style === 'cancel')).toBe(true); expect(sends()).toHaveLength(0);
     const add = confirmAdd(); await act(async () => { void add(); void add(); });
-    expect(sends()).toHaveLength(1); expect(JSON.parse(sends()[0][1].body)).toEqual({ accountId: ID, source: 'manual', contacts: [{ externalId: 'a', name: 'A', tags: [], subscriptionStatus: 'unknown', notes: '' }] });
+    expect(sends()).toHaveLength(1); expect(JSON.parse(sends()[0][1].body)).toEqual({ accountId: ID, source: 'manual', contacts: [{ externalId: 'a', name: 'A', subscriptionStatus: 'unknown' }] });
     expect(textOf(root.container)).toContain(t('publishOps.import.done', { count: 1 }));
 });
 test.each(['success', 'type', 'size', 'missingSize', 'read', 'parse'])('cache copy discarded after %s', async outcome => {

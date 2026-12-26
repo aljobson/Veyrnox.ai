@@ -8,6 +8,7 @@ import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supaba
 import { isUuidLoose } from '../../../../../lib/validate.js';
 import { decodePageCursor, encodePageCursor } from './pageCursor.js';
 import { cleanTag } from '../../../../../lib/social/tagRule.js';
+import { storableText } from '../../../../../lib/social/readBody.js';
 const STATES = new Set(['all', 'unread', 'unresolved', 'resolved']);
 const KINDS = new Set(['message', 'comment', 'review']);
 const PRIORITIES = new Set(['normal', 'high', 'urgent']);
@@ -29,7 +30,7 @@ export async function GET(req) {
     const priority = url.searchParams.get('priority') || null;
     const tagParam = url.searchParams.get('tag')?.trim() || null, tag = tagParam && cleanTag(tagParam);
     const cursorParam = url.searchParams.get('cursor'), cursor = cursorParam ? decodePageCursor(cursorParam, 2) : null;
-    if ((accountId && !isUuidLoose(accountId)) || !STATES.has(state) || (kind && !KINDS.has(kind)) || (search && search.length > 100)) {
+    if ((accountId && !isUuidLoose(accountId)) || !STATES.has(state) || (kind && !KINDS.has(kind)) || (search && (search.length > 100 || !storableText(search)))) {
         return NextResponse.json({ error: 'invalid_filter' }, { status: 400, headers });
     }
     if ((assignee && assignee !== 'unassigned' && !isUuidLoose(assignee)) || (priority && !PRIORITIES.has(priority))
@@ -49,7 +50,7 @@ export async function GET(req) {
         let result;
         try { result = await rpc('list_social_inbox_page', { ...args, p_before: cursor?.[0] ?? null, p_before_id: cursor?.[1] ?? null }, cfg); }
         catch (error) {
-            // Deployed before migration 0752: the first page, as before.
+            // Deployed before migration 0753: the first page, as before.
             if (cursor || !isMissingRpc(error, 'list_social_inbox_page')) throw error;
             result = await rpc('list_social_inbox', args, cfg);
         }

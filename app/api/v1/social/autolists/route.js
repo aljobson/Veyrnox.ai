@@ -7,6 +7,7 @@ import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const INTERVALS = new Set([30, 60, 180, 360, 720, 1440]);
 function setup(req) {
   const authId = req.headers.get('x-veyrnox-auth-id');
@@ -47,7 +48,7 @@ export async function GET(req) {
 
 export async function PUT(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
-  let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+  let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
   const id = body?.id == null ? null : body.id;
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const captionTemplate = typeof body?.captionTemplate === 'string' ? body.captionTemplate.trim() : '';

@@ -1,4 +1,4 @@
--- 0753: Publish reviews, feeds and shared brands behave as their screens say (ADR-0413).
+-- 0754: Publish reviews, feeds and shared brands behave as their screens say (ADR-0413).
 -- A post waiting for its reviewers cannot be approved from the draft list, and discarding it closes the request.
 -- Feeds post to networks that take words and a link, only while the brand's plan is live, and turning automatic posting on
 -- leaves the items already waiting for review alone. Shared brands name their owner, and an invitation says when it has expired.
@@ -94,6 +94,9 @@ BEGIN
   ),requests AS (
     UPDATE public.social_approval_requests r SET status='canceled',resolved_at=now(),updated_at=now()
       FROM discarded d WHERE r.post_id=d.id AND r.status='pending' RETURNING r.id
+  ),events AS (
+    INSERT INTO public.social_approval_events(request_id,actor_user_id,action,detail)
+      SELECT r.id,v_actor,'canceled',jsonb_build_object('reason','draft_discarded') FROM requests r
   ) SELECT count(*) INTO v_discarded FROM discarded;
   IF v_discarded>0 THEN INSERT INTO public.social_account_actions(actor_id,brand_id,action,target_id,detail)
     VALUES(v_actor,p_brand_id,'discard_drafts',p_batch_id,jsonb_build_object('posts',v_discarded,'post_id',p_post_id)); END IF;

@@ -123,16 +123,10 @@ function InboxDashboard() {
   if (!enabled) return <p className="text-sm text-vx-fg-muted">{t("app.publish.inbox.notOpen")}</p>;
   if (!paid || error === 'plan_required') return <Upgrade />;
 
-  async function loadMore() {
-    const now = reading.current, number = now.number += 1;
-    setLoadingMore(true); setListError('');
-    try {
-      const next = await inboxPage(filters, listing.next_cursor);
-      if (now.number !== number) return;
-      const threads = joinPages(listing.threads, next.threads, threadKey);
-      now.shown = threads.length; setListing({ ...next, threads });
-    } catch { if (now.number === number) setListError(t("app.publish.inbox.conversationsFailed")); }
-    finally { if (now.number === number) setLoadingMore(false); }
+  // Read again from the top, one page further, so older rows are never added under changed filters.
+  function loadMore() {
+    reading.current.shown = listing.threads.length + 1;
+    setLoadingMore(true); setListError(''); load();
   }
 
   async function readThread(id) {

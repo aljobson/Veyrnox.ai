@@ -983,6 +983,8 @@ const es = {
     'app.publish.team.expired': '{role} · Caducada',
     'app.publish.contactProfile.limit': 'Usa hasta 10 etiquetas de 32 caracteres como máximo cada una, sin < ni >.',
     'app.publish.contactImport.required': 'Introduce un ID o usuario de la plataforma y un nombre.',
+    'app.publish.autolists.textOnlyHelp': 'Las publicaciones de feeds son texto con un enlace. Instagram, TikTok, YouTube y Pinterest necesitan una imagen o un vídeo, así que se omiten.',
+    'app.publish.autolists.invalidUrl': 'No se puede usar esa dirección de feed. Escribe una dirección pública que empiece por https://, como https://example.com/feed.xml.',
 } as const;
 
 export default es;

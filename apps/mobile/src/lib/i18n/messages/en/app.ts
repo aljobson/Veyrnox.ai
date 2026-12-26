@@ -66,6 +66,8 @@ export default {
     "app.create.sources.audio.add": "Add audio",
 
     "app.publish.carousel.limit": "Files selected: {count} · Maximum {max}",
+    "app.publish.autolists.textOnlyHelp": "Feed posts are text with a link. Instagram, TikTok, YouTube and Pinterest need a picture or video, so they are skipped.",
+    "app.publish.autolists.invalidUrl": "That feed address cannot be used. Enter a public address that starts with https://, such as https://example.com/feed.xml.",
     "app.publish.contactImport.required": "Enter a platform ID or handle, and a name.",
     "app.publish.carousel.item": "File {count}",
     "app.publish.carousel.earlier": "Move earlier",
@@ -74,7 +76,7 @@ export default {
     "app.publish.carousel.closed": "Posts with several files are not available yet.",
     "app.publish.carousel.unavailable": "This attachment is held or unavailable.",
     "app.publish.common.remove": "Remove",
-    "app.publish.composer.failure.general": "This post could not be published. Check the network to make sure it is not there, then post again.",
+    "app.publish.composer.failure.general": "This post could not be published. Check the network first in case it did go out, then post again.",
     "app.publish.composer.failure.reconnect": "The connection to this account has stopped working. Reconnect the account, then post again.",
     "app.publish.composer.failure.disconnected": "This account was disconnected before the post went out. Connect it again, then post again.",
     "app.publish.composer.failure.checkNetwork": "We could not confirm whether this post went out. Check the network before you post it again.",

@@ -1,5 +1,5 @@
 import type { ApiClient } from '../src/lib/api';
-import { postLabel, refreshPosts, type PublishPost } from '../src/lib/publish';
+import { postLabel, type PublishPost } from '../src/lib/publish';
 import { postActions } from '../src/lib/publishComposeGates';
 import { manualContact } from '../src/lib/publishContactImport';
 import { fetchContact, fetchContacts } from '../src/lib/publishContacts';
@@ -67,9 +67,11 @@ describe('posts where one network failed', () => {
         expect(postActions(post('a', 'scheduled', 'pending', 'published'), 'owner')).toMatchObject({ cancel: false, reschedule: false });
         expect(postActions(post('a', 'scheduled', 'failed'), 'owner')).toMatchObject({ cancel: false, reschedule: false });
     });
-    test('a refresh replaces what changed and keeps older pages', () => {
-        const shown = [post('a', 'scheduled', 'pending'), post('old', 'published', 'published')];
-        expect(refreshPosts(shown, [post('a', 'failed', 'failed')]).map((p) => [p.id, p.status])).toEqual([['a', 'failed'], ['old', 'published']]);
-        expect(refreshPosts(shown, [])).toEqual([]);
-    });
+});
+
+test('a contact with a short ID is found past the first page of matches', async () => {
+    const row = (id: string) => ({ account_id: ACCOUNT, external_id: id, name: id });
+    const request = jest.fn(async (path: string) => (path.includes('cursor=') ? { contacts: [row('al')], next_cursor: null } : { contacts: [row('alma')], next_cursor: 'next' }));
+    expect((await fetchContact({ request } as never, ACCOUNT, 'al')).contact?.externalId).toBe('al');
+    expect(request).toHaveBeenCalledTimes(2);
 });

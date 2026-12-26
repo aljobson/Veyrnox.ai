@@ -102,8 +102,8 @@ describe('autolists', () => {
     });
     test('validation', () => {
         expect(validateAutolist(a())).toBeNull();
-        expect(validateAutolist(a({ feedUrl: 'http://example.test/feed' }))).toBe('autolists.err.feed');
-        expect(validateAutolist(a({ feedUrl: 'https://' }))).toBe('autolists.err.feed');
+        expect(validateAutolist(a({ feedUrl: 'http://example.test/feed' }))).toBe('app.publish.autolists.invalidUrl');
+        expect(validateAutolist(a({ feedUrl: 'https://' }))).toBe('app.publish.autolists.invalidUrl');
         expect(validateAutolist(a({ name: '' }))).toBe('autolists.err.name');
         expect(validateAutolist(a({ queueId: '' }))).toBe('autolists.err.queue');
         expect(validateAutolist(a({ refreshIntervalMinutes: 7 }))).toBe('autolists.err.interval');

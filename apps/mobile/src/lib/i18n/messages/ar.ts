@@ -983,6 +983,8 @@ const ar = {
     'app.publish.team.expired': '{role} · منتهية الصلاحية',
     'app.publish.contactProfile.limit': 'استخدم حتى 10 وسوم، كل منها حتى 32 حرفًا، من دون < أو >.',
     'app.publish.contactImport.required': 'أدخل معرّف المنصة أو اسم المستخدم، واسمًا.',
+    'app.publish.autolists.textOnlyHelp': 'منشورات الخلاصة نص مع رابط. تحتاج Instagram وTikTok وYouTube وPinterest إلى صورة أو فيديو، لذلك يتم تخطيها.',
+    'app.publish.autolists.invalidUrl': 'لا يمكن استخدام عنوان الخلاصة هذا. أدخل عنوانًا عامًا يبدأ بـ https://، مثل https://example.com/feed.xml.',
 } as const;
 
 export default ar;

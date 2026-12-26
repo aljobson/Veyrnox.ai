@@ -7,6 +7,7 @@ import { envConfig, rpc, SupabaseError } from '../../../../../../packages/db/sup
 
 import { isUuidLoose } from '../../../../../../lib/validate.js';
 import { cleanTags } from '../../../../../../lib/social/tagRule.js';
+import { readBody } from '../../../../../../lib/social/readBody.js';
 const ACTIONS = new Set(['read', 'unread', 'resolve', 'reopen']);
 const WORKFLOW_ACTIONS = new Set(['assign', 'unassign', 'priority', 'tags']);
 const PRIORITIES = new Set(['normal', 'high', 'urgent']);
@@ -49,7 +50,7 @@ export async function PATCH(req, context) {
     const { threadId } = await context.params;
     const resolved = identity(req, threadId); if (resolved.error) return resolved.error;
     const limited = await limitRequestBody(req); if (limited.response) return limited.response;
-    let body; try { body = await limited.request.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
+    let body; try { body = await readBody(limited.request); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
     const action = body?.action;
     if (!body || !ACTIONS.has(action) && !WORKFLOW_ACTIONS.has(action)) return NextResponse.json({ error: 'invalid_action' }, { status: 400, headers });
     let value = {};
@@ -86,7 +87,7 @@ export async function POST(req, context) {
     const { threadId } = await context.params;
     const resolved = identity(req, threadId); if (resolved.error) return resolved.error;
     const limited = await limitRequestBody(req); if (limited.response) return limited.response;
-    let body; try { body = await limited.request.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
+    let body; try { body = await readBody(limited.request); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
     const note = typeof body?.note === 'string' ? body.note.trim() : '';
     if (Object.keys(body || {}).length !== 1 || !note || note.length > 2000) return NextResponse.json({ error: 'invalid_note' }, { status: 400, headers });
     const brand = await resolveBrand(resolved.authId, resolved.cfg, 'api/v1/social/inbox/thread:POST', { request: req, allowedRoles: ['owner', 'manager', 'editor', 'reviewer'] });

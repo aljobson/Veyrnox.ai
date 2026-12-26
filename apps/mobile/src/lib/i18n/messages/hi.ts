@@ -983,6 +983,8 @@ const hi = {
     'app.publish.team.expired': '{role} · समाप्त',
     'app.publish.contactProfile.limit': 'अधिकतम 10 टैग इस्तेमाल करें, हर एक में अधिकतम 32 अक्षर, < या > के बिना।',
     'app.publish.contactImport.required': 'प्लेटफ़ॉर्म ID या हैंडल और नाम दर्ज करें।',
+    'app.publish.autolists.textOnlyHelp': 'फ़ीड पोस्ट में टेक्स्ट और एक लिंक होता है। Instagram, TikTok, YouTube और Pinterest को तस्वीर या वीडियो चाहिए, इसलिए उन्हें छोड़ दिया जाता है।',
+    'app.publish.autolists.invalidUrl': 'इस फ़ीड पते का उपयोग नहीं हो सकता। https:// से शुरू होने वाला सार्वजनिक पता डालें, जैसे https://example.com/feed.xml।',
 } as const;
 
 export default hi;

@@ -10,6 +10,7 @@ import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supaba
 import { isUuidLoose } from '../../../../../lib/validate.js';
 import { decodePageCursor, encodePageCursor } from '../inbox/pageCursor.js';
 import { cleanTag, cleanTags } from '../../../../../lib/social/tagRule.js';
+import { readBody, storableText } from '../../../../../lib/social/readBody.js';
 const NETWORKS = new Set(['instagram', 'facebook', 'twitter', 'linkedin', 'tiktok', 'youtube', 'threads', 'bluesky', 'twitch', 'gmb']);
 const STATUSES = new Set(['unknown', 'subscribed', 'unsubscribed']);
 const headers = { 'Cache-Control': 'no-store' };
@@ -42,7 +43,7 @@ export async function GET(req) {
   const tagParam = url.searchParams.get('tag')?.trim() || null, tag = tagParam && cleanTag(tagParam);
   const cursorParam = url.searchParams.get('cursor'), cursor = cursorParam ? decodePageCursor(cursorParam, 3) : null;
   if ((accountId && !isUuidLoose(accountId)) || (network && !NETWORKS.has(network))
-    || (subscriptionStatus && !STATUSES.has(subscriptionStatus)) || (search && search.length > 100)
+    || (subscriptionStatus && !STATUSES.has(subscriptionStatus)) || (search && (search.length > 100 || !storableText(search)))
     || (tagParam && !tag) || (cursorParam && !cursor)) return NextResponse.json({ error: 'invalid_filter' }, { status: 400, headers });
   const limited = await accountReadLimit(authId, cfg, { contacts: [] }); if (limited) return limited;
   const brand = await resolveBrand(authId, cfg, 'api/v1/social/contacts:GET', {
@@ -57,7 +58,7 @@ export async function GET(req) {
       result = await rpc('list_social_inbox_contacts_page', { ...args, p_before: cursor?.[0] ?? null,
         p_before_account_id: cursor?.[1] ?? null, p_before_external_id: cursor?.[2] ?? null }, cfg);
     } catch (err) {
-      // Deployed before migration 0752: the first page, as before.
+      // Deployed before migration 0753: the first page, as before.
       if (cursor || !isMissingRpc(err, 'list_social_inbox_contacts_page')) throw err;
       result = await rpc('list_social_inbox_contacts', args, cfg);
     }
@@ -72,7 +73,7 @@ export async function GET(req) {
 
 export async function PATCH(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
-  let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
+  let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
   const accountId = body?.accountId;
   const externalId = typeof body?.externalId === 'string' ? body.externalId.trim() : '';
   const tags = cleanTags(body?.tags);
@@ -100,7 +101,7 @@ export async function PATCH(req) {
 export async function POST(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
   const limitedBody = await limitRequestBody(req); if (limitedBody.response) return limitedBody.response;
-  let body; try { body = await limitedBody.request.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
+  let body; try { body = await readBody(limitedBody.request); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
   const accountId = body?.accountId;
   const source = body?.source;
   if (!isUuidLoose(accountId || '') || !['manual', 'csv'].includes(source) || !Array.isArray(body?.contacts)

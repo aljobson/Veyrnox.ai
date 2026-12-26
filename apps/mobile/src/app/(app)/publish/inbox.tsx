@@ -15,19 +15,22 @@ import { formatLocale, t } from '../../../lib/i18n';
 import { networkName } from '../../../lib/networkLogos';
 import { fetchAccounts, type PublishAccount } from '../../../lib/publish';
 import { KINDS, STATES, inboxErrorKey, inboxScope } from '../../../lib/publishInbox';
-import { defaultInboxFilter, fetchInboxListing, type InboxFilter } from '../../../lib/publishInboxList';
+import { createPageReader, type Page } from '../../../lib/pageReader';
+import { defaultInboxFilter, fetchInboxListing, type InboxFilter, type ListingThread } from '../../../lib/publishInboxList';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { LIST_END_PADDING } from '../../../theme';
+
+type Listing = Awaited<ReturnType<typeof fetchInboxListing>>;
 
 export default function Inbox() {
     const api = usePublishApi(), router = useRouter(), s = useThemedStyles(sheets);
     const [filter, setFilter] = useState<InboxFilter>(defaultInboxFilter);
     const [search, setSearch] = useState(''), [expanded, setExpanded] = useState(false);
-    const [listing, setListing] = useState<Awaited<ReturnType<typeof fetchInboxListing>> | null>(null);
+    const [listing, setListing] = useState<Listing | null>(null);
     const [accounts, setAccounts] = useState<PublishAccount[]>([]);
     const [error, setError] = useState<string | null>(null), [locked, setLocked] = useState(false);
     const [refreshing, setRefreshing] = useState(false), [scopeTick, setScopeTick] = useState(0);
-    const scopeGeneration = useRef(0), listingSeq = useRef(0), accountsSeq = useRef(0), loadingMore = useRef(false), currentApi = useRef(api);
+    const scopeGeneration = useRef(0), accountsSeq = useRef(0), currentApi = useRef(api);
     currentApi.current = api;
     useEffect(() => {
         const reset = () => {
@@ -38,29 +41,29 @@ export default function Inbox() {
         const userOff = subscribeCacheUser(reset), brandOff = brandStore.subscribe(reset);
         return () => { scopeGeneration.current++; userOff(); brandOff(); };
     }, []);
-    const load = useCallback(async () => {
-        const scopeVersion = scopeGeneration.current, seq = ++listingSeq.current, scope = inboxScope();
-        loadingMore.current = false;
-        const valid = () => scopeVersion === scopeGeneration.current && seq === listingSeq.current && scope === inboxScope() && api === currentApi.current;
-        try { const next = await fetchInboxListing(api, filter); if (valid()) { setListing(next); setError(null); setLocked(false); } }
-        catch (err) { if (valid()) { setListing(null); setLocked(err instanceof ApiError && err.status === 402); setError(err instanceof ApiError && err.status === 402 ? null : t(inboxErrorKey(err))); } }
-        finally { if (valid()) setRefreshing(false); }
+    const [reader] = useState(() => createPageReader<ListingThread, string, Page<ListingThread, string> & { listing: Listing }>(thread => thread.id));
+    // scopeTick: a brand or person change starts the list again.
+    const read = useCallback(async (cursor: string | null) => {
+        const next = await fetchInboxListing(api, filter, cursor);
+        return { rows: next.threads, next: next.nextCursor, listing: next };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [api, filter, scopeTick]);
-    async function loadMore() {
-        const cursor = listing?.nextCursor, seq = listingSeq.current, scope = inboxScope();
-        if (!cursor || loadingMore.current) return;
-        const valid = () => seq === listingSeq.current && scope === inboxScope() && api === currentApi.current;
-        loadingMore.current = true;
+    const load = useCallback(async (more = false) => {
+        const scopeVersion = scopeGeneration.current, scope = inboxScope();
+        const valid = () => scopeVersion === scopeGeneration.current && scope === inboxScope() && api === currentApi.current;
         try {
-            const next = await fetchInboxListing(api, filter, cursor);
+            const shown = await (more ? reader.more(read) : reader.reload(read));
+            if (!shown || !valid()) return;
+            setListing({ ...shown.page.listing, threads: shown.rows, nextCursor: shown.hasMore ? shown.page.listing.nextCursor : null });
+            setError(null); setLocked(false); setRefreshing(false);
+        } catch (err) {
             if (!valid()) return;
-            const seen = new Set(listing.threads.map(thread => thread.id));
-            setListing({ ...next, threads: [...listing.threads, ...next.threads.filter(thread => !seen.has(thread.id))] });
-            setError(null);
-        } catch (err) { if (valid()) setError(t(inboxErrorKey(err))); }
-        finally { if (valid()) loadingMore.current = false; }
-    }
-    useFocusEffect(useCallback(() => { void load(); return () => { listingSeq.current++; }; }, [load]));
+            const isLocked = err instanceof ApiError && err.status === 402;
+            if (!more || isLocked) setListing(null);
+            setLocked(isLocked); setError(isLocked ? null : t(inboxErrorKey(err))); setRefreshing(false);
+        }
+    }, [api, read, reader]);
+    useFocusEffect(useCallback(() => { void load(); return () => { reader.cancel(); setRefreshing(false); }; }, [load, reader]));
     useEffect(() => {
         const scopeVersion = scopeGeneration.current, seq = ++accountsSeq.current, scope = inboxScope();
         const valid = () => scopeVersion === scopeGeneration.current && seq === accountsSeq.current && scope === inboxScope() && api === currentApi.current;
@@ -84,8 +87,8 @@ export default function Inbox() {
         {locked ? <UnlockCard feature="inbox" onUnlocked={() => void load()} /> : <FlatList
             data={listing?.threads ?? []} keyExtractor={item => item.id} contentContainerStyle={s.list}
             ListHeaderComponent={header} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
-            onEndReached={() => { void loadMore(); }}
-            ListFooterComponent={listing && error ? <LoadError message={error} onRetry={() => { void loadMore(); }} /> : listing?.nextCursor ? <ActivityIndicator /> : undefined}
+            onEndReached={() => { void load(true); }}
+            ListFooterComponent={listing && error ? <LoadError message={error} onRetry={() => { void load(true); }} /> : listing?.nextCursor ? <ActivityIndicator /> : undefined}
             ListEmptyComponent={listing ? <Text tone="secondary">{t(filter.accountId ? 'publishOps.inbox.emptyAccount' : active ? 'publishOps.inbox.emptyFiltered' : 'inbox.none')}</Text> : undefined}
             renderItem={({ item }) => <Card style={s.card} onPress={() => router.push({ pathname: '/publish/inbox-thread', params: { id: item.id } })}
                 accessibilityLabel={rawText(t('publishOps.inbox.rowLabel', { name: item.name, network: networkName(item.network), kind: t(`inbox.kind.${item.kind}`), unread: item.unread ? t('inbox.unread', { count: item.unread }) : '', priority: t(`publishOps.priority.${item.priority}`) }))}>

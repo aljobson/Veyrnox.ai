@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mount, t } from './helpers/publishQaHarness.mjs';
+import { inboxPages } from '../app/veyrnox/app/publish/inbox/pages.js';
 
 const nothing = { __esModule: true, default: () => null };
 const accounts = (extra = {}) => ({ '../../../../lib/socialConnectClient': { NETWORKS: [{ key: 'instagram', label: 'Instagram' }],
@@ -15,7 +16,7 @@ const thread = (id, extra = {}) => ({ id, network: 'instagram', kind: 'message',
 function inboxPage({ read, client = {} }) {
   const real = { threadKey: (row) => row.id, joinPages: (rows, next) => [...rows, ...next] };
   return mount('app/veyrnox/app/publish/inbox/page.js', 'InboxDashboard', { expose: ['InboxDashboard'], mocks: { ...shared, ...accounts(), './InboxAnalytics': nothing,
-    './pages': { ...real, inboxPage: read, inboxPages: (filters) => read(filters) },
+    './pages': { ...real, inboxPage: read, inboxPages: (filters, shown) => inboxPages(filters, shown, read) },
     '../../../../lib/socialInboxClient': { getSocialInboxThread: async (id) => ({ thread: thread(id), messages: [] }),
       listSocialInboxSuggestions: async () => ({ suggestions: [{ id: 's', status: 'pending', workflow_name: 'Price', suggested_reply: 'From $15' }] }), updateSocialInboxThread: async () => ({}), ...client } } });
 }
@@ -30,6 +31,19 @@ test('older conversations are added below the ones on screen', async () => {
   assert.equal(asked.at(-1), 'next');
   assert.ok(page.text().includes('Fan a') && page.text().includes('Fan b'));
   assert.equal(page.buttons(t('app.publish.inbox.loadMore')).length, 0);
+});
+
+test('Load more pressed while a new filter is loading never mixes the two lists', async () => {
+  const waiting = [];
+  const page = inboxPage({ read: (filters, cursor) => (!filters.search ? Promise.resolve(listing([thread('a')], { next_cursor: 'old' }))
+    : new Promise((resolve) => { waiting.push(() => resolve(cursor ? listing([thread('y')]) : listing([thread('x')], { next_cursor: 'new' }))); assert.notEqual(cursor, 'old'); })) });
+  await page.settle();
+  await page.act(() => page.nodes().find((node) => node.props?.['data-testid'] === 'publish-inbox-query').props.onChange({ target: { value: 'zzz' } }));
+  await page.act(() => page.nodes().find((node) => node.type === 'form').props.onSubmit(submit));
+  await page.click(t('app.publish.inbox.loadMore'));
+  for (let i = 0; i < 4; i += 1) { waiting.splice(0).forEach((answer) => answer()); await page.settle(); }
+  assert.ok(page.text().includes('Fan x') && page.text().includes('Fan y'));
+  assert.ok(!page.text().includes('Fan a'));
 });
 
 test('a failed page keeps the conversations on screen', async () => {

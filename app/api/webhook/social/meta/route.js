@@ -61,7 +61,8 @@ const row = (e) => ({ network: e.network, external_account_id: e.externalAccount
     kind: e.kind, provider_message_id: e.providerMessageId, direction: e.direction, body: e.body, media: e.media,
     participant_external_id: e.participantExternalId, participant_name: e.participantName, participant_avatar_url: e.participantAvatarUrl,
     subject: e.subject, provider_url: e.providerUrl, can_reply: e.canReply, sent_at: e.sentAt,
-    ...(e.ownComment ? { own_comment: true } : {}) });
+    // Filed under its own id with the parent beside it: a database without 0753 then stores it as it always did.
+    ...(e.ownComment ? { own_comment: true, provider_thread_id: e.providerMessageId, parent_id: e.providerThreadId } : {}) });
 /** Keep the fact that a message arrived when its content cannot be stored. */
 const placeholder = (e) => ({ ...row(e), body: null, media: [], participant_name: null, participant_avatar_url: null,
     subject: null, provider_url: null, sent_at: new Date().toISOString() });

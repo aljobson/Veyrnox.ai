@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path');
 const valid = 'external_id,name,tags,subscription_status,notes\na,A,VIP|vip,subscribed,Note';
 test('CSV quoted delimiters, escaped quotes, newlines, missing optional cells and case normalization', () => {
     expect(parseContactCsv(valid)).toEqual({ contacts: [{ externalId: 'a', name: 'A', tags: ['vip'], subscriptionStatus: 'subscribed', notes: 'Note' }] });
-    expect(parseContactCsv('EXTERNAL_ID,NAME,notes\n"a,b","A ""name""","line\nnext"\n\n')).toEqual({ contacts: [{ externalId: 'a,b', name: 'A "name"', tags: [], subscriptionStatus: 'unknown', notes: 'line\nnext' }] });
+    expect(parseContactCsv('EXTERNAL_ID,NAME,notes\n"a,b","A ""name""","line\nnext"\n\n')).toEqual({ contacts: [{ externalId: 'a,b', name: 'A "name"', notes: 'line\nnext' }] });
     expect(parseContactCsv('external_id,name,tags\na,A').contacts?.[0].tags).toEqual([]);
 });
 test.each([
@@ -23,6 +23,13 @@ test('web parser contract drift: headers, limit and the shared tag rule', () => 
     expect(source).toContain("const REQUIRED = ['external_id', 'name'];");
     expect(source).toContain("const ALLOWED = new Set(['external_id', 'name', 'tags', 'subscription_status', 'notes']);");
     expect(source).toContain('contacts.length > 250'); expect(source).toContain("from './tagRule.js'");
+});
+test('what the file or form leaves out is not sent, so saved tags, notes and consent are kept', async () => {
+    const request = jest.fn().mockResolvedValue({ imported: 1 }), api = { request } as unknown as ApiClient;
+    await importContacts(api, ID, 'csv', parseContactCsv('external_id,name\na,A').contacts!);
+    expect(JSON.parse(request.mock.calls[0][1].body).contacts).toEqual([{ externalId: 'a', name: 'A' }]);
+    expect(manualContact({ externalId: 'a', name: 'A', tags: ' ', subscriptionStatus: 'unknown', notes: ' ' }).contact).toEqual({ externalId: 'a', name: 'A', subscriptionStatus: 'unknown' });
+    expect(parseContactCsv('external_id,name,tags,notes\na,A,,').contacts).toEqual([{ externalId: 'a', name: 'A', tags: [], notes: '' }]);
 });
 test('manual validation and exact import body', async () => {
     const parsed = manualContact({ externalId: ' a ', name: ' A ', tags: 'VIP, vip', subscriptionStatus: 'unknown', notes: ' note ' });

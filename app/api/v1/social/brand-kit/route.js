@@ -9,6 +9,7 @@ import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const ALL_ROLES = ['owner', 'manager', 'editor', 'reviewer', 'analyst', 'viewer'];
 
 function setup(req) {
@@ -47,7 +48,7 @@ export async function GET(req) {
 
 export async function PUT(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
-  let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+  let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
   const keys = body && typeof body === 'object' && !Array.isArray(body) ? Object.keys(body) : [];
   const workspaceId = body?.workspaceId;
   if (keys.length !== 1 || keys[0] !== 'workspaceId' || (workspaceId !== null && (typeof workspaceId !== 'string' || !isUuidLoose(workspaceId)))) {

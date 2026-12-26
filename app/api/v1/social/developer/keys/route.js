@@ -8,6 +8,7 @@ import { socialPostWriteLimit } from '../../../../../../lib/socialPostWriteLimit
 import { envConfig, rpc, SupabaseError } from '../../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../../lib/validate.js';
+import { readBody } from '../../../../../../lib/social/readBody.js';
 const ALLOWED_SCOPES = new Set(['accounts:read', 'posts:read', 'posts:write']);
 const EXPIRY_DAYS = new Set([30, 90, 365]);
 
@@ -48,7 +49,7 @@ export async function GET(req) {
 export async function POST(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
   const limitedBody = await limitRequestBody(req); if (limitedBody.response) return limitedBody.response;
-  let body; try { body = await limitedBody.request.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+  let body; try { body = await readBody(limitedBody.request); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
   const label = typeof body?.label === 'string' ? body.label.trim() : '';
   const scopes = Array.isArray(body?.scopes) ? [...new Set(body.scopes)] : [];
   const expiresInDays = Number(body?.expiresInDays);

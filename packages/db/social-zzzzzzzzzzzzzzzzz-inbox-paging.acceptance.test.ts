@@ -7,14 +7,14 @@ import pg from 'pg';
 type Row = Record<string, any>;
 
 // One connection, one transaction, rolled back at the end: nothing is left in the database.
-describe('inbox paging, own comments and contact re-import (0752)', { skip: !process.env.DATABASE_URL }, () => {
+describe('inbox paging, own comments and contact re-import (0753)', { skip: !process.env.DATABASE_URL }, () => {
   let db: pg.Client; let auth: string; let brand: string; let account: string; let external: string;
   const value = async (sql: string, args: unknown[] = []): Promise<any> => (await db.query(sql, args)).rows[0]?.value;
 
   before(async () => {
     db = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await db.connect(); await db.query('BEGIN');
-    const migration = (await readFile(new URL('./schema/supabase/0752_social_inbox_paging_and_import.sql', import.meta.url), 'utf8'))
+    const migration = (await readFile(new URL('./schema/supabase/0753_social_inbox_paging_and_import.sql', import.meta.url), 'utf8'))
       .replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
     await db.query(migration); await db.query(migration);
     auth = randomUUID(); external = `ig-${randomUUID()}`;
@@ -64,6 +64,14 @@ describe('inbox paging, own comments and contact re-import (0752)', { skip: !pro
     assert.deepEqual((await thread(id)).messages.map((m: Row) => [m.body, m.delivery_status]).sort(), [['After', 'sent'], ['Before', 'sent'], ['hello', 'received']]);
   });
 
+  it('reads the parent when the comment is filed under its own id', async () => {
+    const [{ thread_id: id }] = await ingest([fan('c3')]);
+    const [stored] = await ingest([{ ...own('r4', 'r4', 'Beside'), parent_id: 'c3' }]);
+    assert.deepEqual([stored.thread_id, stored.idempotent], [id, false]);
+    assert.equal((await ingest([{ ...own('r4', 'r4', 'Beside'), parent_id: 'c3' }]))[0].idempotent, true);
+    await db.query('DELETE FROM public.social_inbox_threads WHERE id=$1', [id]);
+  });
+
   it('still opens a conversation for events from the previous release', async () => {
     assert.equal((await ingest([event({ provider_thread_id: 'old', provider_message_id: 'old', direction: 'outbound' })]))[0].ok, true);
     await db.query("DELETE FROM public.social_inbox_threads WHERE provider_thread_id='old'");
@@ -107,6 +115,8 @@ describe('inbox paging, own comments and contact re-import (0752)', { skip: !pro
     assert.deepEqual(await zoe(), ['Zoë', [], 'unsubscribed', null]);
     await load({ subscription_status: 'subscribed' });
     assert.equal((await zoe())[2], 'subscribed');
+    await load({ subscription_status: 'unknown' });
+    assert.equal((await zoe())[2], 'subscribed', 'an untouched form keeps consent');
     assert.equal((await load({ tags: ['<b>'] })).code, 'INVALID_CONTACTS');
   });
 
@@ -115,6 +125,15 @@ describe('inbox paging, own comments and contact re-import (0752)', { skip: !pro
     assert.deepEqual((await save(['café', '客户'])).tags.length, 2);
     assert.equal((await contacts(",p_tag=>'客户'")).total, 1);
     for (const bad of ['a,b', '<b>', 'x'.repeat(33)]) assert.equal((await save([bad])).code, 'INVALID_CONTACT');
+  });
+
+  it('the same words in another conversation do not mark a failed reply as sent', async () => {
+    const [{ thread_id: a }, { thread_id: b }] = await ingest([fan('c4'), fan('c5')]);
+    const failed = await reply(a, 'Thanks!');
+    await db.query('SELECT public.finish_social_inbox_reply($1,false,NULL,$2)', [failed.message_id, 'provider_error']);
+    const [stored] = await ingest([own('r5', 'c5', 'Thanks!')]);
+    assert.equal(stored.thread_id, b);
+    assert.ok((await thread(a)).messages.some((m: Row) => m.body === 'Thanks!' && m.delivery_status === 'failed'));
   });
 
   it('is reachable by the server only', async () => {

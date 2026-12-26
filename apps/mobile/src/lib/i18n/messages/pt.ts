@@ -983,6 +983,8 @@ const pt = {
     'app.publish.team.expired': '{role} · Expirado',
     'app.publish.contactProfile.limit': 'Use até 10 tags de até 32 caracteres cada, sem < nem >.',
     'app.publish.contactImport.required': 'Informe um ID ou usuário da plataforma e um nome.',
+    'app.publish.autolists.textOnlyHelp': 'As publicações de feeds são texto com um link. Instagram, TikTok, YouTube e Pinterest precisam de uma imagem ou de um vídeo, por isso são ignorados.',
+    'app.publish.autolists.invalidUrl': 'Este endereço de feed não pode ser usado. Digite um endereço público que comece com https://, como https://example.com/feed.xml.',
 } as const;
 
 export default pt;

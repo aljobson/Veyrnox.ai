@@ -983,6 +983,8 @@ const ja = {
     'app.publish.team.expired': '{role} · 期限切れ',
     'app.publish.contactProfile.limit': 'タグは 10 個まで、それぞれ 32 文字以内で、< と > は使えません。',
     'app.publish.contactImport.required': 'プラットフォームの ID またはユーザー名と、名前を入力してください。',
+    'app.publish.autolists.textOnlyHelp': 'フィードの投稿はテキストとリンクだけです。Instagram、TikTok、YouTube、Pinterest には画像か動画が必要なため、投稿されません。',
+    'app.publish.autolists.invalidUrl': 'このフィードのアドレスは使えません。https:// で始まる公開アドレスを入力してください（例：https://example.com/feed.xml）。',
 } as const;
 
 export default ja;

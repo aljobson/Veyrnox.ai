@@ -22,6 +22,7 @@ import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { rpc, envConfig, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const isUuid = (v) => typeof v === 'string' && isUuidLoose(v);
 
 function setup(req) {
@@ -69,7 +70,7 @@ export async function POST(req) {
 
     let body;
     try {
-        body = await req.json();
+        body = await readBody(req);
     } catch {
         return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
     }

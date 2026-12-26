@@ -14,6 +14,7 @@ import {
 } from '../../../../../../../lib/social/calendarGuard.js';
 import { resolveBrand } from '../../../../../../../lib/social/resolveBrand.js';
 import { rpc, envConfig } from '../../../../../../../packages/db/supabase-client.js';
+import { readBody } from '../../../../../../../lib/social/readBody.js';
 
 export async function PATCH(req,{params}) {
     const authId=req.headers.get('x-veyrnox-auth-id');
@@ -21,7 +22,7 @@ export async function PATCH(req,{params}) {
     if(!calendarEnabled())return NextResponse.json({error:'calendar_not_open'},{status:503,headers:NO_STORE});
     const {id}=await params;
     if(!UUID_RE.test(id||''))return NextResponse.json({error:'invalid_post_id'},{status:400,headers:NO_STORE});
-    let body;try{body=await req.json();}catch{return NextResponse.json({error:'invalid_body'},{status:400,headers:NO_STORE});}
+    let body;try{body=await readBody(req);}catch{return NextResponse.json({error:'invalid_body'},{status:400,headers:NO_STORE});}
     if(!schedulableInstant(body?.scheduledAt)||Date.parse(body.scheduledAt)<=Date.now()||!instant(body?.expectedAt))return NextResponse.json({error:'invalid_schedule'},{status:400,headers:NO_STORE});
     const pinned=validateRequestedBrand(req);
     if(pinned.error)return pinned.error;

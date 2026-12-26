@@ -983,6 +983,8 @@ const zh = {
     'app.publish.team.expired': '{role} · 已过期',
     'app.publish.contactProfile.limit': '最多使用 10 个标签，每个不超过 32 个字符，且不能包含 < 或 >。',
     'app.publish.contactImport.required': '请输入平台 ID 或用户名，以及姓名。',
+    'app.publish.autolists.textOnlyHelp': '订阅源帖子由文字和链接组成。Instagram、TikTok、YouTube 和 Pinterest 需要图片或视频，因此会被跳过。',
+    'app.publish.autolists.invalidUrl': '无法使用该订阅源地址。请输入以 https:// 开头的公开地址，例如 https://example.com/feed.xml。',
 } as const;
 
 export default zh;

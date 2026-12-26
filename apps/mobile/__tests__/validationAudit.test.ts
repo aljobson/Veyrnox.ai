@@ -92,7 +92,7 @@ describe('Report (Accent colour hex, Recipients)', () => {
 
 describe('Autolist feed address', () => {
     const input = (feedUrl: string): AutolistInput => ({ id: null, queueId: 'q', name: 'Feed', feedUrl, captionTemplate: '{{title}} {{link}}', refreshIntervalMinutes: 60, enabled: true, autoSchedule: false });
-    test.each(['', '   ', ...BAD_ADDRESSES])('feed %j is refused', value => expect(validateAutolist(input(value))).toBe('autolists.err.feed'));
+    test.each(['', '   ', ...BAD_ADDRESSES])('feed %j is refused', value => expect(validateAutolist(input(value))).toBe('app.publish.autolists.invalidUrl'));
     test.each(GOOD_ADDRESSES)('feed %j is accepted', value => expect(validateAutolist(input(value))).toBeNull());
 });
 

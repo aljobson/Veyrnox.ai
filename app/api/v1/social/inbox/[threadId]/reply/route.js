@@ -8,6 +8,7 @@ import { sendInboxReply, safeInboxFailureCode } from '../../../../../../../packa
 import { envConfig, rpc, SupabaseError } from '../../../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../../../lib/validate.js';
+import { readBody } from '../../../../../../../lib/social/readBody.js';
 const KEY = /^[A-Za-z0-9:_-]{16,128}$/;
 const headers = { 'Cache-Control': 'no-store' };
 
@@ -21,7 +22,7 @@ export async function POST(req, context) {
     const cfg = envConfig(), cryptoCfg = tokenCryptoConfig();
     if (!cfg.supabaseUrl || !cfg.serviceRoleKey || !cryptoCfg) return NextResponse.json({ error: 'inbox_not_configured' }, { status: 503, headers });
     const limitedBody = await limitRequestBody(req); if (limitedBody.response) return limitedBody.response;
-    let body; try { body = await limitedBody.request.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
+    let body; try { body = await readBody(limitedBody.request); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
     if (!body || Object.keys(body).some((key) => !['body', 'idempotencyKey'].includes(key))
         || typeof body.body !== 'string' || body.body.trim().length < 1 || body.body.trim().length > 8000 || !KEY.test(body.idempotencyKey || '')) {
         return NextResponse.json({ error: 'invalid_reply' }, { status: 400, headers });

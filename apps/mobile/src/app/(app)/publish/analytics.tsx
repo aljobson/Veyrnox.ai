@@ -5,7 +5,7 @@ import { Button } from '../../../components/ui';
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BarChart } from '../../../components/BarChart';
 import { UnlockCard } from '../../../components/UnlockCard';
 import { touchTarget } from '../../../lib/a11y';
@@ -134,7 +134,7 @@ export default function AnalyticsScreen() {
     if (accountSource !== api && !error) return <View style={styles.screen}><Stack.Screen options={{ title: t('analytics.title') }} /><ActivityIndicator color={colors.accent} /></View>;
 
     return (
-        <ScrollView style={styles.screen} contentContainerStyle={styles.body}>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={false} tintColor={colors.accent} onRefresh={() => accounts ? setReload((n) => n + 1) : setAccountsReload((n) => n + 1)} />}>
             <Stack.Screen options={{ title: t('analytics.title') }} />
             {options.title ? <View style={[styles.card, { borderStartWidth: 4, borderStartColor: options.accent }]}><Text accessibilityRole="header" style={styles.cardTitle}>{options.title}</Text></View> : null}
             {locked ? <UnlockCard feature="analytics" onUnlocked={() => setReload((n) => n + 1)} /> : null}

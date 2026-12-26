@@ -25,6 +25,7 @@ import { issueOAuthState } from '../../../../../../../lib/social/oauthStateStore
 import { oauthStateSecretValid } from '../../../../../../../lib/social/oauthState.js';
 
 import { isUuidLoose } from '../../../../../../../lib/validate.js';
+import { readBody } from '../../../../../../../lib/social/readBody.js';
 
 export async function POST(req) {
     const authId = req.headers.get('x-veyrnox-auth-id');
@@ -44,7 +45,7 @@ export async function POST(req) {
 
     let body;
     try {
-        body = await req.json();
+        body = await readBody(req);
     } catch {
         return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
     }

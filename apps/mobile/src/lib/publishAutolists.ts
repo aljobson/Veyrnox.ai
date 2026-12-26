@@ -83,7 +83,7 @@ export function templateValid(template: string): boolean {
 // A key into the catalog for what is wrong, or null.
 export function validateAutolist(i: AutolistInput): string | null {
     if (!i.name.trim() || i.name.trim().length > NAME_MAX) return 'autolists.err.name';
-    if (!httpsAddress(i.feedUrl)) return 'autolists.err.feed';
+    if (!httpsAddress(i.feedUrl)) return 'app.publish.autolists.invalidUrl';
     if (!i.queueId) return 'autolists.err.queue';
     if (!templateValid(i.captionTemplate)) return 'autolists.err.template';
     if (!(INTERVALS as readonly number[]).includes(i.refreshIntervalMinutes)) return 'autolists.err.interval';
@@ -103,6 +103,7 @@ export function autolistErrorKey(err: unknown): string {
     if (err.status === 403) return 'autolists.err.role';
     if (code === 'autolists_not_open') return 'autolists.err.notOpen';
     if (code === 'autolist_name_taken') return 'autolists.err.taken';
+    if (code === 'invalid_feed_url') return 'app.publish.autolists.invalidUrl';
     if (code === 'autolist_limit') return 'autolists.err.limit';
     if (err.status === 404) return 'autolists.err.gone';
     if (err.status === 429) return 'autolists.err.rate';

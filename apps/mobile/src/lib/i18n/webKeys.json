@@ -979,5 +979,7 @@
   "app.publish.team.expires",
   "app.publish.team.expired",
   "app.publish.contactProfile.limit",
-  "app.publish.contactImport.required"
+  "app.publish.contactImport.required",
+  "app.publish.autolists.textOnlyHelp",
+  "app.publish.autolists.invalidUrl"
 ]

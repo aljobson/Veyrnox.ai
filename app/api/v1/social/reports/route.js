@@ -7,6 +7,7 @@ import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const RANGES = new Set([7, 30, 90, 365]);
 const COLOR = /^#[0-9a-f]{6}$/i;
 const CADENCES = new Set(['manual', 'weekly', 'monthly']);
@@ -49,7 +50,7 @@ export async function GET(req) {
 
 export async function PUT(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
-  let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+  let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
   const id = body?.id == null ? null : body.id;
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const accountId = body?.accountId == null || body.accountId === '' ? null : body.accountId;

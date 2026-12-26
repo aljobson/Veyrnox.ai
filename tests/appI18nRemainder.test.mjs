@@ -144,7 +144,7 @@ test('Publish activity localizes known actions and load errors while preserving 
   for (const locale of ['en', 'de', 'ja', 'ar']) {
     const messages = await appMessagesFor(locale), t = translator(locale, messages);
     const actionKeys = Object.keys(messages).filter(key => key.startsWith('app.publish.activity.action.'));
-    assert.equal(actionKeys.length, 58);
+    assert.equal(actionKeys.length, 61);
     if (locale === 'en') for (const key of actionKeys) assert.equal(messages[key], activityLabel(key.split('.').at(-1)));
     const f = makeFixture(locale, messages), { activityNotice } = f.load(files.activity);
     assert.equal(activityNotice(t, locale, 'Provider notice unchanged'), 'Provider notice unchanged');

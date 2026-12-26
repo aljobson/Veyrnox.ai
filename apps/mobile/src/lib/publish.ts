@@ -240,20 +240,6 @@ export async function fetchAnalytics(api: ApiClient, accountId: string, from: st
     return parseAnalytics(await api.request(`/api/v1/social/analytics?accountId=${encodeURIComponent(accountId)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`));
 }
 
-// A fresh first page laid over what is shown, keeping the older pages already loaded.
-export const refreshPosts = (shown: readonly PublishPost[], first: readonly PublishPost[]): PublishPost[] => {
-    const fresh = new Set(first.map((p) => p.id));
-    return first.length ? [...first, ...shown.filter((p) => !fresh.has(p.id))] : [];
-};
-
-// Adds a page to what is shown, skipping posts already shown. `added` is false when the page brought nothing new,
-// which stops paging even if a server ignores the cursor and sends the same page again.
-export function mergePage(existing: readonly PublishPost[], next: readonly PublishPost[]): { posts: PublishPost[]; added: boolean } {
-    const seen = new Set(existing.map((p) => p.id));
-    const fresh = next.filter((p) => !seen.has(p.id) && seen.add(p.id));
-    return { posts: [...existing, ...fresh], added: fresh.length > 0 };
-}
-
 // GET /api/v1/social/posts/:id (ADR-0121 follow-up). Its row carries updated_at, which cancel and restore need.
 export async function fetchPost(api: ApiClient, id: string): Promise<PublishPost | null> {
     const body = await api.request<{ post?: unknown }>(`/api/v1/social/posts/${encodeURIComponent(id)}`);

@@ -25,6 +25,7 @@ import { calendarClient, classifyCalendarWriteError } from '../../../lib/calenda
 import { getSocialBrandSnapshot, onSocialBrandChange, assertSocialBrandSnapshot } from '../../../lib/socialBrandSelection.js';
 import { confirmSocialQueueSlot, listSocialQueues, reserveSocialQueueSlot } from '../../../lib/socialQueuesClient.js';
 import { futureLocalSchedule, localInput, minimumFutureLocalInput } from '../../../../lib/social/calendar.js';
+import { hasUnsavedPost, setUnsavedPost } from './unsavedPost.js';
 import { blocksImplicitSubmit } from '../../../../lib/publishFormKeys.js';
 import { Icon } from '../../_components/Icon';
 import { celebrateWin } from '../../_lib/celebrateWin';
@@ -81,9 +82,10 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
     const unsaved = Boolean(caption.trim() || Object.values(networkText).some((text) => text.trim()));
     useEffect(() => {
         if (!unsaved) return undefined;
-        const warn = (event) => { event.preventDefault(); event.returnValue = ''; };
+        setUnsavedPost(true);
+        const warn = (event) => { if (!hasUnsavedPost()) return; event.preventDefault(); event.returnValue = ''; };
         window.addEventListener('beforeunload', warn);
-        return () => window.removeEventListener('beforeunload', warn);
+        return () => { setUnsavedPost(false); window.removeEventListener('beforeunload', warn); };
     }, [unsaved]);
 
     useEffect(() => {

@@ -8,7 +8,6 @@ import {
     fetchPosts,
     findPost,
     lastDays,
-    mergePage,
     metricLabel,
     parseAccounts,
     parsePost,
@@ -182,20 +181,6 @@ describe('lastDays and metricLabel', () => {
     });
 });
 
-describe('mergePage', () => {
-    test('appends only posts not already shown', () => {
-        const a = parsePosts({ posts: [post] });
-        const b = parsePosts({ posts: [post, { ...post, id: 'p2' }] });
-        const r = mergePage(a, b);
-        expect(r.posts.map((p) => p.id)).toEqual(['p1', 'p2']);
-        expect(r.added).toBe(true);
-    });
-    test('a page that repeats what is shown adds nothing, which stops paging', () => {
-        const a = parsePosts({ posts: [post] });
-        expect(mergePage(a, a)).toMatchObject({ added: false });
-        expect(mergePage(a, a).posts).toHaveLength(1);
-    });
-});
 
 describe('parsePost and fetchPost', () => {
     test('a single row keeps updated_at, which cancel and restore need', () => {

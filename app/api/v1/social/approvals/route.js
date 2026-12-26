@@ -12,6 +12,7 @@ import { socialUploadsEnabled } from '../../../../../lib/social/uploadPolicy.js'
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const isUuid = (value) => typeof value === 'string' && isUuidLoose(value);
 
@@ -76,7 +77,7 @@ export async function POST(req) {
     const { authId, cfg, signingSecret, error } = setup(req);
     if (error) return error;
     let body;
-    try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+    try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
     const scheduledAt = body?.scheduledAt;
     const globalText = body?.globalText;
     const accountIds = body?.accountIds;

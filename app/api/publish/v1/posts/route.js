@@ -1,11 +1,13 @@
 import { limitRequestBody } from '../../../../../lib/requestBodyLimit.js';
 import { authenticateSocialCustomerApiRequest, socialCustomerApiResponse } from '../../../../../lib/social/customerApiAuth.js';
 import { instant } from '../../../../../lib/social/calendar.js';
+import { MAX_SCHEDULE_AHEAD_MS } from '../../../../../lib/social/scheduleLimit.js';
 import { carouselAdmission, postCapabilityError } from '../../../../../lib/social/postCapabilities.js';
 import { socialUploadsEnabled } from '../../../../../lib/social/uploadPolicy.js';
 import { rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const MEDIA_TYPES = new Set(['image', 'video']);
 const BODY_KEYS = new Set(['scheduledAt', 'publishNow', 'text', 'idempotencyKey', 'accountIds', 'media']);
 const isUuid = (value) => typeof value === 'string' && isUuidLoose(value);
@@ -38,11 +40,12 @@ export async function POST(req) {
     const body = await limited.response.clone().json();
     return reply(authenticated, body, limited.response.status, body.error);
   }
-  let body; try { body = await limited.request.json(); } catch { return reply(authenticated, { error: 'invalid_body' }, 400, 'invalid_body'); }
+  let body; try { body = await readBody(limited.request); } catch { return reply(authenticated, { error: 'invalid_body' }, 400, 'invalid_body'); }
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((key) => !BODY_KEYS.has(key))) return reply(authenticated, { error: 'invalid_body' }, 400, 'invalid_body');
   if (body.publishNow !== undefined && typeof body.publishNow !== 'boolean') return reply(authenticated, { error: 'invalid_publish_now' }, 400, 'invalid_publish_now');
   const scheduledAt = body.publishNow === true ? new Date().toISOString() : body.scheduledAt;
-  if (typeof scheduledAt !== 'string' || Number.isNaN(Date.parse(scheduledAt)) || !instant(`${scheduledAt.slice(0, 10)}T00:00:00Z`)) return reply(authenticated, { error: 'invalid_schedule' }, 400, 'invalid_schedule');
+  if (typeof scheduledAt !== 'string' || Number.isNaN(Date.parse(scheduledAt)) || !instant(`${scheduledAt.slice(0, 10)}T00:00:00Z`)
+    || Date.parse(scheduledAt) - Date.now() > MAX_SCHEDULE_AHEAD_MS) return reply(authenticated, { error: 'invalid_schedule' }, 400, 'invalid_schedule');
   if (body.text != null && (typeof body.text !== 'string' || body.text.length > 4000)) return reply(authenticated, { error: 'invalid_text' }, 400, 'invalid_text');
   if (typeof body.idempotencyKey !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(body.idempotencyKey)) return reply(authenticated, { error: 'invalid_idempotency_key' }, 400, 'invalid_idempotency_key');
   if (!Array.isArray(body.accountIds) || body.accountIds.length < 1 || body.accountIds.length > 20 || !body.accountIds.every(isUuid)

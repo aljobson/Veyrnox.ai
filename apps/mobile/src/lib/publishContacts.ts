@@ -69,10 +69,16 @@ export async function fetchContacts(api: ApiClient, f: ContactFilter = {}) {
     return parseContacts(await api.request(`/api/v1/social/contacts${q.length ? `?${q.join('&')}` : ''}`));
 }
 
-// Asks for the one person, so a contact far down the list opens too.
+// Asks for the one person, so a contact far down the list opens too. A short ID also matches other people, so read on until it is found.
 export async function fetchContact(api: ApiClient, accountId: string, externalId: string) {
-    const { contacts, canEdit } = await fetchContacts(api, { accountId, search: externalId });
-    return { contact: contacts.find((c) => c.accountId === accountId && c.externalId === externalId) ?? null, canEdit };
+    let cursor: string | null = null, found: Contact | undefined, canEdit: boolean;
+    do {
+        const page: ReturnType<typeof parseContacts> = await fetchContacts(api, { accountId, search: externalId, cursor });
+        found = page.contacts.find((c) => c.accountId === accountId && c.externalId === externalId);
+        canEdit = page.canEdit;
+        cursor = page.nextCursor;
+    } while (!found && cursor);
+    return { contact: found ?? null, canEdit };
 }
 
 // "VIP, Press" -> ["vip","press"]; entries that are not valid tags are dropped and reported.

@@ -14,6 +14,7 @@ import {
 } from '../../../../../../lib/social/calendarGuard.js';
 import { resolveBrand } from '../../../../../../lib/social/resolveBrand.js';
 import { rpc, envConfig, SupabaseError } from '../../../../../../packages/db/supabase-client.js';
+import { readBody } from '../../../../../../lib/social/readBody.js';
 
 const READ_ROLES = ['owner', 'manager', 'editor', 'reviewer', 'analyst', 'viewer'];
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -58,7 +59,7 @@ export async function PATCH(req, { params }) {
     const { id } = await params;
     if (!UUID_RE.test(id || '')) return NextResponse.json({ error: 'invalid_post_id' }, { status: 400, headers: NO_STORE });
     let body;
-    try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers: NO_STORE }); }
+    try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers: NO_STORE }); }
     if (!['cancel', 'restore'].includes(body?.action) || !instant(body?.expectedUpdatedAt)
         || (body.action === 'restore' && (!schedulableInstant(body?.scheduledAt) || Date.parse(body.scheduledAt) <= Date.now() + 60000))) {
         return NextResponse.json({ error: body?.action === 'restore' ? 'invalid_schedule' : 'invalid_body' }, { status: 400, headers: NO_STORE });

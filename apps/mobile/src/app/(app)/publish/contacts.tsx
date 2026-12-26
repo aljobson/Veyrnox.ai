@@ -7,10 +7,11 @@ import { LoadError } from '../../../components/publish/LoadError';
 import { PlanLocked } from '../../../components/publish/PlanLocked';
 import { isPlanLockMessage } from '../../../lib/publishPlanLocked';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { touchTarget } from '../../../lib/a11y';
 import { t } from '../../../lib/i18n';
+import { createPageReader, type Page, type Shown } from '../../../lib/pageReader';
 import { STATUSES, contactsErrorKey, fetchContacts, type Contact, type Subscription } from '../../../lib/publishContacts';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { colors, LIST_END_PADDING } from '../../../theme';
@@ -27,40 +28,34 @@ export default function Contacts() {
     const [status, setStatus] = useState<Subscription | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
-    const [cursor, setCursor] = useState<string | null>(null);
-    const listing = useRef(0), loadingMore = useRef(false);
+    const [hasMore, setHasMore] = useState(false);
+    const [reader] = useState(() => createPageReader<Contact, string, Page<Contact, string>>(contactId));
+    const read = useCallback(async (cursor: string | null) => {
+        const page = await fetchContacts(api, { search, status, cursor });
+        return { rows: page.contacts, next: page.nextCursor };
+    }, [api, search, status]);
+
+    const show = useCallback((shown: Shown<Contact, unknown> | null) => {
+        if (!shown) return;
+        setContacts(shown.rows);
+        setHasMore(shown.hasMore);
+        setError(null);
+    }, []);
 
     const load = useCallback(async () => {
-        const version = ++listing.current;
-        loadingMore.current = false;
         try {
-            const page = await fetchContacts(api, { search, status });
-            if (version !== listing.current) return;
-            setContacts(page.contacts);
-            setCursor(page.nextCursor);
-            setError(null);
+            show(await reader.reload(read));
         } catch (err) {
-            if (version !== listing.current) return;
             setContacts(null);
             setError(t(contactsErrorKey(err)));
         }
-    }, [api, search, status]);
+    }, [read, reader, show]);
 
     async function loadMore() {
-        if (!cursor || loadingMore.current) return;
-        const version = listing.current;
-        loadingMore.current = true;
         try {
-            const page = await fetchContacts(api, { search, status, cursor });
-            if (version !== listing.current) return;
-            const seen = new Set((contacts ?? []).map(contactId));
-            setContacts([...(contacts ?? []), ...page.contacts.filter((c) => !seen.has(contactId(c)))]);
-            setCursor(page.nextCursor);
-            setError(null);
+            show(await reader.more(read));
         } catch (err) {
-            if (version === listing.current) setError(t(contactsErrorKey(err)));
-        } finally {
-            if (version === listing.current) loadingMore.current = false;
+            setError(t(contactsErrorKey(err)));
         }
     }
 
@@ -89,7 +84,7 @@ export default function Contacts() {
                     data={contacts}
                     keyExtractor={contactId}
                     onEndReached={() => { void loadMore(); }}
-                    ListFooterComponent={error ? <LoadError message={error} onRetry={() => { void loadMore(); }} /> : cursor ? <ActivityIndicator color={colors.accent} /> : undefined}
+                    ListFooterComponent={error ? <LoadError message={error} onRetry={() => { void loadMore(); }} /> : hasMore ? <ActivityIndicator color={colors.accent} /> : undefined}
                     contentContainerStyle={{ paddingBottom: LIST_END_PADDING }}
                     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
                     ListEmptyComponent={<Text style={styles.muted}>{t('contacts.none')}</Text>}

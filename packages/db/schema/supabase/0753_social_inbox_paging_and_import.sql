@@ -1,4 +1,4 @@
--- 0752: Publish inbox and contacts. Page past the first 50 conversations and 100 contacts, keep what a contact
+-- 0753: Publish inbox and contacts. Page past the first 50 conversations and 100 contacts, keep what a contact
 -- re-import does not mention, take tags in any language, and store the brand's own comment as its reply.
 -- The list functions of 0309 and 0319 stay, so the previous release keeps working. The replaced functions keep their
 -- arguments and answers.
@@ -35,6 +35,11 @@ BEGIN
       WHERE id=(SELECT m.id FROM public.social_inbox_messages m JOIN public.social_inbox_threads t ON t.id=m.thread_id
         WHERE t.account_id=v_account AND t.kind='comment' AND m.direction='outbound' AND m.provider_message_id IS NULL
           AND m.delivery_status IN ('sending','failed') AND m.body=v_body AND m.created_at>now()-interval '1 day'
+          -- Two conversations can hold the same words. Another one is only right for a reply still on its way
+          -- when the parent is not a conversation we hold.
+          AND (t.provider_thread_id=p_event->>'provider_thread_id' OR (m.delivery_status='sending' AND NOT EXISTS(
+            SELECT 1 FROM public.social_inbox_threads p WHERE p.account_id=v_account AND p.kind='comment'
+              AND p.provider_thread_id=p_event->>'provider_thread_id')))
         ORDER BY (t.provider_thread_id=p_event->>'provider_thread_id') DESC,m.created_at LIMIT 1 FOR UPDATE OF m);
   END LOOP;
 
@@ -70,6 +75,10 @@ BEGIN
     IF jsonb_typeof(e) IS DISTINCT FROM 'object' THEN
       v_results := v_results || jsonb_build_array(jsonb_build_object('ok',false,'code','INVALID_EVENT'));
       CONTINUE;
+    END IF;
+    -- The account's own comment belongs to the conversation it answers.
+    IF e->>'own_comment' = 'true' AND e->>'parent_id' <> '' THEN
+      e := e || jsonb_build_object('provider_thread_id', e->>'parent_id');
     END IF;
     -- Fast path for resends: a message that is already stored is reported, not rewritten, and takes no locks.
     v_account := NULL; v_thread := NULL; v_message := NULL;
@@ -289,8 +298,8 @@ BEGIN
           OR tag#>>'{}' ~ '[,<>[:cntrl:]]'))
     THEN RETURN jsonb_build_object('ok',false,'code','INVALID_CONTACTS'); END IF;
 
-  -- A key the file did not carry keeps what is stored; an empty one clears it. Consent never leaves 'unsubscribed'
-  -- for 'unknown', which is what an empty or missing cell becomes.
+  -- A key the file did not carry keeps what is stored; an empty one clears it. 'unknown' never replaces a
+  -- known consent: it is what an empty cell and an untouched form send.
   PERFORM 1 FROM public.social_inbox_contact_profiles p WHERE p.account_id=p_account_id
     AND p.participant_external_id IN (SELECT btrim(item->>'external_id') FROM jsonb_array_elements(p_contacts) item)
     ORDER BY p.id FOR UPDATE;
@@ -305,8 +314,8 @@ BEGIN
   LEFT JOIN public.social_inbox_contact_profiles prior ON prior.account_id=p_account_id
     AND prior.participant_external_id=btrim(item->>'external_id')
   ON CONFLICT(account_id,participant_external_id) DO UPDATE SET display_name=excluded.display_name,tags=excluded.tags,
-    subscription_status=CASE WHEN stored.subscription_status='unsubscribed' AND excluded.subscription_status='unknown'
-      THEN 'unsubscribed' ELSE excluded.subscription_status END,
+    subscription_status=CASE WHEN excluded.subscription_status='unknown'
+      THEN stored.subscription_status ELSE excluded.subscription_status END,
     notes=excluded.notes,source=excluded.source,
     updated_by_user_id=excluded.updated_by_user_id,updated_at=clock_timestamp();
   INSERT INTO public.social_inbox_actions(brand_id,actor_id,action,detail)

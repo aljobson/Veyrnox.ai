@@ -6,6 +6,7 @@ import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])?$/;
 const https = (value) => typeof value === 'string' && value.length <= 1000 && /^https:\/\/[^/?#\\]/.test(value) && URL.canParse(value);
 const THEMES = new Set(['midnight', 'light', 'sunset']);
@@ -41,7 +42,7 @@ export async function GET(req) {
 
 export async function PUT(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
-  let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+  let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
   const slug = typeof body?.slug === 'string' ? body.slug.trim().toLowerCase() : '';
   const title = typeof body?.title === 'string' ? body.title.trim() : '';
   const bio = typeof body?.bio === 'string' ? body.bio.trim() : '';

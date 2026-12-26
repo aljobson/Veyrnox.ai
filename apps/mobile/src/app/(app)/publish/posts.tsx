@@ -7,9 +7,10 @@ import { networkName } from '../../../lib/networkLogos';
 import { EmptyState } from '../../../components/EmptyState';
 import { formatLocale, t, t as tr } from '../../../lib/i18n';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { fetchPosts, mergePage, postLabel, publishErrorMessage, refreshPosts, targetStatusLabel, type PublishPost } from '../../../lib/publish';
+import { createPageReader, type Page, type Shown } from '../../../lib/pageReader';
+import { fetchPosts, postLabel, publishErrorMessage, targetStatusLabel, type PostsCursor, type PublishPost } from '../../../lib/publish';
 import { colors } from '../../../theme';
 import { HeaderAction } from '../../../components/HeaderAction';
 import { celebrateMoment } from '../../../lib/veyMotion';
@@ -37,39 +38,35 @@ export default function Posts() {
     const [posts, setPosts] = useState<PublishPost[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
-    const [more, setMore] = useState(true);
-    const loadingMore = useRef(false);
-    const loadedFor = useRef(api);
+    const [reader] = useState(() => createPageReader<PublishPost, PostsCursor, Page<PublishPost, PostsCursor>>((post) => post.id));
+    const read = useCallback(async (cursor: PostsCursor | null) => {
+        const rows = await fetchPosts(api, cursor ?? undefined);
+        const last = rows[rows.length - 1];
+        return { rows, next: last?.createdAt ? { createdAt: last.createdAt, id: last.id } : null };
+    }, [api]);
+
+    const show = useCallback((shown: Shown<PublishPost, unknown> | null) => {
+        if (!shown) return;
+        setPosts(shown.rows);
+        setError(null);
+    }, []);
 
     const load = useCallback(async () => {
         try {
-            const first = await fetchPosts(api);
-            const sameBrand = loadedFor.current === api;
-            loadedFor.current = api;
-            setPosts((shown) => (shown && sameBrand ? refreshPosts(shown, first) : first));
-            setMore(first.length > 0);
-            setError(null);
+            show(await reader.reload(read));
         } catch (err) {
             setError(publishErrorMessage(err));
         }
-    }, [api]);
+    }, [read, reader, show]);
 
     // Every return to this screen: disconnecting an account or changing a post elsewhere changes what this list says.
     useFocusEffect(useCallback(() => { void load(); }, [load]));
 
     async function loadMore() {
-        const last = posts?.[posts.length - 1];
-        if (!last?.createdAt || !more || loadingMore.current) return;
-        loadingMore.current = true;
         try {
-            const next = await fetchPosts(api, { createdAt: last.createdAt, id: last.id });
-            const merged = mergePage(posts ?? [], next);
-            setPosts(merged.posts);
-            setMore(merged.added);
-        } catch {
-            setMore(false);
-        } finally {
-            loadingMore.current = false;
+            show(await reader.more(read));
+        } catch (err) {
+            setError(publishErrorMessage(err));
         }
     }
 
@@ -85,8 +82,9 @@ export default function Posts() {
                 <FlatList
                     data={posts}
                     keyExtractor={(p) => p.id}
-                    onEndReached={loadMore}
+                    onEndReached={() => { void loadMore(); }}
                     onEndReachedThreshold={0.4}
+                    ListFooterComponent={error ? <LoadError message={error} onRetry={() => { void loadMore(); }} /> : undefined}
                     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
                     ListEmptyComponent={<EmptyState title={tr('empty.posts.title')} body={tr('empty.posts.body')} actionLabel={tr('empty.posts.action')} href="/publish/compose" />}
                     renderItem={({ item }) => (

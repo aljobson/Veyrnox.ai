@@ -73,10 +73,10 @@ function editor(initialAccounts = [active('A'), active('B')], savedIds = ['A', '
     },
   };
   const compiled = ts.transpileModule(source + '\nexport { Queues };', { compilerOptions: { jsx: ts.JsxEmit.React, jsxFactory: 'React.createElement', module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', 'React', compiled)(id => mocks[id] || (id === 'react/jsx-runtime' ? require(id) : {}), module, module.exports, react);
+  const loaded = { exports: {} };
+  new Function('require', 'module', 'exports', 'React', compiled)(id => mocks[id] || (id === 'react/jsx-runtime' ? require(id) : {}), loaded, loaded.exports, react);
   let tree;
-  function render() { cursor = 0; tree = module.exports.Queues(); first = false; return tree; }
+  function render() { cursor = 0; tree = loaded.exports.Queues(); first = false; return tree; }
   function nodes(node = tree) { return node && typeof node === 'object' ? [node, ...(node.props?.children || []).flatMap(child => nodes(child))] : []; }
   function text(node) { return typeof node === 'string' ? node : (node?.props?.children || []).map(text).join(''); }
   function button(label) { const buttons = nodes().filter(node => node.type === 'button'); const found = buttons.find(node => text(node) === label) || buttons.find(node => text(node).includes(label)); assert.ok(found, `button: ${label}`); return found; }
