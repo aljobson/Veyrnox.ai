@@ -16,7 +16,7 @@ export default function AuthGateHeader() {
     return (
         <div className="flex min-w-0 items-center gap-3">
             <Logo size={28} />
-            <span aria-hidden="true" data-auth-vey className="block h-14 w-[52px] shrink-0 [&>svg]:drop-shadow-none">
+            <span aria-hidden="true" data-auth-vey className="block h-14 w-13 shrink-0 [&>svg]:drop-shadow-none">
                 <VeyCharacter pose="wave" reducedMotion={reduced} />
             </span>
         </div>
