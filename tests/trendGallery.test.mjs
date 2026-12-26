@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { publicTemplateCards } from '../lib/clientTemplates.js';
 import { trendCards } from '../lib/trendCards.js';
 import { GET } from '../app/api/v1/trends/[id]/draft/route.js';
@@ -41,9 +41,17 @@ test('every imported trend is paired with the audited artwork and draft metadata
   for (const row of audit.videos) {
     const item = trendPreviews.find(preview => preview.id === row.id);
     assert.equal(hash(asset('/trends/' + row.id + '.webp')), row.posterSha256, row.id);
-    assert.equal(item.playable, !!row.videoSha256);
-    if (item.playable) assert.equal(hash(asset('/trends/' + row.id + '.mp4')), row.videoSha256, row.id);
-    else assert.equal(existsSync(new URL('../public/trends/' + row.id + '.mp4', import.meta.url)), false, row.id);
+    assert.equal(item.playable, true, row.id);
+    const video = asset('/trends/' + row.id + '.mp4');
+    assert.equal(hash(video), row.videoSha256, row.id);
+    assert.notEqual(row.videoSha256, row.excludedClipSha256, row.id);
+    assert.equal(video.toString('ascii', 4, 8), 'ftyp', row.id);
+    assert.ok(video.includes('avc1') && !video.includes('soun'), row.id);
+    if (row.previewOrigin) {
+      assert.equal(item.previewSeconds, 4, row.id);
+      assert.equal(item.previewSeconds, row.previewSeconds, row.id);
+      assert.equal(!!row.videoUrl, row.previewOrigin === 'silent-excerpt', row.id);
+    }
     assert.equal('prompt' in item, false);
   }
 });
