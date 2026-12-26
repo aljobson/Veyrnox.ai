@@ -130,7 +130,7 @@ export function CatalogTemplateRun({ item, provider, runs, t }) {
     <button type="button" onClick={openDialog} className="vx-press inline-flex min-h-11 items-center rounded-full bg-vx-accent px-4 text-sm font-extrabold text-vx-accent-ink">{t('app.templates.useTemplate')}</button>
     {open && <Modal onCancel={close} aria-labelledby={`run-${item.catalogId}`} className="items-center justify-center p-4">
       <section className="max-h-[92dvh] w-full min-w-0 max-w-lg overflow-y-auto rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-2xl sm:p-5">
-        <div className="flex items-start justify-between gap-4"><div><h3 id={`run-${item.catalogId}`} className="text-xl font-black wrap-anywhere">{item.name}</h3><p className="mt-1 text-sm font-bold text-vx-money">{t('app.templates.price', { count: submitted?.credits ?? credits })}</p></div><button type="button" disabled={sending} onClick={close} aria-label={t('app.templates.close')} className="min-h-11 min-w-11 text-xl">×</button></div>
+        <div className="flex items-start justify-between gap-4"><div><h3 id={`run-${item.catalogId}`} className="text-xl font-black wrap-anywhere">{item.name}</h3><p className="mt-1 text-sm font-bold text-vx-money">{t('app.templates.price', { count: submitted?.credits ?? credits })}</p></div><button type="button" disabled={sending} onClick={close} aria-label={t('app.templates.close')} className="min-h-11 min-w-11 text-xl"><Icon name="close" size={18} className="mx-auto" /></button></div>
         {submitted ? <TemplateRunResult jobId={submitted.jobId} credits={submitted.credits} owner={submitted.owner} provider={provider} onSettled={settled} onAgain={again} /> : <>
           {item.prices?.length > 0 && <fieldset disabled={locked} className="mt-3"><legend className="text-sm font-bold">{t('app.templates.resolution')}</legend><div className="mt-2 flex flex-wrap gap-2">{item.prices.map(entry => <button key={entry.resolution} type="button" aria-pressed={resolution === entry.resolution} onClick={() => setResolution(entry.resolution)} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent aria-pressed:text-vx-accent-ink">{entry.resolution} · {entry.credits}</button>)}</div></fieldset>}
           {max > 0 ? <><section data-testid="template-subject-guide" data-subject={subject.subject} aria-labelledby={`how-${item.catalogId}`} className="mt-3 text-sm leading-5">
@@ -153,12 +153,12 @@ export function CatalogTemplateRun({ item, provider, runs, t }) {
                   <button key={step} type="button" className="min-h-11 min-w-11 rounded-lg hover:bg-vx-panel disabled:opacity-35"
                     aria-label={`${t(step < 0 ? 'app.create.sources.moveEarlier' : 'app.create.sources.moveLater')} · ${index + 1}`}
                     disabled={locked || index + step < 0 || index + step >= files.length} onClick={() => move(index, step)}>
-                    {step < 0 ? '↑' : '↓'}
+                    <Icon name={step < 0 ? 'arrowUp' : 'arrowDown'} size={18} className="mx-auto" />
                   </button>
                 ))}
                 <button type="button" className="min-h-11 min-w-11 rounded-lg text-xl hover:bg-vx-panel" disabled={locked}
                   aria-label={`${t('app.oddlings.removeReference')} · ${index + 1}`}
-                  onClick={() => changePhotos(files.filter((_, i) => i !== index))}>×</button>
+                  onClick={() => changePhotos(files.filter((_, i) => i !== index))}><Icon name="close" size={18} className="mx-auto" /></button>
               </li>
             ))}
           </ol>}
