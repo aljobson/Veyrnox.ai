@@ -7,7 +7,7 @@ import { useAdminMutation } from '../_components/useAdminMutation';
 import { AiControls } from './AiControls';
 import { RUNTIME_SWITCHES, runtimeSwitchState } from '../../../../../lib/runtimeSwitches';
 export default function Page() {
-  return <><AppNav /><Main><AdminPanel title="On/off switches" endpoint="/admin/switches" description="Pause new activity without changing deployment settings.">
+  return <><AppNav /><Main><AdminPanel signInFirst title="On/off switches" endpoint="/admin/switches" description="Pause new activity without changing deployment settings.">
     {(data,refresh,offline) => <Switches data={data} refresh={refresh} offline={offline} />}
   </AdminPanel></Main></>;
 }

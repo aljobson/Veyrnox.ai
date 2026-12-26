@@ -8,7 +8,7 @@ export default function Page() {
   const [ticket,setTicket]=useState(''),[status,setStatus]=useState(''),[before,setBefore]=useState(null);
   const query=new URLSearchParams(ticket?{ticket}:status?{status}:{});if(before)query.set('before',JSON.stringify(before));
   const choose=id=>{setTicket(id);setBefore(null);};
-  return <><AppNav /><Main><AdminPanel title="Support" endpoint={'/admin/support?'+query} description="Private ticket inbox. Replies are stored here; no email is sent.">
+  return <><AppNav /><Main><AdminPanel signInFirst title="Support" endpoint={'/admin/support?'+query} description="Private ticket inbox. Replies are stored here; no email is sent.">
     {(data,refresh,offline)=><>
       <p>Intake is off until an owner enables it. There is no user-facing support form in this build. No AI agent is connected or invoked.</p>
       {!ticket?<>

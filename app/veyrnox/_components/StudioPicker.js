@@ -89,6 +89,7 @@ function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, sa
 }
 
 function DurationRail({ model, seconds, setSeconds, tier, label, priceReady, showModels, say }) {
+  const priceId = useId();
   const steps = priceReady ? lengthSteps(model, tier) : [];
   const index = steps.findIndex(item => item.seconds === seconds);
   const value = outputDurationLabel(model, seconds);
@@ -105,8 +106,9 @@ function DurationRail({ model, seconds, setSeconds, tier, label, priceReady, sho
     </div>
     <div className={styles.stops}>
       {steps.map((item, i) => <button type="button" key={item.label} aria-pressed={i === index}
-        title={creditLabel(item.price)} aria-description={creditLabel(item.price)}
+        title={creditLabel(item.price)} aria-describedby={priceId + '-' + item.seconds}
         onClick={() => setSeconds(item.seconds)}>{item.label}</button>)}
+      {steps.map(item => <span key={item.label + '-price'} id={priceId + '-' + item.seconds} hidden>{creditLabel(item.price)}</span>)}
     </div>
   </>;
 }
@@ -122,6 +124,7 @@ function FrameShape({ ratio }) {
 }
 
 function Settings({ model, choices, showModels, nameOf, priceReady, setModelId, ratio, setAspect, seconds, setSeconds, tier, setResolution, saveSize, setSaveSize, say, t }) {
+  const descriptionId = useId();
   const video = model.kind === 'video';
   const variants = resolutionVariants(model.id, choices);
   const size = tierLabel(tier) || resolutionLabel(model, choices);
@@ -159,7 +162,7 @@ function Settings({ model, choices, showModels, nameOf, priceReady, setModelId, 
           const { tierId, offer, price } = choice;
           const item = offer.model;
           const description = nameOf(item) + ' · ' + creditLabel(price);
-          return <button key={label} type="button" aria-label={label} aria-description={description}
+          return <button key={label} type="button" aria-label={label} aria-describedby={descriptionId + '-' + label}
             data-native-size={label} title={description} aria-pressed={model.id === item.id && size === label}
             onClick={() => {
               if (item.id !== model.id) setModelId(item.id);
@@ -170,6 +173,9 @@ function Settings({ model, choices, showModels, nameOf, priceReady, setModelId, 
               <small>{creditLabel(price)}</small></>}
           </button>;
         })}
+        {native.map(({ label, offer, price }) => <span key={label + '-description'} id={descriptionId + '-' + label} hidden>
+          {nameOf(offer.model)} · {creditLabel(price)}
+        </span>)}
       </div>
     </fieldset> : size && <fieldset><legend>{say('resolution')}</legend><p>{size}</p></fieldset>}
     <details className={styles.save} open={!video || !!saveSize}>
