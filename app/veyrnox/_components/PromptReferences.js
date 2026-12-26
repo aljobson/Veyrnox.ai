@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { publicSlotMax } from '../../../lib/generationSourceSlots.mjs';
 import { publicModelId } from '../../../lib/publicModelIds.js';
-import { writeStudioDraft, LANDING_DRAFT_KEY } from '../_lib/landingDraft';
+import { writeStudioDraft } from '../_lib/landingDraft';
 import { templateImageFileError, writeTemplateMediaHandoff } from '../_lib/templateMediaHandoff';
 import { workflowOffers } from '../_lib/createWorkflows';
 import { Icon } from './Icon';
@@ -87,10 +87,10 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
     if (blocked || !attached) return;
     const key = 'ref-' + crypto.randomUUID();
     try {
-      const value = prompt.trim();
-      if (value) {
-        if (!writeStudioDraft(window.sessionStorage, { prompt: value, model: model.id, aspect: ratio })) throw Error('draft');
-      } else window.sessionStorage.removeItem(LANDING_DRAFT_KEY);
+      // A reference alone is enough. The suggested instruction stays editable in Create.
+      const brief = !video ? 'editBrief' : items.some(item => item.frames.length > 1) ? 'clipBrief' : 'motionBrief';
+      const value = prompt.trim() || say(brief);
+      if (!writeStudioDraft(window.sessionStorage, { prompt: value, model: model.id, aspect: ratio })) throw Error('draft');
       const media = files.length === 1 ? { image: files[0] } : { images: files };
       if (!writeTemplateMediaHandoff(window, { templateId: key, modelId: model.id, ...media })) throw Error('media');
     } catch {
