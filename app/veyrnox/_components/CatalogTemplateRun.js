@@ -11,13 +11,14 @@ import { Modal } from './Modal.js';
 import { TemplateRunResult } from './TemplateRunResult.js';
 
 function ReferenceThumbnail({ file }) {
-  const photo = useRef(null);
+  const [preview, setPreview] = useState(null);
   useEffect(() => {
     const url = URL.createObjectURL(file);
-    photo.current.src = url;
+    if (url.startsWith('blob:')) setPreview({ file, src: url.replace(/[<>"]/g, encodeURIComponent) });
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return <img ref={photo} alt={file.name} className="h-14 w-14 shrink-0 rounded-lg bg-black object-contain" />;
+  if (preview?.file !== file) return null;
+  return <img src={preview.src} alt={file.name} className="h-14 w-14 shrink-0 rounded-lg bg-black object-contain" />;
 }
 
 export function CatalogTemplateRun({ item, provider, runs, t }) {
