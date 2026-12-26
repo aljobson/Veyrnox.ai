@@ -60,7 +60,7 @@ If a build starts failing after a dependency change, bisect these three first.
   per `user_id`. Every mutation goes through `ledger_debit` / `ledger_refund` /
   `ledger_grant` / `signup_grant` / `grant_store_trial_credits` (ADR-0313 amendment 2) / `expire_free_credits` / `credit_top_up` /
   `apply_top_up_refund` / `admin_credit_clawback_guarded` / `subscription_grant` / `expire_subscription_credits` /
-  `reverse_subscription_grant` / `referral_sweep` (ADR-0071: grants through `ledger_grant`,
+  `reverse_subscription_grant` / `referral_sweep` / `referral_earnings_sweep` (ADR-0071, ADR-0411: grants through `ledger_grant`,
   clawbacks as `reverse:referral`) RPC — never a raw `INSERT INTO ledger_entries` or a raw
   `UPDATE credit_balances`.
 - **Frozen accounts** (#97): `apply_top_up_refund` and `apply_dispute_event`
@@ -95,6 +95,8 @@ If a build starts failing after a dependency change, bisect these three first.
   `CHECKIN_ENABLED` is exactly `"true"` or `APP_RUNTIME_FLAGS` has `"checkin": true`.
   Absent means off. On in production since 2026-10-24 (owner), in `APP_RUNTIME_FLAGS`
   since 2026-11-16; set the key to false to turn it off.
+- **Referral programme v2** (ADR-0411): `referral_earnings_sweep` is the only writer of `referral_earnings`; a payment earns under it or under ADR-0071, never both. Off until
+  `set_referral_program(true)`; the public page also needs `APP_RUNTIME_FLAGS` `"referralProgram": true`.
 - **Recap** (ADR-0407): `build_user_recap` is the only writer of `user_recaps`; it reads jobs and writes no money or job row. Only for the
   verified account. `APP_RUNTIME_FLAGS` key `recap`: `"owner"` is administrators, `true` is everyone, anything else is off.
 - **Own-voice cloning** (ADR-0404): `own_voice_reserve` / `own_voice_complete` / `own_voice_remove` are the only
