@@ -34,3 +34,14 @@ test('a series leads with its first watchable episode and still lists every epis
   assert.equal(links.length, 3);
   for (const n of [1, 2, 3]) assert.ok(html.includes(`${n}. Part ${n}`));
 });
+
+test('the series Play names its season, and is described by the text beside it', () => {
+  const html = render({ ...film, content_type: 'SERIES', seasons: [
+    { id: 's1', position: 1, episodes: [{ ...episode(1, 'locked') }] },
+    { id: 's2', position: 2, episodes: [{ ...episode(2, 'free'), position: 1 }] },
+  ] });
+  const [, link, line] = html.match(/(<a[^>]*\/social-cinema\/watch\/[^>]*>)[^<]*<\/a><p([^>]*>[^<]*)<\/p>/);
+  assert.match(line, /Season 2, episode 1 · Part 2/i);
+  assert.doesNotMatch(link, /aria-label=/);
+  assert.equal(link.match(/aria-describedby="([^"]*)"/)[1], line.match(/id="([^"]*)"/)[1]);
+});

@@ -84,6 +84,7 @@ export function TitlePage({ id }) {
   const series = title.content_type === 'SERIES';
   // What the large Play opens: the film itself, or a series' first episode this viewer can watch.
   const first = series ? title.seasons.flatMap((s) => s.episodes).find(playable) : playable(title) ? title : null;
+  const firstSeason = series && first ? title.seasons.find((s) => s.episodes.includes(first)) : null;
 
   return <div className="mx-auto max-w-[1300px] px-4 py-10 pb-40 sm:px-6 sm:py-16 sm:pb-32"><div className="max-w-[952px]">
     <p className="mb-4 text-xs font-semibold text-vx-accent">{editorialMembership ? t('cinema.title.kicker', { detail: t('cinema.title.position', { season: editorialMembership.series.season, episode: editorialMembership.episode.position }) }) : t('cinema.title.kicker', { detail: tOr(t, `cinema.type.${title.content_type}`, title.content_type) })}</p>
@@ -93,8 +94,8 @@ export function TitlePage({ id }) {
     <p className="mt-3 text-vx-fg-muted">{rich(t('cinema.title.by'), { creator: <Link href={localize('/social-cinema')} className="underline">{title.creator?.display_name}</Link> })} · {title.language}{title.categories?.length ? ` · ${title.categories.map(slug => tOr(t, `cinema.category.${slug}`, slug)).join(', ')}` : ''}{title.ai_disclosures?.length ? t('cinema.title.aiDisclosures', { disclosures: title.ai_disclosures.map(code => tOr(t, `cinema.disclosure.${code}`, code)).join(', ') }) : ''}</p>
     {cinemaDescription(title.synopsis) && <p className="mt-6 max-w-2xl leading-relaxed text-vx-fg-body wrap-break-word">{cinemaDescription(title.synopsis)}</p>}
     {first && <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Link href={watchHref(first)} aria-label={series ? `${t("cinema.titlePage.play")}, ${first.title}` : undefined} className="inline-flex min-h-12 items-center rounded-full bg-vx-accent px-8 text-base font-bold text-vx-accent-ink hover:bg-vx-accent-hover">{t("cinema.titlePage.play")}</Link>
-      <p className="min-w-0 font-vx-mono text-xs text-vx-fg-muted wrap-break-word">{series ? `${first.position}. ${first.title}` : accessLine(first)}</p>
+      <Link href={watchHref(first)} aria-describedby="title-play-detail" className="inline-flex min-h-12 items-center rounded-full bg-vx-accent px-8 text-base font-bold text-vx-accent-ink hover:bg-vx-accent-hover">{t("cinema.titlePage.play")}</Link>
+      <p id="title-play-detail" className="min-w-0 font-vx-mono text-xs text-vx-fg-muted wrap-break-word">{series ? `${t('cinema.title.position', { season: firstSeason.position, episode: first.position })} · ${first.title}` : accessLine(first)}</p>
     </div>}
     <CinemaShare key={id} id={id} title={title.title} />
     <CinemaRetentionControls contentId={id} />
