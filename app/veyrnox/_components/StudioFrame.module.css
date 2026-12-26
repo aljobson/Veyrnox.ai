@@ -1,15 +1,16 @@
 .frame {
+  /* Inherit Veyrnox mint in both themes. Reserve warm fills for actions. */
   --studio-accent: #ff723d;
-  --vx-accent: 255 120 71;
-  --vx-accent-hover: 255 153 100;
-  --vx-accent-ink: 36 14 3;
+  --studio-action: 255 120 71;
+  --studio-action-hover: 255 153 100;
+  --studio-action-ink: 36 14 3;
   --vx-base: 11 11 11;
   --vx-panel: 24 23 25;
   --vx-fg: 250 249 248;
   --vx-fg-body: 226 224 222;
   --vx-fg-muted: 171 166 164;
   --halo: #fd5b272f;
-  --paper: #0e0908ed;
+  --paper: #0d0d0ded;
   --hairline: rgb(var(--vx-fg) / .13);
   position: relative;
   min-height: 100dvh;
@@ -17,9 +18,9 @@
   color: rgb(var(--vx-fg));
 }
 :global(html[data-theme="light"]) .frame {
-  --vx-accent: 172 58 10;
-  --vx-accent-hover: 146 48 10;
-  --vx-accent-ink: 255 255 255;
+  --studio-action: 172 58 10;
+  --studio-action-hover: 146 48 10;
+  --studio-action-ink: 255 255 255;
   --vx-base: 255 253 251;
   --vx-panel: 246 242 239;
   --vx-fg: 27 22 20;
@@ -29,7 +30,10 @@
   --paper: #fffcfa;
 }
 .frame:has(.main) {
-  background: radial-gradient(ellipse min(48vw,610px) 540px at 50% 120px, var(--halo), transparent 96%), rgb(var(--vx-base));
+  background:
+    radial-gradient(ellipse min(41vw,510px) 440px at 34% 124px, rgb(var(--vx-accent) / .12), transparent 94%),
+    radial-gradient(ellipse min(42vw,540px) 500px at 66% 120px, var(--halo), transparent 96%),
+    rgb(var(--vx-base));
 }
 .frame:has(.main)::before {
   content: '';
@@ -90,7 +94,7 @@
   .frame > :global(.vx-sidebar) nav button { font-size: 12px; padding-top: 4px; }
   .frame > :global(.vx-sidebar) nav a[aria-current] {
     color: rgb(var(--vx-accent));
-    background: linear-gradient(165deg, #ff6b362b, transparent 66%);
+    background: linear-gradient(165deg, rgb(var(--vx-accent) / .16), transparent 80%);
   }
   :global(html[data-vx-rail]) .frame > :global(.vx-sidebar) nav { padding-inline: 5px; }
   :global(html[data-vx-rail]) .frame > :global(.vx-sidebar) > div:first-child { padding: 0; }
@@ -139,9 +143,9 @@
   min-height: 32px; padding: 0 16px; font-size: 13px; color: rgb(var(--vx-fg-body)); border-radius: 30px; cursor: pointer;
 }
 .tabs > [aria-pressed="true"], .tabs > :hover, .chips > [aria-pressed="true"], .chips > :hover {
-  color: rgb(var(--vx-fg));
-  background: rgb(var(--vx-fg) / .08);
-  box-shadow: inset 0 0 0 1px var(--hairline), inset 0 -6px 12px #ff6c3236;
+  color: rgb(var(--vx-accent-hover));
+  background: rgb(var(--vx-accent) / .11);
+  box-shadow: inset 0 0 0 1px rgb(var(--vx-accent) / .35);
 }
 .composer {
   min-height: 164px;
@@ -149,7 +153,7 @@
   background: var(--paper);
   border-radius: 22px;
   border: 1px solid #ff8c553d;
-  box-shadow: 0 -14px 44px -10px #fe5b232e, 0 -2px 5px #ff712220;
+  box-shadow: -16px -12px 42px -16px rgb(var(--vx-accent) / .16), 16px -12px 42px -16px #fe5b232e;
   display: flex; flex-direction: column; gap: 4px;
 }
 .hero :global(.vx-prompt-ring):has([data-panel]) { z-index: 35; }
@@ -165,7 +169,14 @@
 .controls > span { display: flex; align-items: center; cursor: auto; }
 .controls button:hover, .prompt .addMedia:hover { background: rgb(var(--vx-fg) / .1); }
 .controls .generate { margin-inline-start: auto; gap: 6px; padding: 0; }
-.generate span { display: grid; place-items: center; background: rgb(var(--vx-accent)); color: rgb(var(--vx-accent-ink)); height: 32px; width: 32px; border-radius: 50%; }
+.generate > svg, .generate bdi, .prompt .addMedia { color: rgb(var(--vx-accent)); }
+.frame [data-create-cost-card] :global(.bg-vx-accent),
+.composer[data-testid="whole-clip-prompt"] :global(.bg-vx-accent) {
+  --vx-accent: var(--studio-action);
+  --vx-accent-hover: var(--studio-action-hover);
+  --vx-accent-ink: var(--studio-action-ink);
+}
+.generate span { display: grid; place-items: center; background: rgb(var(--studio-action)); color: rgb(var(--studio-action-ink)); height: 32px; width: 32px; border-radius: 50%; }
 .controls button:disabled { cursor: not-allowed; opacity: .5; }
 .chips { gap: 6px; overflow-x: auto; scrollbar-width: none; margin-top: 12px; }
 .chips > * { padding: 0 11px; background: rgb(var(--vx-fg) / .045); border: 1px solid var(--hairline); }
