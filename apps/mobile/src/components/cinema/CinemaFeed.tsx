@@ -8,7 +8,7 @@ import { PAGER_INSET, pageIndex } from '../../lib/cinemaFeedPaging';
 import { fetchFeedPage, type CinemaTitle, type Cursor } from '../../lib/cinema';
 import { MIN_TARGET } from '../../lib/a11y';
 import { t } from '../../lib/i18n';
-import { colors } from '../../theme';
+import { colors, tokensForScheme } from '../../theme';
 
 const VIEWABILITY = { itemVisiblePercentThreshold: 80 } as const;
 
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     more: { minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 20 },
     moreText: { color: colors.accent, fontWeight: '600' },
     pager: { position: 'absolute', right: PAGER_INSET, top: 0, bottom: 0, justifyContent: 'center', gap: 8 },
-    pagerButton: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TARGET / 2, backgroundColor: 'rgba(0,0,0,0.35)' },
+    pagerButton: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TARGET / 2, backgroundColor: tokensForScheme('dark').mediaShade },
     pagerUp: { transform: [{ rotate: '180deg' }] },
     error: { color: colors.danger },
     muted: { color: colors.muted },
