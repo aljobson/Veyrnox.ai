@@ -5,6 +5,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { unitPrice, activeTierOf } from '../_lib/createSwitchPrice';
 import { creditLabel } from '../_lib/modelPricing';
+import { resolutionVariants } from '../_lib/modelVariants';
+import { searchStudioModels } from '../_lib/searchStudioModels.mjs';
+import { outputSizes } from '../_lib/referencePlan.mjs';
 import { Icon } from './Icon';
 import styles from './StudioPicker.module.css';
 
@@ -28,13 +31,18 @@ export function ModelMark({ model }) {
   </svg>;
 }
 
+function resolutionLabel(model, choices) {
+  return resolutionVariants(model.id, choices).find(row => row.model.id === model.id)?.label
+    || model.presentation?.resolutionLabel;
+}
+
 function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, say }) {
   const [search, setSearch] = useState('');
   const field = useRef(null);
   useEffect(() => { field.current?.focus({ preventScroll: true }); }, []);
   const rows = choices.map(item => {
     const name = nameOf(item);
-    const sizes = item.resolutionTiers?.options.map(o => o.id) || [item.presentation?.resolutionLabel];
+    const sizes = item.resolutionTiers?.options.map(o => o.id) || [resolutionLabel(item, choices)];
     const duration = item.durations?.includes(seconds) ? seconds : item.durations?.[0] || 5;
     const length = item.kind === 'video' && outputDurationLabel(item, duration);
     const price = unitPrice(item, item.id === model.id ? tier : activeTierOf(item), duration);
@@ -42,9 +50,7 @@ function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, sa
       item.presentation?.audioIncluded && say('sound'), priceReady && creditLabel(price)].filter(Boolean).join(' · ');
     return { item, name, detail };
   });
-  const terms = search.toLowerCase().match(/\S+/g) || [];
-  const matches = rows.filter(({ name, detail }) =>
-    terms.every(term => (name + ' ' + detail).toLowerCase().includes(term)));
+  const { matches, suggestions } = searchStudioModels(rows, search);
   return <>
     <label className={styles.search}>
       <Icon name="search" />
@@ -59,7 +65,7 @@ function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, sa
     </label>
     <div className={styles.results}>
       <p role="status">{matches.length ? say('models') : say('alternatives')}</p>
-      {(matches.length ? matches : rows).map(({ item, name, detail }) => (
+      {(matches.length ? matches : suggestions).map(({ item, name, detail }) => (
         <button type="button" key={item.id} onClick={() => pick(item.id)} aria-pressed={model.id === item.id}>
           <span className={styles.tile}><ModelMark model={item} /></span>
           <span><strong>{name}</strong>{detail && <small>{detail}</small>}</span>
@@ -93,10 +99,11 @@ function FrameShape({ ratio }) {
   </svg>;
 }
 
-function Settings({ model, ratio, setAspect, lengths, seconds, setSeconds, tier, setResolution, say, t }) {
+function Settings({ model, choices, setModelId, ratio, setAspect, lengths, seconds, setSeconds, tier, setResolution, saveSize, setSaveSize, say, t }) {
   const video = model.kind === 'video';
-  const size = tier?.id || model.presentation?.resolutionLabel;
-  const exports = video ? ['480p', '720p', '1080p', '4K'] : ['1K', '2K', '4K'];
+  const variants = resolutionVariants(model.id, choices);
+  const size = tier?.id || resolutionLabel(model, choices);
+  const exports = outputSizes(model.kind);
   return <div className={styles.settings}>
     {!!model.aspects?.length && <fieldset>
       <legend>{say('aspect')}</legend>
@@ -114,17 +121,29 @@ function Settings({ model, ratio, setAspect, lengths, seconds, setSeconds, tier,
       {tier ? <div className={styles.segments}>
         {model.resolutionTiers.options.map(({ id }) => <button key={id} type="button"
           aria-pressed={tier.id === id} onClick={() => setResolution({ model: model.id, id })}>{id}</button>)}
+      </div> : variants.length ? <div className={styles.segments}>
+        {variants.map(({ label, model: option }) => <button key={option.id} type="button"
+          aria-pressed={model.id === option.id} onClick={() => setModelId(option.id)}>{label}</button>)}
       </div> : <p>{size}</p>}
     </fieldset>}
-    <fieldset className={styles.export}>
-      <legend>{say('export')}</legend>
+    <fieldset>
+      <legend>{say('saveSize')}</legend>
+      <div className={styles.segments}>
+        {['', ...exports].map(value => <button key={value} type="button" aria-pressed={saveSize === value}
+          aria-label={say('saveSize') + ' · ' + (value || say('original'))}
+          onClick={() => setSaveSize(value)}>{value || say('original')}</button>)}
+      </div>
+      {saveSize && <small role="status">{say('sizeHint')}</small>}
+    </fieldset>
+    <details className={styles.export}>
+      <summary className="cursor-pointer py-1">{say('export')}</summary>
       <div className={styles.segments}>
         {exports.map(value => <Link key={value} prefetch={false}
           href={'/app/create?workflow=' + model.kind + '&finish=1&exportSize=' + value}>
           {value}<Icon name="arrowUpRight" size={13} />
         </Link>)}
       </div>
-    </fieldset>
+    </details>
   </div>;
 }
 
@@ -139,10 +158,12 @@ export function StudioPicker(props) {
   const wrapper = useRef(null);
   const panelId = useId();
   const summary = [ratio, video && outputDurationLabel(model, seconds),
-    tier?.id || model.presentation?.resolutionLabel].filter(Boolean).join(' / ');
+    tier?.id || resolutionLabel(model, props.choices)].filter(Boolean).join(' / ')
+    + (props.saveSize ? ' → ' + props.saveSize : '');
   const routes = video ? modeRoutes.video : modeRoutes.image;
   const label = panel === 'mode' ? say('workflow') : panel === 'models' ? t('slip.model') : say('options');
-  const mode = props.attached ? say(video ? 'mode.reference' : 'mode.edit')
+  const { reference } = props;
+  const mode = props.attached ? say('mode.' + reference.mode)
     : say(video ? 'videoMode' : 'imageMode');
   useEffect(() => {
     if (!panel) return;
@@ -171,7 +192,7 @@ export function StudioPicker(props) {
   return <div className={styles.picker} ref={wrapper} onKeyDown={event => {
     if (panel && event.key === 'Escape') { event.preventDefault(); close(); }
   }}>
-    {props.attached ? <span className={styles.attached}>{mode}</span> : <button {...modeButton} className={styles.mode}>
+    {props.attached && reference.modes.length === 1 ? <span className={styles.attached}>{mode}</span> : <button {...modeButton} className={styles.mode}>
       {mode}<Icon name="chevronDown" size={12} />
     </button>}
     <button {...toggle('models')} className={styles.model} aria-label={t('slip.model') + ' · ' + nameOf(model)}>
@@ -184,9 +205,17 @@ export function StudioPicker(props) {
       className={styles.popover} data-panel={panel}>
       {panel === 'models' ? <ModelList {...props} pick={id => { setModelId(id); close(); }} />
         : panel === 'settings' ? <Settings {...props} />
-        : <div className={styles.modes}>
+        : props.attached ? <div className={styles.modes}>
+          {reference.modes.map(key => <button type="button" key={key} aria-pressed={key === reference.mode}
+            onClick={() => { reference.setMode(key); close(); }}>
+            {say('mode.' + key)}{key === reference.mode && <Icon name="check" />}
+          </button>)}
+        </div> : <div className={styles.modes}>
           <button type="button" onClick={close}><Icon name="check" />{mode}</button>
-          {Object.entries(routes).map(([key, copy]) =>
+          {Object.entries(routes).map(([key, copy]) => ['animate','reference','frames','extend','restyle','edit'].includes(key) ?
+            <button key={key} type="button" onClick={() => { close(); reference.choose(key); }}>
+              {say(copy)}<Icon name="plus" size={15} />
+            </button> :
             <Link key={key} prefetch={false} href={'/app/create?workflow=' + key}>
               {say(copy)}<Icon name="arrowUpRight" />
             </Link>)}
