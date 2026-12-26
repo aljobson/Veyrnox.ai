@@ -2,7 +2,7 @@ import LegalLink from '../../../components/LegalLink';
 import { REFERRAL_PROGRAM_TERMS } from '../../../lib/referralProgram.js';
 import { rich } from '../../../lib/i18n/rich';
 
-const RULES = ['counts', 'not', 'credits', 'limits', 'refunds', 'new', 'privacy', 'tell'];
+const RULES = ['rule.counts', 'rule.not', 'rule.credits', 'rule.limits', 'rule.refunds', 'rule.new', 'rule.privacy', 'rule.tell'];
 
 export function ReferralTerms({ say, t }) {
   const vars = {
@@ -16,8 +16,8 @@ export function ReferralTerms({ say, t }) {
       <dl className="mt-8 border-t border-vx-border">
         {RULES.map((rule) => (
           <div key={rule} className="grid gap-1 border-b border-vx-border py-4 sm:grid-cols-[220px_1fr] sm:gap-6">
-            <dt className="font-bold">{say(`rule.${rule}.name`)}</dt>
-            <dd className="leading-[1.65] text-vx-fg-body">{say(`rule.${rule}.text`, vars)}</dd>
+            <dt className="font-bold">{say(`${rule}.name`)}</dt>
+            <dd className="leading-[1.65] text-vx-fg-body">{say(`${rule}.text`, vars)}</dd>
           </div>
         ))}
       </dl>
