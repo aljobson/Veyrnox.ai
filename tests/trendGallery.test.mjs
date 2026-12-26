@@ -49,12 +49,15 @@ test('every imported trend is paired with the audited artwork and draft metadata
     assert.notEqual(row.videoSha256, row.excludedClipSha256, row.id);
     assert.equal(video.toString('ascii', 4, 8), 'ftyp', row.id);
     if (item.previewSeconds != null || row.previewOrigin) {
-      assert.ok(['silent-excerpt', 'archived-excerpt', 'library-excerpt'].includes(row.previewOrigin), row.id);
+      assert.ok(['silent-excerpt', 'archived-excerpt', 'local-3d-render'].includes(row.previewOrigin), row.id);
       assert.equal(item.previewSeconds, 4, row.id);
       assert.equal(item.previewSeconds, row.previewSeconds, row.id);
       assert.equal(!!row.videoUrl, row.previewOrigin === 'silent-excerpt', row.id);
-      if (row.previewOrigin === 'library-excerpt') {
-        assert.equal(hash(asset(row.previewSourcePath)), row.previewSourceSha256, row.id);
+      assert.equal(row.previewSourceTrend, undefined, row.id);
+      if (row.previewOrigin === 'local-3d-render') {
+        assert.equal(row.renderedForPromptSha256, row.promptSha256, row.id);
+        assert.equal(row.posterOrigin, 'preview-frame', row.id);
+        assert.equal(row.previewSourcePath, undefined, row.id);
       }
       if (row.previewOrigin === 'archived-excerpt') {
         assert.match(row.previewSourceCommit, /^[a-f0-9]{40}$/, row.id);
@@ -76,7 +79,7 @@ test('Trends previews have one silent H.264 track and short clips match their ba
   for (const item of trendPreviews) {
     const file = fileURLToPath(new URL('../public/trends/' + item.id + '.mp4', import.meta.url));
     const { streams, format } = JSON.parse(execFileSync('ffprobe', [
-      '-v', 'error', '-show_entries', 'stream=codec_type,codec_name:format=duration', '-of', 'json', file,
+      '-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height:format=duration', '-of', 'json', file,
     ], { encoding: 'utf8' }));
     assert.equal(streams.length, 1, item.id);
     assert.equal(streams[0].codec_type, 'video', item.id);
@@ -84,6 +87,9 @@ test('Trends previews have one silent H.264 track and short clips match their ba
     assert.ok(Number(format.duration) > 0, item.id);
     if (item.previewSeconds != null) {
       assert.ok(Math.abs(Number(format.duration) - item.previewSeconds) < 0.1, item.id);
+      if (audit.videos.find(row => row.id === item.id).previewOrigin === 'local-3d-render') {
+        assert.equal(item.ratio, streams[0].width + ' / ' + streams[0].height, item.id);
+      }
     }
   }
 });
