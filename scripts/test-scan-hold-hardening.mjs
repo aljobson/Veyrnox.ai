@@ -36,6 +36,7 @@ async function person(admin = false) {
     const auth = randomUUID();
     await a.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@test.invalid`]);
     const u = await one(a, 'UPDATE public.users SET is_admin=$2 WHERE auth_id=$1 RETURNING id', [auth, admin]);
+    if (admin) await a.query("INSERT INTO public.admin_roles(user_id,role) VALUES($1,'owner')", [u.id]);
     return { auth, id: u.id };
 }
 async function image(user) {

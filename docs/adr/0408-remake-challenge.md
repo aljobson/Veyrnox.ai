@@ -29,7 +29,7 @@ We have no Discord. Our matching feature is the template swap (ADR-0351), which 
 ## Before it opens
 
 - The owner chooses the Instagram account and dates and agrees the rewards and rules.
-- Manual credit grants (`ADMIN_CREDIT_GRANTS_ENABLED`) are on, or claims cannot be honoured.
+- Manual credit grants are on (`adminCreditGrants`, ADR-0086 amendment 1) and one real grant has been checked, or claims cannot be honoured.
 - The `templateSwap` switch is on (it is today). Without it the page has no scenes to pick.
 - 0746 is applied. It lets page analytics count the page by name; without it the page still works and counts as "other".
 

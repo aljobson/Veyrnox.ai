@@ -185,9 +185,9 @@ the button."
   (`/app/account/report`), CSAM escalation with evidence holds (0275),
   generated-image scanning (`CONTENT_SCAN_ENABLED` `"false"` in production,
   `"true"` in staging; 0289), an admin account ledger and reasoned Pack grant
-  (`ADMIN_CREDIT_GRANTS_ENABLED` `"false"`, 0271/0278) and Pack clawback
-  (0288), and a webhook delivery log (`WEBHOOK_DELIVERY_LOG_ENABLED`
-  `"false"`, 0276). Admin pages: users, appeals, reports, webhooks, Cinema
+  (0271/0278) and Pack clawback (0288), both on in production from
+  2026-12-26 through `adminCreditGrants` in `APP_RUNTIME_FLAGS`, and a
+  webhook delivery log (`WEBHOOK_DELIVERY_LOG_ENABLED` `"false"`, 0276). Admin pages: users, appeals, reports, webhooks, Cinema
   (submissions, voting, comments, story polls, rankings).
 - **Observability**: consent-first PostHog (ADR-0099, active 2026-10-15).
 
