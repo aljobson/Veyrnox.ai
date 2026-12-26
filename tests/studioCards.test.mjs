@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { studioCards, studioProject } from '../app/veyrnox/_lib/studioCards.mjs';
+import { readFileSync } from 'node:fs';
+import { studioCards, studioPhotoPoster, studioProject } from '../app/veyrnox/_lib/studioCards.mjs';
 import { readMotion, shotPrompt } from '../app/veyrnox/_lib/motionTemplates.mjs';
 import { motionQuote } from '../app/veyrnox/_lib/motionDraft.js';
 
@@ -25,4 +26,15 @@ test('each card opens a distinct recoverable project with priced single or multi
     }
   }
   assert.equal(prompts.size,139);
+});
+
+test('each Studio photo card resolves to a shipped poster, including both coffee views', () => {
+  const cards = studioCards.filter(card => card.kind === 'image' && !card.title);
+  assert.equal(cards.length, 57);
+  for (const card of cards) {
+    const src = studioPhotoPoster(card);
+    assert.match(src, /^\/(?:showcase|motion-previews)\/[a-z0-9-]+\.jpg$/, card.id);
+    assert.equal(readFileSync(new URL('../public' + src, import.meta.url)).readUInt16BE(), 0xffd8, card.id);
+    if (card.id.endsWith('-coffee-pack')) assert.equal(src, '/motion-previews/creator-demo.jpg');
+  }
 });
