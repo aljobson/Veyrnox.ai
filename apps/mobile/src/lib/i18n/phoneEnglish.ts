@@ -11,7 +11,6 @@
 import type { Messages } from './translate';
 
 export const PHONE_ENGLISH: Messages = {
-    'app.publish.composer.failure.general': 'This post could not be published. Check that it is not on the network already, then post again.',
     'app.create.error.topic_refused': 'That idea can\'t be turned into a short. Try a different one. Credits refunded.',
     'presets.fidelity.modelSwitch': 'Changing the model turns this into a custom run. The result will differ from the template preview.',
     'presets.swap.refundedReason': 'The video could not be created, so your credits were returned. Try again in a moment.',

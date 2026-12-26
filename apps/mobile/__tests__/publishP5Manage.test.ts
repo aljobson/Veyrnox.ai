@@ -1,5 +1,6 @@
+import en from '../src/lib/i18n/messages/en';
 import { ApiError, type ApiClient } from '../src/lib/api';
-import { DEFAULT_TEMPLATE, autolistErrorKey, deleteAutolist, parseAutolists, saveAutolist, templateValid, validateAutolist, type AutolistInput } from '../src/lib/publishAutolists';
+import { DEFAULT_TEMPLATE, autolistErrorKey, deleteAutolist, feedProblemKey, parseAutolists, saveAutolist, templateValid, validateAutolist, type AutolistInput } from '../src/lib/publishAutolists';
 import { MAX_SLOTS, deleteQueue, parseMinute, parseQueueList, queueAdminErrorKey, saveQueue, slotText, sortSlots, validateQueue, type QueueInput } from '../src/lib/publishQueueAdmin';
 import { actionLabel, detailText, encodeCursor, parseActivity, parseTeam, teamErrorKey } from '../src/lib/publishTeam';
 
@@ -118,6 +119,15 @@ describe('autolists', () => {
         const d = apiWith({ ok: true });
         await deleteAutolist(d.api, 'a1');
         expect(d.request.mock.calls[0][0]).toBe('/api/v1/social/autolists?id=a1');
+    });
+    test('a failed refresh is told in words, never as the stored code', () => {
+        for (const code of ['no_text_accounts', 'feed_timeout', 'feed_http_error', 'feed_content_type', 'unsafe_feed_url', 'record_failed', 'schedule_failed', 'claim_failed', 'something_new']) {
+            const words = (en as Record<string, string>)[feedProblemKey(code)];
+            expect(words).toMatch(/\.$/);
+            expect(words).not.toContain(code.replaceAll('_', ' '));
+        }
+        expect(feedProblemKey('something_new')).toBe('app.publish.autolists.error.unreadable');
+        expect(feedProblemKey('no_text_accounts')).not.toBe(feedProblemKey('feed_http_error'));
     });
     test('error keys', () => {
         expect(autolistErrorKey(new ApiError(409, 'autolist_name_taken'))).toBe('autolists.err.taken');

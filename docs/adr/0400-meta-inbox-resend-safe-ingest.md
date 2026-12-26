@@ -92,6 +92,6 @@ Meta also sends the comments the connected account writes. Instagram ones were s
 from Publish came back as an unread conversation with a suggested reply.
 
 - A comment whose `from.id` is the account's own id is stored as the outbound reply in the conversation named by `parent_id`, through
-  `ingest_social_inbox_own_comment` (migration 0757). It matches the reply Publish already saved by its message id, or by its text
+  `ingest_social_inbox_own_comment` (migration 0758). It matches the reply Publish already saved by its message id, or by its text
   when Meta's copy arrives first, so nothing is stored twice.
 - It creates no contact, unread count or suggested reply. If it answers no stored conversation it is dropped.

@@ -7,14 +7,14 @@ import pg from 'pg';
 type Row = Record<string, any>;
 
 // One connection, one transaction, rolled back at the end: nothing is left in the database.
-describe('inbox paging, own comments and contact re-import (0757)', { skip: !process.env.DATABASE_URL }, () => {
+describe('inbox paging, own comments and contact re-import (0758)', { skip: !process.env.DATABASE_URL }, () => {
   let db: pg.Client; let auth: string; let brand: string; let account: string; let external: string;
   const value = async (sql: string, args: unknown[] = []): Promise<any> => (await db.query(sql, args)).rows[0]?.value;
 
   before(async () => {
     db = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await db.connect(); await db.query('BEGIN');
-    const migration = (await readFile(new URL('./schema/supabase/0757_social_inbox_paging_and_import.sql', import.meta.url), 'utf8'))
+    const migration = (await readFile(new URL('./schema/supabase/0758_social_inbox_paging_and_import.sql', import.meta.url), 'utf8'))
       .replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
     await db.query(migration); await db.query(migration);
     auth = randomUUID(); external = `ig-${randomUUID()}`;

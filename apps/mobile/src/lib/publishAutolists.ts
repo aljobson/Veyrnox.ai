@@ -110,3 +110,7 @@ export function autolistErrorKey(err: unknown): string {
     if (err.status === 400) return 'autolists.err.invalid';
     return 'autolists.err.later';
 }
+
+// What the last refresh stored is a code. Same words as the website; a code never reaches the screen.
+const FEED_PROBLEMS = new Set(['no_text_accounts', 'feed_timeout', 'feed_http_error', 'feed_content_type', 'unsafe_feed_url', 'record_failed', 'schedule_failed', 'claim_failed']);
+export const feedProblemKey = (code: string): string => `app.publish.autolists.error.${FEED_PROBLEMS.has(code) ? code : 'unreadable'}`;

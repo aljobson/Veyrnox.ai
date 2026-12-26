@@ -41,6 +41,13 @@ test('a refused feed address says what is accepted, and feed limits are explaine
   assert.equal(page.buttons('Try again').length, 0);
 });
 
+test('a failed feed refresh is told in words, never as the stored code', async () => {
+  for (const [code, key] of [['feed_http_error', 'feed_http_error'], ['empty_feed', 'unreadable']]) {
+    const page = autolistsPage({ listSocialAutolists: async () => ({ autolists: [{ ...feed, last_error: code }], brandRole: 'owner' }) }); await page.settle();
+    assert.ok(page.text().includes(t(`app.publish.autolists.error.${key}`))); assert.ok(!page.text().includes(code.replaceAll('_', ' ')));
+  }
+});
+
 test('autolists tell a free account about the plan', async () => {
   const page = autolistsPage({ listSocialAutolists: plan }); await page.settle();
   assert.ok(page.text().includes(t('app.publish.autolists.plan'))); assert.equal(planLinks(page), 1);

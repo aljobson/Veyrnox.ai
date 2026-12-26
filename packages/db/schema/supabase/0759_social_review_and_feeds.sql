@@ -1,4 +1,4 @@
--- 0758: Publish reviews, feeds and shared brands behave as their screens say (ADR-0413).
+-- 0759: Publish reviews, feeds and shared brands behave as their screens say (ADR-0413).
 -- A post waiting for its reviewers cannot be approved from the draft list, and discarding it closes the request.
 -- Feeds post to networks that take words and a link, only while the brand's plan is live, and turning automatic posting on
 -- leaves the items already waiting for review alone. Shared brands name their owner, and an invitation says when it has expired.

@@ -115,4 +115,4 @@ The key is one Worker secret, `APPLE_SIGNIN_KEY`: `{"kid":"<10-character key id>
 
 ## Amendment 6 (2026-12-26): Publish rows that held a deletion back
 
-Migration 0759, [ADR-0413](0413-reviews-hold-and-feeds-can-post.md). Deleting the brand's unsent posts failed when a boost draft, a feed item or a review request pointed at one, and the person was refused with no reason. `private.publish_release_posts` releases those rows first. A post that was in review stays as an empty row, because its review log is append-only; the reviewers' emails go. A published link page is taken down. The rest of open question 2 (inbox messages, contacts, analytics) is unchanged.
+Migration 0760, [ADR-0413](0413-reviews-hold-and-feeds-can-post.md). Deleting the brand's unsent posts failed when a boost draft, a feed item or a review request pointed at one, and the person was refused with no reason. `private.publish_release_posts` releases those rows first. A post that was in review stays as an empty row, because its review log is append-only; the reviewers' emails go. A published link page is taken down. The rest of open question 2 (inbox messages, contacts, analytics) is unchanged.
