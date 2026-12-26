@@ -128,6 +128,20 @@ test('a grant goes through admin_credit_grant_guarded with the trimmed note and 
     assert.deepEqual(calls[0].body, { p_auth_id: 'auth-admin', p_aal: 'aal2', p_mfa_at: Number(ADMIN['x-veyrnox-auth-mfa-at']), p_user_id: USER, p_credits: 25, p_reason: 'Goodwill after a failed export', p_idempotency_key: KEY });
 });
 
+test('an administrator without the credits role, and a closed account, get their own refusal', async () => {
+    await withEnv(CONFIGURED, async ({ POST }) => {
+        const send = async () => { const r = await POST(request('POST', ADMIN, { user_id: USER, credits: 5, reason: 'note' })); return [r.status, await r.json()]; };
+        stubRpc(() => Response.json({ code: '42501', message: 'permission_denied' }, { status: 403 }));
+        assert.deepEqual(await send(), [403, { error: 'permission_denied' }]);
+        for (const code of ['ACCOUNT_DELETED', 'ACCOUNT_FROZEN']) {
+            stubRpc(() => Response.json({ ok: false, code }));
+            assert.deepEqual(await send(), [409, { error: code.toLowerCase() }]);
+        }
+    });
+    assert.match(adminPage, /permission_denied: 'Only an owner/);
+    assert.match(adminPage, /account_frozen: '[^']*before changing its credits/);
+});
+
 test('RPC refusals map to typed errors: not_admin 403, unknown user 404, others 400', async () => {
     await withEnv(CONFIGURED, async ({ GET, POST }) => {
         stubRpc(() => Response.json({ code: '42501', message: 'not_admin' }, { status: 403 }));
