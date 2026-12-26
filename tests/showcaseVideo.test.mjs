@@ -104,7 +104,7 @@ test('every MP4 of our own in the catalogues is sent to the Worker and answers a
     const mobile = read('apps/mobile/src/lib/creativeFeatures.ts').match(/https:\/\/[^'"\s]+\.mp4/g);
     const films = Object.values(film).map((f) => f?.video).filter(Boolean);
     // Every MP4 we ship, so a new folder cannot be forgotten.
-    const shipped = execFileSync('git', ['ls-files', 'public/**/*.mp4'], { encoding: 'utf8' }).trim().split('\n').map((file) => file.replace(/^public/, ''));
+    const shipped = execFileSync('git', ['ls-files', ':(glob)public/**/*.mp4'], { encoding: 'utf8', cwd: new URL('..', import.meta.url) }).trim().split('\n').map((file) => file.replace(/^public/, ''));
     const patterns = parseJsonc(read('wrangler.jsonc')).assets.run_worker_first
         .map((p) => new RegExp(`^${p.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`));
     for (const [source, urls] of Object.entries({ web, mobile, films, shipped })) {
