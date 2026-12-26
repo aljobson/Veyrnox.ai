@@ -159,7 +159,7 @@ export function StudioPicker(props) {
   const panelId = useId();
   const summary = [ratio, video && outputDurationLabel(model, seconds),
     tier?.id || resolutionLabel(model, props.choices)].filter(Boolean).join(' / ')
-    + (props.saveSize ? ' → ' + props.saveSize : '');
+    + (props.saveSize ? ' · ' + say('saveSize') + ' ' + props.saveSize : '');
   const routes = video ? modeRoutes.video : modeRoutes.image;
   const label = panel === 'mode' ? say('workflow') : panel === 'models' ? t('slip.model') : say('options');
   const { reference } = props;
