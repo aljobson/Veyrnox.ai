@@ -49,6 +49,14 @@ test('waiting stays quiet, with progress and unchanged status and waiting contro
     expect(root.container.queryAll(n => n.props.accessibilityLabel === t('job.stopWaiting'))).toHaveLength(1);
     expect(root.container.queryAll(n => n.children.includes(t('job.waiting', { elapsed: formatElapsed(0) })))).toHaveLength(1);
 });
+const waitingFrame = () => root.container.queryAll(n => n.props.testID === 'waiting-frame');
+test('a running job waits in a picture frame that shimmers, and the frame leaves with the wait', async () => {
+    await render(); await act(async () => update('running'));
+    expect(waitingFrame()).toHaveLength(1);
+    expect(waitingFrame()[0].queryAll(n => n.props.testID === 'shimmer')).toHaveLength(1);
+    expect(waitingFrame()[0].queryAll(n => n.props.accessibilityRole === 'progressbar')).toHaveLength(1);
+    await complete('failed'); expect(waitingFrame()).toHaveLength(0);
+});
 test('poll-ended still-working status stays quiet', async () => {
     await render(); await complete('running'); expect(vey()).toHaveLength(0); live(t('job.stillWorking'));
 });

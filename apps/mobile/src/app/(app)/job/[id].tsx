@@ -7,6 +7,7 @@ import { GeneratedChip } from '../../../components/library/GeneratedChip';
 import { ApiError } from '../../../lib/api';
 import { FacelessSoundCard } from '../../../components/FacelessSoundCard';
 import { GenerationProgress } from '../../../components/GenerationProgress';
+import { Shimmer } from '../../../components/LoadingSkeleton';
 import { Text, Button, ToolGrid, themedStyles, useThemedStyles } from '../../../components/ui';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { Image } from 'expo-image';
@@ -392,7 +393,7 @@ export default function JobScreen() {
                         <Button variant="secondary" label={t('app.music.video.back')} onPress={() => router.push('/music/videos' as never)} />
                     </> : null}
                     {waiting ? (
-                        <GenerationProgress key={id} jobId={id} modelId={modelId} />
+                        <View testID="waiting-frame" style={styles.waitingFrame}><Shimmer /><GenerationProgress key={id} jobId={id} modelId={modelId} /></View>
                     ) : null}
                     {waiting ? (
                         <>
@@ -455,6 +456,8 @@ const sheets = themedStyles((p) => ({
 
     screen: { flex: 1, backgroundColor: p.bg, paddingHorizontal: ds.space.gutter, paddingVertical: ds.space.lg, justifyContent: 'center' },
     center: { alignItems: 'center', gap: ds.space.md },
+    // Where the picture will be. The job does not say its shape, so the frame promises none.
+    waitingFrame: { width: '100%', minHeight: 240, justifyContent: 'center', overflow: 'hidden', padding: ds.space.lg, borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
     status: { color: p.textSecondary, },
     hint: { color: p.textTertiary, textAlign: 'center' },
     error: { color: p.danger, textAlign: 'center' },

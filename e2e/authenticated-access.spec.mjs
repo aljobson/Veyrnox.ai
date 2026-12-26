@@ -52,7 +52,7 @@ for (const [suffix, heading, endpoint, loaded] of ADMIN_PAGES) {
       await form.getByRole('textbox').fill('synthetic-feature-qa@example.invalid');
       await form.getByRole('button', { name: 'Find', exact: true }).click();
     }
-    await expect(page.getByText(/not an administrator|administrator permission is required|Cinema administrator account is required|does not have Cinema .*permission/i)).toBeVisible();
+    await expect(page.getByText(/not an administrator|administrator permission is required|Cinema administrator account is required|does not have Cinema .*permission/i).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'By model', exact: true })).toHaveCount(0);
     expect(productWrites(fixture)).toEqual([]);
   });
