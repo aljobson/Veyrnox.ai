@@ -19,7 +19,7 @@ const assets = (calls = []) => ({
         return new Response(FILE, { status: 200, headers: { 'Content-Type': 'video/mp4', ETag: '"abc"', 'Cache-Control': 'public, max-age=0, must-revalidate' } });
     },
 });
-const FOLDERS = ['showcase', 'examples', 'film', 'motion-previews', 'studio-remixes'];
+const FOLDERS = ['showcase', 'examples', 'film', 'motion-previews', 'studio-remixes', 'trends'];
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const get = (path, headers = {}, method = 'GET') => new Request(`https://veyrnox.ai${path}`, { method, headers });
 
@@ -92,7 +92,7 @@ for (const folder of FOLDERS) {
 test('wrangler sends only our MP4 folders and vision assets to the Worker first and worker.js serves them', () => {
     // Posters stay edge-served: a burst of them through the Worker answered 503.
     assert.deepEqual(parseJsonc(read('wrangler.jsonc')).assets.run_worker_first,
-        ['/showcase/*.mp4', '/examples/*.mp4', '/film/*.mp4', '/motion-previews/*.mp4', '/studio-remixes/*.mp4', '/editor-vision/*']);
+        ['/showcase/*.mp4', '/examples/*.mp4', '/film/*.mp4', '/motion-previews/*.mp4', '/studio-remixes/*.mp4', '/trends/*.mp4', '/editor-vision/*']);
     const worker = read('worker.js');
     assert.match(worker, /serveShowcase\(request, env\)/);
     assert.match(worker, /serveEditorVision\(request, env\)/);
