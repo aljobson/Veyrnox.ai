@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { publicTemplateCards } from '../lib/clientTemplates.js';
@@ -46,13 +48,31 @@ test('every imported trend is paired with the audited artwork and draft metadata
     assert.equal(hash(video), row.videoSha256, row.id);
     assert.notEqual(row.videoSha256, row.excludedClipSha256, row.id);
     assert.equal(video.toString('ascii', 4, 8), 'ftyp', row.id);
-    assert.ok(video.includes('avc1') && !video.includes('soun'), row.id);
     if (row.previewOrigin) {
       assert.equal(item.previewSeconds, 4, row.id);
       assert.equal(item.previewSeconds, row.previewSeconds, row.id);
       assert.equal(!!row.videoUrl, row.previewOrigin === 'silent-excerpt', row.id);
     }
     assert.equal('prompt' in item, false);
+  }
+});
+
+const canProbe = spawnSync('ffprobe', ['-version']).status === 0;
+test('Trends previews have one silent H.264 track and short clips match their badge', {
+  skip: !canProbe && !process.env.CI ? 'Requires ffprobe' : false,
+}, () => {
+  for (const item of trendPreviews) {
+    const file = fileURLToPath(new URL('../public/trends/' + item.id + '.mp4', import.meta.url));
+    const { streams, format } = JSON.parse(execFileSync('ffprobe', [
+      '-v', 'error', '-show_entries', 'stream=codec_type,codec_name:format=duration', '-of', 'json', file,
+    ], { encoding: 'utf8' }));
+    assert.equal(streams.length, 1, item.id);
+    assert.equal(streams[0].codec_type, 'video', item.id);
+    assert.equal(streams[0].codec_name, 'h264', item.id);
+    assert.ok(Number(format.duration) > 0, item.id);
+    if (item.previewSeconds != null) {
+      assert.ok(Math.abs(Number(format.duration) - item.previewSeconds) < 0.1, item.id);
+    }
   }
 });
 
