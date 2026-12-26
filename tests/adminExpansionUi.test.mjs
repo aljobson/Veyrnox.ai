@@ -47,3 +47,34 @@ test('a chart measures the element on screen, also after its table view replaced
   assert.deepEqual(seen,['watch first','stop first','watch second']);
  }finally{globalThis.ResizeObserver=before;}
 });
+const passes=({children})=>children??null;
+const adminParts=(state={})=>id=>{
+ if(id==='react')return hooks;if(id==='react/jsx-runtime')return jsx;
+ if(id==='next/link')return{default:'a',__esModule:true};
+ if(id.endsWith('/MfaPanel'))return{MfaPanel:'mfa-panel'};if(id.endsWith('/AccountBoundary'))return{AccountBoundary:passes};
+ return{Chip:'span',AdminTabs:'admin-tabs',adminMetricsState:()=>'error',...state};
+};
+function frame(name,loaded){
+ let call=0;
+ const parts=id=>id==='react'?{...hooks,useState:v=>[call++===0?loaded:v===true?false:v,()=>{}]}:adminParts()(id);
+ const {AdminPanel}=compile('app/veyrnox/app/admin/_components/AdminPanel.js',parts);
+ const page=compile('app/veyrnox/app/admin/'+name+'/page.js',id=>{
+  if(id==='react')return hooks;if(id==='react/jsx-runtime')return jsx;
+  if(id.endsWith('AdminPanel'))return{...panel,AdminPanel:props=>jsx.jsx(AdminPanel,{...props,children:()=>jsx.jsx('page-content',{})})};
+  if(id.endsWith('adminCharts.mjs'))return charts;
+  return{AppNav:'header',Main:passes,default:copy};
+ });
+ return nodes(page.default()).map(n=>n.type).filter(type=>['mfa-panel','page-content'].includes(type));
+}
+test('pages that only show figures put them above the sign-in box; pages that save changes keep it first',()=>{
+ for(const name of ['payments','traffic','endpoints','affiliates'])assert.deepEqual(frame(name,{}),['page-content','mfa-panel'],name);
+ for(const name of ['switches','plans','roles','support'])assert.deepEqual(frame(name,{}),['mfa-panel','page-content'],name);
+});
+test('the customers page puts the search and the list above the sign-in box',()=>{
+ const page=compile('app/veyrnox/app/admin/users/page.js',id=>{
+  if(id==='react')return hooks;if(id==='react/jsx-runtime')return jsx;
+  return{...adminParts()(id),AppNav:'header',Main:passes,Button:'button',useSearchParams:()=>new URLSearchParams(),adminUserHandoff:()=>'',CustomerList:'customer-list',isUuid:()=>false};
+ });
+ const order=nodes(page.default()).map(n=>n.type).filter(type=>['form','customer-list','mfa-panel'].includes(type));
+ assert.deepEqual(order,['form','customer-list','mfa-panel']);
+});
