@@ -7,7 +7,7 @@ import { unitPrice, activeTierOf } from '../_lib/createSwitchPrice';
 import { creditLabel } from '../_lib/modelPricing';
 import { resolutionVariants } from '../_lib/modelVariants';
 import { searchStudioModels } from '../_lib/searchStudioModels.mjs';
-import { outputSizes } from '../_lib/referencePlan.mjs';
+import { nativeSizeChoices, outputSizes } from '../_lib/referencePlan.mjs';
 import { Icon } from './Icon';
 import styles from './StudioPicker.module.css';
 
@@ -36,13 +36,17 @@ function resolutionLabel(model, choices) {
     || model.presentation?.resolutionLabel;
 }
 
+function tierLabel(tier) {
+  return tier?.label || (tier?.id === '4k' ? '4K' : tier?.id);
+}
+
 function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, say }) {
   const [search, setSearch] = useState('');
   const field = useRef(null);
   useEffect(() => { field.current?.focus({ preventScroll: true }); }, []);
   const rows = choices.map(item => {
     const name = nameOf(item);
-    const sizes = item.resolutionTiers?.options.map(o => o.id) || [resolutionLabel(item, choices)];
+    const sizes = item.resolutionTiers?.options.map(tierLabel) || [resolutionLabel(item, choices)];
     const duration = item.durations?.includes(seconds) ? seconds : item.durations?.[0] || 5;
     const length = item.kind === 'video' && outputDurationLabel(item, duration);
     const price = unitPrice(item, item.id === model.id ? tier : activeTierOf(item), duration);
@@ -99,10 +103,18 @@ function FrameShape({ ratio }) {
   </svg>;
 }
 
-function Settings({ model, choices, setModelId, ratio, setAspect, lengths, seconds, setSeconds, tier, setResolution, saveSize, setSaveSize, say, t }) {
+function Settings({ model, choices, nameOf, priceReady, setModelId, ratio, setAspect, lengths, seconds, setSeconds, tier, setResolution, saveSize, setSaveSize, say, t }) {
   const video = model.kind === 'video';
   const variants = resolutionVariants(model.id, choices);
-  const size = tier?.id || resolutionLabel(model, choices);
+  const size = tierLabel(tier) || resolutionLabel(model, choices);
+  // Preserve the family for paired offers. Else show the exact model and
+  // price before switching. The export preference never enters the quote.
+  const pool = variants.length ? variants.map(row => row.model) : choices;
+  const native = priceReady ? nativeSizeChoices(pool.map(item => ({ model: item, durations: item.durations })),
+    model.id, seconds, ({ model: item }) => (item.resolutionTiers?.options || [null]).map(option => ({
+      label: tierLabel(option) || resolutionLabel(item, choices),
+      tierId: option?.id || '', price: unitPrice(item, option, seconds),
+    }))) : [];
   const exports = outputSizes(model.kind);
   return <div className={styles.settings}>
     {!!model.aspects?.length && <fieldset>
@@ -116,16 +128,25 @@ function Settings({ model, choices, setModelId, ratio, setAspect, lengths, secon
       <legend>{t('slip.length')}</legend>
       <DurationRail {...{ model, lengths, seconds, setSeconds }} label={t('slip.length')} />
     </fieldset>}
-    {size && <fieldset>
-      <legend>{say('resolution')}</legend>
-      {tier ? <div className={styles.segments}>
-        {model.resolutionTiers.options.map(({ id }) => <button key={id} type="button"
-          aria-pressed={tier.id === id} onClick={() => setResolution({ model: model.id, id })}>{id}</button>)}
-      </div> : variants.length ? <div className={styles.segments}>
-        {variants.map(({ label, model: option }) => <button key={option.id} type="button"
-          aria-pressed={model.id === option.id} onClick={() => setModelId(option.id)}>{label}</button>)}
-      </div> : <p>{size}</p>}
-    </fieldset>}
+    {native.length ? <fieldset>
+      <legend>{say('generateSize')}</legend>
+      <div className={styles.segments}>
+        {native.map(({ label, tierId, offer, price }) => {
+          const item = offer.model;
+          const description = nameOf(item) + ' · ' + creditLabel(price);
+          return <button key={label} type="button" aria-label={label} aria-description={description}
+            data-native-size={label} title={description} aria-pressed={model.id === item.id && size === label}
+            onClick={() => {
+              setModelId(item.id);
+              setResolution({ model: item.id, id: tierId });
+            }}>
+            <strong>{label}</strong>
+            <small className="max-w-full text-wrap break-words leading-tight">{nameOf(item)}</small>
+            <small>{creditLabel(price)}</small>
+          </button>;
+        })}
+      </div>
+    </fieldset> : size && <fieldset><legend>{say('resolution')}</legend><p>{size}</p></fieldset>}
     <fieldset>
       <legend>{say('saveSize')}</legend>
       <div className={styles.segments}>
@@ -158,7 +179,7 @@ export function StudioPicker(props) {
   const wrapper = useRef(null);
   const panelId = useId();
   const summary = [ratio, video && outputDurationLabel(model, seconds),
-    tier?.id || resolutionLabel(model, props.choices)].filter(Boolean).join(' / ')
+    tierLabel(tier) || resolutionLabel(model, props.choices)].filter(Boolean).join(' / ')
     + (props.saveSize ? ' · ' + say('saveSize') + ' ' + props.saveSize : '');
   const routes = video ? modeRoutes.video : modeRoutes.image;
   const label = panel === 'mode' ? say('workflow') : panel === 'models' ? t('slip.model') : say('options');
