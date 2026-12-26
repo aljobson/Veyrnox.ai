@@ -28,8 +28,13 @@ export function ReferralPanel() {
   return (
     <section id="refer" className="scroll-mt-24 rounded-2xl border border-vx-border p-5" aria-labelledby="refer-heading">
       <h2 id="refer-heading" className="font-bold mb-2">{t("app.account.referral.title")}</h2>
-      <p className="text-sm text-vx-fg-muted mb-4">
-        {program ? t("app.account.referral.program", { percent: program.percent, months: program.months }) : t("app.account.referral.policy")} {t("app.account.referral.friend")}</p>
+      {program ? (
+        <p className="text-sm text-vx-fg-muted mb-4">
+          {t("app.account.referral.program", { percent: program.percent, months: program.months })} {t("app.account.referral.friend")}</p>
+      ) : (
+        <p className="text-sm text-vx-fg-muted mb-4">
+          {t("app.account.referral.policy")} {t("app.account.referral.friend")}</p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <input readOnly aria-label={t("app.account.referral.link")} value={link} onFocus={(e) => e.target.select()}
           className="min-w-0 flex-1 rounded-lg border border-vx-border bg-vx-panel p-3 text-sm" />
