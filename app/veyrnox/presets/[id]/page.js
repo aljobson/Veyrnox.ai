@@ -98,7 +98,7 @@ export default async function TemplatePage({ params }) {
             <p className="text-sm font-semibold text-vx-fg-muted">
               {tOr(t, `presets.cat.${template.category}`, template.category)}{template.isNew ? t("presets.detail.new") : ''}
             </p>
-            <h1 className="vx-display mt-1 text-balance text-2xl wrap-anywhere sm:text-4xl">{presetTitle(template.name)}</h1>
+            <h1 className="vx-display vx-title-detail mt-1 text-balance wrap-anywhere">{presetTitle(template.name)}</h1>
             <TemplateSwapSummary><p className="mt-4 text-vx-fg-body">
               {rich(t('presets.detail.runsOn'), { model: modelId ? <Link href={localizedHref(locale, `/models/${encodeURIComponent(publicModelId(modelId))}`)} className="font-bold underline underline-offset-4">{modelName}</Link> : <span className="font-bold">{template.model}</span> })}
             </p>

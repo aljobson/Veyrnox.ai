@@ -92,7 +92,7 @@ function compactPage(html) {
     .replace('<div class="max-w-[1052px]">', '<div class="mx-auto max-w-[1052px]">')
     .replace('mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_420px] lg:grid-rows-[auto_1fr] lg:gap-y-0', 'mt-3 grid gap-x-7 gap-y-4 md:grid-cols-[minmax(0,1fr)_minmax(360px,1fr)] md:grid-rows-[auto_1fr]')
     .replace('lg:col-start-2 lg:row-start-1', 'min-w-0 md:col-start-2 md:row-start-1')
-    .replace('mt-2 vx-display vx-title-detail', 'vx-display mt-1 text-balance text-2xl wrap-anywhere sm:text-4xl')
+    .replace('mt-2 vx-display vx-title-detail', 'vx-display vx-title-detail mt-1 text-balance wrap-anywhere')
     .replace('lg:col-start-1 lg:row-start-1 lg:row-span-2', 'min-w-0 md:col-start-1 md:row-start-1 md:row-span-2')
     .replace('relative mx-auto max-w-[480px]', 'relative mx-auto max-w-[480px] [&amp;_video]:object-contain [&amp;_div:has(&gt;video)]:max-h-[32svh] md:[&amp;_div:has(&gt;video)]:max-h-[70svh]')
     .replace('lg:col-start-2 lg:row-start-2', 'min-w-0 md:col-start-2 md:row-start-2');
