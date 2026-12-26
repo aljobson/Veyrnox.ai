@@ -125,7 +125,7 @@ test('Discover filters by mood without network and routes a playable licensed tr
     await act(async () => tab.props.onClick({ nativeEvent: {} }));
     expect(text('Neon Rain')).toHaveLength(0);
     expect(text('Pocket Theory')).toHaveLength(0);
-    await click(t('musicLicensed.use', { title: hipHopTrack.title }));
+    await click(`${t('musicDiscover.lic.useTemplate')}, ${hipHopTrack.title}`);
     expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/music/create' }));
 });
 test('valid sample prefills untouched Create without a paid request', async () => {
