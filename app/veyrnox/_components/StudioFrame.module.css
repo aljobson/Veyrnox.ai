@@ -48,6 +48,18 @@
   backdrop-filter: none;
   padding-inline: 12px;
 }
+.frame > header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -10px;
+  z-index: -1;
+  pointer-events: none;
+  background: rgb(var(--vx-base) / .82);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(black 78%, transparent);
+  mask-image: linear-gradient(black 78%, transparent);
+}
 .frame > header > div:last-child > :is(a,button) { min-height: 32px; height: 32px; font-size: 12px; }
 @media (min-width: 1024px) {
   :global(.vx-root):has(.frame > :global(.vx-sidebar)) { padding-inline-start: 196px; }
