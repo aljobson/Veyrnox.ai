@@ -54,6 +54,19 @@ END $$;
 REVOKE ALL ON FUNCTION public.ops_metrics_24h(TEXT) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.ops_metrics_24h(TEXT) TO service_role;
 
+-- Money arrived and was not all given back: a credited pack, or a subscription with a paid invoice or a store purchase.
+-- No SET and no SECURITY DEFINER on purpose: that lets the planner fold it into the caller, as one pass or one account's index lookup.
+CREATE OR REPLACE FUNCTION private.admin_paying_customers()
+RETURNS TABLE (user_id UUID) LANGUAGE sql STABLE AS $$
+    SELECT t.user_id FROM public.top_ups t
+    WHERE t.credited_at IS NOT NULL AND coalesce(t.refunded_cents, 0) < t.price_usd_cents
+    UNION ALL
+    SELECT s.user_id FROM public.credit_subscriptions s JOIN public.credit_subscription_events e ON e.subscription_id = s.id
+    WHERE e.status = 'granted'
+      AND ((s.store_channel IS NULL AND e.type = 'invoice.paid')
+        OR (s.store_channel IN ('ios', 'android') AND e.type IN ('initial_purchase', 'renewal')))
+$$;
+
 CREATE OR REPLACE FUNCTION public.admin_platform_overview(p_auth_id TEXT, p_days INTEGER DEFAULT 30)
 RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -96,7 +109,7 @@ BEGIN
     WITH people AS (
         SELECT u.id, u.frozen_at, a.email_confirmed_at IS NOT NULL AS confirmed,
             EXISTS (SELECT 1 FROM public.jobs j WHERE j.user_id = u.id) AS created,
-            private.admin_customer_paid(u.id) AS paid
+            u.id IN (SELECT p.user_id FROM private.admin_paying_customers() p) AS paid
         FROM public.users u LEFT JOIN auth.users a ON a.id::text = u.auth_id
         WHERE u.deleted_at IS NULL
     )
@@ -137,17 +150,6 @@ BEGIN
         'attention', v_attention, 'revenue', public.admin_revenue_summary(p_auth_id, p_days) - 'ok');
 END $$;
 
--- Money arrived and was not all given back: a credited pack, or a subscription with a paid invoice or a store purchase.
-CREATE OR REPLACE FUNCTION private.admin_customer_paid(p_user_id UUID)
-RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-    SELECT EXISTS (SELECT 1 FROM public.top_ups t
-            WHERE t.user_id = p_user_id AND t.credited_at IS NOT NULL AND coalesce(t.refunded_cents, 0) < t.price_usd_cents)
-        OR EXISTS (SELECT 1 FROM public.credit_subscriptions s JOIN public.credit_subscription_events e ON e.subscription_id = s.id
-            WHERE s.user_id = p_user_id AND e.status = 'granted'
-              AND ((s.store_channel IS NULL AND e.type = 'invoice.paid')
-                OR (s.store_channel IN ('ios', 'android') AND e.type IN ('initial_purchase', 'renewal'))))
-$$;
-
 CREATE OR REPLACE FUNCTION private.admin_overview_totals(p_from TIMESTAMPTZ, p_to TIMESTAMPTZ)
 RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     SELECT jsonb_build_object(
@@ -183,7 +185,8 @@ BEGIN
     -- The page is chosen first, so only its rows are counted. A creation the person deleted is not shown as theirs.
     SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.created_at DESC, t.id DESC), '[]'::jsonb) INTO v_rows FROM (
         SELECT u.id, u.email, u.created_at, u.frozen_at, a.email_confirmed_at IS NOT NULL AS confirmed,
-            coalesce(b.balance, 0) AS balance, w.generations, w.last_active_at, private.admin_customer_paid(u.id) AS paid
+            coalesce(b.balance, 0) AS balance, w.generations, w.last_active_at,
+            EXISTS (SELECT 1 FROM private.admin_paying_customers() p WHERE p.user_id = u.id) AS paid
         FROM (
             SELECT c.id, c.auth_id, c.email, c.created_at, c.frozen_at FROM public.users c
             WHERE c.deleted_at IS NULL AND (c.created_at, c.id)
@@ -191,7 +194,7 @@ BEGIN
               AND CASE p_filter
                     WHEN 'active' THEN EXISTS (SELECT 1 FROM public.jobs j
                         WHERE j.user_id = c.id AND j.deleted_at IS NULL AND j.created_at >= now() - interval '30 days')
-                    WHEN 'paid' THEN private.admin_customer_paid(c.id)
+                    WHEN 'paid' THEN EXISTS (SELECT 1 FROM private.admin_paying_customers() p WHERE p.user_id = c.id)
                     WHEN 'frozen' THEN c.frozen_at IS NOT NULL
                     ELSE TRUE END
             ORDER BY c.created_at DESC, c.id DESC LIMIT p_limit
@@ -205,7 +208,7 @@ BEGIN
         THEN jsonb_build_object('created_at', v_rows->-1->'created_at', 'id', v_rows->-1->'id') END);
 END $$;
 
-REVOKE ALL ON FUNCTION private.admin_customer_paid(UUID) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.admin_paying_customers() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.admin_overview_totals(TIMESTAMPTZ, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_platform_overview(TEXT, INTEGER) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.admin_platform_overview(TEXT, INTEGER) TO service_role;

@@ -132,7 +132,7 @@ try {
     await rejects(() => customers(owner, 'everyone'), '22023');
     for (const limit of [null, 0, 101]) await rejects(() => customers(owner, 'all', null, limit), '22023');
     for (const cursor of [[], {}, { created_at: 'x', id: buyer.id }, { created_at: today, id: 'x' }]) await rejects(() => customers(owner, 'all', cursor), '22023');
-    for (const name of ['public.admin_platform_overview(text,integer)', 'public.admin_customers_list(text,text,jsonb,integer)', 'private.admin_overview_totals(timestamptz,timestamptz)', 'private.admin_customer_paid(uuid)']) {
+    for (const name of ['public.admin_platform_overview(text,integer)', 'public.admin_customers_list(text,text,jsonb,integer)', 'private.admin_overview_totals(timestamptz,timestamptz)', 'private.admin_paying_customers()']) {
         for (const role of ['anon', 'authenticated', ...(name.startsWith('private.') ? ['service_role'] : [])]) {
             assert.equal((await one('SELECT has_function_privilege($1,$2,$3) AS yes', [role, name, 'EXECUTE'])).yes, false, `${role} ${name}`);
         }
