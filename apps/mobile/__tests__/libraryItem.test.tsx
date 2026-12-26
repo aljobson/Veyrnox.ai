@@ -101,7 +101,7 @@ test.each([2, 3])('facts line up with the words above them in %i columns', async
     await renderAudio({ grid: true, columns, facts: <RN.Text>Beat facts</RN.Text> });
     const inset = (node: { props: any }) => Number(RN.StyleSheet.flatten(node.props.style)?.paddingHorizontal ?? 0);
     const facts = text('Beat facts')[0].parent!;
-    expect(inset(facts) + inset(facts.parent!)).toBe(inset(text('Model')[0].parent!));
+    expect(inset(facts) + inset(facts.parent!)).toBe(inset(text('Recording')[0].parent!));
 });
 test('a list row keeps its small inset picture', async () => {
     await renderAudio();
