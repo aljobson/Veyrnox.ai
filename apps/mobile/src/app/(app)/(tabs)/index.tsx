@@ -15,6 +15,7 @@ import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { fetchCatalogCached, mediaApi, type CatalogModel, type Job } from '../../../lib/media';
 import { CREATOR_PROFILE_ENABLED } from '../../../lib/creatorProfile';
 import { runVibeSync, vibeOffered } from '../../../lib/creatorProfileStore';
+import { useRowsOnScreen } from '../../../lib/useRowsOnScreen';
 import { useVibeAnswers } from '../../../lib/useVibeAnswers';
 import { subscribeVibeIdle } from '../../../lib/vibeEvents';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
@@ -34,6 +35,7 @@ import { HomePrompt } from '../../../components/home/HomePrompt';
 import { StartOption } from '../../../components/home/StartOption';
 import { EntryRow } from '../../../components/home/EntryRow';
 import { ExploreTemplateGrid } from '../../../components/home/ExploreTemplateGrid';
+import { MotionRow } from '../../../components/home/MotionRow';
 import { SwapRow } from '../../../components/home/SwapRow';
 import { OddlingsBanner } from '../../../components/home/OddlingsBanner';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
@@ -61,6 +63,7 @@ export default function Explore() {
     const [query, setQuery] = useState('');
     // The search box and the category row are tucked away until asked for, so the templates are what you see.
     const [searchOpen, setSearchOpen] = useState(false);
+    const rows = useRowsOnScreen();
     const [categoriesOpen, setCategoriesOpen] = useState(false);
     const [jobs, setJobs] = useState<Job[]>([]);
 
@@ -196,7 +199,7 @@ export default function Explore() {
     return (
         <>
             <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-            <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" style={styles.scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+            <ScrollView {...rows.scroll} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" style={styles.scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
                 <View style={styles.intro}>
                     <Text variant="title1" style={styles.pageTitle} accessibilityRole="header">
                         {t('explore.start.title')}
@@ -224,6 +227,7 @@ export default function Explore() {
                     action={t('explore.heroAction')}
                 />
                 <YourWinsCard />
+                <MotionRow catalog={catalog} moving={rows.isMoving('motion')} onLayout={rows.onRow('motion')} />
                 <View style={styles.headerRow}>
                     <View style={styles.templateHeading}>
                         <Text variant="title2" style={styles.heading} accessibilityRole="header">

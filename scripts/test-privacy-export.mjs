@@ -370,7 +370,7 @@ try {
         'editor_library_renders', 'editor_requests', 'film_library_masters', 'film_studio_projects', 'film_studio_save_windows', 'music_beat_save_windows', 'generation_attempt_rate_limits', 'job_read_rate_limits',
         'mfa_recovery_attempts', 'mfa_recovery_codes',
         'model_free_allowance_claims', 'organisation_members', 'privacy_export_requests', 'project_members', 'provider_spend_reservations', 'unknown_submit_settlements',
-        'push_outbox', 'push_token_writes', 'referral_rewards', 'social_account_actions', 'social_ad_campaigns',
+        'push_outbox', 'push_token_writes', 'referral_rewards', 'referral_earnings', 'social_account_actions', 'social_ad_campaigns',
         'social_api_keys', 'social_approval_events', 'social_approval_requests', 'social_brand_invitations', 'social_brand_kit_links', 'social_brand_members',
         'social_commerce_products', 'social_connection_selections', 'social_inbox_actions', 'social_inbox_contact_profiles', 'social_inbox_notes',
         'social_inbox_suggestions', 'social_inbox_threads', 'social_inbox_workflows', 'social_oauth_states', 'social_post_write_rate_limits', 'seedance25_quote_rate_limits',

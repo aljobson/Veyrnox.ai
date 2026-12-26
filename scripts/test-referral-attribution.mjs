@@ -74,7 +74,7 @@ try {
     assert.equal((await attach(friend, code)).idempotent, true);
 
     // Counts only.
-    assert.deepEqual(await rpc('public.referral_summary($1)', [referrer.auth]), { ok: true, referred: 1 });
+    assert.deepEqual(await rpc('public.referral_summary($1)', [referrer.auth]), { ok: true, referred: 1, pending_credits: 0, earned_credits: 0, program: null });
     assert.equal((await rpc('public.referral_summary($1)', [other.auth])).referred, 0);
     assert.equal((await rpc('public.referral_summary($1)', [randomUUID()])).code, 'USER_NOT_FOUND');
 

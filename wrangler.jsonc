@@ -62,7 +62,7 @@
     // vision prefixes here before ASSETS.fetch for gates/CSP. Other assets stay edge-served:
     // routing the JPG posters through the Worker too made a landing page's
     // burst of poster requests fail with 503, leaving template tiles blank.
-    "run_worker_first": ["/showcase/*.mp4", "/examples/*.mp4", "/film/*.mp4", "/editor-vision/*"]
+    "run_worker_first": ["/showcase/*.mp4", "/examples/*.mp4", "/film/*.mp4", "/motion-previews/*.mp4", "/studio-remixes/*.mp4", "/trends/*.mp4", "/editor-vision/*"]
   },
   // Public config — safe to commit. SUPABASE_URL used by middleware.js;
   // NEXT_PUBLIC_* by client bundle.

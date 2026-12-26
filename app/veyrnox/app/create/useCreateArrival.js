@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- These arguments alias caller-owned useRef objects, not immutable props. Keep the extracted effects and submit body verbatim. */
 import { useEffect, useRef, useState } from 'react';
-import { currentFinish, finishPlan } from '../../_lib/referencePlan.mjs';
+import { currentFinish, finishPlan, nativeEndpoints } from '../../_lib/referencePlan.mjs';
 import { applySwapScene } from '../../_lib/swapSceneForm';
 import { sourceList, generationSlotKind, generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
@@ -135,8 +135,11 @@ export function useCreateArrival({
       } else if (draft) setPrompt(draft.prompt);
       const recoveredSources = draft ? storedDraft?.sources : null;
       if (!videoSoundDraft && (recoveredSources || handedMedia)) {
-        const handedSources = handedMedia ? { image: handedMedia.images ? handedMedia.images.map(file => ({ file, previewUrl: URL.createObjectURL(file) })) : { file: handedMedia.image, previewUrl: URL.createObjectURL(handedMedia.image) } } : {};
-        setSources({ ...(recoveredSources || {}), ...handedSources });
+        const preview = file => ({ file, previewUrl: URL.createObjectURL(file) });
+        const endpoints = referenceKey && nativeEndpoints(arrivalModel, handedMedia);
+        const handedSources = endpoints ? { image: preview(endpoints.image), endImage: preview(endpoints.endImage) }
+          : handedMedia ? { image: handedMedia.images ? handedMedia.images.map(preview) : preview(handedMedia.image) } : {};
+        setSources({ ...(!referenceKey && recoveredSources || {}), ...handedSources });
         // A reference selected in the prompt still needs the usual rights check.
         setConsent(!referenceKey);
       }
@@ -226,6 +229,6 @@ export function useCreateArrival({
 
 
   const transferCurrent = typeof incomingDraft.current === 'function' ? incomingDraft.current : () => true;
-  const promptFinish = currentFinish(finishing, modelId, sourceList(sources.image));
+  const promptFinish = currentFinish(finishing, modelId, [...sourceList(sources.image), ...sourceList(sources.endImage)]);
   return { draftRecovery: { ...draftRecovery, transferCurrent }, promptFinish };
 }

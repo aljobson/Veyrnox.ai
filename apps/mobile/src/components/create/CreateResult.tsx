@@ -22,9 +22,12 @@ import { plural, t } from '../../lib/i18n';
 import { failedJobMessage } from '../../lib/failedJob';
 import { usePersistentAudioQueue } from '../music/PersistentAudioQueueContext';
 
+export interface ResultGroup { readonly id: string; readonly size: number; readonly index: number }
 export interface ResultBatch {
     ids: string[]; modelId: string; kind: Kind | null; aspect: string | null; duration: number | null; count: number;
     prompt?: string; momentId?: string;
+    // Results drawn one by one but made in one press share a group, so one Ready moment covers them all.
+    group?: ResultGroup;
 }
 
 export function CreateResult({ api, batch, catalog, onTerminal }: { api: ApiClient; batch: ResultBatch; catalog: CatalogModel[]; onTerminal: (state: 'succeeded' | 'failed') => void }) {
@@ -50,9 +53,9 @@ export function CreateResult({ api, batch, catalog, onTerminal }: { api: ApiClie
                 credits: Number.isFinite(credits) ? credits : null,
                 modelId: batch.modelId,
                 prompt: batch.prompt,
-                momentId: batch.momentId,
-                count: batch.count,
-                index: batch.ids.indexOf(id),
+                momentId: batch.group?.id ?? batch.momentId,
+                count: batch.group?.size ?? batch.count,
+                index: batch.group?.index ?? batch.ids.indexOf(id),
             });
         });
     };
@@ -82,6 +85,7 @@ function ResultTile({ api, id, batch, catalog, onTerminal, onSuccess }: { api: A
     // A 2-up grid only suits finished pictures. A job still running (or failed) takes the full row, so its text and bar
     // are not squeezed into half the screen inside a square frame.
     const batchTile = batch.count > 1 && !!file;
+    const player = !!file && !result.held && file.mime_type.startsWith('video/');
     const open = () => router.push({ pathname: '/job/[id]', params: { id, fromCreate: '1' } });
     const sound = !batchTile ? soundPassFor({ catalog, modelId: batch.modelId, durationSeconds: batch.duration, result }) : null;
     function addSound() {
@@ -90,7 +94,7 @@ function ResultTile({ api, id, batch, catalog, onTerminal, onSuccess }: { api: A
     }
     const failure = refunded === true ? result.job?.credits ? plural('library.refunded', result.job.credits) : t('library.refundedFree') : t('library.status.failed');
     return <Card style={[styles.card, batchTile && styles.tile]}>
-        <View style={[styles.frame, batchTile ? { aspectRatio: 1 } : batch.kind === 'audio' ? { minHeight: 120, paddingVertical: 8 } : { aspectRatio: parseRatio(batch.aspect) ?? (batch.kind === 'video' ? 16 / 9 : 1) }]}>
+        <View testID="result-frame" style={[styles.frame, player ? null : batchTile ? { aspectRatio: 1 } : batch.kind === 'audio' ? { minHeight: 120, paddingVertical: 8 } : { aspectRatio: parseRatio(batch.aspect) ?? (batch.kind === 'video' ? 16 / 9 : 1) }]}>
             {result.held ? <><Text accessibilityRole="header">{t('library.status.held')}</Text><Text>{t('libraryCreate.heldBody')}</Text></>
                 : result.error ? <Text tone="danger">{t('job.checkError')}</Text>
                 : file ? <>{file.output_stems?.length ? <Text>{t('libraryCreate.stems')}</Text> : file.mime_type.startsWith('image/') ? <Image source={{ uri: file.url }} cachePolicy="memory" contentFit="contain" style={styles.image} accessible accessibilityRole="image" accessibilityLabel={t('job.title')} /> : <InlineMedia url={file.url} audio={!file.mime_type.startsWith('video/')} label={t(file.mime_type.startsWith('video/') ? 'job.playVideo' : 'job.playAudio')} />}<GeneratedChip /></>

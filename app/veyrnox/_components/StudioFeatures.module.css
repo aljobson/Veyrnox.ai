@@ -141,7 +141,8 @@
 }
 
 .lockup {
-  --vx-accent: 255 111 53;
+  /* This mark sits on a dark photographic overlay in both themes. */
+  --vx-accent: 62 230 196;
   justify-content: center;
   gap: .18em;
   font-size: 4.25cqi;

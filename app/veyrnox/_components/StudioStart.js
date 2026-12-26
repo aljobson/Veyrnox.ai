@@ -13,6 +13,7 @@ import { outputDurationLabel } from '../_lib/chatMedia';
 import { creditLabel } from '../_lib/modelPricing';
 import { CREATE_KINDS, HANDED_OVER } from '../_lib/createKinds';
 import { usePromptReferences } from './PromptReferences';
+import { Seedance25Actions } from './Seedance25Actions';
 import { PromptCount, PromptOver, promptUse } from './PromptCount';
 import { StudioPicker, ModelMark } from './StudioPicker';
 import { Icon } from './Icon';
@@ -69,6 +70,15 @@ export function StudioComposer(props) {
     if (refs.attached) refs.review({ prompt, ratio, seconds, resolution: tier?.id, saveSize, onStart });
     else onSubmit(event, ratio, tier?.id, publicModelId(model.id), saveSize);
   }
+  // Whole clips must use the measured quote and its own final confirmation.
+  // Unmount the ordinary Generate button until the user returns to stills.
+  if (refs.fullClip) {
+    const { model: clip, file, brief, back } = refs.fullClip;
+    return <div className={styles.composer} data-testid="whole-clip-prompt">
+      <Seedance25Actions key={clip.id} models={[clip]} file={file}
+        inline={{ initial: prompt.trim() || brief, back, backLabel: say('useStills'), update: setPrompt }} />
+    </div>;
+  }
   return <>
     {!mode && <div className={styles.tabs} role="group" aria-label={t('slip.aria')}>
       {['video', 'image'].map(kind => kindStart[kind] && <button key={kind} type="button"
@@ -120,7 +130,7 @@ export function StudioModels({ models, kind }) {
       {promptModels(models, kind).map(model => {
         const seconds = model.durations?.[0] || 5;
         const tier = activeTierOf(model);
-        const details = [tier?.id || model.presentation?.resolutionLabel,
+        const details = [tier?.label || tier?.id || model.presentation?.resolutionLabel,
           kind === 'video' && outputDurationLabel(model, seconds),
           creditLabel(unitPrice(model, tier, seconds))].filter(Boolean);
         return <Link key={model.id} href={'/app/create?model=' + publicModelId(model.id)} prefetch={false}>

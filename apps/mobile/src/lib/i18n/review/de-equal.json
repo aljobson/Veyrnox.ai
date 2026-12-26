@@ -386,5 +386,6 @@
   "musicSectionActions.start": "Established German term or label: Start, followed by the duration.",
   "crunTemplates.subject.badge.person": "Established German term or label: Person.",
   "paywallOffer.guide.studio": "Music Studio is a product name retained unchanged across locales.",
-  "editorTour.step3.title": "Export is the standard German UI term."
+  "editorTour.step3.title": "Export is the standard German UI term.",
+  "templates.kind.motion": "Established German loanword for motion design: Motion."
 }

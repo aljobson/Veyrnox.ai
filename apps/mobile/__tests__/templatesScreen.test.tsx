@@ -9,6 +9,7 @@ import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import Templates from '../src/app/(app)/create/presets';
 import TemplatePage from '../src/app/(app)/templates/[id]';
+import { MOTION_TEMPLATES } from '../src/lib/motionTemplates';
 import { parsePresets } from '../src/lib/presets';
 import { t } from '../src/lib/i18n';
 import { fetchCatalog, type CatalogModel } from '../src/lib/media';
@@ -195,6 +196,14 @@ test('O1 offer suppresses legacy runs-on, unsupported notice and CTAs even for u
     expect(output()).not.toContain('swap-money-history');
 });
 
+test('the Motion tab lists the motion templates, and the last tab is called Effects', async () => {
+    await act(async () => root.render(<Templates />));
+    const tab = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === label && typeof n.props.onClick === 'function');
+    expect(tab('Effects')).toHaveLength(1);
+    await act(async () => tab('Motion')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(mockList.data.map((item: any) => item.id)).toEqual(MOTION_TEMPLATES.map(item => item.id));
+});
+
 describe('CRUN template subjects', () => {
     const crunItem = (id: string, name: string, extra: object) => ({ catalogId: `kling:${id}`, id, providerTemplateId: id, name, category: 'Effects', minInputCount: 1, maxInputCount: 1, credits: 40, ...extra });
     const crunPage = { provider: 'kling', total: 4, page: 1, pageSize: 50, templates: [
@@ -212,7 +221,7 @@ describe('CRUN template subjects', () => {
             const templates = crunPage.templates.map(item => ({ ...item, previewKind: 'video', previewUrl: `https://preview/${item.id}.mp4` }));
             mockCrun.mockImplementation(async (asked: string) => require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog({ ...crunPage, provider: asked, templates }));
             await act(async () => root.render(<Templates />));
-            await press(tab(t('label.Templates')));
+            await press(tab(t('templates.kind.crun')));
             if (provider !== 'Kling') await press(tab(provider));
             await act(async () => mockList.onViewableItemsChanged({ viewableItems: mockList.data.slice(0, 2).map((item: any) => ({ item })) }));
         };
@@ -245,7 +254,7 @@ describe('CRUN template subjects', () => {
     test('subject tabs narrow the loaded templates, show an empty note, and the run screen receives the subject', async () => {
         mockCrun.mockResolvedValue(require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog(crunPage));
         await act(async () => root.render(<Templates />));
-        await press(tab(t('label.Templates')));
+        await press(tab(t('templates.kind.crun')));
         expect(names()).toEqual(['Wiggle Faces', 'Magic Carpet', 'Giant Pet Hug', 'Bottle Pop']);
         expect(root.container.queryAll(n => n.props.testID === 'crun-subject:pet')).toHaveLength(1);
         await press(tab(t('crunTemplates.subject.filter.pets'))); expect(names()).toEqual(['Wiggle Faces']);
@@ -262,14 +271,14 @@ describe('CRUN template subjects', () => {
         const people = crunPage.templates.slice(1, 2);
         mockCrun.mockResolvedValue(require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog({ ...crunPage, total: 120, templates: people }));
         await act(async () => root.render(<Templates />));
-        await press(tab(t('label.Templates')));
+        await press(tab(t('templates.kind.crun')));
         await press(tab(t('crunTemplates.subject.filter.pets')));
         expect(names()).toEqual([]);
         expect(mockList.ListEmptyComponent.props.children).toBe(t('crunTemplates.subject.empty'));
         await act(async () => root.unmount()); root = createRoot();
         mockCrun.mockResolvedValue(require('../src/lib/crunTemplateSummary').parseCrunTemplateCatalog({ ...crunPage, total: 1, templates: people }));
         await act(async () => root.render(<Templates />));
-        await press(tab(t('label.Templates')));
+        await press(tab(t('templates.kind.crun')));
         await press(tab(t('crunTemplates.subject.filter.pets')));
         expect(mockList.ListEmptyComponent.props.children).toBe(t('crunTemplates.subject.emptyComplete'));
         expect(t('crunTemplates.subject.emptyComplete')).not.toMatch(/loaded yet/i);

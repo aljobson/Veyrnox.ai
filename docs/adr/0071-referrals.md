@@ -1,5 +1,6 @@
 # ADR-0071 — Referrals: a Credit reward for a friend who buys, never cash, never on sign-up alone
 
+- **Amended by**: [ADR-0411](0411-referral-program-v2.md) (15% of every payment for 12 months, off until switched on)
 - **Status**: **Accepted 2026-10-05** (owner: "go with recommendation"). Nothing is built. The answers are recorded at the end.
 - **Related**: ADR-0013 (Free Credits), ADR-0069 (free allowance), ADR-0026 (Turnstile on sign-up), CLAUDE.md "Money & billing"
   (no grants outside the listed RPCs; a manual or new grant path needs an ADR), "Identity & sessions" (the signup grant follows
