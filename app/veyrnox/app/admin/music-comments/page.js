@@ -11,6 +11,7 @@ const message = (code) =>
   ({
     recent_mfa_required: 'Enter a fresh authenticator code, then retry.',
     not_admin: 'Administrator permission is required.',
+    permission_denied: 'Your administrator role does not cover this. Ask an owner.',
     access_required: 'Open this through the protected administrator site.',
     comments_not_open: 'Music comments are switched off.',
     self_review_forbidden:

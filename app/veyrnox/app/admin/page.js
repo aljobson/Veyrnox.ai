@@ -54,6 +54,9 @@ export default function Admin() {
     return () => { active = false; requests.current++; };
   }, [load]);
 
+  // Every role lands here; one without the figures still needs the way to its sections.
+  const isAdmin = state === 'ready' || state === 'role';
+
   return (
     <div className="min-h-dvh">
       <AppNav />
@@ -76,7 +79,7 @@ export default function Admin() {
           <MfaPanel onVerified={load} />
         </div>
 
-        {state === 'ready' && (
+        {isAdmin && (
           <div className="mt-5 flex flex-wrap gap-5">
             <Link href="/app/admin/users" className="text-sm underline">Account ledger and credit grants</Link>
             <Link href="/app/admin/cinema" className="text-sm underline">Review Cinema creator applications</Link>
@@ -89,7 +92,7 @@ export default function Admin() {
           </div>
         )}
 
-        {state === 'ready' && <AdminExpansionLinks />}
+        {isAdmin && <AdminExpansionLinks />}
 
         {state === 'ready' && metrics && (
           <>

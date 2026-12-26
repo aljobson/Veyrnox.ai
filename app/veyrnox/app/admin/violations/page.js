@@ -319,6 +319,7 @@ function message(code) {
     no_token: 'Sign in with an administrator account.',
     unauthenticated: 'Sign in with an administrator account.',
     not_admin: 'This account is not an administrator.',
+    permission_denied: 'Your administrator role does not cover this. Ask an owner.',
     mfa_required: 'Unlock this session with your authenticator above, then try again.',
     user_not_found: 'No account matches that email, user id or job id.',
     job_not_found: 'That job does not exist.',
