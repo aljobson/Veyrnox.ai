@@ -95,7 +95,7 @@ export function PresetGallery({ size = 'lg', columns = 'lg:columns-3', taste = n
           : t('presets.countWithCrun', { ready: matches.length.toLocaleString(), previews: crunPreviewCount.toLocaleString() })}
       </p>}
       <TemplateRoller presets={rollerPresets} catalog={models} className="mb-10" />
-      <div id="preset-gallery-results" className={`columns-1 sm:columns-2 ${columns} gap-6 [&>a]:mb-10 [&>a]:break-inside-avoid`}>
+      <div id="preset-gallery-results" className={`max-sm:grid max-sm:grid-cols-2 max-sm:items-start max-sm:gap-x-3 max-sm:gap-y-6 sm:columns-2 ${columns} sm:gap-6 sm:[&>a]:mb-10 [&>a]:break-inside-avoid`}>
         {ordered.slice(0, visibleCount).map((p) => (
           <PresetCard key={p.id} preset={p} catalog={models} size={size} />
         ))}
