@@ -26,13 +26,15 @@ test('full video needs one matching active, priced offer and an MP4', () => {
     media: { video: { required: true, maxFiles: 1, maxBytesExclusive: 5 } } };
   const extend = { ...edit, id: 'seedance-2.5-extend', credits: 429 };
   const choices = [edit, extend];
-  assert.equal(nativeClipOffer(choices, 'extend', movie.file), extend);
-  assert.equal(nativeClipOffer(choices, 'restyle', movie.file), edit);
+  assert.equal(nativeClipOffer(choices, 'extend', movie.file, 4.5), extend);
+  assert.equal(nativeClipOffer(choices, 'restyle', movie.file, 10), edit);
+  for (const seconds of [NaN, undefined, 3.99, 6.01]) assert.equal(nativeClipOffer(choices, 'extend', movie.file, seconds), null);
+  assert.equal(nativeClipOffer(choices, 'restyle', movie.file, 10.01), null);
   for (const offers of [[], [edit], [extend, extend], [{ ...extend, gated: true }], [{ ...extend, credits: 0 }]]) {
-    assert.equal(nativeClipOffer(offers, 'extend', movie.file), null);
+    assert.equal(nativeClipOffer(offers, 'extend', movie.file, 5), null);
   }
   for (const file of [a, new Blob(['clip'], { type: 'video/webm' }), new Blob(['large'], { type: 'video/mp4' })]) {
-    assert.equal(nativeClipOffer(choices, 'extend', file), null);
+    assert.equal(nativeClipOffer(choices, 'extend', file, 5), null);
   }
 });
 

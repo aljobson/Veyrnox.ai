@@ -101,7 +101,7 @@ export function nativeEndpoints(model, media) {
   return { image: first, endImage: last };
 }
 
-export function nativeClipOffer(offers, mode, file) {
+export function nativeClipOffer(offers, mode, file, seconds) {
   if (!Array.isArray(offers) || typeof mode !== 'string' || !Object.hasOwn(CLIP_OFFER_IDS, mode)) return null;
   if (!(file instanceof Blob) || file.type !== 'video/mp4' || !file.size) return null;
 
@@ -116,6 +116,10 @@ export function nativeClipOffer(offers, mode, file) {
 
   const slot = slots.video;
   if (!isRecord(slot) || slot.required !== true || slot.maxFiles !== 1) return null;
+  // Local metadata only filters the menu. The server measures the uploaded
+  // source independently for admission and pricing.
+  if (!Number.isFinite(seconds) || seconds < (slot.minSeconds ?? 4)
+    || seconds > (slot.maxSeconds ?? (mode === 'extend' ? 6 : 10))) return null;
 
   const { maxBytesExclusive } = slot;
   if (maxBytesExclusive !== undefined && !(Number.isFinite(maxBytesExclusive) && file.size < maxBytesExclusive)) {

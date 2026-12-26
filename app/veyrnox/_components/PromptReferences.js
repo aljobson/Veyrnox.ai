@@ -54,7 +54,7 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
   const choices = [...endpoints, ...offers.filter(m => fits(m, files.length) && !endpoints.includes(m))];
   const model = choices.find(item => item.id === selected) || choices[0];
   const original = items.length === 1 ? items[0].file : null;
-  const clip = priceReady && !music && video && nativeClipOffer(clipCatalog, plan.mode, original);
+  const clip = priceReady && !music && video && nativeClipOffer(clipCatalog, plan.mode, original, items[0]?.seconds);
   const fullClip = clip && whole?.file === original && whole.modelId === clip.id && whole.credits === clip.credits
     ? { file: original, model: clip, back: () => setWhole(null),
       brief: say(plan.mode === 'extend' ? 'fullExtend' : 'fullRestyle') } : null;
@@ -93,9 +93,9 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
       for (const file of batch) {
         if (movies.includes(file.type)) {
           if (file.size > 100 * 1024 * 1024) throw Error('size');
-          const { sampleClip } = await import('../_lib/motionPlayback.mjs');
-          const frames = await sampleClip(file, [0, 0.5, 1], controller.signal, undefined, minSide);
-          next.push({ file, frames });
+          const { sampleClipWithDuration } = await import('../_lib/motionPlayback.mjs');
+          const sample = await sampleClipWithDuration(file, [0, 0.5, 1], controller.signal, undefined, minSide);
+          next.push({ file, ...sample });
         } else {
           if (!photos.includes(file.type) || templateImageFileError(file)) throw Error('format');
           const bitmap = await createImageBitmap(file);

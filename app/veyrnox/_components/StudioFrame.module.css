@@ -158,7 +158,8 @@
 .controls button:hover, .prompt .addMedia:hover { background: rgb(var(--vx-fg) / .1); }
 .controls .generate { margin-inline-start: auto; gap: 6px; padding: 0; }
 .generate > svg, .generate bdi, .prompt .addMedia { color: rgb(var(--vx-accent)); }
-.frame [data-assistant-target="create.generate"], .composer[data-testid="whole-clip-prompt"] button:last-child {
+.frame [data-create-cost-card] :global(.bg-vx-accent),
+.composer[data-testid="whole-clip-prompt"] :global(.bg-vx-accent) {
   --vx-accent: var(--studio-action);
   --vx-accent-hover: var(--studio-action-hover);
   --vx-accent-ink: var(--studio-action-ink);
