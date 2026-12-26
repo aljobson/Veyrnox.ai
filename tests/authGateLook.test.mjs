@@ -20,7 +20,7 @@ function draw({ mode = 'sign_in', locale = 'en' } = {}) {
   }
 }
 const buttons = (html) => [...html.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)]
-  .map(([, attributes, body]) => ({ attributes, text: body.replace(/<[^>]+>/g, '').trim() }));
+  .map(([, attributes, body]) => ({ attributes, text: body.split(/<[^>]*>/).join('').trim() }));
 
 test('the ways in come in the phone app order: Apple, Google, passkey, then email', () => {
   const names = buttons(draw()).map((b) => b.text);
