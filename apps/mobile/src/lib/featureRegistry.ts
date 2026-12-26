@@ -182,6 +182,8 @@ export const WEB_INVENTORY_EXCLUSIONS: readonly WebInventoryExclusion[] = [
     { webHref: '/social/team/invite/[token]', reason: 'Token-entry invitation flow, not a signed-in destination.' },
     { webHref: '/design-system', reason: 'Internal design-system reference.' },
     { webHref: '/editors', reason: 'Public marketing overview of the Video Editor, Music Studio and Smart Cut. It only links into signed-in screens that already have native routes (Library, Music, Smart Cut).' },
+    { webHref: '/app/trends', reason: 'Trends is on the website only. The app has its own Templates screen.' },
+    { webHref: '/trends', reason: 'Trends is on the website only. The app has its own Templates screen.' },
     { webHref: '/app/account/recap', reason: 'Recap is on the website only and open to administrators only (ADR-0407). The mobile version is later work.' },
     { webHref: '/listen/[token]', reason: 'Public token audio player.' },
     { webHref: '/oauth/consent', reason: 'OAuth authorization hand-off remains a system web flow.' },
