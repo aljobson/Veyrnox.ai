@@ -58,7 +58,9 @@ const race=async(change,expect)=>{const ra=await person(true),rt=await person();
   await new Promise(r=>setTimeout(r,150));assert.equal(over,false,`${expect}: the grant waits`);await q('COMMIT');assert.equal(await waiting,expect);
   assert.equal(Number((await q("SELECT count(*) FROM public.account_actions WHERE user_id=$1 AND action='credit_grant'",[rt.id]))[0].count),0);};
 await race(ra=>q("UPDATE public.admin_roles SET role='viewer' WHERE user_id=$1",[ra.id]),'permission_denied');
-await race(async(ra,rt)=>{await q('SELECT 1 FROM public.credit_balances WHERE user_id=$1 FOR UPDATE',[rt.id]);await q('UPDATE public.users SET frozen_at=now() WHERE id=$1',[rt.id]);},'ACCOUNT_FROZEN');
+await race(async(ra,rt)=>{await q('SELECT 1 FROM public.credit_balances WHERE user_id=$1 FOR UPDATE',[rt.id]);await q("SELECT public.freeze_account($1,'race test',NULL)",[rt.id]);},'ACCOUNT_FROZEN');
+// This part commits its fixtures, so a frozen account must carry its freeze record for the later reconciliation tests.
+assert.deepEqual(await q('SELECT * FROM public.reconcile_top_ups()'),[]);
 }finally{await d.end();}
 console.log('PASS admin grants: owner role only, closed accounts refused, current Auth/unfrozen administrator, fresh MFA, strict actor/target/amount/reason replay, cross-target serialization and service-only grants');
 }finally{await c.end();}
