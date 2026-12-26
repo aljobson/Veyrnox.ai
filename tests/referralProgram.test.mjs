@@ -42,7 +42,7 @@ test('while off, the page is a real 404 and the help assistant does not know it'
 });
 
 test('the page and the database state the same terms', () => {
-  const sql = read('packages/db/schema/supabase/0750_referral_program_v2.sql');
+  const sql = read('packages/db/schema/supabase/0751_referral_program_v2.sql');
   const { percent, months, holdDays, friends, monthlyCredits } = lib.REFERRAL_PROGRAM_TERMS;
   assert.ok(sql.includes(`percent       INTEGER     NOT NULL DEFAULT ${percent} `));
   assert.ok(sql.includes(`window_months INTEGER     NOT NULL DEFAULT ${months} `));
