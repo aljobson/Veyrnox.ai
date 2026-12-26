@@ -1,5 +1,6 @@
 'use client';
 import { useId, useState } from 'react';
+import { Icon } from '../../../_components/Icon';
 import { change, compact, number, sparkline } from '../../../_lib/adminCharts.mjs';
 
 /** Chart colours are their own tokens: the text colours are too bright to tell apart as filled shapes. */
@@ -56,7 +57,6 @@ export function RankedBars({ title, note, rows, tone = 'mint', format = number, 
 }
 
 const MOVED = { good: 'text-vx-accent', bad: 'text-vx-danger', neutral: 'text-vx-fg-muted' };
-const ARROW = { up: '↑', down: '↓', flat: '' };
 
 /** One headline figure, how it moved, and its shape over the period. */
 export function StatTile({ label, value, previous, days, trend, upIsGood = true, money = false, format = compact, note }) {
@@ -65,7 +65,8 @@ export function StatTile({ label, value, previous, days, trend, upIsGood = true,
   return <div className={`${CARD} flex flex-col`}>
     <p className="text-sm text-vx-fg-muted">{label}</p>
     <p className={`mt-1 font-vx text-3xl font-bold ${money ? 'text-vx-money' : 'text-vx-fg'}`}>{format(value)}</p>
-    {moved && <p className={`mt-1 text-xs ${MOVED[moved.tone]}`}><span aria-hidden="true">{ARROW[moved.direction]} </span>{moved.text}</p>}
+    {moved && <p className={`mt-1 flex items-start gap-1 text-xs ${MOVED[moved.tone]}`}>
+      {moved.direction !== 'flat' && <Icon name={moved.direction === 'up' ? 'arrowUp' : 'arrowDown'} size={12} className="mt-0.5" />}{moved.text}</p>}
     {note && <p className="mt-1 text-xs text-vx-fg-muted">{note}</p>}
     {path && <svg aria-hidden="true" viewBox="0 0 120 32" preserveAspectRatio="none" className="mt-auto h-8 w-full pt-2">
       <path d={path} fill="none" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" className={TONES[money ? 'money' : 'mint'].stroke} />

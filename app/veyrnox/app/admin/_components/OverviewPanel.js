@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Icon } from '../../../_components/Icon';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { number, share, usd } from '../../../_lib/adminCharts.mjs';
 import { adminControl, adminError } from './AdminPanel';
@@ -110,7 +111,7 @@ function Waiting({ attention, days }) {
     <h3 id="waiting-title" className="mr-2 font-vx text-base font-bold">Needs attention</h3>
     {queues.length === 0 && <p className="text-sm text-vx-fg-body">Nothing is waiting.</p>}
     {queues.map(({ key, href, one, many, when = '' }) => <Link key={key} href={href} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-vx-border-boost px-4 text-sm text-vx-fg hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent">
-      <span className="font-bold">{number(attention[key])}</span> {attention[key] === 1 ? one : many}{when}<span aria-hidden="true" className="text-vx-accent">→</span>
+      <span className="font-bold">{number(attention[key])}</span> {attention[key] === 1 ? one : many}{when}<Icon name="arrowRight" size={14} className="text-vx-accent" />
     </Link>)}
   </section>;
 }
