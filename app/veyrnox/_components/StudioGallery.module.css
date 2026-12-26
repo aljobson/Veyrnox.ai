@@ -91,7 +91,8 @@
   scroll-snap-align: start;
 }
 .types button { flex: 0 0 200px; }
-.explore img {
+.topicArt {
+  overflow: hidden;
   position: absolute;
   inset-block-start: 10px;
   inset-inline-end: 10px;
@@ -178,7 +179,7 @@
   background: rgb(var(--vx-fg) / .075);
 }
 .poster img, .poster video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.poster span {
+.poster > span:last-child {
   position: absolute;
   inset: auto 0 0;
   color: white;
@@ -219,8 +220,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .track { scroll-behavior: smooth; }
-  .explore img { transition: transform 180ms ease-out; }
-  .explore button:is(:hover, :focus-visible, [aria-pressed=true]) img { transform: rotate(9deg) scale(1.08); }
+  .topicArt { transition: transform 180ms ease-out; }
+  .explore button:is(:hover, :focus-visible, [aria-pressed=true]) .topicArt { transform: rotate(9deg) scale(1.08); }
   .gallery button { transition: background 160ms, border-color 160ms, filter 160ms; }
 }
 @media (max-width: 1250px) { .gallery { --columns: 5; } }
@@ -237,18 +238,26 @@
   .gallery { --columns: 2; --gap: 8px; gap: 24px; }
   .search { height: 50px; }
   .search input { font-size: 16px; }
-  .filters { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .filters button { flex-shrink: 0; min-height: 40px; }
+  .filters { justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .filters button { padding-inline: 10px; }
   .discovery h2 { margin: 20px 0 10px; }
   .types button { flex-basis: 172px; }
+  .explore { display: grid; grid-template-columns: minmax(0,1fr); }
+  .types { mask-image: none; }
+  .more { width: 100%; justify-content: center; }
+  .explore .more { min-height: 40px; }
+  .allTypes { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .allTypes button { padding-inline: 9px 54px; overflow-wrap: anywhere; }
+  .allTypes .topicArt { width: 38px; height: 68px; inset-inline-end: 7px; }
   .more { font-size: 12px; }
   .more svg:last-child { display: none; }
   .shelf { padding: 11px; }
   .shelf header { flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
   .titles h2 { font-size: 28px; }
   .titles:has(p) { flex-basis: 100%; }
-  .titles p, .poster span { font-size: 13px; }
-  .poster span { padding-inline: 8px; }
+  .titles p, .poster > span:last-child { font-size: 13px; }
+  .poster > span:last-child { padding-inline: 8px; }
   .action { font-size: 12px; padding-inline: 12px; min-height: 38px; }
   .back, .forward { height: 38px; width: 38px; }
 }

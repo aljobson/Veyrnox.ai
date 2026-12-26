@@ -14,7 +14,8 @@ function Thumbnail({ file }) {
 }
 
 export function ReferenceSequence({ files, limit, change, read, say, tr }) {
-  const slots = files.length >= 2 ? files : [files[0],files[1]];
+  // Choosing the last photo first can leave a sparse array. Always render every slot.
+  const slots = Array.from({ length:Math.max(2,files.length) }, (_,i)=>files[i]);
   function move(index, delta) {
     const next = slots.slice();
     const target = index + delta;
@@ -22,7 +23,7 @@ export function ReferenceSequence({ files, limit, change, read, say, tr }) {
     change(next);
   }
   return <fieldset className="min-w-0 space-y-3" data-testid="frame-sequence">
-    <legend className="text-sm font-semibold">{tr('sequence')} · {slots.length}/{limit}</legend>
+    <legend className="text-sm font-semibold">{tr('sequence')} · {slots.filter(Boolean).length}/{limit}</legend>
     {slots.map((file, index) => {
       const first = index === 0, last = index === slots.length-1;
       const label = first ? say('first') : last ? say('last') : tr('intermediate',{ number:index+1 });
@@ -36,13 +37,13 @@ export function ReferenceSequence({ files, limit, change, read, say, tr }) {
             }} />
         </label>
         {file && <div className="flex min-w-0 items-center gap-2"><Thumbnail file={file}/>
-          <span className="break-all text-xs">{file.name}</span></div>}
-        <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
-          {!first && <button className={button} type="button" onClick={()=>move(index,-1)}>{tr('earlier')}</button>}
-          {!last && <button className={button} type="button" onClick={()=>move(index,1)}>{tr('later')}</button>}
+          <span className="break-all text-xs">{file.name?.trim() || label}</span></div>}
+        {(file || slots.length>2) && <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
+          {file && !first && <button className={button} type="button" onClick={()=>move(index,-1)}>{tr('earlier')}</button>}
+          {file && !last && <button className={button} type="button" onClick={()=>move(index,1)}>{tr('later')}</button>}
           {slots.length>2 && <button className={button} type="button"
             onClick={()=>change(slots.filter((_,i)=>i!==index))}>{tr('removeFile')}</button>}
-        </div>
+        </div>}
       </div>;
     })}
     {slots.length<limit && <button className={button} type="button" onClick={()=>change([...slots.slice(0,-1),null,slots.at(-1)])}>

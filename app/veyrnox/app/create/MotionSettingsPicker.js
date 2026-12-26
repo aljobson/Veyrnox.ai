@@ -49,7 +49,8 @@ function Preview({ file }) {
 
 function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const flow = workflows[mode];
-  const offers = workflowOffers(state.models, mode);
+  const offers = workflowOffers(state.models, mode).filter(({model}) =>
+    typeof model.name === 'string' && model.name.trim());
   const [target,setTarget] = useState('');
   const [count, setCount] = useState(flow.modality.endsWith('-video') ? 1 : state.count);
   const [aspect, setAspect] = useState(state.aspect);
@@ -82,8 +83,9 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const copies = video ? videoOutputs(model, count) : imageCount(model, count);
   const payable = payableAfterSwitch(model, { seconds: quote.seconds, resolution: quote.tier?.id,
     count: copies, videoCount: copies, freeMap: state.freeMap });
+  const namedTiers = item => (item.resolutionTiers?.options || []).filter(option => String(option?.id ?? '').trim());
   const choices = offers.flatMap(item => {
-    const options = item.model.resolutionTiers?.options;
+    const options = namedTiers(item.model);
     return (options?.length ? options : [null]).map(option => ({
       item, price:workflowQuote(item, null, option?.id),
     }));
@@ -91,7 +93,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const sizes = [...new Set(choices.map(row=>row.price.resolution).filter(Boolean))].sort();
   const matching = choices.filter(({ item,price }) => (!sizeFilter || sizeFilter === price.resolution)
     && item.model.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const tiers = model.resolutionTiers?.options || [];
+  const tiers = namedTiers(model);
   // Shortcuts only switch to real offers. Never infer speed or quality from the price.
   const presets = workflowPresets(offers,flow.modality);
   const shortcuts = {
@@ -237,7 +239,9 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
         return <button key={item.model.id+'-'+base.resolution} type="button" aria-pressed={item.model.id === model.id && base.resolution === quote.resolution}
           className="flex min-h-12 w-full flex-wrap items-center justify-between gap-1 border-t border-vx-border py-2 text-start hover:text-vx-accent aria-pressed:text-vx-accent"
           onClick={() => { selectModel(item.model.id); setTier(base.tier?.id || ''); }}>
-          <span>{item.model.name}<span className="block text-xs">{[base.length,base.resolution].filter(Boolean).join(' · ')}</span></span>
+          <span>{item.model.name}{(base.length || base.resolution) && <span className="block text-xs">
+            {[base.length,base.resolution].filter(Boolean).join(' · ')}
+          </span>}</span>
           <strong>{state.creditLabel(base.price)}</strong>
         </button>;
       })}
@@ -305,7 +309,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
           onChange={event => read(event.target.files?.[0], index)} />
       </label>)}
       {status && <p role="status">{status}</p>}
-      {sampled && <div className="grid grid-cols-3 gap-2">{files.map((file, index) => file && <Preview key={index} file={file} />)}</div>}
+      {sampled && files.length > 0 && <div className="grid grid-cols-3 gap-2">{files.map((file, index) => file && <Preview key={index} file={file} />)}</div>}
       {mode==='frames' && complete && <>
         <label className="flex items-start gap-2"><input type="checkbox" checked={lockEndpoints}
           onChange={event=>setLockEndpoints(event.target.checked)}/>{tr('lockAfter')}</label>
