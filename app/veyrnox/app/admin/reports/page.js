@@ -150,6 +150,7 @@ function message(code) {
     no_token: 'Sign in with an administrator account.',
     unauthenticated: 'Sign in with an administrator account.',
     not_admin: 'This account is not an administrator.',
+    permission_denied: 'Your administrator role does not cover this. Ask an owner.',
     mfa_required: 'Unlock this session with your authenticator above, then try again.',
     hold_active: 'This image is still held. Release it or escalate it instead of resolving the report.',
     report_not_found: 'That report no longer exists. Refresh the list.',

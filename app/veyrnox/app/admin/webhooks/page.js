@@ -203,6 +203,7 @@ function message(code) {
     no_token: 'Sign in with an administrator account.',
     unauthenticated: 'Sign in with an administrator account.',
     not_admin: 'This account is not an administrator.',
+    permission_denied: 'Your administrator role does not cover this. Ask an owner.',
     mfa_required: 'Unlock this session with your authenticator above, then try again.',
     rate_limited: 'Too many requests. Wait a minute and try again.',
   })[code] || 'Webhook health is unavailable right now. Please retry.';
