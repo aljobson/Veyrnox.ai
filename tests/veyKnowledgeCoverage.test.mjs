@@ -27,6 +27,7 @@ const NO_ARTICLE = Object.freeze({
     autoScanOnly: [
         '/',
         '/about',
+        '/challenge/remake', // closed until the owner sets it (ADR-0408)
         '/compare/[pair]',
         '/guides',
         '/guides/[id]',

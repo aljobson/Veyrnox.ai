@@ -167,6 +167,7 @@ export const WEB_INVENTORY_EXCLUSIONS: readonly WebInventoryExclusion[] = [
     { webHref: '/', reason: 'Public marketing landing page, not a signed-in product destination.' },
     { webHref: '/app/music/[[...path]]', reason: '/app/music only redirects to Create, which has a native screen. The route also serves music video, which is off by default (musicVideo flag) and has native screens under /music/videos (ADR-0388).' },
     { webHref: '/auth/callback', reason: 'Authentication callback handled by the provider/system flow.' },
+    { webHref: '/challenge/remake', reason: 'Public web campaign with Instagram claims, closed until configured (ADR-0408). Entry uses the existing Create flow.' },
     { webHref: '/legal/aup', reason: 'Public legal document.' },
     { webHref: '/legal/cinema-content', reason: 'Public legal document.' },
     { webHref: '/legal/gdpr', reason: 'Public legal document.' },
