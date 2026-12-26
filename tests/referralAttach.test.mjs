@@ -53,14 +53,21 @@ test('summary: signed out is refused, and flag off does no database work', () =>
     } finally { net.restore(); }
 }));
 
-test('summary: returns the code and a count, nothing about who', () => withFlag('true', async () => {
-    const net = network({ referral_code_for: { ok: true, code: CODE }, referral_summary: { ok: true, referred: 3 } });
+test('summary: returns the code, a count, Credit totals and the live terms, nothing about who', () => withFlag('true', async () => {
+    const net = network({ referral_code_for: { ok: true, code: CODE }, referral_summary: { ok: true, referred: 3, pending_credits: 157, earned_credits: 393, program: { percent: 15, months: 12, period_id: 'x' }, referee: 'x' } });
     try {
         const body = await (await get()).json();
-        assert.deepEqual(body, { enabled: true, code: CODE, referred: 3 });
+        assert.deepEqual(body, { enabled: true, code: CODE, referred: 3, pending: 157, earned: 393, program: { percent: 15, months: 12 } });
         assert.deepEqual(net.calls.map((c) => c.name), ['referral_code_for', 'referral_summary']);
         assert.deepEqual(net.calls[0].body, { p_auth_id: AUTH });
     } finally { net.restore(); }
+}));
+
+test('summary: a database without the programme, or with it off, shows zero totals and no terms', () => withFlag('true', async () => {
+    for (const summary of [{ ok: true, referred: 3 }, { ok: true, referred: 3, pending_credits: 0, earned_credits: 0, program: null }, { ok: true, referred: 3, pending_credits: -1, earned_credits: '5', program: { percent: '15' } }]) {
+        const net = network({ referral_code_for: { ok: true, code: CODE }, referral_summary: summary });
+        try { assert.deepEqual(await (await get()).json(), { enabled: true, code: CODE, referred: 3, pending: 0, earned: 0, program: null }); } finally { net.restore(); }
+    }
 }));
 
 test('summary: an unprovisioned account and a database failure answer with typed errors', () => withFlag('true', async () => {
@@ -68,6 +75,11 @@ test('summary: an unprovisioned account and a database failure answer with typed
     try { const res = await get(); assert.equal(res.status, 409); assert.equal((await res.json()).error, 'user_not_provisioned'); } finally { net.restore(); }
     net = network({ referral_code_for: new Error('boom: secret detail') });
     try { const res = await get(); assert.equal(res.status, 502); assert.deepEqual(await res.json(), { error: 'referrals_unavailable' }); } finally { net.restore(); }
+    // Zeros and the first-Pack terms must never stand in for totals that could not be read.
+    for (const summary of [{ ok: false, code: 'USER_NOT_FOUND' }, {}]) {
+        net = network({ referral_code_for: { ok: true, code: CODE }, referral_summary: summary });
+        try { const res = await get(); assert.equal(res.status, 502); assert.deepEqual(await res.json(), { error: 'referrals_unavailable' }); } finally { net.restore(); }
+    }
 }));
 
 test('attach: signed out is refused and flag off is a 404 with no database work', () => withFlag(undefined, async () => {
