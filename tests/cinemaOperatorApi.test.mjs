@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { operatorHandler } from '../lib/cinema/operatorApi.js';
+import { SupabaseError } from '../packages/db/supabase-client.js';
 const actor = '11111111-1111-4111-8111-111111111111', target = '22222222-2222-4222-8222-222222222222';
 const NOW = Date.UTC(2026, 8, 26, 12);
 Object.assign(process.env, { CINEMA_ENABLED: 'true', SOCIAL_CINEMA_PROFILES_ENABLED: 'true', CINEMA_UNLOCKS_ENABLED: 'true',
@@ -17,6 +18,7 @@ function setup(action = 'reverse_unlocks', options = {}) {
     rpcCall: async (name, args) => {
       calls.push({ name, args });
       if (options.throw) throw Error('private connection secret');
+      if (options.revoked && name === 'begin_cinema_operator_action') throw new SupabaseError('rpc failed', { status: 403, body: { code: '42501', message: options.revoked } });
       if (name === 'consume_account_read_request') return options.rate || { ok: true };
       if (name === 'complete_cinema_operator_refund') return options.completed || { ok: true, idempotent: false };
       return options.result || (action === 'refund_pass' ? operation : { ok: true, content_id: target, unlocks_reversed: 2, credits_returned: 12 });
@@ -84,4 +86,13 @@ test('refund authorizes and persists before Stripe; only success records a recei
   assert.equal((await replay.handle(req(refundBody))).status, 200); assert.equal(replay.refunds.length, 0);
   const receiptFailed = setup('refund_pass', { completed: { error: 'private' } });
   assert.equal((await receiptFailed.handle(req(refundBody))).status, 503);
+});
+test('a role or account that changed while the action waited is a refusal, not an outage', async () => {
+  for (const [action, body] of [['reverse_unlocks', undefined], ['refund_pass', refundBody]]) {
+    for (const revoked of ['permission_denied', 'not_admin']) {
+      const s = setup(action, { revoked }), res = await s.handle(req(body));
+      assert.deepEqual([res.status, (await res.json()).error], [403, 'not_authorized']);
+      assert.equal(s.refunds.length, 0);
+    }
+  }
 });

@@ -11,7 +11,7 @@ which queues the preserved files for deletion. Production had one administrator 
 
 ## Decision
 
-Every function a person reaches through `/api/v1/admin/*` or the Cinema operator routes needs a permission from the ADR-0318 matrix.
+Every function under `/api/v1/admin/*` that a site administrator uses needs a permission from the ADR-0318 matrix.
 
 | Permission | Roles | Functions |
 |---|---|---|
@@ -31,13 +31,19 @@ Every function a person reaches through `/api/v1/admin/*` or the Cinema operator
    moderator can still escalate, and can still lift an ordinary scan hold, which deletes nothing.
 2. **Cinema reversals and Pass refunds need `credits.write`.** They return credits or money, so ADR-0409's rule applies.
 3. **A frozen or deleted administrator is not an administrator.** The check is in `admin_has_permission`, so every function that asks for
-   a permission refuses them, including those from ADR-0318.
+   a permission refuses them, including those from ADR-0318. `admin_permissions` refuses them too.
 4. **A function that writes uses `private.admin_lock_permission`.** It checks, locks the administrator's account and role rows until the
    transaction ends, and checks again. A demotion or Freeze that commits first is seen; one that comes later waits. Sanctions and
-   appeals lock both balances in id order first, so two administrators acting on each other cannot deadlock.
-5. **The migration patches the live definitions** and stops if a function does not contain exactly the text it expects. Several had been
+   appeals lock both balances in id order first, so two administrators sanctioning each other cannot deadlock.
+   Rarer pairs, such as changing a colleague's role while they sanction you, can; Postgres then ends one call and nothing is written.
+5. **Cinema administrators stay separate, and a closed account is refused.** ADR-0049 appoints them by `cinema_memberships.role`, not by
+   `is_admin`, for creator applications, submissions, suspension, voting, comments, rankings and story polls. They need no site role.
+   Those functions now refuse a frozen or deleted account. Reviews and suspension hold the account row until they finish; the community
+   queues already check again after each lock. Suspending a title returns its viewers' credits. That is a consequence of the removal and
+   nobody chooses an amount, so it does not need `credits.write`.
+6. **The migration patches the live definitions** and stops if a function does not contain exactly the text it expects. Several had been
    changed after they were first written, and restating an older body would undo that. Nothing else in a body changes.
-6. **Routes answer 403 `permission_denied`**, and the pages say the role does not cover the action. The admin landing page keeps its
+7. **Routes answer 403 `permission_denied`**, and the pages say the role does not cover the action. The admin landing page keeps its
    links for a role without the figures.
 
 ## Consequences
@@ -45,7 +51,10 @@ Every function a person reaches through `/api/v1/admin/*` or the Cinema operator
 - An administrator with no row in `admin_roles` can do nothing. ADR-0318 gave every administrator of the time a role; a new one needs a
   row, and so do test fixtures.
 - `scripts/test-admin-role-matrix.mjs` runs each function as each role, without a role, as a customer, and as a frozen and a deleted
-  owner. It fails when a new function callable by the Worker reads `is_admin` without asking for a permission.
-- `admin_permissions` still answers any administrator: it returns the caller's own role and nothing else.
+  owner. It fails when a new function callable by the Worker reads `is_admin` without asking for a permission, or accepts a Cinema
+  administrator without checking for a closed account.
+- `complete_cinema_operator_refund` records a refund Stripe has already made. It checks the permission once and does not check again after
+  its lock wait. If the owner who started a refund is frozen or loses the role before it is recorded, the Pass stays flagged and needs a
+  person. The freeze case is older than this change.
 - Functions under `/api/admin/*` are called by scheduled jobs with a shared token, not by a person, and are not changed.
 - A rollback of the Worker is safe: the older routes answer 403 or 502 to the new refusal, and an owner sees no difference.

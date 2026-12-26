@@ -4,6 +4,7 @@
 // Lock waits are observed through pg_stat_activity, never inferred from a delay.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 const url = process.env.DATABASE_URL;
 if (!url || !['localhost', '127.0.0.1', 'postgres'].includes(new URL(url).hostname)) throw Error('isolated database required');
@@ -12,6 +13,8 @@ for (const client of [a, b, c]) {
     await client.connect();
     await client.query("SET statement_timeout='60s'; SET lock_timeout='50s'");
 }
+// Earlier scripts on this database replay older migrations, which put back the functions 0748 changes. Applying it again is a no-op.
+await a.query(await readFile(new URL('../packages/db/schema/supabase/0748_admin_role_matrix_everywhere.sql', import.meta.url), 'utf8'));
 const one = async (client, sql, args = []) => (await client.query(sql, args)).rows[0];
 const ROLES = ['owner', 'finance', 'support', 'moderator', 'viewer'];
 const NOBODY = randomUUID();
@@ -149,6 +152,62 @@ try {
         AND p.prosrc !~ 'admin_(require_permission|has_permission|lock_permission|lock_mutation|role_permissions)' ORDER BY 1`);
     assert.deepEqual(unguarded.map((r) => r.proname), []);
     console.log('PASS inventory: no callable function checks is_admin without a role');
+
+    // Cinema administrators are appointed by membership, not by an administrator role (ADR-0049). A closed account is still refused.
+    const cinemaCalls = {
+        list_cinema_creator_applications: () => [],
+        list_cinema_submissions: () => [],
+        list_cinema_voting_review: () => [],
+        list_cinema_comment_review: () => [],
+        list_cinema_ranking_review: () => [],
+        list_cinema_story_polls_review: () => [],
+        manage_cinema_voting: () => [randomUUID(), '{}', randomUUID()],
+        manage_cinema_comments: () => [randomUUID(), '{}', randomUUID()],
+        manage_cinema_rankings: () => [randomUUID(), '{}', randomUUID()],
+        manage_cinema_story_polls: () => [randomUUID(), '{}', randomUUID()],
+        review_cinema_creator: () => [randomUUID(), NOBODY, 'rejected', 'test reason', randomUUID()],
+        review_cinema_submission: () => [randomUUID(), NOBODY, 'rejected', 'test reason', null, randomUUID()],
+        review_cinema_submission_safe: () => [randomUUID(), NOBODY, 'rejected', 'test reason', null, randomUUID()],
+        suspend_cinema_title: () => [randomUUID(), NOBODY, 'test reason', randomUUID()],
+    };
+    const cinemaRefused = async (client, name, member) =>
+        (await call(client, name, [member.auth, 'aal2', mfa(), ...cinemaCalls[name]()]))?.error === 'not_authorized';
+    const member = async (role = 'administrator') => {
+        const who = await person();
+        await a.query("INSERT INTO public.cinema_memberships(user_id,role,account_status) VALUES($1,$2,'active')", [who.id, role]);
+        return who;
+    };
+    const cinemaAdmin = await member(), cinemaViewer = await member('viewer'), cinemaFrozen = await member(), cinemaDeleted = await member();
+    await a.query("SELECT public.freeze_account($1,'test freeze',NULL)", [cinemaFrozen.id]);
+    await a.query('UPDATE public.users SET deleted_at=now() WHERE id=$1', [cinemaDeleted.id]);
+    const cinemaProblems = [];
+    for (const name of Object.keys(cinemaCalls)) {
+        for (const [label, who, expected] of [['active', cinemaAdmin, false], ['viewer', cinemaViewer, true], ['frozen', cinemaFrozen, true], ['deleted', cinemaDeleted, true]]) {
+            if (await rolledBack(() => cinemaRefused(a, name, who)) !== expected) cinemaProblems.push(`${name} as ${label}: ${expected ? 'allowed' : 'refused'}`);
+        }
+    }
+    assert.deepEqual(cinemaProblems, []);
+    const { rows: openCinema } = await a.query(`SELECT p.proname FROM pg_proc p WHERE p.pronamespace='public'::regnamespace
+        AND p.prosrc ~ 'role\\s*=\\s*''administrator''' AND has_function_privilege('service_role',p.oid,'EXECUTE')
+        AND NOT (p.prosrc ~ 'frozen_at' AND p.prosrc ~ 'deleted_at') AND p.prosrc !~ 'cinema_community_admin\\(' ORDER BY 1`);
+    assert.deepEqual(openCinema.map((r) => r.proname), []);
+    for (const name of ['review_cinema_creator', 'review_cinema_submission', 'review_cinema_submission_safe', 'suspend_cinema_title']) {
+        const who = await member();
+        await a.query('BEGIN');
+        await a.query("SELECT public.freeze_account($1,'test freeze',NULL)", [who.id]);
+        const state = settle(cinemaRefused(b, name, who));
+        await waitForLock(b, state);
+        await a.query('COMMIT');
+        await state.finished;
+        assert.deepEqual([state.error, state.value], [undefined, true], `${name} during a freeze`);
+    }
+    console.log(`PASS Cinema administrators: ${Object.keys(cinemaCalls).length} functions refuse a viewer, a frozen and a deleted one; a freeze during the wait is seen`);
+
+    // The panel must not show a closed account its old sections.
+    for (const actor of [frozen, deleted]) {
+        await assert.rejects(call(a, 'admin_permissions', [actor.auth]), (e) => e.code === '42501' && e.message === 'not_admin');
+    }
+    console.log('PASS admin_permissions: closed accounts refused');
 
     // A refused release leaves the evidence and the reap queue alone; an owner's goes through.
     const evidence = () => one(a, `SELECT (SELECT count(*)::int FROM public.evidence_holds WHERE action_id=$1 AND released_at IS NULL) AS held,

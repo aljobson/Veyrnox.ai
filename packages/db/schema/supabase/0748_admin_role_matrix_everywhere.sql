@@ -110,7 +110,33 @@ BEGIN
         ('public.begin_cinema_operator_action(text,text,bigint,uuid,text,uuid,text,uuid)',
          $o$IF v_actor IS NULL THEN RETURN jsonb_build_object('error', 'not_authorized'); END IF;$o$,
          $n$IF v_actor IS NULL THEN RETURN jsonb_build_object('error', 'not_authorized'); END IF;
-    PERFORM private.admin_lock_permission(p_auth_id, 'credits.write');$n$)
+    PERFORM private.admin_lock_permission(p_auth_id, 'credits.write');$n$),
+        -- Cinema administrators are appointed by membership and hold no administrator role (ADR-0049); a closed account is still refused.
+        -- The account row stays locked, so a Freeze that commits during the wait is seen.
+        ('public.review_cinema_creator(text,text,bigint,uuid,uuid,text,text,uuid)',
+         $o$m.role='administrator' AND m.account_status='active' FOR UPDATE OF m;$o$,
+         $n$m.role='administrator' AND m.account_status='active' AND u.frozen_at IS NULL AND u.deleted_at IS NULL FOR UPDATE OF m FOR SHARE OF u;$n$),
+        ('public.review_cinema_submission(text,text,bigint,uuid,uuid,text,text,text,uuid)',
+         $o$m.role = 'administrator' AND m.account_status = 'active' FOR UPDATE OF m;$o$,
+         $n$m.role = 'administrator' AND m.account_status = 'active' AND u.frozen_at IS NULL AND u.deleted_at IS NULL FOR UPDATE OF m FOR SHARE OF u;$n$),
+        ('public.review_cinema_submission_safe(text,text,bigint,uuid,uuid,text,text,text,uuid)',
+         $o$m.role='administrator' AND m.account_status='active' FOR UPDATE OF m;$o$,
+         $n$m.role='administrator' AND m.account_status='active' AND u.frozen_at IS NULL AND u.deleted_at IS NULL FOR UPDATE OF m FOR SHARE OF u;$n$),
+        ('public.suspend_cinema_title(text,text,bigint,uuid,uuid,text,uuid)',
+         $o$m.role = 'administrator' AND m.account_status = 'active' FOR UPDATE OF m;$o$,
+         $n$m.role = 'administrator' AND m.account_status = 'active' AND u.frozen_at IS NULL AND u.deleted_at IS NULL FOR UPDATE OF m FOR SHARE OF u;$n$),
+        ('public.list_cinema_creator_applications(text,text,bigint)',
+         $o$m.role='administrator' AND m.account_status='active')$o$,
+         $n$m.role='administrator' AND m.account_status='active' AND u.frozen_at IS NULL AND u.deleted_at IS NULL)$n$),
+        ('public.list_cinema_submissions(text,text,bigint)',
+         $o$m.role='administrator' AND m.account_status='active')$o$,
+         $n$m.role='administrator' AND m.account_status='active' AND u.frozen_at IS NULL AND u.deleted_at IS NULL)$n$),
+        ('public.cinema_community_admin(text,text,bigint)',
+         $o$AND u.frozen_at IS NULL AND p_aal='aal2'$o$,
+         $n$AND u.frozen_at IS NULL AND u.deleted_at IS NULL AND p_aal='aal2'$n$),
+        ('public.admin_permissions(uuid)',
+         $o$WHERE auth_id=p_auth_id::text AND is_admin;$o$,
+         $n$WHERE auth_id=p_auth_id::text AND is_admin AND frozen_at IS NULL AND deleted_at IS NULL;$n$)
     ) AS t(fn, old_text, new_text)
     LOOP
         v_def := pg_get_functiondef(patch.fn::regprocedure);
