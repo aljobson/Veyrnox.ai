@@ -117,7 +117,7 @@ Ledger `reason` vocabulary: `grant:signup`, `grant:topup`,
 `grant:<x>#<key>`, generation debits, `refund:*`, `expire:free`,
 `reverse:topup_refund`, `unlock:cinema:<id>`, `reverse:cinema_unlock:<id>`,
 `grant:subscription:<grant key>`, `expire:subscription`,
-`reverse:subscription_refund`, `grant:referral#referral-<referee id>`,
+`reverse:subscription_refund`, `grant:referral#referral-<referee id>`, `grant:referral#refearn-<earning id>`,
 `reverse:referral`.
 
 ### 3.2 Catalog, jobs and assets
@@ -160,6 +160,8 @@ delivered but its messages could not be stored: still charged, 0233).
 | `referral_codes` *(0217)* | user_id (PK), code (U, 10 chars from a 31-letter alphabet) | opaque, never derived from an id or email |
 | `referrals` *(0217)* | referee_user_id (PK), referrer_user_id, code | set once, never changed; accepted only for an account ≤ 48 h old with no job or top-up |
 | `referral_rewards` *(0218, 0219)* | referee_user_id (PK), referrer_user_id, top_up_id (U), credits, status (pending \| released \| cancelled), eligible_at, released_at, ledger_entry_id (U), cancel_reason (refunded \| disputed), clawback fields | → top_ups, ledger_entries (RESTRICT); written only by `referral_sweep()` (hourly) through `ledger_grant`; `reconcile_referrals()` must return zero rows |
+| `referral_program_periods` *(0751)* | percent, window_months, started_at, ended_at | when ADR-0411 was on; one open row at most, written only by `set_referral_program` |
+| `referral_earnings` *(0751)* | grant_entry_id (U), top_up_id (U) or paid_event_id, referee_user_id, referrer_user_id, credits, status (pending \| released \| cancelled), eligible_at, ledger_entry_id (U), clawback fields | one row per payment of a friend; written only by `referral_earnings_sweep` |
 | `account_actions` *(0059, 0062, 0146, 0253, 0271, 0272, 0288)* | id, user_id, action (freeze/unfreeze/dispute_resolved/warning/takedown, plus `credit_grant` and the Pack clawback), actor, reason, top_up_id, job_id, credits_taken, credits_shortfall, idempotency_key (unique where set, 0253) | append-only; the only path to/from Frozen |
 | `content_appeals` *(0272, 0273)* | id, user_id, action_id, statement, status, submitted_at, decided_at, decided_by, decision_reason, decision_action_id | one appeal per sanction, from the sanctioned account; decided once (trigger); an upheld appeal stops the strike counting, recomputes `hold_until` and lifts a `content:` Freeze through `unfreeze_account` when fewer than three strikes stand; either decision writes an `appeal_upheld` / `appeal_rejected` `account_actions` row |
 | `content_reports` *(0275, 0289)* | id, reporter_id (null for the scanner), source (user \| scanner), subject_kind, subject_id, category, details, scores, status, created_at, resolved_at, resolved_by, resolution | a user's in-product report of an output or title, or a scanner hold; one open report per reporter and subject |
@@ -300,7 +302,7 @@ anon-callable read here: ranked template ids only.
 | ledger | `ledger_debit` (lock, idempotency, freeze check, rate window, spend order Subscription → Free → Pack, creates DEBITED job), `ledger_refund` (one per job, back to source; zero branch for free-allowance jobs), `ledger_grant` (keyed), `signup_grant`, `provision_user`, `expire_free_credits`, `subscription_grant`, `expire_subscription_credits`, `reverse_subscription_grant`, `read_user_balance`, `read_user_credits`, `freeze_account`, `unfreeze_account` |
 | free allowance | `free_allowance_left`, `free_allowance_take`, `free_allowance_return`, `submit_free_job`, `reconcile_free_allowance` |
 | subscriptions | `list_credit_subscription_plans`, `start_credit_subscription`, `record_credit_subscription_session`, `apply_credit_subscription_event`, `grant_credit_subscription_invoice`, `reverse_credit_subscription_invoice`, `cancel_credit_subscription_cooling_off`, `mark_credit_subscription_cancelled`, `read_own_credit_subscription[_by_id]`, `read_credit_subscription_binding` |
-| referrals | `referral_code_for`, `attach_referral`, `referral_summary`, `referral_sweep` (qualify, release, clawback), `reconcile_referrals` |
+| referrals | `referral_code_for`, `attach_referral`, `referral_summary`, `referral_sweep` and `referral_earnings_sweep` (qualify, release, clawback), `set_referral_program`, `reconcile_referrals` |
 | chat | `chat_create_thread`, `chat_list_threads`, `chat_get_thread`, `chat_update_thread`, `chat_delete_thread`, `chat_turn_context`, `chat_complete_turn`, `chat_settle_unsaved_turn`, folder functions (`chat_create_folder` … `chat_move_thread`), `chat_save_persona`, `chat_list_personas`, `chat_delete_persona` |
 | jobs | `job_submitted`, `job_succeeded`, `job_failed`, `job_stored`, `job_submit_rejected`, `get_user_job`, `list_user_jobs`, `get_user_asset`, `job_step_*`, `sweep_stuck_jobs`, `expire_assets` |
 | top-ups | `create_pending_top_up`, `credit_top_up`, `read_top_up`, `apply_top_up_refund`, `apply_dispute_event`, `record_top_up_return_session`, `next_top_up_backfill_batch`, `close_top_up_return`, `operator_*` reads |
@@ -328,6 +330,7 @@ Anon-callable by design (read-only status): `catalog_watch` (returns only active
 | `veyrnox-expire-subscription-credits` | hourly :07 | `expire_subscription_credits()` (0184) |
 | `veyrnox-grant-yearly-cycles` | hourly :12 | `grant_due_yearly_cycles()` (0383, 0384) |
 | `veyrnox-referral-sweep` | hourly :23 | `referral_sweep()` (0218) |
+| `veyrnox-referral-earnings-sweep` | hourly :38 | `referral_earnings_sweep()` (0751) |
 | `veyrnox-reconcile-balances` | daily 03:17 | raises on any row from seven reconcilers: balances, free credits, top-ups, failed refunds, Subscription Credits, free allowance, referrals (the last two joined the snapshot in 0264; ISSUES S20) |
 | `veyrnox-reconciliation-snapshot` | every 15 min | `refresh_reconciliation_snapshot()` (seven counts since 0264; each reading is also kept in `private.reconciliation_observations`, 0290) |
 | `veyrnox-expire-film-masters` | every 15 min | `expire_film_library_masters(100)` (0279) |
