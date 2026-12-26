@@ -31,6 +31,7 @@ try {
       ('${viewer}','${viewer}','album-viewer@example.test',false),
       ('${viewer2}','${viewer2}','album-viewer-2@example.test',false),
       ('${admin}','${admin}','album-admin@example.test',true);
+    INSERT INTO public.admin_roles(user_id,role) VALUES ('${admin}','owner');
     INSERT INTO private.handle_registry(handle,kind,owner_user_id) VALUES ('album_owner','canonical','${owner}');
     UPDATE public.users SET handle='album_owner',handle_set_at=now() WHERE id='${owner}';
     INSERT INTO private.handle_surface_consents(user_id,surface,handle,consented_at)
