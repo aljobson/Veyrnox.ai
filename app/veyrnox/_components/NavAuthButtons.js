@@ -35,7 +35,6 @@ export function NavAuthButtons({ account: given }) {
   const sessionAccount = useMemo(() => JSON.parse(stored), [stored]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const { t, href } = useI18n();
   const wrapRef = useRef(null);
   const triggerRef = useRef(null);
@@ -74,17 +73,6 @@ export function NavAuthButtons({ account: given }) {
   function openAuth(mode) {
     if (typeof window === 'undefined') return;
     window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail: { mode } }));
-  }
-
-  function confirmSignOut() {
-    setLeaving(true);
-    signOut()
-      .then(() => window.location.replace(href('/?auth=sign_in')))
-      .catch(() => {
-        // Revoking upstream failed; the local session is gone either way,
-        // so land on the same sign-in surface rather than a dead nav.
-        window.location.replace(href('/?auth=sign_in'));
-      });
   }
 
   if (account) {
@@ -154,17 +142,7 @@ export function NavAuthButtons({ account: given }) {
           </div>
         )}
 
-        {confirming && (
-          // Sign-out revokes the session in Supabase — one misplaced click
-          // used to end the session with no way back but signing in again.
-          <ConfirmDialog
-            title={t('public.account.signOutTitle')}
-            body={t('public.account.signOutBody')}
-            confirmLabel={leaving ? t('public.account.signingOut') : t('public.account.signOut')}
-            onConfirm={confirmSignOut}
-            onCancel={() => setConfirming(false)}
-          />
-        )}
+        {confirming && <SignOutDialog onCancel={() => setConfirming(false)} />}
       </div>
     );
   }
@@ -186,5 +164,30 @@ export function NavAuthButtons({ account: given }) {
         {t('ui.signUp')}
       </button>
     </>
+  );
+}
+
+// Sign-out revokes the session in Supabase, so one misplaced click is asked about first.
+export function SignOutDialog({ onCancel }) {
+  const { t, href } = useI18n();
+  const [leaving, setLeaving] = useState(false);
+  function confirmSignOut() {
+    setLeaving(true);
+    signOut()
+      .then(() => window.location.replace(href('/?auth=sign_in')))
+      .catch(() => {
+        // Revoking upstream failed; the local session is gone either way,
+        // so land on the same sign-in surface rather than a dead nav.
+        window.location.replace(href('/?auth=sign_in'));
+      });
+  }
+  return (
+    <ConfirmDialog
+      title={t('public.account.signOutTitle')}
+      body={t('public.account.signOutBody')}
+      confirmLabel={leaving ? t('public.account.signingOut') : t('public.account.signOut')}
+      onConfirm={confirmSignOut}
+      onCancel={onCancel}
+    />
   );
 }

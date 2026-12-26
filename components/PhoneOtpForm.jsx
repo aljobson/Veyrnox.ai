@@ -127,7 +127,7 @@ export default function PhoneOtpForm() {
                 </div>}
             </div>
 
-            <button type="submit" disabled={busy} className="w-full rounded-full bg-vx-accent py-2.5 text-sm font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-60">
+            <button type="submit" disabled={busy} className="min-h-11 w-full rounded-full bg-vx-accent py-2.5 text-sm font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-60">
                 {t(busy ? 'phoneAuth.working' : step === 'request' ? 'phoneAuth.send' : 'phoneAuth.verify')}
             </button>
             {step === 'verify' && <button type="button" disabled={busy} onClick={() => { setStep('request'); setCode(''); setNotice(null); }} className="w-full text-xs text-vx-fg-muted underline hover:text-vx-fg disabled:opacity-60">{t('phoneAuth.change')}</button>}

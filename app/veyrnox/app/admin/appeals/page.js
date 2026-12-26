@@ -48,7 +48,7 @@ function Appeals() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 pb-32 sm:px-8">
-      <Link href="/app/admin" className="text-sm underline">Back to operations</Link>
+      <Link href="/app/admin" className="flex min-h-11 w-fit items-center text-sm underline">Back to operations</Link>
       <Chip tone="danger" className="mt-5 mb-3">ADMIN · APPEALS</Chip>
       <h1 className="text-3xl font-black tracking-[-0.02em]">Content appeals</h1>
       <p className="my-5 text-vx-fg-body max-w-[640px]">
