@@ -34,7 +34,8 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
   // The template's own page shows its prompt and inputs before anyone is
   // sent to the studio with them.
   const href = templateHref(preset);
-  const roller = variant === 'roller';
+  const trend = variant === 'trend';
+  const roller = variant === 'roller' || trend;
   const title = presetTitle(preset.name);
   // The theme (or category) label: on the clip's corner badge when the card has a clip, else in the caption line.
   const categoryLabel = t.messages?.[`presets.cat.${preset.category}`] ?? null;
@@ -50,7 +51,7 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
       className={`${roller ? 'h-full min-h-0' : 'block w-full'} text-start ${className}`}
       mediaClassName={`${roller ? 'h-full' : ''} rounded-2xl`}
       mediaStyle={{ background: preset.bg, ...(roller ? {} : { aspectRatio: clip?.aspectRatio || preset.previewAspect || '4 / 5' }) }}
-      imageSizes={roller ? '(max-width: 639px) 45vw, 220px' : undefined}
+      imageSizes={trend ? '(max-width: 639px) 48vw, 33vw' : roller ? '(max-width: 639px) 45vw, 220px' : undefined}
       footer={!roller &&
         <div className="pt-3">
           <div className="flex items-baseline gap-2">
@@ -63,14 +64,25 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
         </div>
       }
     >
-      {preset.kind === 'image' && <TemplateImage preset={preset} className="h-full w-full" />}
+      {preset.kind === 'image' && <TemplateImage preset={preset} className="h-full w-full" photoNotice={!trend} />}
       {/* A roller tile is 128-144px wide: the source disclosure on the left
           and this chip on the right overlapped there (the "N" was cut off),
           so on the roller the flag moves into the caption instead. */}
       {preset.isNew && !roller && <span className="absolute end-3 top-3 rounded-full bg-vx-base/80 px-2 py-0.5 text-xs font-semibold">{t('mobile.new')}</span>}
       {/* The caption is black in both themes, so the price keeps the dark
           theme's amber here: the light theme's reads 1.8:1 on it. */}
-      {roller && (
+      {trend && (
+        <>
+          {offer.credits != null && <span className="absolute end-3 top-3 rounded-lg bg-black/65 px-2.5 py-1 text-xs font-semibold text-white">
+            {offer.credits} cr
+          </span>}
+          <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 to-transparent px-3 pt-12 pb-4 text-white sm:px-4">
+            <strong className="block truncate text-sm sm:text-lg">{title}</strong>
+            <span className="block truncate text-xs text-white/85">{preset.photo?.required ? t('presets.use.photoRequiredShort') : offer.model}</span>
+          </span>
+        </>
+      )}
+      {roller && !trend && (
         <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-black/75 p-2.5 text-white [--vx-money:228_169_60]">
           <span className="min-w-0">
             <span className="block truncate text-[12px] font-extrabold tracking-tight">{title}</span>

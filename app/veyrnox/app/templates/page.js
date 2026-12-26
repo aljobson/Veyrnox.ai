@@ -1,3 +1,4 @@
+import { TemplateTabs } from '../../../../components/TemplateTabs';
 import { Fragment } from 'react';
 import StudioGallery from '../../_components/StudioGallery';
 import { studioStart } from '../../../../lib/i18n/messages/motion/studioStart.mjs';
@@ -28,6 +29,7 @@ export default async function TemplatesPage({ searchParams }) {
     <div className={styles.frame}>
       <AppNav active="templates" />
       <Main className={styles.main}>
+        {discovery && <TemplateTabs t={t} />}
         {discovery ? <>
           <header className={styles.templates}><h1>{say('templates')}</h1></header>
           <StudioGallery />

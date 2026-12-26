@@ -43,15 +43,15 @@ async function withFlag(value, fn) {
   }
 }
 
-test('92 image records (52 + 40 English photo images, 2026-11-15), all hash-locked captures and no authored originals', async () => {
+test('146 image records, all hash-locked captures and no authored originals', async () => {
   const galleryCategoriesWithImages = await withFlag('true', () => galleryCategories());
-  assert.equal(IMAGE_TEMPLATES.length, 52 + 40);
-  assert.equal(ids.size, 52 + 40);
+  assert.equal(IMAGE_TEMPLATES.length, 52 + 40 + 54);
+  assert.equal(ids.size, 52 + 40 + 54);
   assert.equal(IMAGE_TEMPLATES.filter(p => p.promptOrigin === 'original').length, 0);
   for (const p of IMAGE_TEMPLATES) {
     assert.equal(p.kind, 'image');
     // Only categories with at least one published image remain available as gallery filters.
-    assert.equal(galleryCategoriesWithImages.includes(p.category), !unpublishedIds.has(p.id));
+    assert.equal(galleryCategoriesWithImages.includes(p.category), visibleImageTemplates.some(t => t.category === p.category));
     assert.ok(IMAGE_TEMPLATE_MODELS.includes(p.model));
     assert.ok(p.prompt.length > 100);
     assert.match(p.previewImage, /^\/showcase\/(?:christmas|images)\/[a-z0-9-]+\.webp$/);
@@ -78,8 +78,8 @@ test('92 image records (52 + 40 English photo images, 2026-11-15), all hash-lock
 
 test('all image recipes have unique public ids and names, supported aspects and no duration', async () => {
   const { assertAvailablePublicIds } = await import('../scripts/lib/template-public-id.mjs');
-  assert.equal(IMAGE_TEMPLATES.length, 52 + 40);
-  assert.equal(new Set(IMAGE_TEMPLATES.map(p => p.name)).size, 52 + 40);
+  assert.equal(IMAGE_TEMPLATES.length, 52 + 40 + 54);
+  assert.equal(new Set(IMAGE_TEMPLATES.map(p => p.name)).size, 52 + 40 + 54);
   // Exclude only these image records from reservations; retain videos and public renames.
   assert.doesNotThrow(() => assertAvailablePublicIds([...ids], [...ids]));
   for (const template of IMAGE_TEMPLATES) {
@@ -101,10 +101,10 @@ test('publication gate controls list, search, detail, categories and hard 404 in
     assert.equal(imageTemplatesEnabled(), enabled);
     const response = await list.GET(new Request('https://example.test/api/templates'));
     const body = await response.json();
-    assert.equal(body.templates.filter(t => ids.has(t.id)).length, enabled ? 50 + 40 : 0);
-    assert.equal(body.categories.includes('CHRISTMAS'), false);
+    assert.equal(body.templates.filter(t => ids.has(t.id)).length, enabled ? 50 + 40 + 54 : 0);
+    assert.equal(body.categories.includes('CHRISTMAS'), enabled);
     const search = await list.GET(new Request('https://example.test/api/templates?q=CHRISTMAS'));
-    assert.equal((await search.json()).ids.filter(id => ids.has(id)).length, 0);
+    assert.equal((await search.json()).ids.filter(id => ids.has(id)).length, enabled ? 5 : 0);
     for (const p of IMAGE_TEMPLATES) {
       const published = enabled && !unpublishedIds.has(p.id);
       assert.equal(Boolean(templateById(p.id)), published);

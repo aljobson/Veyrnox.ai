@@ -11,10 +11,11 @@ const KINDS = [
 
 export function TemplateKindSwitch({ t, kind }) {
   return (
-    <nav aria-label={t('templates.kind.label')} className="mb-8 inline-flex rounded-full border border-vx-border p-1">
+    <nav aria-label={t('templates.kind.label')} className="mb-8 inline-flex flex-wrap rounded-full border border-vx-border p-1">
+      <Link href="/trends" className="vx-press inline-flex min-h-11 items-center rounded-full px-3 text-[15px] font-bold text-vx-fg-body hover:text-vx-fg sm:px-6">{t('trends.title')}</Link>
       {KINDS.map((k) => (
         <Link key={k.id} href={k.href} aria-current={k.id === kind ? 'page' : undefined}
-          className="vx-press inline-flex min-h-11 items-center rounded-full px-6 text-[15px] font-bold text-vx-fg-body hover:text-vx-fg aria-[current=page]:bg-vx-accent aria-[current=page]:text-vx-accent-ink">
+          className="vx-press inline-flex min-h-11 items-center rounded-full px-3 sm:px-6 text-[15px] font-bold text-vx-fg-body hover:text-vx-fg aria-[current=page]:bg-vx-accent aria-[current=page]:text-vx-accent-ink">
           {t(`templates.kind.${k.id}`)}
         </Link>
       ))}

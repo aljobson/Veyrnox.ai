@@ -107,7 +107,7 @@ test('images list at most 150, every prompt English', () => {
     try {
         const listed = [...publishedImageTemplates(), ...createTemplatesFor('image')];
         assert.ok(listed.length <= IMAGE_CAP, listed.length + ' image templates listed');
-        assert.equal(listed.length, 93);
+        assert.equal(listed.length, 147);
         for (const t of listed) assert.ok(isEnglishPrompt(t.prompt), t.id + ' is not English');
     } finally {
         if (previous === undefined) delete process.env.IMAGE_TEMPLATES_ENABLED; else process.env.IMAGE_TEMPLATES_ENABLED = previous;
