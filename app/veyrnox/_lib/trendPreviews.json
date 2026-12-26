@@ -33,7 +33,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 487
+    "promptLength": 573
   },
   {
     "id": "ai-podcast",
@@ -79,12 +79,12 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 488,
+    "promptLength": 584,
     "previewSeconds": 4
   },
   {
     "id": "gift-box-dance",
-    "name": "Gift Box Dance",
+    "name": "Santa’s Midnight Delivery",
     "tags": [
       "new",
       "christmas"
@@ -96,7 +96,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 481,
+    "promptLength": 519,
     "previewSeconds": 4
   },
   {
@@ -149,7 +149,7 @@
   },
   {
     "id": "parking-karma",
-    "name": "Parking Karma",
+    "name": "Snowman Parking Spot",
     "tags": [
       "featuring-you",
       "popular",
@@ -162,7 +162,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 474,
+    "promptLength": 552,
     "previewSeconds": 4
   },
   {
@@ -197,7 +197,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 454
+    "promptLength": 578
   },
   {
     "id": "breaking-the-screen",
@@ -218,7 +218,7 @@
   },
   {
     "id": "holiday-profile-makeover",
-    "name": "Holiday Profile Makeover",
+    "name": "Christmas Gift Close-Up",
     "tags": [
       "new",
       "featuring-you",
@@ -233,7 +233,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 30,
-    "promptLength": 504,
+    "promptLength": 561,
     "previewSeconds": 4
   },
   {
@@ -374,9 +374,10 @@
   },
   {
     "id": "fisheye-car-walkaround",
-    "name": "Fisheye Car Walkaround",
+    "name": "Snow Road Camera Roll",
     "tags": [
-      "realistic"
+      "realistic",
+      "cars"
     ],
     "published": "2026-12-16",
     "likes": 317,
@@ -385,7 +386,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 499,
+    "promptLength": 555,
     "previewSeconds": 4
   },
   {
@@ -437,7 +438,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 30,
-    "promptLength": 488
+    "promptLength": 614
   },
   {
     "id": "mountain-zodiac-night",
@@ -453,7 +454,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 486
+    "promptLength": 607
   },
   {
     "id": "gift-car-delivery",
@@ -486,7 +487,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 468
+    "promptLength": 591
   },
   {
     "id": "frozen-product-rescue",
@@ -503,7 +504,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 491
+    "promptLength": 560
   },
   {
     "id": "unwrapped-night-ride",
@@ -964,7 +965,7 @@
   },
   {
     "id": "santas-helper-routine",
-    "name": "Santa’s Helper Routine",
+    "name": "Chimney to Moonlight",
     "tags": [
       "new",
       "featuring-you",
@@ -977,7 +978,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 482,
+    "promptLength": 512,
     "previewSeconds": 4
   },
   {
@@ -1276,11 +1277,10 @@
   },
   {
     "id": "birthday-freeze-jump",
-    "name": "Birthday Freeze Jump",
+    "name": "Red Smoke Run",
     "tags": [
       "featuring-you",
-      "christmas",
-      "celebrations"
+      "action"
     ],
     "published": "2026-11-30",
     "likes": 316,
@@ -1289,7 +1289,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 462,
+    "promptLength": 584,
     "previewSeconds": 4
   },
   {
@@ -1379,7 +1379,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 487
+    "promptLength": 596
   },
   {
     "id": "frosty-window-reveal",
@@ -1479,7 +1479,7 @@
     "seconds": 10,
     "playable": true,
     "aspect": "9:16",
-    "promptLength": 4266,
+    "promptLength": 653,
     "draftSeconds": 10
   },
   {
@@ -1531,7 +1531,7 @@
     "seconds": 10,
     "playable": true,
     "aspect": "9:16",
-    "promptLength": 4183,
+    "promptLength": 624,
     "draftSeconds": 10
   },
   {
@@ -1582,7 +1582,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 489,
+    "promptLength": 614,
     "previewSeconds": 4
   },
   {
@@ -1674,9 +1674,10 @@
   },
   {
     "id": "ice-lake-drift",
-    "name": "Ice Lake Drift",
+    "name": "Mini Car on Ice",
     "tags": [
-      "new"
+      "new",
+      "cars"
     ],
     "published": "2026-11-20",
     "likes": 23,
@@ -1685,7 +1686,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 451,
+    "promptLength": 533,
     "previewSeconds": 4
   },
   {
@@ -1794,7 +1795,7 @@
   },
   {
     "id": "biggest-gift",
-    "name": "Biggest Gift",
+    "name": "Penthouse Car Delivery",
     "tags": [
       "new",
       "featuring-you",
@@ -1807,7 +1808,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 441
+    "promptLength": 598
   },
   {
     "id": "frosty-dance-crew",
@@ -1859,7 +1860,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 487,
+    "promptLength": 602,
     "previewSeconds": 4
   },
   {
@@ -1881,11 +1882,11 @@
   },
   {
     "id": "zombie-wife",
-    "name": "Zombie Wife",
+    "name": "Zombie Makeover",
     "tags": [
       "featuring-you",
       "movies",
-      "realistic"
+      "horror"
     ],
     "published": "2026-11-16",
     "likes": 5,
@@ -1894,7 +1895,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 479
+    "promptLength": 632
   },
   {
     "id": "a-couple-in-the-bathroom",
@@ -2008,7 +2009,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 459
+    "promptLength": 603
   },
   {
     "id": "fish-cutter",
@@ -2026,8 +2027,11 @@
   },
   {
     "id": "trampoline",
-    "name": "Trampoline",
-    "tags": [],
+    "name": "Ocean Trampoline Drop",
+    "tags": [
+      "action",
+      "vfx"
+    ],
     "published": "2026-11-06",
     "likes": 3,
     "ratio": "720 / 1280",
@@ -2035,7 +2039,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 451,
+    "promptLength": 609,
     "previewSeconds": 4
   },
   {
@@ -2051,7 +2055,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 483
+    "promptLength": 663
   },
   {
     "id": "the-mouse-king",
