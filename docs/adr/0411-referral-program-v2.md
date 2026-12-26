@@ -45,7 +45,7 @@ This is before store and card fees and holds while the cost floor holds. A refer
 | `SELECT public.set_referral_program(true)` | Starts earning. The account panel and the app read the live terms from the database, so they change with it. |
 | `APP_RUNTIME_FLAGS` key `referralProgram` | Opens `/referral-program`, its footer link and sitemap entry. |
 
-On: migrations `0749` and `0750`, then the database switch, then the page. Off: the page first, then the database. The Terms, Refund Policy and Privacy
+On: migrations `0750` and `0751`, then the database switch, then the page. Off: the page first, then the database. The Terms, Refund Policy and Privacy
 Policy are worded to be true with the programme on or off, and should be reviewed by the owner before switching on.
 
 ## Checks

@@ -6,10 +6,10 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 DECLARE
     v_cur oid := to_regprocedure('public.telemetry_path_allowed(text)');
-    v_pre oid := to_regprocedure('public.telemetry_path_allowed_pre_0750(text)');
+    v_pre oid := to_regprocedure('public.telemetry_path_allowed_pre_0751(text)');
     v_0746_sha256 CONSTANT text := 'c0657fb691cccdf52af37d38fac16457ec8e12cf9911e9ab3d64ff8efa0a5c14';
 BEGIN
-    -- Only accept the 0746 head (first run) or an already-rebuilt 0750 head (replay).
+    -- Only accept the 0746 head (first run) or an already-rebuilt 0751 head (replay).
     IF v_cur IS NULL OR to_regprocedure('public.telemetry_path_allowed_pre_0746(text)') IS NULL THEN
         RAISE EXCEPTION 'Broken telemetry allowlist chain';
     END IF;
@@ -36,14 +36,14 @@ BEGIN
         END IF;
 
         ALTER FUNCTION public.telemetry_path_allowed(text)
-            RENAME TO telemetry_path_allowed_pre_0750;
+            RENAME TO telemetry_path_allowed_pre_0751;
     END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.telemetry_path_allowed(p_path text)
 RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
     SELECT p_path = '/referral-program'
-        OR public.telemetry_path_allowed_pre_0750(p_path)
+        OR public.telemetry_path_allowed_pre_0751(p_path)
 $$;
 REVOKE ALL ON FUNCTION public.telemetry_path_allowed(text) FROM PUBLIC, anon, authenticated, service_role;
 COMMIT;
