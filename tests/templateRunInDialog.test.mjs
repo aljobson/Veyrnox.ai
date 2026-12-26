@@ -111,7 +111,7 @@ function dialog(runs, answer = async (n) => ({ job_id: `job-${n}` }), session = 
     '../../lib/authClient.js': { getSession: () => (session() ? { user: { id: session() } } : null) },
     '../_lib/gateway.js': { gatewayFetch: async (path, options) => { posts.push(path); bodies.push(JSON.parse(options.body)); return answer(posts.length); }, makeIdempotencyKey: () => `key-${++keys}`, notifyBalanceChanged() {} },
     '../_lib/jobHistory.js': { pushJobHistory: (entry) => history.push(entry) }, resizeJobHistoryBatch: () => {}, writeGenerationReplay: () => true,
-    '../_lib/uploadSourceFile.js': { uploadSourceFile: async () => 'source' },
+    '../_lib/uploadSourceFile.js': { uploadSourceFile: overrides.upload || (async () => 'source') },
     './Modal.js': { Modal },
     './TemplateRunResult.js': { TemplateRunResult: Result },
     '../../../lib/crunTemplateSubject.js': crunTemplateSubject,
@@ -253,7 +253,7 @@ test('a pet-only template warns, above the upload, that it only makes pets from 
   assert.match(text, /photo of a person, the result will turn them into an animal/);
   const input = page.find(page.render(), (node) => node.type === 'input' && node.props.type === 'file');
   assert.ok(input, 'the upload is still offered');
-  assert.ok(text.indexOf('[template-pet-warning]') < text.indexOf('Choose 1–1 image(s)'), 'the warning comes before the upload');
+  assert.ok(text.indexOf('[template-pet-warning]') < text.indexOf('Choose photo'), 'the warning comes before the upload');
   assert.equal(page.unconfirmed(), false, 'the warning is a note, not an error alert');
 });
 
@@ -295,7 +295,7 @@ test('a two-image couple template (Kling two_hug) asks for two separate photos, 
   const { text, choose } = coupleDialog(2, 2);
   assert.match(text, /Upload two separate photos, one clear photo of each person\. Do not use one group photo\./);
   assert.doesNotMatch(text, /photo (?:of|that shows) both people together|photo of two people/);
-  assert.match(text, /Choose 2–2 image\(s\)/);
+  assert.match(text, /2 images/);
   assert.equal(choose(1), false, 'one group photo cannot be submitted');
   assert.equal(choose(2), true, 'two separate photos can be submitted');
 });
@@ -330,4 +330,27 @@ test('a flexible one-or-two image person template says one photo is enough and a
   assert.match(text, /Choose 1–2 image\(s\)/);
   assert.equal(choose(1), true, 'one photo with consent can be submitted');
   assert.equal(choose(2), true, 'two photos with consent can be submitted');
+});
+
+test('the numbered photos are submitted in display order and a change requires new consent', async () => {
+  const page = dialog(new Map(), undefined, undefined, {
+    item: { minInputCount: 2, maxInputCount: 2, inputCount: 2, subjectCategory: 'couple' },
+    upload: async file => file.name,
+  });
+  page.open();
+  const pick = name => page.find(page.render(), n => n.props.type === 'file').props.onChange({ target: { files: [{ name }] } });
+  const approve = () => page.find(page.render(), n => n.props.type === 'checkbox').props.onChange({ target: { checked: true } });
+  pick('first.jpg');
+  approve();
+  assert.ok(page.generate().props.disabled);
+  pick('second.jpg');
+  assert.ok(page.generate().props.disabled);
+  approve();
+  assert.equal(page.generate().props.disabled, false);
+  page.find(page.render(), n => n.props['aria-label'] === 'Move earlier · 2').props.onClick();
+  assert.ok(page.generate().props.disabled);
+  approve();
+  await page.generate().props.onClick();
+  assert.deepEqual(page.bodies[0].source_keys.map(source => source.key), ['second.jpg', 'first.jpg']);
+  assert.equal(page.bodies[0].confirmed_credits, 11);
 });
