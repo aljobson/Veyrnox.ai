@@ -212,8 +212,18 @@ export default function Explore() {
                     <StartOption href="/publish" hue="rose" style={styles.startOption} icon="send" title={t('menu.publish')} hint={t('explore.start.publish.hint')} />
                     <StartOption href="/editor" hue="amber" style={styles.startOption} icon="scissors" title={t('editor.title')} hint={t('explore.start.editor.hint')} />
                 </ScrollView>
-                {/* Pictures come next; the promotion and the statistics card come after the templates. */}
+                {/* Pictures come next, then Oddlings and Wins, then the templates: the list is long, so nothing below it is found. */}
                 <SwapRow previews={swapPreviews} />
+                <OddlingsBanner
+                    href="/oddlings"
+                    accessibilityLabel={t('explore.oddlings.title')}
+                    accessibilityHint={t('explore.oddlings.hint')}
+                    imageUrl="https://veyrnox.ai/oddlings/oddling-body-chaos.webp"
+                    title={t('explore.heroTitle')}
+                    body={t('explore.heroBody')}
+                    action={t('explore.heroAction')}
+                />
+                <YourWinsCard />
                 <View style={styles.headerRow}>
                     <View style={styles.templateHeading}>
                         <Text variant="title2" style={styles.heading} accessibilityRole="header">
@@ -334,16 +344,6 @@ export default function Explore() {
                     </>
                 ) : null}
 
-                <OddlingsBanner
-                    href="/oddlings"
-                    accessibilityLabel={t('explore.oddlings.title')}
-                    accessibilityHint={t('explore.oddlings.hint')}
-                    imageUrl="https://veyrnox.ai/oddlings/oddling-body-chaos.webp"
-                    title={t('explore.heroTitle')}
-                    body={t('explore.heroBody')}
-                    action={t('explore.heroAction')}
-                />
-                <YourWinsCard />
                 <Text variant="title3" style={styles.subheading} accessibilityRole="header">
                     {t('explore.more')}
                 </Text>
