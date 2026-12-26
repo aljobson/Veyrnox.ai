@@ -59,10 +59,11 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 3 December: the signup grant is removed; Terms and Refund now describe paid-only generation.
 // 12 December: section 3A of the Terms also describes yearly plans (b019, b020, b023, b024).
 // 23 December: the Acceptable Use Policy allows labelled parody of public figures (b005, b011, b034-b041; ADR-0330 amendment 1).
+// 26 December: referral rewards cover every payment for credits, not only the first pack (terms b014, refund b011, privacy b067; ADR-0411).
 const amendments0317 = {
-  terms: { keys: [], previousDate: '17 November 2026', currentDate: '12 December 2026' },
-  refund: { keys: [], previousDate: '17 November 2026', currentDate: '3 December 2026' },
-  privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087', 'b088', 'b089'], previousDate: '28 October 2026', currentDate: '3 December 2026' },
+  terms: { keys: [], previousDate: '17 November 2026', currentDate: '26 December 2026' },
+  refund: { keys: [], previousDate: '17 November 2026', currentDate: '26 December 2026' },
+  privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087', 'b088', 'b089'], previousDate: '28 October 2026', currentDate: '26 December 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
   aup: { keys: ['b034', 'b035', 'b036', 'b037', 'b038', 'b039', 'b040', 'b041'], previousDate: '7 November 2026', currentDate: '23 December 2026' },
 };
@@ -76,6 +77,7 @@ for (const document of LEGAL_DOCUMENTS) {
       terms: {
         b007: 'One account per person. We may suspend accounts that abuse the free-credit grant.',
         b009: 'New accounts receive 10 free credits. Free credits have no cash value, cannot be withdrawn, are used before purchased credits, and expire 90 days after they are granted if unused.',
+        b014: 'Referral rewards: if a friend joins through your referral link and buys their first credit pack, you may earn credits worth 10% of that pack, added to your balance 14 days after their purchase if it has not been refunded or disputed. Referral credits have no cash value, never expire and are never paid out as money. If that purchase is refunded or disputed after the reward was added, the reward is taken back, up to the purchased credits you still hold. Rewards are limited to 20 and 13,400 credits per calendar month, and we may withhold or reverse a reward for self-referral or abuse.',
         b019: 'A Credit Subscription supplies the number of Subscription Credits and charges the monthly USD price displayed when you subscribe, plus any tax shown at checkout. It renews automatically every month until you cancel.',
         b020: 'Subscription Credits are added only after each recurring payment is confirmed. They are used before Free Credits and Credit Pack credits, expire at the end of that paid cycle, and do not roll over. Cancelling renewal does not extend their expiry.',
         b023: 'For the initial paid cycle, you may request a full cooling-off refund within 14 days only while none of that cycle’s Subscription Credits has been used. If any of those Credits has been used, you can still stop the next renewal. The server checks eligibility and the refund status is not complete until it is confirmed.',
@@ -84,7 +86,11 @@ for (const document of LEGAL_DOCUMENTS) {
       refund: {
         b006: 'Free credits',
         b007: 'The 10 credits granted on sign-up have no cash value, are not refundable in money, and expire 90 days after they are granted if unused. Purchased credits never expire.',
+        b011: 'If you joined through someone’s referral link, refunding your first credit pack also reverses the referral reward that purchase earned for them. It does not change your refund.',
         b032: 'Refund requests that indicate abuse of the free-credit grant or the service may be declined.',
+      },
+      privacy: {
+        b067: 'If you join through someone’s referral link, we record which account referred yours. That person can see how many friends joined through their link and is never told who you are. If you buy a Credit Pack, they may earn Credits as described in the Terms; the reward is reversed if that purchase is refunded or disputed.',
       },
       aup: {
         b005: "Before you upload a photo, a video or a recording of a voice, you must either own it or have the permission of everyone identifiable in it. No real person’s face, body or voice may be used without their consent, and you must hold the rights to any brand, artwork or recording in it. By uploading a file or attaching it to a generation you confirm this, and we record that confirmation against the generation and your account. Confirming it falsely is a breach of these terms.",
@@ -92,12 +98,14 @@ for (const document of LEGAL_DOCUMENTS) {
       },
     }[document];
     if (earlierCopy) {
-      if (document !== 'aup') assert.doesNotMatch(data.messages[{ terms: 'b009', refund: 'b007' }[document]], /\b50\b/);
+      const referralKey = { terms: 'b014', refund: 'b011', privacy: 'b067' }[document];
+      if (referralKey) assert.doesNotMatch(data.messages[referralKey], /first credit pack|\b10%|buy a credit pack/i, 'live referral wording covers every payment for credits');
+      if (document === 'terms') assert.match(data.messages.b014, /pays for credits.*20 friends and 13,400 credits per calendar month/);
+      if (document === 'terms' || document === 'refund') assert.doesNotMatch(data.messages[{ terms: 'b009', refund: 'b007' }[document]], /\b50\b/);
       data = { ...data, messages: { ...data.messages, ...earlierCopy } };
     }
     // ADR-0386 also raises the monthly referral reward cap stated in the terms.
     if (document === 'terms') {
-      assert.match(data.messages.b014, /13,400 credits per calendar month/);
       data = {...data,messages:{...data.messages,b014:data.messages.b014.replace('13,400','2,000')}};
     }
     const omitAdditions = blocks => blocks.filter(block => !amendment.keys.includes(block.key))
