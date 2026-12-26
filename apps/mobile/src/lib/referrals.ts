@@ -18,14 +18,25 @@ export function friendsLine(count: number): string {
     return plural('referrals.friends', count);
 }
 
-export type ReferralInfo = { readonly enabled: false } | { readonly enabled: true; readonly code: string; readonly referred: number };
+// The live ADR-0411 terms. Null while that programme is off: the first-Pack terms (ADR-0071) apply.
+export type ReferralTerms = { readonly percent: number; readonly months: number };
+export type ReferralInfo =
+    | { readonly enabled: false }
+    | { readonly enabled: true; readonly code: string; readonly referred: number; readonly pending: number; readonly earned: number; readonly program: ReferralTerms | null };
+
+const whole = (value: unknown): number => (Number.isSafeInteger(value) && (value as number) > 0 ? (value as number) : 0);
+
+function terms(value: unknown): ReferralTerms | null {
+    const { percent, months } = (value ?? {}) as { percent?: unknown; months?: unknown };
+    return whole(percent) && whole(months) ? { percent: whole(percent), months: whole(months) } : null;
+}
 
 // Off means the server flag is off or the answer is unusable: show nothing rather than a broken screen.
 export async function fetchReferrals(api: ApiClient): Promise<ReferralInfo> {
-    const r = await api.request<{ enabled?: boolean; code?: unknown; referred?: unknown }>('/api/v1/referrals');
+    const r = await api.request<{ enabled?: boolean; code?: unknown; referred?: unknown; pending?: unknown; earned?: unknown; program?: unknown }>('/api/v1/referrals');
     const code = normalizeReferralCode(r.code);
     if (r.enabled !== true || !code) return { enabled: false };
-    return { enabled: true, code, referred: Number.isInteger(r.referred) ? (r.referred as number) : 0 };
+    return { enabled: true, code, referred: whole(r.referred), pending: whole(r.pending), earned: whole(r.earned), program: terms(r.program) };
 }
 
 export async function attachReferral(api: ApiClient, raw: string): Promise<void> {
