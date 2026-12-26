@@ -8,6 +8,8 @@ import { motionQuote } from '../_lib/motionDraft.js';
 import { projectArchive } from '../_lib/projectArchive.mjs';
 import { downloadMotion } from '../_lib/motionExport.mjs';
 import { button, field, primary } from './motionControls.js';
+import { LibraryPicker } from './LibraryPicker.js';
+import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
 
 const groups=Array.from(new Set(studioCards.map(item=>item.group)));
 const pixels=(canvas)=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('png'))));
@@ -31,6 +33,20 @@ function CardEditor({card,say,catalog,launch}) {
   const [colour,setColour]=useState(colourFor(card));
   const [subject,setSubject]=useState(card.subject);
   const [choice,setChoice]=useState('');
+  const [picking,setPicking]=useState(false);
+  const [reference,setReference]=useState(null);
+  const video=card.kind==='video';
+  useEffect(()=>{
+    if (!video) return;
+    let owner=getStoredUserId();
+    return onSessionChange(()=>{
+      if (owner===getStoredUserId()) return;
+      owner=getStoredUserId();
+      setReference(null);
+      setPicking(false);
+      setChoice('');
+    });
+  },[video]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(false);
   const ref=useRef(null);
@@ -38,11 +54,12 @@ function CardEditor({card,say,catalog,launch}) {
   useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
   const artwork=!!card.title;
   const [steps,setSteps]=useState(card.steps);
-  const ready=!!subject.trim() && steps.every(step=>!!step.trim());
+  const ready=(!!reference || !!subject.trim()) && steps.every(step=>!!step.trim());
   const project=studioProject({...card,steps},subject);
   const {live,models,loading,reload}=catalog;
-  const quote=motionQuote(live && !loading ? models : [],project,0,card.kind,false,choice);
-  const video=card.kind==='video';
+  const quote=motionQuote(live && !loading ? models : [],project,0,card.kind,!!reference,choice);
+  const options=video ? {reference,choice:quote.selected?.id} : null;
+  const ratio=reference && quote.selected?.draft.aspect===null ? say('referenceRatio') : project.ratio;
   const starter=video && remixMedia(card.id);
   const player=useRef(null);
   const alternative=video && card.alternative;
@@ -105,11 +122,29 @@ function CardEditor({card,say,catalog,launch}) {
       {error && <p role="alert">{say('designSaveError')}</p>}
       <p className="text-vx-fg-body">{say(card.group==='marks'?'logoNote':'overlayNote')}</p>
     </>}
-    <label className="block font-semibold">{say('cardSubject')}
-      <textarea className={field} rows={3} value={subject} maxLength={160} onChange={e=>setSubject(e.target.value)}/>
-    </label>
-    {video ? <fieldset data-testid="remix-shots" className="space-y-3">
-      <legend className="font-semibold">{say('editShots')}</legend>
+    <div className={video ? 'space-y-2 rounded-xl border border-vx-field p-3 focus-within:border-vx-accent' : undefined}>
+      <label className="block font-semibold">{say('cardSubject')}
+        <textarea className={video ? 'mt-1 block w-full bg-transparent text-sm font-normal text-vx-fg' : field}
+          rows={3} value={subject} placeholder={reference ? card.subject : undefined}
+          maxLength={160} onChange={e=>setSubject(e.target.value)}/>
+      </label>
+      {video && <div className="flex flex-wrap items-center gap-2">
+        {reference && <img key={reference.id} src={reference.url} alt={reference.label}
+          className="size-12 rounded-lg object-cover" referrerPolicy="no-referrer" />}
+        <button type="button" className={button} onClick={()=>{
+          if (reference) { setReference(null); setChoice(''); }
+          else setPicking(true);
+        }}>{say(reference?'clearReference':'addReference')}</button>
+        {picking && <LibraryPicker kind="image" mimeTypes={['image/jpeg','image/png','image/webp']}
+          onClose={()=>setPicking(false)} onPick={asset=>{
+            setReference(asset);
+            setChoice('');
+            setPicking(false);
+          }} />}
+      </div>}
+    </div>
+    {video ? <details data-testid="remix-shots" className="space-y-3">
+      <summary className="cursor-pointer py-2 font-semibold">{say('editShots')}</summary>
       {steps.map((step,index)=><label className="block" key={index}>
         {say('shotNumber',{number:index+1})}
         <textarea rows={3} className={field} maxLength={200} value={step} onChange={event=>{
@@ -119,15 +154,15 @@ function CardEditor({card,say,catalog,launch}) {
       </label>)}
       <button type="button" className={button} disabled={steps.every((step,i)=>step===card.steps[i])}
         onClick={()=>setSteps(card.steps)}>{say('restoreShots')}</button>
-    </fieldset> : <ol className="list-inside list-decimal text-vx-fg-body">{steps.map(step=><li key={step}>{step}</li>)}</ol>}
+    </details> : <ol className="list-inside list-decimal text-vx-fg-body">{steps.map(step=><li key={step}>{step}</li>)}</ol>}
     {!!quote.offers.length && <select className={field} aria-label={say('cardModel')} value={quote.selected.id} onChange={e=>setChoice(e.target.value)}>
       {quote.offers.map(offer=><option value={offer.id} key={offer.id}>{offer.name} {offer.length && !offer.name.includes(offer.length) ? offer.length : ''} · {say('estimate',{count:offer.credits})}</option>)}
     </select>}
-    <p className="text-xs text-vx-fg-muted">{say(video?'cardClips':'cardImages',{count:card.steps.length,ratio:project.ratio})}</p>
+    <p className="text-xs text-vx-fg-muted">{say(video?'cardClips':'cardImages',{count:card.steps.length,ratio})}</p>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={button} disabled={!ready} onClick={()=>launch(project,card.kind)}>{say('editProject')}</button>
-      <button type="button" className={primary} disabled={loading||!ready||(live&&!quote.total)}
-        onClick={()=>live?launch(project,card.kind,quote.selected):reload()}>
+      <button type="button" className={button} disabled={!ready} onClick={()=>launch(project,card.kind,null,options)}>{say('editProject')}</button>
+      <button type="button" className={primary} aria-live="polite" disabled={loading||!ready||(live&&!quote.total)}
+        onClick={()=>live?launch(project,card.kind,quote.selected,options):reload()}>
         {quote.total?say('projectGenerate',{total:quote.total}):say(loading?'checking':live?'priceMissing':'priceRetry')}
       </button>
     </div>
