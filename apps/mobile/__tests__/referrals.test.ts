@@ -36,9 +36,9 @@ describe('referral codes', () => {
 });
 
 describe('fetchReferrals', () => {
-    test('returns the code and count when the feature is on', async () => {
-        const { api, request } = apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3 });
-        expect(await fetchReferrals(api)).toEqual({ enabled: true, code: 'ABCDEFGH23', referred: 3 });
+    test('returns the code, count, Credit totals and live terms when the feature is on', async () => {
+        const { api, request } = apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3, pending: 157, earned: 393, program: { percent: 15, months: 12 } });
+        expect(await fetchReferrals(api)).toEqual({ enabled: true, code: 'ABCDEFGH23', referred: 3, pending: 157, earned: 393, program: { percent: 15, months: 12 } });
         expect(request).toHaveBeenCalledWith('/api/v1/referrals');
     });
 
@@ -48,8 +48,14 @@ describe('fetchReferrals', () => {
         expect(await fetchReferrals(apiWith({ enabled: true }).api)).toEqual({ enabled: false });
     });
 
+    test('an older server, or the programme off, gives no terms', async () => {
+        const none = { enabled: true, code: 'ABCDEFGH23', referred: 3, pending: 0, earned: 0, program: null };
+        expect(await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3 }).api)).toEqual(none);
+        expect(await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3, pending: -1, earned: 'x', program: { percent: '15', months: 12 } }).api)).toEqual(none);
+    });
+
     test('treats a missing or bad count as zero', async () => {
-        expect(await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 'x' }).api)).toEqual({ enabled: true, code: 'ABCDEFGH23', referred: 0 });
+        expect(await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 'x' }).api)).toEqual({ enabled: true, code: 'ABCDEFGH23', referred: 0, pending: 0, earned: 0, program: null });
     });
 });
 
