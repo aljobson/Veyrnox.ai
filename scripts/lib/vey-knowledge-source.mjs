@@ -114,9 +114,10 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
   // The gallery loading and cover components move WorkflowsPanel to position 137.
   // Reference planning adds one module before editorExport on Create.
   // Home also loads modelVariants and searchStudioModels before TemplateRunResult.
+  // The whole-clip prompt adds Seedance25Actions and useOwnerProofModels on Home.
   const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 270
     : pageFile.endsWith('/app/templates/page.js') ? 137
-    : pageFile.endsWith('/app/page.js') ? 143 : 128;
+    : pageFile.endsWith('/app/page.js') ? 145 : 128;
   while (queue.length && visited.size < moduleLimit) {
     const file = queue.shift();
     if (visited.has(file)) continue;
@@ -148,7 +149,12 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
 
 function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) {
   const route = routeFromPage(root, pageFile);
-  const resolved = modules.map(({ source }) => {
+  // Home visitors only get sampled frames. Private, account-specific MP4
+  // limits belong to the Library and editor guides, not public Home help.
+  const visibleModules = route === '/app'
+    ? modules.filter(({ file }) => !file.endsWith('/Seedance25Actions.js'))
+    : modules;
+  const resolved = visibleModules.map(({ source }) => {
     if (!knowledgeCache.has(source)) knowledgeCache.set(source, {
       copy: resolveI18nSource(source),
       // Preserve nested links while resolving their localized href attributes.
