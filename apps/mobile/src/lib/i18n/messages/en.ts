@@ -160,6 +160,7 @@ import area_model from './en/model';
 import area_modelCompare from './en/modelCompare';
 import area_modelPage from './en/modelPage';
 import area_montage from './en/montage';
+import area_motionTemplates from './en/motionTemplates';
 import area_music from './en/music';
 import area_musicActions from './en/musicActions';
 import area_musicAlbums from './en/musicAlbums';
@@ -437,6 +438,7 @@ const catalog = {
     ...area_modelCompare,
     ...area_modelPage,
     ...area_montage,
+    ...area_motionTemplates,
     ...area_music,
     ...area_musicActions,
     ...area_musicAlbums,
