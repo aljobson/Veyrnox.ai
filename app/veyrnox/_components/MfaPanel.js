@@ -24,6 +24,7 @@ import {
 
 import RecoveryCodesPanel from './RecoveryCodesPanel.js';
 import { generateRecoveryCodes } from '../../lib/mfaRecoveryClient.js';
+import { IconTile } from './Icon';
 
 const CODE_RE = /^[0-9]{6}$/;
 
@@ -97,7 +98,7 @@ export function MfaPanel({ requireFresh = false, onVerified } = {}) {
 
   return (
     <div className="rounded-2xl border border-vx-border p-5">
-      <h2 className="text-[15px] font-bold">{t("app.account.mfa.title")}</h2>
+      <h2 className="mb-2 flex items-center gap-3 font-bold"><IconTile name="lock" />{t("app.account.mfa.title")}</h2>
       <p className="mt-1 text-[13px] text-vx-fg-body">
         {loading ? t("app.account.mfa.loading") : verified.length > 0
           ? t("app.account.mfa.enabled")
