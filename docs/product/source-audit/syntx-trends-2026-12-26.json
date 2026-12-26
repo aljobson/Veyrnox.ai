@@ -1039,7 +1039,7 @@
       "videoSha256": "969e8e81c9d1ca7ca93ebe853d8e38f53ec07147ee565eccdd4fe5fbcc4060aa",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "f36f9283010a830ebb0013eabf50e8bc51705503b6e8779c82a2715adbdac659",
-      "promptSha256": "bfc8a087f2a6879cd5b351d9cd033a3a849c77b05ee2fdfa25e7ab37283cf663",
+      "promptSha256": "6f01a36070acaef27976256caac1e270600e465077374c54f2dc16c6fba5e86e",
       "sourceDurationSeconds": 16.041667,
       "draftSeconds": 15
     },
@@ -1081,7 +1081,7 @@
       "videoSha256": "f944e8dce8d1fee92e3dbf35ab1a2ce3c12a0e5a563b773be943d35eb75d3a70",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "bd3b448def45f2d44e7c4702c59eb766e81ef1c2a153c91840f79d85ac10ad4f",
-      "promptSha256": "7f3d91e7b92d4c90c59eb0b08171e4c7f99a180131d9e26e30c6276e4c3092a6",
+      "promptSha256": "18b2f77970554efb62336c4bf809a7d7ed933b5859805aa158f02728c16be4a0",
       "sourceDurationSeconds": 8.041667,
       "draftSeconds": 10
     },
@@ -2017,7 +2017,7 @@
       "posterSha256": "d77c3b2be310258a0a2923f00ccf0969d5458ccc190f17a4d8359514a3f82141",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "b805861ee0f775fef1fb33100cc0e585f28a4a62b9e61341c98ee7a9249213fe",
-      "promptSha256": "1711dc04b60d42258b9fa7ec11d94c9e068d49bc8b83169961278bd3905c3d6f",
+      "promptSha256": "dbf2b500984af0006469b7922c4334662c2d840fc6cbe9401498a362dfb26c64",
       "sourceDurationSeconds": 15.041667,
       "draftSeconds": 15,
       "videoSha256": "f2fde78789b66882cf3f4b3976a228659be9602b52350776daeb7c58d0c924c6",

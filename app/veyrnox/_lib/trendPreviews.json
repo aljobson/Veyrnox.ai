@@ -454,7 +454,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 557
+    "promptLength": 607
   },
   {
     "id": "gift-car-delivery",
@@ -504,7 +504,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 574
+    "promptLength": 560
   },
   {
     "id": "unwrapped-night-ride",
@@ -1582,7 +1582,7 @@
     "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 583,
+    "promptLength": 614,
     "previewSeconds": 4
   },
   {
