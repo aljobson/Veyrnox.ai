@@ -240,7 +240,7 @@ export function MotionCollection() {
     <section id="motion-templates" className="my-8 rounded-2xl border border-vx-border bg-vx-panel/40 p-4 sm:p-6" aria-labelledby="motion-heading">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 id="motion-heading" className="vx-display text-2xl sm:text-3xl">{say('title')}</h2>
+          <h2 id="motion-heading" tabIndex={-1} className="vx-display text-2xl sm:text-3xl">{say('title')}</h2>
           <p className="mt-2 text-sm text-vx-fg-muted">{say('intro')}</p>
           <p className="mt-1 text-xs text-vx-fg-body">{say('pricingHint')}</p>
         </div>
@@ -254,16 +254,16 @@ export function MotionCollection() {
             onClick={()=>toggleWorkshop('artboard',artboard===null?'announcement':null)}>{say('designWorkshop')}</button>
           <button type="button" className={button} aria-expanded={studioCard!==null}
             onClick={()=>toggleWorkshop('studioCard',studioCard===null?'arch':null)}>{say('studioCards')}</button>
-          <Link href="/app/create?workflow=video" className={button + ' inline-flex items-center text-vx-accent'}>{say('createWorkflow')}</Link>
-          <button className={button} type="button" aria-expanded={workflows} onClick={() => {
-            const url = new URL(window.location.href);
-            if (workflows) url.searchParams.delete('tools');
-            else url.searchParams.set('tools','motion');
-            window.history.replaceState(window.history.state,'',url);
-            setWorkflows(!workflows);
-          }}>
-            {workflows ? say('hideTools') : say('tools')}
-          </button>
+          {workflows && <>
+            <Link href="/app/create?workflow=video" className={button + ' inline-flex items-center text-vx-accent'}>{say('createWorkflow')}</Link>
+            <button className={button} type="button" onClick={() => {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('tools');
+              window.history.replaceState(window.history.state, '', url);
+              setWorkflows(false);
+              document.getElementById('motion-heading')?.focus({ preventScroll: true });
+            }}>{say('hideTools')}</button>
+          </>}
           {saved && <button className={button} type="button" onClick={() => {
             const latest = savedSequence();
             if (latest) { setResume(latest); open(latest.project); }
