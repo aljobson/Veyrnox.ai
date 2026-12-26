@@ -85,20 +85,20 @@ export default async function TemplatePage({ params }) {
       <MarketingNav />
       {/* The shell every public page shares, so this page starts on the
           logo's edge. Its own width is the inner block. */}
-      <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-28">
-        <div className="max-w-[1052px]">
+      <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-4 sm:pt-7 pb-20">
+        <div className="mx-auto max-w-[1052px]">
         <Link href={localizedHref(locale, '/presets')} className="text-[14px] text-vx-fg-muted hover:text-vx-fg underline-offset-4 hover:underline">{t("home.templates.all")}</Link>
         {/* In one column the name, model and inputs come before the preview:
             a 9:16 clip fills a phone's first screen and used to push the
             title below it. From lg the preview is the left column again and
             spans both rows; the first row hugs the heading (auto) so a tall
             clip cannot open a gap above the recipe. */}
-        <TemplateSwapBoundary key={template.id} id={template.id}><div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_420px] lg:grid-rows-[auto_1fr] lg:gap-y-0">
-          <div className="lg:col-start-2 lg:row-start-1">
+        <TemplateSwapBoundary key={template.id} id={template.id}><div className="mt-3 grid gap-x-7 gap-y-4 md:grid-cols-[minmax(0,1fr)_minmax(360px,1fr)] md:grid-rows-[auto_1fr]">
+          <div className="min-w-0 md:col-start-2 md:row-start-1">
             <p className="text-sm font-semibold text-vx-fg-muted">
               {tOr(t, `presets.cat.${template.category}`, template.category)}{template.isNew ? t("presets.detail.new") : ''}
             </p>
-            <h1 className="mt-2 vx-display vx-title-detail">{presetTitle(template.name)}</h1>
+            <h1 className="vx-display mt-1 text-balance text-2xl wrap-anywhere sm:text-4xl">{presetTitle(template.name)}</h1>
             <TemplateSwapSummary><p className="mt-4 text-vx-fg-body">
               {rich(t('presets.detail.runsOn'), { model: modelId ? <Link href={localizedHref(locale, `/models/${encodeURIComponent(publicModelId(modelId))}`)} className="font-bold underline underline-offset-4">{modelName}</Link> : <span className="font-bold">{template.model}</span> })}
             </p>
@@ -113,16 +113,16 @@ export default async function TemplatePage({ params }) {
               </p>
             ))}</TemplateSwapSummary>
           </div>
-          <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2">
-            {template.kind === 'image' ? <TemplateImage preset={template} photoNotice={false} className="mx-auto w-full max-w-[640px] rounded-2xl" /> : clip ? (
-              <div className="relative mx-auto max-w-[480px]">
+          <div className="min-w-0 md:col-start-1 md:row-start-1 md:row-span-2">
+            {template.kind === 'image' ? <TemplateImage preset={template} photoNotice={false} className="mx-auto max-h-[35svh] w-full rounded-2xl md:max-h-[72svh]" /> : clip ? (
+              <div className="relative mx-auto max-w-[480px] [&_video]:object-contain [&_div:has(>video)]:max-h-[32svh] md:[&_div:has(>video)]:max-h-[70svh]">
                 <FilmPlayer key={template.id} film={clip} label={t('presets.detail.preview', { title: presetTitle(template.name) })} aspectRatio={clip.aspectRatio || template.previewAspect || '9 / 16'} />
                 <ClipBadge clip={clip} />
                 <p className="mt-3 text-sm text-vx-fg-muted">{clip.generatedOnVeyrnox ? t("presets.detail.highQualityFiveSecondPreviewGenerated") : t("presets.detail.highQualityFiveSecondInspirationPreview")}</p>
               </div>
             ) : <div className="min-h-[280px] rounded-2xl lg:min-h-[480px]" style={{ background: template.bg }} aria-hidden />}
           </div>
-          <div className="min-w-0 lg:col-start-2 lg:row-start-2">
+          <div className="min-w-0 md:col-start-2 md:row-start-2">
             <TemplateRecipe key={template.id} preset={recipe} offeredDurations={templateOfferedDurations(MODELS.find(model => model.id === modelId))} generatedPreview={clip?.generatedOnVeyrnox} />
             {clip && TemplateRecreate && <TemplateSwapLegacy><TemplateRecreate preset={{ id: template.id, name: template.name, prompt: template.prompt }} /></TemplateSwapLegacy>}
           </div>

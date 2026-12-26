@@ -32,20 +32,7 @@ import { MotionPublish } from './MotionPublish.js';
 import { usePublishEnabled } from './PublishFlag.js';
 import { validateSubtitleCues } from '../_lib/subtitleTranscript.js';
 import { field, button, primary, generate } from './motionControls.js';
-import { PromptDraft, ReferenceImage } from './MotionPromptDraft.js';
-
-async function readPhoto(input) {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(input.type) || input.size > 12 * 1024 * 1024) throw new Error('photo');
-  const original = await createImageBitmap(input);
-  const scale = 2048 / Math.max(original.width, original.height);
-  if (scale >= 1) return original;
-  try {
-    return await createImageBitmap(original, {
-      resizeWidth: Math.max(1, Math.round(original.width * scale)),
-      resizeHeight: Math.max(1, Math.round(original.height * scale)),
-    });
-  } finally { original.close(); }
-}
+import { PromptDraft, readPhoto, TemplatePhoto } from './MotionPromptDraft.js';
 
 function WorkspaceColors({ say, apply }) {
   const spaces = useEditorResource('/workspaces');
@@ -98,48 +85,6 @@ function TemplatePreview({ base, template, say, video }) {
   );
 }
 
-function TemplatePhoto({ reference, select, say, busy, setBusy }) {
-  const [library, setLibrary] = useState(false);
-  const [error, setError] = useState(false);
-  const file = useRef(null);
-  async function choose(input) {
-    if (!input) return;
-    setBusy(true);
-    setError(false);
-    try {
-      const bitmap = await readPhoto(input);
-      bitmap.close();
-      select({ file: input, label: input.name });
-    } catch { setError(true); }
-    finally { setBusy(false); }
-  }
-  return (
-    <fieldset disabled={busy} aria-busy={busy} className="min-w-0">
-      <legend className="mb-2 text-sm font-medium text-vx-fg-body">{say('optionalPhoto')}</legend>
-      <input ref={file} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
-        const input = event.target.files?.[0];
-        event.target.value = '';
-        void choose(input);
-      }} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <button type="button" onClick={() => file.current.click()} aria-label={say(reference ? 'changePhoto' : 'choosePhoto')}
-          className="grid h-20 min-w-20 place-items-center overflow-hidden rounded-xl border border-dashed border-vx-accent/60 bg-vx-accent/5 text-sm font-semibold hover:bg-vx-accent/10 md:h-24">
-          {reference ? <ReferenceImage className="size-20 object-cover md:size-24" reference={reference} />
-            : <span className="grid justify-items-center gap-1 px-5"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current text-vx-accent" strokeWidth="2"><path d="M12 4v16M4 12h16" /></svg>{say('choosePhoto')}</span>}
-        </button>
-        <div className="flex flex-col items-start text-sm font-semibold">
-          <button type="button" className="min-h-11 text-vx-accent hover:underline" onClick={() => setLibrary(true)}>{say('pickPhoto')}</button>
-          {reference && <button type="button" className="min-h-11 text-vx-fg-muted hover:underline" onClick={() => { setError(false); select(null); }}>{say('clearReference')}</button>}
-        </div>
-      </div>
-      {reference?.file && <p className="mt-2 text-xs text-vx-fg-muted">{say('photoNotice')}</p>}
-      {error && <p role="alert" className="mt-2 text-sm text-vx-warn">{say('fileError')}</p>}
-      {library && <LibraryPicker kind="image" mimeTypes={['image/jpeg', 'image/png', 'image/webp']}
-        onClose={() => setLibrary(false)} onPick={asset => { setError(false); select(asset); setLibrary(false); }} />}
-    </fieldset>
-  );
-}
-
 export default function MotionStudio({ initial, projectSlug, resume, onClose, catalog, startTool = '', initialItem, initialPricing, simple = false }) {
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
@@ -149,12 +94,15 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const restoreFocus = useRef(true);
   const [project, setProject] = useState(initial);
   const [sequence, setSequence] = useState(null);
+  const [cardReview, setCardReview] = useState(initialPricing ? resume : null);
+  const cardApplied = useRef(false);
+  const editing = !quick && !cardReview;
   // On recovery the outer native dialog must enter the top layer first.
   useEffect(() => {
-    if (!resume) return;
+    if (!resume || initialPricing) return;
     const frame = requestAnimationFrame(() => setSequence(resume));
     return () => cancelAnimationFrame(frame);
-  }, [resume]);
+  }, [resume, initialPricing]);
   const [playing, setPlaying] = useState(false);
   const [recording, setRecording] = useState(false);
   const [movie, setMovie] = useState(null);
@@ -225,7 +173,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const {from,to}=clipRange(project);
   const index = Math.min(project.scenes.length - 1, Math.floor(time / project.seconds));
   const scene = project.scenes[index];
-  const [kind,setKind] = useState('video');
+  const [kind,setKind] = useState(initialPricing?.kind || 'video');
   const [choice,setChoice] = useState(initialPricing?.choice || '');
   const [reference,setReference] = useState(initialPricing?.reference || null);
   const [reading, setReading] = useState(false);
@@ -286,7 +234,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
     };
   }, []);
   useEffect(() => {
-    if (quick || !base) return;
+    if (!editing || !base) return;
     const controller = new AbortController();
     let clip;
     templateVideo(template.id, controller.signal).then(video => {
@@ -295,10 +243,10 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
       setBackground(video);
     }).catch(() => { if (!controller.signal.aborted) setReelError(true); });
     return () => { controller.abort(); clip?.close(); };
-  }, [base, template.id, quick]);
+  }, [base, template.id, editing]);
   useEffect(() => () => pauseMotion(images, reel), [images, reel]);
   useEffect(() => {
-    if (quick || recording || loading) return;
+    if (!editing || recording || loading) return;
     const ctx = canvas.current.getContext('2d');
     if (!ctx) return;
     const pictures = motionFrame(project, images, reel, time, playing, () => {
@@ -323,7 +271,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
       return () => media.forEach(item => item.removeEventListener('seeked', paint));
     }
     paint();
-  }, [template, project, time, index, recording, loading, images, reel, playing, say, guides, original, quick]);
+  }, [template, project, time, index, recording, loading, images, reel, playing, say, guides, original, editing]);
   useEffect(() => {
     if (!playing) return;
     const start = performance.now();
@@ -523,6 +471,22 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
     }
   }
 
+  // Cancel returns to the card. Keep the optional image-to-video follow-up in the same review.
+  if (cardReview) {
+    const cardText = (key, values) => {
+      if (cardReview.kind === 'image') {
+        if (key === 'confirmHelp') return say('sequenceHelp');
+        if (key === 'uploadRights') return say('photoNotice') + ' ' + say('consent');
+      }
+      return say(key, values);
+    };
+    return <MotionSequence simple key={cardReview.id} initial={cardReview} say={cardText} next={setCardReview}
+      close={() => cardApplied.current ? setCardReview(null) : onClose()}
+      apply={async (plan, signal) => {
+        await assemble(plan, signal);
+        cardApplied.current = true;
+      }} />;
+  }
   if (quick) return (
     <Modal aria-labelledby="motion-title" restoreFocusRef={restoreFocus} onCancel={event => {
       if (event.target === event.currentTarget) onClose();
@@ -536,7 +500,10 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
         <div className="flex min-w-0 flex-col gap-5 px-5 pt-5 md:gap-8 md:border-s md:border-vx-border md:px-7 md:pt-8 [@media(max-height:670px)]:gap-2">
           <div>
             <h2 id="motion-title" className="text-balance text-2xl font-bold tracking-tight md:pe-10">{template.name}</h2>
-            <p className="mt-2 text-sm leading-5 text-vx-fg-muted [@media(max-height:670px)]:hidden">{template.direction}</p>
+            {projectSlug ? <>
+              <p className="mt-1 text-sm leading-5">{initial.subject}</p>
+              <p className="mt-1 text-xs text-vx-fg-muted">{say('projectPreviewNote')}</p>
+            </> : <p className="mt-2 text-sm leading-5 text-vx-fg-muted [@media(max-height:670px)]:hidden">{template.direction}</p>}
           </div>
           <TemplatePhoto reference={reference} select={setReference} busy={reading} setBusy={setReading} say={say} />
           <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-vx-border text-sm text-vx-fg-muted">

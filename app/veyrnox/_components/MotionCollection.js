@@ -170,6 +170,7 @@ export function MotionCollection() {
       if(record){
         const base=motionTemplates.find(t=>t.id===record.template);
         setSlug(record.slug);
+        setSimple(true);
         setProject(openProject({...record,subject:initialCopy.current('project.'+record.slug)},startMotion(base)));
       } else {
         const entry = studioShortcut(new URLSearchParams(location.search));
@@ -273,15 +274,15 @@ export function MotionCollection() {
       </div>
       {error && <p role="alert" className="mt-3 text-vx-warn">{say('invalid')}</p>}
       {studioCard!==null && <StudioCards initial={studioCard} catalog={catalog} say={say} launch={(value,kind,offer,options)=>{
-        const references=options?.reference ? value.scenes.map(()=>options.reference.id) : null;
+        const references=options?.reference?.id ? value.scenes.map(()=>options.reference.id) : null;
         setCardOptions(options);
-        setResume(offer?planSequence(value,kind,offer,references):null);
+        setResume(offer?planSequence(value,kind,offer,references,options?.reference?.file):null);
         open(value);
       }}/>}
       {artboard!==null && <DesignWorkshop initial={artboard} catalog={catalog} say={say} />}
       {library && <MotionProjects say={say} catalog={catalog} open={(value,key,offer)=>{
         setSlug(key);
-        setResume(offer?planSequence(value,'video',offer):null);
+        setSimple(Boolean(offer));
         open(value);
       }}/>}
       {workflows && <MotionWorkflows say={say} />}
