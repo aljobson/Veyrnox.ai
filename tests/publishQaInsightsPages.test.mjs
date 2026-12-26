@@ -82,6 +82,18 @@ test('server refusals of recipients and the reply address are explained', async 
   }
 });
 
+test('a report says it is saved only once the list shows the new version', async () => {
+  let release; const reload = new Promise((done) => { release = done; }); let loads = 0;
+  const saved = (title) => ({ brandRole: 'owner', templates: [{ id: 'r', name: 'Weekly', range_days: 30, accent_color: '#38bdf8', report_title: title, delivery_cadence: 'manual' }] });
+  const page = reportsPage({ saveSocialReportTemplate: async () => {}, listSocialReportTemplates: async () => { loads += 1; if (loads === 1) return saved('Old title'); await reload; return saved('New title'); } });
+  await page.settle(); await page.click('Edit');
+  const link = () => page.nodes().find((node) => String(node.props?.href).includes('/analytics?')).props.href;
+  const saving = submit(page); await page.settle();
+  assert.ok(!page.text().includes(t('app.publish.reports.saved'))); assert.match(link(), /Old\+title/);
+  release(); await saving; await page.settle();
+  assert.ok(page.text().includes(t('app.publish.reports.saved'))); assert.match(link(), /New\+title/);
+});
+
 test('reports tell a free account about the plan and never invent a role', async () => {
   const page = reportsPage({ listSocialReportTemplates: plan }); await page.settle();
   assert.ok(page.text().includes(t('app.publish.reports.planRequired'))); assert.equal(planLinks(page), 1);

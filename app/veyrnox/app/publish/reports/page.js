@@ -55,9 +55,9 @@ function ReportTemplates(){
     const wrong=scheduled?typed.filter((address)=>!isReportEmail(address)):[];
     if(wrong.length){setError(t('app.publish.reports.badRecipients',{addresses:wrong.join(', ')}));return;}
     setBusy(true);try{
-    await saveSocialReportTemplate({...form,deliveryRecipients:typed.filter(isReportEmail)});setForm(empty);setMessage(t("app.publish.reports.saved"));await load();
+    await saveSocialReportTemplate({...form,deliveryRecipients:typed.filter(isReportEmail)});setForm(empty);await load();setMessage(t("app.publish.reports.saved"));
   }catch(err){fail(err,saveErrors[err?.body?.error]||'app.publish.reports.saveFailed');}finally{setBusy(false);}}
-  async function remove(id){setDeleteTarget(null);setBusy(true);setError('');setMessage('');try{await deleteSocialReportTemplate(id);setMessage(t("app.publish.reports.deleted"));if(form.id===id)setForm(empty);await load();}
+  async function remove(id){setDeleteTarget(null);setBusy(true);setError('');setMessage('');try{await deleteSocialReportTemplate(id);if(form.id===id)setForm(empty);await load();setMessage(t("app.publish.reports.deleted"));}
     catch(err){fail(err,'app.publish.reports.deleteFailed');}finally{setBusy(false);}}
   async function download(id,format){setBusy(true);setError('');setMessage('');try{await downloadSocialReport(id,format);setMessage(t(format === 'pptx' ? 'app.publish.reports.pptxDownloaded' : 'app.publish.reports.pdfDownloaded'));}catch(err){fail(err,'app.publish.reports.buildFailed');}finally{setBusy(false);}}
   if(templates===null)return <p className="text-sm text-vx-fg-muted">{t("app.publish.reports.loading")}</p>;
