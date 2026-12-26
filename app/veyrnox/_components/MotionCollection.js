@@ -46,7 +46,7 @@ function Graphic({ item, active }) {
   return <canvas ref={canvas} width={560} height={340} className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />;
 }
 
-function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label, catalog, say, review }) {
+function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label, catalog, say }) {
   const project = useMemo(()=>startMotion(item),[item]);
   const { live, loading, models, reload } = catalog;
   const quote = useMemo(()=>live && !loading ? motionQuote(models,project) : null,[project,live,loading,models]);
@@ -74,14 +74,10 @@ function MotionCard({ item, active, onPreview, onOpen, pinned, onPin, label, cat
           <span className="mt-1 flex items-center justify-between gap-2 text-base font-bold">{item.name}<Icon name="arrowUpRight" className="text-vx-accent rtl:-scale-x-100" /></span>
         </span>
       </button>
-      <div className="relative z-10 mx-2 mb-3 space-y-2 sm:mx-4">
-        <p className="text-center text-xs tabular-nums text-vx-fg-body">
-          {quote?.total ? say('shotCost',{count:project.scenes.length,price:quote.selected.credits}) :
-            loading ? say('checking') : live ? say('priceMissing') : say('unpriced')}
-        </p>
+      <div className="relative z-10 mx-2 mb-3 sm:mx-4">
         <button className="vx-press flex min-h-11 w-full flex-wrap items-center justify-center gap-x-2 rounded-xl bg-vx-accent px-2 py-2 text-sm font-bold text-vx-accent-ink disabled:opacity-60"
           type="button" disabled={loading} aria-label={quote?.total ? say('generateLabel',{name:item.name,total:quote.total}) : undefined}
-          onClick={()=>quote?.total ? review(project,quote.selected) : live ? onOpen() : reload()}>
+          onClick={()=>live ? onOpen() : reload()}>
           {quote?.total ? <><span>{say('generateButton')}</span><span className="tabular-nums">{say('estimate',{count:quote.total})}</span></> :
             loading ? say('generateButton') : live ? say('priceSettings') : say('priceRetry')}
         </button>
@@ -110,6 +106,7 @@ export function MotionCollection() {
   const [limit, setLimit] = useState(12);
   const [active, setActive] = useState(null);
   const [project, setProject] = useState(null);
+  const [simple, setSimple] = useState(false);
   const [cardOptions,setCardOptions] = useState(null);
   const [saved, setSaved] = useState(null);
   const [resume, setResume] = useState(null);
@@ -175,7 +172,9 @@ export function MotionCollection() {
         setSlug(record.slug);
         setProject(openProject({...record,subject:initialCopy.current('project.'+record.slug)},startMotion(base)));
       } else {
-        setShortcut(studioShortcut(new URLSearchParams(location.search)));
+        const entry = studioShortcut(new URLSearchParams(location.search));
+        setShortcut(entry);
+        setSimple(!entry);
         setProject(startMotion(item));
       }
     });
@@ -242,7 +241,6 @@ export function MotionCollection() {
         <div>
           <h2 id="motion-heading" tabIndex={-1} className="vx-display text-2xl sm:text-3xl">{say('title')}</h2>
           <p className="mt-2 text-sm text-vx-fg-muted">{say('intro')}</p>
-          <p className="mt-1 text-xs text-vx-fg-body">{say('pricingHint')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className={button} type="button" aria-expanded={library} onClick={()=>setLibrary(!library)}>
@@ -318,15 +316,16 @@ export function MotionCollection() {
         <ul className="mt-5 grid grid-cols-2 items-start gap-3 lg:grid-cols-4">
           {shown.map(item => <MotionCard key={item.id} item={item} active={!project && active === item.id} onPreview={setActive}
             pinned={pins.includes(item.id)} onPin={() => togglePin(item.id)} label={say('bookmark', { name: item.name })}
-            catalog={catalog} say={say} review={(value,offer)=>{
-              setResume(planSequence(value,'video',offer));
-              open(value);
-            }} onOpen={() => open(startMotion(item))} />)}
+            catalog={catalog} say={say} onOpen={() => {
+              setSimple(true);
+              open(startMotion(item));
+            }} />)}
         </ul>
       ) : <button type="button" className={button + ' mt-4'} onClick={() => show('')}>{say('reset')}</button>}
       {expanded && matches.length > limit && <button type="button" className={button + ' mt-4'} onClick={() => setLimit(limit + 12)}>{say('more')}</button>}
-      {project && <MotionStudio projectSlug={slug} startTool={shortcut?.tool || startTool} initialItem={shortcut?.treatment} catalog={catalog} initial={project} initialPricing={cardOptions} resume={resume} onClose={() => {
-        if (shortcut) {
+      {project && <MotionStudio simple={simple} projectSlug={slug} startTool={shortcut?.tool || startTool} initialItem={shortcut?.treatment} catalog={catalog} initial={project} initialPricing={cardOptions} resume={resume} onClose={() => {
+        if (shortcut || simple) {
+          setSimple(false);
           setShortcut(null);
           const url = new URL(window.location.href);
           url.searchParams.delete('desk');

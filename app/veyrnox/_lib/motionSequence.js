@@ -9,17 +9,18 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const validKey = key => typeof key === 'string' && key.startsWith('vx-') && uuid.test(key.slice(3));
 const storageKey = owner => 'vx:sequence:v1:' + owner;
 
-export function planSequence(project, kind, offer, references = null) {
+export function planSequence(project, kind, offer, references = null, file = null) {
   return {
+    ...(file ? { file } : {}),
     owner: getStoredUserId(), project, kind, model: offer.id, name: offer.name, references, aspect: offer.draft.aspect,
     seconds: offer.draft.durationSeconds || null, length: offer.length, credits: offer.credits,
     id: makeIdempotencyKey(), shots: project.scenes.map(() => ({ key: makeIdempotencyKey() })),
   };
 }
 
-export function planVersions(project,kind,offer,index,count,assetId) {
+export function planVersions(project,kind,offer,index,count,assetId,file) {
   if (!Number.isInteger(index) || !project.scenes[index] || !Number.isInteger(count) || count<1 || count>4) throw Error('versions');
-  const plan = planSequence(project,kind,offer,assetId ? Array(count).fill(assetId) : null);
+  const plan = planSequence(project,kind,offer,assetId ? Array(count).fill(assetId) : null,file);
   return { ...plan, variantScene:index, shots:Array.from({length:count},()=>({key:makeIdempotencyKey()})) };
 }
 
@@ -43,7 +44,9 @@ export function savedSequence() {
       || !(value.length === null || typeof value.length === 'string')
       || !Number.isSafeInteger(value.credits) || value.credits < 1 || value.credits > 1000000
       || !(value.seconds === null || Number.isInteger(value.seconds))
-      || !(value.aspect === project.ratio || ((value.references || value.garment) && value.aspect === null))
+      || value.file !== undefined
+      || (value.upload !== undefined && (!isUploadKey(value.upload) || value.references !== null || value.garment !== undefined))
+      || !(value.aspect === project.ratio || ((value.references || value.garment || value.upload) && value.aspect === null))
       || (value.garment !== undefined && (value.kind !== 'image' || value.references !== null
         || !Array.isArray(value.garment) || value.garment.length !== 2
         || !value.garment.every(ref => ref?.slot === 'image' && Object.keys(ref).length === 3 &&
@@ -63,7 +66,7 @@ export function currentPrice(plan, models) {
   const duration = model.presentation?.fixedDurationLabel ? null : plan.seconds;
   return plan.shots.every((_,i) => {
     const [offer] = motionOffers([model], plan.project, plan.variantScene ?? i, plan.kind,
-      !!(plan.references || plan.garment), !!plan.garment, duration);
+      !!(plan.references || plan.garment || plan.upload || plan.file), !!plan.garment, duration);
     return !!offer && offer.credits===plan.credits && offer.draft.aspect===plan.aspect
       && (offer.draft.durationSeconds || null)===plan.seconds && offer.length===plan.length;
   });
@@ -81,6 +84,7 @@ function pause(signal) {
 // A read-only resume can poll an accepted job, but cannot start another.
 // Save all keys before the first POST so an interrupted response is replayable.
 export async function runSequence(plan, { signal, approved, update, replace, consent }) {
+  if (plan.file || (plan.upload !== undefined && (!isUploadKey(plan.upload) || plan.references || plan.garment))) throw Error('source');
   const { project, model, owner, credits, seconds } = plan;
   const shots = plan.shots.map(shot => ({ ...shot }));
   const requireCurrent = () => {
@@ -99,7 +103,7 @@ export async function runSequence(plan, { signal, approved, update, replace, con
   for (const [i, shot] of shots.entries()) {
     requireCurrent();
     if (!shot.id) {
-      if (!approved || ((plan.references || plan.garment) && !consent)) break;
+      if (!approved || ((plan.references || plan.garment || plan.upload) && !consent)) break;
       const prompt = shotPrompt(project, plan.variantScene ?? i, plan.kind, !!plan.garment);
       const sent = await gatewayFetch('/generations', {
         method: 'POST', signal, beforeSend: requireCurrent,
@@ -107,6 +111,7 @@ export async function runSequence(plan, { signal, approved, update, replace, con
           model_id: model, idempotency_key: shot.key, max_charge_credits: credits,
           inputs: { prompt, ...(plan.aspect ? { aspect_ratio: plan.aspect } : {}), ...(seconds ? { duration_seconds: seconds } : {}) },
           ...(plan.references ? { source_assets: [{ slot: 'image', asset_id: plan.references[i] }], consent: true } : {}),
+          ...(plan.upload ? { source_keys: [{ slot: 'image', key: plan.upload }], consent: true } : {}),
           ...(plan.garment ? { references: plan.garment, consent: true } : {}),
         }),
       });
