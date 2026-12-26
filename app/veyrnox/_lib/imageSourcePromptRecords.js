@@ -1,9 +1,11 @@
+import DECEMBER_TREND_RECORDS from './decemberTrendRecords.json' with { type: 'json' };
 import { SYNTX_100_IMAGE_RECORDS } from './syntx100ImageRecords.js';
 import { SYNTX_PHOTO_IMAGE_RECORDS } from './syntxPhotoImageRecords.js';
 // Captured from the Syntx public feed, 2026-11-12. Prompt bytes are hash-locked in tests.
 export const IMAGE_SOURCE_PROMPT_RECORDS = Object.freeze({
   ...SYNTX_100_IMAGE_RECORDS,
   ...SYNTX_PHOTO_IMAGE_RECORDS,
+  ...DECEMBER_TREND_RECORDS,
   'flying-elf': Object.freeze({
   "sourcePromptAvailable": true,
   "sourceAuditStatus": "captured-2026-11-12",
