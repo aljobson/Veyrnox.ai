@@ -385,7 +385,8 @@ export function MotionSettingsPicker({ state, onExample }) {
   const finish = finishingMode(mode);
   const tr = finishingText(state.t);
   const [applied, setApplied] = useState(false);
-  const [draft,setDraft] = useState(null);
+  const [prepared,setDraft] = useState(null);
+  const draft = prepared || state.promptFinish;
   const say = key => tOr(state.t, 'app.workflow.' + key, copy[key]);
   function select(next, useLocal) {
     setMode(next);
@@ -414,6 +415,10 @@ export function MotionSettingsPicker({ state, onExample }) {
       {images.length > 0 && <FinishGeneratedImage jobs={images} draft={draft} />}
       {videos.length > 0 && <FinishGeneratedVideo jobs={videos} say={tr} draft={draft} />}
     </div>}
+    {state.promptFinish && !prepared && <span className="text-xs text-vx-fg-muted" data-testid="prompt-finish">
+      {[state.promptFinish.mode !== 'video' && state.promptFinish.mode !== 'image' && tr(state.promptFinish.mode),
+        state.promptFinish.target && tr('delivery') + ' · ' + state.promptFinish.target].filter(Boolean).join(' · ')}
+    </span>}
     {/* The trigger shares the prompt toolbar. Keep the desk mounted so collapsing it preserves saved ideas. */}
     <section data-testid="create-workflow" className={state.workflowReady ? 'contents' : 'hidden'}>
     <button type="button" ref={trigger} aria-expanded={open} aria-controls={panelId} aria-label={tools} title={tools}

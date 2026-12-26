@@ -112,9 +112,11 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
   // The local film controls add twelve imports before Create's editor export
   // and one before the Templates workflow panel. Keep both in the help index.
   // The gallery loading and cover components move WorkflowsPanel to position 137.
-  const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 269
+  // Reference planning adds one module before editorExport on Create.
+  // Home also loads modelVariants and searchStudioModels before TemplateRunResult.
+  const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 270
     : pageFile.endsWith('/app/templates/page.js') ? 137
-    : pageFile.endsWith('/app/page.js') ? 140 : 128;
+    : pageFile.endsWith('/app/page.js') ? 143 : 128;
   while (queue.length && visited.size < moduleLimit) {
     const file = queue.shift();
     if (visited.has(file)) continue;

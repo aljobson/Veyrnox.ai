@@ -70,7 +70,7 @@ export function PriceSlip({ models, priceReady = true, onStart, mode, composer: 
     if (kind !== model.kind) setModelId(kindStart[kind].id);
   }
 
-  function onSubmit(e, aspect, resolution, publicId) {
+  function onSubmit(e, aspect, resolution, publicId, saveSize) {
     e.preventDefault();
     if (promptTooLong) return;
     onStart?.();
@@ -81,6 +81,7 @@ export function PriceSlip({ models, priceReady = true, onStart, mode, composer: 
       // Private mode or storage off: the studio opens with its own sample prompt.
     }
     const qs = new URLSearchParams({ model: publicId || model.id });
+    if (saveSize) qs.set('saveSize', saveSize);
     if (model.resolutionTiers?.options?.some(tier => tier.id === resolution)) qs.set('resolution', resolution);
     if (model.aspects?.includes(aspect)) qs.set('aspect', aspect);
     if (isVideo && seconds !== 5) qs.set('duration', seconds + 's');

@@ -110,6 +110,7 @@ export function MotionCollection() {
   const [limit, setLimit] = useState(12);
   const [active, setActive] = useState(null);
   const [project, setProject] = useState(null);
+  const [cardOptions,setCardOptions] = useState(null);
   const [saved, setSaved] = useState(null);
   const [resume, setResume] = useState(null);
   const [pins, setPins] = useState([]);
@@ -273,8 +274,10 @@ export function MotionCollection() {
         </div>
       </div>
       {error && <p role="alert" className="mt-3 text-vx-warn">{say('invalid')}</p>}
-      {studioCard!==null && <StudioCards initial={studioCard} catalog={catalog} say={say} launch={(value,kind,offer)=>{
-        setResume(offer?planSequence(value,kind,offer):null);
+      {studioCard!==null && <StudioCards initial={studioCard} catalog={catalog} say={say} launch={(value,kind,offer,options)=>{
+        const references=options?.reference ? value.scenes.map(()=>options.reference.id) : null;
+        setCardOptions(options);
+        setResume(offer?planSequence(value,kind,offer,references):null);
         open(value);
       }}/>}
       {artboard!==null && <DesignWorkshop initial={artboard} catalog={catalog} say={say} />}
@@ -322,7 +325,7 @@ export function MotionCollection() {
         </ul>
       ) : <button type="button" className={button + ' mt-4'} onClick={() => show('')}>{say('reset')}</button>}
       {expanded && matches.length > limit && <button type="button" className={button + ' mt-4'} onClick={() => setLimit(limit + 12)}>{say('more')}</button>}
-      {project && <MotionStudio projectSlug={slug} startTool={shortcut?.tool || startTool} initialItem={shortcut?.treatment} catalog={catalog} initial={project} resume={resume} onClose={() => {
+      {project && <MotionStudio projectSlug={slug} startTool={shortcut?.tool || startTool} initialItem={shortcut?.treatment} catalog={catalog} initial={project} initialPricing={cardOptions} resume={resume} onClose={() => {
         if (shortcut) {
           setShortcut(null);
           const url = new URL(window.location.href);
@@ -336,7 +339,7 @@ export function MotionCollection() {
           window.history.replaceState(window.history.state,'',url);
           setSlug('');
         }
-        setProject(null); setResume(null);
+        setProject(null); setResume(null); setCardOptions(null);
       }} />}
     </section>
   );

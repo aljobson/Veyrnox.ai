@@ -7,6 +7,7 @@ import { publicModelId } from '../../../lib/publicModelIds.js';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { templateImageFileError, writeTemplateMediaHandoff } from '../_lib/templateMediaHandoff';
 import { workflowOffers } from '../_lib/createWorkflows';
+import { referencePlan } from '../_lib/referencePlan.mjs';
 import { Icon } from './Icon';
 import styles from './StudioFrame.module.css';
 
@@ -34,11 +35,14 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
   const input = useRef(null);
   const pending = useRef(null);
   const [items, setItems] = useState([]);
+  const [intent, setIntent] = useState('');
+  const picking = useRef('');
   const [selected, select] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => () => pending.current?.abort(), []);
-  const files = items.flatMap(item => item.frames);
+  const plan = referencePlan(items, video, intent);
+  const files = plan.frames;
   const attached = files.length > 0;
   const offers = workflowOffers(models, video ? 'animate' : 'edit').map(offer => offer.model);
   const fits = (model, count) => publicSlotMax(model.media.image) >= count;
@@ -46,10 +50,24 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
   const model = choices.find(item => item.id === selected) || choices[0];
   const blocked = busy || (attached && (!model || music || !priceReady));
 
-  async function add(list) {
+  function choose(intent = '') {
+    picking.current = intent;
+    const clip = intent === 'extend' || intent === 'restyle';
+    input.current.accept = (clip ? movies : intent === 'frames' || intent === 'animate' ? photos : [...photos, ...movies]).join(',');
+    input.current.multiple = !clip && intent !== 'animate';
+    input.current.click();
+  }
+
+  async function add(list, operation = '') {
     if (!list.length || music || pending.current) return;
     const batch = Array.from(list);
-    const count = batch.reduce((n, file) => n + (movies.includes(file.type) ? 3 : 1), files.length);
+    const movie = operation === 'extend' || operation === 'restyle';
+    if (movie && (batch.length !== 1 || !movies.includes(batch[0].type))) { setError(say('pickClip')); return; }
+    if (operation === 'frames' && (batch.length !== 2 || !batch.every(file => photos.includes(file.type)))) {
+      setError(say('pickPair')); return;
+    }
+    const count = operation === 'extend' ? 1 : batch.reduce((n, file) => n + (movies.includes(file.type) ? 3 : 1),
+      items.reduce((n, item) => n + item.frames.length, 0));
     if (!priceReady || !offers.length) { setError(say('unavailable')); return; }
     const eligible = offers.filter(m => fits(m, count));
     if (!eligible.length) { setError(say('limit')); return; }
@@ -75,6 +93,8 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
         controller.signal.throwIfAborted();
       }
       setItems(old => old.concat(next));
+      setIntent(operation);
+      select('');
     } catch {
       if (!controller.signal.aborted) setError(say('invalid'));
     } finally {
@@ -83,16 +103,16 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
     }
   }
 
-  function review({ prompt, ratio, seconds, resolution, onStart }) {
+  function review({ prompt, ratio, seconds, resolution, saveSize, onStart }) {
     if (blocked || !attached) return;
     const key = 'ref-' + crypto.randomUUID();
     try {
       // A reference alone is enough. The suggested instruction stays editable in Create.
-      const brief = !video ? 'editBrief' : items.some(item => item.frames.length > 1) ? 'clipBrief' : 'motionBrief';
-      const value = prompt.trim() || say(brief);
+      const value = prompt.trim() || say(plan.brief);
       if (!writeStudioDraft(window.sessionStorage, { prompt: value, model: model.id, aspect: ratio })) throw Error('draft');
       const media = files.length === 1 ? { image: files[0] } : { images: files };
-      if (!writeTemplateMediaHandoff(window, { templateId: key, modelId: model.id, ...media })) throw Error('media');
+      const finish = Object.keys(plan.files).length ? { mode: plan.mode, files: plan.files, lockEndpoints: plan.lockEndpoints } : null;
+      if (!writeTemplateMediaHandoff(window, { templateId: key, modelId: model.id, ...media, finish })) throw Error('media');
     } catch {
       setError(say('transfer'));
       return;
@@ -100,6 +120,7 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
     const query = new URLSearchParams({ model: publicModelId(model.id), references: key });
     if (ratio) query.set('aspect', ratio);
     if (resolution) query.set('resolution', resolution);
+    if (saveSize) query.set('saveSize', saveSize);
     if (video) query.set('duration', seconds + 's');
     onStart?.();
     router.push('/app/create?' + query);
@@ -120,15 +141,30 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
   };
   const picker = !music && <>
     <input type="file" hidden multiple ref={input} accept={[...photos, ...movies].join(',')} data-testid="prompt-references"
-      onChange={event => { void add(event.target.files); event.target.value = ''; }} />
+      onChange={event => { void add(event.target.files, picking.current); event.target.value = ''; }} />
     <button type="button" disabled={busy} aria-label={say('reference')} title={say('reference')}
-      className={styles.addMedia} onClick={() => input.current.click()}><Icon name="plus" size={18} /></button>
+      className={styles.addMedia} onClick={() => choose()}><Icon name="plus" size={18} /></button>
   </>;
-  const message = busy ? say('reading') : blocked ? say('limit') : error || (items.some(i => i.frames.length > 1) && say('sampled'));
+  const note = plan.mode === 'extend' ? 'extendNote' : plan.mode === 'frames' ? 'framesNote'
+    : plan.mode === 'restyle' ? 'restyleNote' : items.some(i => i.frames.length > 1) && 'sampled';
+  const message = busy ? say('reading') : blocked ? say('limit') : error || (note && say(note));
   const tray = (attached || message) && <div className={styles.attachments} aria-busy={busy}>
     {items.map(({ file, frames }, index) => <Thumbnail key={index} file={frames.length === 1 ? file : frames[1]} say={say}
-      remove={() => { if (!busy) { setItems(items.filter((_, i) => index !== i)); setError(''); } }} />)}
+      remove={() => { if (!busy) { setItems(items.filter((_, i) => index !== i)); setIntent(''); setError(''); } }} />)}
+    {video && plan.modes.includes('frames') && <button type="button" disabled={busy} aria-label={say('reverse')}
+      title={say('reverse')} className="grid size-11 place-items-center rounded-full hover:bg-vx-field"
+      onClick={() => setItems([...items].reverse())}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <path d="M4 7h16l-4-4m4 14H4l4 4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>}
     {message && <span role="status">{message}</span>}
   </div>;
-  return { picker, tray, handlers, review, attached, blocked, choices, model, select, count: files.length };
+  function setMode(key) {
+    setIntent(key);
+    select('');
+    setError('');
+  }
+  return { picker, tray, handlers, review, attached, blocked, choices, model, select, count: files.length,
+    options: { mode: plan.mode, modes: plan.modes, setMode, choose } };
 }
