@@ -12,9 +12,9 @@ const SLOW_AFTER = 3000;
 const KINDS = { video: 'Video', image: 'Image', audio: 'Audio', text: 'Text', other: 'Other' };
 const MADE = [{ key: 'completed', label: 'Finished or running', tone: 'mint' }, { key: 'failed', label: 'Failed or refunded', tone: 'fail' }];
 const PEOPLE = [{ key: 'active', label: 'Created something', tone: 'mint' }, { key: 'signups', label: 'Joined', tone: 'sky' }];
-const CREDITS = [{ key: 'credits_used', label: 'Used', tone: 'money' }, { key: 'credits_returned', label: 'Returned after a failure', tone: 'sky' }];
+const CREDITS = [{ key: 'credits_used', label: 'Used', tone: 'money' }, { key: 'credits_returned', label: 'Returned', tone: 'sky' }];
 
-/** Platform and customer figures over a chosen window. Loaded data stays readable while a new window is fetched. */
+/** Platform and customer figures over a chosen window. Loaded data stays readable while a new window is fetched, and goes if that fetch fails. */
 export function OverviewPanel() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null), [error, setError] = useState(null);
@@ -31,7 +31,8 @@ export function OverviewPanel() {
     } catch (failure) {
       if (!current()) return;
       setError(failure);
-      if ([401, 403].includes(failure?.status)) setData(null);
+      const refused = [401, 403].includes(failure?.status);
+      setData(shown => (!refused && shown?.days === days ? shown : null));
     } finally { clearTimeout(timer); if (current()) setLoading(false); }
   }, [days]);
   useEffect(() => {
@@ -74,7 +75,7 @@ export function Figures({ data }) {
   return <>
     <Waiting attention={data.attention} days={days} />
     <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-      <StatTile {...tile} label="New customers" value={current.signups} previous={previous.signups} trend={trend('signups')} />
+      <StatTile {...tile} label="New accounts" value={current.signups} previous={previous.signups} trend={trend('signups')} />
       <StatTile {...tile} label="Customers who created" value={current.active} previous={previous.active} trend={trend('active')} />
       <StatTile {...tile} label="Creations" value={current.generations} previous={previous.generations} trend={trend('generations')} />
       <StatTile {...tile} label="Credits used" value={current.credits_used} previous={previous.credits_used} trend={trend('credits_used')} money />

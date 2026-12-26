@@ -15,10 +15,10 @@ function readQuery(req) {
   return { p_filter: filter, p_before: at === null ? null : { created_at: at, id }, p_limit: PAGE };
 }
 
-/** GET /api/v1/admin/customers: accounts, newest first, one page at a time (ADR-0414). */
+/** GET /api/v1/admin/customers: accounts, newest first, one page at a time, for an owner (ADR-0414). */
 export async function GET(req) {
   const g = await adminGate(req);
   if (g.response) return panelGateResponse(g);
   const args = readQuery(req);
-  return args ? panelRead(g, 'admin_customers_list', args, 'users.read') : panelReply({ error: 'filters_invalid' }, 400);
+  return args ? panelRead(g, 'admin_customers_list', args, 'users.list') : panelReply({ error: 'filters_invalid' }, 400);
 }

@@ -60,7 +60,7 @@ test('overview needs a second factor, accepts only its three windows and the pay
 });
 
 test('customers accepts a known filter and a whole cursor, nothing else', async (t) => {
-  const calls = backend(t, ['users.read']);
+  const calls = backend(t, ['users.list']);
   const at = encodeURIComponent(AT);
   for (const query of ['?filter=everyone', '?filter=all&filter=paid', '?limit=500', `?before_id=${ID}`, `?before_at=${at}`, `?before_at=yesterday&before_id=${ID}`, `?before_at=${at}&before_id=x`]) {
     assert.equal((await get(customers, 'customers', query)).status, 400, query);

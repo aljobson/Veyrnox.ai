@@ -1,7 +1,22 @@
 -- 0755: the figures behind the admin home page and the customer list (ADR-0414). Reads only: no row is written.
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 
--- "Credits debited" summed every negative ledger row, so expiries and clawbacks counted as use. Only a debit is use.
+-- These reads run over time. Without these indexes each one scans the whole table.
+CREATE INDEX IF NOT EXISTS jobs_created_idx ON public.jobs (created_at);
+CREATE INDEX IF NOT EXISTS ledger_entries_created_idx ON public.ledger_entries (created_at);
+CREATE INDEX IF NOT EXISTS users_open_created_idx ON public.users (created_at DESC, id DESC) WHERE deleted_at IS NULL;
+
+-- 0748 plus users.list: looking up one account is not the same as paging through every email.
+CREATE OR REPLACE FUNCTION public.admin_role_permissions(p_role TEXT) RETURNS TEXT[]
+LANGUAGE sql IMMUTABLE SET search_path='' AS $$
+ SELECT ARRAY(SELECT jsonb_array_elements_text(coalesce(
+  '{"owner":["users.read","payments","changes.read","affiliates","endpoints","plans.read","plans.write","traffic","support","support.write","roles.write","switches.write","violations","appeals","reports","cinema","webhooks","security","music_voices.review","music_voices.approve","credits.write","evidence.release","users.list"],"finance":["payments","affiliates","plans.read"],"support":["users.read","support","support.write","changes.read"],"moderator":["violations","appeals","reports","cinema","music_voices.review"],"viewer":["users.read","payments","changes.read","affiliates","endpoints","plans.read","traffic"]}'::jsonb->p_role,'[]'::jsonb)))
+$$;
+REVOKE ALL ON FUNCTION public.admin_role_permissions(TEXT) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_role_permissions(TEXT) TO service_role;
+
+-- "Credits debited" summed every negative ledger row, so expiries and clawbacks counted as use. Only a debit or a Cinema unlock is use.
 -- Restated whole: production and this repo hold the 0748 body with different whitespace and case. Nothing else changes.
 CREATE OR REPLACE FUNCTION public.ops_metrics_24h(p_auth_id TEXT)
 RETURNS JSON LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -19,9 +34,9 @@ BEGIN
         'jobs_total', (SELECT count(*) FROM public.jobs j WHERE j.created_at > now() - interval '24 hours'),
         'jobs_failed', (SELECT count(*) FROM public.jobs j WHERE j.created_at > now() - interval '24 hours' AND j.state IN ('FAILED', 'REFUNDED')),
         'credits_debited', (SELECT coalesce(sum(-l.delta), 0) FROM public.ledger_entries l
-            WHERE l.created_at > now() - interval '24 hours' AND l.delta < 0 AND l.reason LIKE 'debit:%'),
+            WHERE l.created_at > now() - interval '24 hours' AND l.delta < 0 AND (l.reason LIKE 'debit:%' OR l.reason LIKE 'unlock:%')),
         'credits_refunded', (SELECT coalesce(sum(l.delta), 0) FROM public.ledger_entries l
-            WHERE l.created_at > now() - interval '24 hours' AND l.delta > 0 AND l.reason LIKE 'refund:%'),
+            WHERE l.created_at > now() - interval '24 hours' AND l.delta > 0 AND (l.reason LIKE 'refund:%' OR l.reason LIKE 'reverse:cinema_unlock:%')),
         'models', (
             SELECT coalesce(json_agg(m ORDER BY m.model_id), '[]'::json) FROM (
                 SELECT j.model_id, count(*) AS jobs,
@@ -64,8 +79,8 @@ BEGIN
         FROM public.users WHERE created_at >= v_from GROUP BY 1
     ), moved AS (
         SELECT (created_at AT TIME ZONE 'UTC')::date AS day,
-            coalesce(-sum(delta) FILTER (WHERE delta < 0 AND reason LIKE 'debit:%'), 0) AS used,
-            coalesce(sum(delta) FILTER (WHERE delta > 0 AND reason LIKE 'refund:%'), 0) AS returned
+            coalesce(-sum(delta) FILTER (WHERE delta < 0 AND (reason LIKE 'debit:%' OR reason LIKE 'unlock:%')), 0) AS used,
+            coalesce(sum(delta) FILTER (WHERE delta > 0 AND (reason LIKE 'refund:%' OR reason LIKE 'reverse:cinema_unlock:%')), 0) AS returned
         FROM public.ledger_entries WHERE created_at >= v_from GROUP BY 1
     )
     SELECT jsonb_agg(jsonb_build_object('day', d.day, 'signups', coalesce(j.signups, 0), 'active', coalesce(m.active, 0),
@@ -81,11 +96,7 @@ BEGIN
     WITH people AS (
         SELECT u.id, u.frozen_at, a.email_confirmed_at IS NOT NULL AS confirmed,
             EXISTS (SELECT 1 FROM public.jobs j WHERE j.user_id = u.id) AS created,
-            EXISTS (SELECT 1 FROM public.top_ups t WHERE t.user_id = u.id AND t.credited_at IS NOT NULL)
-              OR EXISTS (SELECT 1 FROM public.credit_subscriptions s JOIN public.credit_subscription_events e ON e.subscription_id = s.id
-                    WHERE s.user_id = u.id AND e.status = 'granted'
-                      AND ((s.store_channel IS NULL AND e.type = 'invoice.paid')
-                        OR (s.store_channel IN ('ios', 'android') AND e.type IN ('initial_purchase', 'renewal')))) AS paid
+            private.admin_customer_paid(u.id) AS paid
         FROM public.users u LEFT JOIN auth.users a ON a.id::text = u.auth_id
         WHERE u.deleted_at IS NULL
     )
@@ -126,6 +137,17 @@ BEGIN
         'attention', v_attention, 'revenue', public.admin_revenue_summary(p_auth_id, p_days) - 'ok');
 END $$;
 
+-- Money arrived and was not all given back: a credited pack, or a subscription with a paid invoice or a store purchase.
+CREATE OR REPLACE FUNCTION private.admin_customer_paid(p_user_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+    SELECT EXISTS (SELECT 1 FROM public.top_ups t
+            WHERE t.user_id = p_user_id AND t.credited_at IS NOT NULL AND coalesce(t.refunded_cents, 0) < t.price_usd_cents)
+        OR EXISTS (SELECT 1 FROM public.credit_subscriptions s JOIN public.credit_subscription_events e ON e.subscription_id = s.id
+            WHERE s.user_id = p_user_id AND e.status = 'granted'
+              AND ((s.store_channel IS NULL AND e.type = 'invoice.paid')
+                OR (s.store_channel IN ('ios', 'android') AND e.type IN ('initial_purchase', 'renewal'))))
+$$;
+
 CREATE OR REPLACE FUNCTION private.admin_overview_totals(p_from TIMESTAMPTZ, p_to TIMESTAMPTZ)
 RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     SELECT jsonb_build_object(
@@ -133,17 +155,17 @@ RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
         'active', count(DISTINCT j.user_id), 'generations', count(*),
         'failed', count(*) FILTER (WHERE j.state IN ('FAILED', 'REFUNDED')),
         'credits_used', (SELECT coalesce(-sum(delta), 0) FROM public.ledger_entries
-            WHERE created_at >= p_from AND created_at <= p_to AND delta < 0 AND reason LIKE 'debit:%'),
+            WHERE created_at >= p_from AND created_at <= p_to AND delta < 0 AND (reason LIKE 'debit:%' OR reason LIKE 'unlock:%')),
         'credits_returned', (SELECT coalesce(sum(delta), 0) FROM public.ledger_entries
-            WHERE created_at >= p_from AND created_at <= p_to AND delta > 0 AND reason LIKE 'refund:%'))
+            WHERE created_at >= p_from AND created_at <= p_to AND delta > 0 AND (reason LIKE 'refund:%' OR reason LIKE 'reverse:cinema_unlock:%')))
     FROM public.jobs j WHERE j.created_at >= p_from AND j.created_at <= p_to
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_customers_list(p_auth_id TEXT, p_filter TEXT DEFAULT 'all', p_before JSONB DEFAULT NULL, p_limit INTEGER DEFAULT 25)
-RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' SET TimeZone = 'UTC' AS $$
 DECLARE v_rows JSONB; v_at TIMESTAMPTZ; v_id UUID;
 BEGIN
-    PERFORM public.admin_require_permission(p_auth_id, 'users.read');
+    PERFORM public.admin_require_permission(p_auth_id, 'users.list');
     IF p_filter IS NULL OR p_filter NOT IN ('all', 'active', 'paid', 'frozen') OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
         RAISE EXCEPTION 'filters_invalid' USING ERRCODE = '22023';
     END IF;
@@ -158,27 +180,32 @@ BEGIN
         END;
         IF v_at IS NULL OR v_id IS NULL THEN RAISE EXCEPTION 'filters_invalid' USING ERRCODE = '22023'; END IF;
     END IF;
+    -- The page is chosen first, so only its rows are counted. A creation the person deleted is not shown as theirs.
     SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.created_at DESC, t.id DESC), '[]'::jsonb) INTO v_rows FROM (
         SELECT u.id, u.email, u.created_at, u.frozen_at, a.email_confirmed_at IS NOT NULL AS confirmed,
-            coalesce(b.balance, 0) AS balance, w.generations, w.last_active_at, p.paid
-        FROM public.users u
-        LEFT JOIN auth.users a ON a.id::text = u.auth_id
+            coalesce(b.balance, 0) AS balance, w.generations, w.last_active_at, private.admin_customer_paid(u.id) AS paid
+        FROM (
+            SELECT c.id, c.auth_id, c.email, c.created_at, c.frozen_at FROM public.users c
+            WHERE c.deleted_at IS NULL AND (c.created_at, c.id)
+                    < (coalesce(v_at, 'infinity'::timestamptz), coalesce(v_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
+              AND CASE p_filter
+                    WHEN 'active' THEN EXISTS (SELECT 1 FROM public.jobs j
+                        WHERE j.user_id = c.id AND j.deleted_at IS NULL AND j.created_at >= now() - interval '30 days')
+                    WHEN 'paid' THEN private.admin_customer_paid(c.id)
+                    WHEN 'frozen' THEN c.frozen_at IS NOT NULL
+                    ELSE TRUE END
+            ORDER BY c.created_at DESC, c.id DESC LIMIT p_limit
+        ) u
+        LEFT JOIN auth.users a ON a.id = CASE WHEN u.auth_id ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN u.auth_id::uuid END
         LEFT JOIN public.credit_balances b ON b.user_id = u.id
-        CROSS JOIN LATERAL (SELECT count(*) AS generations, max(j.created_at) AS last_active_at FROM public.jobs j WHERE j.user_id = u.id) w
-        CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM public.top_ups t WHERE t.user_id = u.id AND t.credited_at IS NOT NULL)
-            OR EXISTS (SELECT 1 FROM public.credit_subscriptions s JOIN public.credit_subscription_events e ON e.subscription_id = s.id
-                WHERE s.user_id = u.id AND e.status = 'granted'
-                  AND ((s.store_channel IS NULL AND e.type = 'invoice.paid')
-                    OR (s.store_channel IN ('ios', 'android') AND e.type IN ('initial_purchase', 'renewal')))) AS paid) p
-        WHERE u.deleted_at IS NULL AND (p_before IS NULL OR (u.created_at, u.id) < (v_at, v_id))
-          AND (p_filter = 'all' OR (p_filter = 'active' AND w.last_active_at >= now() - interval '30 days')
-            OR (p_filter = 'paid' AND p.paid) OR (p_filter = 'frozen' AND u.frozen_at IS NOT NULL))
-        ORDER BY u.created_at DESC, u.id DESC LIMIT p_limit
+        CROSS JOIN LATERAL (SELECT count(*) AS generations, max(j.created_at) AS last_active_at
+            FROM public.jobs j WHERE j.user_id = u.id AND j.deleted_at IS NULL) w
     ) t;
     RETURN jsonb_build_object('ok', true, 'customers', v_rows, 'next', CASE WHEN jsonb_array_length(v_rows) = p_limit
         THEN jsonb_build_object('created_at', v_rows->-1->'created_at', 'id', v_rows->-1->'id') END);
 END $$;
 
+REVOKE ALL ON FUNCTION private.admin_customer_paid(UUID) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.admin_overview_totals(TIMESTAMPTZ, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_platform_overview(TEXT, INTEGER) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.admin_platform_overview(TEXT, INTEGER) TO service_role;
