@@ -67,7 +67,6 @@ function TrendDialog({ item, model, close, t }) {
       // Email and OAuth sign-ins leave the page. Restore just the public
       // selection, never prompt text or an instruction to start a job.
       const params = new URLSearchParams({ trend: item.id });
-      if (window.location.pathname.endsWith('/app/templates')) params.set('view', 'trends');
       const returnTo = window.location.pathname + '?' + params;
       window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail: { mode: 'sign_in', returnTo } }));
     }

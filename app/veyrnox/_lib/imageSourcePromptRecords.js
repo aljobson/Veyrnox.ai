@@ -1,4 +1,4 @@
-import { DECEMBER_TREND_RECORDS } from './decemberTrendRecords.js';
+import DECEMBER_TREND_RECORDS from './decemberTrendRecords.json' with { type: 'json' };
 import { SYNTX_100_IMAGE_RECORDS } from './syntx100ImageRecords.js';
 import { SYNTX_PHOTO_IMAGE_RECORDS } from './syntxPhotoImageRecords.js';
 // Captured from the Syntx public feed, 2026-11-12. Prompt bytes are hash-locked in tests.

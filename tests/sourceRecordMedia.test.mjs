@@ -1,4 +1,4 @@
-import { DECEMBER_TREND_RECORDS } from '../app/veyrnox/_lib/decemberTrendRecords.js';
+import DECEMBER_TREND_RECORDS from '../app/veyrnox/_lib/decemberTrendRecords.json' with { type: 'json' };
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

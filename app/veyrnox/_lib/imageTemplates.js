@@ -1,4 +1,4 @@
-import { DECEMBER_TREND_RECORDS } from './decemberTrendRecords.js';
+import DECEMBER_TREND_RECORDS from './decemberTrendRecords.json' with { type: 'json' };
 import { SYNTX_100_IMAGE_TEMPLATES } from './imageTemplatesSyntx100.js';
 import { SYNTX_PHOTO_IMAGE_TEMPLATES } from './imageTemplatesSyntxPhoto.js';
 import { IMAGE_SOURCE_PROMPT_RECORDS } from './imageSourcePromptRecords.js';

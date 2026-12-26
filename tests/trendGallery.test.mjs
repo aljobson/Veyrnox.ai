@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { GET } from '../app/api/v1/trends/[id]/draft/route.js';
-import { DECEMBER_TREND_RECORDS } from '../app/veyrnox/_lib/decemberTrendRecords.js';
-import { trendPreviews } from '../app/veyrnox/_lib/trendPreviews.js';
+import DECEMBER_TREND_RECORDS from '../app/veyrnox/_lib/decemberTrendRecords.json' with { type: 'json' };
+import trendPreviews from '../app/veyrnox/_lib/trendPreviews.json' with { type: 'json' };
 import { browseTrends, trendDraft, trendModel } from '../app/veyrnox/_lib/trends.js';
 import { writeStudioDraft, takeStudioDraft } from '../app/veyrnox/_lib/landingDraft.js';
 
@@ -19,6 +19,7 @@ const browse = filters => browseTrends({ cards: [], previews: trendPreviews, pop
   kind: 'all', sort: 'featured', ready: false, query: '', models, ...filters });
 
 test('every imported trend is paired with the audited artwork and draft metadata', () => {
+  assert.doesNotMatch(JSON.stringify([trendPreviews, DECEMBER_TREND_RECORDS]), /syntx/i);
   assert.equal(audit.records.length, 54);
   assert.equal(audit.videos.length, 127);
   assert.equal(new Set(trendPreviews.map(item => item.id)).size, 127);
@@ -31,13 +32,14 @@ test('every imported trend is paired with the audited artwork and draft metadata
     assert.equal(hash(asset('/trends/' + row.id + '.webp')), row.posterSha256, row.id);
     assert.equal(item.playable, !!row.videoSha256);
     if (item.playable) assert.equal(hash(asset('/trends/' + row.id + '.mp4')), row.videoSha256, row.id);
+    else assert.equal(existsSync(new URL('../public/trends/' + row.id + '.mp4', import.meta.url)), false, row.id);
     assert.equal('prompt' in item, false);
   }
 });
 
 test('search, categories, kind and live availability combine without promoting previews', () => {
   assert.equal(browse({ ready: true }).length, 127);
-  assert.equal(trendPreviews.filter(x => x.adapted).length, 117);
+  assert.equal(trendPreviews.filter(x => x.adapted).length, 118);
   assert.deepEqual(browse({ ready: true, models: [] }), []);
   assert.deepEqual(browse({ ready: true, models: models.map(m => ({ ...m, gated: true })) }), []);
   assert.deepEqual(browse({ category: 'christmas', query: 'RIDE night', kind: 'video' }).map(x => x.id), ['unwrapped-night-ride']);
@@ -65,6 +67,7 @@ test('all 127 authenticated drafts arrive in Studio with one image slot and no p
     assert.ok(model, item.id);
     assert.equal(response.status, 200, item.id);
     const { prompt } = await response.json();
+    assert.doesNotMatch(prompt, /syntx/i, item.id);
     assert.equal(prompt.length, item.promptLength);
     const row = audit.videos.find(row => row.id === item.id);
     assert.equal(hash(prompt), row.promptSha256);

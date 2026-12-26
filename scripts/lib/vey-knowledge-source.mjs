@@ -111,9 +111,9 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
   // import graph, and at 96 the home page's receipt component fell outside the walk.
   // The local film controls add twelve imports before Create's editor export
   // and one before the Templates workflow panel. Keep both in the help index.
-  // Include WorkflowsPanel and the library picker after the Trends gallery imports.
+  // The gallery loading and cover components move WorkflowsPanel to position 137.
   const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 269
-    : pageFile.endsWith('/app/templates/page.js') ? 155
+    : pageFile.endsWith('/app/templates/page.js') ? 137
     : pageFile.endsWith('/app/page.js') ? 140 : 128;
   while (queue.length && visited.size < moduleLimit) {
     const file = queue.shift();
