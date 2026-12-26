@@ -25,9 +25,9 @@ export function TemplateSwapSummary({ children }) {
   const resolved = useResolvedSwap();
   const { t } = useI18n();
   if (!resolved?.offer) return children;
-  return <div className="mt-4 space-y-4 text-vx-fg-body" data-template-swap-summary>
-    <p>{t('presets.swap.model', { model: resolved.offer.name || t('presets.swap.loading') })}</p>
-    <p>{t('presets.swap.onePhoto')}</p>
+  return <div className="mt-2 text-sm text-vx-fg-muted" data-template-swap-summary>
+    {t('presets.swap.model', { model: resolved.offer.name || t('presets.swap.loading') })}
+    {resolved.offer.people !== 2 && <p className="inline before:content-['·'] before:mx-1">{t('presets.swap.onePhoto')}</p>}
   </div>;
 }
 // Also used by the optional recreate CTA, which must never bypass an available swap.
