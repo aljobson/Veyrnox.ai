@@ -2,11 +2,12 @@ import { rawText } from '../../lib/i18n/translate';
 import { plural, t } from '../../lib/i18n';
 import { Image } from 'expo-image';
 import { StyleSheet, Pressable, Text, View } from 'react-native';
-import { formatDuration, posterUrl, type CinemaTitle } from '../../lib/cinema';
+import { formatDuration, type CinemaTitle } from '../../lib/cinema';
 import { PAGER_STRIP } from '../../lib/cinemaFeedPaging';
 import { MENU_ICONS } from '../../lib/menuIcons';
-import { colors } from '../../theme';
+import { colors, ds, tokensForScheme } from '../../theme';
 import { CinemaPlayer } from './CinemaPlayer';
+import { CinemaPosterImage } from './CinemaPosterImage';
 
 interface Props {
     readonly item: CinemaTitle;
@@ -29,11 +30,11 @@ export function TitleCard({ item, height, playing, onPlay, onOpen, onReport }: P
                 <CinemaPlayer contentId={item.id} />
             ) : (
                 <>
-                    <Image source={{ uri: posterUrl(item.id) }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors />
-                    <View style={styles.shade} />
+                    <CinemaPosterImage id={item.id} style={styles.poster} />
+                    <View style={styles.fade} pointerEvents="none" />
                 </>
             )}
-            <View style={styles.info} pointerEvents="box-none">
+            <View style={[styles.info, !playing && styles.infoShade]} pointerEvents="box-none">
                 <Pressable accessibilityRole="button" accessibilityHint={t('cinema.opensthetitlepage')} style={styles.details} onPress={onOpen}>
                     <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
                     <Text style={styles.meta}>{[item.creator, meta].filter(Boolean).join(' · ')}</Text>
@@ -54,7 +55,8 @@ export function TitleCard({ item, height, playing, onPlay, onOpen, onReport }: P
     );
 }
 
-// Text sits on the poster under a dark shade, so it stays light in both themes (the theme colours turn dark in Light and vanish).
+// The words sit on their own dark shade, which fades into the poster above, so they stay light in both themes.
+const SHADE = tokensForScheme('dark').mediaShade;
 const ON_POSTER = '#f2f2f3';
 const ON_POSTER_SOFT = '#d4d4d8';
 
@@ -62,7 +64,9 @@ const INFO_PADDING = 16;
 
 const styles = StyleSheet.create({
     page: { backgroundColor: colors.background, justifyContent: 'flex-end' },
-    shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10,10,11,0.72)' },
+    poster: { ...StyleSheet.absoluteFill, width: '100%', height: '100%', aspectRatio: undefined },
+    fade: { height: ds.space.hero, experimental_backgroundImage: `linear-gradient(180deg, transparent, ${SHADE})` },
+    infoShade: { backgroundColor: SHADE },
     details: { marginRight: PAGER_STRIP - INFO_PADDING },
     info: { padding: INFO_PADDING, paddingBottom: 28, gap: 12 },
     title: { color: ON_POSTER, fontSize: 22, fontWeight: '700' },

@@ -16,7 +16,7 @@ import { LanguageMenu } from './LanguageMenu';
 import { useI18n } from '../../../components/I18nProvider';
 
 // A visible menu keeps every destination reachable on a narrow screen.
-export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Menu', buttonText = '', navLabel = 'Site', activeHref, grouped = false, languageMenu = false, feedback = false }) {
+export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Menu', buttonText = '', navLabel = 'Site', activeHref, grouped = false, sharedNav = false, languageMenu = false, feedback = false }) {
   const pathname = usePathname() || '/';
   // A route listed twice (Models is primary and in More) appears once.
   const items = useMemo(() => [...new Map(allItems.map((it) => [it.href, it])).values()], [allItems]);
@@ -51,10 +51,10 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
     return buildAllToolsSections({
       t,
       flags,
-      sharedNav: grouped,
+      sharedNav,
       includeToolsLauncher: true,
     });
-  }, [toolItems, items, t, grouped]);
+  }, [toolItems, items, t, sharedNav]);
 
   // A phone menu that survives a route change covers the page you just
   // opened; close it whenever it opens a link, and on Escape.
@@ -119,6 +119,7 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
       <li key={it.href}>
         <Item
           href={href}
+          data-menu-row={it.href}
           onClick={closeMenu}
           aria-current={current ? 'page' : undefined}
           className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-[15px] font-bold transition-colors ${
@@ -130,6 +131,7 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
           }`}
         >
           <span className="inline-flex items-center gap-2">
+            {it.glyph && <Icon name={it.glyph} size={18} />}
             {it.featured && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />}
             {t.label(it.label)}
           </span>
@@ -248,8 +250,8 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
                   // groups first appear in the list.
                   <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
                     {[...new Set((toolItems.length > 0 ? otherItems : items).map((it) => it.group))].map((group) => (
-                      <section key={group} aria-label={t.label(group)}>
-                        <p className="px-3 pb-1 text-xs font-semibold text-vx-fg-faint">{t.label(group)}</p>
+                      <section key={group ?? ''} aria-label={group && t.label(group)} data-menu-group={group ?? ''}>
+                        {group && <p className="px-3 pb-1 text-xs font-semibold text-vx-fg-faint">{t.label(group)}</p>}
                         <ul className="grid gap-1">{renderLinks((toolItems.length > 0 ? otherItems : items).filter((it) => it.group === group))}</ul>
                       </section>
                     ))}

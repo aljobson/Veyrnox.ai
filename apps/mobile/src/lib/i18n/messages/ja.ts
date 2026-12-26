@@ -985,6 +985,11 @@ const ja = {
     'app.publish.contactImport.required': 'プラットフォームの ID またはユーザー名と、名前を入力してください。',
     'app.publish.autolists.textOnlyHelp': 'フィードの投稿はテキストとリンクだけです。Instagram、TikTok、YouTube、Pinterest には画像か動画が必要なため、投稿されません。',
     'app.publish.autolists.invalidUrl': 'このフィードのアドレスは使えません。https:// で始まる公開アドレスを入力してください（例：https://example.com/feed.xml）。',
+    'musicDiscover.lic.useTemplate': 'テンプレートとして使う',
+    'app.publish.ads.error.dates': '日付を確認してください。終了日には開始日が必要で、開始日より後の未来の日時にしてください。',
+    'app.publish.workflows.keywordHint': 'ルールごとに単語またはフレーズを一つだけ入力します。',
+    'app.publish.workflows.keywordOne': 'ルールごとに照合できる単語またはフレーズは一つだけです。カンマを削除し、ほかのキーワードごとに別のルールを作成してください。',
+    'app.publish.inbox.emptyConnected': '連携プラットフォームの受信トレイ権限が承認され有効になると、ここに会話が表示されます。',
 } as const;
 
 export default ja;

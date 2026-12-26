@@ -4,12 +4,13 @@ import { ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Button, Chip, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
 import { DiscoverShelf, DiscoverTile } from '../../../components/music/DiscoverShelf';
-import { browseMusic, matchesMusic } from '../../../lib/music/discoverBrowse';
+import { MoodTile } from '../../../components/music/MoodTile';
+import { browseMusic, matchesMusic, moodTrack } from '../../../lib/music/discoverBrowse';
 import { useDiscover } from '../../../lib/music/useDiscover';
 import { licensedArtworkUrl, licensedAudioUrl, licensedStart, formatDuration } from '../../../lib/music/licensedLibrary';
 import { trackAboutLine } from '../../../lib/music/trackAbout';
 import type { MusicSongRow } from '../../../lib/music/types';
-import { t } from '../../../lib/i18n';
+import { rawText, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeContentScrollView } from '../../../components/SafeContentScrollView';
 
@@ -48,8 +49,8 @@ function Browse({ signedIn }: { signedIn: boolean }) {
         const id = shelf + row.id;
         return <DiscoverTile key={row.id} title={row.title} uri={covers.get(row.id)}
             label={t('music.openNamed', { title: row.title })} detail={trackAboutLine(row.about, t) ?? undefined}
-            onPress={() => router.push({ pathname: '/music/[id]', params: { id: row.id } } as never)}>
-            {row.audio_url !== null ? <Button variant="secondary" label={playLabel(id, row.title)} onPress={() => play(id)} /> : null}
+            onPress={() => router.push({ pathname: '/music/[id]', params: { id: row.id } } as never)}
+            play={row.audio_url !== null ? { playing: playing === id, label: playLabel(id, row.title), onPress: () => play(id) } : undefined}>
             {playing === id ? <Suspense fallback={<Text>{t('music.loading')}</Text>}>
                 <PrivatePreview id={row.id} title={row.title} />
             </Suspense> : null}
@@ -63,6 +64,18 @@ function Browse({ signedIn }: { signedIn: boolean }) {
         <Stack.Screen options={{ title: t('musicDiscover.home.landmark') }} />
         <TextField label={t('musicDiscover.home.searchLabel')} placeholder={t('musicDiscover.home.searchPlaceholder')}
             value={query} onChangeText={value => filter(value, mood)} autoCorrect={false} maxLength={120} />
+        {access.data?.available ? <Button label={t('music.create.title')} onPress={() => router.push('/music/create' as never)} /> : null}
+        <Text variant="title3" accessibilityRole="header">{t('musicDiscover.home.browseByMood')}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.moods}>
+            {[['all', t('musicDiscover.mood.all')] as const, ...labels].map(([value, label]) => {
+                const track = moodTrack(value);
+                return <MoodTile key={value} label={label} seed={value} uri={track && licensedArtworkUrl(track)} selected={mood === value} onPress={() => filter(query, value)} />;
+            })}
+        </ScrollView>
+        {query || mood !== 'all' ? <Button variant="tertiary" label={t('musicDiscover.home.clearFilters')} onPress={() => filter('', 'all')} /> : null}
+        {empty ? <Text accessibilityLiveRegion="polite">{songs.pending || albums.pending || history.pending ? t('music.loading') : t('musicDiscover.home.noMatches')}</Text> : null}
+        {sections.map(section => section.retry ? <Retry key={section.title} title={section.title} retry={section.retry} /> :
+            <DiscoverShelf key={section.title} title={section.title} items={section.items} render={row => songTile(row, section.title)} onToggle={stop} />)}
         <Text variant="title3" accessibilityRole="header">{t('musicDiscover.home.shortcutsTitle')}</Text>
         <View style={s.chips}>
             <Chip label={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed' as never)} />
@@ -74,16 +87,6 @@ function Browse({ signedIn }: { signedIn: boolean }) {
             {access.data?.features.albums ? <Chip label={t('musicAlbums.title')} onPress={() => router.push('/music/albums' as never)} /> : null}
         </View>
         {access.retry ? <Retry title={t('musicDiscover.home.shortcutsTitle')} retry={access.retry} /> : null}
-        {access.data?.available ? <Button label={t('music.create.title')} onPress={() => router.push('/music/create' as never)} /> : null}
-        <Text variant="title3" accessibilityRole="header">{t('musicDiscover.home.browseByMood')}</Text>
-        <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={s.moods}>
-            {[['all', t('musicDiscover.mood.all')] as const, ...labels].map(([value, label]) =>
-                <Chip key={value} label={label} accessibilityRole="tab" selected={mood === value} onPress={() => filter(query, value)} />)}
-        </ScrollView>
-        {query || mood !== 'all' ? <Button variant="tertiary" label={t('musicDiscover.home.clearFilters')} onPress={() => filter('', 'all')} /> : null}
-        {empty ? <Text accessibilityLiveRegion="polite">{songs.pending || albums.pending || history.pending ? t('music.loading') : t('musicDiscover.home.noMatches')}</Text> : null}
-        {sections.map(section => section.retry ? <Retry key={section.title} title={section.title} retry={section.retry} /> :
-            <DiscoverShelf key={section.title} title={section.title} items={section.items} render={row => songTile(row, section.title)} onToggle={stop} />)}
         {albums.retry ? <Retry title={t('musicDiscover.home.publicAlbums')} retry={albums.retry} /> :
             <DiscoverShelf title={t('musicDiscover.home.publicAlbums')} items={publicRows} render={album =>
                 <DiscoverTile key={album.slug} title={album.title} uri={art.get(album.slug)} label={album.title}
@@ -101,7 +104,7 @@ function Browse({ signedIn }: { signedIn: boolean }) {
                     <Text accessibilityRole="alert">{t('musicDiscover.home.audioOffline')}</Text>
                     <Button label={t('music.retry')} onPress={() => play(track.id)} />
                 </> : null}
-                {start ? <Button label={t('musicLicensed.use', { title: track.title })}
+                {start ? <Button variant="secondary" label={t('musicDiscover.lic.useTemplate')} accessibilityLabel={rawText(`${t('musicDiscover.lic.useTemplate')}, ${track.title}`)}
                     onPress={() => router.push({ pathname: '/music/create', params: start } as never)} /> : null}
                 {playing === track.id ? <Text selectable variant="footnote">{track.attribution} {track.licenseUrl}</Text> : null}
             </DiscoverTile>;

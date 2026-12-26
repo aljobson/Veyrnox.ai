@@ -985,6 +985,11 @@ const ar = {
     'app.publish.contactImport.required': 'أدخل معرّف المنصة أو اسم المستخدم، واسمًا.',
     'app.publish.autolists.textOnlyHelp': 'منشورات الخلاصة نص مع رابط. تحتاج Instagram وTikTok وYouTube وPinterest إلى صورة أو فيديو، لذلك يتم تخطيها.',
     'app.publish.autolists.invalidUrl': 'لا يمكن استخدام عنوان الخلاصة هذا. أدخل عنوانًا عامًا يبدأ بـ https://، مثل https://example.com/feed.xml.',
+    'musicDiscover.lic.useTemplate': 'استخدام كقالب',
+    'app.publish.ads.error.dates': 'تحقق من التواريخ. يتطلب تاريخ الانتهاء تاريخ بدء، ويجب أن يكون بعده وفي المستقبل.',
+    'app.publish.workflows.keywordHint': 'كلمة أو عبارة واحدة لكل قاعدة.',
+    'app.publish.workflows.keywordOne': 'تطابق كل قاعدة كلمة أو عبارة واحدة. احذف الفاصلة ثم أنشئ قاعدة أخرى لكل كلمة إضافية.',
+    'app.publish.inbox.emptyConnected': 'ستظهر محادثات المنصات المتصلة هنا عند الموافقة على أذونات صندوق الوارد وتفعيلها.',
 } as const;
 
 export default ar;

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { API_BASE } from '../../lib/api';
 import { t } from '../../lib/i18n';
+import { GENRES } from '../../lib/music/publicTypes';
 import { ds } from '../../theme';
 import { ListRow } from '../ui/ListRow';
 import { Text } from '../ui/Text';
@@ -25,6 +26,8 @@ function playlistsFrom(value: unknown): Playlist[] {
         return tracks.length ? [{ genre: row.genre, tracks }] : [];
     });
 }
+
+const genreName = (genre: string) => (GENRES as readonly string[]).includes(genre) ? t(`musicPublic.genre.${genre}`) : genre;
 
 export function AiSongsStream() {
     const router = useRouter();
@@ -49,7 +52,7 @@ export function AiSongsStream() {
     if (!playlists.length) return <View style={styles.center}><Text tone="secondary">{t('cinemaBrowse.songs.empty')}</Text></View>;
     return <ScrollView contentContainerStyle={styles.list}>
         {playlists.map(playlist => <View key={playlist.genre} style={styles.group}>
-            <Text variant="title3">{playlist.genre}</Text>
+            <Text variant="title3">{genreName(playlist.genre)}</Text>
             {playlist.tracks.map(track => <ListRow key={track.slug} title={track.title} subtitle={track.display_name}
                 onPress={() => router.push({ pathname: '/music/track/[slug]', params: { slug: track.slug } } as never)} />)}
         </View>)}

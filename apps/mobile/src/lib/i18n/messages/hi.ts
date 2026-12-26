@@ -985,6 +985,11 @@ const hi = {
     'app.publish.contactImport.required': 'प्लेटफ़ॉर्म ID या हैंडल और नाम दर्ज करें।',
     'app.publish.autolists.textOnlyHelp': 'फ़ीड पोस्ट में टेक्स्ट और एक लिंक होता है। Instagram, TikTok, YouTube और Pinterest को तस्वीर या वीडियो चाहिए, इसलिए उन्हें छोड़ दिया जाता है।',
     'app.publish.autolists.invalidUrl': 'इस फ़ीड पते का उपयोग नहीं हो सकता। https:// से शुरू होने वाला सार्वजनिक पता डालें, जैसे https://example.com/feed.xml।',
+    'musicDiscover.lic.useTemplate': 'टेम्पलेट के रूप में उपयोग करें',
+    'app.publish.ads.error.dates': 'तारीखें जाँचें। समाप्ति तारीख के लिए शुरुआत की तारीख ज़रूरी है, वह उसके बाद की और भविष्य की होनी चाहिए।',
+    'app.publish.workflows.keywordHint': 'हर नियम में एक शब्द या वाक्यांश।',
+    'app.publish.workflows.keywordOne': 'हर नियम एक ही शब्द या वाक्यांश से मेल खाता है। अल्पविराम हटाएँ और हर अतिरिक्त शब्द के लिए अलग नियम बनाएँ।',
+    'app.publish.inbox.emptyConnected': 'जुड़े प्लेटफ़ॉर्म की इनबॉक्स अनुमतियाँ मंज़ूर और चालू होने पर उनकी बातचीत यहाँ दिखेगी।',
 } as const;
 
 export default hi;

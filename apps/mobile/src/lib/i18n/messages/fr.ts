@@ -985,6 +985,11 @@ const fr = {
     'app.publish.contactImport.required': 'Saisissez un identifiant ou un pseudo de la plateforme, et un nom.',
     'app.publish.autolists.textOnlyHelp': 'Les publications issues d’un flux sont du texte avec un lien. Instagram, TikTok, YouTube et Pinterest exigent une image ou une vidéo et sont donc ignorés.',
     'app.publish.autolists.invalidUrl': 'Cette adresse de flux ne peut pas être utilisée. Saisissez une adresse publique commençant par https://, par exemple https://example.com/feed.xml.',
+    'musicDiscover.lic.useTemplate': 'Utiliser comme modèle',
+    'app.publish.ads.error.dates': 'Vérifiez les dates. Une date de fin nécessite une date de début, doit lui être postérieure et se situer dans le futur.',
+    'app.publish.workflows.keywordHint': 'Un mot ou une expression par règle.',
+    'app.publish.workflows.keywordOne': 'Chaque règle recherche un seul mot ou une seule expression. Retirez la virgule, puis créez une règle pour chaque mot supplémentaire.',
+    'app.publish.inbox.emptyConnected': 'Les conversations des plateformes connectées apparaîtront ici une fois les autorisations de messagerie approuvées et activées.',
 } as const;
 
 export default fr;

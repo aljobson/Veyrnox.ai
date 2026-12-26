@@ -8,6 +8,7 @@ import { publishedImageTemplates } from './veyrnox/_lib/imageTemplates.js';
 import { GUIDES } from './veyrnox/_lib/guides';
 import { oddlingSitemapPaths, oddlingsPublicEnabled } from './veyrnox/_lib/oddlingsPublic';
 import { REMAKE_CHALLENGE_PATH, remakeChallengeListed } from '../lib/remakeChallenge.js';
+import { REFERRAL_PROGRAM_PATH, referralProgramOpen } from '../lib/referralProgram.js';
 import { editorialSeries } from './veyrnox/social-cinema/editorialSeries';
 
 // Request-time metadata: image URLs follow the current publication gate.
@@ -51,6 +52,7 @@ export default async function sitemap() {
     ...GUIDES.map((g) => page(`/guides/${g.id}`, 'monthly', 0.5)),
     ...oddlingPages(page),
     ...(remakeChallengeListed() ? [page(REMAKE_CHALLENGE_PATH, 'weekly', 0.6)] : []),
+    ...(referralProgramOpen() ? [page(REFERRAL_PROGRAM_PATH, 'monthly', 0.6)] : []),
     page('/social-cinema', 'weekly', 0.7),
     ...editorialSeries.map((series) => page(`/social-cinema/series/${series.slug}`, 'weekly', 0.6)),
     page('/legal/terms', 'yearly', 0.3),

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { writeStudioDraft } from '../_lib/landingDraft.js';
 import { planSequence, planVersions } from '../_lib/motionSequence.js';
@@ -8,6 +8,17 @@ import { agentBrief, saveAgentBrief } from '../_lib/motionBrief.js';
 import { shotPrompt } from '../_lib/motionTemplates.mjs';
 import { LibraryPicker } from './LibraryPicker.js';
 import { field, button, primary } from './motionControls.js';
+
+export function ReferenceImage({ reference, className }) {
+  const image = useRef(null);
+  useEffect(() => {
+    if (!reference.file) return;
+    const url = URL.createObjectURL(reference.file);
+    image.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [reference]);
+  return <img ref={image} src={reference.url || undefined} alt={reference.label} className={className} />;
+}
 
 export function PromptDraft({ project, index, say, save, review, pricing }) {
   const router = useRouter();
@@ -19,7 +30,7 @@ export function PromptDraft({ project, index, say, save, review, pricing }) {
   const [brief, setBrief] = useState(null);
   const [failed, setFailed] = useState(false);
   function handoff() {
-    if (!selected) return;
+    if (!selected || reference?.file) return;
     try {
       const sources = reference ? { image: { assetId: reference.id, label: reference.label } } : undefined;
       if (writeStudioDraft(window.sessionStorage, { ...selected.draft, sources })) {
@@ -32,8 +43,8 @@ export function PromptDraft({ project, index, say, save, review, pricing }) {
   return (
     <div className="mt-4 space-y-3 rounded-2xl border border-vx-border p-4">
       <h4 className="font-bold">{say('generate')}</h4>
-      <p className="text-sm text-vx-fg-muted">{say('generateInfo')}</p>
-      {reference && <img src={reference.url} alt={reference.label} className="h-24 rounded-xl" />}
+      <p className="text-sm text-vx-fg-muted">{say(reference?.file ? 'photoNotice' : 'generateInfo')}</p>
+      {reference && <ReferenceImage reference={reference} className="h-24 rounded-xl" />}
       <button className={button} type="button" onClick={() => reference ? setReference(null) : setPicking(true)}>
         {reference ? say('clearReference') : say('addReference')}
       </button>
@@ -57,7 +68,7 @@ export function PromptDraft({ project, index, say, save, review, pricing }) {
           </option>)}
         </select>
       ) : <p className="text-sm" role="status">{loading ? say('checking') : say('unpriced')} {!loading && <button type="button" className="text-vx-accent" onClick={reload}>{say('retry')}</button>}</p>}
-      {total && <button className={primary} type="button" onClick={() => review(planSequence(project, kind, selected, reference ? project.scenes.map(() => reference.id) : null))}>
+      {total && <button className={primary} type="button" onClick={() => review(planSequence(project, kind, selected, reference?.id ? project.scenes.map(() => reference.id) : null, reference?.file))}>
         {say('reviewAll', { count: project.scenes.length, total })}
       </button>}
       {selected && <div className="space-y-2 border-t border-vx-border pt-3">
@@ -67,7 +78,7 @@ export function PromptDraft({ project, index, say, save, review, pricing }) {
           </select>
         </label>
         <p className="text-xs text-vx-fg-muted">{say('takeHelp')}</p>
-        <button className={button} type="button" onClick={()=>review(planVersions(project,kind,selected,index,count,reference?.id))}>
+        <button className={button} type="button" onClick={()=>review(planVersions(project,kind,selected,index,count,reference?.id,reference?.file))}>
           {say(count===1?'takeOne':'takeQuote',{count,total:selected.credits*count})}
         </button>
       </div>}
@@ -75,7 +86,7 @@ export function PromptDraft({ project, index, say, save, review, pricing }) {
       <div className="flex flex-wrap gap-2">
         <button className={button} type="button" onClick={save}>{say('save')}</button>
         <button className={button} type="button" aria-expanded={brief !== null} disabled={!agentSupported} onClick={() => setBrief(brief === null ? agentBrief(project) : null)}>{say('agent')}</button>
-        <button className={button} type="button" disabled={!selected} onClick={handoff}>{say('oneShot')}</button>
+        {!reference?.file && <button className={button} type="button" disabled={!selected} onClick={handoff}>{say('oneShot')}</button>}
       </div>
       {agentSupported && brief !== null && <div className="space-y-2">
         <label>{say('agentBrief')}

@@ -89,7 +89,7 @@ export default function Inbox() {
             ListHeaderComponent={header} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
             onEndReached={() => { void load(true); }}
             ListFooterComponent={listing && error ? <LoadError message={error} onRetry={() => { void load(true); }} /> : listing?.nextCursor ? <ActivityIndicator /> : undefined}
-            ListEmptyComponent={listing ? <Text tone="secondary">{t(filter.accountId ? 'publishOps.inbox.emptyAccount' : active ? 'publishOps.inbox.emptyFiltered' : 'inbox.none')}</Text> : undefined}
+            ListEmptyComponent={listing ? <Text tone="secondary">{t(filter.accountId ? 'publishOps.inbox.emptyAccount' : active ? 'publishOps.inbox.emptyFiltered' : listing.counts.all ? 'inbox.none' : 'app.publish.inbox.emptyConnected')}</Text> : undefined}
             renderItem={({ item }) => <Card style={s.card} onPress={() => router.push({ pathname: '/publish/inbox-thread', params: { id: item.id } })}
                 accessibilityLabel={rawText(t('publishOps.inbox.rowLabel', { name: item.name, network: networkName(item.network), kind: t(`inbox.kind.${item.kind}`), unread: item.unread ? t('inbox.unread', { count: item.unread }) : '', priority: t(`publishOps.priority.${item.priority}`) }))}>
                 <View style={s.chips}><NetworkLogo network={item.network} size={20} /><Text variant={item.unread ? 'bodyStrong' : 'body'}>{item.name || networkName(item.network)}</Text>{item.unread ? <Chip selected label={t('inbox.unread', { count: item.unread })} /> : null}</View>

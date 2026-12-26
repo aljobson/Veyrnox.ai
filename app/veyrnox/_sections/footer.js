@@ -8,6 +8,7 @@ import { rich } from '../../../lib/i18n/rich';
 import { appStoreReviewUrl } from '../../../lib/appRating.js';
 import { REMAKE_CHALLENGE_PATH, remakeChallengeListed } from '../../../lib/remakeChallenge.js';
 import { remakeChallengeText } from '../../../lib/remakeChallengeText.js';
+import { REFERRAL_PROGRAM_PATH, referralProgramOpen } from '../../../lib/referralProgram.js';
 import { LEGAL_UPDATED } from '../../../lib/legalUpdated.mjs';
 import { localizedHref, localeInfo } from '../../../lib/i18n/locales.mjs';
 import {
@@ -209,6 +210,7 @@ export function FooterForest({ locale = 'en', t, flush = false }) {
                   </li>
                 ))}
                 {remakeChallengeListed() && col.group === 'Product' ? <li data-footer-challenge><FooterLink href={REMAKE_CHALLENGE_PATH}>{say('nav')}</FooterLink></li> : null}
+                {referralProgramOpen() && col.group === 'Company' ? <li data-footer-referral><FooterLink href={REFERRAL_PROGRAM_PATH}>{t('referralProgram.nav')}</FooterLink></li> : null}
                 {rateUrl && col.group === 'Company' ? <li data-footer-rate><FooterLink href={rateUrl}>{t.label('Rate the app')}</FooterLink></li> : null}
               </ul>
             </div>

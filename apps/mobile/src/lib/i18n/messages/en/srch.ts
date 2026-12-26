@@ -24,7 +24,7 @@ export default {
     'srch.s.history': 'Credit history',
     'srch.s.referrals': 'Refer a friend',
     'srch.s.models': 'Models',
-    'srch.s.pricing': 'What things cost',
+    'srch.s.pricing': 'Pricing',
     'srch.s.brand': 'Brand kit',
     'srch.s.account': 'Account',
     'srch.s.security': 'Account security',

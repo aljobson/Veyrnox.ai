@@ -15,7 +15,6 @@ import { useProjectsEnabled } from './ProjectsFlag';
 const LINKS = [
   { id: 'createVideo', href: '/app/create?workflow=video' },
   { id: 'createImage', href: '/app/create?workflow=image' },
-  { id: 'workflows', href: '/app/templates?tools=motion#motion-templates' },
   { id: 'tools', href: '/app/tools' },
   { id: 'editor', href: '/app/editor', flag: 'editor' },
   { id: 'projects', href: '/app/projects', flag: 'projects' },

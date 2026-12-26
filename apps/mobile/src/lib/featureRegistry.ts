@@ -174,6 +174,7 @@ export const WEB_INVENTORY_EXCLUSIONS: readonly WebInventoryExclusion[] = [
     { webHref: '/legal/privacy', reason: 'Public legal document.' },
     { webHref: '/legal/refund', reason: 'Public legal document.' },
     { webHref: '/legal/terms', reason: 'Public legal document.' },
+    { webHref: '/referral-program', reason: 'Public web page for the referral programme (ADR-0411). The app has its own Refer a friend screen.' },
     { webHref: '/s/[slug]', reason: 'Public short-link recipient flow.' },
     { webHref: '/music/soundcloud/callback', reason: 'SoundCloud OAuth callback handled by the provider/system browser.' },
     { webHref: '/social/connect/callback/[network]', reason: 'Provider callback handled by the system browser.' },

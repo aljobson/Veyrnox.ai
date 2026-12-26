@@ -52,7 +52,7 @@ export const STUDIO_DESTINATIONS = [
   { section: 'assets', href: '/guides', labelKey: 'label.Guides', icon: 'book', menu: false, nav: false },
 ].filter((destination) => FILM_STUDIO_ENABLED || destination.key !== 'film'); // ADR-0344
 
-export const STUDIO_HOME = { key: 'explore', href: '/app', labelKey: 'label.Explore' };
+export const STUDIO_HOME = { key: 'explore', href: '/app', labelKey: 'label.Explore', icon: 'home' };
 
 const SECTION_ORDER = ['tools', 'assets'];
 
@@ -81,6 +81,26 @@ export function studioSidebarSections(t, flags) {
 // Phone menu: Home first, then every destination that is not menu:false.
 export function studioMenuItems(t, flags) {
   return [localise(STUDIO_HOME, t), ...shownDestinations(flags).filter((d) => d.menu !== false).map((d) => localise(d, t))];
+}
+
+// Public pages whose name repeats a studio row, by that row's key. Each stays in the menu while its row is switched off.
+const PUBLIC_TWINS = { '/#explore': 'explore', '/tools': 'tools', '/publish': 'publish' };
+
+// The phone menu: Home on its own, the tools, the account's own pages, then the public site.
+export function studioPhoneMenu(t, flags, browse) {
+  const groups = { tools: t('app.nav.studio'), assets: t('app.nav.side.assets') };
+  const [home, ...rows] = studioMenuItems(t, flags);
+  const studio = [
+    { ...home, label: t.label('Home') },
+    ...rows.map((row) => ({ ...row, group: groups[row.section] })),
+  ];
+  const keys = new Set(studio.map((row) => row.key));
+  // The site list also names Models twice: the first mention of each address wins.
+  const seen = new Set(studio.map((row) => row.href));
+  const publicRows = browse
+    .filter(({ href }) => !(href in PUBLIC_TWINS && keys.has(PUBLIC_TWINS[href])) && !seen.has(href) && seen.add(href))
+    .map((row) => ({ ...row, group: t('app.nav.browse') }));
+  return [...studio, ...publicRows];
 }
 
 // Every route the active lookup should know, including rows the menu omits.

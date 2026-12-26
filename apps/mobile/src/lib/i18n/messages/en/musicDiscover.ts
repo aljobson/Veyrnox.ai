@@ -15,6 +15,7 @@ export default {
     "musicDiscover.home.audioOffline": "Preview could not play. Check your connection and retry.",
     "musicDiscover.home.noMatches": "No tracks match your filters.",
     "musicDiscover.home.clearFilters": "Clear filters",
+    "musicDiscover.lic.useTemplate": "Use as template",
     "musicDiscover.mood.all": "All",
     "musicDiscover.mood.Hip-hop": "Hip-hop",
     "musicDiscover.mood.Rock": "Rock",

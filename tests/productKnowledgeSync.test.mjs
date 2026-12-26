@@ -68,6 +68,8 @@ const retiredEditorKnowledge = { links: new Set(['/legal/aup']), controls: new S
 // opens the result itself, so legal pages (whose only Library link came from that card) no longer list it.
 const retiredReadyCardLibraryLink = new Set(['/legal/aup', '/legal/cinema-content', '/legal/gdpr', '/legal/privacy', '/legal/refund', '/legal/terms']);
 const retiredLegalKnowledge = {
+    // ADR-0411: any payment for Credits can earn the referrer a reward, not only a Pack.
+    '/legal/privacy': new Set(["If you join through someone's referral link, we record which account referred yours. That person can see how many friends joined through their link and is never told who you are. If you buy a Credit Pack, they may earn Credits as described in the Terms; the reward is reversed if that purchase is refunded or disputed."]),
     '/legal/aup': new Set(['Before you upload a photo, a video or a recording of a voice, you must either own it or have the permission of everyone identifiable in it. When a generation takes an upload, we ask you to confirm that, and we record the confirmation against that job. Confirming it falsely is a breach of these terms.']),
     '/legal/terms': new Set(['You keep whatever rights you hold in the prompts and reference files you upload. You grant us a licence to process them solely to run the service.']),
     '/legal/refund': new Set([

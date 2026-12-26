@@ -31,8 +31,8 @@ import MotionTranscript from './MotionTranscript.js';
 import { MotionPublish } from './MotionPublish.js';
 import { usePublishEnabled } from './PublishFlag.js';
 import { validateSubtitleCues } from '../_lib/subtitleTranscript.js';
-import { field, button, primary } from './motionControls.js';
-import { PromptDraft } from './MotionPromptDraft.js';
+import { field, button, primary, generate } from './motionControls.js';
+import { PromptDraft, ReferenceImage } from './MotionPromptDraft.js';
 
 async function readPhoto(input) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(input.type) || input.size > 12 * 1024 * 1024) throw new Error('photo');
@@ -76,10 +76,77 @@ function WorkspaceColors({ say, apply }) {
   );
 }
 
-export default function MotionStudio({ initial, projectSlug, resume, onClose, catalog, startTool = '', initialItem, initialPricing }) {
+function TemplatePreview({ base, template, say, video }) {
+  const [status, setStatus] = useState('idle');
+  function play() {
+    const player = video.current;
+    if (status === 'error') player.load();
+    setStatus('playing');
+    player.play().catch(() => setStatus('error'));
+  }
+  return (
+    <div className="relative flex min-w-0 items-center justify-center bg-vx-panel/50 p-3 md:p-6">
+      <video ref={video} src={base + '.mp4'} poster={base + '.jpg'} preload="none" muted playsInline
+        controls={status === 'playing'} aria-label={template.name} onError={() => setStatus('error')}
+        className="h-[clamp(10rem,38dvh,28rem)] w-full object-contain md:h-[min(76dvh,50rem)]" />
+      {status !== 'playing' && <button type="button" onClick={play} aria-label={say(status === 'error' ? 'retryPreview' : 'play')}
+        className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-black/55 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-vx-accent">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="ms-1 size-8 fill-current"><path d="M6 4v16l13-8z" /></svg>
+      </button>}
+      {status === 'error' && <p role="alert" className="absolute bottom-4 rounded-xl bg-black/80 p-2 text-sm text-white">{say('playError')}</p>}
+    </div>
+  );
+}
+
+function TemplatePhoto({ reference, select, say, busy, setBusy }) {
+  const [library, setLibrary] = useState(false);
+  const [error, setError] = useState(false);
+  const file = useRef(null);
+  async function choose(input) {
+    if (!input) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const bitmap = await readPhoto(input);
+      bitmap.close();
+      select({ file: input, label: input.name });
+    } catch { setError(true); }
+    finally { setBusy(false); }
+  }
+  return (
+    <fieldset disabled={busy} aria-busy={busy} className="min-w-0">
+      <legend className="mb-2 text-sm font-medium text-vx-fg-body">{say('optionalPhoto')}</legend>
+      <input ref={file} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
+        const input = event.target.files?.[0];
+        event.target.value = '';
+        void choose(input);
+      }} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <button type="button" onClick={() => file.current.click()} aria-label={say(reference ? 'changePhoto' : 'choosePhoto')}
+          className="grid h-20 min-w-20 place-items-center overflow-hidden rounded-xl border border-dashed border-vx-accent/60 bg-vx-accent/5 text-sm font-semibold hover:bg-vx-accent/10 md:h-24">
+          {reference ? <ReferenceImage className="size-20 object-cover md:size-24" reference={reference} />
+            : <span className="grid justify-items-center gap-1 px-5"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current text-vx-accent" strokeWidth="2"><path d="M12 4v16M4 12h16" /></svg>{say('choosePhoto')}</span>}
+        </button>
+        <div className="flex flex-col items-start text-sm font-semibold">
+          <button type="button" className="min-h-11 text-vx-accent hover:underline" onClick={() => setLibrary(true)}>{say('pickPhoto')}</button>
+          {reference && <button type="button" className="min-h-11 text-vx-fg-muted hover:underline" onClick={() => { setError(false); select(null); }}>{say('clearReference')}</button>}
+        </div>
+      </div>
+      {reference?.file && <p className="mt-2 text-xs text-vx-fg-muted">{say('photoNotice')}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-vx-warn">{say('fileError')}</p>}
+      {library && <LibraryPicker kind="image" mimeTypes={['image/jpeg', 'image/png', 'image/webp']}
+        onClose={() => setLibrary(false)} onPick={asset => { setError(false); select(asset); setLibrary(false); }} />}
+    </fieldset>
+  );
+}
+
+export default function MotionStudio({ initial, projectSlug, resume, onClose, catalog, startTool = '', initialItem, initialPricing, simple = false }) {
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
   const template = motionTemplates.find(item => item.id === initial.template);
+  const [quick, setQuick] = useState(simple && !!motionMedia(template.id));
+  const preview = useRef(null);
+  const restoreFocus = useRef(true);
   const [project, setProject] = useState(initial);
   const [sequence, setSequence] = useState(null);
   // On recovery the outer native dialog must enter the top layer first.
@@ -161,14 +228,19 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const [kind,setKind] = useState('video');
   const [choice,setChoice] = useState(initialPricing?.choice || '');
   const [reference,setReference] = useState(initialPricing?.reference || null);
+  const [reading, setReading] = useState(false);
+  const photo = reference?.file;
+  const generation = useMemo(() => simple && reference && !project.subject
+    ? { ...project, subject: 'Use the subject in the supplied reference photo. Preserve its identity, colours and defining details in every shot.' }
+    : project, [simple, reference, project]);
   const { live, models, loading:pricingLoading, reload } = catalog;
   const [clipLength,setClipLength] = useState(null);
   const priced = live && !pricingLoading;
   const lengths = useMemo(()=>priced && kind==='video' ? clipLengths(models,project,index,!!reference) : [],
     [priced,kind,models,project,index,reference]);
   const requested = lengths.includes(clipLength) ? clipLength : null;
-  const quote = useMemo(()=>motionQuote(priced ? models : [],project,index,kind,!!reference,choice,requested),
-    [priced,models,project,index,kind,reference,choice,requested]);
+  const quote = useMemo(()=>motionQuote(priced ? models : [],generation,index,kind,!!reference,choice,requested),
+    [priced,models,generation,index,kind,reference,choice,requested]);
   const pricing = { ...quote, lengths, requested, setClipLength, kind, setKind, setChoice, reference, setReference, loading:pricingLoading, reload };
   function showOptions() {
     setDraft(true);
@@ -177,7 +249,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   function reviewGeneration() {
     if (!live) return reload();
     if (!quote.total) return showOptions();
-    setSequence(planSequence(project,kind,quote.selected,reference ? project.scenes.map(()=>reference.id) : null));
+    preview.current?.pause();
+    setSequence(planSequence(generation,kind,quote.selected,reference?.id ? project.scenes.map(()=>reference.id) : null, photo));
   }
   const [width, height] = formats[project.ratio];
   function exportSizes(key,title,options) {
@@ -213,7 +286,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
     };
   }, []);
   useEffect(() => {
-    if (!base) return;
+    if (quick || !base) return;
     const controller = new AbortController();
     let clip;
     templateVideo(template.id, controller.signal).then(video => {
@@ -222,10 +295,10 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
       setBackground(video);
     }).catch(() => { if (!controller.signal.aborted) setReelError(true); });
     return () => { controller.abort(); clip?.close(); };
-  }, [base, template.id]);
+  }, [base, template.id, quick]);
   useEffect(() => () => pauseMotion(images, reel), [images, reel]);
   useEffect(() => {
-    if (recording || loading) return;
+    if (quick || recording || loading) return;
     const ctx = canvas.current.getContext('2d');
     if (!ctx) return;
     const pictures = motionFrame(project, images, reel, time, playing, () => {
@@ -250,7 +323,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
       return () => media.forEach(item => item.removeEventListener('seeked', paint));
     }
     paint();
-  }, [template, project, time, index, recording, loading, images, reel, playing, say, guides, original]);
+  }, [template, project, time, index, recording, loading, images, reel, playing, say, guides, original, quick]);
   useEffect(() => {
     if (!playing) return;
     const start = performance.now();
@@ -346,6 +419,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
         setTime(0);
       }
       setDraft(false);
+      setQuick(false);
       setMessage(say('assembled'));
     } catch (error) {
       staged.forEach(media => media.close());
@@ -449,8 +523,41 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
     }
   }
 
+  if (quick) return (
+    <Modal aria-labelledby="motion-title" restoreFocusRef={restoreFocus} onCancel={event => {
+      if (event.target === event.currentTarget) onClose();
+    }} className="items-center justify-center sm:p-4">
+      <div className="relative grid max-h-dvh w-full max-w-7xl overflow-y-auto overscroll-contain bg-vx-base sm:max-h-[94dvh] sm:rounded-2xl md:grid-cols-[minmax(0,1fr)_minmax(21rem,34%)]">
+        <button className="absolute end-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-black/55 text-white hover:bg-black/75 md:bg-vx-panel md:text-vx-fg md:hover:text-vx-accent"
+          type="button" onClick={onClose} aria-label={say('close')}>
+          <svg aria-hidden="true" className="size-5 fill-none stroke-current" viewBox="0 0 24 24" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+        <TemplatePreview video={preview} base={base} template={template} say={say} />
+        <div className="flex min-w-0 flex-col gap-5 px-5 pt-5 md:gap-8 md:border-s md:border-vx-border md:px-7 md:pt-8 [@media(max-height:670px)]:gap-2">
+          <div>
+            <h2 id="motion-title" className="text-balance text-2xl font-bold tracking-tight md:pe-10">{template.name}</h2>
+            <p className="mt-2 text-sm leading-5 text-vx-fg-muted [@media(max-height:670px)]:hidden">{template.direction}</p>
+          </div>
+          <TemplatePhoto reference={reference} select={setReference} busy={reading} setBusy={setReading} say={say} />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-vx-border text-sm text-vx-fg-muted">
+            <span aria-live="polite">{quote.total ? <>{quote.selected.draft.aspect || say('referenceRatio')} · {say('clips', { count: project.scenes.length, length: quote.selected.length })}</> : pricingLoading ? say('checking') : say('unpriced')}</span>
+            <button type="button" disabled={reading} className="min-h-11 text-sm font-semibold text-vx-accent hover:underline" onClick={() => setQuick(false)}>{say('editTemplate')}</button>
+          </div>
+          <div className="sticky bottom-0 mt-auto bg-vx-base pb-5 pt-2 md:pb-7">
+            <button type="button" className={generate} disabled={reading || pricingLoading} onClick={quote.total ? reviewGeneration : reload}>
+              {quote.total ? say('generateTotal', { total: quote.total }) : pricingLoading ? say('checking') : say('priceRetry')}
+            </button>
+          </div>
+        </div>
+      </div>
+      {sequence && <MotionSequence simple key={sequence.id} initial={sequence} say={say} close={() => setSequence(null)} apply={assemble} next={setSequence} />}
+    </Modal>
+  );
+
   return (
-    <Modal aria-labelledby="motion-title" onCancel={close} className="items-center justify-center p-2 sm:p-6">
+    <Modal aria-labelledby="motion-title" restoreFocusRef={restoreFocus} onCancel={event => {
+      if (event.target === event.currentTarget) close();
+    }} className="items-center justify-center p-2 sm:p-6">
       <div className="max-h-[96dvh] w-full max-w-6xl overflow-y-auto overscroll-contain rounded-2xl border border-vx-border bg-vx-base">
         <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-vx-border bg-vx-base px-5 py-3">
           <div>
@@ -614,7 +721,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
                 <label className="block">{say('subject')}<input className={field} value={project.subject} maxLength={160} onChange={event => patch({ subject: event.target.value })} /></label>
                 <label className="block">{say('direction')}<textarea className={field} rows={3} value={project.direction} maxLength={600} onChange={event => patch({ direction: event.target.value })} /></label>
                 <label className="block">{say('beat')}<input className={field} value={scene.step} maxLength={200} onChange={event => edit('step', event.target.value)} /></label>
-                <PromptDraft pricing={pricing} project={project} index={index} say={say} save={save} review={setSequence} />
+                <PromptDraft pricing={pricing} project={generation} index={index} say={say} save={save} review={setSequence} />
               </>}
             </fieldset>
           </div>

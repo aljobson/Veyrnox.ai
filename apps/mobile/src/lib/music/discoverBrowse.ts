@@ -6,6 +6,9 @@ export function matchesMusic(query: string, ...fields: (string | undefined)[]) {
     return !term || fields.some(field => field && rawText(field).toLowerCase().includes(term));
 }
 
+/** The picture for a mood: the cover of its first track. */
+export const moodTrack = (mood: string) => LICENSED_TRACKS.find(track => track.category === mood);
+
 // Discover lists only real, playable tracks (unplayable text-only DISCOVER_SEEDS are omitted).
 export function browseMusic(query: string, mood: string) {
     const labels = new Map<string, string>();

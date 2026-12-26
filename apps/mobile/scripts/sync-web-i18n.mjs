@@ -111,6 +111,9 @@ export function syncWebI18n(check = false) {
             ...readCatalog(join(WEB, 'app', code, 'publish-contact-profile.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'publish-contact-import.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'publish-autolists.mjs')),
+            ...readCatalog(join(WEB, 'app', code, 'publish-ads.mjs')),
+            ...readCatalog(join(WEB, 'app', code, 'publish-workflows.mjs')),
+            ...readCatalog(join(WEB, 'app', code, 'publish-inbox.mjs')),
             // Smart Cut is English-first on the site: each locale module spreads English and overrides what it translates.
             ...readCatalog(join(WEB, 'app', code, 'smart-cut.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'editor-sheet.mjs')),

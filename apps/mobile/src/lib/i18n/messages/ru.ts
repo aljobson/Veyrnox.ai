@@ -985,6 +985,11 @@ const ru = {
     'app.publish.contactImport.required': 'Укажите ID или имя пользователя на платформе и имя.',
     'app.publish.autolists.textOnlyHelp': 'Публикации из ленты состоят из текста и ссылки. Для Instagram, TikTok, YouTube и Pinterest нужно изображение или видео, поэтому они пропускаются.',
     'app.publish.autolists.invalidUrl': 'Этот адрес ленты нельзя использовать. Введите общедоступный адрес, который начинается с https://, например https://example.com/feed.xml.',
+    'musicDiscover.lic.useTemplate': 'Использовать как шаблон',
+    'app.publish.ads.error.dates': 'Проверьте даты. Для даты окончания нужна дата начала. Окончание должно быть позже начала и ещё не наступить.',
+    'app.publish.workflows.keywordHint': 'Одно слово или фраза на правило.',
+    'app.publish.workflows.keywordOne': 'Каждое правило ищет одно слово или фразу. Уберите запятую и создайте отдельное правило для каждого следующего слова.',
+    'app.publish.inbox.emptyConnected': 'Диалоги подключённых платформ появятся здесь после одобрения и включения разрешений на доступ к входящим.',
 } as const;
 
 export default ru;

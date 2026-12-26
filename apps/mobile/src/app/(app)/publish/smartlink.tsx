@@ -30,6 +30,8 @@ export default function SmartlinkScreen() {
         return () => version === generation.current && scope === publishScope() && currentApi.current === api;
     }
     const [link, setLink] = useState<SmartLink | null>(null);
+    // The page as the server last had it: only a saved, public page has an address worth sharing.
+    const [live, setLive] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
@@ -38,7 +40,7 @@ export default function SmartlinkScreen() {
     useEffect(() => {
         const reset = () => {
             generation.current++; canWriteRef.current = false; running.current = false;
-            setLink(null); setError(null); setProblem(null); setNotice(null); setBusy(false);
+            setLink(null); setLive(null); setError(null); setProblem(null); setNotice(null); setBusy(false);
             setScopeTick(n => n + 1);
         };
         const userOff = subscribeCacheUser(reset), brandOff = brandStore.subscribe(reset);
@@ -51,6 +53,7 @@ export default function SmartlinkScreen() {
             const next = await fetchSmartlink(api);
             if (!valid()) return;
             setLink(next);
+            setLive(next.published && next.slug ? next.slug : null);
             setError(null);
         } catch (err) {
             if (!valid()) return;
@@ -70,6 +73,7 @@ export default function SmartlinkScreen() {
     async function save() {
         if (!link || running.current || !canWriteRef.current) return;
         const valid = guard();
+        setNotice(null);
         const invalid = validateSmartlink(link);
         if (invalid) {
             setProblem(t(invalid));
@@ -77,7 +81,6 @@ export default function SmartlinkScreen() {
         }
         running.current = true; setBusy(true);
         setProblem(null);
-        setNotice(null);
         try {
             await saveSmartlink(api, link);
             if (valid()) { setNotice(t('smartlink.saved')); await load(); }
@@ -89,9 +92,9 @@ export default function SmartlinkScreen() {
     }
 
     async function share() {
-        if (!link?.slug) return;
+        if (!live) return;
         try {
-            await Share.share({ message: publicUrl(link.slug) });
+            await Share.share({ message: publicUrl(live) });
         } catch {
             setNotice(t('smartlink.shareFailed'));
         }
@@ -156,7 +159,7 @@ export default function SmartlinkScreen() {
                 {canWrite ? <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} style={[styles.button, touchTarget, busy && styles.off]} onPress={save}>
                     {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{t('smartlink.save')}</Text>}
                 </Pressable> : null}
-                {saved && link.published ? (
+                {live ? (
                     <Pressable accessibilityRole="button" style={[styles.add, touchTarget]} onPress={share}>
                         <Text style={styles.addText}>{t('smartlink.share')}</Text>
                     </Pressable>

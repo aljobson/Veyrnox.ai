@@ -14,7 +14,7 @@ describe('inbox paging, own comments and contact re-import (0753)', { skip: !pro
   before(async () => {
     db = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await db.connect(); await db.query('BEGIN');
-    const migration = (await readFile(new URL('./schema/supabase/0753_social_inbox_paging_and_import.sql', import.meta.url), 'utf8'))
+    const migration = (await readFile(new URL('./schema/supabase/0757_social_inbox_paging_and_import.sql', import.meta.url), 'utf8'))
       .replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
     await db.query(migration); await db.query(migration);
     auth = randomUUID(); external = `ig-${randomUUID()}`;

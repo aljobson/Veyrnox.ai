@@ -59,6 +59,7 @@ describe('Publish workflow reads', () => {
         ]);
     });
 
+    test('a keyword with a comma says what to do instead of blaming the connection', () => expect(workflowErrorKey(new ApiError(400, 'one_keyword_only'))).toBe('app.publish.workflows.keywordOne'));
     test('a missing plan is named', () => expect(workflowErrorKey(new ApiError(402, 'plan_required'))).toBe('publish.thisneedsthePublishPlan'));
 
     test.each([403, 404, 503])('status %i degrades quietly without raw errors or a purchase', async (status) => {

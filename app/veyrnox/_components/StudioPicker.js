@@ -168,6 +168,7 @@ function Settings({ model, choices, nameOf, priceReady, setModelId, ratio, setAs
   </div>;
 }
 
+const moreTools = '/app/templates?tools=motion#motion-templates';
 const modeRoutes = {
   video: { animate: 'mode.animate', reference: 'mode.reference', frames: 'mode.frames', extend: 'mode.extend', restyle: 'mode.restyle', film: 'mode.film' },
   image: { edit: 'mode.edit', upscale: 'mode.upscale', still: 'mode.still' },
@@ -240,6 +241,9 @@ export function StudioPicker(props) {
             <Link key={key} prefetch={false} href={'/app/create?workflow=' + key}>
               {say(copy)}<Icon name="arrowUpRight" />
             </Link>)}
+          <Link href={moreTools} prefetch={false} onClick={close}>
+            {say('tools')}<Icon name="arrowUpRight" />
+          </Link>
         </div>}
     </div>}
   </div>;

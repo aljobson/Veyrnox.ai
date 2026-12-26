@@ -981,5 +981,10 @@
   "app.publish.contactProfile.limit",
   "app.publish.contactImport.required",
   "app.publish.autolists.textOnlyHelp",
-  "app.publish.autolists.invalidUrl"
+  "app.publish.autolists.invalidUrl",
+  "musicDiscover.lic.useTemplate",
+  "app.publish.ads.error.dates",
+  "app.publish.workflows.keywordHint",
+  "app.publish.workflows.keywordOne",
+  "app.publish.inbox.emptyConnected"
 ]

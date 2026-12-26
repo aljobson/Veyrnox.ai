@@ -985,6 +985,11 @@ const zh = {
     'app.publish.contactImport.required': '请输入平台 ID 或用户名，以及姓名。',
     'app.publish.autolists.textOnlyHelp': '订阅源帖子由文字和链接组成。Instagram、TikTok、YouTube 和 Pinterest 需要图片或视频，因此会被跳过。',
     'app.publish.autolists.invalidUrl': '无法使用该订阅源地址。请输入以 https:// 开头的公开地址，例如 https://example.com/feed.xml。',
+    'musicDiscover.lic.useTemplate': '用作模板',
+    'app.publish.ads.error.dates': '请检查日期。填写结束日期时必须有开始日期，且结束日期要晚于开始日期，并且是将来的时间。',
+    'app.publish.workflows.keywordHint': '每条规则只能使用一个词或短语。',
+    'app.publish.workflows.keywordOne': '每条规则只匹配一个词或短语。请删除逗号，并为其他每个关键词单独创建规则。',
+    'app.publish.inbox.emptyConnected': '已连接平台的收件箱权限获批并启用后，其会话将显示在此处。',
 } as const;
 
 export default zh;

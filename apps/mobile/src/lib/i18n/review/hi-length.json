@@ -3274,5 +3274,11 @@
     "english": "Use this part",
     "translation": "यह हिस्सा इस्तेमाल करें",
     "ratio": 1.77
+  },
+  {
+    "id": "musicDiscover.lic.useTemplate",
+    "english": "Use as template",
+    "translation": "टेम्पलेट के रूप में उपयोग करें",
+    "ratio": 2
   }
 ]

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ApiError, type ApiClient } from '../src/lib/api';
 import { attachMessage, attachReferral, fetchReferrals, friendsLine, normalizeReferralCode, referralLink } from '../src/lib/referrals';
 
@@ -36,9 +38,9 @@ describe('referral codes', () => {
 });
 
 describe('fetchReferrals', () => {
-    test('returns the code and count when the feature is on', async () => {
-        const { api, request } = apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3 });
-        expect(await fetchReferrals(api)).toEqual({ enabled: true, code: 'ABCDEFGH23', referred: 3 });
+    test('returns the code, count, Credit totals and live terms when the feature is on', async () => {
+        const { api, request } = apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3, pending: 157, earned: 393, program: { percent: 15, months: 12 } });
+        expect(await fetchReferrals(api)).toEqual({ enabled: true, code: 'ABCDEFGH23', referred: 3, pending: 157, earned: 393, program: { percent: 15, months: 12 } });
         expect(request).toHaveBeenCalledWith('/api/v1/referrals');
     });
 
@@ -48,8 +50,14 @@ describe('fetchReferrals', () => {
         expect(await fetchReferrals(apiWith({ enabled: true }).api)).toEqual({ enabled: false });
     });
 
+    test('an older server, or the programme off, gives no terms', async () => {
+        const none = { enabled: true, code: 'ABCDEFGH23', referred: 3, pending: 0, earned: 0, program: null };
+        expect(await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3 }).api)).toEqual(none);
+        expect(await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3, pending: -1, earned: 'x', program: { percent: '15', months: 12 } }).api)).toEqual(none);
+    });
+
     test('treats a missing or bad count as zero', async () => {
-        expect(await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 'x' }).api)).toEqual({ enabled: true, code: 'ABCDEFGH23', referred: 0 });
+        expect(await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 'x' }).api)).toEqual({ enabled: true, code: 'ABCDEFGH23', referred: 0, pending: 0, earned: 0, program: null });
     });
 });
 
@@ -78,5 +86,17 @@ describe('attachMessage', () => {
         expect(attachMessage(new ApiError(404, 'not_found'))).toMatch(/not available/i);
         expect(attachMessage(new ApiError(0, 'network'))).toMatch(/connection/i);
         expect(attachMessage(new Error('x'))).toMatch(/try again/i);
+    });
+});
+
+describe('the message after using a friend\'s code', () => {
+    const FIRST_PACK_WORDS = /\bfirst\b|erste|पहल|primer|перв|첫|premier|أول|第一|primeir|初めて/i;
+
+    test.each(['en', 'ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh'])('%s does not limit the reward to a first Credit Pack', (locale) => {
+        const file = locale === 'en' ? 'en/referrals.ts' : `app/${locale}.ts`;
+        const source = readFileSync(join(__dirname, '../src/lib/i18n/messages', file), 'utf8');
+        const message = source.match(/"referrals\.doneYourfriendearnsCreditswhenyou": "([^"]+)"/)?.[1];
+        expect(message).toBeTruthy();
+        expect(message).not.toMatch(FIRST_PACK_WORDS);
     });
 });

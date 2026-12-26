@@ -14,7 +14,7 @@ import { playlist, created, playlistId, songId, secondId, deferred } from './fix
 import { entitlements } from './fixtures/musicCreate';
 import { song, trashedRow } from './fixtures/music';
 import { isAudioFocusOwner } from '../src/lib/audioFocus';
-import { licensedAudioUrl } from '../src/lib/music/licensedLibrary';
+import { licensedArtworkUrl, licensedAudioUrl } from '../src/lib/music/licensedLibrary';
 import { LICENSED_TRACKS } from '../src/lib/music/licensedTracks';
 const mockApi = { request: jest.fn() }, mockPush = jest.fn();
 let mockFocused = true;
@@ -125,7 +125,7 @@ test('Discover filters by mood without network and routes a playable licensed tr
     await act(async () => tab.props.onClick({ nativeEvent: {} }));
     expect(text('Neon Rain')).toHaveLength(0);
     expect(text('Pocket Theory')).toHaveLength(0);
-    await click(t('musicLicensed.use', { title: hipHopTrack.title }));
+    await click(`${t('musicDiscover.lic.useTemplate')}, ${hipHopTrack.title}`);
     expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/music/create' }));
 });
 test('valid sample prefills untouched Create without a paid request', async () => {
@@ -318,4 +318,25 @@ test('duplicate song in history and library opens one preview and can retry deta
     await click(t('music.retry'));
     expect(details).toBe(2);
     expect(text(t('musicDiscover.home.audioOffline'))).toHaveLength(0);
+});
+
+test('Discover shows every mood as a picture that filters the page', async () => {
+    await mount(<Discover />);
+    const mood = LICENSED_TRACKS[0].category;
+    const tile = () => root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === mood)[0];
+    const cover = licensedArtworkUrl(LICENSED_TRACKS[0]);
+    expect(tile().queryAll(n => JSON.stringify(n.props.source ?? '').includes(cover)).length).toBeGreaterThan(0);
+    await act(async () => tile().props.onClick({ nativeEvent: {} }));
+    expect(tile().props.accessibilityState.selected).toBe(true);
+    const headers = root.container.queryAll(n => n.props.accessibilityRole === 'header').flatMap(n => n.children);
+    expect(headers).toContain(mood);
+    expect(headers).not.toContain(LICENSED_TRACKS.find(track => track.category !== mood)!.category);
+});
+
+test('Discover puts moods above the tool links and keeps the template button short', async () => {
+    await mount(<Discover />);
+    const headers = root.container.queryAll(n => n.props.accessibilityRole === 'header').flatMap(n => n.children);
+    expect(headers.indexOf(t('musicDiscover.home.browseByMood'))).toBeLessThan(headers.indexOf(t('musicDiscover.home.shortcutsTitle')));
+    // Voice control finds a button by the words on it, so its spoken name starts with them.
+    expect(button(`${t('musicDiscover.lic.useTemplate')}, Rounding`).queryAll(n => n.children.includes(t('musicDiscover.lic.useTemplate')))).not.toHaveLength(0);
 });

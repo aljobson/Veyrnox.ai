@@ -51,7 +51,7 @@ const statusOf = async (id) => (await one('SELECT status FROM public.social_post
 
 await c.query('BEGIN');
 try {
-    for (const file of ['0754_social_review_and_feeds', '0755_account_deletion_publish_posts']) {
+    for (const file of ['0758_social_review_and_feeds', '0759_account_deletion_publish_posts']) {
         const sql = (await readFile(new URL(`../packages/db/schema/supabase/${file}.sql`, import.meta.url), 'utf8')).replace(/^(BEGIN|COMMIT);$/gm, '');
         await c.query(sql); await c.query(sql);
     }

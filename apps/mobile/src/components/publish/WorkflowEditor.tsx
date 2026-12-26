@@ -45,6 +45,7 @@ export function WorkflowEditor({ initial, busy, onSave, onCancel }: Props) {
                 ))}
             </View>
             <Field label={t('publish.keyword')} value={draft.keyword} max={100} onChange={(keyword) => setDraft({ ...draft, keyword })} />
+            <Text style={styles.label}>{t('app.publish.workflows.keywordHint')}</Text>
             <Field label={t('publish.suggestedreply')} value={draft.replyText} max={8000} multiline onChange={(replyText) => setDraft({ ...draft, replyText })} />
             {problem ? <StatusText variant="inherit" style={styles.error} accessibilityRole="alert">{problem}</StatusText> : null}
             <View style={styles.row}>

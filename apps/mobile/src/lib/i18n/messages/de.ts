@@ -985,6 +985,11 @@ const de = {
     'app.publish.contactImport.required': 'Gib eine Plattform-ID oder einen Nutzernamen und einen Namen ein.',
     'app.publish.autolists.textOnlyHelp': 'Feed-Beiträge bestehen aus Text mit einem Link. Instagram, TikTok, YouTube und Pinterest brauchen ein Bild oder Video und werden daher übersprungen.',
     'app.publish.autolists.invalidUrl': 'Diese Feed-Adresse kann nicht verwendet werden. Gib eine öffentliche Adresse ein, die mit https:// beginnt, zum Beispiel https://example.com/feed.xml.',
+    'musicDiscover.lic.useTemplate': 'Als Vorlage verwenden',
+    'app.publish.ads.error.dates': 'Prüfe die Daten. Ein Enddatum braucht ein Startdatum, muss danach und in der Zukunft liegen.',
+    'app.publish.workflows.keywordHint': 'Ein Wort oder eine Wortgruppe pro Regel.',
+    'app.publish.workflows.keywordOne': 'Jede Regel sucht nach einem Wort oder einer Wortgruppe. Entferne das Komma und erstelle für jedes weitere Stichwort eine eigene Regel.',
+    'app.publish.inbox.emptyConnected': 'Gespräche verbundener Plattformen erscheinen hier, sobald deren Posteingangsberechtigungen genehmigt und aktiviert sind.',
 } as const;
 
 export default de;

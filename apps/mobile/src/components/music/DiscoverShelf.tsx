@@ -39,22 +39,30 @@ export function DiscoverShelf<T>({ title, items, render, onToggle }: {
     </View>;
 }
 
-export function DiscoverTile({ title, uri, detail, label, onPress, playback, children }: {
-    title: string; uri?: string; detail?: string; playback?: boolean; label: string; onPress: () => void; children?: ReactNode;
+// `playback` draws the play mark when the whole tile plays; `play` is a button of its own when the tile opens something else.
+export function DiscoverTile({ title, uri, detail, label, onPress, playback, play, children }: {
+    title: string; uri?: string; detail?: string; playback?: boolean; play?: { playing: boolean; label: string; onPress: () => void }; label: string; onPress: () => void; children?: ReactNode;
 }) {
     const s = useThemedStyles(sheets);
     return <View style={s.tile}>
         <Card accessibilityLabel={label} onPress={onPress} style={s.card}>
-            <View style={s.art}><SongCover uri={uri} title={title} /></View>
-            {playback !== undefined ? <Icon name={playback ? 'pauseCircle' : 'play'} /> : null}
+            <View style={s.art}><SongCover uri={uri} title={title} />{playback !== undefined ? <View style={s.corner}><PlayMark playing={playback} /></View> : null}</View>
             <Text variant="bodyStrong">{title}</Text>
             {detail ? <Text variant="footnote" tone="secondary">{detail}</Text> : null}
         </Card>
+        {play ? <View style={s.overArt} pointerEvents="box-none">
+            <Pressable accessibilityRole="button" accessibilityLabel={rawText(play.label)} onPress={play.onPress} style={s.corner}><PlayMark playing={play.playing} /></Pressable>
+        </View> : null}
         {children}
     </View>;
 }
 
-const sheets = themedStyles(() => ({
+function PlayMark({ playing }: { playing: boolean }) {
+    const s = useThemedStyles(sheets);
+    return <View style={s.mark}><Icon name={playing ? 'pauseCircle' : 'play'} size={20} tone="onAccent" /></View>;
+}
+
+const sheets = themedStyles(p => ({
     section: { gap: ds.space.xs },
     head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ds.space.sm },
     title: { flexGrow: 1, flexShrink: 1 },
@@ -65,4 +73,8 @@ const sheets = themedStyles(() => ({
     tile: { gap: ds.space.xs },
     card: { gap: ds.space.xs, padding: ds.space.sm },
     art: { width: '100%', aspectRatio: 1, borderRadius: ds.radius.md, overflow: 'hidden' },
+    // The cover's place inside the card, so the button sits on the picture without being part of the tile's own button.
+    overArt: { position: 'absolute', top: ds.space.sm, start: ds.space.sm, end: ds.space.sm, aspectRatio: 1 },
+    corner: { position: 'absolute', bottom: 0, end: 0, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+    mark: { width: 36, height: 36, borderRadius: ds.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accent },
 }));

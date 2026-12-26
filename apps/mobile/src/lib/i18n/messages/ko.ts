@@ -985,6 +985,11 @@ const ko = {
     'app.publish.contactImport.required': '플랫폼 ID 또는 사용자 이름과 이름을 입력하세요.',
     'app.publish.autolists.textOnlyHelp': '피드 게시물은 링크가 있는 텍스트입니다. Instagram, TikTok, YouTube, Pinterest에는 이미지나 동영상이 필요하므로 건너뜁니다.',
     'app.publish.autolists.invalidUrl': '이 피드 주소는 사용할 수 없습니다. https://로 시작하는 공개 주소를 입력하세요. 예: https://example.com/feed.xml',
+    'musicDiscover.lic.useTemplate': '템플릿으로 사용',
+    'app.publish.ads.error.dates': '날짜를 확인하세요. 종료일을 정하려면 시작일이 필요하며, 종료일은 시작일 이후의 미래 날짜여야 합니다.',
+    'app.publish.workflows.keywordHint': '규칙마다 단어 또는 문구 하나만 사용합니다.',
+    'app.publish.workflows.keywordOne': '규칙 하나는 단어 또는 문구 하나와만 일치합니다. 쉼표를 지우고 키워드마다 규칙을 따로 만드세요.',
+    'app.publish.inbox.emptyConnected': '연결된 플랫폼의 받은편지함 권한이 승인되고 활성화되면 여기에 대화가 표시됩니다.',
 } as const;
 
 export default ko;
