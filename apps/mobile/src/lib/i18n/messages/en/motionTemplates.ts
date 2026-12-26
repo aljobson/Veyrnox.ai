@@ -1,0 +1,15 @@
+export default {
+    'motionTemplates.title': 'Motion templates',
+    'motionTemplates.seeAll': 'See all motion templates',
+    'motionTemplates.price': '{count} shots · {credits} credits',
+    'motionTemplates.subject': 'What is it about? (optional)',
+    'motionTemplates.subjectHint': 'Leave it empty to use our example',
+    'motionTemplates.cost': '{credits} credits a shot · {total} for all {count}',
+    'motionTemplates.model': 'Priced with {model}. You can change it in Create.',
+    'motionTemplates.how': 'Create every shot here, or open one in Create to change it first. Then join them in the editor.',
+    'motionTemplates.shot': 'Shot {number}',
+    'motionTemplates.shotTitle': '{name}, shot {number}',
+    'motionTemplates.makeShot': 'Open shot {number} in Create',
+    'motionTemplates.makeAll': 'Create all {count} shots · {credits} credits',
+    'motionTemplates.makeRest': 'Create the missing shots · {credits} credits',
+} as const;
