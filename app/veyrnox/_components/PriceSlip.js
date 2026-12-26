@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { CREATE_KINDS, HANDED_OVER, openHandedKind } from '../_lib/createKinds';
-import { AFFORDABLE_START_MODEL_ID, distinctShelfNames } from '../_lib/tokens';
+import { AFFORDABLE_START_MODEL_ID, clipCredits, distinctShelfNames } from '../_lib/tokens';
 import { catalogStarterModel, promptModels, starterVideoModel } from '../_lib/starterModels';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { creditLabel, sourceDurationLimit } from '../_lib/modelPricing';
@@ -17,23 +17,24 @@ import { cancelSongHandoff } from '../../lib/songHandoff.mjs';
 // same model and length, with the prompt carried over in sessionStorage (never
 // in the URL, where it would land in logs and history).
 //
-// The price is the catalog row's credits, doubled for a 10 s video: the same
+// The price is the catalog row's credits, per started five seconds of video: the same
 // rule app/create applies to the button it charges from. Nothing here is
 // sold; the studio quotes again before it debits.
 
 const CHOICE = 'vx-press rounded-full px-3.5 py-1.5 text-xs font-semibold text-vx-fg-body pointer-coarse:min-h-11 aria-pressed:bg-vx-fg aria-pressed:text-vx-base';
 
 /** `priceReady` false: the live catalog has not answered yet, so no price is shown rather than one that may change. */
-export function PriceSlip({ models, priceReady = true, onStart }) {
+export function PriceSlip({ models, priceReady = true, onStart, composer: Composer }) {
   const router = useRouter();
   const { t, locale } = useI18n();
   const creationModels = useMemo(() => models.filter((m) => m.kind === 'image' || m.kind === 'video'), [models]);
   const open = useMemo(() => creationModels.filter((m) => !m.gated), [creationModels]);
-  const starter = useMemo(
+  const preferred = useMemo(
     () => catalogStarterModel(open, AFFORDABLE_START_MODEL_ID),
     [open],
   );
   const starterVideo = useMemo(() => starterVideoModel(open), [open]);
+  const starter = Composer ? starterVideo || preferred : preferred;
   // One naming function for the select and the price line, so the picker
   // never prints the same name for two models.
   const nameOf = useMemo(() => distinctShelfNames(creationModels), [creationModels]);
@@ -56,7 +57,7 @@ export function PriceSlip({ models, priceReady = true, onStart }) {
   const startable = promptModels(open, model.kind);
   const choices = startable.includes(model) ? startable : [model, ...startable];
   const kindStart = { image: starter?.kind === 'image' ? starter : promptModels(open, 'image')[0], video: starterVideo };
-  const cost = model.credits * (isVideo && seconds === 10 ? 2 : 1);
+  const cost = isVideo ? clipCredits(model.credits, seconds) : model.credits;
   const sourceDurationMax = sourceDurationLimit(model);
   const { used, max, over: promptTooLong } = promptUse(prompt, handedKind ? HANDED_OVER[handedKind] : model);
   const unit = sourceDurationMax ? t('slip.unitSource', { n: sourceDurationMax })
@@ -68,21 +69,25 @@ export function PriceSlip({ models, priceReady = true, onStart }) {
     if (kind !== model.kind) setModelId(kindStart[kind].id);
   }
 
-  function onSubmit(e) {
+  function onSubmit(e, aspect) {
     e.preventDefault();
     if (promptTooLong) return;
     onStart?.();
     if (handedKind) { openHandedKind(handedKind, prompt.trim(), router); return; }
     try {
-      writeStudioDraft(window.sessionStorage, { prompt: prompt.trim(), model: model.id });
+      writeStudioDraft(window.sessionStorage, { prompt: prompt.trim(), model: model.id, aspect: model.aspects?.includes(aspect) ? aspect : null });
     } catch {
       // Private mode or storage off: the studio opens with its own sample prompt.
     }
     const qs = new URLSearchParams({ model: model.id });
-    // The studio reads only 10s; 5s is its default.
-    if (isVideo && seconds === 10) qs.set('duration', '10s');
+    if (isVideo && seconds !== 5) qs.set('duration', seconds + 's');
     router.push(`/app/create?${qs.toString()}`);
   }
+
+  if (Composer) return <Composer {...{
+    kindNow, kindStart, chooseKind, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
+    cost, unit, priceReady, prompt, setPrompt, used, max, promptTooLong, onSubmit,
+  }} />;
 
   return (
     <form onSubmit={onSubmit} data-testid="home-prompt" className="vx-surface w-full rounded-2xl p-3 text-start sm:p-4" aria-label={t('slip.aria')}>

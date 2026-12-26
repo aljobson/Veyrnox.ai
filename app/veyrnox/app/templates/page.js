@@ -1,3 +1,8 @@
+import { Fragment } from 'react';
+import StudioGallery from '../../_components/StudioGallery';
+import { studioStart } from '../../../../lib/i18n/messages/motion/studioStart.mjs';
+import { tOr } from '../../../../lib/i18n/translate.mjs';
+import styles from '../../_components/StudioFrame.module.css';
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
 import { SoundcloudTemplatePreview } from '../../_components/SoundcloudTemplatePreview';
@@ -10,22 +15,31 @@ export async function generateMetadata() {
   return { title: t('app.templates.metaTitle') };
 }
 
-export default async function TemplatesPage() {
+export default async function TemplatesPage({ searchParams }) {
+  const params = await searchParams;
+  const selection = ['motion', 'motionProject', 'studioCard', 'artboard', 'collection', 'tools', 'frame', 'goal', 'template', 'provider', 'category', 'q']
+    .find(key => params?.[key]);
+  const discovery = !selection;
   const { t } = await getT();
   const catalog = readyTemplateCatalog();
 
   return (
-    <div className="min-h-dvh bg-vx-base text-vx-fg">
+    <div className={styles.frame}>
       <AppNav active="templates" />
-      <Main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
-        <header className="max-w-4xl">
+      <Main className={styles.main}>
+        {discovery ? <>
+          <header className={styles.templates}><h1>{tOr(t, 'app.studioStart.templates', studioStart.templates)}</h1></header>
+          <StudioGallery />
+        </> : <header className="max-w-4xl">
           <p className="text-sm font-semibold text-vx-accent">{t('app.templates.eyebrow')}</p>
           <h1 className="vx-display mt-3 text-balance text-[44px] leading-[0.94] sm:text-[68px]">{t('app.templates.title')}</h1>
           <p className="mt-5 max-w-3xl text-pretty text-base leading-7 text-vx-fg-muted">
             {t('app.templates.intro')}
           </p>
-        </header>
-        <TemplateCatalog {...catalog} />
+        </header>}
+        <Fragment key={discovery ? 'browse' : selection + '/' + params[selection]}>
+          <TemplateCatalog {...catalog} />
+        </Fragment>
         <SoundcloudTemplatePreview />
       </Main>
     </div>

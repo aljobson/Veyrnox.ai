@@ -157,12 +157,13 @@ function featuredClasses(current) {
 // beside the page on desktop; the Studio menu keeps carrying phones.
 // veyrnox.css pads .vx-root by the rail's width while this is mounted.
 function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref, activeKey, activeHref, 'aria-label': label, collapseLabel, expandLabel }) {
-  const [rail, setRail] = useState(false);
+  const compact = activeKey === 'templates';
+  const [rail, setRail] = useState(compact);
   const [closed, setClosed] = useState({});
   useEffect(() => {
-    setRail(readStore(COLLAPSED_KEY, false) === true);
+    setRail(readStore(COLLAPSED_KEY, compact) === true);
     setClosed(readStore(SECTIONS_KEY, {}));
-  }, []);
+  }, [compact]);
   useEffect(() => {
     document.documentElement.toggleAttribute('data-vx-rail', rail);
   }, [rail]);
@@ -305,6 +306,21 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
     ...APP_BROWSE_CATEGORIES,
   ].map((item) => [item.href, item])).values()];
   const sidebarSections = sharedNav ? sharedSidebarSections(t, flags) : studioSidebarSections(t, flags);
+  // Keep the first three destinations together on the creation surfaces.
+  // All gated links still come from the same list as the rest of the app.
+  const studio = !immersive && ['explore', 'templates', 'create'].includes(activeKey);
+  const firstLinks = ['create', 'templates'];
+  const groups = studio ? [
+    { id: 'start', fixed: true, items: firstLinks.flatMap(key => sidebarSections.flatMap(section => section.items.filter(item => item.key === key))) },
+    ...sidebarSections.map((section, index) => ({
+      ...section, items: [
+        ...(index ? [] : ['video', 'image'].map(kind => ({
+          href: '/app/create?workflow=' + kind, label: t('home.models.' + kind), icon: kind,
+        }))),
+        ...section.items.filter(item => !firstLinks.includes(item.key)),
+      ],
+    })),
+  ] : sidebarSections;
   // Stored identity is display metadata, not authorization. It needs no
   // network to draw the nav while the HttpOnly session restores. Google puts
   // one in user_metadata, and public.users has no such column. The endpoint
@@ -363,7 +379,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
   return (
     <>
     {!immersive && <AppSidebar
-      sections={sidebarSections}
+      sections={groups}
       homeLabel={t('label.Home')}
       logoLabel={t('ui.home')}
       accountLabel={account?.name}

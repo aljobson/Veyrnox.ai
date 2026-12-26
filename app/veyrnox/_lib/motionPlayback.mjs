@@ -126,7 +126,7 @@ export async function seekMotion(project, images, reel, time, signal) {
 
 // Sample in sequence so each JPEG belongs to its own completed seek.
 // Only these stills are handed to Create. The local clip stays on this device.
-export async function sampleClip(file, positions, signal) {
+export async function sampleClip(file, positions, signal, tailSeconds) {
   const video = await localVideo(file, signal);
   const canvas = document.createElement('canvas');
   try {
@@ -135,9 +135,10 @@ export async function sampleClip(file, positions, signal) {
     canvas.height = Math.round(video.videoHeight * scale);
     const context = canvas.getContext('2d');
     const frames = [];
+    const start = tailSeconds ? Math.max(0, video.duration - tailSeconds) : 0;
     for (const fraction of positions) {
       signal.throwIfAborted();
-      const time = Math.min(video.duration * fraction, Math.max(0, video.duration - 0.001));
+      const time = Math.min(start + (video.duration - start) * fraction, Math.max(0, video.duration - 0.001));
       if (time !== video.currentTime) {
         const seek = ready(video, 'seeked', signal);
         video.currentTime = time;

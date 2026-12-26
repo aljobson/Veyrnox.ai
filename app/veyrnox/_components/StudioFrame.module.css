@@ -1,0 +1,170 @@
+.frame {
+  --studio-accent: #ff723d;
+  --vx-accent: 255 120 71;
+  --vx-accent-hover: 255 153 100;
+  --vx-accent-ink: 36 14 3;
+  --vx-base: 11 11 11;
+  --vx-panel: 24 23 25;
+  --vx-fg: 250 249 248;
+  --vx-fg-body: 226 224 222;
+  --vx-fg-muted: 171 166 164;
+  --halo: #fd5b272f;
+  --paper: #0e0908ed;
+  --hairline: rgb(var(--vx-fg) / .13);
+  position: relative;
+  min-height: 100dvh;
+  background: rgb(var(--vx-base));
+  color: rgb(var(--vx-fg));
+}
+:global(html[data-theme="light"]) .frame {
+  --vx-accent: 172 58 10;
+  --vx-accent-hover: 146 48 10;
+  --vx-accent-ink: 255 255 255;
+  --vx-base: 255 253 251;
+  --vx-panel: 246 242 239;
+  --vx-fg: 27 22 20;
+  --vx-fg-body: 51 45 41;
+  --vx-fg-muted: 100 89 84;
+  --halo: #ffad761f;
+  --paper: #fffcfa;
+}
+.frame:has(.main) {
+  background: radial-gradient(ellipse min(48vw,610px) 540px at 50% 120px, var(--halo), transparent 96%), rgb(var(--vx-base));
+}
+.frame:has(.main)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  height: 600px;
+  pointer-events: none;
+  background: radial-gradient(#fc905f25 .7px,transparent 1px) 50% / 8px 8px;
+  mask-image: radial-gradient(ellipse 48% 60% at 50% 60%,black,transparent);
+}
+.main { position: relative; max-width: 1960px; padding: 0 16px 96px; margin-inline: auto; }
+.frame > header {
+  height: 54px;
+  background: transparent;
+  border: 0;
+  backdrop-filter: none;
+  padding-inline: 12px;
+}
+.frame > header > div:last-child > :is(a,button) { min-height: 32px; height: 32px; font-size: 12px; }
+@media (min-width: 1024px) {
+  :global(.vx-root):has(.frame > :global(.vx-sidebar)) { padding-inline-start: 196px; }
+  :global(html[data-vx-rail] .vx-root):has(.frame > :global(.vx-sidebar)) { padding-inline-start: 58px; }
+  .frame > :global(.vx-sidebar) {
+    width: 188px;
+    inset-block: 8px;
+    inset-inline-start: 8px;
+    border: 1px solid rgb(var(--vx-fg) / .14);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  :global(html[data-vx-rail]) .frame > :global(.vx-sidebar) { width: 48px; border-radius: 28px; }
+  .frame > :global(.vx-sidebar) > div:first-child { height: 58px; padding-inline: 10px 4px; }
+  .frame > :global(.vx-sidebar) > div:first-child a > span { gap: 5px; }
+  .frame > :global(.vx-sidebar) > div:first-child a svg { width: 22px !important; height: 22px !important; }
+  .frame > :global(.vx-sidebar) > div:first-child a path { fill: currentColor; }
+  .frame > :global(.vx-sidebar) nav { padding: 0 10px 16px; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; }
+  .frame > :global(.vx-sidebar) nav ul { gap: 0; }
+  .frame > :global(.vx-sidebar) nav :is(a,button) { min-height: 34px; font-size: 14px; font-weight: 400; }
+  .frame > :global(.vx-sidebar) nav button { font-size: 12px; padding-top: 4px; }
+  .frame > :global(.vx-sidebar) nav a[aria-current] {
+    color: rgb(var(--vx-accent));
+    background: linear-gradient(165deg, #ff6b362b, transparent 66%);
+  }
+  :global(html[data-vx-rail]) .frame > :global(.vx-sidebar) nav { padding-inline: 5px; }
+  :global(html[data-vx-rail]) .frame > :global(.vx-sidebar) > div:first-child { padding: 0; }
+  .frame { --rail-offset: -196px; }
+  :global(html[data-vx-rail]) .frame { --rail-offset: -58px; }
+  .main { padding-inline: 26px 12px; }
+}
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 41;
+  height: 35px;
+  margin-inline-start: var(--rail-offset, 0px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: url('/studio-festival.svg') center / auto 80px no-repeat,
+    radial-gradient(circle, #fff8 1px, transparent 2px) 36px 12px / 131px 26px,
+    radial-gradient(circle, #ffdc9a 1px, transparent 2px) 1px 16px / 191px 40px,
+    linear-gradient(102deg, #af3218,#8f220d 39%,#923210 65%,#b53517);
+  color: #fff3cf;
+}
+.banner a { display: flex; gap: 22px; align-items: center; }
+.banner strong { font-size: 19px; letter-spacing: .05em; text-transform: uppercase; font-weight: 500; }
+.banner span { background: #284525; border: 1px solid #edc170; border-radius: 30px; padding: 1px 15px; font-size: 12px; }
+.banner button { position: absolute; inset-inline-end: 0; padding: 9px; cursor: pointer; }
+.banner ~ header { top: 35px; }
+.banner ~ :global(.vx-sidebar) { top: 36px; }
+.hero, .templates { text-align: center; padding-top: 10px; }
+.hero { max-width: 700px; margin: 0 auto 48px; }
+.hero > p, .templates h1 { font: inherit; font-size: 24px; line-height: 32px; font-weight: 400; text-wrap: balance; }
+.templates { margin-bottom: 41px; }
+.frame :global(.vx-prompt-ring) { animation: none; }
+.frame :global(.vx-prompt-ring)::before, .frame :global(.vx-prompt-ring)::after { content: none; }
+.tabs, .chips, .controls, .generate, .prompt, .usage { display: flex; align-items: center; }
+.tabs {
+  width: fit-content;
+  margin: 24px auto;
+  border: 1px solid var(--hairline);
+  padding: 3px;
+  border-radius: 28px;
+  box-shadow: inset 0 -5px 10px #ff682c36,0 4px 24px #ff682c1c;
+}
+.tabs > *, .chips > * {
+  display: inline-flex; flex: none; justify-content: center; align-items: center; gap: 6px;
+  min-height: 32px; padding: 0 16px; font-size: 13px; color: rgb(var(--vx-fg-body)); border-radius: 30px; cursor: pointer;
+}
+.tabs > [aria-pressed="true"], .tabs > :hover, .chips > [aria-pressed="true"], .chips > :hover {
+  color: rgb(var(--vx-fg));
+  background: rgb(var(--vx-fg) / .08);
+  box-shadow: inset 0 0 0 1px var(--hairline), inset 0 -6px 12px #ff6c3236;
+}
+.composer {
+  min-height: 164px;
+  padding: 12px;
+  background: var(--paper);
+  border-radius: 22px;
+  border: 1px solid #ff8c553d;
+  box-shadow: 0 -14px 44px -10px #fe5b232e, 0 -2px 5px #ff712220;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.composer:focus-within { border-color: rgb(var(--vx-accent) / .75); }
+.prompt { align-items: flex-start; gap: 14px; }
+.prompt textarea { flex: 1; min-width: 0; padding: 1px; font-size: 14px; line-height: 21px; resize: none; background: transparent; }
+.prompt textarea::placeholder { color: rgb(var(--vx-fg-muted)); }
+.prompt textarea:focus-visible { outline: none; }
+.prompt > a { display: grid; place-items: center; width: 40px; height: 52px; border-radius: 6px; background: rgb(var(--vx-fg) / .045); border: 1px dashed var(--hairline); }
+.usage { justify-content: flex-end; gap: 10px; }
+.controls { text-align: start; flex-wrap: wrap; gap: 6px; margin-top: auto; color: rgb(var(--vx-fg-body)); font-size: 13px; }
+.controls select, .controls button, .controls > span { cursor: pointer; min-height: 32px; border-radius: 30px; padding: 0 8px; }
+.controls > span { display: flex; align-items: center; cursor: auto; }
+.controls select { min-width: 0; max-width: min(220px, 100%); background: rgb(var(--vx-fg) / .05); }
+.controls option { color: rgb(var(--vx-fg)); background: rgb(var(--vx-panel)); }
+.controls button:hover, .controls select:hover, .prompt > a:hover { background: rgb(var(--vx-fg) / .1); }
+.controls .generate { margin-inline-start: auto; gap: 6px; padding: 0; }
+.generate span { display: grid; place-items: center; background: rgb(var(--vx-accent)); color: rgb(var(--vx-accent-ink)); height: 32px; width: 32px; border-radius: 50%; }
+.controls button:disabled { cursor: not-allowed; opacity: .5; }
+.chips { gap: 6px; overflow-x: auto; scrollbar-width: none; margin-top: 12px; }
+.chips > * { padding: 0 11px; background: rgb(var(--vx-fg) / .045); border: 1px solid var(--hairline); }
+.chips > :focus-visible { outline-offset: -3px; }
+.frame [data-testid="create-one-box"] > div { border-radius: 22px; box-shadow: 0 -12px 44px -12px #fe5b2328; }
+@media(max-width: 700px) {
+  .hero { margin-bottom: 28px; }
+  .hero > p, .templates h1 { font-size: 21px; }
+  .templates { margin-bottom: 22px; }
+  .tabs { margin: 15px auto 18px; }
+  .banner { margin-inline-start: 0; background-size: 100% 60px,131px 26px,191px 40px,auto; }
+  .banner strong { font-size: 13px; }
+  .banner a { gap: 10px; }
+  .banner span { padding-inline: 8px; }
+  .prompt textarea { font-size: 16px; }
+  .controls .generate { flex: 1 0 auto; justify-content: flex-end; }
+  .controls select, .controls button, .chips > *, .tabs > * { min-height: 42px; }
+  .controls { gap: 4px; }
+  .composer { min-height: 195px; }
+}

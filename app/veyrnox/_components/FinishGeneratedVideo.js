@@ -64,7 +64,7 @@ function ImportClip({ job, say, draft }) {
   }
   const seed = mode === draft?.mode ? draft.files : {};
   const initial = mode === 'frames' ? { ...seed, middle:file }
-    : mode === 'extend' ? { ...seed, next:file } : { original:file };
+    : mode === 'extend' ? { ...seed, next:file } : { ...seed, original:file };
   return <div className="space-y-3">
     {!file ? <>
       <p>{say('loadInfo')}</p>
@@ -78,7 +78,8 @@ function ImportClip({ job, say, draft }) {
           {['video','frames','extend','restyle'].map(key=><option key={key} value={key}>{say(key)}</option>)}
         </select>
       </label>
-      <WorkflowFinisher key={mode} mode={mode} say={say} initial={initial} target={draft?.target} />
+      <WorkflowFinisher key={mode} mode={mode} say={say} initial={initial} target={draft?.target}
+        lockEndpoints={mode === 'frames' && draft?.lockEndpoints} />
     </>}
   </div>;
 }
