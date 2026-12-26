@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentFinish, finishPlan, referencePlan } from '../app/veyrnox/_lib/referencePlan.mjs';
+import { currentFinish, finishPlan, referencePlan, nativeClipOffer, nativeEndpoints, nativeSizeChoices } from '../app/veyrnox/_lib/referencePlan.mjs';
 import { searchStudioModels } from '../app/veyrnox/_lib/searchStudioModels.mjs';
 
 const photo = () => new Blob(['photo'], { type: 'image/jpeg' });
@@ -9,6 +9,45 @@ const photos = [a, b].map(file => ({ file, frames: [file] }));
 const movie = { file: new Blob(['clip'], { type: 'video/mp4' }), frames: [a, b, c] };
 const model = { id: 'video-editor', kind: 'video' };
 const params = new URLSearchParams('saveSize=4K');
+
+test('only the declared start and end slots receive the matching photo pair', () => {
+  const pair = { ...model, modality: 'image-to-video', media: { image: { required: true }, endImage: { maxFiles: 1 } } };
+  const draft = { images: [a, b], finish: referencePlan(photos, true, 'frames') };
+  assert.deepEqual(nativeEndpoints(pair, draft), { image: a, endImage: b });
+  assert.equal(nativeEndpoints(pair, { ...draft, images: [b, a] }), null);
+  assert.equal(nativeEndpoints(pair, { ...draft, finish: referencePlan(photos, true) }), null);
+  assert.equal(nativeEndpoints({ ...pair, media: { image: { maxFiles: 2 } } }, draft), null);
+  assert.equal(nativeEndpoints({ ...pair, media: { ...pair.media, audio: { required: true } } }, draft), null);
+  assert.equal(nativeEndpoints({ ...pair, gated: true }, draft), null);
+});
+
+test('full video needs one matching active, priced offer and an MP4', () => {
+  const edit = { id: 'seedance-2.5-edit', modality: 'video-to-video', credits: 417,
+    media: { video: { required: true, maxFiles: 1, maxBytesExclusive: 5 } } };
+  const extend = { ...edit, id: 'seedance-2.5-extend', credits: 429 };
+  const choices = [edit, extend];
+  assert.equal(nativeClipOffer(choices, 'extend', movie.file), extend);
+  assert.equal(nativeClipOffer(choices, 'restyle', movie.file), edit);
+  for (const offers of [[], [edit], [extend, extend], [{ ...extend, gated: true }], [{ ...extend, credits: 0 }]]) {
+    assert.equal(nativeClipOffer(offers, 'extend', movie.file), null);
+  }
+  for (const file of [a, new Blob(['clip'], { type: 'video/webm' }), new Blob(['large'], { type: 'video/mp4' })]) {
+    assert.equal(nativeClipOffer(choices, 'extend', file), null);
+  }
+});
+
+test('sizes preserve current model, modality, duration and pricing, without inventing an export tier', () => {
+  const offer = (id, label, price, extra = {}) => ({
+    model: { id, kind: 'video', modality: 'image-to-video', ...extra },
+    durations: [5], options: [{ tierId: '', label, price }],
+  });
+  const pool = [offer('a', '720p', 105), offer('b', '720p', 99), offer('c', '1080p', 135),
+    offer('d', '4K', 1, { gated: true }), offer('e', '480p', 3, { modality: 'text-to-video' }),
+    offer('f', '1K', 6), offer('g', '480p', 0), { ...offer('h', '4K', 7), durations: [10] }];
+  const rows = nativeSizeChoices(pool, 'a', 5, item => item.options);
+  assert.deepEqual(rows.map(row => [row.offer.model.id, row.label, row.price]), [['a', '720p', 105], ['c', '1080p', 135]]);
+  assert.deepEqual(nativeSizeChoices(pool, 'absent', 5, item => item.options), []);
+});
 
 test('two ordered photos are ordinary references until the user selects endpoints', () => {
   assert.equal(referencePlan(photos, true).mode, 'reference');

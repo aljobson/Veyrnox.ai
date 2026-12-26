@@ -7,7 +7,8 @@ import { publicModelId } from '../../../lib/publicModelIds.js';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { templateImageFileError, writeTemplateMediaHandoff } from '../_lib/templateMediaHandoff';
 import { workflowOffers } from '../_lib/createWorkflows';
-import { referencePlan } from '../_lib/referencePlan.mjs';
+import { nativeClipOffer, nativeEndpoints, referencePlan } from '../_lib/referencePlan.mjs';
+import { useOwnerProofCatalog } from '../_lib/useOwnerProofModels.js';
 import { Icon } from './Icon';
 import styles from './StudioFrame.module.css';
 
@@ -28,14 +29,16 @@ function Thumbnail({ file, remove, say }) {
   </button>;
 }
 
-// Only the files visible here cross into Create, once, in this tab. Video
-// is read locally. These offers accept stills, not the source movie or audio.
+// Only the files visible here cross into Create, once, in this tab. Full
+// video upload is a separate, explicit choice with a measured price.
 export function usePromptReferences({ video, music, models, say, priceReady }) {
   const router = useRouter();
   const input = useRef(null);
   const pending = useRef(null);
   const [items, setItems] = useState([]);
   const [intent, setIntent] = useState('');
+  const [whole, setWhole] = useState(null);
+  const clipCatalog = useOwnerProofCatalog(models);
   const picking = useRef('');
   const [selected, select] = useState('');
   const [error, setError] = useState('');
@@ -45,9 +48,16 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
   const files = plan.frames;
   const attached = files.length > 0;
   const offers = workflowOffers(models, video ? 'animate' : 'edit').map(offer => offer.model);
+  const pairs = video ? workflowOffers(models, 'frames').filter(row => row.end).map(row => row.model) : [];
   const fits = (model, count) => publicSlotMax(model.media.image) >= count;
-  const choices = offers.filter(m => fits(m, files.length));
+  const endpoints = plan.mode === 'frames' ? pairs.filter(m => nativeEndpoints(m, { images: files, finish: plan })) : [];
+  const choices = [...endpoints, ...offers.filter(m => fits(m, files.length) && !endpoints.includes(m))];
   const model = choices.find(item => item.id === selected) || choices[0];
+  const original = items.length === 1 ? items[0].file : null;
+  const clip = priceReady && !music && video && nativeClipOffer(clipCatalog, plan.mode, original);
+  const fullClip = clip && whole?.file === original && whole.modelId === clip.id && whole.credits === clip.credits
+    ? { file: original, model: clip, back: () => setWhole(null),
+      brief: say(plan.mode === 'extend' ? 'fullExtend' : 'fullRestyle') } : null;
   const blocked = busy || (attached && (!model || music || !priceReady));
 
   function choose(intent = '') {
@@ -68,8 +78,10 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
     }
     const count = operation === 'extend' ? 1 : batch.reduce((n, file) => n + (movies.includes(file.type) ? 3 : 1),
       items.reduce((n, item) => n + item.frames.length, 0));
-    if (!priceReady || !offers.length) { setError(say('unavailable')); return; }
+    const pair = video && count === 2 && batch.every(file => photos.includes(file.type)) && pairs.length > 0;
+    if (!priceReady || (!offers.length && !pair)) { setError(say('unavailable')); return; }
     const eligible = offers.filter(m => fits(m, count));
+    if (pair) eligible.push(...pairs);
     if (!eligible.length) { setError(say('limit')); return; }
     const minSide = Math.max(...eligible.map(m => m.media.image.minSide || 0));
     const controller = new AbortController();
@@ -93,7 +105,8 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
         controller.signal.throwIfAborted();
       }
       setItems(old => old.concat(next));
-      setIntent(operation);
+      setIntent(pair && !offers.some(m => fits(m, count)) ? 'frames' : operation);
+      setWhole(null);
       select('');
     } catch {
       if (!controller.signal.aborted) setError(say('invalid'));
@@ -104,7 +117,7 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
   }
 
   function review({ prompt, ratio, seconds, resolution, saveSize, onStart }) {
-    if (blocked || !attached) return;
+    if (blocked || !attached || fullClip) return;
     const key = 'ref-' + crypto.randomUUID();
     try {
       // A reference alone is enough. The suggested instruction stays editable in Create.
@@ -145,7 +158,8 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
     <button type="button" disabled={busy} aria-label={say('reference')} title={say('reference')}
       className={styles.addMedia} onClick={() => choose()}><Icon name="plus" size={18} /></button>
   </>;
-  const note = plan.mode === 'extend' ? 'extendNote' : plan.mode === 'frames' ? 'framesNote'
+  const note = endpoints.includes(model) ? 'nativeFrames'
+    : plan.mode === 'extend' ? 'extendNote' : plan.mode === 'frames' ? 'framesNote'
     : plan.mode === 'restyle' ? 'restyleNote' : items.some(i => i.frames.length > 1) && 'sampled';
   const message = busy ? say('reading') : blocked ? say('limit') : error || (note && say(note));
   const tray = (attached || message) && <div className={styles.attachments} aria-busy={busy}>
@@ -159,12 +173,14 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
       </svg>
     </button>}
     {message && <span role="status">{message}</span>}
+    {clip && <button type="button" disabled={busy} className="min-h-10 rounded-full border border-vx-border px-3"
+      onClick={() => setWhole({ file: original, modelId: clip.id, credits: clip.credits })}>{say('wholeClip')}</button>}
   </div>;
   function setMode(key) {
     setIntent(key);
     select('');
     setError('');
   }
-  return { picker, tray, handlers, review, attached, blocked, choices, model, select, count: files.length,
+  return { picker, tray, handlers, review, attached, blocked, choices, model, select, fullClip, count: files.length,
     options: { mode: plan.mode, modes: plan.modes, setMode, choose } };
 }

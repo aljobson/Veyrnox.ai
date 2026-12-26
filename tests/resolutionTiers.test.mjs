@@ -10,6 +10,16 @@ const kling = capabilityFor('fal-ai/kling-video/v2.6/pro/text-to-video');
 const wan = capabilityFor('fal-ai/wan-25-preview/text-to-video');
 const seedance = capabilityFor('bytedance/seedance-2.0/reference-to-video');
 
+test('image size names follow the actual payload without changing billing keys', () => {
+    for (const record of [nb, capabilityFor('fal-ai/nano-banana-pro/edit')]) {
+        assert.deepEqual(publicCapabilities(record).resolutionTiers.options, [
+            { id: '1080p', label: '1K', multiplier: 1 },
+            { id: '1440p', label: '2K', multiplier: 1 },
+            { id: '4k', label: '4K', multiplier: 2 },
+        ]);
+    }
+});
+
 test('a model offers only the tiers its provider supports', () => {
     assert.deepEqual(tiersFor(veo), ['720p', '1080p', '4k']);
     assert.deepEqual(tiersFor(nb), ['1080p', '1440p', '4k']);
