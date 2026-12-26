@@ -4,7 +4,7 @@ import { collections, motionTemplates, readMotion, shotPrompt, startMotion } fro
 import { plans, additionalPlans, planTreatment, articleBeats, savedDetails } from '../app/veyrnox/_lib/motionPlans.mjs';
 import { goals, starts, filterState } from '../app/veyrnox/_lib/motionDiscovery.mjs';
 import { formats, outputSize, videoSizes, stillSizes } from '../app/veyrnox/_lib/motionFormats.mjs';
-import { motionQuote, clipLengths } from '../app/veyrnox/_lib/motionDraft.js';
+import { motionQuote, motionPricing, clipLengths, clipSummary, withClipTiming } from '../app/veyrnox/_lib/motionDraft.js';
 import { validShotCount, currentPrice, planSequence, planVersions, runSequence } from '../app/veyrnox/_lib/motionSequence.js';
 import { framing, readCamera, drawSource, layouts, movements } from '../app/veyrnox/_lib/motionCamera.mjs';
 import { mockups, mockSizes, renderMockup } from '../app/veyrnox/_lib/motionMockups.mjs';
@@ -172,6 +172,76 @@ test('all layouts and artwork formats draw media and balance canvas transforms',
   }
 });
 const model={id:'sample',modality:'text-to-video',takesPrompt:true,aspects:['9:16'],promptMax:2000,durations:[5,10],credits:9};
+
+test('the clip slider shows delivered seconds and preserves fixed model billing', () => {
+  const lite = {...model,id:'veo-3.1-lite-kie',durations:[5],credits:3,presentation:{fixedDurationLabel:'8s'}};
+  const flex = {...model,durations:[5,10,15,20,30]};
+  const models = [lite,flex];
+  assert.deepEqual(clipLengths(models,project,0,false),[5,8,10,15,20,30]);
+  const quote = seconds => motionQuote(models,project,0,'video',false,'',seconds);
+  assert.equal(quote(5).selected.id, flex.id);
+  assert.equal(quote(8).selected.id, lite.id);
+  assert.equal(quote(8).selected.draft.durationSeconds,5);
+  assert.equal(quote(8).total,3*project.scenes.length);
+  assert.equal(quote(30).total,54*project.scenes.length);
+  assert.equal(currentPrice(planSequence(project,'video',quote(8).selected),models),true);
+  const say = (key,vars) => key === 'clips' ? vars.count+' × '+vars.length : vars.seconds+' seconds';
+  assert.equal(clipSummary(say,3,'30s'),'3 × 30s = 90 seconds');
+  assert.equal(clipSummary(say,1,'8s'),'8s');
+  assert.equal(clipSummary(say,3,'about 8s'),'3 × about 8s');
+});
+
+test('clip choices require every shot to fit and keep the photo in the sequence', () => {
+  const photo = {...model,id:'photo',modality:'image-to-video',media:{image:{required:true}},durations:[5,30]};
+  const draft = {...project,scenes:project.scenes.map((scene,i)=>i===1 ? {...scene,step:'Longer scene '.repeat(10)} : scene)};
+  const short = {...photo,id:'short',durations:[20],promptMax:shotPrompt(draft,0).length};
+  const models = [photo,short,model];
+  assert.deepEqual(clipLengths(models,draft,0,true),[5,30]);
+  assert.deepEqual(clipLengths(models,draft,0,false),[5,10]);
+  const quote = motionQuote(models,draft,0,'video',true,'',30);
+  const references = draft.scenes.map(()=>crypto.randomUUID());
+  const plan = planSequence(draft,'video',quote.selected,references);
+  assert.equal(plan.seconds,30);
+  assert.deepEqual(plan.references,references);
+  assert.equal(currentPrice(plan,models),true);
+  assert.equal(currentPrice({...plan,references:null},models),false);
+});
+
+test('starter assembly retains full shot length through project reload and respects timed edits', () => {
+  for (const seconds of [5,8,10,15,20,30]) {
+    const timed = withClipTiming(project,seconds+'s');
+    assert.equal(timed.seconds,seconds);
+    const recovered = readMotion(JSON.parse(JSON.stringify(timed)));
+    assert.equal(clipRange(recovered).to,seconds * project.scenes.length);
+  }
+  assert.equal(withClipTiming(project,'about 12s'),project);
+  assert.equal(withClipTiming({...project,trim:{from:1,to:4}},'30s').seconds,project.seconds);
+  assert.equal(withClipTiming({...project,cues:[{start:0,end:1,text:'cue'}]},'30s').seconds,project.seconds);
+});
+
+test('manual choices constrain length and mapped seconds retain the quoted billing unit', () => {
+  const mapped = {...model,id:'mapped',durations:[5],presentation:{durationByOption:{5:'6'}}};
+  const flex = {...model,id:'flex',durations:[5,10,15,20,30],credits:15};
+  const models = [mapped,flex,model];
+  const price = (choice,length) => motionPricing(models,project,0,'video',false,choice,length);
+  assert.deepEqual(price('',null).lengths,[5,6,10,15,20,30]);
+  assert.deepEqual(price('mapped',30).lengths,[6]);
+  assert.equal(price('mapped',30).selected.id,'mapped');
+  assert.deepEqual(price('sample',30).lengths,[5,10]);
+  assert.equal(price('sample',30).selected.id,'sample');
+  assert.equal(price('flex',10).selected.id,'flex');
+  assert.equal(price('flex',10).offers.find(offer=>offer.id==='mapped').length,'6s');
+  assert.equal(price('',30).selected.id,'flex');
+  const quote = price('mapped',6);
+  assert.equal(quote.selected.length,'6s');
+  assert.equal(quote.selected.draft.durationSeconds,5);
+  assert.equal(quote.total,9 * project.scenes.length);
+  const plan = planSequence(withClipTiming(project,quote.selected.length),'video',quote.selected);
+  assert.equal(currentPrice(plan,models),true);
+  assert.equal(currentPrice({...plan,seconds:6},models),false);
+  assert.equal(currentPrice({...plan,length:'5s'},models),false);
+  assert.equal(currentPrice(plan,[{...mapped,presentation:{durationByOption:{5:'7'}}}]),false);
+});
 
 test('a local reference uses image pricing on every clip, including a retake', async () => {
   const image = { ...model, id:'photo', modality:'image-to-video', media:{image:{required:true}}, credits:15, aspects:null };

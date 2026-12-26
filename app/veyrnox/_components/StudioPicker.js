@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import { outputDurationLabel } from '../_lib/chatMedia';
+import { outputDurationLabel, videoAudioLabel } from '../_lib/chatMedia';
 import { unitPrice, activeTierOf } from '../_lib/createSwitchPrice';
 import { creditLabel } from '../_lib/modelPricing';
 import { resolutionVariants } from '../_lib/modelVariants';
 import { searchStudioModels } from '../_lib/searchStudioModels.mjs';
-import { nativeSizeChoices, outputSizes } from '../_lib/referencePlan.mjs';
+import { nativeSizeChoices, outputSizes, videoLengthChoices } from '../_lib/referencePlan.mjs';
 import { Icon } from './Icon';
 import styles from './StudioPicker.module.css';
 
@@ -40,6 +40,12 @@ function tierLabel(tier) {
   return tier?.label || (tier?.id === '4k' ? '4K' : tier?.id);
 }
 
+function lengthSteps(model, tier) {
+  return videoLengthChoices(model, seconds => ({
+    label: outputDurationLabel(model, seconds), price: unitPrice(model, tier, seconds),
+  }));
+}
+
 function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, say }) {
   const [search, setSearch] = useState('');
   const field = useRef(null);
@@ -48,10 +54,12 @@ function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, sa
     const name = nameOf(item);
     const sizes = item.resolutionTiers?.options.map(tierLabel) || [resolutionLabel(item, choices)];
     const duration = item.durations?.includes(seconds) ? seconds : item.durations?.[0] || 5;
-    const length = item.kind === 'video' && outputDurationLabel(item, duration);
-    const price = unitPrice(item, item.id === model.id ? tier : activeTierOf(item), duration);
+    const option = item.id === model.id ? tier : activeTierOf(item);
+    const lengths = priceReady ? lengthSteps(item, option).map(step => step.label) : [];
+    const length = item.kind === 'video' && (lengths.join(' / ') || outputDurationLabel(item, duration));
+    const price = unitPrice(item, option, duration);
     const detail = [sizes.filter(Boolean).join(' / '), length,
-      item.presentation?.audioIncluded && say('sound'), priceReady && creditLabel(price)].filter(Boolean).join(' · ');
+      item.presentation?.audioIncluded && say('sound'), priceReady && (lengths.length > 1 ? creditLabel(price) + ' / ' + outputDurationLabel(item, duration) : creditLabel(price))].filter(Boolean).join(' · ');
     return { item, name, detail };
   });
   const { matches, suggestions } = searchStudioModels(rows, search);
@@ -80,17 +88,27 @@ function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, sa
   </>;
 }
 
-function DurationRail({ lengths, seconds, setSeconds, label, model }) {
-  const steps = [...lengths].sort((a, b) => a - b);
-  const last = steps.length - 1;
-  const index = steps.indexOf(seconds);
+function DurationRail({ model, seconds, setSeconds, tier, label, priceReady, showModels, say }) {
+  const steps = priceReady ? lengthSteps(model, tier) : [];
+  const index = steps.findIndex(item => item.seconds === seconds);
   const value = outputDurationLabel(model, seconds);
-  return <div className={styles.rail}>
-    {last > 0 && <input className={styles.range} type="range" min={0} max={last} step={1} value={index}
-      aria-label={label} aria-valuetext={value} style={{ '--p': index / last }}
-      onChange={event => setSeconds(steps[Number(event.target.value)])} />}
-    <span>{value}</span>
+  if (steps.length < 2 || index < 0) return <div className={styles.fixed}>
+    <p>{value}</p>
+    {showModels && <button type="button" onClick={showModels}>{say('models')}<Icon name="chevronDown" size={13} /></button>}
   </div>;
+  return <>
+    <div className={styles.rail}>
+      <input className={styles.range} type="range" min={0} max={steps.length - 1} step={1} value={index}
+        aria-label={label} aria-valuetext={value} style={{ '--p': index / (steps.length - 1) }}
+        onChange={event => setSeconds(steps[Number(event.target.value)].seconds)} />
+      <span>{value}</span>
+    </div>
+    <div className={styles.stops}>
+      {steps.map((item, i) => <button type="button" key={item.label} aria-pressed={i === index}
+        title={creditLabel(item.price)} aria-description={creditLabel(item.price)}
+        onClick={() => setSeconds(item.seconds)}>{item.label}</button>)}
+    </div>
+  </>;
 }
 
 function FrameShape({ ratio }) {
@@ -103,59 +121,66 @@ function FrameShape({ ratio }) {
   </svg>;
 }
 
-function Settings({ model, choices, nameOf, priceReady, setModelId, ratio, setAspect, lengths, seconds, setSeconds, tier, setResolution, saveSize, setSaveSize, say, t }) {
+function Settings({ model, choices, showModels, nameOf, priceReady, setModelId, ratio, setAspect, seconds, setSeconds, tier, setResolution, saveSize, setSaveSize, say, t }) {
   const video = model.kind === 'video';
   const variants = resolutionVariants(model.id, choices);
   const size = tierLabel(tier) || resolutionLabel(model, choices);
-  // Preserve the family for paired offers. Else show the exact model and
-  // price before switching. The export preference never enters the quote.
-  const pool = variants.length ? variants.map(row => row.model) : choices;
+  // Resolution may select a tier of this video model, never a different model.
+  const pool = video ? [model] : variants.length ? variants.map(row => row.model) : choices;
   const native = priceReady ? nativeSizeChoices(pool.map(item => ({ model: item, durations: item.durations })),
     model.id, seconds, ({ model: item }) => (item.resolutionTiers?.options || [null]).map(option => ({
       label: tierLabel(option) || resolutionLabel(item, choices),
       tierId: option?.id || '', price: unitPrice(item, option, seconds),
     }))) : [];
   const exports = outputSizes(model.kind);
+  const shapes = ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'];
+  const aspects = video ? [...shapes.filter(value => model.aspects?.includes(value)),
+    ...(model.aspects || []).filter(value => !shapes.includes(value))] : model.aspects;
   return <div className={styles.settings}>
     {!!model.aspects?.length && <fieldset>
       <legend>{say('aspect')}</legend>
-      <div className={styles.segments}>
-        {model.aspects.map(value => <button key={value} type="button" onClick={() => setAspect(value)}
+      <div className={styles.segments} data-shapes={video || undefined}>
+        {aspects.map(value => <button key={value} type="button" onClick={() => setAspect(value)}
           aria-pressed={ratio === value}><FrameShape ratio={value} />{value}</button>)}
       </div>
     </fieldset>}
     {video && <fieldset>
-      <legend>{t('slip.length')}</legend>
-      <DurationRail {...{ model, lengths, seconds, setSeconds }} label={t('slip.length')} />
+      <legend className={styles.length}>{t('slip.length')}
+        {priceReady && <bdi role="status">{creditLabel(unitPrice(model, tier, seconds))}</bdi>}
+      </legend>
+      <DurationRail {...{ model, seconds, setSeconds, tier, priceReady, showModels, say }} label={t('slip.length')} />
     </fieldset>}
     {native.length ? <fieldset>
-      <legend>{say('generateSize')}</legend>
+      <legend>{say(video ? 'resolution' : 'generateSize')}</legend>
       <div className={styles.segments}>
-        {native.map(({ label, tierId, offer, price }) => {
+        {(video ? exports : native.map(option => option.label)).map(label => {
+          const choice = native.find(option => option.label === label);
+          if (!choice) return <button key={label} type="button" disabled>{label}</button>;
+          const { tierId, offer, price } = choice;
           const item = offer.model;
           const description = nameOf(item) + ' · ' + creditLabel(price);
           return <button key={label} type="button" aria-label={label} aria-description={description}
             data-native-size={label} title={description} aria-pressed={model.id === item.id && size === label}
             onClick={() => {
-              setModelId(item.id);
+              if (item.id !== model.id) setModelId(item.id);
               setResolution({ model: item.id, id: tierId });
             }}>
             <strong>{label}</strong>
-            <small className="max-w-full text-wrap break-words leading-tight">{nameOf(item)}</small>
-            <small>{creditLabel(price)}</small>
+            {!video && <><small className="max-w-full text-wrap break-words leading-tight">{nameOf(item)}</small>
+              <small>{creditLabel(price)}</small></>}
           </button>;
         })}
       </div>
     </fieldset> : size && <fieldset><legend>{say('resolution')}</legend><p>{size}</p></fieldset>}
-    <fieldset>
-      <legend>{say('saveSize')}</legend>
+    <details className={styles.save} open={!video || !!saveSize}>
+      <summary>{say('saveSize')}{saveSize && ' · ' + saveSize}</summary>
       <div className={styles.segments}>
         {['', ...exports].map(value => <button key={value} type="button" aria-pressed={saveSize === value}
           aria-label={say('saveSize') + ' · ' + (value || say('original'))}
           onClick={() => setSaveSize(value)}>{value || say('original')}</button>)}
       </div>
       {saveSize && <small role="status">{say('sizeHint')}</small>}
-    </fieldset>
+    </details>
     <details className={styles.export}>
       <summary className="cursor-pointer py-1">{say('export')}</summary>
       <div className={styles.segments}>
@@ -220,13 +245,18 @@ export function StudioPicker(props) {
     <button {...toggle('models')} className={styles.model} aria-label={t('slip.model') + ' · ' + nameOf(model)}>
       <ModelMark model={model} /><span>{nameOf(model)}</span>
     </button>
+    {video && typeof model.presentation?.audioIncluded === 'boolean' && <span className={styles.audio}>
+      <svg width="15" height="15" viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeWidth="1.7" aria-hidden="true">
+        <ellipse cx="6" cy="14.5" rx="3.7" ry="3.1" /><path d="M9.7 14V2c2.4 3.8 5.2 4.4 8 5" />
+      </svg>{videoAudioLabel(model)}
+    </span>}
     <button {...toggle('settings')} className={styles.summary} aria-label={[say('options'), summary].filter(Boolean).join(' · ')}>
       {summary || say('options')}<Icon name="sliders" />
     </button>
     {panel && <div key={panel} id={panelId} role="group" aria-label={label}
       className={styles.popover} data-panel={panel}>
       {panel === 'models' ? <ModelList {...props} pick={id => { setModelId(id); close(); }} />
-        : panel === 'settings' ? <Settings {...props} />
+        : panel === 'settings' ? <Settings {...props} showModels={props.choices.length > 1 ? () => setPanel('models') : null} />
         : props.attached ? <div className={styles.modes}>
           {reference.modes.map(key => <button type="button" key={key} aria-pressed={key === reference.mode}
             onClick={() => { reference.setMode(key); close(); }}>

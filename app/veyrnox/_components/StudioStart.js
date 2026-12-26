@@ -48,12 +48,14 @@ export function StudioComposer(props) {
   const say = studioCopy(t);
   const video = kindNow === 'video';
   const music = !!HANDED_OVER[kindNow];
-  const refs = usePromptReferences({ video, music, models, say, priceReady });
+  const refs = usePromptReferences({ video, music, models, say, priceReady, textModel: props.model.id });
   const choices = refs.attached ? refs.choices : props.choices;
   const setModelId = refs.attached ? refs.select : props.setModelId;
   const model = (refs.attached && refs.model) || props.model;
   const lengths = video && model.durations?.length ? model.durations : props.lengths;
-  const seconds = lengths.includes(props.seconds) ? props.seconds : lengths[0];
+  // The text model can be fixed at 8s even while an attached photo can do 30s.
+  const requested = refs.attached ? props.wanted ?? props.seconds : props.seconds;
+  const seconds = lengths.includes(requested) ? requested : lengths[0];
   const { used, max, over: promptTooLong } = promptUse(prompt, music ? HANDED_OVER[kindNow] : model);
   const unit = video ? t('slip.unitClip', { length: outputDurationLabel(model, seconds) }) : t('slip.unitImage');
   const [aspect, setAspect] = useState('');

@@ -12,7 +12,7 @@ import { getStoredUserId } from '../../lib/authClient.js';
 import { uploadSourceFile } from '../_lib/uploadSourceFile.js';
 import { mediaGenerationSources } from '../_lib/chatMedia.js';
 import { shotPrompt } from '../_lib/motionTemplates.mjs';
-import { motionOffers } from '../_lib/motionDraft.js';
+import { clipSummary, motionOffers } from '../_lib/motionDraft.js';
 import { currentPrice, planSequence, runSequence, savedSequence } from '../_lib/motionSequence.js';
 
 const button = 'vx-press rounded-full border border-vx-border px-4 py-3 text-sm font-bold hover:border-vx-accent disabled:opacity-50';
@@ -130,7 +130,7 @@ export function MotionSequence({ initial, say, close, apply, hasMedia, next, sim
         <header className="flex items-start justify-between gap-3 p-5">
           <div>
             <h2 id="sequence-heading" className="vx-display text-2xl">{simple && !busy && !shots.some(shot => shot.id) ? say('confirmVideo') : versions ? say(shots.length===1?'oneTakeHeader':'takeHeader',{scene:plan.variantScene+1,count:shots.length}) : say('sequence')}</h2>
-            <p className="mt-2 text-sm">{plan.name} · {plan.aspect || say('referenceRatio')} · {shots.length} × {credits} {say('each')}{plan.length && ' · ' + plan.length}</p>
+            <p className="mt-2 text-sm">{plan.name} · {plan.aspect || say('referenceRatio')} · {shots.length} × {credits} {say('each')}{plan.length && ' · ' + (versions ? plan.length : clipSummary(say, shots.length, plan.length))}</p>
           </div>
           <button type="button" className={button} onClick={cancel}>{say('close')}</button>
         </header>
