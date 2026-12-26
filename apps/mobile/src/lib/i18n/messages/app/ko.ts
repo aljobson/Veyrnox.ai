@@ -6401,6 +6401,8 @@ export default {
   "wins.days.other": "{count}일",
   "wins.checked": "출석 완료",
   "wins.empty": "출석 없음",
+  "wins.latest": "최신 창작물",
+  "wins.openLibrary": "라이브러리 열기",
   "wins.highlights": "하이라이트",
   "wins.favourite": "가장 좋아하는 모델",
   "wins.biggestSpend": "최대 지출",

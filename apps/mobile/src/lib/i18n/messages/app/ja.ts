@@ -6401,6 +6401,8 @@ export default {
   "wins.days.other": "{count}日",
   "wins.checked": "チェックイン済み",
   "wins.empty": "チェックインなし",
+  "wins.latest": "最新の作品",
+  "wins.openLibrary": "ライブラリを開く",
   "wins.highlights": "ハイライト",
   "wins.favourite": "お気に入りのモデル",
   "wins.biggestSpend": "最大の消費",

@@ -6812,6 +6812,8 @@ export default {
   "wins.days.other": "{count} يومًا",
   "wins.checked": "تم تسجيل الحضور",
   "wins.empty": "لا يوجد حضور",
+  "wins.latest": "أحدث الإبداعات",
+  "wins.openLibrary": "افتح المكتبة",
   "wins.highlights": "أبرز اللحظات",
   "wins.favourite": "النموذج المفضّل",
   "wins.biggestSpend": "أكبر إنفاق",

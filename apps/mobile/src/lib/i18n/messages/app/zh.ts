@@ -6401,6 +6401,8 @@ export default {
   "wins.days.other": "{count} 天",
   "wins.checked": "已签到",
   "wins.empty": "未签到",
+  "wins.latest": "最新作品",
+  "wins.openLibrary": "打开作品库",
   "wins.highlights": "精彩亮点",
   "wins.favourite": "最喜欢的模型",
   "wins.biggestSpend": "最大支出",

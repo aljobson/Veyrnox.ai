@@ -38,7 +38,7 @@ import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { useLibraryAudio } from '../../../lib/useLibraryAudio';
 import { retryDelayMs } from '../../../lib/retryDelay';
 
-import { EmptyState } from '../../../components/EmptyState';
+import { LibraryEmpty } from '../../../components/library/LibraryEmpty';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 
 export default function Library() {
@@ -383,7 +383,7 @@ export default function Library() {
                                 {activeFilters.length > 0 ? <Button variant="secondary" size="md" label={t('common.clearFilters')} onPress={clearFilters} /> : null}
                             </View>
                         ) : (
-                            <EmptyState title={t('empty.library.title')} body={t('library.empty')} actionLabel={t('empty.library.action')} href="/create" />
+                            <LibraryEmpty />
                         )
                     }
                     ListFooterComponent={
