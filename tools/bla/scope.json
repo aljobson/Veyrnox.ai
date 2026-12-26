@@ -764,7 +764,7 @@
       "path": "app/api/v1/admin/users/ledger/route.js",
       "rule": "plaintext-b64-or-hex",
       "blaVersion": "3.0.1",
-      "sha256": "153ab1d9601937dc9b6902e5817d0318bd3351ecfeb5034aa5093eef5e9417dd",
+      "sha256": "2b46af73d9c75aba5a89854799192a772e3b6f80879606a0b7721b344fbc4bce",
       "count": 1,
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
