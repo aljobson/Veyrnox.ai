@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { publicTemplateCards } from '../lib/clientTemplates.js';
 import { trendCards } from '../lib/trendCards.js';
 import { GET } from '../app/api/v1/trends/[id]/draft/route.js';
@@ -41,10 +43,36 @@ test('every imported trend is paired with the audited artwork and draft metadata
   for (const row of audit.videos) {
     const item = trendPreviews.find(preview => preview.id === row.id);
     assert.equal(hash(asset('/trends/' + row.id + '.webp')), row.posterSha256, row.id);
-    assert.equal(item.playable, !!row.videoSha256);
-    if (item.playable) assert.equal(hash(asset('/trends/' + row.id + '.mp4')), row.videoSha256, row.id);
-    else assert.equal(existsSync(new URL('../public/trends/' + row.id + '.mp4', import.meta.url)), false, row.id);
+    assert.equal(item.playable, true, row.id);
+    const video = asset('/trends/' + row.id + '.mp4');
+    assert.equal(hash(video), row.videoSha256, row.id);
+    assert.notEqual(row.videoSha256, row.excludedClipSha256, row.id);
+    assert.equal(video.toString('ascii', 4, 8), 'ftyp', row.id);
+    if (row.previewOrigin) {
+      assert.equal(item.previewSeconds, 4, row.id);
+      assert.equal(item.previewSeconds, row.previewSeconds, row.id);
+      assert.equal(!!row.videoUrl, row.previewOrigin === 'silent-excerpt', row.id);
+    }
     assert.equal('prompt' in item, false);
+  }
+});
+
+const canProbe = spawnSync('ffprobe', ['-version']).status === 0;
+test('Trends previews have one silent H.264 track and short clips match their badge', {
+  skip: !canProbe && !process.env.CI ? 'Requires ffprobe' : false,
+}, () => {
+  for (const item of trendPreviews) {
+    const file = fileURLToPath(new URL('../public/trends/' + item.id + '.mp4', import.meta.url));
+    const { streams, format } = JSON.parse(execFileSync('ffprobe', [
+      '-v', 'error', '-show_entries', 'stream=codec_type,codec_name:format=duration', '-of', 'json', file,
+    ], { encoding: 'utf8' }));
+    assert.equal(streams.length, 1, item.id);
+    assert.equal(streams[0].codec_type, 'video', item.id);
+    assert.equal(streams[0].codec_name, 'h264', item.id);
+    assert.ok(Number(format.duration) > 0, item.id);
+    if (item.previewSeconds != null) {
+      assert.ok(Math.abs(Number(format.duration) - item.previewSeconds) < 0.1, item.id);
+    }
   }
 });
 
