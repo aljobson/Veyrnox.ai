@@ -155,11 +155,14 @@ export async function sampleLook(file, signal) {
   }
 }
 
-export async function sampleClip(file, positions, signal, tailSeconds) {
+export async function sampleClip(file, positions, signal, tailSeconds, minSide = 0) {
   const video = await localVideo(file, signal);
   const canvas = document.createElement('canvas');
   try {
-    const scale = Math.min(1, 2048 / Math.max(video.videoWidth, video.videoHeight));
+    const short = Math.min(video.videoWidth, video.videoHeight);
+    const long = Math.max(video.videoWidth, video.videoHeight);
+    if (!short || minSide * long > short * 2048) throw Error('dimensions');
+    const scale = Math.min(Math.max(1, minSide / short), 2048 / long);
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     const context = canvas.getContext('2d');

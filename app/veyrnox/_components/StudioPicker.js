@@ -190,8 +190,6 @@ export function StudioPicker(props) {
             <Link key={key} prefetch={false} href={'/app/create?workflow=' + key}>
               {say(copy)}<Icon name="arrowUpRight" />
             </Link>)}
-          <Link prefetch={false} href="/app/templates#gallery-remix">{say('remix')}<Icon name="shuffle" /></Link>
-          <Link prefetch={false} href="/app/tools">{say('tools')}<Icon name="gridFour" /></Link>
         </div>}
     </div>}
   </div>;

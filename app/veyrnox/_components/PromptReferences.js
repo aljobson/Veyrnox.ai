@@ -51,7 +51,9 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
     const batch = Array.from(list);
     const count = batch.reduce((n, file) => n + (movies.includes(file.type) ? 3 : 1), files.length);
     if (!priceReady || !offers.length) { setError(say('unavailable')); return; }
-    if (!offers.some(m => fits(m, count))) { setError(say('limit')); return; }
+    const eligible = offers.filter(m => fits(m, count));
+    if (!eligible.length) { setError(say('limit')); return; }
+    const minSide = Math.max(...eligible.map(m => m.media.image.minSide || 0));
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
@@ -62,7 +64,7 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
         if (movies.includes(file.type)) {
           if (file.size > 100 * 1024 * 1024) throw Error('size');
           const { sampleClip } = await import('../_lib/motionPlayback.mjs');
-          const frames = await sampleClip(file, [0, 0.5, 1], controller.signal);
+          const frames = await sampleClip(file, [0, 0.5, 1], controller.signal, undefined, minSide);
           next.push({ file, frames });
         } else {
           if (!photos.includes(file.type) || templateImageFileError(file)) throw Error('format');
@@ -89,7 +91,8 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
       if (value) {
         if (!writeStudioDraft(window.sessionStorage, { prompt: value, model: model.id, aspect: ratio })) throw Error('draft');
       } else window.sessionStorage.removeItem(LANDING_DRAFT_KEY);
-      if (!writeTemplateMediaHandoff(window, { templateId: key, modelId: model.id, images: files })) throw Error('media');
+      const media = files.length === 1 ? { image: files[0] } : { images: files };
+      if (!writeTemplateMediaHandoff(window, { templateId: key, modelId: model.id, ...media })) throw Error('media');
     } catch {
       setError(say('transfer'));
       return;

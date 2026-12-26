@@ -120,14 +120,14 @@ export function useCreateArrival({
       const draft = (arrival ? arrival.draft : resolveTemplateDraft(preset, wanted, storedDraft))
         || (replay?.prompt ? { prompt: replay.prompt } : null)
         || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null)
-        || guidedDraft;
+        || guidedDraft
+        || (referenceKey ? { prompt: '' } : null);
       if (!strict) incomingDraft.current = Boolean(draft || videoSoundDraft || referenceKey);
       if (videoSoundDraft) {
         setPrompt(videoSoundDraft.prompt);
         setSources({ video: { assetId: videoSoundDraft.jobId, previewUrl: videoSoundDraft.assetUrl, label: videoSoundDraft.label } });
         setConsent(true);
       } else if (draft) setPrompt(draft.prompt);
-      else if (referenceKey) setPrompt('');
       const recoveredSources = draft ? storedDraft?.sources : null;
       if (!videoSoundDraft && (recoveredSources || handedMedia)) {
         const handedSources = handedMedia ? { image: handedMedia.images ? handedMedia.images.map(file => ({ file, previewUrl: URL.createObjectURL(file) })) : { file: handedMedia.image, previewUrl: URL.createObjectURL(handedMedia.image) } } : {};
