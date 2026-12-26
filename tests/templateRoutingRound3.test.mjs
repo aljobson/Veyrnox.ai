@@ -98,46 +98,18 @@ function compactPage(html) {
     .replace('lg:col-start-2 lg:row-start-2', 'min-w-0 md:col-start-2 md:row-start-2');
 }
 
-// Reorder the frozen controls, keeping their exact prompts, privacy notice,
-// upload inputs, selected options, disabled states, prices, links and steps.
+// Wrap the old prompt and steps in one closed disclosure. Source warnings
+// remain outside it. Keep the entire original control tree in the comparison.
 function compactRecipe(html) {
-  const start = '<h2 class="mt-8 font-vx-mono text-[11px] tracking-[0.12em] text-vx-fg-muted">Exact community prompt</h2>';
-  const end = '<p class="mt-3 text-[13px] text-vx-fg-muted">Nothing is charged until you press Generate. Failed generations refund in full.</p></div>';
-  const [before, recipe] = html.split(start);
-  const [body, after] = recipe.split(end);
-  const [editor, controls] = body.split('<div class="mt-8"><dl class="grid grid-cols-2 gap-3 text-[14px]">');
-  const notice = editor.match(/<p role="note" data-source-prompt-duplicate-of="[^"]+"[^>]*>[^<]+<\/p>/)?.[0] ?? '';
-  const [fields, actions] = controls.split('</dl>');
-  const [cost, price] = fields.match(/^<div><dt class="text-vx-fg-muted">Cost<\/dt><dd class="font-vx-mono vx-num text-\[22px\] font-bold text-vx-money">(\d+ cr)<\/dd><\/div>/);
-  const selectors = fields.slice(cost.length);
-  const ratio = selectors.match(/<option value="(\d+:\d+)" selected="">/)?.[1];
-  const duration = selectors.match(/<option value="\d+" selected="">(\d+ seconds) · /)[1];
-  const settings = selectors.replace('<div><dt class="text-vx-fg-muted">Aspect ratio', '<div class="col-span-2 min-w-0"><dt class="text-vx-fg-muted">Aspect ratio')
-    .replace('aria-label="Aspect ratio" class="mt-1 min-h-11 max-w-full', 'aria-label="Aspect ratio" class="mt-1 min-h-11 w-full');
-  const chatStart = '<div class="mt-3 rounded-xl border border-vx-border bg-vx-panel/40 p-4"><p class="font-bold">Want help shaping this template?</p>';
-  const [buttons, chatBody] = actions.split(chatStart);
-  const chat = '<div class="mt-4 border-t border-vx-border pt-4"><p class="text-sm font-semibold">Want help shaping this template?</p>' +
-    chatBody.replace('vx-press mt-3 inline-flex aria-disabled:opacity-50 rounded-full border border-vx-accent px-5 py-2 text-sm font-extrabold text-vx-accent', 'vx-press inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent aria-disabled:opacity-50');
-  const at = buttons.lastIndexOf('<button ');
-  const primary = buttons.slice(0, at)
-    .replace('<fieldset class="mt-5 rounded-xl border border-vx-border bg-vx-panel/40 p-4"><legend class="px-1 text-sm font-bold">', '<fieldset class="min-w-0"><legend class="text-sm font-semibold">')
-    .replace(/<p class="mt-1 text-\[13px\] leading-5 text-vx-fg-muted">([^<]+)<\/p>(.*)<\/fieldset>/s, '$2<p class="mt-2 text-xs leading-5 text-vx-fg-muted">$1</p></fieldset>')
-    .replace('mt-3 flex min-h-14 items-center gap-3', 'mt-2 flex min-h-14 flex-wrap items-center gap-2')
-    .replace('min-w-0 flex-1 truncate text-xs', 'min-w-16 flex-1 truncate text-xs')
-    .replace('>Choose a photo for this template<input', '>Choose photo<input');
-  const studio = buttons.slice(at)
-    .replace('vx-press mt-6 ms-3 inline-flex items-center gap-4 rounded-full border border-vx-accent px-6 py-3.5 font-extrabold', 'vx-press mt-3 inline-flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold')
-    .replace('vx-press mt-6 inline-flex items-center gap-4 rounded-full', 'vx-press mt-4 inline-flex w-full items-center justify-between gap-4 rounded-full')
-    .replace('>Use this template<', '>Continue to Create<')
-    .replace('>' + price + '</span>', '><span class="sr-only">Cost </span>' + price + '</span>');
-  const summary = '<summary class="cursor-pointer py-3 text-sm font-semibold text-vx-fg-muted hover:text-vx-fg">';
-  return before + notice + '<div class="mt-4 min-w-0">' + (primary || studio) +
-    end.replace('mt-3 text-[13px]', 'mt-2 text-xs leading-5').replace('</div>', '') +
-    '<details class="mt-3 border-t border-vx-border">' + summary + 'Details<span class="ms-2 font-normal">' +
-    [ratio, duration].filter(Boolean).join(' · ') + '</span></summary><dl class="grid grid-cols-2 gap-3 text-sm">' +
-    settings + '</dl>' + (primary ? studio : '') + chat + '</details></div>' +
-    '<details class="border-t border-vx-border">' + summary + 'Exact community prompt</summary>' +
-    editor.replace(notice, '').replace('rows="12"', 'rows="8"') + '</details>' + after;
+  const heading = '<h2 class="mt-8 font-vx-mono text-[11px] tracking-[0.12em] text-vx-fg-muted">Exact community prompt</h2>';
+  const controls = '<div class="mt-8"><dl class="grid grid-cols-2 gap-3 text-[14px]">';
+  const footer = '<p class="mt-3 text-[13px] text-vx-fg-muted">Nothing is charged until you press Generate. Failed generations refund in full.</p></div>';
+  const notice = html.match(/<p role="note" data-source-prompt-duplicate-of="[^"]+"[^>]*>[^<]+<\/p>/)?.[0] ?? '';
+  return html.replace(notice, '')
+    .replace(heading, '<div class="vx-template-panel"><details class="border-t border-vx-border"><summary class="cursor-pointer py-3 text-sm font-semibold text-vx-fg-muted hover:text-vx-fg">Exact community prompt · Details</summary>')
+    .replace('rows="12" dir="auto"', 'rows="8" dir="auto"')
+    .replace(controls, '</details>' + notice + controls)
+    .replace(footer, footer + '</div>');
 }
 
 // Compare the static recipe/detail against base with the same interactive controls

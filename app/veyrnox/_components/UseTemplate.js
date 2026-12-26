@@ -203,46 +203,37 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
     setHandoffError('chat');
   }
 
-  const studioAction = !templateClip && <button
-      type="button"
-      onClick={use}
-      disabled={generationDisabled || opening}
-      aria-busy={opening || undefined}
-      className={`${inline ? 'vx-press mt-3 inline-flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-vx-accent hover:bg-vx-accent/10' : 'vx-press mt-4 inline-flex w-full items-center justify-between gap-4 rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover'} ${opening ? 'cursor-wait' : 'disabled:opacity-50'}`}
-    >
-      <span>{inline ? t('presets.use.editBeforeGenerating') : t('label.Continue to Create')}</span>
-      {opening
-        ? <span className="grid w-[3.5ch] place-items-center"><Spinner size={18} /></span>
-        : <span className="font-vx-mono vx-num text-[15px] font-bold"><span className="sr-only">{t('presets.use.cost')} </span>{credits == null ? "—" : `${credits} cr`}</span>}
-    </button>;
-
   return (
-    <div className="mt-4 min-w-0">
+    <div className="mt-8">
+      <dl className="grid grid-cols-2 gap-3 text-[14px]">
+        <div><dt className="text-vx-fg-muted">{t("presets.use.cost")}</dt><dd className="font-vx-mono vx-num text-[22px] font-bold text-vx-money">{credits == null ? "—" : `${credits} cr`}</dd></div>
+        {modelChoices.length > 1 && <div className="col-span-2"><dt className="text-vx-fg-muted">{t("label.Models")}</dt><dd><select aria-label={t("label.Model picker")} value={modelId} onChange={(event) => pickModel(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{modelChoices.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></dd></div>}
+        {aspectOptions.length > 0 && <div><dt className="text-vx-fg-muted">{t("presets.use.aspect")}</dt><dd><select aria-label={t("presets.use.aspect")} value={aspect} onChange={(event) => setPickedAspect(event.target.value)} className="mt-1 min-h-11 max-w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{aspectOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></dd></div>}
+        {isVideo && <div className="col-span-2 min-w-0"><dt className="text-vx-fg-muted">{t("presets.use.clip")}</dt><dd><select aria-label={t("presets.use.clipLength")} value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{durationOptions.map((seconds) => <option key={seconds} value={seconds}>{t('presets.use.lengthCost', { length: t('presets.use.seconds', { count: seconds }), credits: costFor(seconds) })}</option>)}</select></dd></div>}
+      </dl>
       {onPromptMax && <ReportPromptMax max={max} onChange={onPromptMax} />}
       {!templateClip && <PromptOver t={t} locale={locale} used={used} max={max} className="mt-3 text-[13px] font-bold" />}
       {boundCount > 0 && !photosUnavailable && <TemplatePhotoSlots key={preset.id} count={boundCount} exampleKind={templatePhotoExampleKind(preset)} files={photos} onChange={(index, file) => setPhotos(previous => Array.from({ length: boundCount }, (_, i) => i === index ? file : previous[i] || null))} onBusy={(index, busy) => setSlotBusy(previous => ({ ...previous, [index]: busy }))} />}
       {takesPhoto && !boundCount && (
-        <fieldset className="min-w-0">
-          <legend className="text-sm font-semibold">{optionalReference ? t('label.Optional reference') : t('presets.use.photoTitle')}</legend>
-          <div className="mt-2 flex min-h-14 flex-wrap items-center gap-2 rounded-xl border border-dashed border-vx-border bg-vx-base p-2.5">
+        <fieldset className="mt-5 min-w-0 rounded-xl border border-vx-border bg-vx-panel/40 p-4">
+          <legend className="px-1 text-sm font-bold">{optionalReference ? t('label.Optional reference') : t('presets.use.photoTitle')}</legend>
+          <p className="mt-1 text-[13px] leading-5 text-vx-fg-muted">{t('presets.use.photoPrivacy')}</p>
+          {templateClip && <p role="note" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}
+          {preset.kind === 'image' && <div className="mt-3"><TemplatePhotoExample kind="scene" /></div>}
+          <div className="mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-dashed border-vx-border bg-vx-base p-2.5">
             {photo && !photoBusy ? <FilePicture file={photo} label={photo.name} className="h-16 w-16 rounded-lg object-cover" />
               : <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-vx-panel font-vx-mono text-sm text-vx-accent">{photoBusy ? '…' : '+'}</span>}
-            <span role={photoBusy ? 'status' : undefined} className="min-w-16 flex-1 truncate text-xs text-vx-fg-muted">{photoBusy ? t('presets.use.photoPreparing') : photo?.name || t('presets.use.photoHint')}</span>
+            <span role={photoBusy ? 'status' : undefined} className="min-w-0 flex-1 truncate text-xs text-vx-fg-muted">{photoBusy ? t('presets.use.photoPreparing') : photo?.name || t('presets.use.photoHint')}</span>
             <label className="vx-press relative inline-flex min-h-12 shrink-0 cursor-pointer items-center rounded-full border border-vx-accent px-4 text-xs font-extrabold text-vx-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vx-accent">
-              {photo ? t('presets.use.photoReplace') : t('presets.swap.choose')}
-              <input type="file" accept={TEMPLATE_IMAGE_ACCEPT} disabled={photoBusy} aria-label={t(photo ? 'presets.use.photoReplace' : 'presets.use.photoChoose')} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(event) => { const file = event.target.files?.[0] || null; event.target.value = ''; return choosePhoto(file); }} />
+              {photo ? t('presets.use.photoReplace') : t('presets.use.photoChoose')}
+              <input type="file" accept={TEMPLATE_IMAGE_ACCEPT} disabled={photoBusy} aria-label={t('presets.use.photoChoose')} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(event) => { const file = event.target.files?.[0] || null; event.target.value = ''; return choosePhoto(file); }} />
             </label>
             {photo && <button type="button" onClick={() => choosePhoto(null)} aria-label={t('presets.use.photoRemove')} className="vx-press inline-flex min-h-12 min-w-12 items-center justify-center rounded-full text-vx-fg-muted hover:text-vx-fg">×</button>}
           </div>
-          <p className="mt-2 text-xs leading-5 text-vx-fg-muted">{t('presets.use.photoPrivacy')}</p>
-          {templateClip && <p role="note" className="mt-2 text-xs leading-5 text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}
-          {preset.kind === 'image' && <details className="mt-1">
-            <summary className="cursor-pointer py-2 text-xs font-semibold text-vx-fg-muted hover:text-vx-fg">{t('presets.photoExample.title')}</summary>
-            <TemplatePhotoExample kind="scene" />
-          </details>}
         </fieldset>
       )}
       {imagePhotoRequired && !photo && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.use.photoRequired')}</p>}
+      {templateClip && inline && <TemplateClipComposer preset={preset} photo={photo} value={clipPrompt} onChange={setClipPrompt} onRemove={() => choosePhoto(null)} />}
       {imagePhotoRequired && !model && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.fidelity.blocked')}</p>}
       {referenceModel && !photo && <p className="mt-3 text-sm text-vx-fg-muted">{t('presets.use.referenceNote', { model: referenceModel.name, credits: referenceModel.credits })}</p>}
       {photo && referenceModel && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.use.referenceSwitched', { model: referenceModel.name })}</p>}
@@ -254,38 +245,36 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
       {inline && !(generationBlocked || promptBlocked || !model) && (
         <TemplateGenerate preset={preset} model={model} prompt={templateClip ? clipPrompt : prompt} aspect={aspect} aspectOptions={aspectOptions} durationSeconds={durationSeconds} unitCost={credits} photo={takesPhoto ? photo : null} photos={boundCount ? photos : undefined} requiredCount={boundCount} preparing={photoBusy} needsPhoto={requiredImage} templateClip={templateClip} />
       )}
-      {!inline && studioAction}
-      <p className="mt-2 text-xs leading-5 text-vx-fg-muted">{t("presets.use.refunds")}</p>
-      <details className="mt-3 border-t border-vx-border">
-        <summary className="cursor-pointer py-3 text-sm font-semibold text-vx-fg-muted hover:text-vx-fg">
-          {t('model.facts.heading')}
-          <span className="ms-2 font-normal">{[aspect, durationSeconds && t('presets.use.seconds', { count: durationSeconds })].filter(Boolean).join(' · ')}</span>
-        </summary>
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          {modelChoices.length > 1 && <div className="col-span-2"><dt className="text-vx-fg-muted">{t("label.Models")}</dt><dd><select aria-label={t("label.Model picker")} value={modelId} onChange={(event) => pickModel(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{modelChoices.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></dd></div>}
-          {aspectOptions.length > 0 && <div className="col-span-2 min-w-0"><dt className="text-vx-fg-muted">{t("presets.use.aspect")}</dt><dd><select aria-label={t("presets.use.aspect")} value={aspect} onChange={(event) => setPickedAspect(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{aspectOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></dd></div>}
-          {isVideo && <div className="col-span-2 min-w-0"><dt className="text-vx-fg-muted">{t("presets.use.clip")}</dt><dd><select aria-label={t("presets.use.clipLength")} value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{durationOptions.map((seconds) => <option key={seconds} value={seconds}>{t('presets.use.lengthCost', { length: t('presets.use.seconds', { count: seconds }), credits: costFor(seconds) })}</option>)}</select></dd></div>}
-        </dl>
-        {templateClip && inline && <TemplateClipComposer preset={preset} photo={photo} value={clipPrompt} onChange={setClipPrompt} onRemove={() => choosePhoto(null)} />}
-        {inline && studioAction}
-        {FILM_STUDIO_ENABLED && !templateClip && isVideo && <div className="mt-4 border-t border-vx-border pt-4">
-          <p className="text-sm font-semibold">{t("presets.use.longer")}</p>
-          <p className="mt-1 text-[13px] text-vx-fg-muted">{t("presets.use.filmPlan")}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <select aria-label={t("presets.use.target")} value={targetSeconds} onChange={(event) => setTargetSeconds(Number(event.target.value))} className="rounded-lg border border-vx-border bg-vx-base px-3 py-2 text-sm font-bold">
-              {[30, 60, 90, 120].map((seconds) => <option key={seconds} value={seconds}>{t('presets.use.seconds', { count: seconds })}</option>)}
-            </select>
-            <button type="button" onClick={buildFilm} disabled={generationDisabled} className="vx-press rounded-full border border-vx-accent px-5 py-2 text-sm font-extrabold text-vx-accent disabled:opacity-50">{t("presets.use.build")}</button>
-          </div>
-        </div>}
-        <div className="mt-4 border-t border-vx-border pt-4">
-          <p className="text-sm font-semibold">{t("presets.use.chatTitle")}</p>
-          <p className="mt-1 text-[13px] text-vx-fg-muted">{t("presets.use.chatPlan")}</p>
-          <Link href="/app/chat?skill=prompt-writer" onClick={handToChat} aria-disabled={chatBlocked} className="vx-press inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent aria-disabled:opacity-50">
-            {t("presets.use.openChat")}
-          </Link>
+      {!templateClip && <button
+        type="button"
+        onClick={use}
+        disabled={generationDisabled || opening}
+        aria-busy={opening || undefined}
+        className={`${inline ? 'vx-press mt-6 ms-3 inline-flex items-center gap-4 rounded-full border border-vx-accent px-6 py-3.5 font-extrabold text-vx-accent hover:bg-vx-accent/10' : 'vx-press mt-6 inline-flex items-center gap-4 rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover'} ${opening ? 'cursor-wait' : 'disabled:opacity-50'}`}
+      >
+        <span>{inline ? t('presets.use.editBeforeGenerating') : takesPhoto && photo ? t('presets.use.withPhoto') : preset.inspired ? t("presets.use.similar") : t("presets.use.template")}</span>
+        {opening
+          ? <span className="grid w-[3.5ch] place-items-center"><Spinner size={18} /></span>
+          : <span className="font-vx-mono vx-num text-[15px] font-bold">{credits == null ? "—" : `${credits} cr`}</span>}
+      </button>}
+      {FILM_STUDIO_ENABLED && !templateClip && isVideo && <div className="mt-6 rounded-xl border border-vx-border bg-vx-panel/40 p-4">
+        <p className="font-bold">{t("presets.use.longer")}</p>
+        <p className="mt-1 text-[13px] text-vx-fg-muted">{t("presets.use.filmPlan")}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <select aria-label={t("presets.use.target")} value={targetSeconds} onChange={(event) => setTargetSeconds(Number(event.target.value))} className="rounded-lg border border-vx-border bg-vx-base px-3 py-2 text-sm font-bold">
+            {[30, 60, 90, 120].map((seconds) => <option key={seconds} value={seconds}>{t('presets.use.seconds', { count: seconds })}</option>)}
+          </select>
+          <button type="button" onClick={buildFilm} disabled={generationDisabled} className="vx-press rounded-full border border-vx-accent px-5 py-2 text-sm font-extrabold text-vx-accent disabled:opacity-50">{t("presets.use.build")}</button>
         </div>
-      </details>
+      </div>}
+      <div className="mt-3 rounded-xl border border-vx-border bg-vx-panel/40 p-4">
+        <p className="font-bold">{t("presets.use.chatTitle")}</p>
+        <p className="mt-1 text-[13px] text-vx-fg-muted">{t("presets.use.chatPlan")}</p>
+        <Link href="/app/chat?skill=prompt-writer" onClick={handToChat} aria-disabled={chatBlocked} className="vx-press mt-3 inline-flex aria-disabled:opacity-50 rounded-full border border-vx-accent px-5 py-2 text-sm font-extrabold text-vx-accent">
+          {t("presets.use.openChat")}
+        </Link>
+      </div>
+      <p className="mt-3 text-[13px] text-vx-fg-muted">{t("presets.use.refunds")}</p>
       {handoffError === 'studio' && <p role="alert" className="mt-3 text-[13px] text-vx-danger">{rich(t('presets.use.handoff'), { studio: <a href={href} className="underline">{t('presets.use.openStudio')}</a> })}</p>}
       {handoffError === 'chat' && <p role="alert" className="mt-3 text-[13px] text-vx-danger">{rich(t('presets.use.chatHandoff'), { chat: <a href="/app/chat?skill=prompt-writer" className="underline">{t('label.LLM Chat')}</a> })}</p>}
       {handoffError === 'chatLimit' && <p role="alert" className="mt-3 text-[13px] text-vx-danger">{t('public.TemplateRecipe.chatMessageTooLong', { count: prompt.length, max: CHAT_USER_TEXT_MAX })}</p>}

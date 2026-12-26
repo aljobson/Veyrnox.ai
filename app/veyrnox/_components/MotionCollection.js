@@ -282,6 +282,8 @@ export function MotionCollection() {
       {artboard!==null && <DesignWorkshop initial={artboard} catalog={catalog} say={say} />}
       {library && <MotionProjects say={say} catalog={catalog} open={(value,key,offer)=>{
         setSlug(key);
+        setResume(null);
+        setCardOptions(null);
         setSimple(Boolean(offer));
         open(value);
       }}/>}

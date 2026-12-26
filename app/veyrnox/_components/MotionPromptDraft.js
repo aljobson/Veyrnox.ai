@@ -34,7 +34,12 @@ export function TemplatePhoto({ reference, select, say, busy, setBusy }) {
       const bitmap = await readPhoto(input);
       bitmap.close();
       if (file.current) select({ file: input, label: input.name });
-    } catch { setError(true); }
+    } catch {
+      if (file.current) {
+        select(null);
+        setError(true);
+      }
+    }
     finally { if (file.current) setBusy(false); }
   }
   return (

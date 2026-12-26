@@ -30,6 +30,7 @@ export function SwapComposer({ offer }) {
   const ready = swapImageCounts(offer).includes(a?.files?.length) && ['ready', 'not_charged', 'refunded', 'refund_pending', 'upload_error'].includes(a.state);
   const error = a?.state === 'photo_error' ? t(swapErrorKey(a.errorCode)) : '';
   const canGenerate = Boolean(ready && online && accountId && offer.name && !busy);
+  const photoHelp = t('presets.photoExample.title');
   const canReplace = !busy && !attempts.some(item => unsettled(item));
   const choice = useResolvedSwap()?.choice ?? null, choiceLocked = attempts.some(item => CHOICE_LOCK.has(item.state));
   const feedback = useRef(null), sending = ['uploading', 'submitting'].includes(a?.state), uploadError = a?.state === 'upload_error';
@@ -56,7 +57,8 @@ export function SwapComposer({ offer }) {
     {Array.from({ length: people }, (_, person) => {
       const mine = fullBody ? a?.urls : a?.urls?.slice(person * 2, person * 2 + 2);
       const label = people === 2 ? t('presets.swap.personPhoto', { role: offer.roles[person] }) : t('presets.swap.photo');
-      const locked = person === 1 && !a?.files, showError = error && (people === 1 || (a?.photoPerson ?? 0) === person);
+      const locked = person === 1 && (!a?.files || !!a.body);
+      const showError = error && (people === 1 || (a?.photoPerson ?? 0) === person);
       const prepared = mine?.length === 2 || mine?.length === 3;
       return <fieldset key={person} className="min-w-0" data-swap-person={person + 1}>
         <legend className="mb-1.5 text-sm font-semibold">{people === 2 && <span className="me-2 text-vx-accent">{person + 1}</span>}{label}</legend>
@@ -85,11 +87,15 @@ export function SwapComposer({ offer }) {
       {a.state === 'photo_error' && a.photo && <button type="button" className={swapControl} onClick={() => void swapActions.choose(offer.id, a.photo, a.photoPerson ?? 0, { fullBody })}>{t('presets.swap.retry')}</button>}
     </div>}
     <details className="text-sm">
-      <summary className="cursor-pointer py-2 font-semibold text-vx-accent">{t('presets.photoExample.title')}</summary>
+      <summary className="cursor-pointer py-2 font-semibold text-vx-accent">{photoHelp}</summary>
       <p id={`${field}-help`} className="mb-2 text-vx-fg-muted">{t(people === 2 ? 'presets.swap.twoGuidance' : fullBody ? 'presets.swap.fullBodyGuidance' : 'presets.swap.guidance')}</p>
       <TemplatePhotoExample kind={fullBody ? 'fullBody' : 'face'} limits="swap" />
       <p className="mt-2 text-vx-fg-muted">{t('presets.swap.scene')}</p>
     </details>
+    <p className="text-xs leading-relaxed text-vx-fg-muted">{t('presets.swap.rights')}{' '}
+      <a className="underline underline-offset-2" href="/legal/terms">{t('presets.swap.terms')}</a> · <a className="underline underline-offset-2" href="/legal/aup">{t('presets.swap.aup')}</a>
+    </p>
+    <p className="text-xs leading-relaxed text-vx-fg-muted">{t('presets.swap.privacy')}</p>
     {!online && <p role="status">{t('presets.swap.offline')}</p>}
     {!accountId && <p role="status">{t('presets.swap.session')} <button className={swapControl} onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t('presets.swap.signin')}</button></p>}
     {!offer.name && <p role="status">{t('presets.swap.loading')}</p>}
@@ -101,16 +107,13 @@ export function SwapComposer({ offer }) {
       </div>
     </details>}
     {choice && choiceLocked && <p id={`${field}-choice-locked`} role="status" className="text-sm text-vx-fg-muted">{t('presets.swap.modelLocked')}</p>}
-    <p className="text-xs leading-relaxed text-vx-fg-muted">{t('presets.swap.rights')}{' '}
-      <a className="underline underline-offset-2" href="/legal/terms">{t('presets.swap.terms')}</a> · <a className="underline underline-offset-2" href="/legal/aup">{t('presets.swap.aup')}</a>
-    </p>
+    {choice && <p className="sr-only" role="status">{t('presets.swap.price', { credits: offer.credits })}</p>}
     <button type="button" className={`vx-press min-h-12 w-full rounded-xl bg-vx-accent px-4 py-3 font-bold text-vx-accent-ink tabular-nums enabled:hover:bg-vx-accent-hover ${canGenerate ? '' : 'opacity-60'}`} disabled={!canGenerate}
       onClick={guard({ kind: 'video', balance, price: offer.credits }, () => {
         if (sending) return;
         tap.current = a?.body ? { key: null, previous: a.key } : { key: a?.key ?? null, previous: null };
         void Promise.resolve(swapActions.submit(offer.id, offer)).catch(() => { tap.current = null; });
       })}>{t('presets.swap.generate')} · {t('pricing.cards.credits', { credits: offer.credits })}</button>
-    <p className="text-xs leading-relaxed text-vx-fg-muted">{t('presets.swap.privacy')}</p>
     {sending && <p ref={feedback} role="status" data-swap-feedback>{t('presets.swap.sending')}{slow ? ` ${t('presets.swap.slow')}` : ''}</p>}
     {uploadError && <p ref={feedback} role="alert" className="text-sm text-vx-danger" data-swap-feedback>{t(swapErrorKey(a.errorCode))}</p>}
   </section>;
