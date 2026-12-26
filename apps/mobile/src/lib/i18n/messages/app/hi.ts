@@ -4757,7 +4757,7 @@ export default {
   "referrals.codesonlyworkfornewaccounts": "कोड केवल नए खातों के लिए काम करते हैं।",
   "referrals.couldnotloadthisCheckyourconnection": "यह लोड नहीं हो सका। अपना कनेक्शन जाँचें।",
   "referrals.couldnotusethatcodeTryagain": "वह कोड इस्तेमाल नहीं हो सका। फिर कोशिश करें।",
-  "referrals.doneYourfriendearnsCreditswhenyou": "हो गया। आपका पहला क्रेडिट पैक खरीदने पर आपके दोस्त को क्रेडिट मिलेंगे।",
+  "referrals.doneYourfriendearnsCreditswhenyou": "हो गया। जब आप क्रेडिट के लिए भुगतान करते हैं, तो आपके दोस्त को क्रेडिट मिल सकते हैं।",
   "referrals.friendsreferralcode10lettersand": "दोस्त का रेफ़रल कोड, 10 अक्षर और अंक",
   "referrals.haveafriendscode": "दोस्त का कोड है?",
   "referrals.makeAIimagesvideoandaudiowith": "Veyrnox.ai पर मेरे साथ AI इमेज, वीडियो और ऑडियो बनाएँ: {value1}",

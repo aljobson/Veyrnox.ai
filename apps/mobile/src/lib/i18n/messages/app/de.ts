@@ -4758,7 +4758,7 @@ export default {
   "referrals.codesonlyworkfornewaccounts": "Codes funktionieren nur für neue Konten.",
   "referrals.couldnotloadthisCheckyourconnection": "Das konnte nicht geladen werden. Prüfe deine Verbindung.",
   "referrals.couldnotusethatcodeTryagain": "Dieser Code konnte nicht verwendet werden. Versuche es erneut.",
-  "referrals.doneYourfriendearnsCreditswhenyou": "Fertig. Dein Freund erhält Credits, wenn du dein erstes Credit-Paket kaufst.",
+  "referrals.doneYourfriendearnsCreditswhenyou": "Fertig. Dein Freund kann Credits erhalten, wenn du für Credits bezahlst.",
   "referrals.friendsreferralcode10lettersand": "Empfehlungscode eines Freundes, 10 Buchstaben und Zahlen",
   "referrals.haveafriendscode": "Hast du den Code eines Freundes?",
   "referrals.makeAIimagesvideoandaudiowith": "Erstelle mit mir KI-Bilder, Video und Audio auf Veyrnox.ai: {value1}",
