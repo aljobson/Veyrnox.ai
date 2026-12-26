@@ -22,8 +22,11 @@ export async function GET(req) {
     try {
         const made = await rpc('referral_code_for', { p_auth_id: authId }, cfg);
         if (!made || made.ok !== true) return json(made?.code === 'USER_NOT_FOUND' ? { error: 'user_not_provisioned' } : { error: 'referrals_unavailable' }, made?.code === 'USER_NOT_FOUND' ? 409 : 502);
-        const read = await rpc('referral_summary', { p_auth_id: authId }, cfg);
-        const summary = read?.ok === true ? read : {};
+        const summary = await rpc('referral_summary', { p_auth_id: authId }, cfg);
+        if (summary?.ok !== true) {
+            console.error('[referrals] summary refused');
+            return json({ error: 'referrals_unavailable' }, 502);
+        }
         return json({
             enabled: true, code: made.code, referred: count(summary.referred),
             pending: count(summary.pending_credits), earned: count(summary.earned_credits), program: program(summary.program),

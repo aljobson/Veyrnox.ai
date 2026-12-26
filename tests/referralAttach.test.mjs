@@ -75,6 +75,11 @@ test('summary: an unprovisioned account and a database failure answer with typed
     try { const res = await get(); assert.equal(res.status, 409); assert.equal((await res.json()).error, 'user_not_provisioned'); } finally { net.restore(); }
     net = network({ referral_code_for: new Error('boom: secret detail') });
     try { const res = await get(); assert.equal(res.status, 502); assert.deepEqual(await res.json(), { error: 'referrals_unavailable' }); } finally { net.restore(); }
+    // Zeros and the first-Pack terms must never stand in for totals that could not be read.
+    for (const summary of [{ ok: false, code: 'USER_NOT_FOUND' }, {}]) {
+        net = network({ referral_code_for: { ok: true, code: CODE }, referral_summary: summary });
+        try { const res = await get(); assert.equal(res.status, 502); assert.deepEqual(await res.json(), { error: 'referrals_unavailable' }); } finally { net.restore(); }
+    }
 }));
 
 test('attach: signed out is refused and flag off is a 404 with no database work', () => withFlag(undefined, async () => {

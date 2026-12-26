@@ -98,7 +98,9 @@ for (const document of LEGAL_DOCUMENTS) {
       },
     }[document];
     if (earlierCopy) {
-      if (document === 'terms') assert.match(data.messages.b014, /13,400 credits per calendar month/);
+      const referralKey = { terms: 'b014', refund: 'b011', privacy: 'b067' }[document];
+      if (referralKey) assert.doesNotMatch(data.messages[referralKey], /first credit pack|\b10%|buy a credit pack/i, 'live referral wording covers every payment for credits');
+      if (document === 'terms') assert.match(data.messages.b014, /pays for credits.*20 friends and 13,400 credits per calendar month/);
       if (document === 'terms' || document === 'refund') assert.doesNotMatch(data.messages[{ terms: 'b009', refund: 'b007' }[document]], /\b50\b/);
       data = { ...data, messages: { ...data.messages, ...earlierCopy } };
     }
