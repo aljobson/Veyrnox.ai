@@ -275,6 +275,14 @@ test('the layout and preview controls sit beside the title, not at the end of th
     }
     expect(inFilterRow(button(t('library.type.favourites')) ?? text(t('library.type.favourites'))[0])).toBe(true);
 });
+test('the two icon buttons keep a full tap target and do not touch', async () => {
+    await render();
+    const [pause, layout] = [t('cinemaUpload.pause'), t('library.view.list')].map(button);
+    for (const control of [pause, layout]) expect(RN.StyleSheet.flatten(control.props.style)).toMatchObject({ minWidth: 44, minHeight: 44 });
+    let row = layout.parent;
+    while (row && RN.StyleSheet.flatten(row.props.style)?.flexDirection !== 'row') row = row.parent;
+    expect(RN.StyleSheet.flatten(row!.props.style).gap).toBeGreaterThan(0);
+});
 test('the layout button switches to rows and then offers the grid', async () => {
     await render();
     await act(async () => button(t('library.view.list')).props.onClick({ nativeEvent: {} }));

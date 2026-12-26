@@ -439,7 +439,7 @@ const sheets = themedStyles((p) => ({
     barScroll: { flexGrow: 0, flexShrink: 0, marginBottom: ds.space.sm },
     bar: { flexDirection: 'row', gap: ds.space.sm },
     screen: { flex: 1, backgroundColor: p.bg, paddingHorizontal: ds.space.gutter, paddingVertical: ds.space.lg },
-    titleRow: { flexDirection: 'row', alignItems: 'center' },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs },
     heading: { flex: 1, color: p.textPrimary },
     viewButton: { paddingHorizontal: 0 },
     headerActions: { flexDirection: 'row', gap: ds.space.sm, marginTop: ds.space.xs, marginBottom: ds.space.sm },
