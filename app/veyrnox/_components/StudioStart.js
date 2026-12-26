@@ -13,6 +13,7 @@ import { outputDurationLabel } from '../_lib/chatMedia';
 import { creditLabel } from '../_lib/modelPricing';
 import { CREATE_KINDS, HANDED_OVER } from '../_lib/createKinds';
 import { PromptCount, PromptOver } from './PromptCount';
+import { StudioPicker, ModelMark } from './StudioPicker';
 import { Icon } from './Icon';
 import styles from './StudioFrame.module.css';
 
@@ -24,13 +25,13 @@ export function StudioTitle({ mode }) {
   return <p>{say(mode ? mode + 'Title' : 'home')}</p>;
 }
 
-export function StudioBanner() {
+export function StudioBanner({ mode }) {
   const { t } = useI18n();
   const say = studioCopy(t);
   const [visible, setVisible] = useState(true);
   if (!visible) return null;
   return <div className={styles.banner}>
-    <a href="#gallery-season">
+    <a href={mode ? '/app#gallery-season' : '#gallery-season'}>
       <strong>{say('collection')}</strong>
       <span>{say('see')}</span>
     </a>
@@ -86,21 +87,8 @@ export function StudioComposer({
       </div>
       <div className={styles.controls}>
         {music ? <span>{t('slip.quoted')}</span> : <>
-          <select aria-label={t('slip.model')} value={model.id} onChange={e => setModelId(e.target.value)}>
-            {choices.map(m => <option key={m.id} value={m.id}>{nameOf(m)}</option>)}
-          </select>
-          {ratio && <select aria-label={say('aspect')} value={ratio} onChange={e => setAspect(e.target.value)}>
-            {options.map(value => <option key={value}>{value}</option>)}
-          </select>}
-          {video && (lengths.length > 1
-            ? <select aria-label={t('slip.length')} value={seconds} onChange={e => setSeconds(Number(e.target.value))}>
-              {lengths.map(s => <option key={s} value={s}>{outputDurationLabel(model, s)}</option>)}
-            </select> : <span>{outputDurationLabel(model, seconds)}</span>)}
-          {tier ? <select aria-label={say('resolution')} value={tier.id}
-            onChange={e => setResolution({ model: model.id, id: e.target.value })}>
-            {model.resolutionTiers.options.map(option => <option key={option.id}>{option.id}</option>)}
-          </select> : model.presentation?.resolutionLabel && <span>{model.presentation.resolutionLabel}</span>}
-          <button type="submit" disabled={promptTooLong} aria-label={say('settings')} title={say('settings')}><Icon name="sliders" size={18} /></button>
+          <StudioPicker {...{ video, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
+            ratio, setAspect, tier, setResolution, priceReady, say, t }} />
         </>}
         <button type="submit" className={styles.generate} disabled={promptTooLong}>
           {t('slip.generate')}
@@ -137,7 +125,7 @@ export function StudioModels({ models, kind }) {
           kind === 'video' && outputDurationLabel(model, seconds),
           creditLabel(unitPrice(model, tier, seconds))].filter(Boolean);
         return <Link key={model.id} href={'/app/create?model=' + publicModelId(model.id)} prefetch={false}>
-          <Icon name={kind} size={26} />
+          <ModelMark model={model} />
           <span><strong>{names(model)}</strong><small>{details.join(' · ')}</small></span>
           <Icon name="arrowUpRight" />
         </Link>;

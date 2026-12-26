@@ -13,6 +13,67 @@ const SHARPEN_GAIN = 1.5;
 const SHARPEN_CORING = 2;
 const RELIGHT_STRENGTH = 0.5;
 
+const luma = (r,g,b) => 0.2126*r + 0.7152*g + 0.0722*b;
+
+// Mean colour per Rec. 709 luma bin. Interpolate absent levels rather
+// than substituting black for a colour missing from the reference.
+export function makePalette(rgba) {
+  const sums = new Float64Array(256 * 3);
+  const weights = new Float64Array(256);
+  for (let i = 0; i + 3 < rgba.length; i += 4) {
+    const alpha = rgba[i+3] / 255;
+    if (!alpha) continue;
+    const bin = Math.round(luma(rgba[i], rgba[i+1], rgba[i+2]));
+    weights[bin] += alpha;
+    for (let c = 0; c < 3; c++) sums[bin*3+c] += alpha * rgba[i+c];
+  }
+  const known = [];
+  for (let bin = 0; bin < 256; bin++) if (weights[bin]) known.push(bin);
+  const mean = (bin,c) => sums[bin*3+c] / weights[bin];
+  let next = 0;
+  return Array.from({ length:256 }, (_, bin) => {
+    if (!known.length) return [bin,bin,bin];
+    while (next < known.length && known[next] < bin) next++;
+    const lo = known[next-1] ?? known[0];
+    const hi = known[next] ?? lo;
+    const t = hi === lo ? 0 : (bin-lo) / (hi-lo);
+    return [0,1,2].map(c => Math.round(mean(lo,c)*(1-t) + mean(hi,c)*t));
+  });
+}
+
+export function createLookPass(reference, percent) {
+  const palette = makePalette(reference);
+  const strength = Math.max(0, Math.min(1, percent / 100));
+  // Smooth chroma across neighbouring tones without flattening shadows,
+  // highlights or textures. One shared table prevents frame-to-frame flicker.
+  const table = new Float32Array(3 * 256);
+  for (let bin = 0; bin < 256; bin++) {
+    const colours = palette.slice(Math.max(0, bin-5), bin+6);
+    for (const rgb of colours) {
+      const y = luma(...rgb);
+      for (let c = 0; c < 3; c++) table[bin*3+c] += (rgb[c]-y) / colours.length;
+    }
+  }
+  const swatches = [24,56,88,120,152,184,216,248].map(n => 'rgb(' + palette[n].join(' ') + ')');
+  function paint(ctx,width,height) {
+    const rows = Math.max(1, Math.floor(BAND_PIXELS / width));
+    for (let top = 0; top < height; top += rows) {
+      const image = ctx.getImageData(0, top, width, Math.min(rows, height-top));
+      const data = image.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const y = luma(data[i], data[i+1], data[i+2]);
+        const base = Math.round(y)*3;
+        for (let c = 0; c < 3; c++) {
+          const value = data[i+c];
+          data[i+c] = value + strength * (y + table[base+c] - value);
+        }
+      }
+      ctx.putImageData(image, 0, top);
+    }
+  }
+  return { paint, swatches };
+}
+
 export const PICTURE_DEFAULT_ANGLE = 315;
 export const PICTURE_LIMITS = {
   denoise: [0, 100],

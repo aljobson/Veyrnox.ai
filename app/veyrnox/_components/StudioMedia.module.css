@@ -3,11 +3,11 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: #ffdab9;
+  color: #a2f9e6;
   background:
-    radial-gradient(ellipse 78% 65% at 72% 9%, #ff985784, transparent 75%),
-    repeating-radial-gradient(ellipse 170% 72% at 30% -14%, transparent 0 12px, #ffb78526 13px 14px, transparent 15px 20px),
-    linear-gradient(148deg, #672f21, #3e201d 46%, #120f17 82%);
+    radial-gradient(ellipse 78% 65% at 72% 9%, #3ee6c47d, transparent 75%),
+    repeating-radial-gradient(ellipse 170% 72% at 30% -14%, transparent 0 12px, #8de7d426 13px 14px, transparent 15px 20px),
+    linear-gradient(148deg, #14544b, #0e312c 46%, #111214 82%);
 }
 .media > svg { transform: translateY(-20%) rotate(-8deg); }
 .media > img, .media > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -16,7 +16,7 @@
   margin-block: 16px;
   border: 1px solid rgb(var(--vx-fg) / .12);
   border-radius: 22px;
-  background: radial-gradient(ellipse 85% 95px at 50% -25px,#f668373b,transparent),rgb(var(--vx-panel) / .45);
+  background: radial-gradient(ellipse 85% 95px at 50% -25px,rgb(var(--vx-accent) / .15),transparent),rgb(var(--vx-panel) / .45);
 }
 .loading p { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-bottom: 16px; }
 .loading p > svg { color: rgb(var(--vx-accent)); }

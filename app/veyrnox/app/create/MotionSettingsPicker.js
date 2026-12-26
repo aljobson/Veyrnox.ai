@@ -25,6 +25,8 @@ import { ReferenceSequence } from '../../_components/ReferenceSequence';
 import { remixOptions, frameFields } from '../../_lib/createWorkflows.js';
 
 const editorRoute = STUDIO_DESTINATIONS.find(item=>item.key==='editor')?.href;
+const imageSizes = ['1K','2K','4K'];
+const movieSizes = ['480p','720p','1080p','4K'];
 const CreateDesk = dynamic(() => import('../../_components/CreateDesk'), { ssr:false });
 const FinishGeneratedImage = dynamic(() => import('../../_components/FinishGeneratedImage'), { ssr:false });
 const FinishGeneratedVideo = dynamic(() => import('../../_components/FinishGeneratedVideo'), { ssr:false });
@@ -270,7 +272,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     {['video','image'].includes(model.kind) && <label className="block">{tr('delivery')}
       <select className={field} value={target} onChange={e=>setTarget(e.target.value)}>
         <option value="">{tr('asGenerated')}</option>
-        {(model.kind==='image' ? ['1K','2K','4K'] : ['480p','720p','1080p','4K']).map(size=>
+        {(model.kind==='image' ? imageSizes : movieSizes).map(size=>
           <option key={size} value={size}>{size}{size==='4K' && model.kind==='video' ? ' · 16:9' : ''} · {tr('localSize')}</option>)}
       </select>
       {target && <span className="text-xs text-vx-fg-muted">{tr('deliveryNote')}</span>}
@@ -344,22 +346,29 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
 }
 
 // Sidebar links can switch workflows without unmounting Create.
-function WorkflowRoute({ setMode, setFilmTool, setOpen, setLocal, setApplied }) {
+function WorkflowRoute({ setMode, setFilmTool, setOpen, setLocal, setApplied, setExportSize }) {
   const params = useSearchParams();
   const key = params.get('workflow');
   const local = params.get('finish') === '1';
   const tool = params.get('filmTool');
+  // Export presets belong to the local resize tools only. Never use them
+  // to set the generation tier, billing, or an unrelated editor workflow.
+  const sizes = key === 'video' && (!tool || tool === 'resize') ? movieSizes : key === 'image' ? imageSizes : [];
+  const requested = params.getAll('exportSize');
+  const preset = local && params.getAll('workflow').length === 1 && params.getAll('finish').length === 1 &&
+    requested.length === 1 && sizes.includes(requested[0]) ? requested[0] : '';
   useEffect(() => {
     if (!Object.hasOwn(workflows, key)) return;
     const frame = requestAnimationFrame(() => {
       setMode(key);
       setFilmTool(tool);
+      setExportSize(preset);
       setOpen(true);
       setApplied(false);
       setLocal(local && !!finishingMode(key));
     });
     return () => cancelAnimationFrame(frame);
-  }, [key, local, tool, setMode, setFilmTool, setOpen, setApplied, setLocal]);
+  }, [key, local, tool, preset, setMode, setFilmTool, setOpen, setApplied, setLocal, setExportSize]);
   return null;
 }
 
@@ -367,6 +376,7 @@ export function MotionSettingsPicker({ state, onExample }) {
   const [mode, setMode] = useState('video');
   const [open, setOpen] = useState(false);
   const [filmTool,setFilmTool] = useState(null);
+  const [exportSize,setExportSize] = useState('');
   const [local, setLocal] = useState(false);
   const finish = finishingMode(mode);
   const tr = finishingText(state.t);
@@ -378,7 +388,9 @@ export function MotionSettingsPicker({ state, onExample }) {
     setLocal(useLocal);
     const url = new URL(window.location.href);
     setFilmTool(null);
+    setExportSize('');
     url.searchParams.delete('filmTool');
+    url.searchParams.delete('exportSize');
     url.searchParams.set('workflow', next);
     if (useLocal) url.searchParams.set('finish', '1');
     else url.searchParams.delete('finish');
@@ -392,7 +404,7 @@ export function MotionSettingsPicker({ state, onExample }) {
   const videos = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('video/'));
   return <>
     <Suspense fallback={null}>
-      <WorkflowRoute {...{ setMode, setFilmTool, setOpen, setLocal, setApplied }} />
+      <WorkflowRoute {...{ setMode, setFilmTool, setOpen, setLocal, setApplied, setExportSize }} />
     </Suspense>
     {images.length > 0 && <FinishGeneratedImage jobs={images} draft={draft} />}
     {videos.length > 0 && <FinishGeneratedVideo jobs={videos} say={tr} draft={draft} />}
@@ -415,7 +427,9 @@ export function MotionSettingsPicker({ state, onExample }) {
       </div>}
       {finish && <button type="button" className={button + ' w-full'} aria-pressed={local}
         onClick={() => select(mode, !local)}>{tr(local ? 'back' : finish === 'photo' ? 'localPhoto' : 'local')}</button>}
-      {local && (finish === 'photo' ? <PhotoWorkbench /> : <WorkflowFinisher mode={finish} say={tr} key={mode} tool={filmTool} />)}
+      {local && (finish === 'photo'
+        ? <PhotoWorkbench key={mode+exportSize} target={exportSize.toLowerCase()} />
+        : <WorkflowFinisher mode={finish} say={tr} key={mode+exportSize} tool={filmTool} target={exportSize} />)}
       <div hidden={local}><Settings label={tr} onExample={onExample} key={mode} mode={mode} state={state} say={say} apply={next => { setDraft(next); setApplied(true); setOpen(false); }} /></div>
       {mode !== 'sound' && mode !== 'upscale' && <details data-testid="studio-shortcuts" className="space-y-2">
         <summary className="cursor-pointer py-2 font-semibold">{tr(finish === 'photo' ? 'productTools' : 'moreShots')}</summary>

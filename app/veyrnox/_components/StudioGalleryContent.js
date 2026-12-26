@@ -32,12 +32,19 @@ const cards = motionTemplates.filter(({ id }) => motionMedia(id)).map(({ id, nam
 const remixes = homeCollectionsCopy.groups.find(({ id }) => id === 'remixes').clips.map(([, name, id]) => ({
   id, name, group: 'remix', href: '/app/templates?studioCard=' + id + '#motion-templates', ...remixMedia(id),
 }));
-const selected = (...ids) => ids.map(id => cards.find(card => card.id === id)).filter(Boolean);
+const catalogue = [...remixes, ...cards];
+const selected = (...ids) => ids.map(id => catalogue.find(card => card.id === id)).filter(Boolean);
 const seasonal = selected('winter', 'ornament', 'frost', 'gift-wrap', 'midnight', 'autumn',
   'birthday', 'invite', 'wedding', 'festival', 'halloween', 'graduation');
 const recommendations = [...remixes, ...selected('pet-dance', 'wildlife', 'duet', 'petals', 'dance')];
 const shelves = [
-  ['remix', recommendations],
+  ['remix', selected('paper-city', 'pet-dance', 'field', 'splash', 'wildlife', 'winter', 'duet', 'petals', 'dance')],
+  ['trending', selected(
+    'cloudfall', 'paper-city', 'in-hand', 'light-trail', 'eyewear', 'zoom',
+    'backyard-orbit', 'pet-school', 'drive', 'petal-rain', 'giant', 'river',
+    'profile', 'orbit', 'echo', 'wipe', 'miniature', 'pocket-size',
+    'crane', 'levitate', 'freeze', 'billboard', 'trailer', 'floating',
+  )],
   ...['social', 'effects', 'fashion', 'launch', 'shop', 'present', 'creator', 'motion', 'stories',
     'spaces', 'beauty', 'design', 'rhythm'].map(id => [id, cards.filter(card => card.group === id)]),
 ];
@@ -54,7 +61,10 @@ function Poster({ card, say, prices }) {
       onFocus={event => { if (event.target.matches(':focus-visible')) preview(); }}
       onBlur={() => setPlaying(false)}>
       <StudioMedia poster={card.poster} src={card.src} playing={playing} />
-      <span>{say('card.' + card.id, card.name)}
+      <span className={styles.caption}>{say('card.' + card.id, card.name)}
+        {card.group === 'remix' && <span className={styles.remix}>
+          <Icon name="shuffle" size={15} />{say('remix')}
+        </span>}
         <small>{prices[card.id]}</small>
       </span>
     </Link>
@@ -175,7 +185,7 @@ export default function StudioGallery({ home = false, shelvesOnly = false }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
   const term = query.trim().toLowerCase();
-  const results = (filter || term) && [...remixes, ...cards].filter(card => {
+  const results = (filter || term) && catalogue.filter(card => {
     if (filter && filter !== 'type.' + card.group && !goals[filter]?.includes(card.group)
       && !(filter === 'viral' && card.group === 'remix')) return false;
     return !term || [say('card.' + card.id, card.name), card.collection, card.headline, say('type.' + card.group)]
