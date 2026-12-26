@@ -19,6 +19,7 @@
 import { NextResponse } from 'next/server';
 import { rpc } from '../../../../../../packages/db/supabase-client.js';
 import { adminGate, rpcFailure, rpcRefusal, readJsonObject, idempotencyKey, UUID_RE, NO_STORE } from '../../../../../../lib/adminGate.js';
+import { adminCreditGrantsOn } from '../../../../../../lib/appRuntime.js';
 
 const WHERE = 'api/v1/admin/users/ledger';
 const MAX_GRANT = 100000;
@@ -50,7 +51,7 @@ export async function GET(req) {
 export async function POST(req) {
     const g = await adminGate(req);
     if (g.response) return g.response;
-    if (process.env.ADMIN_CREDIT_GRANTS_ENABLED !== 'true') return NextResponse.json({ error: 'grants_not_open' }, { status: 503, headers: NO_STORE });
+    if (!adminCreditGrantsOn()) return NextResponse.json({ error: 'grants_not_open' }, { status: 503, headers: NO_STORE });
     const rawMfa = req.headers.get('x-veyrnox-auth-mfa-at');
     const mfaAt = rawMfa && /^\d+$/.test(rawMfa) ? Number(rawMfa) : NaN;
     const nowSec = Math.floor(Date.now() / 1000);
