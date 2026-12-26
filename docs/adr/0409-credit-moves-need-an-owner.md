@@ -27,5 +27,6 @@ found both.
 - To pay credits to a frozen account, unfreeze it first. Nothing else grants through this function: refunds, top-ups, subscriptions and
   sign-up credits use their own functions and are unchanged.
 - To let another role move credits, change the matrix in a new migration and its mirror.
+- This covers credits only. Other administrator functions that check `is_admin` alone are not changed here.
 - Still open: there is no total cap, no second approver and no block on an owner granting to their own account.
 - 0747 changes functions only and writes no data. The Worker before it keeps working; it shows a role refusal as `not_admin`.
