@@ -97,6 +97,12 @@ test('a grid tile runs its picture to the card edge and pads only the words', as
     const words = RN.StyleSheet.flatten(text('Model')[0].parent!.props.style);
     expect(Number(words.paddingHorizontal)).toBeGreaterThan(0);
 });
+test.each([2, 3])('facts line up with the words above them in %i columns', async columns => {
+    await renderAudio({ grid: true, columns, facts: <RN.Text>Beat facts</RN.Text> });
+    const inset = (node: { props: any }) => Number(RN.StyleSheet.flatten(node.props.style)?.paddingHorizontal ?? 0);
+    const facts = text('Beat facts')[0].parent!;
+    expect(inset(facts) + inset(facts.parent!)).toBe(inset(text('Model')[0].parent!));
+});
 test('a list row keeps its small inset picture', async () => {
     await renderAudio();
     expect(picture().props.flush).toBe(false);
