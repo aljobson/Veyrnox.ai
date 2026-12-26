@@ -232,4 +232,10 @@ export const WEB_ROUTE_DISPOSITIONS: readonly WebRouteDisposition[] = MOBILE_FEA
     mobileHref: '/speech',
     status: 'gap',
     reason: 'Own-voice cloning is off by default (ownVoice flag) and has no native screen yet; Speech is the safe fallback (ADR-0404).',
-});
+}, ...['/app/trends', '/trends'].map((webHref) => ({
+    webHref,
+    featureId: 'templates' as const,
+    mobileHref: '/create/presets',
+    status: 'gap' as const,
+    reason: 'The Trends gallery is on the website only for now; Templates is the safe fallback.',
+})));
