@@ -62,9 +62,9 @@ test('all record modules and shared provenance contain no identity or normalized
     }
   }
   const captured = Object.entries(SOURCE_PROMPT_RECORDS).filter(([, r]) => r.sourcePromptAvailable && typeof r.prompt === 'string');
-  assert.equal(captured.filter(([id]) => Object.hasOwn(IMAGE_SOURCE_PROMPT_RECORDS, id)).length, 52 + 40);
+  assert.equal(captured.filter(([id]) => Object.hasOwn(IMAGE_SOURCE_PROMPT_RECORDS, id)).length, 52 + 40 + 54);
   assert.equal(captured.filter(([id]) => !Object.hasOwn(IMAGE_SOURCE_PROMPT_RECORDS, id)).length, 772 + 46 + 30 + 59);
-  assert.equal(captured.length, 774 + 96 + 30 + 59 + 40);
+  assert.equal(captured.length, 774 + 96 + 30 + 59 + 40 + 54);
 });
 
 test('image photo policy, source aspects, translated categories and catalog models are preserved', () => {
