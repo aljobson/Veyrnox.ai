@@ -1,11 +1,11 @@
 .features {
-  --on-photo-accent: #3ee6c4;
+  --warm: var(--studio-accent, #ff703b);
   container: features / inline-size;
   min-width: 0;
 }
 
 .features :is(a, button):focus-visible {
-  outline: 3px solid var(--on-photo-accent);
+  outline: 3px solid var(--warm);
   outline-offset: -3px;
 }
 
@@ -29,7 +29,7 @@
   position: absolute;
   inset: 1px;
   border-radius: inherit;
-  border: 3px solid var(--on-photo-accent);
+  border: 3px solid var(--warm);
   box-shadow: inset 0 0 0 1px #101010;
 }
 
@@ -118,7 +118,7 @@
   font-weight: 900;
   transform: scaleX(.62);
   transform-origin: left;
-  background: linear-gradient(100deg, white 8%, #c1fff0 35%, var(--on-photo-accent) 76%);
+  background: linear-gradient(100deg, white 8%, #ffdcc3 35%, var(--warm) 76%);
   background-clip: text;
   color: transparent;
   filter: drop-shadow(1px 1px 4px #060301);
@@ -132,8 +132,8 @@
   padding: .06em .2em;
   border-radius: .12em;
   transform: rotate(-5deg);
-  background: var(--studio-orange, #ff8751);
-  color: #150b05;
+  background: var(--warm);
+  color: #110e0a;
   font-size: .54em;
   font-weight: 900;
   letter-spacing: -.05em;
@@ -141,7 +141,7 @@
 }
 
 .lockup {
-  --vx-accent: 62 230 196;
+  --vx-accent: 255 111 53;
   justify-content: center;
   gap: .18em;
   font-size: 4.25cqi;
@@ -150,7 +150,7 @@
 .lockup em {
   margin-inline-start: .25em;
   font: italic 600 2em/1 Georgia, serif;
-  color: var(--on-photo-accent);
+  color: var(--warm);
   letter-spacing: -.045em;
 }
 
@@ -181,8 +181,8 @@
   border-radius: 18px;
   color: white;
   background:
-    radial-gradient(ellipse 65% 50% at 95% 100%, #2fc8ab, #16877491 50%, transparent 85%),
-    radial-gradient(ellipse 90% 50% at 25% 115%, #fa8346, #ad522b70 58%, transparent),
+    radial-gradient(ellipse 65% 50% at 95% 100%, #ff9c32, #f45124a6 50%, transparent 85%),
+    radial-gradient(ellipse 90% 50% at 25% 115%, #ff8622, #de3929b0 58%, transparent),
     #101011;
   box-shadow: inset 0 0 0 1px #ffffff1e;
 }
@@ -202,7 +202,7 @@
 
 .invite em {
   display: block;
-  color: var(--studio-orange, #ff8751);
+  color: var(--warm);
   font-style: normal;
 }
 
@@ -211,12 +211,12 @@
   display: block;
   border-radius: 100px;
   text-transform: uppercase;
-  background: var(--on-photo-accent);
-  color: #06231f;
+  background: var(--warm);
+  color: #150b05;
   font-size: clamp(13px, 8cqi, 16px);
   line-height: 1.15;
   font-weight: 800;
-  box-shadow: 0 5px 10px #02181554;
+  box-shadow: 0 5px 10px #4f180549;
 }
 
 .slider {

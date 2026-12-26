@@ -1,4 +1,5 @@
 .gallery {
+  --ember: var(--studio-accent, #ff723d);
   --gap: 16px;
   --columns: 6;
   --tile: rgb(var(--vx-fg) / .055);
@@ -11,7 +12,7 @@
 }
 
 .gallery button { cursor: pointer; }
-.gallery :is(button, a):focus-visible { outline: 2px solid rgb(var(--vx-accent)); outline-offset: -3px; }
+.gallery :is(button, a):focus-visible { outline: 2px solid var(--ember); outline-offset: -3px; }
 
 .search {
   display: flex;
@@ -23,13 +24,13 @@
   border-radius: 14px;
   background:
     linear-gradient(rgb(var(--vx-panel) / .97) 0 0) padding-box,
-    linear-gradient(105deg, transparent 10%, rgb(var(--vx-accent) / .42), transparent 90%) border-box;
+    linear-gradient(105deg, transparent 10%, #ff8b5680, transparent 90%) border-box;
   border: 1px solid transparent;
   color: rgb(var(--vx-fg-muted));
-  box-shadow: 0 -9px 44px -18px rgb(var(--vx-accent) / .36);
+  box-shadow: 0 -9px 44px -18px #fe602e89;
   cursor: text;
 }
-.search:focus-within { border-color: rgb(var(--vx-accent)); }
+.search:focus-within { border-color: var(--ember); }
 .search input {
   flex: 1;
   min-width: 0;
@@ -55,18 +56,18 @@
   box-shadow: inset 1px 1px rgb(var(--vx-fg) / .03);
 }
 .filters button {
-  min-height: 32px;
+  min-height: 33px;
   padding: 4px 12px;
   gap: 5px;
   border-radius: 30px;
   font-size: 12px;
   color: rgb(var(--vx-fg-body));
 }
-.filters svg { color: rgb(var(--vx-accent)); }
+.filters svg { color: light-dark(#973b1b, #ffb392); }
 .filters button:is(:hover, [aria-pressed=true]), .explore button:is(:hover, [aria-pressed=true]) {
   color: rgb(var(--vx-fg));
-  border-color: rgb(var(--vx-accent));
-  background: color-mix(in srgb, rgb(var(--vx-accent)) 17%, transparent);
+  border-color: var(--ember);
+  background: color-mix(in srgb, var(--ember) 17%, transparent);
 }
 .discovery h2 { margin: 32px 0 16px; font-size: 18px; line-height: 28px; font-weight: 600; }
 .explore { align-items: flex-start; font-size: 14px; }
@@ -109,10 +110,10 @@
   padding: 23px;
   border-radius: 24px;
   background:
-    radial-gradient(ellipse 79% 85px at 82% -17px, rgb(var(--vx-accent) / .32), rgb(var(--vx-accent) / .062) 59%, transparent 100%) padding-box,
-    radial-gradient(ellipse 31% 92px at 7% -30px, #ff7a384a, transparent) padding-box,
+    radial-gradient(ellipse 79% 85px at 82% -17px, #ff652e91, #ec562321 59%, transparent 100%) padding-box,
+    radial-gradient(ellipse 55px 70% at 0 -64px, #fc632f7a, transparent) padding-box,
     linear-gradient(rgb(var(--vx-base) / .99) 0 0) padding-box,
-    linear-gradient(162deg, #ff905864, rgb(var(--vx-accent) / .21) 15%, rgb(var(--vx-fg) / .05) 40%) border-box;
+    linear-gradient(162deg, #ee7742b0, #8637198a 15%, rgb(var(--vx-fg) / .05) 40%) border-box;
   border: 1px solid transparent;
 }
 .shelf header {
@@ -136,7 +137,7 @@
   transform: scaleX(.57);
   overflow-wrap: anywhere;
 }
-.titles em { font-style: normal; color: rgb(var(--vx-accent)); }
+.titles em { font-style: normal; color: light-dark(#a4340e, var(--ember)); }
 .action {
   display: inline-flex;
   align-items: center;
@@ -145,14 +146,14 @@
   min-height: 42px;
   padding: 8px 30px;
   border-radius: 999px;
-  background: rgb(var(--vx-accent));
-  box-shadow: inset 0 -3px 0 #07231e36, 0 6px 16px #04171220;
-  color: rgb(var(--vx-accent-ink));
+  background: linear-gradient(165deg, #ff5929, var(--ember));
+  box-shadow: inset 0 -3px 0 #521a064d, 0 6px 16px #1906012b;
+  color: #180a05;
   font-size: 16px;
   font-weight: 600;
   text-align: center;
 }
-.gallery .action:focus-visible { outline-color: rgb(var(--vx-accent-ink)); outline-offset: -5px; }
+.gallery .action:focus-visible { outline-color: #180a05; outline-offset: -5px; }
 .action:hover { filter: brightness(1.12); }
 .viewport { position: relative; container-type: inline-size; }
 .track, .grid {
@@ -212,14 +213,14 @@
   border: 1px solid #ffffff38;
   border-radius: 999px;
   color: white;
-  background: #0a0a0bd9;
+  background: #100d0cce;
   font-size: 12px;
   font-weight: 600;
 }
-.remix svg { color: var(--studio-orange, #ff8751); }
+.remix svg { color: #ffb392; }
 .poster:is(:hover, :focus-visible) .remix {
-  color: rgb(var(--vx-accent-ink));
-  background: rgb(var(--vx-accent));
+  color: #180a05;
+  background: var(--ember);
   border-color: transparent;
 }
 .poster:is(:hover, :focus-visible) .remix svg { color: inherit; }
@@ -227,7 +228,7 @@
   display: block;
   font-size: 12px;
   margin-top: 5px;
-  color: #ffda91;
+  color: #ffc2a8;
   font-variant-numeric: tabular-nums;
 }
 .back, .forward {
