@@ -168,3 +168,21 @@
   .controls { gap: 4px; }
   .composer { min-height: 195px; }
 }
+.hero[data-mode] { margin-bottom: 64px; }
+.hero[data-mode] > p { margin-bottom: 44px; }
+.models { margin: 56px 0; }
+.models header, .models a { display: flex; align-items: center; gap: 12px; }
+.models header { justify-content: space-between; margin-bottom: 16px; }
+.models h2 { font-size: 19px; font-weight: 600; }
+.models header a { font-size: 13px; }
+.models > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.models > div a { border: 1px solid var(--hairline); border-radius: 14px; background: rgb(var(--vx-fg) / .025); padding: 16px; }
+.models > div a:hover { border-color: rgb(var(--vx-accent)); }
+.models span { flex: 1; font-size: 15px; }
+.models small { display: block; color: rgb(var(--vx-fg-muted)); }
+@media (max-width: 970px) { .models > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .models > div { grid-template-columns: 1fr; }
+  .hero[data-mode] { margin-bottom: 32px; }
+  .hero[data-mode] > p { margin-bottom: 20px; }
+}

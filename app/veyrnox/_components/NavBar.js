@@ -308,15 +308,16 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
   const sidebarSections = sharedNav ? sharedSidebarSections(t, flags) : studioSidebarSections(t, flags);
   // Keep the first three destinations together on the creation surfaces.
   // All gated links still come from the same list as the rest of the app.
-  const studio = !immersive && ['explore', 'templates', 'create'].includes(activeKey);
+  const studio = !immersive && ['explore', 'templates', 'create', 'video', 'image'].includes(activeKey);
+  const mediums = ['video', 'image'].map(kind => ({
+    key: kind, href: '/app?studio=' + kind, label: t('home.models.' + kind), icon: kind,
+  }));
   const firstLinks = ['create', 'templates'];
   const groups = studio ? [
     { id: 'start', fixed: true, items: firstLinks.flatMap(key => sidebarSections.flatMap(section => section.items.filter(item => item.key === key))) },
     ...sidebarSections.map((section, index) => ({
       ...section, items: [
-        ...(index ? [] : ['video', 'image'].map(kind => ({
-          href: '/app/create?workflow=' + kind, label: t('home.models.' + kind), icon: kind,
-        }))),
+        ...(index ? [] : mediums),
         ...section.items.filter(item => !firstLinks.includes(item.key)),
       ],
     })),
@@ -401,7 +402,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
         {!immersive && <Logo wordmark className="hidden sm:inline-flex" />}
       </Link>
       <MobileMenu
-        items={menuItems}
+        items={studio ? [...mediums, ...menuItems] : menuItems}
         languageMenu
         grouped={sharedNav}
         activeHref={activeCandidates.find((item) => item.key === activeKey)?.href}

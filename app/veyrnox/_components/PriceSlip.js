@@ -24,7 +24,7 @@ import { cancelSongHandoff } from '../../lib/songHandoff.mjs';
 const CHOICE = 'vx-press rounded-full px-3.5 py-1.5 text-xs font-semibold text-vx-fg-body pointer-coarse:min-h-11 aria-pressed:bg-vx-fg aria-pressed:text-vx-base';
 
 /** `priceReady` false: the live catalog has not answered yet, so no price is shown rather than one that may change. */
-export function PriceSlip({ models, priceReady = true, onStart, composer: Composer }) {
+export function PriceSlip({ models, priceReady = true, onStart, mode, composer: Composer }) {
   const router = useRouter();
   const { t, locale } = useI18n();
   const creationModels = useMemo(() => models.filter((m) => m.kind === 'image' || m.kind === 'video'), [models]);
@@ -34,7 +34,8 @@ export function PriceSlip({ models, priceReady = true, onStart, composer: Compos
     [open],
   );
   const starterVideo = useMemo(() => starterVideoModel(open), [open]);
-  const starter = Composer ? starterVideo || preferred : preferred;
+  const starter = mode === 'image' ? promptModels(open, 'image')[0] || preferred
+    : Composer ? starterVideo || preferred : preferred;
   // One naming function for the select and the price line, so the picker
   // never prints the same name for two models.
   const nameOf = useMemo(() => distinctShelfNames(creationModels), [creationModels]);
@@ -69,7 +70,7 @@ export function PriceSlip({ models, priceReady = true, onStart, composer: Compos
     if (kind !== model.kind) setModelId(kindStart[kind].id);
   }
 
-  function onSubmit(e, aspect) {
+  function onSubmit(e, aspect, resolution, publicId) {
     e.preventDefault();
     if (promptTooLong) return;
     onStart?.();
@@ -79,13 +80,15 @@ export function PriceSlip({ models, priceReady = true, onStart, composer: Compos
     } catch {
       // Private mode or storage off: the studio opens with its own sample prompt.
     }
-    const qs = new URLSearchParams({ model: model.id });
+    const qs = new URLSearchParams({ model: publicId || model.id });
+    if (model.resolutionTiers?.options?.some(tier => tier.id === resolution)) qs.set('resolution', resolution);
+    if (model.aspects?.includes(aspect)) qs.set('aspect', aspect);
     if (isVideo && seconds !== 5) qs.set('duration', seconds + 's');
     router.push(`/app/create?${qs.toString()}`);
   }
 
   if (Composer) return <Composer {...{
-    kindNow, kindStart, chooseKind, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
+    mode, kindNow, kindStart, chooseKind, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
     cost, unit, priceReady, prompt, setPrompt, used, max, promptTooLong, onSubmit,
   }} />;
 

@@ -157,7 +157,7 @@ function Discovery({ query, setQuery, filter, setFilter, say }) {
   );
 }
 
-export default function StudioGallery({ home = false }) {
+export default function StudioGallery({ home = false, shelvesOnly = false }) {
   const { t } = useI18n();
   const say = (key, fallback = galleryCopy[key], vars) => tOr(t, 'app.studioGallery.' + key, fallback, vars);
   const { models, live, loading } = useCatalog();
@@ -184,7 +184,7 @@ export default function StudioGallery({ home = false }) {
   return (
     <div className={styles.gallery} data-testid="studio-gallery">
       {home ? <Rail prices={prices} id="season" items={seasonal} say={say} grid /> :
-        <Discovery {...{ query, setQuery, filter, setFilter, say }} />}
+        !shelvesOnly && <Discovery {...{ query, setQuery, filter, setFilter, say }} />}
       {results ? <div>
         <div className={styles.summary}>
           <span role="status">{!results.length ? say('empty') : results.length === 1 ? say('single') :

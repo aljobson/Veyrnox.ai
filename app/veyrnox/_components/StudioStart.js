@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { useI18n } from '../../../components/I18nProvider';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { studioStart } from '../../../lib/i18n/messages/motion/studioStart.mjs';
+import { publicModelId } from '../../../lib/publicModelIds.js';
+import { activeTierOf, unitPrice } from '../_lib/createSwitchPrice';
+import { promptModels } from '../_lib/starterModels';
+import { distinctShelfNames } from '../_lib/tokens';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { creditLabel } from '../_lib/modelPricing';
 import { CREATE_KINDS, HANDED_OVER } from '../_lib/createKinds';
@@ -14,9 +18,9 @@ import styles from './StudioFrame.module.css';
 
 const text = (t, key) => tOr(t, 'app.studioStart.' + key, studioStart[key]);
 
-export function StudioTitle() {
+export function StudioTitle({ mode }) {
   const { t } = useI18n();
-  return <p>{text(t, 'home')}</p>;
+  return <p>{text(t, mode ? mode + 'Title' : 'home')}</p>;
 }
 
 export function StudioBanner() {
@@ -44,23 +48,26 @@ const routes = [
 ];
 
 export function StudioComposer({
-  kindNow, kindStart, chooseKind, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
-  cost, unit, priceReady, prompt, setPrompt, used, max, promptTooLong, onSubmit,
+  mode, kindNow, kindStart, chooseKind, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
+  unit, priceReady, prompt, setPrompt, used, max, promptTooLong, onSubmit,
 }) {
   const { t, locale } = useI18n();
   const [aspect, setAspect] = useState('');
+  const [resolution, setResolution] = useState(null);
+  const tier = activeTierOf(model, resolution?.model === model.id ? resolution.id : '');
+  const cost = unitPrice(model, tier, seconds);
   const options = model.aspects || [];
   const ratio = options.includes(aspect) ? aspect : options[0];
   const video = kindNow === 'video';
   const music = !!HANDED_OVER[kindNow];
   const refMode = video ? 'reference' : 'edit';
   return <>
-    <div className={styles.tabs} role="group" aria-label={t('slip.aria')}>
+    {!mode && <div className={styles.tabs} role="group" aria-label={t('slip.aria')}>
       {['video', 'image'].map(kind => kindStart[kind] && <button key={kind} type="button"
         aria-pressed={kindNow === kind} onClick={() => chooseKind(kind)}>{t('home.models.' + kind)}</button>)}
       <Link href="/app/chat">{text(t, 'assistant')}</Link>
-    </div>
-    <form onSubmit={e => onSubmit(e, ratio)} data-testid="home-prompt" className={styles.composer} aria-label={t('slip.aria')}>
+    </div>}
+    <form onSubmit={e => onSubmit(e, ratio, tier?.id, publicModelId(model.id))} data-testid="home-prompt" className={styles.composer} aria-label={t('slip.aria')}>
       <div className={styles.prompt}>
         {!music && <Link href={'/app/create?workflow=' + refMode} aria-label={text(t, 'reference')} title={text(t, 'reference')}>
           <Icon name="plus" size={18} />
@@ -86,7 +93,10 @@ export function StudioComposer({
             ? <select aria-label={t('slip.length')} value={seconds} onChange={e => setSeconds(Number(e.target.value))}>
               {lengths.map(s => <option key={s} value={s}>{outputDurationLabel(model, s)}</option>)}
             </select> : <span>{outputDurationLabel(model, seconds)}</span>)}
-          {model.presentation?.resolutionLabel && <span>{model.presentation.resolutionLabel}</span>}
+          {tier ? <select aria-label={text(t, 'resolution')} value={tier.id}
+            onChange={e => setResolution({ model: model.id, id: e.target.value })}>
+            {model.resolutionTiers.options.map(option => <option key={option.id}>{option.id}</option>)}
+          </select> : model.presentation?.resolutionLabel && <span>{model.presentation.resolutionLabel}</span>}
           <button type="submit" disabled={promptTooLong} aria-label={text(t, 'settings')} title={text(t, 'settings')}><Icon name="sliders" size={18} /></button>
         </>}
         <button type="submit" className={styles.generate} disabled={promptTooLong}>
@@ -97,12 +107,37 @@ export function StudioComposer({
       </div>
       <p className="sr-only" aria-live="polite">{priceReady && !music ? [nameOf(model), unit, creditLabel(cost), t('slip.back', { n: cost })].join(', ') : ''}</p>
     </form>
-    <div className={styles.chips}>
+    {!mode && <div className={styles.chips}>
       {routes.map(([key, icon, href]) => <Link key={key} href={href} prefetch={false}><Icon name={icon} />{text(t, key)}</Link>)}
       {CREATE_KINDS.filter(([kind]) => HANDED_OVER[kind]).map(([kind, key]) =>
         <button type="button" key={kind} onClick={() => chooseKind(kind)} aria-pressed={kindNow === kind}>
           <Icon name="music" />{t(key)}
         </button>)}
-    </div>
+    </div>}
   </>;
+}
+
+export function StudioModels({ models, kind }) {
+  const { t } = useI18n();
+  const names = distinctShelfNames(models);
+  return <section className={styles.models}>
+    <header>
+      <h2>{text(t, 'models')}</h2>
+      <Link href={'/app/create?workflow=' + kind}>{text(t, 'advanced')}<Icon name="sliders" /></Link>
+    </header>
+    <div>
+      {promptModels(models, kind).map(model => {
+        const seconds = model.durations?.[0] || 5;
+        const tier = activeTierOf(model);
+        const details = [tier?.id || model.presentation?.resolutionLabel,
+          kind === 'video' && outputDurationLabel(model, seconds),
+          creditLabel(unitPrice(model, tier, seconds))].filter(Boolean);
+        return <Link key={model.id} href={'/app/create?model=' + publicModelId(model.id)} prefetch={false}>
+          <Icon name={kind} size={26} />
+          <span><strong>{names(model)}</strong><small>{details.join(' · ')}</small></span>
+          <Icon name="arrowUpRight" />
+        </Link>;
+      })}
+    </div>
+  </section>;
 }

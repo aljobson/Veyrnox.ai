@@ -89,8 +89,9 @@ function TemplateStrip({ say }) {
   }, []);
   function move(direction) {
     const row = track.current;
-    const step = row.children[1].offsetLeft - row.children[0].offsetLeft;
-    row.scrollBy({ left: direction * step });
+    const step = Math.abs(row.children[1].offsetLeft - row.children[0].offsetLeft);
+    const sign = getComputedStyle(row).direction === 'rtl' ? -1 : 1;
+    row.scrollBy({ left: sign * direction * step });
   }
   return (
     <div className={styles.promo}>
