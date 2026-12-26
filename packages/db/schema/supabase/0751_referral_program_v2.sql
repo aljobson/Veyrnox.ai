@@ -1,4 +1,4 @@
--- 0750: referral programme v2 (ADR-0411). A referrer earns 15% in Credits on every Credit Pack, subscription payment and renewal a
+-- 0751: referral programme v2 (ADR-0411). A referrer earns 15% in Credits on every Credit Pack, subscription payment and renewal a
 -- friend makes in the 12 months after joining. Ships OFF: with no row in referral_program_periods the new sweep does nothing and
 -- the first-Pack programme (ADR-0071) runs exactly as before.
 --
@@ -111,7 +111,7 @@ DECLARE
 BEGIN
     IF position(c_new IN v_def) > 0 THEN RETURN; END IF;
     IF length(v_def) - length(replace(v_def, c_old, '')) <> 2 * length(c_old) THEN
-        RAISE EXCEPTION '0750: expected two event inserts in apply_store_generation_event';
+        RAISE EXCEPTION '0751: expected two event inserts in apply_store_generation_event';
     END IF;
     EXECUTE replace(v_def, c_old, c_new);
 END $patch$;
