@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import './globals.css';
 import localFont from "next/font/local";
+import { archivo } from "./siteFonts";
 import ToasterMount from '../components/ToasterMount';
 import AuthGate from '../components/AuthGate.jsx';
 import MfaSignInStepUp from '../components/MfaSignInStepUp.jsx';
@@ -91,8 +92,11 @@ export default async function RootLayout({ children }) {
           {children}
           <SiteChrome analyticsEnabled={analyticsEnabled} />
           <ToasterMount />
-          <AuthGate />
-          <MfaSignInStepUp />
+          {/* These sit outside the pages, so they need the site font set here. */}
+          <div className={`${archivo.variable} font-vx`}>
+            <AuthGate />
+            <MfaSignInStepUp />
+          </div>
           <SessionHydration />
           <JsonLd data={ORG_LD} />
         </AnalyticsProvider>
