@@ -82,15 +82,15 @@ export function LibraryItem({ models = [], job, musicVideo = false, facts, reten
     }
 
     return (
-        <Card style={[styles.card, grid ? [styles.gridCard, columns > 2 && styles.small, { maxWidth: `${100 / columns}%` }] : styles.listRow]}>
+        <Card style={[styles.card, grid ? [styles.gridCard, { maxWidth: `${100 / columns}%` }] : styles.listRow]}>
             <Card accessibilityRole="button" accessibilityLabel={rawText([name, musicVideo ? t('app.music.video.title') : null, statusText, cost, when, retentionText].filter(Boolean).join(', '))} style={[styles.main, !grid && styles.horizontal]} onPress={onOpen} onLongPress={onDelete}
                 accessibilityActions={onDelete ? [{ name: 'delete', label: t('job.delete') }] : undefined}
                 onAccessibilityAction={onDelete ? event => { if (event.nativeEvent.actionName === 'delete') onDelete(); } : undefined}>
                 <View style={grid ? styles.square : styles.thumbnail}>
-                    <LibraryMedia job={job} kind={kind} {...media} labelOutside={!grid || columns > 2} />
-                    {grid && status !== 'ready' && statusText ? <View style={styles.statusChip}><Text variant="caption" tone={bad ? 'danger' : 'accent'}>{statusText}</Text></View> : null}
+                    <LibraryMedia job={job} kind={kind} {...media} labelOutside={!grid || columns > 2} flush={grid} />
+                    {grid && status !== 'ready' && statusText ? <View style={styles.statusChip}><Text variant="caption" style={styles.onMedia}>{statusText}</Text></View> : null}
                 </View>
-                <View style={styles.copy}>
+                <View style={[styles.copy, grid && styles.tileCopy, grid && columns > 2 && styles.smallCopy]}>
                 <Text variant="bodyStrong" tone="primary" style={styles.name} numberOfLines={grid ? 2 : 1}>{name}</Text>
                 {(!grid || columns > 2) && shownFile(job, media?.link) ? <Text variant="caption" tone="secondary">{t('libraryCreate.generated')}</Text> : null}
                 <VideoShapeBadge item={job} />
@@ -99,8 +99,9 @@ export function LibraryItem({ models = [], job, musicVideo = false, facts, reten
                 {retentionText && (columns < 3 || urgent) ? <Text variant="footnote" tone={urgent ? 'danger' : 'tertiary'}>{retentionText}</Text> : null}
                 </View>
             </Card>
+            <View style={[styles.below, grid && styles.tileBelow]}>
             {/* Outside the card's button, whose own label would hide it from a screen reader. */}
-            {facts}
+            {facts ? <View style={grid && [styles.tileFacts, columns > 2 && styles.smallFacts]}>{facts}</View> : null}
             {!grid && kind === 'audio' && audioSeek ? <View style={styles.seek}>
                 <AudioSeekBar {...audioSeek} label={name} testID="library-audio-position" />
             </View> : null}
@@ -119,6 +120,7 @@ export function LibraryItem({ models = [], job, musicVideo = false, facts, reten
                     <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('library.reuseLabel', { name }))} onPress={onReuse} label={t('library.reuse')} />
                 ) : null}
             </View>
+            </View>
         </Card>
     );
 }
@@ -127,14 +129,22 @@ const sheets = themedStyles((p) => ({
 
     card: { paddingVertical: ds.space.md, borderBottomColor: p.borderSubtle, borderBottomWidth: StyleSheet.hairlineWidth, gap: ds.space.sm },
     listRow: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, boxShadow: 'none', borderRadius: 0, paddingHorizontal: 0, backgroundColor: p.bg },
-    gridCard: { flex: 1, margin: ds.space.xs, padding: ds.space.md, backgroundColor: p.bgElevated1, borderColor: p.borderSubtle, borderWidth: 1, borderRadius: ds.radius.md },
-    small: { padding: ds.space.xs },
+    gridCard: { flex: 1, margin: ds.space.xs, padding: 0, paddingVertical: 0, backgroundColor: p.bgElevated1, borderColor: p.borderSubtle, borderWidth: 1, borderRadius: ds.radius.md },
     main: { padding: 0, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent', boxShadow: 'none', gap: ds.space.xs, minHeight: 44 },
-    square: { width: '100%', aspectRatio: 1 },
+    // The picture meets the card's edge, so its top corners follow the card's, inside its 1pt border.
+    square: { width: '100%', aspectRatio: 1, overflow: 'hidden', borderTopLeftRadius: ds.radius.md - 1, borderTopRightRadius: ds.radius.md - 1 },
     thumbnail: { width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE },
     horizontal: { flexDirection: 'row', gap: ds.space.md },
     copy: { flex: 1, gap: ds.space.xs },
-    statusChip: { position: 'absolute', top: ds.space.xs, start: ds.space.xs, borderRadius: ds.radius.xs, padding: ds.space.xs, backgroundColor: p.bgElevated1 },
+    tileCopy: { paddingHorizontal: ds.space.md, paddingTop: ds.space.xs },
+    smallCopy: { paddingHorizontal: ds.space.sm },
+    below: { gap: ds.space.sm },
+    // The icon buttons bring their own padding; the facts are moved in to line up with the words above.
+    tileBelow: { paddingHorizontal: ds.space.xs, paddingBottom: ds.space.xs },
+    tileFacts: { paddingHorizontal: ds.space.sm },
+    smallFacts: { paddingHorizontal: ds.space.xs },
+    statusChip: { position: 'absolute', top: ds.space.xs, start: ds.space.xs, borderRadius: ds.radius.pill, paddingVertical: ds.space.xxs, paddingHorizontal: ds.space.sm, backgroundColor: p.mediaShade },
+    onMedia: { color: p.onMedia },
     name: { color: p.textPrimary, },
     status: { color: p.accent, },
     statusBad: { color: p.danger },

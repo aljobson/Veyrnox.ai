@@ -12,7 +12,7 @@
   `EDITOR_SHARED_TOOLS_ENABLED` is on; the screen says so. Brand assets are listed read-only (type, size, length).
 - **Search** (`/search`): runs on the phone over the app's own screens (with synonyms) and the model catalogue. No
   query leaves the device.
-- **Models** (`/models`) and **What things cost** (`/pricing`): read-only from `GET /api/catalog`, grouped by kind,
+- **Models** (`/models`) and **Pricing** (called "What things cost" until 2026-12-26) (`/pricing`): read-only from `GET /api/catalog`, grouped by kind,
   prices in credits only. Pricing never shows pack prices or any buying link; credits are bought only through the store.
 - **Ask Vey** on Help: `POST /api/v1/help` with the question and up to six turns. Only the answer's words are used; the
   web's pointers to its own buttons are ignored.

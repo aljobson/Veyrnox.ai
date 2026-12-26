@@ -1,8 +1,8 @@
 export default {
     "libraryCreate.generated": "AI generated",
     "libraryCreate.unreachable": "We stopped checking for updates because the server is not responding. Your creations may have finished. Tap Retry to check again.",
-    "libraryCreate.newGeneration": "New generation",
-    "libraryCreate.newNoCharge": "New generation — no charge",
+    "libraryCreate.newGeneration": "Create another",
+    "libraryCreate.newNoCharge": "Create another — no charge",
     "libraryCreate.soundEyebrow": "OPTIONAL FINISHING PASS",
     "libraryCreate.soundTitle": "Add synchronized environmental sound",
     "libraryCreate.soundAction": "Add generated sound",
