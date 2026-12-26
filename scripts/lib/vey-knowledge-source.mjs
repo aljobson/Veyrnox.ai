@@ -149,7 +149,12 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
 
 function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) {
   const route = routeFromPage(root, pageFile);
-  const resolved = modules.map(({ source }) => {
+  // Home visitors only get sampled frames. Private, account-specific MP4
+  // limits belong to the Library and editor guides, not public Home help.
+  const visibleModules = route === '/app'
+    ? modules.filter(({ file }) => !file.endsWith('/Seedance25Actions.js'))
+    : modules;
+  const resolved = visibleModules.map(({ source }) => {
     if (!knowledgeCache.has(source)) knowledgeCache.set(source, {
       copy: resolveI18nSource(source),
       // Preserve nested links while resolving their localized href attributes.
