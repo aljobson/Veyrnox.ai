@@ -900,6 +900,7 @@ const ko = {
     'app.music.video.own.err.inUse': '뮤직비디오가 아직 이 오디오를 사용하고 있습니다. 비디오가 완성되면 삭제하세요.',
     'app.music.video.own.err.off': '지금은 업로드한 오디오를 사용할 수 없습니다. 라이브러리에서 노래를 선택하세요.',
     'app.music.video.own.err.upload': '오디오가 저장되지 않았습니다. 다시 시도하세요.',
+    'musicDiscover.lic.useTemplate': '템플릿으로 사용',
 } as const;
 
 export default ko;

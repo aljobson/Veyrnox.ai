@@ -900,6 +900,7 @@ const ja = {
     'app.music.video.own.err.inUse': 'ミュージックビデオがまだこの音声を使用しています。動画の完成後に削除してください。',
     'app.music.video.own.err.off': 'アップロードした音声は現在利用できません。ライブラリから曲を選んでください。',
     'app.music.video.own.err.upload': '音声は保存されませんでした。もう一度お試しください。',
+    'musicDiscover.lic.useTemplate': 'テンプレートとして使う',
 } as const;
 
 export default ja;
