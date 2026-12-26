@@ -80,7 +80,13 @@ try {
     // One network has failed: the other can still be stopped. Once anything is on its way out, nothing can.
     const p2 = await post(owner, both);
     await q(`UPDATE public.social_post_targets SET publish_status = 'failed', attempts = 1, claimed_at = now() WHERE post_id = $1 AND network = 'instagram'`, [p2.id]);
-    assert.equal((await cancel(owner, p2)).ok, true);
+    const failedAt = async () => (await one(`SELECT next_attempt_at::text AS at FROM public.social_post_targets WHERE post_id = $1 AND network = 'instagram'`, [p2.id])).at;
+    const before = await failedAt();
+    assert.equal((await call('reschedule_social_post_v2', owner.auth, owner.brand, owner.auth, p2.id, p2.scheduled_at, inDays(4))).ok, true);
+    const stopped = await cancel(owner, await one('SELECT id, updated_at::text FROM public.social_posts WHERE id = $1', [p2.id]));
+    assert.equal(stopped.ok, true);
+    assert.equal((await call('restore_social_post_v2', owner.auth, owner.brand, owner.auth, p2.id, stopped.updated_at, inDays(5))).ok, true);
+    assert.equal(await failedAt(), before, 'moving or restoring leaves the network that failed alone');
     for (const [set, why] of [[`publish_status = 'publishing', claimed_at = now()`, 'sending'], [`publish_status = 'published'`, 'sent'], [`attempts = 1, claimed_at = now()`, 'between tries']]) {
         const p = await post(owner, both);
         await q(`UPDATE public.social_post_targets SET ${set} WHERE post_id = $1 AND network = 'instagram'`, [p.id]);

@@ -122,7 +122,7 @@ BEGIN
   IF p_scheduled_at<=clock_timestamp()+interval '1 minute' THEN RETURN jsonb_build_object('ok',false,'code','INVALID_SCHEDULE'); END IF;
   IF v_post.scheduled_at=p_scheduled_at THEN RETURN jsonb_build_object('ok',true,'idempotent',true,'scheduled_at',v_post.scheduled_at); END IF;
   IF v_post.scheduled_at<>p_expected_at THEN RETURN jsonb_build_object('ok',false,'code','SCHEDULE_CHANGED'); END IF;
-  UPDATE public.social_post_targets SET next_attempt_at=p_scheduled_at WHERE post_id=p_post_id;
+  UPDATE public.social_post_targets SET next_attempt_at=p_scheduled_at WHERE post_id=p_post_id AND publish_status='pending';
   UPDATE public.social_posts SET scheduled_at=p_scheduled_at,updated_at=clock_timestamp() WHERE id=p_post_id AND brand_id=p_brand_id;
   INSERT INTO public.social_account_actions(actor_id,brand_id,action,target_id,detail)
     VALUES(v_actor,v_post.brand_id,'rescheduled_post',p_post_id,jsonb_build_object('from',v_post.scheduled_at,'to',p_scheduled_at));
@@ -192,7 +192,7 @@ BEGIN
     RETURN jsonb_build_object('ok',false,'code','RESTORE_UNAVAILABLE'); END IF;
   IF v_post.updated_at<>p_expected_updated_at THEN RETURN jsonb_build_object('ok',false,'code','POST_CHANGED'); END IF;
   IF p_scheduled_at<=clock_timestamp()+interval '1 minute' THEN RETURN jsonb_build_object('ok',false,'code','INVALID_SCHEDULE'); END IF;
-  UPDATE public.social_post_targets SET next_attempt_at=p_scheduled_at WHERE post_id=p_post_id;
+  UPDATE public.social_post_targets SET next_attempt_at=p_scheduled_at WHERE post_id=p_post_id AND publish_status='pending';
   UPDATE public.social_posts SET status='scheduled',scheduled_at=p_scheduled_at,updated_at=clock_timestamp()
     WHERE id=p_post_id AND brand_id=p_brand_id RETURNING updated_at INTO v_updated;
   INSERT INTO public.social_account_actions(actor_id,brand_id,action,target_id,detail)
