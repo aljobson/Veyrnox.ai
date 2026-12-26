@@ -48,7 +48,7 @@ export function createSwapActions(store, { makeKey, processPhoto, upload, gatewa
   async function choose(templateId, file, person = 0, { fullBody = false } = {}) {
     if (!store.owner()) return;
     const last = store.get(templateId).at(-1);
-    const inPlace = Boolean(last && last.files && !last.body && ['ready', 'photo_error'].includes(last.state) && (person === 0 || last.files.length >= 2));
+    const inPlace = Boolean(last && last.files && !last.body && ['ready', 'photo_error', 'upload_error'].includes(last.state) && (person === 0 || last.files.length >= 2));
     if (person === 1 && !inPlace) return;
     let a = last;
     if (!inPlace) {

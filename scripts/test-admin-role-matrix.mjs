@@ -14,7 +14,10 @@ for (const client of [a, b, c]) {
     await client.query("SET statement_timeout='60s'; SET lock_timeout='50s'");
 }
 // Earlier scripts on this database replay older migrations, which put back the functions 0748 changes. Applying it again is a no-op.
-await a.query(await readFile(new URL('../packages/db/schema/supabase/0748_admin_role_matrix_everywhere.sql', import.meta.url), 'utf8'));
+// 0755 follows: it holds the current role matrix and ops_metrics_24h.
+for (const name of ['0748_admin_role_matrix_everywhere', '0755_admin_platform_overview']) {
+    await a.query(await readFile(new URL(`../packages/db/schema/supabase/${name}.sql`, import.meta.url), 'utf8'));
+}
 const one = async (client, sql, args = []) => (await client.query(sql, args)).rows[0];
 const ROLES = ['owner', 'finance', 'support', 'moderator', 'viewer'];
 const NOBODY = randomUUID();

@@ -69,10 +69,10 @@ export function TemplateGenerate({ preset, model, prompt, aspect, aspectOptions,
         onClick={guard({ kind: model?.kind, balance: g.balance, price: g.quote.payable ?? g.quote.total }, (...args) => { tap.current = { previousJob: jobId }; return g.generate(...args); })}
         disabled={!g.canGenerate}
         aria-busy={g.sending || undefined}
-        className="vx-press mt-6 inline-flex w-full items-center justify-between gap-4 rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-50 sm:w-auto"
+        className="vx-press mt-4 inline-flex w-full items-center justify-between gap-4 rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-50"
       >
         <span>{g.sending ? t('app.publish.inbox.sending') : g.confirming ? t('app.create.confirmPrice', { credits: cost }) : failed ? t('recovery.retry') : t('label.Generate')}</span>
-        <span className="font-vx-mono vx-num text-[15px] font-bold">{cost} cr</span>
+        <span className="font-vx-mono vx-num text-[15px] font-bold"><span className="sr-only">{t('presets.use.cost')} </span>{cost} cr</span>
       </button>
       {g.balance != null && g.quote.payable > g.balance && <p role="status" className="mt-2 text-[13px] text-vx-fg-muted">{tOr(t, 'app.create.error.insufficient_balance', ERROR_COPY.insufficient_balance)}</p>}
       {job?.asset_url && <Link href="/app/library" className="vx-press ms-3 mt-6 inline-flex rounded-full border border-vx-border px-5 py-3 text-sm font-bold hover:border-vx-fg-muted">{t('label.Library')}</Link>}

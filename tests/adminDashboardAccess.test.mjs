@@ -74,6 +74,8 @@ async function withEnv(env, run) {
 const ROUTES = [
     ['plans GET', '../app/api/v1/admin/plans/route.js', 'GET', '/api/v1/admin/plans', undefined],
     ['plans POST', '../app/api/v1/admin/plans/route.js', 'POST', '/api/v1/admin/plans', {kind:'pack',id:'web-209',active:false,reason:'Test'}],
+    ['overview GET', '../app/api/v1/admin/overview/route.js', 'GET', '/api/v1/admin/overview', undefined],
+    ['customers GET', '../app/api/v1/admin/customers/route.js', 'GET', '/api/v1/admin/customers', undefined],
     ['traffic GET', '../app/api/v1/admin/traffic/route.js', 'GET', '/api/v1/admin/traffic', undefined],
     ['support GET', '../app/api/v1/admin/support/route.js', 'GET', '/api/v1/admin/support', undefined],
     ['support POST', '../app/api/v1/admin/support/route.js', 'POST', '/api/v1/admin/support', {action:'reply',ticket:USER,body:'Test reply',reason:'support-reply'}],

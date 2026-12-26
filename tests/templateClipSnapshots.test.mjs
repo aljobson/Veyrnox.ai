@@ -24,10 +24,10 @@ function load(file, source, mocks) {
   }, compiled, compiled.exports);
   return compiled.exports;
 }
-// Frozen before this work: mock translations, catalog and imported child components are stable.
+// Only the web recipe disclosure changed. The separate UseTemplate controls retain the original snapshot.
 // The mobile baseline includes the keyboard-safe screen/form wrappers added for
 // landscape reachability. The feature-off content beneath those wrappers is unchanged.
-const FROZEN = { TemplateRecipe: 'b8266a3e7eccadda1ffcb7499f6bd6e887ac1a2765c2b279c5facba518b39e3f', UseTemplate: '19959a30ae93891dcbc91bcf5e17e84ad4cb84656b75f93ef828cea2c388740f', mobile: '50e80ffb1240e87921e72e05aa2a31e2502fc3197ece801eb3242d979e8b6789' };
+const FROZEN = { TemplateRecipe: '173b23ae10dd61e988dbd545be257de9dfe0370ff870d5fd69c886ee252da60e', UseTemplate: '19959a30ae93891dcbc91bcf5e17e84ad4cb84656b75f93ef828cea2c388740f', mobile: '50e80ffb1240e87921e72e05aa2a31e2502fc3197ece801eb3242d979e8b6789' };
 const digest = text => createHash('sha256').update(text).digest('hex');
 const versions = file => [readFileSync(file, 'utf8')];
 const webMocks = {
@@ -59,7 +59,7 @@ const webMocks = {
   './UseTemplate': { UseTemplate: 'use-template' }, './TemplateGenerate': { TemplateGenerate: 'template-generate' },
   './TemplatePhotoSlots': { TemplatePhotoSlots: 'template-photo-slots' }, './TemplateClipComposer': { TemplateClipComposer: 'template-clip-composer' },
 };
-for (const name of ['TemplateRecipe', 'UseTemplate']) test(`${name}: flag-off markup changes only the planned duration-field layout`, () => {
+for (const name of ['TemplateRecipe', 'UseTemplate']) test(`${name}: flag-off markup matches the reviewed template layout`, () => {
   const file = `app/veyrnox/_components/${name}.js`;
   const snapshots = versions(file).map(source => {
     const Component = load(file, source, webMocks)[name];

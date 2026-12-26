@@ -32,10 +32,10 @@ export function SwapTemplatePreview({ id }) {
   const ratio = swapPreviewRatio(template?.clip?.aspectRatio);
   const label = template ? t('presets.detail.preview', { title: presetTitle(template.name) }) : '';
   return <div data-swap-preview aria-busy={template === undefined} style={{ aspectRatio: ratio }}
-    className="relative mx-auto w-full max-w-xs overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
-    {poster && !posterFailed && <img src={poster} alt={label} className="absolute inset-0 h-full w-full object-cover" onError={() => setPosterFailed(true)} />}
+    className="relative mx-auto max-h-[32svh] w-full max-w-sm overflow-hidden rounded-2xl border border-vx-border bg-black md:max-h-[74svh]">
+    {poster && !posterFailed && <img src={poster} alt={label} className="absolute inset-0 h-full w-full object-contain" onError={() => setPosterFailed(true)} />}
     {showVideo && <video src={video} poster={poster && !posterFailed ? poster : undefined} controls playsInline preload={retried ? 'metadata' : 'none'} aria-label={label}
-      onError={() => setVideoFailed(true)} className="absolute inset-0 h-full w-full bg-black object-cover" />}
+      onError={() => setVideoFailed(true)} className="absolute inset-0 h-full w-full bg-black object-contain" />}
     {video && videoFailed && <PreviewFailed name={label} onRetry={() => { setRetried(true); setVideoFailed(false); }} onMedia />}
   </div>;
 }

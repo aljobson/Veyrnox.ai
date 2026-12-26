@@ -9,6 +9,66 @@ import { shotPrompt } from '../_lib/motionTemplates.mjs';
 import { LibraryPicker } from './LibraryPicker.js';
 import { field, button, primary } from './motionControls.js';
 
+export async function readPhoto(input) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(input.type) || input.size > 12 * 1024 * 1024) throw new Error('photo');
+  const original = await createImageBitmap(input);
+  const scale = 2048 / Math.max(original.width, original.height);
+  if (scale >= 1) return original;
+  try {
+    return await createImageBitmap(original, {
+      resizeWidth: Math.max(1, Math.round(original.width * scale)),
+      resizeHeight: Math.max(1, Math.round(original.height * scale)),
+    });
+  } finally { original.close(); }
+}
+
+export function TemplatePhoto({ reference, select, say, busy, setBusy }) {
+  const [library, setLibrary] = useState(false);
+  const [error, setError] = useState(false);
+  const file = useRef(null);
+  async function choose(input) {
+    if (!input) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const bitmap = await readPhoto(input);
+      bitmap.close();
+      if (file.current) select({ file: input, label: input.name });
+    } catch {
+      if (file.current) {
+        select(null);
+        setError(true);
+      }
+    }
+    finally { if (file.current) setBusy(false); }
+  }
+  return (
+    <fieldset disabled={busy} aria-busy={busy} className="min-w-0">
+      <legend className="mb-2 text-sm font-medium text-vx-fg-body">{say('optionalPhoto')}</legend>
+      <input ref={file} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
+        const input = event.target.files?.[0];
+        event.target.value = '';
+        void choose(input);
+      }} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <button type="button" onClick={() => file.current.click()} aria-label={say(reference ? 'changePhoto' : 'choosePhoto')}
+          className="grid h-20 min-w-20 place-items-center overflow-hidden rounded-xl border border-dashed border-vx-accent/60 bg-vx-accent/5 text-sm font-semibold hover:bg-vx-accent/10 md:h-24">
+          {reference ? <ReferenceImage className="size-20 object-cover md:size-24" reference={reference} />
+            : <span className="grid justify-items-center gap-1 px-5"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current text-vx-accent" strokeWidth="2"><path d="M12 4v16M4 12h16" /></svg>{say('choosePhoto')}</span>}
+        </button>
+        <div className="flex flex-col items-start text-sm font-semibold">
+          <button type="button" className="min-h-11 text-vx-accent hover:underline" onClick={() => setLibrary(true)}>{say('pickPhoto')}</button>
+          {reference && <button type="button" className="min-h-11 text-vx-fg-muted hover:underline" onClick={() => { setError(false); select(null); }}>{say('clearReference')}</button>}
+        </div>
+      </div>
+      {reference?.file && <p className="mt-2 text-xs text-vx-fg-muted">{say('photoNotice')}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-vx-warn">{say('fileError')}</p>}
+      {library && <LibraryPicker kind="image" mimeTypes={['image/jpeg', 'image/png', 'image/webp']}
+        onClose={() => setLibrary(false)} onPick={asset => { setError(false); select(asset); setLibrary(false); }} />}
+    </fieldset>
+  );
+}
+
 export function ReferenceImage({ reference, className }) {
   const image = useRef(null);
   useEffect(() => {

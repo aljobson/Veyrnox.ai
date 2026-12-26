@@ -32,7 +32,8 @@ test('there is one public nav, in one order', () => {
     const nav = read('app/veyrnox/_components/NavBar.js');
     const marketing = nav.slice(nav.indexOf('export function MarketingNav'), nav.indexOf('export function AppNav'));
     assert.match(marketing, /PRIMARY_NAV_CATEGORIES\.map\(/, 'the stable desktop links are task-based');
-    assert.match(marketing, /items=\{NAV_CATEGORIES\}[\s\S]*buttonLabel=\{t\('ui\.moreNav'\)\}/, 'More exposes the complete public navigation');
+    assert.match(marketing, /items=\{SITE_MENU\}[\s\S]*buttonLabel=\{t\('ui\.moreNav'\)\}/, 'More exposes the complete public navigation');
+    assert.match(nav, /^const SITE_MENU = NAV_CATEGORIES\.map\(\(item\) => \(\{ \.\.\.item, glyph: /m, 'and only adds an icon to each page');
     assert.doesNotMatch(marketing, /includeStudio/, 'the phone menu must not put app links ahead of the public nav');
     // A compact real nav is visible on laptops and wide screens. The menu
     // keeps the rest reachable without a second row colliding with controls.

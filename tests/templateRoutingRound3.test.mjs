@@ -84,6 +84,34 @@ test('detail runnable verdict and /api/templates detail agree for every bound te
   }
 });
 
+// Apply reviewed class changes only to the old fixture. All other page markup,
+// including links, labels and crop guidance, still compares byte for byte.
+function compactPage(html) {
+  return html
+    .replace('max-w-[1300px] mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-28', 'max-w-[1300px] mx-auto px-4 sm:px-6 pt-4 sm:pt-7 pb-20')
+    .replace('<div class="max-w-[1052px]">', '<div class="mx-auto max-w-[1052px]">')
+    .replace('mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_420px] lg:grid-rows-[auto_1fr] lg:gap-y-0', 'mt-3 grid gap-x-7 gap-y-4 md:grid-cols-[minmax(0,1fr)_minmax(360px,1fr)] md:grid-rows-[auto_1fr]')
+    .replace('lg:col-start-2 lg:row-start-1', 'min-w-0 md:col-start-2 md:row-start-1')
+    .replace('mt-2 vx-display vx-title-detail', 'vx-display vx-title-detail mt-1 text-balance wrap-anywhere')
+    .replace('lg:col-start-1 lg:row-start-1 lg:row-span-2', 'min-w-0 md:col-start-1 md:row-start-1 md:row-span-2')
+    .replace('relative mx-auto max-w-[480px]', 'relative mx-auto max-w-[480px] [&amp;_video]:object-contain [&amp;_div:has(&gt;video)]:max-h-[32svh] md:[&amp;_div:has(&gt;video)]:max-h-[70svh]')
+    .replace('lg:col-start-2 lg:row-start-2', 'min-w-0 md:col-start-2 md:row-start-2');
+}
+
+// Wrap the old prompt and steps in one closed disclosure. Source warnings
+// remain outside it. Keep the entire original control tree in the comparison.
+function compactRecipe(html) {
+  const heading = '<h2 class="mt-8 font-vx-mono text-[11px] tracking-[0.12em] text-vx-fg-muted">Exact community prompt</h2>';
+  const controls = '<div class="mt-8"><dl class="grid grid-cols-2 gap-3 text-[14px]">';
+  const footer = '<p class="mt-3 text-[13px] text-vx-fg-muted">Nothing is charged until you press Generate. Failed generations refund in full.</p></div>';
+  const notice = html.match(/<p role="note" data-source-prompt-duplicate-of="[^"]+"[^>]*>[^<]+<\/p>/)?.[0] ?? '';
+  return html.replace(notice, '')
+    .replace(heading, '<div class="vx-template-panel"><details class="border-t border-vx-border"><summary class="cursor-pointer py-3 text-sm font-semibold text-vx-fg-muted hover:text-vx-fg">Exact community prompt · Details</summary>')
+    .replace('rows="12" dir="auto"', 'rows="8" dir="auto"')
+    .replace(controls, '</details>' + notice + controls)
+    .replace(footer, footer + '</div>');
+}
+
 // Compare the static recipe/detail against base with the same interactive controls
 // on both sides: picker availability and hints have their own F3/F5 render tests.
 const controls = { '../_components/UseTemplate': { UseTemplate: () => null }, './UseTemplate': { UseTemplate: () => null } };
@@ -100,7 +128,7 @@ test('non-bound recipe/detail markup changes only planned duration guidance and 
     for (const step of preset.steps || []) {
       expected = expected.replace(`<li>${escapeText(presetStep(t, step))}</li>`, `<li>${escapeText(presetStep(t, step, durations))}</li>`);
     }
-    assert.equal(previousTemplateSurfaceLayout(withoutPromptCount(after)), expected, `${preset.id}: ${surface}`);
+    assert.equal(previousTemplateSurfaceLayout(withoutPromptCount(after)), compactRecipe(compactPage(expected)), `${preset.id}: ${surface}`);
   }
   const checked = [];
   for (const preset of PRESETS.filter(p => !duplicateKeeperId(p.id) && !['bound', 'blocked-needs-video'].includes(templateContract(p.id)?.class))) {
@@ -121,7 +149,7 @@ test('bound detail differs only in model link/name and reviewed crop guidance; l
   for (const preset of PRESETS.filter(p => !duplicateKeeperId(p.id) && templateContract(p.id)?.class === 'bound')) {
     const params = Promise.resolve({ id: preset.id });
     // Labels moved to the sentence-case style; both sides compare in the older one.
-    const before = previousLabelStyle(old.render(await old.load(page).default({ params })));
+    const before = compactPage(previousLabelStyle(old.render(await old.load(page).default({ params }))));
     const after = withoutPromptCount(now.render(await now.load(page).default({ params })));
     if (before !== previousLabelStyle(after)) changed.push(preset.id);
     let expected = normalize(before);

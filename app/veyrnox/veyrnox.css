@@ -925,3 +925,31 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
 @media (forced-colors: active) {
   .vx-prompt-ring::before, .vx-prompt-ring::after { display: none; }
 }
+
+/* Presets keep one live form. Opening the recipe also reveals its optional
+   settings, without remounting the file inputs or resetting the quote. */
+.vx-template-panel > div:has(> dl) { margin-top: .75rem; }
+.vx-template-panel > div > fieldset { margin-top: .75rem; min-width: 0; }
+.vx-template-panel > div > fieldset label:has(input[type="file"]) {
+  border-radius: .75rem;
+  border-style: dashed;
+  min-height: 3.25rem;
+  justify-content: center;
+  flex: 1;
+}
+.vx-template-panel > div > button {
+  width: 100%;
+  margin: .75rem 0 0;
+  justify-content: center;
+  border-radius: .75rem;
+}
+.vx-template-panel > div > dl select { width: 100%; min-width: 0; }
+.vx-template-panel > div > dl > div:has(select) { grid-column: 1 / -1; }
+.vx-template-panel > details:not([open]) ~ div > dl,
+.vx-template-panel > details:not([open]) ~ div > div:has(> a[href*="/app/chat?skill="]),
+.vx-template-panel > details:not([open]) ~ div > div:has(> div > select),
+.vx-template-panel > details:not([open]) ~ div > [data-testid="template-generate"] + button,
+.vx-template-panel > details:not([open]) ~ div > fieldset [data-photo-example],
+.vx-template-panel > details:not([open]) ~ div > section:has([contenteditable]) {
+  display: none;
+}

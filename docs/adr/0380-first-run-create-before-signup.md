@@ -307,3 +307,4 @@ Phase 7 said that off is the earlier menu, unchanged. The sidebar still is. The 
 order, but now shows them with an icon each, your own pages under Assets and the public site under Browse, as the phone
 app's drawer does, and names its first row Home, as the sidebar does. A public page whose name repeats a studio row (Explore, Tools, Publish) is left
 out while that row is shown; the page itself, the public menu and the footer still link to it. The switch is still off.
+The public site's menu keeps its own rows and headings and shows the same icons.

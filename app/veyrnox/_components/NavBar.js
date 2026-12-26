@@ -88,7 +88,7 @@ export function MarketingNav({ hideAnnouncementOnMobile = false }) {
         <ThemeToggle className="hidden xl:inline-flex" />
         <NavAuthButtons />
         <MobileMenu
-          items={NAV_CATEGORIES}
+          items={SITE_MENU}
           grouped
           buttonLabel={t('ui.moreNav')}
           navLabel={t('ui.moreNav')}
@@ -110,11 +110,13 @@ const SIDE_ICONS = {
   compass: 'compass', template: 'layout', cube: 'cube', book: 'bookOpen', send: 'send', plug: 'plug', slate: 'filmSlate',
   skills: 'sparkle',
 };
-// The public pages in the phone menu have no icon of their own in the site list.
+// The public pages in the phone menus have no icon of their own in the site list.
 const BROWSE_ICONS = {
   '/models': 'cube', '/tools': 'toolbox', '/editors': 'scissors', '/publish': 'send', '/pricing': 'coins', '/#explore': 'compass',
   '/guides': 'bookOpen', '/mcp': 'plug', '/developers': 'treeStructure', '/#faq': 'question', '/social-cinema': 'film',
+  '/app/create?model=nano-banana-a1': 'plus', '/oddlings': 'user', '/app/templates': 'layout', '/app/chat': 'chat', '/app/skills': 'sparkle',
 };
+const SITE_MENU = NAV_CATEGORIES.map((item) => ({ ...item, glyph: BROWSE_ICONS[item.href] }));
 
 function Icon({ name, size = 16, className = '' }) {
   return <SharedIcon name={SIDE_ICONS[name]} size={size} className={className} />;

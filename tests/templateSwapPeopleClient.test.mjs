@@ -6,11 +6,14 @@ import { fetchSwapAvailability, swapRequest } from '../app/veyrnox/_lib/template
 const png = name => Object.assign(new Blob([name], { type: 'image/png' }), { tag: name });
 const two = { id: 'basketball-3', model: 'kling-o1-reference', credits: 47, durationSeconds: 5, role: 'the green character', roles: ['the green character', 'the red character'], people: 2, images: 4 };
 const one = { id: 'community-athlete-identity-swap', model: 'kling-o1-reference', credits: 47, durationSeconds: 5, role: 'the main character', images: 2 };
-function setup(offer = two) {
+function setup(offer = two, failOnce = false) {
   const revoked = [], store = createSwapStore({ revoke: url => revoked.push(url) }); store.session('A');
   let n = 0; const posted = [], uploaded = [];
   const actions = createSwapActions(store, { makeKey: () => `key-${++n}`, processPhoto: async file => { if (file === 'bad') throw Error('no_face'); return ({ files: [png(`${file}-front`), png(`${file}-crop`)] }); },
-    upload: async file => { uploaded.push(file.tag); return `uploads/${file.tag}`; }, objectURL: file => `blob:${file.tag}`, revokeURL: url => revoked.push(url),
+    upload: async file => {
+      if (failOnce) { failOnce = false; throw Error('offline'); }
+      uploaded.push(file.tag); return `uploads/${file.tag}`;
+    }, objectURL: file => `blob:${file.tag}`, revokeURL: url => revoked.push(url),
     gateway: async (path, init) => { posted.push(JSON.parse(init.body)); return { job_id: 'job', balance_after: 1 }; } });
   return { store, actions, revoked, posted, uploaded, draft: () => store.get(offer.id).at(-1) };
 }
@@ -56,6 +59,24 @@ test('submit needs both people: one photo does nothing, four photos upload in or
   assert.equal(posted.length, 1);
   assert.deepEqual(posted[0].references.map(r => r.key), uploaded.map(tag => `uploads/${tag}`));
   assert.equal(posted[0].template_swap, two.id); assert.equal(posted[0].max_charge_credits, 47);
+});
+test('replacing either photo after an interrupted upload retains the other person and the reference order', async () => {
+  for (const person of [0, 1]) {
+    const { actions, draft, uploaded, posted } = setup(two, true);
+    await actions.choose(two.id, 'a');
+    await actions.choose(two.id, 'b', 1);
+    await actions.submit(two.id, two);
+    assert.equal(draft().state, 'upload_error');
+    await actions.choose(two.id, 'c', person);
+    assert.equal(draft().state, 'ready');
+    assert.equal(posted.length, 0);
+    const order = (person === 0 ? ['c', 'b'] : ['a', 'c']).flatMap(id => [id + '-front', id + '-crop']);
+    assert.deepEqual(draft().urls, order.map(part => 'blob:' + part));
+    await actions.submit(two.id, two);
+    assert.deepEqual(uploaded, order);
+    assert.equal(posted.length, 1);
+    assert.deepEqual(posted[0].references.map(ref => ref.key), order.map(part => 'uploads/' + part));
+  }
 });
 test('one-person templates behave as before', async () => {
   const { actions, draft, posted } = setup(one);

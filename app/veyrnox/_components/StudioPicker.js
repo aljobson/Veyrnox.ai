@@ -236,7 +236,10 @@ export function StudioPicker(props) {
           <button type="button" onClick={close}><Icon name="check" />{mode}</button>
           {Object.entries(routes).map(([key, copy]) => ['animate','reference','frames','extend','restyle','edit'].includes(key) ?
             <button key={key} type="button" onClick={() => { close(); reference.choose(key); }}>
-              {say(copy)}<Icon name="plus" size={15} />
+              {key === 'frames' ? <span className="text-start">{say(copy)}
+                <small className="block text-vx-fg-muted">{say('frameSources')}</small>
+              </span> : say(copy)}
+              <Icon name="plus" size={15} />
             </button> :
             <Link key={key} prefetch={false} href={'/app/create?workflow=' + key}>
               {say(copy)}<Icon name="arrowUpRight" />

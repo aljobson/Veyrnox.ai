@@ -3,17 +3,43 @@
 import { useEffect, useRef, useState } from 'react';
 import { studioCards, studioProject } from '../_lib/studioCards.mjs';
 import { paintCard } from '../_lib/cardArt.mjs';
-import { remixMedia } from '../_lib/motionMedia.mjs';
+import { motionMedia, remixMedia } from '../_lib/motionMedia.mjs';
 import { motionQuote } from '../_lib/motionDraft.js';
 import { projectArchive } from '../_lib/projectArchive.mjs';
 import { downloadMotion } from '../_lib/motionExport.mjs';
-import { button, field, primary } from './motionControls.js';
-import { LibraryPicker } from './LibraryPicker.js';
+import { button, field, generate } from './motionControls.js';
+import { TemplatePhoto } from './MotionPromptDraft.js';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
 
 const groups=Array.from(new Set(studioCards.map(item=>item.group)));
 const pixels=(canvas)=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('png'))));
 const colourFor=card=>card.accent || '#71f2cd';
+
+// A style example is display-only. Single shots and sets use the same product art.
+const styleFrames={
+  'smoked-lens':'/showcase/creator-sculptural-sunglasses-ad.jpg',
+  'rose-cap':'/showcase/creator-community-urban-style-walk.jpg',
+  'dog-shades':'/showcase/creator-community-synchronized-pet-portrait.jpg',
+  'black-bag':'three-points', 'watch-detail':'midnight', boots:'floating', sage:'invite', lake:'field',
+  crossing:'/showcase/viral-community-urban-crosswalk-walk.jpg',
+  optics:'thumbnail', tea:'bundle', footwear:'drop-day', fragrance:'in-hand',
+  skin:'/showcase/creator-community-skincare-routine.jpg',
+  'coffee-pack':'demo', jacket:'on-body', time:'midnight', leather:'three-points',
+  table:'listing-set', drink:'weekend', paper:'proof', cycling:'orbit',
+  home:'/showcase/viral-candle-wish-world.jpg', water:'pour',
+  jewellery:'/showcase/creator-community-macro-product-montage.jpg',
+};
+
+function StylePreview({card,say,small=false}) {
+  const key=card.id.replace(/^(shot|set)-/,'');
+  const frame=styleFrames[key] || card.template;
+  const src=frame.startsWith('/') ? frame : motionMedia(frame)+'.jpg';
+  return <span className="relative block overflow-hidden rounded-lg bg-vx-panel">
+    <img src={src} alt="" loading={small?'lazy':'eager'}
+      className={small?'aspect-square w-full object-cover':'h-64 w-full object-contain'} />
+    {!small && <span className="absolute bottom-2 start-2 rounded-lg bg-black/70 px-2 py-1 text-xs text-white">{say('style')}</span>}
+  </span>;
+}
 
 function Artwork({card,title,detail,colour,canvasRef,small=false}) {
   const local=useRef(null);
@@ -33,21 +59,22 @@ function CardEditor({card,say,catalog,launch}) {
   const [colour,setColour]=useState(colourFor(card));
   const [subject,setSubject]=useState(card.subject);
   const [choice,setChoice]=useState('');
-  const [picking,setPicking]=useState(false);
+  const [photoSession,setPhotoSession]=useState(0);
+  const [busy,setBusy]=useState(false);
+  const [reading,setReading]=useState(false);
   const [reference,setReference]=useState(null);
   const video=card.kind==='video';
   useEffect(()=>{
-    if (!video) return;
     let owner=getStoredUserId();
     return onSessionChange(()=>{
       if (owner===getStoredUserId()) return;
       owner=getStoredUserId();
       setReference(null);
-      setPicking(false);
+      setPhotoSession(value=>value+1);
+      setReading(false);
       setChoice('');
     });
-  },[video]);
-  const [busy,setBusy]=useState(false);
+  },[]);
   const [error,setError]=useState(false);
   const ref=useRef(null);
   const active=useRef(false);
@@ -57,8 +84,10 @@ function CardEditor({card,say,catalog,launch}) {
   const ready=(!!reference || !!subject.trim()) && steps.every(step=>!!step.trim());
   const project=studioProject({...card,steps},subject);
   const {live,models,loading,reload}=catalog;
-  const quote=motionQuote(live && !loading ? models : [],project,0,card.kind,!!reference,choice);
-  const options=video ? {reference,choice:quote.selected?.id} : null;
+  const priced=live && !loading ? models : [];
+  const quote=motionQuote(priced,project,0,card.kind,!!reference,choice);
+  const photoAvailable=reading || !!reference || !!motionQuote(priced,project,0,card.kind,true).total;
+  const options={kind:card.kind,reference,choice:quote.selected?.id};
   const ratio=reference && quote.selected?.draft.aspect===null ? say('referenceRatio') : project.ratio;
   const starter=video && remixMedia(card.id);
   const player=useRef(null);
@@ -87,28 +116,16 @@ function CardEditor({card,say,catalog,launch}) {
     } catch {setError(true);}
     finally {setBusy(false);}
   }
+  function open(offer) {
+    player.current?.pause();
+    launch(project,card.kind,offer,options);
+  }
   return <div className="min-w-0 space-y-3 rounded-xl border border-vx-border bg-vx-base p-4">
     <h4 className="text-lg font-bold">{card.name}</h4>
-    {starter && <figure className="space-y-2">
-      <video controls playsInline muted preload="none" className="max-h-80 w-full rounded-xl bg-black"
-        ref={player} poster={starter.poster} src={starter.src} aria-label={say('starterExample')}/>
-      <figcaption className="text-xs text-vx-fg-muted">{say('starterExample')}</figcaption>
-      <a className="inline-flex min-h-11 items-center text-vx-accent underline" href={starter.src}
-        download={'Veyrnox.ai-'+card.id+'.mp4'}>{say('downloadExample')}</a>
-      <div className="flex flex-wrap gap-2" data-testid="shot-cues">
-        {starter.cue.map((time,index)=><button key={time} type="button" className={button} onClick={()=>{
-          const el=player.current;
-          el.currentTime=time;
-          el.play().catch(()=>{});
-        }}>{say('playShot',{number:index+1})}</button>)}
-      </div>
-      {alternative && (untouched(card) || untouched(alternative)) && <button type="button" className={button} onClick={()=>{
-        const next=untouched(card)?alternative:card;
-        setSubject(next.subject);
-        setSteps(next.steps);
-      }}>{say(untouched(card)?'tryVariation':'matchCut')}</button>}
-    </figure>}
-    {artwork && <>
+    {starter && <video controls playsInline muted preload="none" className="max-h-80 w-full rounded-xl bg-black"
+      ref={player} poster={starter.poster} src={starter.src} aria-label={say('starterExample')}/>}
+    {!video && !artwork && <StylePreview card={card} say={say}/>}
+    {artwork && <section className="space-y-3 rounded-xl border border-vx-border p-3">
       <Artwork card={card} title={title} detail={detail} colour={colour} canvasRef={ref}/>
       <div className="flex items-end gap-2">
         <label className="min-w-0 grow">{say('designTitle')}<input type="text" className={field} maxLength={48} value={title} onChange={e=>setTitle(e.target.value)}/></label>
@@ -120,52 +137,62 @@ function CardEditor({card,say,catalog,launch}) {
         <button type="button" disabled={busy} className={button} onClick={()=>download(true)}>{say(card.group==='marks'?'logoArchive':'overlayArchive')}</button>
       </div>
       {error && <p role="alert">{say('designSaveError')}</p>}
-      <p className="text-vx-fg-body">{say(card.group==='marks'?'logoNote':'overlayNote')}</p>
-    </>}
-    <div className={video ? 'space-y-2 rounded-xl border border-vx-field p-3 focus-within:border-vx-accent' : undefined}>
+      <p className="text-xs text-vx-fg-body">{say(card.group==='marks'?'logoNote':'overlayNote')}</p>
+    </section>}
+    {photoAvailable && <TemplatePhoto key={photoSession} reference={reference} say={say} busy={reading} setBusy={setReading}
+      select={value=>{setReference(value);setChoice('');}} />}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-vx-border text-sm text-vx-fg-muted">
+      <span aria-live="polite">{ratio} · {quote.total
+        ? video ? say('clips',{count:steps.length,length:quote.selected.length})
+          : say(steps.length===1?'singleCost':'shotCost',{count:steps.length,price:quote.selected.credits})
+        : say(loading?'checking':'unpriced')}</span>
+      <button type="button" className="min-h-11 font-semibold text-vx-accent hover:underline"
+        disabled={!ready || reading} onClick={()=>open(null)}>{say('editTemplate')}</button>
+    </div>
+    <button type="button" className={generate} aria-live="polite" disabled={loading||!ready||reading}
+      onClick={()=>quote.total?open(quote.selected):reload()}>
+      {quote.total?say('projectGenerate',{total:quote.total}):say(loading?'checking':'priceRetry')}
+    </button>
+    <details data-testid={video?'remix-shots':'image-shots'} className="space-y-3">
+      <summary className="cursor-pointer py-2 font-semibold">{say(video?'editShots':'changeSetup')}</summary>
+      {!!quote.offers.length && <select className={field} aria-label={say('cardModel')} value={quote.selected.id} onChange={e=>setChoice(e.target.value)}>
+        {quote.offers.map(offer=><option value={offer.id} key={offer.id}>{offer.name} {offer.length && !offer.name.includes(offer.length) ? offer.length : ''} · {say('estimate',{count:offer.credits})}</option>)}
+      </select>}
       <label className="block font-semibold">{say('cardSubject')}
-        <textarea className={video ? 'mt-1 block w-full bg-transparent text-sm font-normal text-vx-fg' : field}
-          rows={3} value={subject} placeholder={reference ? card.subject : undefined}
+        <textarea className={field} rows={3} value={subject} placeholder={reference ? card.subject : undefined}
           maxLength={160} onChange={e=>setSubject(e.target.value)}/>
       </label>
-      {video && <div className="flex flex-wrap items-center gap-2">
-        {reference && <img key={reference.id} src={reference.url} alt={reference.label}
-          className="size-12 rounded-lg object-cover" referrerPolicy="no-referrer" />}
-        <button type="button" className={button} onClick={()=>{
-          if (reference) { setReference(null); setChoice(''); }
-          else setPicking(true);
-        }}>{say(reference?'clearReference':'addReference')}</button>
-        {picking && <LibraryPicker kind="image" mimeTypes={['image/jpeg','image/png','image/webp']}
-          onClose={()=>setPicking(false)} onPick={asset=>{
-            setReference(asset);
-            setChoice('');
-            setPicking(false);
-          }} />}
-      </div>}
-    </div>
-    {video ? <details data-testid="remix-shots" className="space-y-3">
-      <summary className="cursor-pointer py-2 font-semibold">{say('editShots')}</summary>
-      {steps.map((step,index)=><label className="block" key={index}>
-        {say('shotNumber',{number:index+1})}
-        <textarea rows={3} className={field} maxLength={200} value={step} onChange={event=>{
-          const next=event.target.value;
-          setSteps(previous=>previous.map((value,i)=>i===index ? next : value));
-        }} />
-      </label>)}
-      <button type="button" className={button} disabled={steps.every((step,i)=>step===card.steps[i])}
-        onClick={()=>setSteps(card.steps)}>{say('restoreShots')}</button>
-    </details> : <ol className="list-inside list-decimal text-vx-fg-body">{steps.map(step=><li key={step}>{step}</li>)}</ol>}
-    {!!quote.offers.length && <select className={field} aria-label={say('cardModel')} value={quote.selected.id} onChange={e=>setChoice(e.target.value)}>
-      {quote.offers.map(offer=><option value={offer.id} key={offer.id}>{offer.name} {offer.length && !offer.name.includes(offer.length) ? offer.length : ''} · {say('estimate',{count:offer.credits})}</option>)}
-    </select>}
-    <p className="text-xs text-vx-fg-muted">{say(video?'cardClips':'cardImages',{count:card.steps.length,ratio})}</p>
-    <div className="flex flex-wrap gap-2">
-      <button type="button" className={button} disabled={!ready} onClick={()=>launch(project,card.kind,null,options)}>{say('editProject')}</button>
-      <button type="button" className={primary} aria-live="polite" disabled={loading||!ready||(live&&!quote.total)}
-        onClick={()=>live?launch(project,card.kind,quote.selected,options):reload()}>
-        {quote.total?say('projectGenerate',{total:quote.total}):say(loading?'checking':live?'priceMissing':'priceRetry')}
-      </button>
-    </div>
+      {starter && <>
+        <a className="inline-flex min-h-11 items-center text-vx-accent underline" href={starter.src}
+          download={'Veyrnox.ai-'+card.id+'.mp4'}>{say('downloadExample')}</a>
+        <div className="flex flex-wrap gap-2" data-testid="shot-cues">
+          {starter.cue.map((time,index)=><button key={time} type="button" className={button} onClick={()=>{
+            const el=player.current;
+            el.currentTime=time;
+            el.play().catch(()=>{});
+          }}>{say('playShot',{number:index+1})}</button>)}
+        </div>
+        {alternative && (untouched(card) || untouched(alternative)) && <button type="button" className={button} onClick={()=>{
+          const next=untouched(card)?alternative:card;
+          setSubject(next.subject);
+          setSteps(next.steps);
+        }}>{say(untouched(card)?'tryVariation':'matchCut')}</button>}
+      </>}
+      {video ? <>
+        {steps.map((step,index)=><label className="block" key={index}>
+          {say('shotNumber',{number:index+1})}
+          <textarea rows={3} className={field} maxLength={200} value={step} onChange={event=>{
+            const next=event.target.value;
+            setSteps(previous=>previous.map((value,i)=>i===index ? next : value));
+          }} />
+        </label>)}
+        <button type="button" className={button} disabled={steps.every((step,i)=>step===card.steps[i])}
+          onClick={()=>setSteps(card.steps)}>{say('restoreShots')}</button>
+      </> : <>
+        <ol className="list-inside list-decimal text-vx-fg-body">{steps.map(step=><li key={step}>{step}</li>)}</ol>
+        <p className="text-xs text-vx-fg-muted">{say('cardImages',{count:card.steps.length,ratio})}</p>
+      </>}
+    </details>
   </div>;
 }
 
@@ -193,6 +220,7 @@ export default function StudioCards({initial,say,catalog,launch}) {
           className="min-h-14 min-w-0 space-y-2 rounded-xl border border-vx-border bg-vx-panel p-2 text-start font-semibold hover:border-vx-accent aria-pressed:border-vx-accent aria-pressed:text-vx-accent">
           {item.kind==='video' && <img src={remixMedia(item.id).poster} alt="" loading="lazy" className="aspect-video w-full rounded-lg object-cover" />}
           {item.title && <Artwork small card={item}/>}
+          {item.kind==='image' && !item.title && <StylePreview card={item} say={say} small/>}
           <span className="block">{item.name}</span>
         </button>)}
       </div>

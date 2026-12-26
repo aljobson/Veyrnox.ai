@@ -63,7 +63,7 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
   function choose(intent = '') {
     picking.current = intent;
     const clip = intent === 'extend' || intent === 'restyle';
-    input.current.accept = (clip ? movies : intent === 'frames' || intent === 'animate' ? photos : [...photos, ...movies]).join(',');
+    input.current.accept = (clip ? movies : intent === 'animate' ? photos : [...photos, ...movies]).join(',');
     input.current.multiple = !clip && intent !== 'animate';
     input.current.click();
   }
@@ -72,13 +72,16 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
     if (!list.length || music || pending.current) return;
     const batch = Array.from(list);
     const movie = operation === 'extend' || operation === 'restyle';
-    if (movie && (batch.length !== 1 || !movies.includes(batch[0].type))) { setError(say('pickClip')); return; }
-    if (operation === 'frames' && (batch.length !== 2 || !batch.every(file => photos.includes(file.type)))) {
+    const oneClip = batch.length === 1 && movies.includes(batch[0].type);
+    const allPhotos = batch.every(file => photos.includes(file.type));
+    const frameClip = operation === 'frames' && oneClip;
+    if (movie && !oneClip) { setError(say('pickClip')); return; }
+    if (operation === 'frames' && (items.length || (!oneClip && !(batch.length === 2 && allPhotos)))) {
       setError(say('pickPair')); return;
     }
-    const count = operation === 'extend' ? 1 : batch.reduce((n, file) => n + (movies.includes(file.type) ? 3 : 1),
+    const count = operation === 'extend' ? 1 : frameClip ? 2 : batch.reduce((n, file) => n + (movies.includes(file.type) ? 3 : 1),
       items.reduce((n, item) => n + item.frames.length, 0));
-    const pair = video && count === 2 && batch.every(file => photos.includes(file.type)) && pairs.length > 0;
+    const pair = video && count === 2 && (allPhotos || frameClip) && pairs.length > 0;
     if (!priceReady || (!offers.length && !pair)) { setError(say('unavailable')); return; }
     const eligible = offers.filter(m => fits(m, count));
     if (pair) eligible.push(...pairs);
@@ -94,8 +97,14 @@ export function usePromptReferences({ video, music, models, say, priceReady }) {
         if (movies.includes(file.type)) {
           if (file.size > 100 * 1024 * 1024) throw Error('size');
           const { sampleClipWithDuration } = await import('../_lib/motionPlayback.mjs');
-          const sample = await sampleClipWithDuration(file, [0, 0.5, 1], controller.signal, undefined, minSide);
-          next.push({ file, ...sample });
+          const positions = frameClip ? [0, 1] : [0, 0.5, 1];
+          const sample = await sampleClipWithDuration(file, positions, controller.signal, undefined, minSide);
+          if (frameClip) {
+            // Keep only the two stills, independently swappable and removable.
+            for (const frame of sample.frames) next.push({ file: frame, frames: [frame] });
+          } else {
+            next.push({ file, ...sample });
+          }
         } else {
           if (!photos.includes(file.type) || templateImageFileError(file)) throw Error('format');
           const bitmap = await createImageBitmap(file);

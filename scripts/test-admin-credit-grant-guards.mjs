@@ -15,9 +15,9 @@ const traces=async t => (await q('SELECT (SELECT count(*) FROM public.ledger_ent
 async function denied(fn,message){await q('SAVEPOINT denied');try {await fn();assert.fail('must refuse');}catch(e){assert.equal(e.code,'42501');if(message) assert.equal(e.message,message);}finally{await q('ROLLBACK TO SAVEPOINT denied');}}
 try{
 // 0747 holds the current definitions. Applying it twice proves it is idempotent; replaying 0278 alone would restore the older grant.
-// 0748 follows because 0747 also restores the role matrix it replaced, and later scripts share this database.
+// 0748 and 0755 follow because 0747 also restores the role matrix it replaced, and later scripts share this database.
 const sql=(name)=>readFile(new URL(`../packages/db/schema/supabase/${name}.sql`,import.meta.url),'utf8');
-const source=await sql('0747_admin_credit_role_and_closed_accounts');await q(source);await q(source);await q(await sql('0748_admin_role_matrix_everywhere'));await q('BEGIN');
+const source=await sql('0747_admin_credit_role_and_closed_accounts');await q(source);await q(source);await q(await sql('0748_admin_role_matrix_everywhere'));await q(await sql('0755_admin_platform_overview'));await q('BEGIN');
 const a=await person(true), b=await person(true), t=await person(), other=await person();const key=randomUUID();
 const before=Number((await q('SELECT count(*) FROM public.ledger_entries'))[0].count);
 const first=await grant(a,t,key);assert.equal(first.ok,true);const again=await grant(a,t,key);assert.equal(again.replayed,true);assert.equal(again.action_id,first.action_id);

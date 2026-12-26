@@ -68,6 +68,7 @@ const english = {
   "nextProjects": "Show more drafts",
   "libraryHint": "Each draft includes three shot directions and camera settings. Add your own media or review the generation price. Drafts open without rendered footage.",
   "projectGenerate": "Generate · {total} credits",
+  "projectPreviewNote": "The preview shows the style. Your video uses this brief and any photo you add.",
   "fileSizes": "Export sizes",
   "nativeSize": "Default",
   "videoSize": "Video resolution",
