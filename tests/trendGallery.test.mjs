@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { GET } from '../app/api/v1/trends/[id]/draft/route.js';
+import { DECEMBER_TREND_RECORDS } from '../app/veyrnox/_lib/decemberTrendRecords.js';
+import { trendPreviews } from '../app/veyrnox/_lib/trendPreviews.js';
+import { browseTrends, trendDraft, trendModel } from '../app/veyrnox/_lib/trends.js';
+import { writeStudioDraft, takeStudioDraft } from '../app/veyrnox/_lib/landingDraft.js';
+
+const audit = JSON.parse(readFileSync(new URL('../docs/product/source-audit/syntx-trends-2026-12-26.json', import.meta.url)));
+const hash = value => createHash('sha256').update(value).digest('hex');
+const asset = path => readFileSync(new URL('../public' + path, import.meta.url));
+const models = ['seedance-2.0-photo-kie', 'seedance-2.6-flash-photo'].map((id, i) => ({
+  id, kind: 'video', media: { image: { required: true } }, durations: i ? [5, 10, 15, 20, 30] : [5, 10],
+  aspects: i ? null : ['9:16', '16:9'], takesPrompt: true, promptMax: i ? 30000 : 20000,
+}));
+const browse = filters => browseTrends({ cards: [], previews: trendPreviews, popularIds: [], category: 'all',
+  kind: 'all', sort: 'featured', ready: false, query: '', models, ...filters });
+
+test('every imported trend is paired with the audited artwork and draft metadata', () => {
+  assert.equal(audit.records.length, 54);
+  assert.equal(audit.videos.length, 127);
+  assert.equal(new Set(trendPreviews.map(item => item.id)).size, 127);
+  for (const row of audit.records) {
+    assert.equal(hash(asset(row.previewPath)), row.localPreviewSha256, row.id);
+    assert.equal(hash(DECEMBER_TREND_RECORDS[row.id].prompt), row.sourcePromptSha256, row.id);
+  }
+  for (const row of audit.videos) {
+    const item = trendPreviews.find(preview => preview.id === row.id);
+    assert.equal(hash(asset('/trends/' + row.id + '.webp')), row.posterSha256, row.id);
+    assert.equal(item.playable, !!row.videoSha256);
+    if (item.playable) assert.equal(hash(asset('/trends/' + row.id + '.mp4')), row.videoSha256, row.id);
+    assert.equal('prompt' in item, false);
+  }
+});
+
+test('search, categories, kind and live availability combine without promoting previews', () => {
+  assert.equal(browse({ ready: true }).length, 127);
+  assert.equal(trendPreviews.filter(x => x.adapted).length, 117);
+  assert.deepEqual(browse({ ready: true, models: [] }), []);
+  assert.deepEqual(browse({ ready: true, models: models.map(m => ({ ...m, gated: true })) }), []);
+  assert.deepEqual(browse({ category: 'christmas', query: 'RIDE night', kind: 'video' }).map(x => x.id), ['unwrapped-night-ride']);
+  assert.deepEqual(browse({ category: 'christmas', query: 'RIDE night', kind: 'image' }), []);
+  const [burning] = browse({ ready: true, query: 'burning last year' });
+  assert.equal(burning.id, 'burning-last-year');
+  assert.equal(burning.seconds, 13);
+  assert.equal(burning.draftSeconds, 15);
+  for (const override of [{ durations: [10] }, { promptMax: 10 }, { takesPrompt: false },
+    { media: { image: { required: true }, video: { required: true } } }]) {
+    assert.equal(trendModel(burning, [{ ...models[1], ...override }]), undefined);
+  }
+  const recent = browse({ sort: 'new' });
+  assert.ok(recent.every((item, i) => !i || item.published <= recent[i - 1].published));
+});
+
+test('all 127 authenticated drafts arrive in Studio with one image slot and no paid preset', async () => {
+  const get = (id, signedIn = true) => GET({ headers: new Headers(signedIn ? { 'x-veyrnox-auth-id': 'test' } : {}) }, { params: { id } });
+  assert.equal((await get('bed-trap', false)).status, 401);
+  assert.equal((await get('__proto__')).status, 404);
+  for (const item of trendPreviews) {
+    const response = await get(item.id);
+    const model = trendModel(item, models);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.ok(model, item.id);
+    assert.equal(response.status, 200, item.id);
+    const { prompt } = await response.json();
+    assert.equal(prompt.length, item.promptLength);
+    const row = audit.videos.find(row => row.id === item.id);
+    assert.equal(hash(prompt), row.promptSha256);
+    assert.equal(!!item.adapted, row.promptOrigin === 'single-image-adaptation');
+    if (item.adapted) {
+      assert.equal(row.draftSeconds, item.draftSeconds);
+      assert.notEqual(row.sourcePromptSha256, row.promptSha256);
+      assert.deepEqual(prompt.match(/@\w+/g), ['@image1']);
+    }
+    assert.equal(trendDraft(item, model, prompt.slice(1)), null);
+    const handoff = trendDraft(item, model, prompt);
+    assert.equal(handoff.model, model.id);
+    assert.deepEqual(Object.keys(handoff).sort(), ['aspect', 'durationSeconds', 'model', 'prompt']);
+    const map = new Map();
+    const storage = { setItem: map.set.bind(map), getItem: map.get.bind(map), removeItem: map.delete.bind(map) };
+    assert.ok(writeStudioDraft(storage, handoff));
+    const draft = takeStudioDraft(storage, model.id);
+    assert.equal(draft.prompt, prompt);
+    assert.equal(draft.durationSeconds, item.draftSeconds);
+    assert.equal(draft.aspect, model.aspects ? item.aspect : null);
+    assert.equal(draft.templateId, undefined);
+    assert.equal(takeStudioDraft(storage, model.id), null);
+  }
+});
