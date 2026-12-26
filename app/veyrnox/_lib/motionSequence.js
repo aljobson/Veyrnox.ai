@@ -1,5 +1,5 @@
 import { readMotion, shotPrompt } from './motionTemplates.mjs';
-import { motionOffers } from './motionDraft.js';
+import { motionOffers, outputLength } from './motionDraft.js';
 import { isUploadKey } from '../../../lib/uploadSource.js';
 import { getStoredUserId } from '../../lib/authClient.js';
 import { gatewayFetch, makeIdempotencyKey, notifyBalanceChanged } from './gateway.js';
@@ -63,7 +63,7 @@ export function savedSequence() {
 export function currentPrice(plan, models) {
   const model = models.find(item=>item.id===plan.model);
   if (!model || !validShotCount(plan,plan.project)) return false;
-  const duration = model.presentation?.fixedDurationLabel ? null : plan.seconds;
+  const duration = model.presentation?.fixedDurationLabel ? null : outputLength(model, plan.seconds);
   return plan.shots.every((_,i) => {
     const [offer] = motionOffers([model], plan.project, plan.variantScene ?? i, plan.kind,
       !!(plan.references || plan.garment || plan.upload || plan.file), !!plan.garment, duration);
