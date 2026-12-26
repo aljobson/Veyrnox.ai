@@ -16,8 +16,6 @@
 --
 -- Also fixes the release check, for both programmes. It asked for a grant:signup row, which accounts made since 0659 never get, so their
 -- rewards waited for ever. It now asks for a confirmed email.
---
--- Idempotent: IF NOT EXISTS, OR REPLACE, explicit revokes naming each full signature, the job rescheduled by name.
 
 CREATE TABLE IF NOT EXISTS public.referral_program_periods (
     id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -55,6 +53,8 @@ CREATE TABLE IF NOT EXISTS public.referral_earnings (
 );
 CREATE INDEX IF NOT EXISTS referral_earnings_referrer_idx ON public.referral_earnings (referrer_user_id, status, released_at);
 CREATE INDEX IF NOT EXISTS referral_earnings_referee_idx  ON public.referral_earnings (referee_user_id);
+CREATE INDEX IF NOT EXISTS referral_earnings_period_idx   ON public.referral_earnings (period_id);
+CREATE INDEX IF NOT EXISTS referral_earnings_event_idx    ON public.referral_earnings (paid_event_id);
 CREATE INDEX IF NOT EXISTS referral_earnings_pending_idx  ON public.referral_earnings (eligible_at) WHERE status = 'pending';
 
 ALTER TABLE public.referral_program_periods ENABLE ROW LEVEL SECURITY;
