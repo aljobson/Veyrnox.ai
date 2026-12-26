@@ -1,0 +1,225 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useId, useRef, useState } from 'react';
+import { outputDurationLabel } from '../_lib/chatMedia';
+import { unitPrice, activeTierOf } from '../_lib/createSwitchPrice';
+import { creditLabel } from '../_lib/modelPricing';
+import { resolutionVariants } from '../_lib/modelVariants';
+import { searchStudioModels } from '../_lib/searchStudioModels.mjs';
+import { outputSizes } from '../_lib/referencePlan.mjs';
+import { Icon } from './Icon';
+import styles from './StudioPicker.module.css';
+
+const marks = [
+  <path key="0" d="M3 5h5l4 7 4-7h5l-9 15zM12 12v8" />,
+  <path key="1" d="M4.2 17.4a9.5 4 -35 1 0 15.6-10.9a9.5 4 -35 1 0-15.6 10.9zM12 9.5l.9 1.6 1.6.9-1.6.9-.9 1.6-.9-1.6-1.6-.9 1.6-.9z" />,
+  <path key="2" d="M4 20c0-6 2-11 5-15M9.5 20c0-6 2-11 5-15M15 20c0-6 2-11 5-15" />,
+  <path key="3" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 3l3.9 6.75M19.8 16.5H12M4.2 16.5l3.9-6.75" />,
+  <path key="4" d="M3 4c2 0 2.5 12 4.5 12S10 8 12 8s2.5 8 4.5 8S19 4 21 4M6 20.5c2-1.3 4 1.3 6 0s4 1.3 6 0" />,
+  <path key="5" d="M16.5 13.5A6.5 6.5 0 1 1 9.5 4.5a6.5 6.5 0 0 0 7 9zM3 20.5h18" />,
+  <path key="6" d="M4 20C4 10 9 4 20 4c0 11-5 16-16 16zM13 8l-3.5 4.5h4L10.5 17" />,
+  <path key="7" d="M12 3l7 6.5L12 21 5 9.5zM5 9.5h14M12 3L9 9.5 12 21M12 3l3 6.5L12 21" />,
+];
+const families = [/^veo/, /seedance/, /kling/, /magi|flux/, /wan/, /hailuo/, /banana/, /seedream/];
+
+export function ModelMark({ model }) {
+  const index = families.findIndex(pattern => pattern.test(model.id));
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {marks[index] || marks[0]}
+  </svg>;
+}
+
+function resolutionLabel(model, choices) {
+  return resolutionVariants(model.id, choices).find(row => row.model.id === model.id)?.label
+    || model.presentation?.resolutionLabel;
+}
+
+function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, say }) {
+  const [search, setSearch] = useState('');
+  const field = useRef(null);
+  useEffect(() => { field.current?.focus({ preventScroll: true }); }, []);
+  const rows = choices.map(item => {
+    const name = nameOf(item);
+    const sizes = item.resolutionTiers?.options.map(o => o.id) || [resolutionLabel(item, choices)];
+    const duration = item.durations?.includes(seconds) ? seconds : item.durations?.[0] || 5;
+    const length = item.kind === 'video' && outputDurationLabel(item, duration);
+    const price = unitPrice(item, item.id === model.id ? tier : activeTierOf(item), duration);
+    const detail = [sizes.filter(Boolean).join(' / '), length,
+      item.presentation?.audioIncluded && say('sound'), priceReady && creditLabel(price)].filter(Boolean).join(' · ');
+    return { item, name, detail };
+  });
+  const { matches, suggestions } = searchStudioModels(rows, search);
+  return <>
+    <label className={styles.search}>
+      <Icon name="search" />
+      <input ref={field} type="search" value={search} placeholder={say('search')}
+        aria-label={say('search')} onChange={e => setSearch(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            if (matches.length === 1) pick(matches[0].item.id);
+          }
+        }} />
+    </label>
+    <div className={styles.results}>
+      <p role="status">{matches.length ? say('models') : say('alternatives')}</p>
+      {(matches.length ? matches : suggestions).map(({ item, name, detail }) => (
+        <button type="button" key={item.id} onClick={() => pick(item.id)} aria-pressed={model.id === item.id}>
+          <span className={styles.tile}><ModelMark model={item} /></span>
+          <span><strong>{name}</strong>{detail && <small>{detail}</small>}</span>
+          {model.id === item.id && <Icon name="check" />}
+        </button>
+      ))}
+    </div>
+  </>;
+}
+
+function DurationRail({ lengths, seconds, setSeconds, label, model }) {
+  const steps = [...lengths].sort((a, b) => a - b);
+  const last = steps.length - 1;
+  const index = steps.indexOf(seconds);
+  const value = outputDurationLabel(model, seconds);
+  return <div className={styles.rail}>
+    {last > 0 && <input className={styles.range} type="range" min={0} max={last} step={1} value={index}
+      aria-label={label} aria-valuetext={value} style={{ '--p': index / last }}
+      onChange={event => setSeconds(steps[Number(event.target.value)])} />}
+    <span>{value}</span>
+  </div>;
+}
+
+function FrameShape({ ratio }) {
+  const [w, h] = ratio.split(':').map(Number);
+  if (!w || !h) return <Icon name="frameCorners" />;
+  const scale = 16 / Math.max(w, h);
+  return <svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">
+    <rect x={-w*scale/2} y={-h*scale/2} width={w*scale} height={h*scale} rx="1"
+      stroke="currentColor" strokeWidth="1.5" fill="none" />
+  </svg>;
+}
+
+function Settings({ model, choices, setModelId, ratio, setAspect, lengths, seconds, setSeconds, tier, setResolution, saveSize, setSaveSize, say, t }) {
+  const video = model.kind === 'video';
+  const variants = resolutionVariants(model.id, choices);
+  const size = tier?.id || resolutionLabel(model, choices);
+  const exports = outputSizes(model.kind);
+  return <div className={styles.settings}>
+    {!!model.aspects?.length && <fieldset>
+      <legend>{say('aspect')}</legend>
+      <div className={styles.segments}>
+        {model.aspects.map(value => <button key={value} type="button" onClick={() => setAspect(value)}
+          aria-pressed={ratio === value}><FrameShape ratio={value} />{value}</button>)}
+      </div>
+    </fieldset>}
+    {video && <fieldset>
+      <legend>{t('slip.length')}</legend>
+      <DurationRail {...{ model, lengths, seconds, setSeconds }} label={t('slip.length')} />
+    </fieldset>}
+    {size && <fieldset>
+      <legend>{say('resolution')}</legend>
+      {tier ? <div className={styles.segments}>
+        {model.resolutionTiers.options.map(({ id }) => <button key={id} type="button"
+          aria-pressed={tier.id === id} onClick={() => setResolution({ model: model.id, id })}>{id}</button>)}
+      </div> : variants.length ? <div className={styles.segments}>
+        {variants.map(({ label, model: option }) => <button key={option.id} type="button"
+          aria-pressed={model.id === option.id} onClick={() => setModelId(option.id)}>{label}</button>)}
+      </div> : <p>{size}</p>}
+    </fieldset>}
+    <fieldset>
+      <legend>{say('saveSize')}</legend>
+      <div className={styles.segments}>
+        {['', ...exports].map(value => <button key={value} type="button" aria-pressed={saveSize === value}
+          aria-label={say('saveSize') + ' · ' + (value || say('original'))}
+          onClick={() => setSaveSize(value)}>{value || say('original')}</button>)}
+      </div>
+      {saveSize && <small role="status">{say('sizeHint')}</small>}
+    </fieldset>
+    <details className={styles.export}>
+      <summary className="cursor-pointer py-1">{say('export')}</summary>
+      <div className={styles.segments}>
+        {exports.map(value => <Link key={value} prefetch={false}
+          href={'/app/create?workflow=' + model.kind + '&finish=1&exportSize=' + value}>
+          {value}<Icon name="arrowUpRight" size={13} />
+        </Link>)}
+      </div>
+    </details>
+  </div>;
+}
+
+const modeRoutes = {
+  video: { animate: 'mode.animate', reference: 'mode.reference', frames: 'mode.frames', extend: 'mode.extend', restyle: 'mode.restyle', film: 'mode.film' },
+  image: { edit: 'mode.edit', upscale: 'mode.upscale', still: 'mode.still' },
+};
+
+export function StudioPicker(props) {
+  const { model, nameOf, setModelId, seconds, ratio, tier, t, say, video } = props;
+  const [panel, setPanel] = useState(null);
+  const wrapper = useRef(null);
+  const panelId = useId();
+  const summary = [ratio, video && outputDurationLabel(model, seconds),
+    tier?.id || resolutionLabel(model, props.choices)].filter(Boolean).join(' / ')
+    + (props.saveSize ? ' · ' + say('saveSize') + ' ' + props.saveSize : '');
+  const routes = video ? modeRoutes.video : modeRoutes.image;
+  const label = panel === 'mode' ? say('workflow') : panel === 'models' ? t('slip.model') : say('options');
+  const { reference } = props;
+  const mode = props.attached ? say('mode.' + reference.mode)
+    : say(video ? 'videoMode' : 'imageMode');
+  useEffect(() => {
+    if (!panel) return;
+    function outside(event) {
+      if (!wrapper.current?.contains(event.target)) setPanel(null);
+    }
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+    };
+  }, [panel]);
+  function close() {
+    setPanel(null);
+    wrapper.current?.querySelector('button[aria-expanded=true]')?.focus({ preventScroll: true });
+  }
+  function toggle(key) {
+    return {
+      type: 'button', 'aria-expanded': panel === key,
+      'aria-controls': panel === key ? panelId : undefined,
+      onClick: () => setPanel(panel === key ? null : key),
+    };
+  }
+  const modeButton = toggle('mode');
+  return <div className={styles.picker} ref={wrapper} onKeyDown={event => {
+    if (panel && event.key === 'Escape') { event.preventDefault(); close(); }
+  }}>
+    {props.attached && reference.modes.length === 1 ? <span className={styles.attached}>{mode}</span> : <button {...modeButton} className={styles.mode}>
+      {mode}<Icon name="chevronDown" size={12} />
+    </button>}
+    <button {...toggle('models')} className={styles.model} aria-label={t('slip.model') + ' · ' + nameOf(model)}>
+      <ModelMark model={model} /><span>{nameOf(model)}</span>
+    </button>
+    <button {...toggle('settings')} className={styles.summary} aria-label={[say('options'), summary].filter(Boolean).join(' · ')}>
+      {summary || say('options')}<Icon name="sliders" />
+    </button>
+    {panel && <div key={panel} id={panelId} role="group" aria-label={label}
+      className={styles.popover} data-panel={panel}>
+      {panel === 'models' ? <ModelList {...props} pick={id => { setModelId(id); close(); }} />
+        : panel === 'settings' ? <Settings {...props} />
+        : props.attached ? <div className={styles.modes}>
+          {reference.modes.map(key => <button type="button" key={key} aria-pressed={key === reference.mode}
+            onClick={() => { reference.setMode(key); close(); }}>
+            {say('mode.' + key)}{key === reference.mode && <Icon name="check" />}
+          </button>)}
+        </div> : <div className={styles.modes}>
+          <button type="button" onClick={close}><Icon name="check" />{mode}</button>
+          {Object.entries(routes).map(([key, copy]) => ['animate','reference','frames','extend','restyle','edit'].includes(key) ?
+            <button key={key} type="button" onClick={() => { close(); reference.choose(key); }}>
+              {say(copy)}<Icon name="plus" size={15} />
+            </button> :
+            <Link key={key} prefetch={false} href={'/app/create?workflow=' + key}>
+              {say(copy)}<Icon name="arrowUpRight" />
+            </Link>)}
+        </div>}
+    </div>}
+  </div>;
+}

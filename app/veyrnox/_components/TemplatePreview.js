@@ -33,6 +33,40 @@ const autoAllowed = () => playbackMode({
   canHover: false,
 }) !== 'off';
 
+// Original title art stays beneath the real poster while it loads. A missing
+// preview gets a label, never a clip borrowed from a different template.
+function TitleArt({ name, notice }) {
+  const { t } = useI18n();
+  name = name?.trim() || t('app.templates.metaTitle');
+  const hue = [14, 28, 340, 265, 195][(name.codePointAt(0) + name.length) % 5];
+  return (
+    <div aria-hidden={!notice} className="absolute inset-0 isolate flex flex-col items-center justify-center gap-1 overflow-hidden px-5 text-center text-white"
+      style={{ background: `radial-gradient(ellipse at 85% 0%, hsl(${hue} 84% 48% / .75), transparent 60%), radial-gradient(ellipse at 8% 104%, hsl(${hue} 85% 33%), transparent 53%), #100f14` }}>
+      <div aria-hidden="true" className="absolute -inset-x-8 top-1/2 -z-10 h-2/3 -translate-y-1/2 -rotate-12 border-y border-white/25 bg-black/40"
+        style={{ backgroundImage: 'repeating-linear-gradient(to right, #ffffff1a 0 2px, transparent 2px 28%)' }}>
+        <div className="absolute inset-x-0 top-1 h-1 opacity-50" style={{ background: 'repeating-linear-gradient(to right, #fff8 0 8px, transparent 8px 15px)' }} />
+        <div className="absolute inset-x-0 bottom-1 h-1 opacity-50" style={{ background: 'repeating-linear-gradient(to right, #fff8 0 8px, transparent 8px 15px)' }} />
+      </div>
+      <strong className="line-clamp-2 max-w-full text-balance text-xl font-black leading-tight tracking-tight wrap-anywhere drop-shadow-lg">{name}</strong>
+      {notice && <span className="line-clamp-2 rounded-lg bg-black/60 px-2 py-1 text-xs">{notice}</span>}
+    </div>
+  );
+}
+
+// Card-only stills have no Play control. A failed request can be retried without
+// reloading the catalogue or resetting a visitor's current filter.
+export function TemplateStill({ name, children, 'aria-label': label }) {
+  const { t } = useI18n();
+  const [failed, setFailed] = useState(false);
+  const notice = children ? undefined : label || t('app.templates.previewUnavailable', { name });
+  return (
+    <div className="absolute inset-0" role={notice ? 'img' : undefined} aria-label={notice} onErrorCapture={() => setFailed(true)}>
+      <TitleArt name={name} notice={notice} />
+      {failed ? <PreviewFailed name={name} onRetry={() => setFailed(false)} onMedia /> : children}
+    </div>
+  );
+}
+
 // A template card's muted loop over its still. Sits inside the card's relative, clipped media box.
 export function TemplatePreview({ src, poster, name }) {
   const { t } = useI18n();
@@ -43,6 +77,7 @@ export function TemplatePreview({ src, poster, name }) {
   const [choice, setChoice] = useState(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [brokenPoster, setBrokenPoster] = useState(null);
   const [granted, setGranted] = useState(false);
   const slot = useRef(null);
   const { mounted, play } = previewState({ inView, auto, choice, failed });
@@ -94,6 +129,7 @@ export function TemplatePreview({ src, poster, name }) {
 
   // A press always acts on what is on screen. Without an observer, or before the card has settled, it counts as seen.
   const toggle = () => {
+    if (failed) setBrokenPoster(null);
     setFailed(false);
     if (active) { setChoice('pause'); return; }
     setChoice('play');
@@ -102,7 +138,8 @@ export function TemplatePreview({ src, poster, name }) {
 
   return (
     <div ref={root} className="absolute inset-0">
-      {poster && <img src={poster} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />}
+      <TitleArt name={name} />
+      {poster && brokenPoster !== poster && <img src={poster} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBrokenPoster(poster)} className="absolute inset-0 h-full w-full object-cover" />}
       {shown && (
         <video ref={video} muted loop playsInline preload="auto" disablePictureInPicture disableRemotePlayback referrerPolicy="no-referrer"
           aria-label={t('app.templates.previewLabel', { name })} onPlaying={() => setPlaying(true)} onError={() => setFailed(true)}

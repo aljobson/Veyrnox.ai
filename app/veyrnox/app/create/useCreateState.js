@@ -165,7 +165,8 @@ export function useCreateState() {
   const arrivalApplied = useRef(false);
   const [strictVideo, setStrictVideo] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('videoFit') ? {} : null);
   const [readyArrival, setReadyArrival] = useState(null);
-  const [templateEntry] = useState(() => typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('preset')));
+  const [templateEntry] = useState(() => typeof window !== 'undefined' &&
+    ['preset', 'references', 'saveSize'].some(key => new URLSearchParams(window.location.search).get(key)));
   // Ordinary studio entries must not restart (or cancel media loads) when the catalog arrives.
   const arrivalModels = templateEntry ? catalogModels : null;
   const arrivalLoading = templateEntry && catalogLoading;
@@ -174,7 +175,7 @@ export function useCreateState() {
   const [attachConverting, setAttachConverting] = useState(false);
   const [sourcePickerConverting, setSourcesConverting] = useState(false);
   const sourcesConverting = sourcePickerConverting || Object.values(templateSlotsBusy).some(Boolean);
-  const { draftRecovery } = useCreateArrival({
+  const { draftRecovery, promptFinish } = useCreateArrival({
     swap, sourceEpoch, setModelId, setGoal, setDuration, setPrompt, setPresetParam, setTemplateData, setConsent,
     setAnimationPortrait, setCinemaOn, setCharacterOn, setSeed, setNegative, setSources, incomingDraft, arrivalApplied,
     setStrictVideo, arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel, setAttachNotice, translation, setPlannedFollowup, incomingAspect,
@@ -474,7 +475,7 @@ export function useCreateState() {
       !draftRecovery.restoring && !draftRecovery.blocked && !activeBatch && !hasJobs && !sending &&
       !attachConverting && !sourcesConverting && !templatePicking,
     prompt, setPrompt: strictVideo?.expired ? edit(setPrompt) : setPrompt, hydrated, isShort, t, locale, model, preparedPromptLength, promptLimit, promptDisplay, activeTemplate,
-    media, photosUnavailable, attachConverting, sourcesConverting, setAddFilesOpen, setTemplatesOpen, draftRecovery, sources,
+    media, photosUnavailable, attachConverting, sourcesConverting, setAddFilesOpen, setTemplatesOpen, draftRecovery, promptFinish, sources,
     modelId, fixedDurationLabel, sourceDurationMax, durations, duration, setDuration: edit(setDuration), accountEpoch, aspectOptions, aspect,
     videoBlocked, videoReason: catalogLoading || arrivalLoading ? null : strictVideo?.expired ? 'expired' : !strictVideo?.videoFit ? 'unavailable'
       : !aspectOptions.includes(strictVideo.aspect) && strictVideo.aspect ? 'format'

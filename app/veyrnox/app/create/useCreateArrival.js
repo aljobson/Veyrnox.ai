@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- These arguments alias caller-owned useRef objects, not immutable props. Keep the extracted effects and submit body verbatim. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { currentFinish, finishPlan } from '../../_lib/referencePlan.mjs';
 import { applySwapScene } from '../../_lib/swapSceneForm';
 import { sourceList, generationSlotKind, generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
@@ -36,6 +37,7 @@ export function useCreateArrival({
   // UAT I-3: the id the link carried (?model=veo-3.1-a1), not the internal id it maps to (veo-3.1-kie).
   const linkModel = useRef('');
   const incomingAspect = incomingAspectRef;
+  const [finishing, setFinishing] = useState(null);
   const attachSeq = attachSeqRef;
 
   useEffect(() => {
@@ -64,8 +66,10 @@ export function useCreateArrival({
     const replay = !strict && params.get('again') ? readGenerationReplay(params.get('again')) : null;
     const presetId = strict ? null : params.get('preset') || replay?.preset || null;
     // Reserve the incoming recipe before waiting so recovery cannot replace it.
-    if (presetId) incomingDraft.current = true;
-    if ((presetId && arrivalApplied.current) || arrivalLoading) return;
+    const referenceKey = !presetId && !strict && !replay && params.has('model') &&
+      /^ref-[a-f0-9-]{36}$/.test(params.get('references')) ? params.get('references') : null;
+    if (presetId || referenceKey) incomingDraft.current = true;
+    if (((presetId || referenceKey) && arrivalApplied.current) || arrivalLoading) return;
     const controller = new AbortController();
     const start = (preset) => {
       arrivalApplied.current = true;
@@ -90,12 +94,22 @@ export function useCreateArrival({
       const matchedTemplateMedia = Boolean(preset && templateMediaHandoffMatches(window, preset.id));
       let takenTemplateMedia = null;
       if (preset) takenTemplateMedia = takeTemplateMediaHandoff(window, preset.id, wanted);
+      else if (referenceKey) takenTemplateMedia = takeTemplateMediaHandoff(window, referenceKey, wanted);
       else if (!strict && hadTemplateMedia) clearTemplateMediaHandoff(window);
       const arrivalModel = (arrivalModels || catalogModels).find((candidate) => candidate.id === wanted);
       const handedMedia = takenTemplateMedia && arrivalModel?.media?.image && generationSlotKind('image') === 'image' ? takenTemplateMedia : null;
+      if (!strict && !preset && !replay && (!referenceKey || handedMedia)) {
+        setFinishing(finishPlan(arrivalModel, params, handedMedia));
+      }
       if (wanted) {
         if (!preset && params.get('model')) { urlModel.current = wanted; linkModel.current = params.get('model'); }
         setModelId(wanted);
+        if (!strict && !preset && !replay && params.get('model')) {
+          const tier = params.get('resolution');
+          if (arrivalModel?.resolutionTiers?.options?.some(option => option.id === tier)) setResolution(tier);
+          const ratio = params.get('aspect');
+          if (arrivalModel?.aspects?.includes(ratio)) incomingAspect.current = ratio;
+        }
         // Show only the arriving model's kind (video template = video models), not every kind.
         setGoal(catalogModels.find((m) => m.id === wanted)?.kind || 'all');
       }
@@ -111,8 +125,9 @@ export function useCreateArrival({
       const draft = (arrival ? arrival.draft : resolveTemplateDraft(preset, wanted, storedDraft))
         || (replay?.prompt ? { prompt: replay.prompt } : null)
         || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null)
-        || guidedDraft;
-      if (!strict) incomingDraft.current = Boolean(draft || videoSoundDraft);
+        || guidedDraft
+        || (referenceKey ? { prompt: '' } : null);
+      if (!strict) incomingDraft.current = Boolean(draft || videoSoundDraft || referenceKey);
       if (videoSoundDraft) {
         setPrompt(videoSoundDraft.prompt);
         setSources({ video: { assetId: videoSoundDraft.jobId, previewUrl: videoSoundDraft.assetUrl, label: videoSoundDraft.label } });
@@ -122,9 +137,10 @@ export function useCreateArrival({
       if (!videoSoundDraft && (recoveredSources || handedMedia)) {
         const handedSources = handedMedia ? { image: handedMedia.images ? handedMedia.images.map(file => ({ file, previewUrl: URL.createObjectURL(file) })) : { file: handedMedia.image, previewUrl: URL.createObjectURL(handedMedia.image) } } : {};
         setSources({ ...(recoveredSources || {}), ...handedSources });
-        setConsent(true);
+        // A reference selected in the prompt still needs the usual rights check.
+        setConsent(!referenceKey);
       }
-      if (matchedTemplateMedia) setAttachNotice(handedMedia ? '' : translation.current('app.create.templatePhotoHandoff'));
+      if (matchedTemplateMedia || referenceKey) setAttachNotice(handedMedia ? '' : translation.current('app.create.templatePhotoHandoff'));
       if (storedDraft?.followup) setPlannedFollowup(storedDraft.followup);
       if (!strict && draft?.aspect) incomingAspect.current = draft.aspect;
       if (draft?.durationSeconds && (preset || !/^\d{1,2}s$/.test(params.get('duration') || ''))) setDuration(`${draft.durationSeconds}s`);
@@ -174,6 +190,7 @@ export function useCreateArrival({
       setSources(restoredSources); setConsent(true); setAnimationPortrait(null); setTier(null);
     },
     reset: () => {
+      setFinishing(null);
       const privateForm = new URLSearchParams(window.location.search).has('videoFit');
       setStrictVideo(privateForm ? { expired: true } : null); incomingDraft.current = false;
       if (privateForm) arrivalApplied.current = true;
@@ -209,5 +226,6 @@ export function useCreateArrival({
 
 
   const transferCurrent = typeof incomingDraft.current === 'function' ? incomingDraft.current : () => true;
-  return { draftRecovery: { ...draftRecovery, transferCurrent } };
+  const promptFinish = currentFinish(finishing, modelId, sourceList(sources.image));
+  return { draftRecovery: { ...draftRecovery, transferCurrent }, promptFinish };
 }

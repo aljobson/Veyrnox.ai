@@ -136,14 +136,10 @@ export function motionMedia(id) {
   return previews.get(id) ?? null;
 }
 
-// Use the first shot's reviewed poster. The short edits are silent and have
-// three equal-length shots, separate from the prompts used for generation.
-const firstShots = new Map([
-  ['paper-city', 'question'], ['light-trail', 'orbit'],
-  ['backyard-orbit', 'lost-map'], ['petal-rain', 'push'],
-]);
+// Each poster is a frame from the corresponding three-shot edit.
+const remixIds = new Set(['paper-city', 'light-trail', 'backyard-orbit', 'petal-rain']);
 export function remixMedia(id) {
-  const first = firstShots.get(id);
-  if (!first) return null;
-  return { src: '/studio-remixes/' + id + '.mp4', poster: motionMedia(first) + '.jpg', cue: [0, 2.5, 5] };
+  if (!remixIds.has(id)) return null;
+  const base = '/studio-remixes/' + id;
+  return { src: base + '.mp4', poster: base + '.jpg', cue: [0, 2.5, 5] };
 }

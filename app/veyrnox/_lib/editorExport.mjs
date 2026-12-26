@@ -64,7 +64,7 @@ export async function exportTimeline(tl, blobs, { signal = new AbortController()
     if (!['contain', 'cover'].includes(fitMode)) throw new Error('Choose valid frame fitting.');
     if (!['no-preference', 'prefer-hardware', 'prefer-software'].includes(hardwareAcceleration)) throw new Error('Choose valid video encoder acceleration.');
     const memoryProblem = exportMemoryProblem(tl, height, quality, bitrate, finishFrame ? 6 : 0); if (memoryProblem) throw new Error(memoryProblem);
-    const outputFrames = Math.ceil(total / FPS * frameRate);
+    const outputFrames = Math.ceil(total * frameRate / FPS);
     const { width: W, height: H } = timelineSize(tl, height);
     const blocked = await exportBlocker({ width: W, height: H }, { frameRate, bitrate });
     if (blocked) throw new Error(blocked);
@@ -122,7 +122,7 @@ export async function exportTimeline(tl, blobs, { signal = new AbortController()
             paintFrame(g, W, H, layers, await resolvePictures(layers, (k, time, relatedMediaId) => relatedMediaId
                 ? images.get(relatedMediaId) ?? relatedReaders.get(`${relatedMediaId}:${tl.video[k].id}`)?.at(time)
                 : readers[k].at(time)), fitMode);
-            finishFrame?.(g, W, H);
+            finishFrame?.(g, W, H, i, outputFrames);
             if (onPreview && (i === 0 || (i + 1) % frameRate === 0)) {
                 try {
                     const previewWidth = Math.min(480, W), previewHeight = Math.max(1, Math.round(H * previewWidth / W));

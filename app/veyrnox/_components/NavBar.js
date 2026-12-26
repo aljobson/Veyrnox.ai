@@ -157,12 +157,13 @@ function featuredClasses(current) {
 // beside the page on desktop; the Studio menu keeps carrying phones.
 // veyrnox.css pads .vx-root by the rail's width while this is mounted.
 function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref, activeKey, activeHref, 'aria-label': label, collapseLabel, expandLabel }) {
-  const [rail, setRail] = useState(false);
+  const compact = activeKey === 'templates';
+  const [rail, setRail] = useState(compact);
   const [closed, setClosed] = useState({});
   useEffect(() => {
-    setRail(readStore(COLLAPSED_KEY, false) === true);
+    setRail(readStore(COLLAPSED_KEY, compact) === true);
     setClosed(readStore(SECTIONS_KEY, {}));
-  }, []);
+  }, [compact]);
   useEffect(() => {
     document.documentElement.toggleAttribute('data-vx-rail', rail);
   }, [rail]);
@@ -304,7 +305,23 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
     ...studioMenuItems(t, flags),
     ...APP_BROWSE_CATEGORIES,
   ].map((item) => [item.href, item])).values()];
-  const sidebarSections = sharedNav ? sharedSidebarSections(t, flags) : studioSidebarSections(t, flags);
+  const destinations = sharedNav ? sharedSidebarSections(t, flags) : studioSidebarSections(t, flags);
+  // Keep the first three destinations together on the creation surfaces.
+  // All gated links still come from the same list as the rest of the app.
+  const studio = !immersive && ['explore', 'templates', 'create', 'video', 'image'].includes(activeKey);
+  const mediums = ['video', 'image'].map(kind => ({
+    key: kind, href: '/app?studio=' + kind, label: t('home.models.' + kind), icon: kind,
+  }));
+  const firstLinks = ['create', 'templates'];
+  const sidebarSections = studio ? [
+    { id: 'start', fixed: true, items: firstLinks.flatMap(key => destinations.flatMap(section => section.items.filter(item => item.key === key))) },
+    ...destinations.map((section, index) => ({
+      ...section, items: [
+        ...(index ? [] : mediums),
+        ...section.items.filter(item => !firstLinks.includes(item.key)),
+      ],
+    })),
+  ] : destinations;
   // Stored identity is display metadata, not authorization. It needs no
   // network to draw the nav while the HttpOnly session restores. Google puts
   // one in user_metadata, and public.users has no such column. The endpoint
@@ -385,7 +402,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
         {!immersive && <Logo wordmark className="hidden sm:inline-flex" />}
       </Link>
       <MobileMenu
-        items={menuItems}
+        items={studio ? [...mediums, ...menuItems] : menuItems}
         languageMenu
         grouped={sharedNav}
         activeHref={activeCandidates.find((item) => item.key === activeKey)?.href}

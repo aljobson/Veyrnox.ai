@@ -1,4 +1,5 @@
 'use client';
+import styles from '../../_components/StudioFrame.module.css';
 import { useCreateState } from './useCreateState';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import { SwapCreateEntry } from '../../_components/SwapCreateEntry.js';
@@ -30,8 +31,8 @@ function CreateStudio() {
   const inputBlockers = createInputBlockers(state);
   const journeyStages = createJourneyStages({ ...state, inputBlockers });
   const swapEntry = <Suspense fallback={null}><SwapSceneEntry onChange={setSwap} accountEpoch={accountEpoch} /></Suspense>;
-  if (swapId !== null && (swap.loading || !swap.scene || !model)) return <div className="min-h-dvh">{swapEntry}<AppNav balance={balance} active="create" /><Main><p role="status">{swap.loading || catalogLoading ? t('app.create.openingTemplate') : t('app.chat.error.model_not_found')}</p></Main></div>;
-  return <SmartCutShapeSession key={accountEpoch}><div className="min-h-dvh">
+  if (swapId !== null && (swap.loading || !swap.scene || !model)) return <div className={styles.frame}>{swapEntry}<AppNav balance={balance} active="create" /><Main><p role="status">{swap.loading || catalogLoading ? t('app.create.openingTemplate') : t('app.chat.error.model_not_found')}</p></Main></div>;
+  return <SmartCutShapeSession key={accountEpoch}><div className={styles.frame}>
     {swapEntry}
     {openingTemplate && <TemplateOpening name={openingTemplate.name} />}
     <AppNav balance={balance} hideBalance active="create" />

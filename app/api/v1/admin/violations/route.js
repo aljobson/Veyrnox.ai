@@ -19,8 +19,8 @@
  *
  * Same four gates as /api/v1/admin/metrics: middleware identity, the
  * ADMIN_REQUIRE_AAL2 second-factor flag, the Cloudflare Access assertion
- * verified in code, and the RPC's own users.is_admin check (42501
- * 'not_admin'). Every write lands in the append-only
+ * verified in code, and the RPC's own administrator and role check (42501
+ * 'not_admin' or 'permission_denied'). Every write lands in the append-only
  * account_actions table with the admin's email as actor and the job as trace.
  *
  * After a write, the user is emailed (lib/violationEmail.js). `email` in the
@@ -28,11 +28,10 @@
  */
 
 import { NextResponse } from 'next/server';
-import { rpc, envConfig, SupabaseError } from '../../../../../packages/db/supabase-client.js';
+import { rpc, envConfig } from '../../../../../packages/db/supabase-client.js';
 import { notifyViolation } from '../../../../../lib/violationEmail.js';
 import { requireDashboardAccess } from '../../../../../lib/accessJwt.js';
-
-const NOT_ADMIN = '42501';
+import { rpcFailure } from '../../../../../lib/adminGate.js';
 import { isUuid } from '../../../../../lib/validate.js';
 const TIERS = new Set(['warning', 'takedown', 'csam_escalation']);
 const MAX_BODY_BYTES = 4 * 1024;
@@ -60,16 +59,6 @@ async function gate(req) {
     return { authId, cfg };
 }
 
-function rpcFailure(err, where) {
-    const body = err instanceof SupabaseError ? err.body : null;
-    const code = body && (body.code || (body.error && body.error.code));
-    if (code === NOT_ADMIN || JSON.stringify(body || '').includes('not_admin')) {
-        return NextResponse.json({ error: 'not_admin' }, { status: 403 });
-    }
-    console.error(`[api/v1/admin/violations] ${where} rpc failed:`, err && err.status, body);
-    return NextResponse.json({ error: 'internal' }, { status: 502 });
-}
-
 export async function GET(req) {
     const g = await gate(req);
     if (g.response) return g.response;
@@ -87,7 +76,7 @@ export async function GET(req) {
         const rows = await rpc('list_content_violations', { p_auth_id: g.authId, p_user_id: userId, p_limit: limit }, g.cfg);
         return NextResponse.json({ violations: Array.isArray(rows) ? rows : [] }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (err) {
-        return rpcFailure(err, 'list');
+        return rpcFailure(err, 'api/v1/admin/violations list');
     }
 }
 
@@ -125,7 +114,7 @@ export async function POST(req) {
                 p_idempotency_key: idempotencyKey,
             }, g.cfg);
     } catch (err) {
-        return rpcFailure(err, 'record');
+        return rpcFailure(err, 'api/v1/admin/violations record');
     }
     if (!result || result.ok !== true) {
         const code = result && result.code ? String(result.code).toLowerCase() : 'violation_rejected';

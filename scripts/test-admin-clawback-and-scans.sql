@@ -45,6 +45,7 @@ BEGIN
  SELECT id INTO user_id FROM public.users WHERE auth_id=user_auth::text;
  SELECT id INTO sub_id FROM public.users WHERE auth_id=sub_auth::text;
  UPDATE public.users SET is_admin=true WHERE id=admin_id;
+ INSERT INTO public.admin_roles(user_id,role) VALUES(admin_id,'owner');
  INSERT INTO public.credit_balances(user_id,balance) VALUES(admin_id,0),(user_id,0),(sub_id,0) ON CONFLICT DO NOTHING;
  -- Use ledger RPCs for every fixture balance, preserving all three reconciliations.
  r:=public.ledger_grant(user_id,100,'grant:smoke','clawback-seed');
@@ -75,6 +76,7 @@ BEGIN
  PERFORM pg_temp.check_ok(public.admin_credit_clawback_guarded(admin_auth::text,'aal2',mfa,sub_id,40,'correction','clawback-first')->>'code'='IDEMPOTENCY_KEY_REUSED');
  PERFORM pg_temp.check_ok(public.admin_credit_clawback_guarded(admin_auth::text,'aal2',mfa,user_id,20,'intervening grant','clawback-between')->>'code'='IDEMPOTENCY_KEY_REUSED');
  UPDATE public.users SET is_admin=true WHERE id=sub_id;
+ INSERT INTO public.admin_roles(user_id,role) VALUES(sub_id,'owner');
  PERFORM pg_temp.check_ok(public.admin_credit_clawback_guarded(sub_auth::text,'aal2',mfa,user_id,40,'correction','clawback-first')->>'code'='IDEMPOTENCY_KEY_REUSED');
  r:=public.admin_credit_clawback_guarded(admin_auth::text,'aal2',mfa-301,user_id,1,'stale','clawback-stale');
  PERFORM pg_temp.check_ok(r->>'code'='MFA_REQUIRED','mfa stale: MFA_REQUIRED');
@@ -322,6 +324,7 @@ DECLARE a UUID := gen_random_uuid(); u public.users;
 BEGIN
  INSERT INTO auth.users(id,email,email_confirmed_at) VALUES(a,a::text||'@test.invalid',now());
  UPDATE public.users SET is_admin=p_admin WHERE auth_id=a::text RETURNING * INTO u;
+ IF p_admin THEN INSERT INTO public.admin_roles(user_id,role) VALUES(u.id,'owner'); END IF;
  RETURN u;
 END $$;
 CREATE FUNCTION pg_temp.target(p_user UUID,p_job UUID,p_network TEXT DEFAULT 'threads') RETURNS UUID LANGUAGE plpgsql AS $$

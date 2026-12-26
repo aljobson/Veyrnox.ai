@@ -76,6 +76,7 @@ describe('Music content removal (0640)', { skip: !DATABASE_URL && 'DATABASE_URL 
         await db.connect();
         admin = await signup();
         await db.query('UPDATE public.users SET is_admin=true WHERE id=$1', [admin.user]);
+        await db.query("INSERT INTO public.admin_roles(user_id,role) VALUES($1,'owner')", [admin.user]);
     });
     after(async () => {
         try { if (db) await db.end(); }

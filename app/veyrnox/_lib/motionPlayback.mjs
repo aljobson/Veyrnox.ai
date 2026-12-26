@@ -126,23 +126,51 @@ export async function seekMotion(project, images, reel, time, signal) {
 
 // Sample in sequence so each JPEG belongs to its own completed seek.
 // Only these stills are handed to Create. The local clip stays on this device.
-export async function sampleClip(file, positions, signal) {
+async function seekFrame(video, time, signal) {
+  signal.throwIfAborted();
+  if (time !== video.currentTime) {
+    const seek = ready(video, 'seeked', signal);
+    video.currentTime = time;
+    await seek;
+  }
+}
+
+// Sample the middle of each fifth to avoid opening and closing fades.
+// The strip captures colour frequencies only, so any source aspect is fine.
+export async function sampleLook(file, signal) {
   const video = await localVideo(file, signal);
   const canvas = document.createElement('canvas');
   try {
-    const scale = Math.min(1, 2048 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = 160;
+    canvas.height = 90 * 5;
+    const ctx = canvas.getContext('2d');
+    for (let i = 0; i < 5; i++) {
+      await seekFrame(video, video.duration * (i + 0.5) / 5, signal);
+      ctx.drawImage(video, 0, i * 90, 160, 90);
+    }
+    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  } finally {
+    video.close();
+    canvas.width = canvas.height = 0;
+  }
+}
+
+export async function sampleClip(file, positions, signal, tailSeconds, minSide = 0) {
+  const video = await localVideo(file, signal);
+  const canvas = document.createElement('canvas');
+  try {
+    const short = Math.min(video.videoWidth, video.videoHeight);
+    const long = Math.max(video.videoWidth, video.videoHeight);
+    if (!short || minSide * long > short * 2048) throw Error('dimensions');
+    const scale = Math.min(Math.max(1, minSide / short), 2048 / long);
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     const context = canvas.getContext('2d');
     const frames = [];
+    const start = tailSeconds ? Math.max(0, video.duration - tailSeconds) : 0;
     for (const fraction of positions) {
-      signal.throwIfAborted();
-      const time = Math.min(video.duration * fraction, Math.max(0, video.duration - 0.001));
-      if (time !== video.currentTime) {
-        const seek = ready(video, 'seeked', signal);
-        video.currentTime = time;
-        await seek;
-      }
+      const time = Math.min(start + (video.duration - start) * fraction, Math.max(0, video.duration - 0.001));
+      await seekFrame(video, time, signal);
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
       if (!blob) throw Error('frame');

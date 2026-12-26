@@ -88,7 +88,7 @@ function Group({ legend, children }) {
   );
 }
 
-export default function PhotoWorkbench() {
+export default function PhotoWorkbench({ target } = {}) {
   const { t } = useI18n();
   const say = (key, vars) => tOr(t, 'app.create.photoWorkbench.' + key, photoWorkbenchCopy[key], vars);
   const baseId = useId();
@@ -101,7 +101,7 @@ export default function PhotoWorkbench() {
   const [source, setSource] = useState(null);
   const [edit, setEdit] = useState(DEFAULT_EDIT);
   const [past, setPast] = useState([]);
-  const [exportChoice, setExportChoice] = useState('original');
+  const [exportChoice, setExportChoice] = useState(EXPORT_CHOICES.includes(target) ? target : 'original');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
@@ -180,7 +180,6 @@ export default function PhotoWorkbench() {
       setSource({ img, width: img.width, height: img.height, name: file.name });
       setEdit(DEFAULT_EDIT);
       setPast([]);
-      setExportChoice('original');
       setBusy('');
       setStatus(say('loaded', { width: String(img.width), height: String(img.height) }));
     } catch {
@@ -278,6 +277,15 @@ export default function PhotoWorkbench() {
   const upscaled = geometry && EXPORT_LONG_EDGES[exportChoice]
     && EXPORT_LONG_EDGES[exportChoice] > Math.max(geometry.crop.width, geometry.crop.height);
 
+  const sizePicker = (
+    <label htmlFor={`${baseId}-size`} className="block text-xs font-semibold text-vx-fg-muted">
+      {say('exportSize')}
+      <select id={`${baseId}-size`} value={exportChoice} data-testid="photo-workbench-size" onChange={(event) => setExportChoice(event.target.value)} className={field}>
+        {EXPORT_CHOICES.map((choice) => <option key={choice} value={choice}>{say('export.' + choice)}</option>)}
+      </select>
+    </label>
+  );
+
   return (
     <section aria-labelledby={`${baseId}-title`} data-testid="photo-workbench" className="@container mb-10 min-w-0">
       <h2 id={`${baseId}-title`} className="vx-display text-balance text-[24px] sm:text-[28px]">{say('title')}</h2>
@@ -287,6 +295,7 @@ export default function PhotoWorkbench() {
         {say('notAi')}
       </p>
 
+      {!source && <div className="mt-4">{sizePicker}</div>}
       <div className="mt-4">{choose}</div>
 
       {error && (
@@ -360,12 +369,7 @@ export default function PhotoWorkbench() {
             </Group>
 
             <Group legend={say('exportGroup')}>
-              <label htmlFor={`${baseId}-size`} className="text-xs font-semibold text-vx-fg-muted">
-                {say('exportSize')}
-                <select id={`${baseId}-size`} value={exportChoice} data-testid="photo-workbench-size" onChange={(event) => setExportChoice(event.target.value)} className={field}>
-                  {EXPORT_CHOICES.map((choice) => <option key={choice} value={choice}>{say('export.' + choice)}</option>)}
-                </select>
-              </label>
+              {sizePicker}
               <p data-testid="photo-workbench-exact" className="text-sm text-vx-fg-body">
                 {say('exportExact', { width: String(geometry.output.width), height: String(geometry.output.height) })}
               </p>

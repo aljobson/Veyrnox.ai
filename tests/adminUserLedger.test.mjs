@@ -6,6 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
+import { parseJsonc } from '../scripts/check-migration-ledger.mjs';
+import { adminCreditGrantsOn } from '../lib/appRuntime.js';
 
 register('data:text/javascript,' + encodeURIComponent(
     `export async function resolve(s, c, next) { return next(s === 'next/server' ? 'next/server.js' : s, c); }`,
@@ -126,6 +128,20 @@ test('a grant goes through admin_credit_grant_guarded with the trimmed note and 
     assert.deepEqual(calls[0].body, { p_auth_id: 'auth-admin', p_aal: 'aal2', p_mfa_at: Number(ADMIN['x-veyrnox-auth-mfa-at']), p_user_id: USER, p_credits: 25, p_reason: 'Goodwill after a failed export', p_idempotency_key: KEY });
 });
 
+test('an administrator without the credits role, and a closed account, get their own refusal', async () => {
+    await withEnv(CONFIGURED, async ({ POST }) => {
+        const send = async () => { const r = await POST(request('POST', ADMIN, { user_id: USER, credits: 5, reason: 'note' })); return [r.status, await r.json()]; };
+        stubRpc(() => Response.json({ code: '42501', message: 'permission_denied' }, { status: 403 }));
+        assert.deepEqual(await send(), [403, { error: 'permission_denied' }]);
+        for (const code of ['ACCOUNT_DELETED', 'ACCOUNT_FROZEN']) {
+            stubRpc(() => Response.json({ ok: false, code }));
+            assert.deepEqual(await send(), [409, { error: code.toLowerCase() }]);
+        }
+    });
+    assert.match(adminPage, /permission_denied: 'Only an owner/);
+    assert.match(adminPage, /account_frozen: '[^']*before changing its credits/);
+});
+
 test('RPC refusals map to typed errors: not_admin 403, unknown user 404, others 400', async () => {
     await withEnv(CONFIGURED, async ({ GET, POST }) => {
         stubRpc(() => Response.json({ code: '42501', message: 'not_admin' }, { status: 403 }));
@@ -141,6 +157,38 @@ test('RPC refusals map to typed errors: not_admin 403, unknown user 404, others 
         const down = await GET(request('GET', ADMIN, undefined, `?user_id=${USER}`));
         assert.deepEqual([down.status, await down.json()], [502, { error: 'internal' }]);
     });
+});
+
+test('the adminCreditGrants runtime key opens grants only when it is exactly true', async () => {
+    const noVar = { ...CONFIGURED, ADMIN_CREDIT_GRANTS_ENABLED: undefined };
+    const send = (POST) => POST(request('POST', ADMIN, { user_id: USER, credits: 5, reason: 'note' }));
+    const calls = stubRpc(() => Response.json({ ok: true, action_id: 'a', entry_id: 'e', credits_delta: 5, balance_after: 5 }));
+    for (const flags of [undefined, '', '{bad', '{}', '{"adminCreditGrants":"true"}', '{"adminCreditGrants":1}', '{"adminCreditGrants":false}']) {
+        await withEnv({ ...noVar, APP_RUNTIME_FLAGS: flags }, async ({ POST }) => {
+            const refused = await send(POST);
+            assert.deepEqual([refused.status, await refused.json()], [503, { error: 'grants_not_open' }], String(flags));
+        });
+    }
+    assert.equal(calls.length, 0);
+    await withEnv({ ...noVar, APP_RUNTIME_FLAGS: '{"adminCreditGrants":true}' }, async ({ POST }) => {
+        assert.equal((await send(POST)).status, 201);
+        const stale = await POST(request('POST', { ...ADMIN, 'x-veyrnox-auth-mfa-at': String(Math.floor(Date.now() / 1000) - 301) }, { user_id: USER, credits: 5, reason: 'note' }));
+        assert.deepEqual([stale.status, await stale.json()], [403, { error: 'mfa_required' }]);
+    });
+    assert.equal(calls.length, 1);
+});
+
+test('an explicit ADMIN_CREDIT_GRANTS_ENABLED of "false" closes grants even with the runtime key on', () => {
+    const APP_RUNTIME_FLAGS = '{"adminCreditGrants":true}';
+    assert.equal(adminCreditGrantsOn({ APP_RUNTIME_FLAGS }), true);
+    assert.equal(adminCreditGrantsOn({ APP_RUNTIME_FLAGS, ADMIN_CREDIT_GRANTS_ENABLED: 'false' }), false);
+});
+
+test('manual grants are on in production and stay off in staging', () => {
+    const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+    assert.equal(adminCreditGrantsOn(config.vars), true);
+    assert.equal(config.vars.ADMIN_REQUIRE_AAL2, 'true', 'grants never open without the administrator second factor');
+    assert.equal(adminCreditGrantsOn(config.env.staging.vars), false);
 });
 
  test('grant switch and fresh MFA hold even when the general AAL flag is off', async () => {
