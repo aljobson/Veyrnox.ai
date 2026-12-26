@@ -44,11 +44,15 @@ test('a wide clip gets a tall frame on a phone, whole over a blurred copy, so it
   assert.doesNotMatch(tall, /max-sm:aspect-\[9\/16\]|blur-2xl/);
   assert.match(wide.match(frame)[1], /max-sm:aspect-\[9\/16\]/);
   assert.equal(wide.match(frame)[2], '600 / 338');
-  assert.match(wide, /blur-2xl/);
+  // From 640 px up the frame is the clip's own shape, so the blurred copy and its tint would only be hidden work.
+  assert.match(wide, /class="sm:hidden[^"]*blur-2xl/);
+  assert.match(wide, /class="sm:hidden absolute inset-0 bg-black\/30"/);
+  // Three columns from 1024 px: a quarter-screen hint would load a softer picture than the card shows.
+  assert.match(wide, /sizes="\(max-width: 1023px\) 50vw, 33vw"/);
 });
 
 test('a phone card asks for a half-width picture', () => {
-  assert.match(site().card(), /sizes="\(max-width: 639px\) 50vw/);
+  assert.match(site().card(), /sizes="\(max-width: 1023px\) 50vw/);
 });
 
 test('the signed-in catalogue and its placeholder are two per row, with upright pictures', () => {

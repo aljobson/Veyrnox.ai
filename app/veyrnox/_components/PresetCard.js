@@ -54,9 +54,9 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
       ariaLabel={t('mobile.templateOpen', { name: title })}
       className={`${roller ? 'h-full min-h-0' : 'block w-full'} text-start ${className}`}
       mediaClassName={`${roller ? 'h-full' : 'aspect-(--tile-ratio)'} ${wide ? 'max-sm:aspect-[9/16]' : ''} rounded-2xl`}
-      ambient={wide}
+      ambient={wide && 'phone'}
       mediaStyle={{ background: preset.bg, ...(roller ? {} : { '--tile-ratio': ratio }) }}
-      imageSizes={trend ? '(max-width: 639px) 48vw, 33vw' : roller ? '(max-width: 639px) 45vw, 220px' : '(max-width: 639px) 50vw, (max-width: 1023px) 50vw, 25vw'}
+      imageSizes={trend ? '(max-width: 639px) 48vw, 33vw' : roller ? '(max-width: 639px) 45vw, 220px' : '(max-width: 1023px) 50vw, 33vw'}
       footer={!roller &&
         <div className="pt-3">
           <div className="flex items-baseline gap-2 max-sm:flex-col max-sm:gap-1">
