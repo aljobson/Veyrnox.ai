@@ -98,7 +98,7 @@ export function studioPhoneMenu(t, flags, browse) {
   // The site list also names Models twice: the first mention of each address wins.
   const seen = new Set(studio.map((row) => row.href));
   const publicRows = browse
-    .filter(({ href }) => !keys.has(PUBLIC_TWINS[href]) && !seen.has(href) && seen.add(href))
+    .filter(({ href }) => !(href in PUBLIC_TWINS && keys.has(PUBLIC_TWINS[href])) && !seen.has(href) && seen.add(href))
     .map((row) => ({ ...row, group: t('app.nav.browse') }));
   return [...studio, ...publicRows];
 }

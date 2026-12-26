@@ -227,6 +227,17 @@ test('off: the phone menu starts with Home on its own, then your pages under Ass
   assert.deepEqual(items.filter((x) => x.group === 'Browse').map((x) => x.href), ['/models', '/editors', '/pricing', '/guides', '/mcp', '/developers', '/#faq']);
 });
 
+test('off: a studio row without a key hides none of the public pages', () => {
+  const publicPages = () => nav.studioPhoneMenu(t, all, BROWSE).filter((x) => x.group === 'Browse').map((x) => x.href);
+  const before = publicPages();
+  nav.STUDIO_DESTINATIONS.push({ section: 'tools', href: '/app/keyless', labelKey: 'label.Tools', icon: 'tools' });
+  try {
+    assert.deepEqual(publicPages(), before);
+  } finally {
+    nav.STUDIO_DESTINATIONS.pop();
+  }
+});
+
 test('every phone menu row has an icon, with the switch on or off', () => {
   for (const enabled of [true, false]) {
     for (const path of ['/app/library', '/app/music/create']) {
