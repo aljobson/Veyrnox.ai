@@ -58,3 +58,146 @@ export function referencePlan(items, video, requested) {
 
   return { modes, mode, frames, files, brief, lockEndpoints: mode === 'frames' };
 }
+
+const IMAGE_MIME = /^image\/[^\s/;]+$/i;
+
+const CLIP_OFFER_IDS = Object.freeze({
+  restyle: 'seedance-2.5-edit',
+  extend: 'seedance-2.5-extend',
+});
+
+const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isBlobOf = (value, mimePattern) => value instanceof Blob && value.size > 0 && mimePattern.test(value.type);
+
+const hasRequiredSlotBesides = (slots, ...allowedNames) =>
+  Object.entries(slots).some(([name, slot]) => !allowedNames.includes(name) && slot?.required === true);
+
+const isFrameSlot = (slot) =>
+  isRecord(slot) && (slot.maxFiles === undefined || (typeof slot.maxFiles === 'number' && slot.maxFiles >= 1));
+
+export function nativeEndpoints(model, media) {
+  if (!isRecord(model) || model.kind !== 'video' || model.modality !== 'image-to-video' || model.gated || model.premium) {
+    return null;
+  }
+
+  const slots = model.media;
+  if (
+    !isRecord(slots) ||
+    !isFrameSlot(slots.image) ||
+    !isFrameSlot(slots.endImage) ||
+    hasRequiredSlotBesides(slots, 'image', 'endImage')
+  ) {
+    return null;
+  }
+
+  const images = media?.images;
+  if (media?.finish?.mode !== 'frames' || !Array.isArray(images) || images.length !== 2) return null;
+
+  const { first, last } = media.finish.files ?? {};
+  if (first === last || !isBlobOf(first, IMAGE_MIME) || !isBlobOf(last, IMAGE_MIME)) return null;
+  if (images[0] !== first || images[1] !== last) return null;
+
+  return { image: first, endImage: last };
+}
+
+export function nativeClipOffer(offers, mode, file, seconds) {
+  if (!Array.isArray(offers) || typeof mode !== 'string' || !Object.hasOwn(CLIP_OFFER_IDS, mode)) return null;
+  if (!(file instanceof Blob) || file.type !== 'video/mp4' || !file.size) return null;
+
+  const id = CLIP_OFFER_IDS[mode];
+  const matches = offers.filter((offer) => offer?.id === id);
+  if (matches.length !== 1) return null;
+
+  const [offer] = matches;
+  const slots = offer.media;
+  if (offer.gated || offer.premium || offer.modality !== 'video-to-video' || !Number.isSafeInteger(offer.credits) || offer.credits <= 0) return null;
+  if (!isRecord(slots) || hasRequiredSlotBesides(slots, 'video')) return null;
+
+  const slot = slots.video;
+  if (!isRecord(slot) || slot.required !== true || slot.maxFiles !== 1) return null;
+  // Local metadata only filters the menu. The server measures the uploaded
+  // source independently for admission and pricing.
+  if (!Number.isFinite(seconds) || seconds < (slot.minSeconds ?? 4)
+    || seconds > (slot.maxSeconds ?? (mode === 'extend' ? 6 : 10))) return null;
+
+  const { maxBytesExclusive } = slot;
+  if (maxBytesExclusive !== undefined && !(Number.isFinite(maxBytesExclusive) && file.size < maxBytesExclusive)) {
+    return null;
+  }
+
+  if (slot.contentTypes && !slot.contentTypes.includes(file.type)) return null;
+  return offer;
+}
+
+const isKnownKind = (kind) => kind === 'video' || kind === 'image';
+const isNonEmptyString = (value) => typeof value === 'string' && value !== '';
+const isPositiveInteger = (value) => Number.isSafeInteger(value) && value > 0;
+
+const isOffer = (offer) =>
+  offer !== null &&
+  typeof offer === 'object' &&
+  offer.model !== null &&
+  typeof offer.model === 'object';
+
+// Video offers must list this exact duration. Image offers have no duration to match.
+const supportsDuration = (offer, kind, seconds) =>
+  kind !== 'video' ||
+  (Array.isArray(offer.durations) && offer.durations.some((d) => d === seconds));
+
+// Returns the choice fields if valid, otherwise null. Never guesses or converts.
+const readChoice = (raw, sizes) => {
+  if (raw === null || typeof raw !== 'object') return null;
+  const { label, tierId, price } = raw;
+  if (!sizes.includes(label)) return null;
+  if (typeof tierId !== 'string') return null; // empty allowed for fixed pricing
+  if (!isPositiveInteger(price)) return null;
+  return { label, tierId, price };
+};
+
+// Current-model choices win; otherwise the lowest price. Strict comparison keeps
+// the earliest input on ties.
+const beats = (candidate, incumbent) => {
+  if (incumbent === undefined) return true;
+  if (candidate.isCurrent !== incumbent.isCurrent) return candidate.isCurrent;
+  return candidate.price < incumbent.price;
+};
+
+export function nativeSizeChoices(offers, currentId, seconds, resolve) {
+  if (!Array.isArray(offers) || typeof resolve !== 'function') return [];
+
+  const current = offers.find((o) => isOffer(o) && o.model.id === currentId);
+  if (current === undefined) return [];
+
+  const { kind, modality, gated, premium } = current.model;
+  if (gated || premium || !currentId) return [];
+  if (!isKnownKind(kind) || !isNonEmptyString(modality)) return [];
+
+  const sizes = outputSizes(kind);
+  const bestBySize = new Map();
+
+  for (const offer of offers) {
+    if (!isOffer(offer)) continue;
+    const { model } = offer;
+    if (model.kind !== kind || model.modality !== modality) continue;
+    if (model.gated || model.premium) continue;
+    if (!supportsDuration(offer, kind, seconds)) continue;
+
+    const isCurrent = model.id === currentId;
+    for (const raw of resolve(offer, seconds)) {
+      const choice = readChoice(raw, sizes);
+      if (choice === null) continue;
+      const candidate = { offer, ...choice, isCurrent };
+      if (beats(candidate, bestBySize.get(choice.label))) {
+        bestBySize.set(choice.label, candidate);
+      }
+    }
+  }
+
+  return sizes
+    .filter((size) => bestBySize.has(size))
+    .map((size) => {
+      const { offer, label, tierId, price } = bestBySize.get(size);
+      return { offer, label, tierId, price };
+    });
+}
