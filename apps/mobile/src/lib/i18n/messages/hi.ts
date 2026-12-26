@@ -900,6 +900,7 @@ const hi = {
     'app.music.video.own.err.inUse': 'एक म्यूज़िक वीडियो अभी इस ऑडियो का इस्तेमाल कर रहा है। वीडियो पूरा होने पर इसे हटाएँ।',
     'app.music.video.own.err.off': 'अपलोड किया ऑडियो अभी उपलब्ध नहीं है। अपनी लाइब्रेरी से कोई गाना चुनें।',
     'app.music.video.own.err.upload': 'ऑडियो सहेजा नहीं गया। फिर कोशिश करें।',
+    'musicDiscover.lic.useTemplate': 'टेम्पलेट के रूप में उपयोग करें',
 } as const;
 
 export default hi;
