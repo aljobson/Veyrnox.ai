@@ -9556,4 +9556,7 @@ export default {
   "publishHome.wins.title": "게시 성과",
   "publishHome.wins.chartSummary": "최근 {days}일 동안 {count}개의 게시물을 게시했습니다.",
   "create.modelImageUnused": "텍스트 전용 · 첨부한 이미지는 사용되지 않습니다",
+  "referrals.program": "추천한 친구가 크레딧을 결제하면 친구가 받은 크레딧의 {percent}%를 받습니다. 친구가 가입한 후 {months}개월 동안의 모든 크레딧 팩, 플랜 결제, 갱신에 적용됩니다. 결제가 환불되거나 이의 제기되지 않은 경우 친구의 크레딧이 지급된 후 14일 뒤에 추가됩니다. 만료되지 않는 크레딧만 지급되며 현금으로 지급되지 않습니다.",
+  "referrals.pending": "지급 예정",
+  "referrals.earned": "지금까지 받은 크레딧",
 } as const;

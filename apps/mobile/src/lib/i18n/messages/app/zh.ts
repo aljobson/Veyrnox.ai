@@ -9556,4 +9556,7 @@ export default {
   "publishHome.wins.title": "发布成果",
   "publishHome.wins.chartSummary": "最近 {days} 天发布了 {count} 篇内容。",
   "create.modelImageUnused": "仅文本 · 不会使用所附图片",
+  "referrals.program": "你邀请的好友付费获取积分时，你将获得其所得积分的 {percent}%。好友加入后的前 {months} 个月内，每次购买积分包、支付订阅和续订均计入。如该付款未退款或发生争议，你的积分会在好友积分到账 14 天后加入余额。仅奖励积分，永不过期，不支付现金。",
+  "referrals.pending": "即将到账",
+  "referrals.earned": "累计获得",
 } as const;

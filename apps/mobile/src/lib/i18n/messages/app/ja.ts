@@ -9556,4 +9556,7 @@ export default {
   "publishHome.wins.title": "投稿の成果",
   "publishHome.wins.chartSummary": "直近{days}日間に{count}件の投稿を公開しました。",
   "create.modelImageUnused": "テキストのみ · 添付した画像は使われません",
+  "referrals.program": "紹介した友達がクレジットの支払いをすると、友達が受け取ったクレジットの {percent}% を獲得できます。友達が参加してから {months} か月間の、すべてのクレジットパック購入、プランの支払い、更新が対象です。支払いが返金や異議申し立ての対象でなければ、友達のクレジットが届いた 14 日後に追加されます。報酬は有効期限のないクレジットのみで、現金の支払いはありません。",
+  "referrals.pending": "追加予定",
+  "referrals.earned": "これまでの獲得",
 } as const;

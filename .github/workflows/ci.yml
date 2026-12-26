@@ -43,7 +43,7 @@ jobs:
           import { createHash } from 'node:crypto';
           import assert from 'node:assert/strict';
 
-          const pin = '2216a98bae121672c60559506318b3ad2100aa6dbe1105a9874a7bde3aa77f91';
+          const pin = '53f37d63f485fee6b20f4f13a4fa2f03745d851c56ed50d76352c97a9dfa0eed';
           const scopeFile = 'tools/bla/scope.json';
           const pins = new Map([
             ['.github/workflows/ci.yml', /^          const pin = '([a-f0-9]{64})';$/gm],

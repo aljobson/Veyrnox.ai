@@ -72,8 +72,8 @@ test('the disclosure cannot drift from the storage: the notice, the privacy poli
     const privacy = read('../lib/i18n/messages/legal/en/privacy.mjs');
     assert.match(privacy, /referral link[\s\S]{0,80}local storage for up to three days/);
     assert.match(privacy, /"Referrals"/);
-    assert.match(read('../lib/i18n/messages/legal/en/terms.mjs'), /Referral rewards:[\s\S]{0,200}10% of that pack/);
-    assert.match(read('../lib/i18n/messages/legal/en/refund.mjs'), /reverses the referral reward/);
+    assert.match(read('../lib/i18n/messages/legal/en/terms.mjs'), /Referral rewards:[\s\S]{0,200}a share of the credits they receive/);
+    assert.match(read('../lib/i18n/messages/legal/en/refund.mjs'), /reverses any referral reward/);
     assert.equal(REFERRAL_TTL_MS, 3 * 24 * 60 * 60 * 1000, 'three days, as the copy says');
 });
 

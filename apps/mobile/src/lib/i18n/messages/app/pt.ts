@@ -9795,4 +9795,7 @@ export default {
   "publishHome.wins.title": "Resultados de publicação",
   "publishHome.wins.chartSummary": "{count} publicações nos últimos {days} dias.",
   "create.modelImageUnused": "Só texto · a imagem anexada não será usada",
+  "referrals.program": "Quando um amigo indicado paga por créditos, você ganha {percent}% dos créditos que ele recebe. Vale para cada Pacote de Créditos, pagamento de plano e renovação nos primeiros {months} meses dele. Adicionamos os seus 14 dias depois que os dele chegam, se o pagamento não tiver sido reembolsado ou contestado. Apenas créditos; eles nunca expiram. Não há pagamento em dinheiro.",
+  "referrals.pending": "A caminho",
+  "referrals.earned": "Ganhos até agora",
 } as const;

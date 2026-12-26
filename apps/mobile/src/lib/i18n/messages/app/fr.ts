@@ -9797,4 +9797,7 @@ export default {
   "publishHome.wins.title": "Résultats de publication",
   "publishHome.wins.chartSummary": "{count} publications au cours des {days} derniers jours.",
   "create.modelImageUnused": "Texte seul · l’image jointe ne sera pas utilisée",
+  "referrals.program": "Lorsqu’un ami parrainé paie pour des crédits, vous recevez {percent}% des crédits qu’il reçoit. Cela vaut pour chaque pack de crédits, paiement d’abonnement et renouvellement de ses {months} premiers mois. Les vôtres sont ajoutés 14 jours après l’arrivée des siens, si le paiement n’a été ni remboursé ni contesté. Uniquement des crédits, sans expiration. Aucun versement en argent.",
+  "referrals.pending": "En attente",
+  "referrals.earned": "Gagnés à ce jour",
 } as const;

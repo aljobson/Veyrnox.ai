@@ -751,7 +751,7 @@ createServer(async (req, res) => {
         if (state.vibe.status === 'none') state.vibe = { status: 'skipped', answers: {} };
         return send(res, 200, { status: state.vibe.status, changed: true });
     }
-    if (path === '/api/v1/referrals') return send(res, 200, { enabled: true, code: state.referral.code, referred: state.referral.referred });
+    if (path === '/api/v1/referrals') return send(res, 200, { enabled: true, code: state.referral.code, referred: state.referral.referred, pending: 393, earned: 1257, program: { percent: 15, months: 12 } });
     if (path === '/api/v1/referrals/attach' && req.method === 'POST') {
         if (body.code === state.referral.code) return send(res, 400, { error: 'self_referral' });
         if (state.referral.attached) return send(res, 409, { error: 'already_attached' });
