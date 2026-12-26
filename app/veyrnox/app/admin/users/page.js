@@ -116,8 +116,6 @@ function Account({ initialQuery }) {
         A grant adds Pack credits through the ledger with your email and a note that only administrators see; it cannot be edited afterwards.
         Content warnings and takedowns are recorded on the <Link href="/app/admin/violations" className="underline">violations page</Link>.
       </p>
-      <MfaPanel />
-
       {/* `action` covers a press before this page's code is ready: React holds that submit and runs it once the
           form is live, instead of letting the browser reload the page. After that, `onSubmit` takes every press. */}
       <form onSubmit={find} action={() => { find(); }} className="mt-6 flex flex-wrap items-end gap-3" aria-label="Find a user">
@@ -136,9 +134,11 @@ function Account({ initialQuery }) {
         <GrantForm key={`${lookup.user.id}-grant`} userId={lookup.user.id} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} />
         <GrantForm key={`${lookup.user.id}-clawback`} userId={lookup.user.id} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} clawback pack={ledger?.balance ? ledger.balance.balance - (ledger.balance.free_balance ?? 0) - ledger.balance.subscription_balance : null} />
       </div>}
+      {!lookup && <CustomerList onOpen={choose} />}
+      {/* Straight after the credit forms, which can ask for a code. The history below can be long. */}
+      <div className="mt-10"><MfaPanel /></div>
       {ledger && <Entries rows={ledger.entries} />}
       {ledger && <Actions rows={ledger.actions} />}
-      {!lookup && <CustomerList onOpen={choose} />}
     </div>
   );
 }
@@ -337,7 +337,7 @@ function message(code, reasonMax = 200) {
     unauthenticated: 'Sign in with an administrator account.',
     not_admin: 'This account is not an administrator.',
     permission_denied: 'Only an owner can move credits or release evidence. Your role may not cover this account view.',
-    mfa_required: 'Unlock this session with your authenticator above, then try again.',
+    mfa_required: 'Unlock this session with your authenticator below, then try again.',
     account_frozen: 'This account is frozen. Review it and unfreeze it before changing its credits.',
     account_deleted: 'This account was deleted; its balance is left as it is.',
     user_not_found: 'No account matches that email, user id or job id.',

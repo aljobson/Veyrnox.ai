@@ -6,7 +6,7 @@ import { AdminPanel, AdminTable, adminControl, adminWhen } from '../_components/
 import { useAdminMutation } from '../_components/useAdminMutation';
 import { ADMIN_ROLES } from '../../../../../lib/adminPermissions';
 export default function Page() {
-  return <><AppNav /><Main><AdminPanel title="Roles" endpoint="/admin/roles" description="Roles govern the new admin sections. Existing admin routes still use their existing administrator gates.">
+  return <><AppNav /><Main><AdminPanel signInFirst title="Roles" endpoint="/admin/roles" description="Roles govern the new admin sections. Existing admin routes still use their existing administrator gates.">
     {(data,refresh,offline) => <Roles data={data} refresh={refresh} offline={offline} />}
   </AdminPanel></Main></>;
 }
