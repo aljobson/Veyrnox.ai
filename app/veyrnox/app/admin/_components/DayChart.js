@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { compact, dayLabel, labelledDays, number, stack, ticks } from '../../../_lib/adminCharts.mjs';
 import { ChartCard, Swatch, TONES } from './ChartCard';
 
@@ -7,12 +7,12 @@ const HEIGHT = 240, TOP = 12, BOTTOM = 28, LEFT = 44, RIGHT = 12;
 const MAX_COLUMN = 24, GAP = 2, CORNER = 4, TOOLTIP_WIDTH = 176;
 const PLOT = HEIGHT - TOP - BOTTOM;
 
+/** A callback ref, because the card's table view unmounts the chart and brings back a new element. */
 function useWidth() {
-  const box = useRef(null);
   const [width, setWidth] = useState(640);
-  useEffect(() => {
+  const box = useCallback((node) => {
     const observer = new ResizeObserver(([entry]) => setWidth(Math.max(240, Math.round(entry.contentRect.width))));
-    observer.observe(box.current);
+    observer.observe(node);
     return () => observer.disconnect();
   }, []);
   return [box, width];

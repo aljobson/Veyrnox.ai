@@ -37,3 +37,13 @@ test('finance sees no availability controls; owner writes are disabled offline a
  assert.ok(!owner.some(n=>n.type==='option'&&text(n)==='web-100'));
  assert.ok(owner.some(n=>n.type==='button'&&text(n)==='Save pack availability'&&n.props.disabled));
 });
+test('a chart measures the element on screen, also after its table view replaced it',()=>{
+ const seen=[],before=globalThis.ResizeObserver;
+ globalThis.ResizeObserver=class{observe(node){this.node=node;seen.push('watch '+node);}disconnect(){seen.push('stop '+this.node);}};
+ try{
+  const row={day:'2026-12-26',made:3},tree=nodes(dayChart.DayChart({title:'Creations',rows:[row],series:[{key:'made',label:'Made',tone:'mint'}]}));
+  const watch=tree.find(n=>n.props['aria-roledescription']==='chart').props.ref;
+  watch('first')();watch('second');
+  assert.deepEqual(seen,['watch first','stop first','watch second']);
+ }finally{globalThis.ResizeObserver=before;}
+});
