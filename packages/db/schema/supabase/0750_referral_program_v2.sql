@@ -186,8 +186,8 @@ BEGIN
              WHERE l.user_id = r.referee_user_id AND l.reason LIKE 'grant:subscription:%' AND l.delta > 0
       ) p
       JOIN public.referral_program_periods q ON p.paid_at >= q.started_at AND (q.ended_at IS NULL OR p.paid_at < q.ended_at)
-     WHERE p.paid_at < r.created_at + make_interval(months => q.window_months)
-       AND p.credits::bigint * q.percent / 100 > 0
+     WHERE r.created_at > now() - interval '13 months' -- the longest window, and a month for a late sweep
+       AND p.paid_at < r.created_at + make_interval(months => q.window_months) AND p.credits::bigint * q.percent / 100 > 0
        AND NOT EXISTS (SELECT 1 FROM public.referral_earnings w0 WHERE w0.grant_entry_id = p.entry_id)
        AND NOT EXISTS (SELECT 1 FROM public.referral_rewards o WHERE o.top_up_id = p.top_up_id)
     ON CONFLICT DO NOTHING;
