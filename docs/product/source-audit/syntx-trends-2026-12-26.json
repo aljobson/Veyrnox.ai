@@ -641,7 +641,12 @@
       "promptSha256": "35e0fb75effa335c64ccbabb86b410cfbdc509bd16d5bfe7dc76206b7875de99",
       "sourceDurationSeconds": 25,
       "draftSeconds": 20,
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "daafad9349be12c423a337bb6e6e269d947ad7e651ced52512242acca71ba878",
+      "videoSha256": "2ef95866fcebc2722c7ba62acf80794a0541d66e7d74733a2d3703ff6947b28c",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/3C9Cgs8ZStMUvVKFfp1Zb0ilPtb4LePpAsPcTb9B.mp4",
+      "previewStartSeconds": 3
     },
     {
       "id": "ai-podcast-2",
@@ -678,7 +683,12 @@
       "sourcePromptSha256": "a8c62456e02d55c7e0a906e4c9d19dac89dab9f2e2093501429ac782e90cfefc",
       "promptSha256": "58e788e7c52bbc154daf040a009d39b0721e299745646d58a9304ea1fc2eb101",
       "sourceDurationSeconds": 15.875,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "512085a88063ea6bdb2bca07fcfd61e882ef3b289757fddf320be41bdce9f490",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/cdd78JHwOEMrC9tIFLkDpjAlmknlop49g9tVSMus.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "cola-powered-sled",
@@ -689,7 +699,12 @@
       "sourcePromptSha256": "1db68e5aa72a0031f4c76896d173079089f769de1156f6f5275b736b6fdb0210",
       "promptSha256": "2b6ea70c43a88b346e70797551ff6bce4a4d169686f33915044f514c9cbd5d03",
       "sourceDurationSeconds": 20.041667,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "cac53fd09f8da413a6fa80726add04c1aac633e17b92c522b6d55597b0458b6c",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/6IhqiooQO1VLVvxe4JpOUVjxD7mKj3a5fw9dVavg.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "gift-box-dance",
@@ -700,7 +715,12 @@
       "sourcePromptSha256": "1a75d8629dae5d7819fbe853ee92e40f25cbd88ae02c17722ee66901d7b7dbe8",
       "promptSha256": "a7639927fc7ec25284b2918ce3f2d1643e47afc76553c3ba25a6cfd040bbdd7e",
       "sourceDurationSeconds": 18.041667,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "97633c8ccbe31e6c4dd5c6228a94c2f83b7ae4bb354f6063e322664eb9ec1ca1",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/AQukubXmE8v6G6Ei8kViSU1GqYWzyXe7BBx9UMQn.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "not-sharing",
@@ -711,7 +731,12 @@
       "sourcePromptSha256": "ddb31e5ecc756f8097a972f32a7aef60c77f6dc3a23aa5defa379534ddabd966",
       "promptSha256": "00973a7ce00557178cd570d59d5feb3ea7ef4c57b8b8cd08197ce9e3e9377cd6",
       "sourceDurationSeconds": 29.041667,
-      "draftSeconds": 30
+      "draftSeconds": 30,
+      "videoSha256": "06e3cc73145891df7f9c16bd8ffc8f56dd088f8359a41f79bcfa4f62f8f2c92d",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/1majQgEKaYhLRnaCQeFl17IiyvowGm6MmmpfBqnt.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "cash-delivery",
@@ -722,7 +747,12 @@
       "sourcePromptSha256": "6c22734130858cf0d1ab4863c9d22327f5f290ad52a8deda7886288e704378b5",
       "promptSha256": "69339014a545451b1cc867ab4f6c0db8b77442f1f4ba32945a7d253a0f988bec",
       "sourceDurationSeconds": 12.041667,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "a050925bcf653a4de3a9fb208b1221808d17b9f4e12d0c03e3b8f06600e09a74",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/kUX2p0ZFKYavBRkNSjJXpV2Og3kG90P10pBs26lm.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "bathtub-surprise",
@@ -746,7 +776,12 @@
       "sourcePromptSha256": "eb42fc670dd7f49c69a7fb37f2ed66ab41f8bdc804d34c1d870d49a72bd54599",
       "promptSha256": "17b11f9528bd538e4dd9912fbf13ba0d5cf02a9679f4f3cd6a642e7e75198481",
       "sourceDurationSeconds": 15.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "c3200f24f870fae48e39d7b9ff14bfb8a569d9975c290e56ceb94a864b4714b7",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/WoHuXpXmlGyvmOoDSSibYD3nJetqVbz1dbgdoVTg.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "metro-duet",
@@ -757,7 +792,12 @@
       "sourcePromptSha256": "f992cd3a07430f02b8f21128b992aff1d99222d89ea5888bc7630b6ad33884fe",
       "promptSha256": "96943409ef1931d5820ad5be82c7ed28e665b1759c1c90410a315149c6aace8e",
       "sourceDurationSeconds": 13.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "e416eea6f0b19c6561c50c6e0bf523f29f6fdf31bd46a19cb34351abbb6672a2",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/aAu5JfPMa9DKtcZihGZH5X2LMmDbjUPLlb1I3mDG.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "window-gift-drop",
@@ -781,21 +821,29 @@
       "sourcePromptSha256": "87eb8774dbb1891399ca524a784e04d3392422c0f5bd3c6c6d22ed9a15659f08",
       "promptSha256": "9d17ff8f34ba6eb089f3a476ad9871eae893746da258bed50a61849597b71e44",
       "sourceDurationSeconds": 15.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "0efbcc14b81b8c15115db86c3a3dc9d61c9baa3d51fd8ca66cc1806ee4a89a4c",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/iEgmOKym5bH0p2PGOBHcfOiKducvuFumz0dT7xsB.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "holiday-profile-makeover",
       "sourceRecordId": "01a29dfc-169a-75a1-baf6-82f06785cf13",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/Q6rNR4VYIhHlCl9buTruKgeJUgSSEKTcHctaTkv7.webp",
-      "posterSha256": "bb3f523f77ad72c4dc5b92fa4e25d8126bca7388b67753359c1e0262b7e212d3",
+      "posterSha256": "838c75c747331c2cfb32661cd2051b669f795ac088adf3333d7ee2a4ecd29296",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "55ee92f6ed0cc5da9e027a8fd6011d207ff21a8c9e3dc001c902fab766272b03",
       "promptSha256": "fb905bab9f2e56151d882a0e1e53efa0ff1ad1273b916beeb50de26456f2bda0",
       "sourceDurationSeconds": 28.117333,
       "draftSeconds": 30,
-      "clipOmission": "screened or branded preview",
       "posterOrigin": "original-illustration",
-      "sourcePosterSha256": "1f7b6b44c2325450535133a32d736380b165a4960dd4df1a92788c56f7d42233"
+      "sourcePosterSha256": "1f7b6b44c2325450535133a32d736380b165a4960dd4df1a92788c56f7d42233",
+      "excludedClipSha256": "5d171dae7cc10f74e2c94fb7bf2a6a8a6f48ced43500372f17e97f493ef6f288",
+      "videoSha256": "4f0ed4bd31b356bf9aca69a36db6fb46d211e422d35a723252e273bebf2d3818",
+      "previewSeconds": 4,
+      "previewOrigin": "original-animation"
     },
     {
       "id": "happy-friday",
@@ -806,7 +854,12 @@
       "sourcePromptSha256": "45e08539ccaa238e0238b9d09f8bb6ddddde2a233799df613e8e0da9d882fc6f",
       "promptSha256": "f6a258b24e2cc2aa246a171c6ef4bf8dc2fb872c30539ded137f1d43a3736345",
       "sourceDurationSeconds": 16.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "960c626d3e2f8b83ea2b4ee7db58d05d4eac20616dc89d92a9707e03b59b2929",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/6hHuFNrP2TNCeESyDyWzR4Ab5lkvB1Pe4Nvur7wu.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "night-court-flight",
@@ -817,7 +870,12 @@
       "sourcePromptSha256": "ddee9dbc09820146b7d6694335e125ac85724c49f4e70d14a53992aa1be7960a",
       "promptSha256": "ae0a8fe8c8de472fa3c8a72e6b5288de690aa5daf50b97f3443d7cdb26cde72d",
       "sourceDurationSeconds": 12.041667,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "b1cdcc619efe93fbb0884fa73d6339197ad83c4438a8cb439c91fd44a6908926",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/pEsjvxoKA7nsAQYJYAQ0BPY0Gn6OzkvROz9YbEwy.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "burning-last-year",
@@ -841,7 +899,12 @@
       "sourcePromptSha256": "10ed65dc6103585c985003f32c687495b4f83aad939469654023d5eeca8cad93",
       "promptSha256": "e13db9dca6511d7b18a3c2148f0fae875104d41df038604a91beb497d18adeb6",
       "sourceDurationSeconds": 8.042667,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "c9394e90907573dfc13ffd381a70cf2d14e7a26f97aff68c0bc2d69dd7278441",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/IvEaoo4TAQuRGHjuIPf8K2qpDqlIpYpxgq7GYg6E.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "wet-deck-flyby",
@@ -852,7 +915,12 @@
       "sourcePromptSha256": "16d140531e4532c38dd33ad2ffb1e04233a06118947aa6df035a96ce5dbb5bf8",
       "promptSha256": "03306dc84fed5baabdbcb8685973f06f26036e0d84a743fe4cb99488750f2756",
       "sourceDurationSeconds": 15.061333,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "d519e0a553ff3125ae4c1d223b3d1734bd0a40e2965da356c2499beec19429f5",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/9PiDWmMFpjyUYCSZL478yrBbAKQJEMB7bLA0wQ0G.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "candle-snuffers",
@@ -863,7 +931,12 @@
       "sourcePromptSha256": "6bdb9365ea547bb911357a70710d9708baa4b455e6beb58c543799160a567d1f",
       "promptSha256": "d5a5842eddf1a2c4732a4ecfe461b3ee9c3688f0d787d5761611f94184d2a9d2",
       "sourceDurationSeconds": 7.041667,
-      "draftSeconds": 5
+      "draftSeconds": 5,
+      "videoSha256": "98556861b633f7d73fc895b32e6dbf8d9987bd883c855d9d1756a0607ebd7285",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/KWUYqmVvQhKW7H7h8Z4Yx0lOo1eSPJFIDBopv0A1.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "rail-slide-fail",
@@ -874,7 +947,12 @@
       "sourcePromptSha256": "80cd66d13842dbe29159916f77b07cdb022e827390b7d59ccb8a34882dcfc826",
       "promptSha256": "d8b2147f948d192d88c0a4b8d8fb035605b16d7208bc31ff1d8ed32dda5fd82a",
       "sourceDurationSeconds": 10.041667,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "feed4ad32a7c1be20764ff3d1296196ed04b7fae3ca6f5671f29d1908210c31a",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/FLsBv7TTblkybn6US2rMOcSHKn6ZSwWtrVckkm5d.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "falling-from-sky",
@@ -898,7 +976,12 @@
       "sourcePromptSha256": "180a236fdf2376013057635b4a49a39a1640c210acf486aef158fe4a58d16d33",
       "promptSha256": "597e56dffa75a2e8db66ac3cb8928fc2346c7e930d2a0eab74b6381f48ef3115",
       "sourceDurationSeconds": 14.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "5c0858368081d1d1cd5940cb39159a4c88ca564e6a3678abd0a01833c6c19af9",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/xCviTqQR7qxhgDqEeacxrUtMGeszSzDObdhBk5aA.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "birthday-arrow",
@@ -909,7 +992,12 @@
       "sourcePromptSha256": "7787821da90bb54002dc4b4c51fe5fac0dd2ed785500b6d68ff368378bf2d770",
       "promptSha256": "f221a156cee28b0983599fe4d0d6b6691eda5abff8d60fd5928173329765992e",
       "sourceDurationSeconds": 14.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "ad2ee264ebe6cb2a81bb4833523b7efb8ba490ea169819577e101ae9790841a0",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/UhpOe59IZDlJ1vCtWY51rsBaYKYpt6em9I7yJjHR.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "glowing-eyes-gathering",
@@ -959,7 +1047,12 @@
       "sourcePromptSha256": "7875f0268d0826089e997ef210e6a2cb19a007434defa741751cc51bfc2b1d44",
       "promptSha256": "6ca1865dd3f50c090d2b301ac5e05cc4af638e6148333e5db0567abbef892dad",
       "sourceDurationSeconds": 12.041667,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "561078a2d34180d2b8f2c533263fa371c71fc5fd80061467f5154db38790d619",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/SSM2R3X3dBVyEtttR3BKq3seD56OzHcd1xHzlRNX.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "midnight-wish-delivery",
@@ -1005,7 +1098,12 @@
       "sourcePromptSha256": "c2a044222e4a16dff7ad2475c096306c9579f2362e202bd0f6607cb0c1281875",
       "promptSha256": "c8a5c46678fb5a22c21b96fab5f22ba65f216133c5972f290c11053535cec6da",
       "sourceDurationSeconds": 14.058667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "18e870e56fcb74ee9141aa0a8bc9d79fccb7026b0427466aedd1cca35e76b913",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/KxcCuqXFnasmI6yIv7eDJgqzxN5IApvaWZo7jCdc.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "christmas-unwrapping",
@@ -1055,13 +1153,18 @@
       "id": "perfect-claw-catch",
       "sourceRecordId": "01a266c4-ef03-71b6-ba22-4706ac57cf97",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/OlpE4WUQAh1hd7a9tBBshWOKe2n7DLtSn64Qvq8S.webp",
-      "posterSha256": "b58dcd336ad8bbf9d3c28a7ddd40ad13285a3a0c8cb3786b55b90f5f8c29594b",
+      "posterSha256": "a0282f60335732202b9faf3886abd0279b48a8f70f4bfcd56719b69b1f0cb6ef",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "53bcb73c178a66bda66c4f0dd92e3323b4bded511e29bd26d9e511cdc280d05d",
       "promptSha256": "5c2d680d02715cace0cf0b358d570534fe91938dfb3aa64a2022c851fc9a9520",
       "sourceDurationSeconds": 15.041667,
       "draftSeconds": 15,
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "29574f15604f65ccc4e6d58c353b5fbaa5757cd81ef3de724565228dbeda8f21",
+      "videoSha256": "e9dc6b4e35da9ab971b3e0f85741314ae75319f6beaf2e327f395d99abf7f434",
+      "previewSeconds": 4,
+      "sourcePosterSha256": "b58dcd336ad8bbf9d3c28a7ddd40ad13285a3a0c8cb3786b55b90f5f8c29594b",
+      "posterOrigin": "original-illustration",
+      "previewOrigin": "original-animation"
     },
     {
       "id": "unwrapped-furry-gift",
@@ -1098,7 +1201,12 @@
       "sourcePromptSha256": "75d016b0332f2dc17727771149f4032b3f83113362da4862eeb7a3501fc2c588",
       "promptSha256": "5a05b1a834bc0c82062a3f3d6fa6dccaddd34387ea5c00a56b1139cc1d7f0fd2",
       "sourceDurationSeconds": 17.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "befea21c6714556c36414d72030acd7c9237133161b72d84be64d5b35715b623",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/u2hKapsnPJDft9zOqZKWdfbUEnwrySyQemdX29q3.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "christmas-heist",
@@ -1109,19 +1217,29 @@
       "sourcePromptSha256": "c5b1c99c7c34f391f8f668f79940e6bc66eb887b2d48095c0fa32b98245998ec",
       "promptSha256": "7cf0d0e9453bfb007bf213c64bc38d1425486a6e87e2fb65e91a53f7bde8c5ef",
       "sourceDurationSeconds": 15.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "372f944df63cef6d4029d3cfea887626705d4889017a203e946ab27ac1eaf309",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/og6PJPj45zucLqmYe9AqcA8SEsIzRDkqp513rZiT.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "shake-the-tree",
       "sourceRecordId": "01a26526-f9ea-71ae-9dfe-cba3c3c0bfd0",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/gq5KIjUiVS2uU7pX0dIwD4UzOPj83WQVEOqHXVNb.webp",
-      "posterSha256": "062bf6651a8ffa7f22a0658bbed0bd7f7018396037480535089bc758eb212a57",
+      "posterSha256": "5e9dc0e87e6f4e45a8d33eaf4af5396dfd011c9ee77f640e8e6042e1f6cef8df",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "4b869fc1e999d5ff90a5d6ff3a30081810f9f7b4bf3efbcf43630c21217e42b1",
       "promptSha256": "0ce8e548e3d706e8cbb04af2224311b1e2a8a2b04f153da401e139886734480c",
       "sourceDurationSeconds": 8.041667,
       "draftSeconds": 10,
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "1389fdaf11d83aeaffe459671332239534f0552766646f3301ade0564896c14c",
+      "videoSha256": "dd4523e080b53eacf9b0afc790c064b23daf07dba98e7301cf5f462662eacd80",
+      "previewSeconds": 4,
+      "sourcePosterSha256": "062bf6651a8ffa7f22a0658bbed0bd7f7018396037480535089bc758eb212a57",
+      "posterOrigin": "original-illustration",
+      "previewOrigin": "original-animation"
     },
     {
       "id": "inside-the-engine",
@@ -1132,7 +1250,12 @@
       "sourcePromptSha256": "21a6702bcd2816a8f8b3afc1d60af67763e2e8db9c5070f5e6394de11d16bb83",
       "promptSha256": "6bade43a3239a78cd423171ee5144812181549ac45a364083cfd792361517c21",
       "sourceDurationSeconds": 10.041667,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "d45f2a6b418d064d9617cc1d190630ab87ba7cb6aa3219dcc66a1b7b5f990296",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/56xpu843iNeQZ6vcd8ECZ3yHaIBD9DvnV0CHw6hu.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "christmas-coaster-ride",
@@ -1143,7 +1266,12 @@
       "sourcePromptSha256": "6ae9fd17ea12d53d72e778f07e3eeac11e9883eacb6ea44be1d47d5acbfba4d6",
       "promptSha256": "a83ba2cda084a89c77baca70904ea4cc067f319429f8d45fa947e78d6ab9acb6",
       "sourceDurationSeconds": 30.041667,
-      "draftSeconds": 30
+      "draftSeconds": 30,
+      "videoSha256": "312618d45a6b693ee1aa26d34195d11d616e5740d8051fbdee31503850e633bc",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/ZqS1ocCUZKh5cT1K31daEKToyL6ZukPpKmprcZ21.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "ride-into-christmas",
@@ -1154,7 +1282,12 @@
       "sourcePromptSha256": "d14ba1c6e32ecc3da1fa6fc64e47119a53e0c83547321e9b82244e24fd1664f2",
       "promptSha256": "f2e2d37492d172528f21104d05595d52115a469c154f595eb61fba57bb5f92a8",
       "sourceDurationSeconds": 15.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "5e1c9674b43372c063c467581b94dc7735c7aad40b5e0434ee6cd83db3420d13",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/yxzgfHe4nb56qth55KvMXBquSotz4F0jfwyzpQzi.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "curtain-closed-quickly",
@@ -1178,7 +1311,12 @@
       "sourcePromptSha256": "a90099a17bacfcae15160d7c32f8d0ecbbb317cb99e95574a8b034eeb11e7c4b",
       "promptSha256": "125da29af2682939c81ca7203457ee252aa53adf339da20f583b9df770e33421",
       "sourceDurationSeconds": 10.041667,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "bf6bf00d92e945d724fce751606ada46cc54b2847417e47452887568d1024745",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/d9pzx0kUBItBMGzekMZ8QPXtj8JQjgfrySSjH7Qz.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "the-twelve-months",
@@ -1241,7 +1379,12 @@
       "sourcePromptSha256": "c7fcda9033ccdd604e9b35a271fc022d0a8c4f28a491ebcba0e8d770ea897c59",
       "promptSha256": "db3777fb9e6cee01896dc6a8d9fc3a82261766326c2bdf64f66d9f97359327eb",
       "sourceDurationSeconds": 25.056,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "88b518b0f79da755a93a48c79127b7e62e9ab8e260b8a654a4af80c5f3e5f656",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/rQKFQNHDbFZ0sK1p71r954gZAQcicXoJWlb4yD7K.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "jingle-cash",
@@ -1252,7 +1395,12 @@
       "sourcePromptSha256": "efb2abad8562cbff9cb46aadd18710c265b8fa2076d1d36aa41eeb212dd8daf5",
       "promptSha256": "bc3d6fa488ae8474a48a57dcd37800d10e3578bd129fdd047f5138d2fbaeb87e",
       "sourceDurationSeconds": 13.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "8098e51135cdb2e9dee026c30e02151272c49ddb70dfca33e14d0c46168f52c0",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/ZqcYJUWKxOfjzILQFD4hnaBDYepEgbS8mpCjCNKu.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "low-skate-spin",
@@ -1263,7 +1411,12 @@
       "sourcePromptSha256": "740b1afbb7ade32f11f6a0f2f9e412e0708fa31febba23db41185d2a5fcbf23a",
       "promptSha256": "2615c96f2927d525bd2648864f795787933e74ca96aed055b36a7289d070d173",
       "sourceDurationSeconds": 19.264,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "05131287d22292101c5077a6c4290161550a98f5b0145925e76c6bab6add8a7f",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/G9TTh0Ivt5hwQXOfCzYdmzUoxjPzgvQVuIWXjdlY.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "fallen-holiday-hero",
@@ -1287,7 +1440,12 @@
       "sourcePromptSha256": "bd496c842dfa2ee53e1e04c2c10175281f9963f4be3c85cd87dae90233ce4b46",
       "promptSha256": "f8dac06f7f53b443a4d54df8edf344eaf44c083852147d1922cdb51eb43a9cf0",
       "sourceDurationSeconds": 30.08,
-      "draftSeconds": 30
+      "draftSeconds": 30,
+      "videoSha256": "084fcd4ed0cdba6b04c7b7414d16651d438bd13a3a0842c6efbe0440b72ec7c2",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/4hEce1hqAf1PdSklXygF6edJhSd1axkJonkg3nNM.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "drift-spoiler-ride-xmas",
@@ -1298,7 +1456,12 @@
       "sourcePromptSha256": "1d84ff9a3e8799dfe9de6c8b74d1eaccc322631cc5039c661d39b2bdb938f46c",
       "promptSha256": "0dae43fe9a0e7f8e4bdc1c7081c6299962197a8aebadbe497ca9275c34abcc83",
       "sourceDurationSeconds": 19.050667,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "ead39844f7da2ec38c5edef772c99313e004853c8fc400513ac0ac23f14aa3d1",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/DBv447HTcUx7eeNOrUr9ZsdpPYBloTSSwqtDdxDK.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "santas-helper-routine",
@@ -1309,7 +1472,12 @@
       "sourcePromptSha256": "97cf98d5eac087e0bcda0c0e957833425d320c3ee6470b4422ff499848260898",
       "promptSha256": "a0343af3c1d4a722c36dca911c82e7440af0ba2f0a6692fa371292ef6798881f",
       "sourceDurationSeconds": 20.375,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "5cfd4243623c2ab8946af01dd28585becdfa65b9bb16b4fb9292f3357f7afcf6",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/MQQC3IsfY7ZJZUQbk1pMBU3XUjFbw0iPD919KJ03.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "street-meetup",
@@ -1320,7 +1488,12 @@
       "sourcePromptSha256": "32c95692e5ce455dd64c290498859b55825a5e2153d8ba35ad624fd9164d9e72",
       "promptSha256": "0960c8c72fc9511ba871e61e5491d5353edd5955225ebb3f696d06c4609af1b5",
       "sourceDurationSeconds": 14.16,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "c83712fd567308d7a59221573068fcad8097d933abcd5e4597f5a5d6a99b006e",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/LZgweny9mtMk3mrQ1XeKRh0QhkHXFPUjUOQkBjAo.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "snow-drift-run",
@@ -1331,7 +1504,12 @@
       "sourcePromptSha256": "57685bf5f5d7e81c90bc858653b02cd97a6502e5ec8d5f5b68125ad5d587322b",
       "promptSha256": "1606bb19c0c059cae9009789b47bce8ad4872587e0f0039f6a949ef4efb928c9",
       "sourceDurationSeconds": 13.034667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "3a1765f5eb00a599c0caf392b2aacb35e16a7abb83ac35a74693188661f7aec3",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/fRgkkjIKLX8bLxI6YcRE2PUOgJQej3GHV4sg7u4U.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "not-today",
@@ -1342,7 +1520,12 @@
       "sourcePromptSha256": "08f7de3a421ecba36f773c9321c1ccac532a61ece3aa1397f0bd668444942e23",
       "promptSha256": "8cd8d32e0530d33019ccf8dd18f9b2afab3767682394cbc774426180e6c75ec0",
       "sourceDurationSeconds": 28.305011,
-      "draftSeconds": 30
+      "draftSeconds": 30,
+      "videoSha256": "4de392480bdf2343b526a7db8cda84f48ae5307c640e5e66866a7724d843adfb",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/vqtnNIhCa1GqBmFzIQV98b6aTimSpu3xC3GNjAxJ.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "the-gift-factory",
@@ -1353,7 +1536,12 @@
       "sourcePromptSha256": "c99ba092b53cf886b2b10d47cf831854c147b38082818467367d4824fb4498d9",
       "promptSha256": "0e57d6cf2d0003fd97e2548ebcce4078d068d835325f2b8261ee706fc7ec26f0",
       "sourceDurationSeconds": 15.072,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "968837964eba8e018dcfdd537f9935a12d8ee35424be236c3a7f4ecf1a68f8d0",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/bRjTqdwdaIU99AtiWjHrhS5b2zRS6MSxxNMvCnfj.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "skating-on-the-sky",
@@ -1364,7 +1552,12 @@
       "sourcePromptSha256": "b5dacc8a2b676354cf7492b08d2398c5fddad382fe56bfa9eefad1cc06a5ea58",
       "promptSha256": "5b3e73ac18ac8427bb03ffd53f18c92a03439820e8a12e3021f9f2157e875996",
       "sourceDurationSeconds": 22.081995,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "beeb69da4974ddadbd06b74ec9b58b37dc245ca26c35a4b6194c38e6d753eb5a",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/rbAkfc2mIiRQos7YfLajyy63jfdIsuG02xCKWLO1.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "not-broken",
@@ -1375,7 +1568,12 @@
       "sourcePromptSha256": "711a793cea08e1b542d3b1e89b6052d63e494bf73ed51a3ad33d1094de27053a",
       "promptSha256": "344822b9c0eca95b88c4f1d8668e25fa44317a81ffcfb59cd6950b48ddcf26a0",
       "sourceDurationSeconds": 13.002993,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "c85d8e69e862eb7342e0cc4ed39774fa5d8efc1691f9856577f3eca91cd4159a",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/ZwZeKFwpYFQLgUv8CpaUv0IFpfXKheD5gRatTNks.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "read-my-lips",
@@ -1412,14 +1610,24 @@
       "sourcePromptSha256": "c0c6a336c710badda976a7dcf2583ce40b4da4f45d4b31d64df575cba424d7e5",
       "promptSha256": "b2f7e35912792361101fcf886d54e0e7acfe8987cf9c1604a4f712d06f4c40bd",
       "sourceDurationSeconds": 14.025011,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "d5d56e3325588ea2a27585d0e99613b82980770e94eb9cdc7d44f4ac3b4acfa4",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/4F9yvnrK5XEeq9UfcGQCeBckF5n66zYbP7DPERk8.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "slingshot-to-santa",
       "sourceRecordId": "01a23822-60c2-7bd7-91d5-3df91a271857",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/TNaVB6ZVtZhEPIxNplbQIZpOTGueFDz3wno0qBdj.webp",
       "posterSha256": "77cd567dce77f9685640f486881cb0679024c597d3fac1b89e61a3b5243e1a9b",
-      "promptSha256": "04ae9fac6a3d41daf10f27dac48a7f78b211544073aaa5c5af615b48868bdc08"
+      "promptSha256": "04ae9fac6a3d41daf10f27dac48a7f78b211544073aaa5c5af615b48868bdc08",
+      "videoSha256": "fdbd6ea3ae69dd03b8dd4a2d9f46117d97e2487b1ac376bc20976bc40484ca65",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/1owugG3yeQ4LM55ck7ri4ZZdiVtF8gsWnkH0hdDZ.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "3-meters-above-the-rink",
@@ -1430,7 +1638,12 @@
       "sourcePromptSha256": "cac4118b2f9d7955760767c035f9fc5a6266ce03b645cbfee6456890276d0396",
       "promptSha256": "f7cc4e10db87c2905619c6d1c4b6c75e4d65d4e1e1843ac69911410bc6b8ca11",
       "sourceDurationSeconds": 15.022993,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "bf0cbf772c78084d68d42b8fdbb91095f93e87d44b79e4fec3741d04cbf12826",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/sKDoXgoAoHeKBH240mzbfXjCsb3JNfy62OPhb85H.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "midnight-drive",
@@ -1441,7 +1654,12 @@
       "sourcePromptSha256": "c41da696813047091b2c0366efe8371369f7f957fa521d377e8692b5da9b3a06",
       "promptSha256": "aa19c4d7271b01d52947ad06b6620d074b376f55d145ac8e26588c4f3ad2e70f",
       "sourceDurationSeconds": 11.072,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "dae0fb11fc5d1e9f62b7802099b2bb399fda997b571c12646cbfe6f3c2f76b2a",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/lsOy7Fxhky3tLTi8kaTv8jE361DUFYCyTnjbomQh.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "drive-thru-rider",
@@ -1460,13 +1678,18 @@
       "id": "santas-footprint",
       "sourceRecordId": "01a236c9-5094-7ddb-83cf-a4a41652a3bb",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/C1xSuT7tyLnlipdVyvcSrbdUIvM0s1MO5ImH4ZEa.webp",
-      "posterSha256": "f432f9d12d3d35bb43fe019996747005fd57f98b838a3ec6fc51574cc6e8f17c",
+      "posterSha256": "93d3c9b130ed326635af58ff949510ce286b1c9212623d0c578a985e614e49dc",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "1a5f599dd4fbbac2d6110489ecaad265a5209e0a996bdc8ae897e5dfecb9b7b6",
       "promptSha256": "1fc17c8319ba725e6e0dc2de0e92f877e309476471724839a614152a6f05ebf3",
       "sourceDurationSeconds": 8.064,
       "draftSeconds": 10,
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "39333b07f67f9d427721dbe127941fbf0b18d6962b5ca27eea034d1abc6f590c",
+      "videoSha256": "f72c3cf3d8433de5d6447abf91a145e258d51eefbd4974a217d0872c002d2837",
+      "previewSeconds": 4,
+      "sourcePosterSha256": "f432f9d12d3d35bb43fe019996747005fd57f98b838a3ec6fc51574cc6e8f17c",
+      "posterOrigin": "original-illustration",
+      "previewOrigin": "original-animation"
     },
     {
       "id": "wardrobe-swap",
@@ -1477,7 +1700,12 @@
       "sourcePromptSha256": "16e20134b2031755ac668daa21fbe5ac00fc475430f458c5144073f1912ac30e",
       "promptSha256": "ee1b4688d1a4b3f6963bd5ea4edbe057e70223c0e4842ed91e1ca464ed52eca1",
       "sourceDurationSeconds": 12.064,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "9e4490f4c25a0ca7825ab79a0dbf0e990c4a65655fe125202fbbfc1f67058b0f",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/mQ7nNR3BL59GqEmtRBD1j6P6X1qvhkxN1omcnX5H.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "cut-and-run",
@@ -1510,7 +1738,12 @@
       "sourcePromptSha256": "63392a5afe42497a1bc5f7d9babe6d5daeb4fe305b2a4d92a59ae2d5478df4a5",
       "promptSha256": "9a9d84e5027e6395e232ee68dbe575dfc00749a5346cd00b5067bab5854c917d",
       "sourceDurationSeconds": 8.064,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "1b8f065aab4d77bb9052a2dc3f5f5b1d2bb0ae349fb011b42850a8af0bcad9ce",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/e7WOmYe0DSCpwp4GipstqnUl3eSQUmBdEfwLTV1i.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "gesi-ka-jali",
@@ -1521,7 +1754,12 @@
       "sourcePromptSha256": "1a4516b4776670c216429ec4a3b7ea692fe12a6d1a641cfe9e43e90d7799b250",
       "promptSha256": "fd068e070d13f596413943fec675045280f38c670dc9504bad5a12fd30306850",
       "sourceDurationSeconds": 15.069002,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "f00ab4331161763f1d95a31a361636c1d5bbaa6879b7eccfc58d1ca0ec8de9e6",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/hnFjPBK7KtwlHSLCSJ0VTscu6ZJ0zzeoGr7sOe5T.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "banquet-rap",
@@ -1532,7 +1770,12 @@
       "sourcePromptSha256": "729bc53ea9bd5a5f51e02e50287a2f14736980b8d8c387349c9f9129ec561240",
       "promptSha256": "c4c8f59b72da5f9dbe2fbc4b19906d8248e99b17af036f3e445ec0b007d989e4",
       "sourceDurationSeconds": 18.9,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "ead062c8219e824cfd93aba21c066a057cbf81a92a103bb70a73a402abff38cc",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/8dkaYV0uFsKPZkGSkaiYBKcBJguWchekVMUUvuPe.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "santa-taxi-drop",
@@ -1544,7 +1787,12 @@
       "promptSha256": "28c431f35c99fc2157aa8c455c7ba2c09bc6b6eced86c7dde6202122011e8c31",
       "sourceDurationSeconds": 15.041667,
       "draftSeconds": 15,
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "1634b63d04bcb4ff03f13a855f581253005407997c25753f13f05980d4606abf",
+      "videoSha256": "afa846d1aaa583271a8d1e03d2a7f795e7c520686f2f4118f5efec1b14680ca7",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/q1Ckrml6j8FYIN5hXZTGToRuUn930Hax9ZfjDsdl.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "the-endless-box",
@@ -1555,7 +1803,12 @@
       "sourcePromptSha256": "cd5a178123023ef6816331bb04d50ff3e0d32901b09bc6bd65244d5797f28268",
       "promptSha256": "8a8ccb67b789ed1d8bae0cad3631dec3a6a1d9caadbe54b09b3ac289cbb40466",
       "sourceDurationSeconds": 14.08,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "0570ed416e2b034a22b99a17dad2ae3d40d3b8e9e6189b90a7925d0b23e9bb83",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/iNWrXWeVE5mYs76JrpkNUGRY4BzZxiT4HVwn3BNx.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "giant-ornament-roll",
@@ -1601,7 +1854,12 @@
       "sourcePromptSha256": "e4ad5b0a2a71a71d99324671acd9e60df40a5593abbd8889adc8a99eeae2fe40",
       "promptSha256": "68dda2c477c9e2929f42f44344aeb5dc3a7b73fbb2f8a8b2d535188b224071a8",
       "sourceDurationSeconds": 15.072,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "c2788afde2a8c5f3ac4e13ada3c3f65afe0ab73b0190ad5be07a1694eecea3b0",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/M0zfWsK1AMIKKg4OstS9Fg0K5Q9YsnJotSVGhwai.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "boom-clap",
@@ -1612,7 +1870,12 @@
       "sourcePromptSha256": "78b720e36f1d5ab61c69a9d4e2d2013884af63a7233994adab2d57338a08eb28",
       "promptSha256": "8769e94c2173820d13dec0dde05bb21e63c6a2bba63a2b6ebd203011e2a9a8ab",
       "sourceDurationSeconds": 13.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "88c8c1097bf89e779566e325528a1212bc1611faaac6b41ac4346c402ee721c7",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/xPFbiDCbdCMPQoVJjZ2tygvlihnQrBhE1s8JpNR5.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "the-nutcrackers-gift",
@@ -1624,7 +1887,12 @@
       "promptSha256": "d988b7cee22ec8ad9805bdce0853a2853faa17b41a73700c1e4053c0ce86d21c",
       "sourceDurationSeconds": 15.041667,
       "draftSeconds": 15,
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "75e0460ff04935520bee348269d0e78556b6078519acdea4dc18fd34e6aee7c2",
+      "videoSha256": "8985a2df8af415205c4dc2b95b732736b4c643e6bb4084c52346e0f79786769e",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/0L9vfR5n59frWz3Dep5OJuZkMScij6brTILh5SuS.mp4",
+      "previewStartSeconds": 1
     },
     {
       "id": "the-midnight-express",
@@ -1639,13 +1907,18 @@
       "id": "special-delivery",
       "sourceRecordId": "01a20e2a-37d6-71eb-81b8-22226f69cc67",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/NY3H2rOvfSyK1k9jMfeDXWL9yGQ8drSbDaba3cjr.webp",
-      "posterSha256": "0c59f098b719930ae15046cc5f5a18974a758cb36b7a4ff7e0886b697ddd4501",
+      "posterSha256": "805e6de5b5c754be8b68e6bbb6c8088a3af0dfcbe3ac88dabde1b689ece72c48",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "3e09ab78018dd7b9b1c8021bb4188a3c782548faa7f98429cd03befc6084fc17",
       "promptSha256": "a16b8b19cc7f7d17f309bcd48e5019839cd8ee5c329a97ca90af33f617937dce",
       "sourceDurationSeconds": 12.064,
       "draftSeconds": 10,
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "a7ec39b15c1fc2bb72f3e7fad95482a27045a11de54b41d15cb59d53a8f43e3a",
+      "videoSha256": "2e3fb5ad1215f127ffdb342b9a76afb5d0f0919c66b8c68f3e8ed46d6231474b",
+      "previewSeconds": 4,
+      "sourcePosterSha256": "0c59f098b719930ae15046cc5f5a18974a758cb36b7a4ff7e0886b697ddd4501",
+      "posterOrigin": "original-illustration",
+      "previewOrigin": "original-animation"
     },
     {
       "id": "snow-rider",
@@ -1656,7 +1929,12 @@
       "sourcePromptSha256": "b477d7f163eb4978073c4d2cef5c3844a4dae82ae7f91b3ffbe150409dd5c713",
       "promptSha256": "a0e34c4a60df2af8a94a73b6878588729f8515e392b06c54483b3e0f7ca0f9e1",
       "sourceDurationSeconds": 15.072,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "0ed17c985de98eb70c26a3d6deb245e47852ca6d1e77d8ea34656b4d182baaf2",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/1DjFlVeUVv7oqojHLpCAqJI08BqaKJGO94WWusjM.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "slide-into-christmas",
@@ -1671,15 +1949,18 @@
       "id": "little-helper",
       "sourceRecordId": "01a20d98-8b58-720e-96bd-107d3af6a457",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/hJzXiRXgjjpazTyvAKowyRQY55l4OvBzNpxh1YCh.webp",
-      "posterSha256": "f9d93708e7c4ebb1c6d3c61b7f0229729d1f5bdaa9ed4046c54ea6dfa9574c16",
+      "posterSha256": "cb588d16d34792a8d82ffca82e1d3f59a28424871c9a7ba8f47f99dd87aad8fe",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "654ca0cce40649d1de1a2215287f8bcd1b8c4fa89a22a6ba9c8065da988221d6",
       "promptSha256": "fff7928bd2fc14e6e3daaacede216aec89e113f9282850fc7c86871b081c6e1d",
       "sourceDurationSeconds": 7.072,
       "draftSeconds": 5,
-      "clipOmission": "screened or branded preview",
       "posterOrigin": "original-illustration",
-      "sourcePosterSha256": "674bd2abf8ac24c8f334633fa9aa85741eb86ddec2766fc2f2ffc64242dbf3d9"
+      "sourcePosterSha256": "674bd2abf8ac24c8f334633fa9aa85741eb86ddec2766fc2f2ffc64242dbf3d9",
+      "excludedClipSha256": "04f47df537652a9100109f6b0597602ff78a822fc4c1db0084c2cd2066fa2e71",
+      "videoSha256": "b3983150675ea3c7072d4bb11123837f1c58ed3c47d3bf1911f5bcab7751dfa1",
+      "previewSeconds": 4,
+      "previewOrigin": "original-animation"
     },
     {
       "id": "a-gift-for-santa",
@@ -1703,7 +1984,12 @@
       "sourcePromptSha256": "b805861ee0f775fef1fb33100cc0e585f28a4a62b9e61341c98ee7a9249213fe",
       "promptSha256": "f71ae5a1c79802d4224de6495dd928760198246d4bb85c6c31b3792af290dae1",
       "sourceDurationSeconds": 15.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "f2fde78789b66882cf3f4b3976a228659be9602b52350776daeb7c58d0c924c6",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/Hp6HRrkrftxW5G7OxrXcSndB5OepVWDju4okdZNg.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "old-friends",
@@ -1727,18 +2013,28 @@
       "sourcePromptSha256": "75afdb0a89206ff0f195b51d9b80b36df4e71db5fcdac3a0acdb5211eba0590c",
       "promptSha256": "d8c04e572395b33af05fba4855cc641bb6c368bc0411d94b0584c0a0ba17563a",
       "sourceDurationSeconds": 18.416667,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "5d144ae45a607a30bf80d7178be12a6fb41c69d777b9afc199af0b08ce79994a",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/mvPkfk49aaKwgjS7e0LeaJxCTQlEAB1KtUvj6vCN.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "snegurka",
       "sourceRecordId": "01a20893-f91f-7241-9147-14f043514163",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/Ymwye5XowTws4XzvrU1ANnMN7pF78oxoaMP9FHFl.webp",
-      "posterSha256": "d8070c5c1bd480a499039401f8c2dac1e754a4debd3af788872c790ba79980a0",
+      "posterSha256": "105e4eb3045b6a46a714699066a02e0850a9f0c42b59cb9057d47057c6ef5a14",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "e5ce157bdbfb3a5d655828ac8fa97a5f01dd3f2e72c707ff3e7b48fec69a1688",
       "promptSha256": "68e18430c106c476c4dd793fcacd0a71d7ee10e78079d677333cf2f5595efd95",
       "sourceDurationSeconds": 13.026009,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "4df98e84dc76165be6784db5e36fe384938ac18385286d8691e2c5d3900e03f0",
+      "previewSeconds": 4,
+      "sourcePosterSha256": "d8070c5c1bd480a499039401f8c2dac1e754a4debd3af788872c790ba79980a0",
+      "posterOrigin": "original-illustration",
+      "previewOrigin": "original-animation"
     },
     {
       "id": "stone-castle",
@@ -1758,7 +2054,12 @@
       "sourcePromptSha256": "61cbfa8163c13cd571b59cbcbe695cd65b02a368e56c75ddf40cd1b4881779f0",
       "promptSha256": "aa10fb05c7ff3f85381b170146c534b23624e03acb78b1f632ebb9b9883bcc69",
       "sourceDurationSeconds": 14.025011,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "dfafa4f8d32a06c0d4086da9ecc63c5478a0c668e4da839ad0ad1d9281717b12",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/PprHDSFE9OzHm8NxnUY4rNnv60yPoMVofqLJBXC6.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "ice-lake-drift",
@@ -1769,7 +2070,12 @@
       "sourcePromptSha256": "a0cbf33a0ae019a68def96d3ad8a67ad8b75c022bcc8bf2fa35c9b272a686682",
       "promptSha256": "50861b2156fb201d7022a58ffc281446b353595590daa7ff11e3e4deb1b9542c",
       "sourceDurationSeconds": 14.72,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "9527735380243d3a1b5a3da42a1793cf936fd746e8bf1dd59a278e7f476ee224",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/3phcx69NrS8RYhZIwgQ6qz1IYAwMRNLFnicVTl6y.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "flipping-car-dance",
@@ -1780,7 +2086,12 @@
       "sourcePromptSha256": "b1e1c19a40664bd5cc6eabbca12336c0ffb93f24f083906570191d83eded89a6",
       "promptSha256": "c4ec54267c30ec77f0983c1a60dea2e1333d72e8fed82969b5039fc8d9422f71",
       "sourceDurationSeconds": 18.042,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "1c524228d44b48465007d82c670dcd88d8c3f74fa6add33e37fcebb04977487b",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/7TtvI7nLTfLBrYtNeFA6Igt6MoYwUFz2kHCtIxcX.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "mop-attack",
@@ -1791,7 +2102,12 @@
       "sourcePromptSha256": "97940d7cd8d510755570184fb28913803ef1c34928c78d24ae61b01f1a448022",
       "promptSha256": "d8c1161e8858856306c0cd3ad412a1e184c746b6c023c0c09d5450064c07aa1c",
       "sourceDurationSeconds": 9.031995,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "f27b4146a2325df2511135d3376d2a9548b3afc33e965b52b0831d9b9e1026c2",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/GUdvMkG3n2BUH01XOmqZkN3Mhw5RhWCVzQikQmX3.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "city-giant",
@@ -1802,7 +2118,12 @@
       "sourcePromptSha256": "141479d5b140e712c35c6b70c1775dd266e5588bbb9e95fa4b667aa70f4b97c1",
       "promptSha256": "16070222e3a93045221e29d4c920085dd6682abb1931b5c859696bee93aa93bb",
       "sourceDurationSeconds": 10.030998,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "87e1a66a4a85b3640642120543bb716f0d959f96cf83638c863335c9f127876b",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/IKTjwQPCQdCHDv8p2Cg9elvGAD8gSsoxks9fy9z5.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "parking-garage-groove",
@@ -1813,7 +2134,12 @@
       "sourcePromptSha256": "1b311d53e4da690fc026cfe048e835896501f664409154b15da2df04a35de40c",
       "promptSha256": "09a6879a8405a22fd267b1b221da6c7dc413f7606a5c54a86e2c2aec41926578",
       "sourceDurationSeconds": 11.392,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "ea1511feb7f11f03530ba40a5572d5d09c4d8579f39b8696032d642e49b94bdc",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/aONUycPbAYrw78O9LtFFn0uwCGKF3OubCw2caHyh.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "pocket-car-drop",
@@ -1824,7 +2150,12 @@
       "sourcePromptSha256": "963f7763324fd43184706247971ff178e88104a3bb8916fdefc76948fc48f426",
       "promptSha256": "b326a01ad2506a97f6688542b1b0ebbcbc8d21d3df55d08452dfe8b3fe0ce7da",
       "sourceDurationSeconds": 11.029002,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "53b5c261adaa3b53c1803784873642cd77adc2b24871f75e77e73abe2908f94c",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/mgzZQiviGpfWMQb20uuIytfTY05CH4khF2xEWQ8C.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "cliff-bounce-catch",
@@ -1835,7 +2166,12 @@
       "sourcePromptSha256": "c29d23ed3d9e41d2db76fe2358295001c033eebd9cefefb04ece99f6724fb0e6",
       "promptSha256": "0c7caa2bbc7a481d08e031d3bcea826eec610f1931657d07d7ddd0c48eaec60c",
       "sourceDurationSeconds": 11.712,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "fcf83c913c35bda10fe00cc0aaa1259868b0a1f2f2d340baf154b2945f989408",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/pJR9AvVlGNnyaFWSQ7pROF4jZW3IbL2RO6HhQvZD.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "biggest-gift",
@@ -1859,7 +2195,12 @@
       "sourcePromptSha256": "14adb69bfc62b684c22a4bd2595de9d417628dc9ee83f506be99df37d497b744",
       "promptSha256": "84191408bca97e4d2e3c3a7efbb0bb7812604d4e985ef35586288adca450d12b",
       "sourceDurationSeconds": 14.4,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "31204a6e558572cac5021143a8e41a8772cf9d57666def95890fa4f5f200c357",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/8cShjZk8nfJeH45GC6ETIO30wh0OglrnaR0GARjK.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "a-holey-sock",
@@ -1870,7 +2211,12 @@
       "sourcePromptSha256": "0661b6b8d2fbb7ee53faed7935de9e3f663219033d955f4635c532fb09f00ca4",
       "promptSha256": "fd8023185de19406c1dc136b4e04e55d407995b16d03c93ad5921875c24a4473",
       "sourceDurationSeconds": 15.04,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "6d0a0bb3a777b504e68dbcd9ce14c2860ae092b507d95046eca530bf6c1a24f6",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/eMhh3mFpuAcAr69H32OIVFl0t7pcOAnQS1Bsm1iw.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "no-rules",
@@ -1881,7 +2227,12 @@
       "sourcePromptSha256": "5441d566568b7d7458fb750809220655a4b998f8a811c46d90b6235f8b56b862",
       "promptSha256": "5e6acb4076156c7804b5f17f84d85966b686a52c5fc8dc40525b9a16d320cc60",
       "sourceDurationSeconds": 21.733991,
-      "draftSeconds": 20
+      "draftSeconds": 20,
+      "videoSha256": "b1fa13c2804ed71ec9232d95c9692c639be73c5d64cc1ee75777f588f6f38f6f",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/SZ2qYtA1fz1A2oPDVLGxEcoumyXhuwM1LH9C0PhC.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "costume-parade",
@@ -1892,7 +2243,12 @@
       "sourcePromptSha256": "0dacdae36bb1c3b65088476f32843b77755223117529b6899550b0532eb25224",
       "promptSha256": "3934010ec745d82425cd6970dadd4bca75bca018d5fec1897cd64b7b6d02c0ab",
       "sourceDurationSeconds": 7.035011,
-      "draftSeconds": 5
+      "draftSeconds": 5,
+      "videoSha256": "6030cb04f4d89c9c527c1008d1787e034c743ab395ed1cbc3b42234c350e7704",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/OP4n0KvwfwX4qZi8CKt5sAIi4Z80amVrnkfvULaM.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "zombie-wife",
@@ -1911,12 +2267,17 @@
       "id": "dance-car",
       "sourceRecordId": "01a1d606-956e-7007-8078-bf383ec750c3",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/9kTgh1joBrG7A30XwlbN7y9g6peylHt6VZpD3oJv.webp",
-      "posterSha256": "35b7c13d25e255e38b181d1aff03a13bb1a98d70131e46aca2b792da4a1cb0e5",
+      "posterSha256": "fe9fd73849ee3793aa457cede4124ad903ead7706d14c064be8e12fef6509d01",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "9e9daffae67cfa81a54b97fbb96f10c3376bb1d0610e27af99f3cd7c14f80d2f",
       "promptSha256": "dbbf6da1ce6ab7b9a237a957069e0c4f32817710d4693483eafe760d554b267f",
       "sourceDurationSeconds": 12.028005,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "f8afb8d946f4e2de4f24d79c85890cc81726293862cf905554151db1ca571f61",
+      "previewSeconds": 4,
+      "sourcePosterSha256": "35b7c13d25e255e38b181d1aff03a13bb1a98d70131e46aca2b792da4a1cb0e5",
+      "posterOrigin": "original-illustration",
+      "previewOrigin": "original-animation"
     },
     {
       "id": "a-couple-in-the-bathroom",
@@ -1927,19 +2288,29 @@
       "sourcePromptSha256": "3affe5a60b7f8ac367ce023a9214b582d738d4c6182a93797377769975a41141",
       "promptSha256": "2702a39342cffb663818e0dac547f23589dddd5e61236d05f561aee0b04d88fe",
       "sourceDurationSeconds": 11.029002,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "c205607a357cee83608849d59113fd1dad896100ca80ccd5209062d89b21bc75",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/eYlbxZFjNXh4ikAO7YY7eoqw6pXNcgkUheTvK4Bt.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "snow-logo-imprints",
       "sourceRecordId": "01a1cb81-2078-7020-903f-5c55de434745",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/d6Y2vuCg3axMFVc6ZAOpH7FF7AniWq03F3iB5p7r.webp",
-      "posterSha256": "6a637a7409f841e0889b65dcc7ca5e6c60c9061075e07372c4749a00f6c5d4f7",
+      "posterSha256": "c857e150087b06d86627b1c34fa67f64456d94a4ed19d3f962b57e83cf0a6fc5",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "ebe2f46f059c5857f565d71128e2046e5f8ffe65c60e3ce7e642d4161118df61",
       "promptSha256": "07298ec694127f0dfdda0b08b1e943b81a1a15a99102d1232001c92b5b6340b6",
       "sourceDurationSeconds": 15.041667,
       "draftSeconds": 15,
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "741d75ad8fc3e9429236e9195560d763ccfac0a9256cc2cc5652338e9d692e08",
+      "videoSha256": "7fc0dab92f5a39cbe595bbd7a8f0d2471a39ae8efd5c4be39db014c3bb476b2e",
+      "previewSeconds": 4,
+      "sourcePosterSha256": "6a637a7409f841e0889b65dcc7ca5e6c60c9061075e07372c4749a00f6c5d4f7",
+      "posterOrigin": "original-illustration",
+      "previewOrigin": "original-animation"
     },
     {
       "id": "my-tears",
@@ -1950,18 +2321,28 @@
       "sourcePromptSha256": "4bc55917dcc36dc1e9a4c3c4b8c7b1a372905772b4db087dfd9d8f7cc28caae5",
       "promptSha256": "179dcf46c4f284dffc3eb8cc8a26899cec3f4a67c1180a98a1589327e795bd57",
       "sourceDurationSeconds": 13.041667,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "9839942a207243d05e06c7f68ecd5d11a2912127e334e8f389c5979121f9a4ac",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/UKHhOURxHSd3me2JDWdOfqB21JEZxVyPRbMMFn0O.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "police-equipment",
       "sourceRecordId": "01a1b2e4-7290-7360-93b6-9f7aae989158",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/IRlTgqMhRmzxhrJGTmYtQSSbJw1Q6FQcomarJDMx.webp",
-      "posterSha256": "ad040b5246f70935c963d075ab32470f98fd360a692a503450d44cb42ef74d1f",
+      "posterSha256": "bbf85c6986d944ab3737f54aeb5b21df58c4be7d02ea5a3d97f29eb59b675bdc",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "0b3cc0ec8f89e97e9dec7f3c360c1f6f4be32c292c88666613cc1950ac6ae5b3",
       "promptSha256": "ccffeb83eaebe4d9d0ae512b7dcfa7d210ae6c2e07a1bfc1b5dde9ebfcd0d46a",
       "sourceDurationSeconds": 11.748005,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "e6d133f9a1d0984e34e3cbc845a217e0340704e1363816ba4fa1680256da79bc",
+      "previewSeconds": 4,
+      "sourcePosterSha256": "ad040b5246f70935c963d075ab32470f98fd360a692a503450d44cb42ef74d1f",
+      "posterOrigin": "original-illustration",
+      "previewOrigin": "original-animation"
     },
     {
       "id": "this-is-what",
@@ -1972,7 +2353,12 @@
       "sourcePromptSha256": "6270b1e6606952551f09c79260db2a3ff57ae94a9e3cfd8e1054938ab4c98e35",
       "promptSha256": "fec2e3657acde3e297e302db3d1ce941fdf29aa9c1ac0f709374dc3898856ab4",
       "sourceDurationSeconds": 13.026009,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "17e1d1392d0306d23034fce8d64fb026318b543bfdec46382ed80f8670e7666f",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/nKQsXBAFOUVb0IFt1W47zcNP5glOaDMfazGBtA53.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "bell-bell",
@@ -1983,7 +2369,12 @@
       "sourcePromptSha256": "b0484ab190e73ed9bec1bfeddb356578d7537429b061729ddde68176d1cf0ca0",
       "promptSha256": "55ff062896b6d54b96f2727d5cf86bd0951089664a6d47acf89e758d9229c831",
       "sourceDurationSeconds": 14.025011,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "3a0e82a38655ec220f69000c7ac749776ad16c4ffdbbf13d85392c13f66be9fa",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/od1vP0YnIy3av4ygaEADuyqspUT8Cuq9hJuXQOgF.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "pool-view",
@@ -1994,7 +2385,12 @@
       "sourcePromptSha256": "9b8772217ffa0cfd869e49214346327adc66bb9a9ea18bd5b669f922f1773393",
       "promptSha256": "00f66ddcc6eadf26350abc0b4f5502866cb8884b48d2dc01740298dd1f4ae9df",
       "sourceDurationSeconds": 11.072,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "2ca6e8ec7301395127a569995423355e2baf70b8c00412a1be927c03df8edea1",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/TSjsAY1LpjzyJszxz9bmRK9AhhHwPTJdTJBrVHlC.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "sad-love",
@@ -2018,7 +2414,12 @@
       "sourcePromptSha256": "4d659568efed1ec54c47a1b3f90d2113974d00c1569bc3e9b32b85bc539213e7",
       "promptSha256": "e92e3c462ebb248664bba31cd24c066b099cf2197992012890db30effa767e3d",
       "sourceDurationSeconds": 10.030998,
-      "draftSeconds": 10
+      "draftSeconds": 10,
+      "videoSha256": "f27e80ff8c80fcb70944047c3f9e12a74ad27d0f151fdbe6125b5ff8bbe28e28",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/I1w4i1OADvLMmGmESyuuhaxCRqxo1wyKwFyBgPrV.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "trampoline",
@@ -2029,13 +2430,18 @@
       "sourcePromptSha256": "bf943310c8eb944be590b24f563dc6f5f693152500253d5eea6f279f6b8c6356",
       "promptSha256": "818b7a62d5303c7d3033a7535887cd9025ac49d4c456f4b8fca0c57bafe11331",
       "sourceDurationSeconds": 13.056,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "7894a63f762bda3c5ebc06b46f37feed41a3dfbfa90283cbd1a28e3593b280a4",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/k398P1cRS04btxu0DzJPq0hFMDfCpkFUQsoLmYUP.mp4",
+      "previewStartSeconds": 0
     },
     {
       "id": "wing-backflip",
       "sourceRecordId": "01a0694c-98b6-716b-a5fc-6c38372475db",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/uIBRST0gDacDgtyaeWVlvHMeykU5ItcbxIkJjghW.webp",
-      "posterSha256": "abd557c4d4fc106590c689d5122225a5f0b4b5ccefe2016c75f8ac937c687637",
+      "posterSha256": "1aa0acfe4603266e362e9eebb31022088774c993f527e2d7f6258708c9f2c942",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "13dfa10cf91e94a6735811644a5663be598ed3ccb65d5d277f42702f0f2b71e1",
       "promptSha256": "47d5419633a4c8f23ed64718922dee46a4d1c0a955dc061e4246535a85df2ba8",
@@ -2043,20 +2449,26 @@
       "draftSeconds": 15,
       "posterOrigin": "original-illustration",
       "sourcePosterSha256": "f72a2facde616cf66541492df8c312310d990e0a36897646ae4c29ef4d35e7d7",
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "0d192f386830789fe2f0a7115e67db844398bf9b4e0fc9fcae7eba8a383885b5",
+      "videoSha256": "52340433d8651264bd6784d3cbfc603dfdab9a50e9174fbd73b4592cdf30804b",
+      "previewSeconds": 4,
+      "previewOrigin": "original-animation"
     },
     {
       "id": "bed-trap",
       "sourceRecordId": "01a0658b-f7b4-7014-baeb-478188b239a5",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/10zT94QZfcMH5J4E0RM8mUIT7vmguVAZon4Bo7hf.webp",
-      "posterSha256": "a368632e29f5aa2179c35b1453b6147d1e8c391030b65a235966c5d37d47f3ba",
+      "posterSha256": "f848dbc234af93a6cd5b8c96f42707c43ae0a267ff462d820c1b319a9b4aa65d",
       "promptSha256": "1a8afed1034d660c4fe90636420e7bf77943cd9430a16b8e2f7f08d249690fb6",
       "sourcePromptSha256": "7bbccf7be55dcd1af4c2847d84ed23824bb25d57bd48c4c321faae075c3cfb42",
       "promptOrigin": "single-image-adaptation",
       "draftSeconds": 10,
       "posterOrigin": "original-illustration",
       "sourcePosterSha256": "c9425cc62d2d2d2c3f5df916d9ab7fa2d61995d767545cacd0d53c8017632209",
-      "clipOmission": "screened or branded preview"
+      "excludedClipSha256": "5d0046f76f05ea3c385c0ec9376e3bd07c8ff33c80d43a958e11696a5f5bef94",
+      "videoSha256": "af6ebcccdfce1c688fdb8e0aac8bb6645cd3f7f45dc3b5574f4bc613099c26c8",
+      "previewSeconds": 4,
+      "previewOrigin": "original-animation"
     },
     {
       "id": "the-push-2",
@@ -2075,14 +2487,17 @@
       "id": "classroom",
       "sourceRecordId": "01a0117c-b842-7027-8c49-86baa9f79734",
       "posterUrl": "https://r2.syntx.ai/ERP/media-library/trends/variants/ctPJnTGii7ToSQ0KC9gtjLWeQyDzKBsLcv9nnQsA.webp",
-      "posterSha256": "ec2add5520f6319cfd4cf5a45b8b59260ac7bf27539ae6134c0d5317f8084036",
+      "posterSha256": "490d7245dc919ee26cf8ec167005c89b97ce5c8377006bf86bd06bb08a2189d2",
       "promptOrigin": "single-image-adaptation",
       "sourcePromptSha256": "df50db91726214a332e20e5059c23140470536b5c96492258ecf231ae76fc1bb",
       "promptSha256": "afd9744406d90ab6d48f8b1624276d8d5264f054ce134fa174234320f7f5c583",
       "sourceDurationSeconds": 10.041667,
       "draftSeconds": 10,
       "posterOrigin": "original-illustration",
-      "sourcePosterSha256": "dac45584b95fd8cab207fa821595e89621cf3990cdc81ea6c025e28191e971b5"
+      "sourcePosterSha256": "dac45584b95fd8cab207fa821595e89621cf3990cdc81ea6c025e28191e971b5",
+      "videoSha256": "6c934cd7f21cdb891b5faa91564767c7c4212262dfcdd94890b0a23acba6ca90",
+      "previewSeconds": 4,
+      "previewOrigin": "original-animation"
     },
     {
       "id": "the-mouse-king",
@@ -2093,7 +2508,12 @@
       "sourcePromptSha256": "92071d8c229cd899fe8e4472bf47c859b820dad9ea6018614057726779d64011",
       "promptSha256": "f7a18798846aab04efe0e305ad42e58d9d2c95a6e0e78f5c5c9ad2bd983cd683",
       "sourceDurationSeconds": 15.069002,
-      "draftSeconds": 15
+      "draftSeconds": 15,
+      "videoSha256": "48154e5283353cac3c14db7ef9e14d594d560e9e7b68ebbf533c8d0d986eb75f",
+      "previewSeconds": 4,
+      "previewOrigin": "silent-excerpt",
+      "videoUrl": "https://r2.syntx.ai/ERP/media-library/trends/SSTWIkK7QlRHv9HpIUP3IJQvOrcgi72cOQJedBaV.mp4",
+      "previewStartSeconds": 0
     }
   ],
   "skippedVideos": {

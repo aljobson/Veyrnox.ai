@@ -12,10 +12,11 @@
     "likes": 139,
     "ratio": "720 / 1280",
     "seconds": 25,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 505
+    "promptLength": 505,
+    "previewSeconds": 4
   },
   {
     "id": "ai-podcast-2",
@@ -61,10 +62,11 @@
     "likes": 150,
     "ratio": "720 / 1280",
     "seconds": 16,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 467
+    "promptLength": 467,
+    "previewSeconds": 4
   },
   {
     "id": "cola-powered-sled",
@@ -74,10 +76,11 @@
     "likes": 180,
     "ratio": "720 / 1280",
     "seconds": 20,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 488
+    "promptLength": 488,
+    "previewSeconds": 4
   },
   {
     "id": "gift-box-dance",
@@ -90,10 +93,11 @@
     "likes": 237,
     "ratio": "720 / 1280",
     "seconds": 18,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 481
+    "promptLength": 481,
+    "previewSeconds": 4
   },
   {
     "id": "not-sharing",
@@ -107,10 +111,11 @@
     "likes": 285,
     "ratio": "720 / 1280",
     "seconds": 29,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 30,
-    "promptLength": 459
+    "promptLength": 459,
+    "previewSeconds": 4
   },
   {
     "id": "cash-delivery",
@@ -120,10 +125,11 @@
     "likes": 229,
     "ratio": "720 / 1280",
     "seconds": 12,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 453
+    "promptLength": 453,
+    "previewSeconds": 4
   },
   {
     "id": "bathtub-surprise",
@@ -153,10 +159,11 @@
     "likes": 121,
     "ratio": "720 / 1280",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 474
+    "promptLength": 474,
+    "previewSeconds": 4
   },
   {
     "id": "metro-duet",
@@ -169,10 +176,11 @@
     "likes": 128,
     "ratio": "720 / 1280",
     "seconds": 13,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 488
+    "promptLength": 488,
+    "previewSeconds": 4
   },
   {
     "id": "window-gift-drop",
@@ -202,10 +210,11 @@
     "likes": 254,
     "ratio": "720 / 1280",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 486
+    "promptLength": 486,
+    "previewSeconds": 4
   },
   {
     "id": "holiday-profile-makeover",
@@ -219,12 +228,13 @@
     ],
     "published": "2026-12-22",
     "likes": 336,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 28,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 30,
-    "promptLength": 504
+    "promptLength": 504,
+    "previewSeconds": 4
   },
   {
     "id": "happy-friday",
@@ -237,10 +247,11 @@
     "likes": 165,
     "ratio": "480 / 854",
     "seconds": 16,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 459
+    "promptLength": 459,
+    "previewSeconds": 4
   },
   {
     "id": "night-court-flight",
@@ -253,10 +264,11 @@
     "likes": 170,
     "ratio": "720 / 1280",
     "seconds": 12,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 473
+    "promptLength": 473,
+    "previewSeconds": 4
   },
   {
     "id": "burning-last-year",
@@ -287,10 +299,11 @@
     "likes": 214,
     "ratio": "1080 / 1920",
     "seconds": 8,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 479
+    "promptLength": 479,
+    "previewSeconds": 4
   },
   {
     "id": "wet-deck-flyby",
@@ -302,10 +315,11 @@
     "likes": 197,
     "ratio": "1080 / 1920",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 474
+    "promptLength": 474,
+    "previewSeconds": 4
   },
   {
     "id": "candle-snuffers",
@@ -318,10 +332,11 @@
     "likes": 267,
     "ratio": "720 / 1280",
     "seconds": 7,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 5,
-    "promptLength": 494
+    "promptLength": 494,
+    "previewSeconds": 4
   },
   {
     "id": "rail-slide-fail",
@@ -334,10 +349,11 @@
     "likes": 245,
     "ratio": "720 / 1280",
     "seconds": 10,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 446
+    "promptLength": 446,
+    "previewSeconds": 4
   },
   {
     "id": "falling-from-sky",
@@ -366,10 +382,11 @@
     "likes": 317,
     "ratio": "720 / 1280",
     "seconds": 14,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 499
+    "promptLength": 499,
+    "previewSeconds": 4
   },
   {
     "id": "birthday-arrow",
@@ -381,10 +398,11 @@
     "likes": 171,
     "ratio": "720 / 1280",
     "seconds": 14,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 476
+    "promptLength": 476,
+    "previewSeconds": 4
   },
   {
     "id": "glowing-eyes-gathering",
@@ -447,10 +465,11 @@
     "likes": 282,
     "ratio": "720 / 1280",
     "seconds": 12,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 484
+    "promptLength": 484,
+    "previewSeconds": 4
   },
   {
     "id": "midnight-wish-delivery",
@@ -513,10 +532,11 @@
     "likes": 370,
     "ratio": "1080 / 1920",
     "seconds": 14,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 487
+    "promptLength": 487,
+    "previewSeconds": 4
   },
   {
     "id": "christmas-unwrapping",
@@ -593,12 +613,13 @@
     ],
     "published": "2026-12-11",
     "likes": 201,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 482
+    "promptLength": 482,
+    "previewSeconds": 4
   },
   {
     "id": "unwrapped-furry-gift",
@@ -643,10 +664,11 @@
     "likes": 473,
     "ratio": "720 / 1280",
     "seconds": 17,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 464
+    "promptLength": 464,
+    "previewSeconds": 4
   },
   {
     "id": "christmas-heist",
@@ -662,10 +684,11 @@
     "likes": 283,
     "ratio": "720 / 1280",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 490
+    "promptLength": 490,
+    "previewSeconds": 4
   },
   {
     "id": "shake-the-tree",
@@ -677,12 +700,13 @@
     ],
     "published": "2026-12-11",
     "likes": 274,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 8,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 476
+    "promptLength": 476,
+    "previewSeconds": 4
   },
   {
     "id": "inside-the-engine",
@@ -694,10 +718,11 @@
     "likes": 259,
     "ratio": "720 / 1280",
     "seconds": 10,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 485
+    "promptLength": 485,
+    "previewSeconds": 4
   },
   {
     "id": "christmas-coaster-ride",
@@ -710,10 +735,11 @@
     "likes": 246,
     "ratio": "720 / 1280",
     "seconds": 30,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 30,
-    "promptLength": 498
+    "promptLength": 498,
+    "previewSeconds": 4
   },
   {
     "id": "ride-into-christmas",
@@ -727,10 +753,11 @@
     "likes": 127,
     "ratio": "834 / 1112",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 455
+    "promptLength": 455,
+    "previewSeconds": 4
   },
   {
     "id": "curtain-closed-quickly",
@@ -757,10 +784,11 @@
     "likes": 345,
     "ratio": "720 / 1280",
     "seconds": 10,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 483
+    "promptLength": 483,
+    "previewSeconds": 4
   },
   {
     "id": "the-twelve-months",
@@ -838,10 +866,11 @@
     "likes": 343,
     "ratio": "560 / 752",
     "seconds": 25,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 507
+    "promptLength": 507,
+    "previewSeconds": 4
   },
   {
     "id": "jingle-cash",
@@ -855,10 +884,11 @@
     "likes": 258,
     "ratio": "720 / 1280",
     "seconds": 13,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 489
+    "promptLength": 489,
+    "previewSeconds": 4
   },
   {
     "id": "low-skate-spin",
@@ -871,10 +901,11 @@
     "likes": 163,
     "ratio": "1080 / 1920",
     "seconds": 19,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 490
+    "promptLength": 490,
+    "previewSeconds": 4
   },
   {
     "id": "fallen-holiday-hero",
@@ -907,10 +938,11 @@
     "likes": 340,
     "ratio": "480 / 854",
     "seconds": 30,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 30,
-    "promptLength": 481
+    "promptLength": 481,
+    "previewSeconds": 4
   },
   {
     "id": "drift-spoiler-ride-xmas",
@@ -924,10 +956,11 @@
     "likes": 204,
     "ratio": "1080 / 1920",
     "seconds": 19,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 488
+    "promptLength": 488,
+    "previewSeconds": 4
   },
   {
     "id": "santas-helper-routine",
@@ -941,10 +974,11 @@
     "likes": 284,
     "ratio": "720 / 1280",
     "seconds": 20,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 482
+    "promptLength": 482,
+    "previewSeconds": 4
   },
   {
     "id": "street-meetup",
@@ -958,10 +992,11 @@
     "likes": 275,
     "ratio": "1664 / 1248",
     "seconds": 14,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 480
+    "promptLength": 480,
+    "previewSeconds": 4
   },
   {
     "id": "snow-drift-run",
@@ -974,10 +1009,11 @@
     "likes": 186,
     "ratio": "1920 / 1080",
     "seconds": 13,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 456
+    "promptLength": 456,
+    "previewSeconds": 4
   },
   {
     "id": "not-today",
@@ -991,10 +1027,11 @@
     "likes": 238,
     "ratio": "1080 / 1920",
     "seconds": 28,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 30,
-    "promptLength": 475
+    "promptLength": 475,
+    "previewSeconds": 4
   },
   {
     "id": "the-gift-factory",
@@ -1006,10 +1043,11 @@
     "likes": 96,
     "ratio": "480 / 854",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 487
+    "promptLength": 487,
+    "previewSeconds": 4
   },
   {
     "id": "skating-on-the-sky",
@@ -1023,10 +1061,11 @@
     "likes": 415,
     "ratio": "720 / 1280",
     "seconds": 22,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 492
+    "promptLength": 492,
+    "previewSeconds": 4
   },
   {
     "id": "not-broken",
@@ -1039,10 +1078,11 @@
     "likes": 151,
     "ratio": "720 / 1280",
     "seconds": 13,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 470
+    "promptLength": 470,
+    "previewSeconds": 4
   },
   {
     "id": "read-my-lips",
@@ -1089,10 +1129,11 @@
     "likes": 210,
     "ratio": "480 / 854",
     "seconds": 14,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 478
+    "promptLength": 478,
+    "previewSeconds": 4
   },
   {
     "id": "slingshot-to-santa",
@@ -1106,10 +1147,11 @@
     "likes": 111,
     "ratio": "720 / 1280",
     "seconds": 10,
-    "playable": false,
+    "playable": true,
     "aspect": "9:16",
     "promptLength": 7414,
-    "draftSeconds": 10
+    "draftSeconds": 10,
+    "previewSeconds": 4
   },
   {
     "id": "3-meters-above-the-rink",
@@ -1124,10 +1166,11 @@
     "likes": 232,
     "ratio": "480 / 854",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 473
+    "promptLength": 473,
+    "previewSeconds": 4
   },
   {
     "id": "midnight-drive",
@@ -1141,10 +1184,11 @@
     "likes": 208,
     "ratio": "480 / 854",
     "seconds": 11,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 460
+    "promptLength": 460,
+    "previewSeconds": 4
   },
   {
     "id": "drive-thru-rider",
@@ -1173,12 +1217,13 @@
     ],
     "published": "2026-12-02",
     "likes": 119,
-    "ratio": "480 / 854",
+    "ratio": "270 / 480",
     "seconds": 8,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 484
+    "promptLength": 484,
+    "previewSeconds": 4
   },
   {
     "id": "wardrobe-swap",
@@ -1191,10 +1236,11 @@
     "likes": 107,
     "ratio": "480 / 854",
     "seconds": 12,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 494
+    "promptLength": 494,
+    "previewSeconds": 4
   },
   {
     "id": "cut-and-run",
@@ -1240,10 +1286,11 @@
     "likes": 316,
     "ratio": "720 / 1280",
     "seconds": 8,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 462
+    "promptLength": 462,
+    "previewSeconds": 4
   },
   {
     "id": "gesi-ka-jali",
@@ -1257,10 +1304,11 @@
     "likes": 346,
     "ratio": "720 / 1280",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 482
+    "promptLength": 482,
+    "previewSeconds": 4
   },
   {
     "id": "banquet-rap",
@@ -1275,10 +1323,11 @@
     "likes": 264,
     "ratio": "960 / 720",
     "seconds": 19,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 467
+    "promptLength": 467,
+    "previewSeconds": 4
   },
   {
     "id": "santa-taxi-drop",
@@ -1292,10 +1341,11 @@
     "likes": 141,
     "ratio": "1280 / 720",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 495
+    "promptLength": 495,
+    "previewSeconds": 4
   },
   {
     "id": "the-endless-box",
@@ -1309,10 +1359,11 @@
     "likes": 411,
     "ratio": "720 / 1280",
     "seconds": 14,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 465
+    "promptLength": 465,
+    "previewSeconds": 4
   },
   {
     "id": "giant-ornament-roll",
@@ -1374,10 +1425,11 @@
     "likes": 306,
     "ratio": "720 / 1280",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 480
+    "promptLength": 480,
+    "previewSeconds": 4
   },
   {
     "id": "boom-clap",
@@ -1391,10 +1443,11 @@
     "likes": 51,
     "ratio": "720 / 1280",
     "seconds": 13,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 468
+    "promptLength": 468,
+    "previewSeconds": 4
   },
   {
     "id": "the-nutcrackers-gift",
@@ -1407,10 +1460,11 @@
     "likes": 16,
     "ratio": "560 / 752",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 483
+    "promptLength": 483,
+    "previewSeconds": 4
   },
   {
     "id": "the-midnight-express",
@@ -1437,12 +1491,13 @@
     ],
     "published": "2026-11-24",
     "likes": 9,
-    "ratio": "560 / 752",
+    "ratio": "270 / 480",
     "seconds": 12,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 483
+    "promptLength": 483,
+    "previewSeconds": 4
   },
   {
     "id": "snow-rider",
@@ -1457,10 +1512,11 @@
     "likes": 21,
     "ratio": "720 / 1280",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 464
+    "promptLength": 464,
+    "previewSeconds": 4
   },
   {
     "id": "slide-into-christmas",
@@ -1487,12 +1543,13 @@
     ],
     "published": "2026-11-24",
     "likes": 18,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 7,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 5,
-    "promptLength": 463
+    "promptLength": 463,
+    "previewSeconds": 4
   },
   {
     "id": "a-gift-for-santa",
@@ -1522,10 +1579,11 @@
     "likes": 14,
     "ratio": "480 / 854",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 489
+    "promptLength": 489,
+    "previewSeconds": 4
   },
   {
     "id": "old-friends",
@@ -1553,10 +1611,11 @@
     "likes": 11,
     "ratio": "720 / 1280",
     "seconds": 18,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 433
+    "promptLength": 433,
+    "previewSeconds": 4
   },
   {
     "id": "snegurka",
@@ -1569,12 +1628,13 @@
     ],
     "published": "2026-11-23",
     "likes": 14,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 13,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 483
+    "promptLength": 483,
+    "previewSeconds": 4
   },
   {
     "id": "stone-castle",
@@ -1606,10 +1666,11 @@
     "likes": 8,
     "ratio": "720 / 1280",
     "seconds": 14,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 459
+    "promptLength": 459,
+    "previewSeconds": 4
   },
   {
     "id": "ice-lake-drift",
@@ -1621,10 +1682,11 @@
     "likes": 23,
     "ratio": "720 / 1280",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 451
+    "promptLength": 451,
+    "previewSeconds": 4
   },
   {
     "id": "flipping-car-dance",
@@ -1638,10 +1700,11 @@
     "likes": 24,
     "ratio": "1280 / 720",
     "seconds": 18,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 466
+    "promptLength": 466,
+    "previewSeconds": 4
   },
   {
     "id": "mop-attack",
@@ -1655,10 +1718,11 @@
     "likes": 11,
     "ratio": "720 / 1278",
     "seconds": 9,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 459
+    "promptLength": 459,
+    "previewSeconds": 4
   },
   {
     "id": "city-giant",
@@ -1671,10 +1735,11 @@
     "likes": 10,
     "ratio": "720 / 1278",
     "seconds": 10,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 487
+    "promptLength": 487,
+    "previewSeconds": 4
   },
   {
     "id": "parking-garage-groove",
@@ -1688,10 +1753,11 @@
     "likes": 115,
     "ratio": "720 / 1280",
     "seconds": 11,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 470
+    "promptLength": 470,
+    "previewSeconds": 4
   },
   {
     "id": "pocket-car-drop",
@@ -1703,10 +1769,11 @@
     "likes": 294,
     "ratio": "720 / 1280",
     "seconds": 11,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 462
+    "promptLength": 462,
+    "previewSeconds": 4
   },
   {
     "id": "cliff-bounce-catch",
@@ -1719,10 +1786,11 @@
     "likes": 6,
     "ratio": "720 / 1280",
     "seconds": 12,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 470
+    "promptLength": 470,
+    "previewSeconds": 4
   },
   {
     "id": "biggest-gift",
@@ -1753,10 +1821,11 @@
     "likes": 16,
     "ratio": "1112 / 834",
     "seconds": 14,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 472
+    "promptLength": 472,
+    "previewSeconds": 4
   },
   {
     "id": "a-holey-sock",
@@ -1771,10 +1840,11 @@
     "likes": 2,
     "ratio": "1080 / 1920",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 471
+    "promptLength": 471,
+    "previewSeconds": 4
   },
   {
     "id": "no-rules",
@@ -1786,10 +1856,11 @@
     "likes": 12,
     "ratio": "1280 / 720",
     "seconds": 22,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 20,
-    "promptLength": 487
+    "promptLength": 487,
+    "previewSeconds": 4
   },
   {
     "id": "costume-parade",
@@ -1802,10 +1873,11 @@
     "likes": 10,
     "ratio": "720 / 1280",
     "seconds": 7,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 5,
-    "promptLength": 469
+    "promptLength": 469,
+    "previewSeconds": 4
   },
   {
     "id": "zombie-wife",
@@ -1833,12 +1905,13 @@
     ],
     "published": "2026-11-13",
     "likes": 2,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 12,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 466
+    "promptLength": 466,
+    "previewSeconds": 4
   },
   {
     "id": "a-couple-in-the-bathroom",
@@ -1850,10 +1923,11 @@
     "likes": 14,
     "ratio": "720 / 1280",
     "seconds": 11,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 480
+    "promptLength": 480,
+    "previewSeconds": 4
   },
   {
     "id": "snow-logo-imprints",
@@ -1864,12 +1938,13 @@
     ],
     "published": "2026-11-11",
     "likes": 1,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 473
+    "promptLength": 473,
+    "previewSeconds": 4
   },
   {
     "id": "my-tears",
@@ -1882,10 +1957,11 @@
     "likes": 23,
     "ratio": "720 / 1280",
     "seconds": 13,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 468
+    "promptLength": 468,
+    "previewSeconds": 4
   },
   {
     "id": "police-equipment",
@@ -1896,12 +1972,13 @@
     ],
     "published": "2026-11-07",
     "likes": 15,
-    "ratio": "1920 / 1080",
+    "ratio": "270 / 480",
     "seconds": 12,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 478
+    "promptLength": 478,
+    "previewSeconds": 4
   },
   {
     "id": "this-is-what",
@@ -1914,10 +1991,11 @@
     "likes": 16,
     "ratio": "720 / 1280",
     "seconds": 13,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 470
+    "promptLength": 470,
+    "previewSeconds": 4
   },
   {
     "id": "bell-bell",
@@ -1929,10 +2007,11 @@
     "likes": 8,
     "ratio": "720 / 1280",
     "seconds": 14,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 467
+    "promptLength": 467,
+    "previewSeconds": 4
   },
   {
     "id": "pool-view",
@@ -1944,10 +2023,11 @@
     "likes": 6,
     "ratio": "720 / 1280",
     "seconds": 11,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 464
+    "promptLength": 464,
+    "previewSeconds": 4
   },
   {
     "id": "sad-love",
@@ -1972,10 +2052,11 @@
     "likes": 13,
     "ratio": "720 / 1280",
     "seconds": 10,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 484
+    "promptLength": 484,
+    "previewSeconds": 4
   },
   {
     "id": "trampoline",
@@ -1985,10 +2066,11 @@
     "likes": 3,
     "ratio": "720 / 1280",
     "seconds": 13,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 451
+    "promptLength": 451,
+    "previewSeconds": 4
   },
   {
     "id": "wing-backflip",
@@ -1996,12 +2078,13 @@
     "tags": [],
     "published": "2026-09-04",
     "likes": 3,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 16,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 385
+    "promptLength": 385,
+    "previewSeconds": 4
   },
   {
     "id": "bed-trap",
@@ -2009,12 +2092,13 @@
     "tags": [],
     "published": "2026-09-03",
     "likes": 1,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 10,
-    "playable": false,
+    "playable": true,
     "promptLength": 382,
     "draftSeconds": 10,
-    "adapted": true
+    "adapted": true,
+    "previewSeconds": 4
   },
   {
     "id": "the-push-2",
@@ -2039,12 +2123,13 @@
     ],
     "published": "2026-08-17",
     "likes": 2,
-    "ratio": "720 / 1280",
+    "ratio": "270 / 480",
     "seconds": 10,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 10,
-    "promptLength": 377
+    "promptLength": 377,
+    "previewSeconds": 4
   },
   {
     "id": "the-mouse-king",
@@ -2056,9 +2141,10 @@
     "likes": 0,
     "ratio": "1728 / 992",
     "seconds": 15,
-    "playable": false,
+    "playable": true,
     "adapted": true,
     "draftSeconds": 15,
-    "promptLength": 488
+    "promptLength": 488,
+    "previewSeconds": 4
   }
 ]
