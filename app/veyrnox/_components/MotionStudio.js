@@ -7,7 +7,7 @@ import { formats, sceneLengths, outputSize, stillSizes, videoSizes } from '../_l
 import { motionTemplates } from '../_lib/motionTemplates.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
-import { clipLengths, motionQuote } from '../_lib/motionDraft.js';
+import { clipSummary, motionPricing, withClipTiming } from '../_lib/motionDraft.js';
 import { planSequence } from '../_lib/motionSequence.js';
 import { MotionSequence } from './MotionSequence.js';
 import { gatewayFetch } from '../_lib/gateway.js';
@@ -32,7 +32,7 @@ import { MotionPublish } from './MotionPublish.js';
 import { usePublishEnabled } from './PublishFlag.js';
 import { validateSubtitleCues } from '../_lib/subtitleTranscript.js';
 import { field, button, primary, generate } from './motionControls.js';
-import { PromptDraft, readPhoto, TemplatePhoto } from './MotionPromptDraft.js';
+import { ClipLength, PromptDraft, readPhoto, TemplatePhoto } from './MotionPromptDraft.js';
 
 function WorkspaceColors({ say, apply }) {
   const spaces = useEditorResource('/workspaces');
@@ -182,14 +182,11 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
     ? { ...project, subject: 'Use the subject in the supplied reference photo. Preserve its identity, colours and defining details in every shot.' }
     : project, [simple, reference, project]);
   const { live, models, loading:pricingLoading, reload } = catalog;
-  const [clipLength,setClipLength] = useState(null);
+  const [clipLength,setClipLength] = useState(initialPricing?.clipLength ?? null);
   const priced = live && !pricingLoading;
-  const lengths = useMemo(()=>priced && kind==='video' ? clipLengths(models,project,index,!!reference) : [],
-    [priced,kind,models,project,index,reference]);
-  const requested = lengths.includes(clipLength) ? clipLength : null;
-  const quote = useMemo(()=>motionQuote(priced ? models : [],generation,index,kind,!!reference,choice,requested),
-    [priced,models,generation,index,kind,reference,choice,requested]);
-  const pricing = { ...quote, lengths, requested, setClipLength, kind, setKind, setChoice, reference, setReference, loading:pricingLoading, reload };
+  const quote = useMemo(()=>motionPricing(priced ? models : [],generation,index,kind,!!reference,choice,clipLength),
+    [priced,models,generation,index,kind,reference,choice,clipLength]);
+  const pricing = { ...quote, setClipLength, kind, setKind, setChoice, reference, setReference, loading:pricingLoading, reload };
   function showOptions() {
     setDraft(true);
     requestAnimationFrame(() => shotPanel.current?.scrollIntoView({ block: 'start' }));
@@ -198,7 +195,13 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
     if (!live) return reload();
     if (!quote.total) return showOptions();
     preview.current?.pause();
-    setSequence(planSequence(generation,kind,quote.selected,reference?.id ? project.scenes.map(()=>reference.id) : null, photo));
+    const output = quick ? withClipTiming(generation, quote.selected.length) : generation;
+    setSequence(planSequence(output,kind,quote.selected,reference?.id ? project.scenes.map(()=>reference.id) : null, photo));
+  }
+  function editTemplate() {
+    const timed = withClipTiming(project, quote.selected?.length);
+    if (quote.requested && timed !== project) patch({seconds:timed.seconds});
+    setQuick(false);
   }
   const [width, height] = formats[project.ratio];
   function exportSizes(key,title,options) {
@@ -364,6 +367,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
       } else {
         images.forEach(release);
         setImages(staged);
+        if (quick && plan.project.seconds !== project.seconds) patch({seconds:plan.project.seconds});
         setTime(0);
       }
       setDraft(false);
@@ -497,7 +501,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
           <svg aria-hidden="true" className="size-5 fill-none stroke-current" viewBox="0 0 24 24" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
         <TemplatePreview video={preview} base={base} template={template} say={say} />
-        <div className="flex min-w-0 flex-col gap-5 px-5 pt-5 md:gap-8 md:border-s md:border-vx-border md:px-7 md:pt-8 [@media(max-height:670px)]:gap-2">
+        <div className="flex min-w-0 flex-col gap-3 px-5 pt-5 md:gap-5 md:border-s md:border-vx-border md:px-7 md:pt-8 [@media(max-height:670px)]:gap-2">
           <div>
             <h2 id="motion-title" className="text-balance text-2xl font-bold tracking-tight md:pe-10">{template.name}</h2>
             {projectSlug ? <>
@@ -506,9 +510,10 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
             </> : <p className="mt-2 text-sm leading-5 text-vx-fg-muted [@media(max-height:670px)]:hidden">{template.direction}</p>}
           </div>
           <TemplatePhoto reference={reference} select={setReference} busy={reading} setBusy={setReading} say={say} />
+          <ClipLength {...pricing} say={say} disabled={reading} />
           <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-vx-border text-sm text-vx-fg-muted">
-            <span aria-live="polite">{quote.total ? <>{quote.selected.draft.aspect || say('referenceRatio')} · {say('clips', { count: project.scenes.length, length: quote.selected.length })}</> : pricingLoading ? say('checking') : say('unpriced')}</span>
-            <button type="button" disabled={reading} className="min-h-11 text-sm font-semibold text-vx-accent hover:underline" onClick={() => setQuick(false)}>{say('editTemplate')}</button>
+            <span aria-live="polite">{quote.total ? <>{quote.selected.draft.aspect || say('referenceRatio')} · {clipSummary(say, project.scenes.length, quote.selected.length)}</> : pricingLoading ? say('checking') : say('unpriced')}</span>
+            <button type="button" disabled={reading} className="min-h-11 text-sm font-semibold text-vx-accent hover:underline" onClick={editTemplate}>{say('editTemplate')}</button>
           </div>
           <div className="sticky bottom-0 mt-auto bg-vx-base pb-5 pt-2 md:pb-7">
             <button type="button" className={generate} disabled={reading || pricingLoading} onClick={quote.total ? reviewGeneration : reload}>
