@@ -263,3 +263,22 @@ test('deleting a song that is playing stops it', async () => {
     await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
     expect(mockPlayer.pause).toHaveBeenCalled();
 });
+const button = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label && typeof n.props.onClick === 'function')[0];
+const inFilterRow = (node: any): boolean => !!node && (node.props?.accessibilityLabel === t('library.filter.type') || inFilterRow(node.parent));
+test('the layout and preview controls sit beside the title, not at the end of the filter row', async () => {
+    await render();
+    for (const label of [t('library.view.list'), t('cinemaUpload.pause')]) {
+        expect(button(label)).toBeTruthy();
+        expect(inFilterRow(button(label))).toBe(false);
+        // Drawn as an icon: the word is spoken, not shown.
+        expect(text(label)).toHaveLength(0);
+    }
+    expect(inFilterRow(button(t('library.type.favourites')) ?? text(t('library.type.favourites'))[0])).toBe(true);
+});
+test('the layout button switches to rows and then offers the grid', async () => {
+    await render();
+    await act(async () => button(t('library.view.list')).props.onClick({ nativeEvent: {} }));
+    expect(mockList.numColumns).toBe(1);
+    await act(async () => button(t('library.view.grid')).props.onClick({ nativeEvent: {} }));
+    expect(mockList.numColumns).toBe(2);
+});
