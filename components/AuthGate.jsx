@@ -26,6 +26,7 @@ import { signInWithPasskey, passkeysSupported, isCaptchaRefusal } from "../app/l
 import { configuredProviders, readAuthSettings, providerAvailable, passkeyUnavailableReason } from "../app/lib/authProviders.js";
 import { Turnstile, TURNSTILE_SITE_KEY } from "./Turnstile.jsx";
 import { AppleMark, PasskeyMark, GoogleMark } from "./AuthMarks.jsx";
+import AuthGateHeader, { WAY_IN, WAY_IN_OUTLINE } from "./AuthGateHeader.jsx";
 import PhoneOtpForm from "./PhoneOtpForm.jsx";
 import { captchaNotice, noticeAfterCaptchaFailure, noticeAfterCaptchaToken, noticeWhileCaptchaWaits, CAPTCHA_BLOCKED_CODE, CAPTCHA_UNSUPPORTED, CAPTCHA_WAITING } from "../app/lib/turnstileFailure.js";
 import { authCallbackUrl, safeAuthReturnPath } from "../app/lib/authReturn.js";
@@ -309,38 +310,37 @@ export default function AuthGate() {
             className="vx-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
         >
             <div className="max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-vx-border bg-vx-panel p-5 sm:p-6 shadow-2xl">
-                <div className="flex items-start justify-between mb-1">
-                    <h2 className="text-lg font-semibold text-vx-fg">
-                        {mode === "phone" ? t("authGate.continueWithPhone") : mode === "sign_up" ? t("authGate.createYourAccount") : mode === "magic" ? t("authGate.emailSignInLink") : t("authGate.title")}
-                    </h2>
+                <div className="mb-3 flex items-start justify-between gap-3">
+                    <AuthGateHeader />
                     <button
                         type="button"
                         ref={closeRef}
                         aria-label={t("authGate.close")}
                         onClick={dismiss}
-                        className="-m-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl leading-none text-vx-fg-muted hover:text-vx-fg"
+                        className="-m-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-vx-fg-muted hover:text-vx-fg"
                     >
-                        ×
+                        <Icon name="close" size={18} />
                     </button>
                 </div>
+                <h2 className="mb-1 text-xl font-bold text-vx-fg">{mode === "phone" ? t("authGate.continueWithPhone") : mode === "sign_up" ? t("authGate.createYourAccount") : mode === "magic" ? t("authGate.emailSignInLink") : t("authGate.title")}</h2>
                 <p className="text-sm text-vx-fg-muted mb-4">
                     {t("authGate.creditsRequired")}</p>
 
                 <>
                     <div className="space-y-2 mb-3">
-                        <button type="button" onClick={() => startPasskey()} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
-                            <PasskeyMark />
-                            {t("authGate.signInWithAPasskey")}</button>
-                        <button type="button" onClick={() => startPasskey(true)} disabled={busy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg-muted font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
-                            {t("authGate.signInWithPhonePasskey")}</button>
-                        <button type="button" onClick={() => startOAuth("apple")} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg border border-transparent bg-vx-fg text-vx-base font-semibold py-2 text-sm hover:opacity-90 disabled:opacity-60">
+                        <button type="button" onClick={() => startOAuth("apple")} disabled={busy} className={`${WAY_IN} border-transparent bg-vx-fg text-vx-base hover:opacity-90`}>
                             <AppleMark />
                             {t("authGate.continueWithApple")}</button>
                         {oauth.google && (
-                            <button type="button" onClick={() => startOAuth("google")} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
+                            <button type="button" onClick={() => startOAuth("google")} disabled={busy} className={WAY_IN_OUTLINE}>
                                 <GoogleMark />
                                 {t("authGate.continueWithGoogle")}</button>
                         )}
+                        <button type="button" onClick={() => startPasskey()} disabled={busy} className={WAY_IN_OUTLINE}>
+                            <PasskeyMark />
+                            {t("authGate.signInWithAPasskey")}</button>
+                        <button type="button" onClick={() => startPasskey(true)} disabled={busy} className={WAY_IN_OUTLINE}>
+                            {t("authGate.signInWithPhonePasskey")}</button>
                     </div>
                     {settings && (!providerAvailable(settings, "apple") || settings.passkeys_enabled !== true) && (
                         <p className="text-xs text-vx-fg-muted mb-3">
@@ -440,7 +440,7 @@ export default function AuthGate() {
                     {!resendState.pending && <button
                         type="submit"
                         disabled={busy}
-                        className="vx-press w-full rounded-full bg-vx-accent text-vx-accent-ink font-extrabold py-2.5 text-sm hover:bg-vx-accent-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-60"
+                        className="vx-press min-h-11 w-full rounded-full bg-vx-accent text-vx-accent-ink font-extrabold py-2.5 text-sm hover:bg-vx-accent-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-60"
                     >
                         {busy
                             ? t("authGate.working")
