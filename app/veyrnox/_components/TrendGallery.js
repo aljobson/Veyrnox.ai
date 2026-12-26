@@ -27,6 +27,7 @@ const video = item => '/trends/' + item.id + '.mp4';
 function PreviewCard({ item, onOpen, draft, t }) {
   const root = useRef(null);
   const player = useRef(null);
+  const seconds = item.previewSeconds ?? item.seconds;
   useClipPlayback(root, player, item.playable);
   return (
     <button ref={root} type="button" className={styles.tile} onClick={onOpen} aria-haspopup="dialog">
@@ -36,7 +37,7 @@ function PreviewCard({ item, onOpen, draft, t }) {
       <span className={styles.badge}>{draft ? t('trends.draft') : t('trends.preview')}</span>
       <span className={styles.caption}>
         <strong>{item.name}</strong>
-        {item.playable && <span><Icon name="play" />{item.seconds ? item.seconds + 's' : ''}</span>}
+        {item.playable && <span><Icon name="play" />{seconds ? seconds + 's' : ''}</span>}
       </span>
     </button>
   );
