@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0750 (ADR-0411): 15% on every Pack, subscription payment and renewal for 12 months. Runs against the full migration replay
+// 0751 (ADR-0411): 15% on every Pack, subscription payment and renewal for 12 months. Runs against the full migration replay
 // (ledger-tests.yml). Every fixture is rolled back.
 import assert from 'node:assert/strict';
 import { randomUUID, randomInt } from 'node:crypto';
@@ -82,7 +82,7 @@ async function storeCustomer(u) {
 }
 
 try {
-    const migration = await readFile(new URL('../packages/db/schema/supabase/0750_referral_program_v2.sql', import.meta.url), 'utf8');
+    const migration = await readFile(new URL('../packages/db/schema/supabase/0751_referral_program_v2.sql', import.meta.url), 'utf8');
     await c.query('BEGIN'); await c.query(migration); await c.query(migration); await c.query('ROLLBACK'); // safe to apply twice
 
     await c.query('BEGIN');
