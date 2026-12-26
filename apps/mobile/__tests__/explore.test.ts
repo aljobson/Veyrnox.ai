@@ -146,7 +146,7 @@ describe('the Explore screen', () => {
     // Owner, 2026-12-25: Oddlings and Wins sit above the templates, not at the bottom of a long page.
     test('opens on the prompt box, then the picture row, then Oddlings and Wins, and then the templates', () => {
         const text = screen();
-        const order = ['<HomePrompt', '<StartOption href="/create"', '<SwapRow', '<OddlingsBanner', '<YourWinsCard />', "t('explore.templates')", '<ExploreTemplateGrid shown'].map((part) => text.indexOf(part));
+        const order = ['<HomePrompt', '<StartOption href="/create"', '<SwapRow', '<OddlingsBanner', '<YourWinsCard />', '<MotionRow', "t('explore.templates')", '<ExploreTemplateGrid shown'].map((part) => text.indexOf(part));
         expect(order.every((at) => at > 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
     });

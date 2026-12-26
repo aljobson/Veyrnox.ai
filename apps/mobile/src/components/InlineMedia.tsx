@@ -133,6 +133,7 @@ const sheets = themedStyles(p => ({
     hidden: { position: 'absolute', width: 1, height: 1, opacity: 0 },
     controls: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, minHeight: 56 + ds.space.md * 2, gap: ds.space.md, padding: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.bgElevated1 },
     toggle: { width: 56, height: 56, borderRadius: ds.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bgElevated2, borderWidth: 1, borderColor: p.borderStrong },
-    deck: { gap: ds.space.md },
+    // Full width, or a parent that centres its children squeezes the picture and the seek bar to nothing.
+    deck: { width: '100%', gap: ds.space.md },
     songTile: { alignSelf: 'center', width: 160, height: 160, borderRadius: ds.radius.md, overflow: 'hidden' },
 }));
