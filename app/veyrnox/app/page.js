@@ -99,16 +99,9 @@ export default function Explore() {
           ))}
         </section>
 
-        {/* Pictures come before the statistics, the invitation and the promotion. */}
+        {/* Pictures first, then Oddlings and Wins, then the templates: the list is long, so nothing below it is found. */}
         <SwapRow />
-        {live && <MotionDiscoveryRail models={models} live={live} />}
-        <section aria-labelledby="explore-presets-title" className="mb-12">
-          <h2 id="explore-presets-title" className="vx-display text-balance text-[30px] sm:text-[38px]">{t.label('Templates')}</h2>
-          <HomeTemplateCatalog />
-        </section>
-        <YourWinsCard />
-        <VibeOffer status={vibe.status} onSkipped={vibe.reload} />
-        <Link href="/app/oddlings" className="group mt-8 grid overflow-hidden rounded-2xl border border-vx-border bg-vx-panel transition-[border-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent active:scale-[0.99] lg:grid-cols-[.9fr_1.1fr]">
+        <Link href="/app/oddlings" className="group mb-12 mt-8 grid overflow-hidden rounded-2xl border border-vx-border bg-vx-panel transition-[border-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent active:scale-[0.99] lg:grid-cols-[.9fr_1.1fr]">
           <div className="relative min-h-52 overflow-hidden bg-vx-base lg:min-h-64">
             <Image
               src="/oddlings/oddling-body-chaos.webp"
@@ -129,6 +122,13 @@ export default function Explore() {
             <span className="mt-5 font-bold text-vx-accent">{t("app.explore.openOddlings")}</span>
           </span>
         </Link>
+        <YourWinsCard />
+        {live && <MotionDiscoveryRail models={models} live={live} />}
+        <section aria-labelledby="explore-presets-title" className="mb-12">
+          <h2 id="explore-presets-title" className="vx-display text-balance text-[30px] sm:text-[38px]">{t.label('Templates')}</h2>
+          <HomeTemplateCatalog />
+        </section>
+        <VibeOffer status={vibe.status} onSkipped={vibe.reload} />
       </Main>
     </div>
   );

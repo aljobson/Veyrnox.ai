@@ -143,10 +143,10 @@ describe('the Explore screen', () => {
         expect(text.indexOf('href="/chat"')).toBeLessThan(text.indexOf('href="/oddlings"'));
     });
 
-    // Owner, 2026-12-24: the prompt box, then pictures; the statistics card is not the first thing on the home.
-    test('opens on the prompt box, then the picture row, and leaves the promotion and the statistics card until after the templates', () => {
+    // Owner, 2026-12-25: Oddlings and Wins sit above the templates, not at the bottom of a long page.
+    test('opens on the prompt box, then the picture row, then Oddlings and Wins, and then the templates', () => {
         const text = screen();
-        const order = ['<HomePrompt', '<StartOption href="/create"', '<SwapRow', '<ExploreTemplateGrid shown', '<OddlingsBanner', '<YourWinsCard />'].map((part) => text.indexOf(part));
+        const order = ['<HomePrompt', '<StartOption href="/create"', '<SwapRow', '<OddlingsBanner', '<YourWinsCard />', "t('explore.templates')", '<ExploreTemplateGrid shown'].map((part) => text.indexOf(part));
         expect(order.every((at) => at > 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
