@@ -1,4 +1,5 @@
 import localFont from 'next/font/local';
+import { archivo } from '../siteFonts';
 import './veyrnox.css';
 import './live-slider.css';
 import {
@@ -16,14 +17,7 @@ import { MusicQueueProvider } from './_components/music/MusicQueue';
 import { musicRailsEnabled } from '../../lib/musicRails.js';
 import { musicRuntimeFlag } from '../../lib/musicRuntime.js';
 
-// Self-hosted variable fonts (OFL, app/fonts); see app/layout.js.
-const archivo = localFont({
-  src: '../fonts/archivo-latin-wght-normal.woff2',
-  weight: '100 900',
-  variable: '--font-archivo',
-  display: 'swap',
-});
-
+// Self-hosted variable font (OFL, app/fonts); see app/layout.js.
 const jetbrains = localFont({
   src: '../fonts/jetbrains-mono-latin-wght-normal.woff2',
   weight: '100 800',
