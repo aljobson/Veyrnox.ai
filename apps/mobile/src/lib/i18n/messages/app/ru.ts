@@ -4910,7 +4910,7 @@ export default {
   "referrals.codesonlyworkfornewaccounts": "Коды работают только для новых аккаунтов.",
   "referrals.couldnotloadthisCheckyourconnection": "Не удалось загрузить. Проверьте соединение.",
   "referrals.couldnotusethatcodeTryagain": "Не удалось использовать код. Повторите попытку.",
-  "referrals.doneYourfriendearnsCreditswhenyou": "Готово. Ваш друг получит кредиты, когда вы купите первый пакет кредитов.",
+  "referrals.doneYourfriendearnsCreditswhenyou": "Готово. Ваш друг может получить кредиты, когда вы платите за кредиты.",
   "referrals.friendsreferralcode10lettersand": "Реферальный код друга, 10 букв и цифр",
   "referrals.haveafriendscode": "Есть код друга?",
   "referrals.makeAIimagesvideoandaudiowith": "Создавайте со мной изображения, видео и аудио с ИИ на Veyrnox.ai: {value1}",

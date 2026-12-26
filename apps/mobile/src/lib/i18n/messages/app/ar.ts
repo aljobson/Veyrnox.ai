@@ -5064,7 +5064,7 @@ export default {
   "referrals.codesonlyworkfornewaccounts": "تعمل الرموز للحسابات الجديدة فقط.",
   "referrals.couldnotloadthisCheckyourconnection": "تعذّر تحميل هذا. تحقق من اتصالك.",
   "referrals.couldnotusethatcodeTryagain": "تعذّر استخدام هذا الرمز. حاول مجددًا.",
-  "referrals.doneYourfriendearnsCreditswhenyou": "تم. يكسب صديقك رصيدًا عندما تشتري أول حزمة رصيد.",
+  "referrals.doneYourfriendearnsCreditswhenyou": "تم. يمكن لصديقك أن يكسب رصيدًا عندما تدفع مقابل الرصيد.",
   "referrals.friendsreferralcode10lettersand": "رمز إحالة الصديق، 10 أحرف وأرقام",
   "referrals.haveafriendscode": "هل لديك رمز صديق؟",
   "referrals.makeAIimagesvideoandaudiowith": "أنشئ معي صورًا وفيديو وصوتًا بالذكاء الاصطناعي على Veyrnox.ai: {value1}",

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ApiError, type ApiClient } from '../src/lib/api';
 import { attachMessage, attachReferral, fetchReferrals, friendsLine, normalizeReferralCode, referralLink } from '../src/lib/referrals';
 
@@ -84,5 +86,17 @@ describe('attachMessage', () => {
         expect(attachMessage(new ApiError(404, 'not_found'))).toMatch(/not available/i);
         expect(attachMessage(new ApiError(0, 'network'))).toMatch(/connection/i);
         expect(attachMessage(new Error('x'))).toMatch(/try again/i);
+    });
+});
+
+describe('the message after using a friend\'s code', () => {
+    const FIRST_PACK_WORDS = /\bfirst\b|erste|पहल|primer|перв|첫|premier|أول|第一|primeir|初めて/i;
+
+    test.each(['en', 'ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh'])('%s does not limit the reward to a first Credit Pack', (locale) => {
+        const file = locale === 'en' ? 'en/referrals.ts' : `app/${locale}.ts`;
+        const source = readFileSync(join(__dirname, '../src/lib/i18n/messages', file), 'utf8');
+        const message = source.match(/"referrals\.doneYourfriendearnsCreditswhenyou": "([^"]+)"/)?.[1];
+        expect(message).toBeTruthy();
+        expect(message).not.toMatch(FIRST_PACK_WORDS);
     });
 });
