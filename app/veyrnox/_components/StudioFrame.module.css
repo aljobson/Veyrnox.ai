@@ -29,6 +29,20 @@
   --halo: #ffad761f;
   --paper: #fffcfa;
 }
+@media (prefers-color-scheme: light) {
+  :global(html[data-theme="system"]) .frame {
+    --studio-action: 172 58 10;
+    --studio-action-hover: 146 48 10;
+    --studio-action-ink: 255 255 255;
+    --vx-base: 255 253 251;
+    --vx-panel: 246 242 239;
+    --vx-fg: 27 22 20;
+    --vx-fg-body: 51 45 41;
+    --vx-fg-muted: 100 89 84;
+    --halo: #ffad761f;
+    --paper: #fffcfa;
+  }
+}
 .frame:has(.main) {
   background:
     radial-gradient(ellipse min(41vw,510px) 440px at 34% 124px, rgb(var(--vx-accent) / .12), transparent 94%),
@@ -58,7 +72,7 @@
   inset: 0 0 -10px;
   z-index: -1;
   pointer-events: none;
-  background: rgb(var(--vx-base) / .82);
+  background: rgb(var(--vx-base) / .92);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   -webkit-mask-image: linear-gradient(black 78%, transparent);
