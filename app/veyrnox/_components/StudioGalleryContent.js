@@ -35,8 +35,9 @@ const remixes = homeCollectionsCopy.groups.find(({ id }) => id === 'remixes').cl
 const selected = (...ids) => ids.map(id => cards.find(card => card.id === id)).filter(Boolean);
 const seasonal = selected('winter', 'ornament', 'frost', 'gift-wrap', 'midnight', 'autumn',
   'birthday', 'invite', 'wedding', 'festival', 'halloween', 'graduation');
+const recommendations = [...remixes, ...selected('pet-dance', 'wildlife', 'duet', 'petals', 'dance')];
 const shelves = [
-  ['remix', [...remixes, ...selected('pet-dance', 'wildlife', 'duet', 'petals', 'dance')]],
+  ['remix', recommendations],
   ...['social', 'effects', 'fashion', 'launch', 'shop', 'present', 'creator', 'motion', 'stories',
     'spaces', 'beauty', 'design', 'rhythm'].map(id => [id, cards.filter(card => card.group === id)]),
 ];
@@ -191,7 +192,7 @@ export default function StudioGallery({ home = false, shelvesOnly = false }) {
           <button type="button" onClick={() => { setQuery(''); setFilter(''); }}>{say('clear')}</button>
         </div>
         {results.length ? <Rail prices={prices} id="results" items={results} say={say} grid /> :
-          <Rail prices={prices} id="remix" items={shelves[0][1]} say={say} />}
+          <Rail prices={prices} id="remix" items={recommendations} say={say} />}
       </div> : shelves.map(([id, items]) => <Rail prices={prices} key={id} id={id} items={items} say={say} />)}
     </div>
   );

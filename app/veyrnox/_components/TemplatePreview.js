@@ -55,12 +55,13 @@ function TitleArt({ name, notice }) {
 
 // Card-only stills have no Play control. A failed request can be retried without
 // reloading the catalogue or resetting a visitor's current filter.
-export function TemplateStill({ name, children }) {
+export function TemplateStill({ name, children, 'aria-label': label }) {
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
+  const notice = children ? undefined : label || t('app.templates.previewUnavailable', { name });
   return (
-    <div className="absolute inset-0" onErrorCapture={() => setFailed(true)}>
-      <TitleArt name={name} notice={!children && t('app.templates.previewUnavailable', { name })} />
+    <div className="absolute inset-0" role={notice ? 'img' : undefined} aria-label={notice} onErrorCapture={() => setFailed(true)}>
+      <TitleArt name={name} notice={notice} />
       {failed ? <PreviewFailed name={name} onRetry={() => setFailed(false)} onMedia /> : children}
     </div>
   );

@@ -112,7 +112,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
     <li className="flex min-h-64 flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
       <div className="relative aspect-[4/3] overflow-hidden bg-vx-base">
         {hasVideo ? <TemplatePreview src={item.previewUrl} poster={item.coverUrl} name={name} />
-          : <TemplateStill key={stillPreview} name={name}>
+          : <TemplateStill key={stillPreview} name={name} aria-label={t('app.templates.previewUnavailable', { name })}>
             {stillPreview ? <img src={stillPreview} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" /> : null}
           </TemplateStill>}
         {/* One wrapping row: provider at the start, subject at the end; on a narrow card the subject drops under the provider. */}
