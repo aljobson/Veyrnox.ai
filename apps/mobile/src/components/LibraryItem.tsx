@@ -101,7 +101,7 @@ export function LibraryItem({ models = [], job, musicVideo = false, facts, reten
             </Card>
             <View style={[styles.below, grid && styles.tileBelow]}>
             {/* Outside the card's button, whose own label would hide it from a screen reader. */}
-            {facts}
+            {facts ? <View style={grid && styles.tileFacts}>{facts}</View> : null}
             {!grid && kind === 'audio' && audioSeek ? <View style={styles.seek}>
                 <AudioSeekBar {...audioSeek} label={name} testID="library-audio-position" />
             </View> : null}
@@ -139,7 +139,9 @@ const sheets = themedStyles((p) => ({
     tileCopy: { paddingHorizontal: ds.space.md, paddingTop: ds.space.xs },
     smallCopy: { paddingHorizontal: ds.space.sm },
     below: { gap: ds.space.sm },
+    // The icon buttons bring their own padding; the facts are moved in to line up with the words above.
     tileBelow: { paddingHorizontal: ds.space.xs, paddingBottom: ds.space.xs },
+    tileFacts: { paddingHorizontal: ds.space.sm },
     statusChip: { position: 'absolute', top: ds.space.xs, start: ds.space.xs, borderRadius: ds.radius.pill, paddingVertical: ds.space.xxs, paddingHorizontal: ds.space.sm, backgroundColor: p.mediaShade },
     onMedia: { color: p.onMedia },
     name: { color: p.textPrimary, },

@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { LibraryItem } from '../src/components/LibraryItem';
 import { AppearanceContext } from '../src/components/ui/AppearanceContext';
 import { getAppearance, tokensForScheme } from '../src/theme';
-import { formatLocale, t } from '../src/lib/i18n';
+import { formatLocale, plural, t } from '../src/lib/i18n';
 import type { Job } from '../src/lib/media';
 
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
@@ -103,7 +103,7 @@ test('a list row keeps its small inset picture', async () => {
 });
 test('the status label over a picture is the same dark pill in the light theme', async () => {
     await render({ state: 'failed', has_asset: false });
-    const label = text(t('library.refunded.other', { count: 3 }))[0] ?? root.container.queryAll(n => n.children.some(c => typeof c === 'string' && /3 credits/.test(c)))[0];
+    const label = text(plural('library.refunded', 3))[0];
     expect(RN.StyleSheet.flatten(label.props.style).color).toBe(tokensForScheme('light').onMedia);
     expect(RN.StyleSheet.flatten(label.parent!.props.style).backgroundColor).toBe(tokensForScheme('light').mediaShade);
 });
