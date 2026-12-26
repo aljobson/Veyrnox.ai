@@ -410,7 +410,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
         sharedNav={sharedNav}
         activeHref={activeCandidates.find((item) => item.key === activeKey)?.href}
         buttonLabel={t("app.nav.menu")}
-        navLabel={t(sharedNav ? 'app.nav.menu' : 'app.nav.studio')}
+        navLabel={t('app.nav.menu')}
         feedback={Boolean(account)}
         className={immersive ? '' : 'lg:hidden'}
       />

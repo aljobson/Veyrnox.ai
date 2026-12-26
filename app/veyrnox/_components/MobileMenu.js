@@ -250,8 +250,8 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
                   // groups first appear in the list.
                   <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
                     {[...new Set((toolItems.length > 0 ? otherItems : items).map((it) => it.group))].map((group) => (
-                      <section key={group} aria-label={t.label(group)} data-menu-group={group}>
-                        <p className="px-3 pb-1 text-xs font-semibold text-vx-fg-faint">{t.label(group)}</p>
+                      <section key={group ?? ''} aria-label={group && t.label(group)} data-menu-group={group ?? ''}>
+                        {group && <p className="px-3 pb-1 text-xs font-semibold text-vx-fg-faint">{t.label(group)}</p>}
                         <ul className="grid gap-1">{renderLinks((toolItems.length > 0 ? otherItems : items).filter((it) => it.group === group))}</ul>
                       </section>
                     ))}

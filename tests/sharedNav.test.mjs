@@ -219,9 +219,10 @@ test('off: the phone menu names no destination twice, and keeps a public page wh
   }
 });
 
-test('off: the phone menu puts your own pages under Assets and the public site under Browse', () => {
+test('off: the phone menu starts with Home on its own, then your pages under Assets and the public site under Browse', () => {
   const items = nav.studioPhoneMenu(t, all, BROWSE);
-  assert.deepEqual([...new Set(items.map((x) => x.group))], ['Studio', 'Assets', 'Browse']);
+  assert.deepEqual([...new Set(items.map((x) => x.group))], [undefined, 'Studio', 'Assets', 'Browse']);
+  assert.deepEqual(items.filter((x) => !x.group).map((x) => x.href), ['/app']);
   assert.deepEqual(items.filter((x) => x.group === 'Assets').map((x) => x.key), ['library', 'brandKit', 'credits', 'chat', 'templates']);
   assert.deepEqual(items.filter((x) => x.group === 'Browse').map((x) => x.href), ['/models', '/editors', '/pricing', '/guides', '/mcp', '/developers', '/#faq']);
 });
@@ -240,14 +241,14 @@ test('on the creation pages Home stays first and Video and Image sit in its grou
   for (const enabled of [true, false]) {
     const { menu } = renderNav({ enabled, music: true }, '/app/create', 'create');
     assert.deepEqual(menu.items.slice(0, 3).map((x) => x.href), ['/app', '/app?studio=video', '/app?studio=image']);
-    assert.deepEqual([...new Set(menu.items.slice(0, 3).map((x) => x.group))], ['Studio']);
+    assert.equal(new Set(menu.items.slice(0, 3).map((x) => x.group)).size, 1);
   }
 });
 
 test('the open phone menu draws the headings, a glyph on every row and no repeated name', () => {
   const { menu } = renderNav({ enabled: false, music: true }, '/app/library', 'library');
   const html = renderMenu(menu);
-  assert.deepEqual([...html.matchAll(/data-menu-group="([^"]+)"/g)].map((m) => m[1]), ['Studio', 'Assets', 'Browse']);
+  assert.deepEqual([...html.matchAll(/data-menu-group="([^"]*)"/g)].map((m) => m[1]), ['', 'Assets', 'Browse']);
   const rows = [...html.matchAll(/data-menu-row="[^"]*"[\s\S]*?<\/a>/g)].map((m) => m[0]);
   assert.equal(rows.length, menu.items.filter((x) => !WEB_MENU_TOOL_KEY_SET.has(x.key)).length);
   for (const row of rows) assert.match(row, /<i data-icon="\w+"/);

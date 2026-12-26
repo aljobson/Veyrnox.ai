@@ -86,12 +86,12 @@ export function studioMenuItems(t, flags) {
 // Public pages whose name repeats a studio row, by that row's key. Each stays in the menu while its row is switched off.
 const PUBLIC_TWINS = { '/#explore': 'explore', '/tools': 'tools', '/publish': 'publish' };
 
-// The phone menu under its headings: Home and the tools, the account's own pages, then the public site.
+// The phone menu: Home on its own, the tools, the account's own pages, then the public site.
 export function studioPhoneMenu(t, flags, browse) {
   const groups = { tools: t('app.nav.studio'), assets: t('app.nav.side.assets') };
   const [home, ...rows] = studioMenuItems(t, flags);
   const studio = [
-    { ...home, label: t.label('Home'), group: groups.tools },
+    { ...home, label: t.label('Home') },
     ...rows.map((row) => ({ ...row, group: groups[row.section] })),
   ];
   const keys = new Set(studio.map((row) => row.key));

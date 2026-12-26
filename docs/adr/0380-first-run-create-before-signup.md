@@ -304,6 +304,6 @@ safety re-confirmation, and no credits move until the person presses an action.
 ## Amendment — 2026-12-26: headings and icons in the web phone menu while the shared menu is off
 
 Phase 7 said that off is the earlier menu, unchanged. The sidebar still is. The web phone menu keeps its rows and their
-order, but now shows them under Studio, Assets and Browse with an icon each, as the phone app's drawer does, and names
-its first row Home, as the sidebar does. A public page whose name repeats a studio row (Explore, Tools, Publish) is left
+order, but now shows them with an icon each, your own pages under Assets and the public site under Browse, as the phone
+app's drawer does, and names its first row Home, as the sidebar does. A public page whose name repeats a studio row (Explore, Tools, Publish) is left
 out while that row is shown; the page itself, the public menu and the footer still link to it. The switch is still off.
