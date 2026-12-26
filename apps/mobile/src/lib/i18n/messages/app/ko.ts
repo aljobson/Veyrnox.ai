@@ -4679,7 +4679,7 @@ export default {
   "referrals.codesonlyworkfornewaccounts": "코드는 새 계정에서만 사용할 수 있습니다.",
   "referrals.couldnotloadthisCheckyourconnection": "불러오지 못했습니다. 연결을 확인하세요.",
   "referrals.couldnotusethatcodeTryagain": "코드를 사용하지 못했습니다. 다시 시도하세요.",
-  "referrals.doneYourfriendearnsCreditswhenyou": "완료되었습니다. 첫 크레딧 팩을 구매하면 친구가 크레딧을 받습니다.",
+  "referrals.doneYourfriendearnsCreditswhenyou": "완료되었습니다. 크레딧을 결제하면 친구가 크레딧을 받을 수 있습니다.",
   "referrals.friendsreferralcode10lettersand": "친구 추천 코드, 영문과 숫자 10자리",
   "referrals.haveafriendscode": "친구의 코드가 있으신가요?",
   "referrals.makeAIimagesvideoandaudiowith": "Veyrnox.ai에서 저와 함께 AI 이미지, 영상, 오디오를 만들어 보세요: {value1}",
