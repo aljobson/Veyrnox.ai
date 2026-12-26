@@ -6,7 +6,7 @@ import { AdminPanel, AdminTable, adminControl, adminUsd, adminWhen } from '../_c
 import { useAdminMutation } from '../_components/useAdminMutation';
 import subscriptionCopy from '../../../../../lib/i18n/messages/app/en/credits-subscription.mjs';
 export default function Page() {
-  return <><AppNav /><Main><AdminPanel title="Plans and features" endpoint="/admin/plans" description="Recorded catalog values and availability history.">
+  return <><AppNav /><Main><AdminPanel signInFirst title="Plans and features" endpoint="/admin/plans" description="Recorded catalog values and availability history.">
     {(data,refresh,offline) => <Catalog data={data} refresh={refresh} offline={offline} />}
   </AdminPanel></Main></>;
 }
