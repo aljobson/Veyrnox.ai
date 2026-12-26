@@ -46,7 +46,7 @@ function Preview({ result, say }) {
       {result.swatches.map((color, i) => <span className="flex-1" key={i} style={{ backgroundColor:color }} />)}
     </div>}
     <p>{result.seconds.toFixed(2)}s · {say(result.audio ? 'withAudio' : 'silent')}</p>
-    <p className="tabular-nums">{result.width} × {result.height} · {result.frameRate} fps</p>
+    <p className="tabular-nums">{result.width} × {result.height} · {say('fps', { rate: result.frameRate })}</p>
     {result.tool==='optical-flow' && <p>{say('filmInterpolated',{count:result.interpolationFrames})}</p>}
     {result.noPersonFrames>0 && <p>{say('filmMissing',{count:result.noPersonFrames})}</p>}
     <button className={primary} type="button" onClick={() => {

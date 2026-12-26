@@ -112,3 +112,4 @@
   .picker .segments > * { flex-basis: 50px; min-height: 42px; }
   .search input { font-size: 16px; }
 }
+.picker .attached { padding: 7px; border-radius: 20px; background: rgb(var(--vx-fg) / .06); }

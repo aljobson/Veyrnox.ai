@@ -24,14 +24,17 @@ export function CreateForm({
   // Files the model cannot take are counted here and explained once, in the file notice with its Remove and Switch buttons.
   const listed = inputBlockers.filter(blocker => blocker.id !== 'source-left-out');
   // Both layouts hold these same parts, so neither can lose a control the other has.
+  const footer = <>
+    <CreatePromptFooter {...state} />
+    <MotionSettingsPicker onExample={setPrompt} key={state.accountEpoch} state={state} />
+  </>;
   const brief = <PromptBox data-assistant-target="create.prompt" inset={oneBox} value={prompt} onChange={(e) => setPrompt(e.target.value)} readOnly={!hydrated} aria-busy={!hydrated} data-client-ready={hydrated ? 'true' : 'false'}
       aria-label={isShort ? t("app.create.topic") : t("mobile.prompt")} placeholder={helperCopy(t, locale, promptPlaceholder(model))}
       aria-describedby="create-prompt-count" aria-invalid={promptTooLong}
-      counter={<PromptCount id="create-prompt-count" t={t} locale={locale} used={preparedPromptLength} max={promptLimit} />} footer={<CreatePromptFooter {...state} />}
+      counter={<PromptCount id="create-prompt-count" t={t} locale={locale} used={preparedPromptLength} max={promptLimit} />} footer={footer}
       replacement={promptDisplay.hidden ? <TemplatePromptReady assistantTarget="create.prompt" ready={hydrated} onEdit={promptDisplay.reveal} status={promptDisplay.status} /> : null}>
       <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
     </PromptBox>;
-  const workflow = <MotionSettingsPicker onExample={setPrompt} key={state.accountEpoch} state={state} />;
   const files = <><CreateSources {...state} /><CreateFileNotice {...state} /></>;
   const chips = <CreateChips {...state} state={state} />;
   const action = <CreateAction {...state} />;
@@ -48,7 +51,6 @@ export function CreateForm({
     </section>;
   if (oneBox) return <div className="space-y-4">
     <div className="vx-prompt-ring" data-testid="create-one-box"><div className="space-y-3 rounded-2xl border border-vx-border bg-vx-panel p-3 sm:p-4">
-      {workflow}
       {brief}
       {files}
       {!oddlingTransfer && <CreateKindTabs {...state} />}
@@ -60,7 +62,6 @@ export function CreateForm({
     <CreateNotices {...state} />
   </div>;
   return <div className="space-y-3">
-    {workflow}
     {brief}
     {files}
     {chips}

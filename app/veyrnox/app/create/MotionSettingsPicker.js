@@ -8,7 +8,8 @@ import { IMAGE_COUNTS, imageCount, takesImageCount } from '../../_lib/imageBatch
 import { payableAfterSwitch, takesVideoCount, videoOutputs } from '../../_lib/createSwitchPrice.js';
 import { finishingText } from '../../_lib/finishingText.js';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
+import { Icon } from '../../_components/Icon';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { publicSlotMax, sourceList, setSlotSources } from '../../../../lib/generationSourceSlots.mjs';
 import { workflows, workflowOffers, workflowQuote, workflowPresets } from '../../_lib/createWorkflows.js';
@@ -354,9 +355,9 @@ function WorkflowRoute({ setMode, setFilmTool, setOpen, setLocal, setApplied, se
   // Export presets belong to the local resize tools only. Never use them
   // to set the generation tier, billing, or an unrelated editor workflow.
   const sizes = key === 'video' && (!tool || tool === 'resize') ? movieSizes : key === 'image' ? imageSizes : [];
-  const requested = params.getAll('exportSize');
+  const exportParams = params.getAll('exportSize');
   const preset = local && params.getAll('workflow').length === 1 && params.getAll('finish').length === 1 &&
-    requested.length === 1 && sizes.includes(requested[0]) ? requested[0] : '';
+    exportParams.length === 1 && sizes.includes(exportParams[0]) ? exportParams[0] : '';
   useEffect(() => {
     if (!Object.hasOwn(workflows, key)) return;
     const frame = requestAnimationFrame(() => {
@@ -373,6 +374,9 @@ function WorkflowRoute({ setMode, setFilmTool, setOpen, setLocal, setApplied, se
 }
 
 export function MotionSettingsPicker({ state, onExample }) {
+  const panelId = useId();
+  const tools = state.t('label.Tools');
+  const trigger = useRef(null);
   const [mode, setMode] = useState('video');
   const [open, setOpen] = useState(false);
   const [filmTool,setFilmTool] = useState(null);
@@ -406,17 +410,26 @@ export function MotionSettingsPicker({ state, onExample }) {
     <Suspense fallback={null}>
       <WorkflowRoute {...{ setMode, setFilmTool, setOpen, setLocal, setApplied, setExportSize }} />
     </Suspense>
-    {images.length > 0 && <FinishGeneratedImage jobs={images} draft={draft} />}
-    {videos.length > 0 && <FinishGeneratedVideo jobs={videos} say={tr} draft={draft} />}
-    <div hidden={!state.workflowReady}>
+    {(images.length > 0 || videos.length > 0) && <div className="order-last min-w-0 basis-full space-y-2 pb-2">
+      {images.length > 0 && <FinishGeneratedImage jobs={images} draft={draft} />}
+      {videos.length > 0 && <FinishGeneratedVideo jobs={videos} say={tr} draft={draft} />}
+    </div>}
+    {/* The trigger shares the prompt toolbar. Keep the desk mounted so collapsing it preserves saved ideas. */}
+    <section data-testid="create-workflow" className={state.workflowReady ? 'contents' : 'hidden'}>
+    <button type="button" ref={trigger} aria-expanded={open} aria-controls={panelId} aria-label={tools} title={tools}
+      className="grid size-9 shrink-0 place-items-center rounded-full text-vx-fg-muted hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent aria-expanded:bg-vx-accent/15 aria-expanded:text-vx-accent pointer-coarse:size-11"
+      onClick={() => { setApplied(false); setOpen(!open); }}><Icon name="toolbox" size={20} /></button>
+    {applied && <p role="status" className="order-last basis-full pb-2 text-sm text-vx-fg-body">{say('prepared')}</p>}
+    <div id={panelId} hidden={!open} className="order-last min-w-0 basis-full space-y-3 rounded-xl border border-vx-border bg-vx-panel px-3 pb-3 text-sm"
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || event.target.closest('dialog, select')) return;
+        event.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+      }}>
       <CreateDesk state={state} onExample={onExample} />
-    </div>
-    {state.workflowReady && <section data-testid="create-workflow"  className="min-w-0 space-y-3 text-sm">
-    <button type="button" className={button + ' w-full text-vx-accent'} aria-expanded={open}
-      onClick={() => { setApplied(false); setOpen(!open); }}>{say('title')} {open ? '−' : '+'}</button>
-    {applied && <p role="status" className="text-vx-fg-body">{say('prepared')}</p>}
-    {open && <div className="space-y-3 rounded-2xl border border-vx-field bg-vx-panel p-4">
-      <label className="block font-bold">{say('select')}
+      {state.workflowReady && open && <>
+      <label className="block font-bold"><span className="sr-only">{say('select')}</span>
         <select className={field} value={mode} onChange={event => select(event.target.value, false)}>
           {Object.keys(workflows).map(key => <option key={key} value={key}>{say(key)}</option>)}
         </select>
@@ -440,7 +453,8 @@ export function MotionSettingsPicker({ state, onExample }) {
               prefetch={false} href={entry.href}>{tr(entry.key)}</Link>)}
         </div>
       </details>}
-    </div>}
-  </section>}
+      </>}
+    </div>
+  </section>
   </>;
 }

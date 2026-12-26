@@ -9,14 +9,14 @@ import { Icon } from './Icon';
 import styles from './StudioPicker.module.css';
 
 const marks = [
-  'M3 5h5l4 7 4-7h5l-9 15zM12 12v8',
-  'M4.2 17.4a9.5 4 -35 1 0 15.6-10.9a9.5 4 -35 1 0-15.6 10.9zM12 9.5l.9 1.6 1.6.9-1.6.9-.9 1.6-.9-1.6-1.6-.9 1.6-.9z',
-  'M4 20c0-6 2-11 5-15M9.5 20c0-6 2-11 5-15M15 20c0-6 2-11 5-15',
-  'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 3l3.9 6.75M19.8 16.5H12M4.2 16.5l3.9-6.75',
-  'M3 4c2 0 2.5 12 4.5 12S10 8 12 8s2.5 8 4.5 8S19 4 21 4M6 20.5c2-1.3 4 1.3 6 0s4 1.3 6 0',
-  'M16.5 13.5A6.5 6.5 0 1 1 9.5 4.5a6.5 6.5 0 0 0 7 9zM3 20.5h18',
-  'M4 20C4 10 9 4 20 4c0 11-5 16-16 16zM13 8l-3.5 4.5h4L10.5 17',
-  'M12 3l7 6.5L12 21 5 9.5zM5 9.5h14M12 3L9 9.5 12 21M12 3l3 6.5L12 21'
+  <path key="0" d="M3 5h5l4 7 4-7h5l-9 15zM12 12v8" />,
+  <path key="1" d="M4.2 17.4a9.5 4 -35 1 0 15.6-10.9a9.5 4 -35 1 0-15.6 10.9zM12 9.5l.9 1.6 1.6.9-1.6.9-.9 1.6-.9-1.6-1.6-.9 1.6-.9z" />,
+  <path key="2" d="M4 20c0-6 2-11 5-15M9.5 20c0-6 2-11 5-15M15 20c0-6 2-11 5-15" />,
+  <path key="3" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 3l3.9 6.75M19.8 16.5H12M4.2 16.5l3.9-6.75" />,
+  <path key="4" d="M3 4c2 0 2.5 12 4.5 12S10 8 12 8s2.5 8 4.5 8S19 4 21 4M6 20.5c2-1.3 4 1.3 6 0s4 1.3 6 0" />,
+  <path key="5" d="M16.5 13.5A6.5 6.5 0 1 1 9.5 4.5a6.5 6.5 0 0 0 7 9zM3 20.5h18" />,
+  <path key="6" d="M4 20C4 10 9 4 20 4c0 11-5 16-16 16zM13 8l-3.5 4.5h4L10.5 17" />,
+  <path key="7" d="M12 3l7 6.5L12 21 5 9.5zM5 9.5h14M12 3L9 9.5 12 21M12 3l3 6.5L12 21" />,
 ];
 const families = [/^veo/, /seedance/, /kling/, /magi|flux/, /wan/, /hailuo/, /banana/, /seedream/];
 
@@ -24,7 +24,7 @@ export function ModelMark({ model }) {
   const index = families.findIndex(pattern => pattern.test(model.id));
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={marks[index] || marks[0]} />
+    {marks[index] || marks[0]}
   </svg>;
 }
 
@@ -42,7 +42,7 @@ function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, sa
       item.presentation?.audioIncluded && say('sound'), priceReady && creditLabel(price)].filter(Boolean).join(' · ');
     return { item, name, detail };
   });
-  const terms = search.trim().toLowerCase().split(/\s+/);
+  const terms = search.toLowerCase().match(/\S+/g) || [];
   const matches = rows.filter(({ name, detail }) =>
     terms.every(term => (name + ' ' + detail).toLowerCase().includes(term)));
   return <>
@@ -128,6 +128,11 @@ function Settings({ model, ratio, setAspect, lengths, seconds, setSeconds, tier,
   </div>;
 }
 
+const modeRoutes = {
+  video: { animate: 'mode.animate', reference: 'mode.reference', frames: 'mode.frames', extend: 'mode.extend', restyle: 'mode.restyle', film: 'mode.film' },
+  image: { edit: 'mode.edit', upscale: 'mode.upscale', still: 'mode.still' },
+};
+
 export function StudioPicker(props) {
   const { model, nameOf, setModelId, seconds, ratio, tier, t, say, video } = props;
   const [panel, setPanel] = useState(null);
@@ -135,8 +140,10 @@ export function StudioPicker(props) {
   const panelId = useId();
   const summary = [ratio, video && outputDurationLabel(model, seconds),
     tier?.id || model.presentation?.resolutionLabel].filter(Boolean).join(' / ');
+  const routes = video ? modeRoutes.video : modeRoutes.image;
   const label = panel === 'mode' ? say('workflow') : panel === 'models' ? t('slip.model') : say('options');
-  const mode = video ? say('videoMode') : say('imageMode');
+  const mode = props.attached ? say(video ? 'mode.reference' : 'mode.edit')
+    : say(video ? 'videoMode' : 'imageMode');
   useEffect(() => {
     if (!panel) return;
     function outside(event) {
@@ -160,12 +167,13 @@ export function StudioPicker(props) {
       onClick: () => setPanel(panel === key ? null : key),
     };
   }
+  const modeButton = toggle('mode');
   return <div className={styles.picker} ref={wrapper} onKeyDown={event => {
     if (panel && event.key === 'Escape') { event.preventDefault(); close(); }
   }}>
-    <button {...toggle('mode')} className={styles.mode}>
+    {props.attached ? <span className={styles.attached}>{mode}</span> : <button {...modeButton} className={styles.mode}>
       {mode}<Icon name="chevronDown" size={12} />
-    </button>
+    </button>}
     <button {...toggle('models')} className={styles.model} aria-label={t('slip.model') + ' · ' + nameOf(model)}>
       <ModelMark model={model} /><span>{nameOf(model)}</span>
     </button>
@@ -178,10 +186,12 @@ export function StudioPicker(props) {
         : panel === 'settings' ? <Settings {...props} />
         : <div className={styles.modes}>
           <button type="button" onClick={close}><Icon name="check" />{mode}</button>
-          {(video ? ['animate', 'reference', 'frames', 'extend', 'restyle'] : ['edit', 'upscale']).map(key =>
+          {Object.entries(routes).map(([key, copy]) =>
             <Link key={key} prefetch={false} href={'/app/create?workflow=' + key}>
-              {say('mode.' + key)}<Icon name="arrowUpRight" />
+              {say(copy)}<Icon name="arrowUpRight" />
             </Link>)}
+          <Link prefetch={false} href="/app/templates#gallery-remix">{say('remix')}<Icon name="shuffle" /></Link>
+          <Link prefetch={false} href="/app/tools">{say('tools')}<Icon name="gridFour" /></Link>
         </div>}
     </div>}
   </div>;

@@ -54,7 +54,11 @@ export function createLookPass(reference, percent) {
       for (let c = 0; c < 3; c++) table[bin*3+c] += (rgb[c]-y) / colours.length;
     }
   }
-  const swatches = [24,56,88,120,152,184,216,248].map(n => 'rgb(' + palette[n].join(' ') + ')');
+  const swatchCount = 8;
+  const swatches = Array.from({ length: swatchCount }, (_, i) => {
+    const midpoint = Math.floor((i + 0.5) * palette.length / swatchCount);
+    return 'rgb(' + palette[midpoint].join(' ') + ')';
+  });
   function paint(ctx,width,height) {
     const rows = Math.max(1, Math.floor(BAND_PIXELS / width));
     for (let top = 0; top < height; top += rows) {
