@@ -164,6 +164,12 @@ test('the adminCreditGrants runtime key opens grants only when it is exactly tru
     assert.equal(calls.length, 1);
 });
 
+test('an explicit ADMIN_CREDIT_GRANTS_ENABLED of "false" closes grants even with the runtime key on', () => {
+    const APP_RUNTIME_FLAGS = '{"adminCreditGrants":true}';
+    assert.equal(adminCreditGrantsOn({ APP_RUNTIME_FLAGS }), true);
+    assert.equal(adminCreditGrantsOn({ APP_RUNTIME_FLAGS, ADMIN_CREDIT_GRANTS_ENABLED: 'false' }), false);
+});
+
 test('manual grants are on in production and stay off in staging', () => {
     const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
     assert.equal(adminCreditGrantsOn(config.vars), true);
