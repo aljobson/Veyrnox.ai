@@ -27,8 +27,8 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
   const offer = templateCardOffer(preset, catalog, useTemplateSwapPrices());
   const sizes = {
     sm: { title: 'text-sm' },
-    md: { title: 'text-base' },
-    lg: { title: 'text-lg' },
+    md: { title: 'text-sm sm:text-base' },
+    lg: { title: 'text-sm sm:text-lg' },
   };
   const s = sizes[size];
   // The template's own page shows its prompt and inputs before anyone is
@@ -40,6 +40,10 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
   // The theme (or category) label: on the clip's corner badge when the card has a clip, else in the caption line.
   const categoryLabel = t.messages?.[`presets.cat.${preset.category}`] ?? null;
   const badge = clip ? categoryLabel : null;
+  const ratio = clip?.aspectRatio || preset.previewAspect || '4 / 5';
+  // Two cards share a row on a phone: a wide clip there keeps its own shape inside a tall frame, over a blurred copy.
+  const [width, height] = String(ratio).split('/').map(Number);
+  const wide = !roller && width >= height;
   return (
     <MediaTile
       href={href}
@@ -49,17 +53,18 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
       badge={badge}
       ariaLabel={t('mobile.templateOpen', { name: title })}
       className={`${roller ? 'h-full min-h-0' : 'block w-full'} text-start ${className}`}
-      mediaClassName={`${roller ? 'h-full' : ''} rounded-2xl`}
-      mediaStyle={{ background: preset.bg, ...(roller ? {} : { aspectRatio: clip?.aspectRatio || preset.previewAspect || '4 / 5' }) }}
-      imageSizes={trend ? '(max-width: 639px) 48vw, 33vw' : roller ? '(max-width: 639px) 45vw, 220px' : undefined}
+      mediaClassName={`${roller ? 'h-full' : 'aspect-(--tile-ratio)'} ${wide ? 'max-sm:aspect-[9/16]' : ''} rounded-2xl`}
+      ambient={wide && 'phone'}
+      mediaStyle={{ background: preset.bg, ...(roller ? {} : { '--tile-ratio': ratio }) }}
+      imageSizes={trend ? '(max-width: 639px) 48vw, 33vw' : roller ? '(max-width: 639px) 45vw, 220px' : '(max-width: 1023px) 50vw, 33vw'}
       footer={!roller &&
         <div className="pt-3">
-          <div className="flex items-baseline gap-2">
-            <div className={`min-w-0 font-extrabold tracking-tight truncate ${s.title}`}>{title}</div>
-            <span aria-hidden className="vx-leader flex-1 text-vx-fg-muted" />
+          <div className="flex items-baseline gap-2 max-sm:flex-col max-sm:gap-1">
+            <div className={`min-w-0 font-extrabold tracking-tight line-clamp-2 sm:block sm:truncate ${s.title}`}>{title}</div>
+            <span aria-hidden className="vx-leader flex-1 text-vx-fg-muted max-sm:hidden" />
             <div className="shrink-0 font-vx-mono text-[14px] font-bold text-vx-money vx-num">{offer.credits ?? '—'} cr</div>
           </div>
-          <div className="mt-0.5 text-vx-fg-muted text-xs truncate">{categoryLabel && !badge ? `${categoryLabel}${offer.model ? ' · ' : ''}` : ''}{offer.model}{offer.showDuration && preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : ''}</div>
+          <div className="mt-0.5 text-vx-fg-muted text-xs line-clamp-2 sm:block sm:truncate">{preset.isNew && <span className="me-1.5 font-semibold text-vx-fg sm:hidden">{t('mobile.new')}</span>}{categoryLabel && !badge ? `${categoryLabel}${offer.model ? ' · ' : ''}` : ''}{offer.model}{offer.showDuration && preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : ''}</div>
           {!isVideoTemplate(preset) && <div className="mt-1 line-clamp-1 text-[11px] text-vx-fg-muted">{preset.promptPreview ?? preset.prompt}</div>}
         </div>
       }
@@ -67,8 +72,9 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
       {preset.kind === 'image' && <TemplateImage preset={preset} className="h-full w-full" photoNotice={!trend} />}
       {/* A roller tile is 128-144px wide: the source disclosure on the left
           and this chip on the right overlapped there (the "N" was cut off),
-          so on the roller the flag moves into the caption instead. */}
-      {preset.isNew && !roller && <span className="absolute end-3 top-3 rounded-full bg-vx-base/80 px-2 py-0.5 text-xs font-semibold">{t('mobile.new')}</span>}
+          so on the roller, and on a phone's half-width card, the flag moves
+          into the caption instead. */}
+      {preset.isNew && !roller && <span className="hidden absolute end-3 top-3 rounded-full bg-vx-base/80 px-2 py-0.5 text-xs font-semibold sm:block">{t('mobile.new')}</span>}
       {/* The caption is black in both themes, so the price keeps the dark
           theme's amber here: the light theme's reads 1.8:1 on it. */}
       {trend && (
