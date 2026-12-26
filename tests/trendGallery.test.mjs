@@ -34,8 +34,8 @@ test('Trends sends resolved media without internal source keys', () => {
 test('every imported trend is paired with the audited artwork and draft metadata', () => {
   assert.doesNotMatch(JSON.stringify([trendPreviews, DECEMBER_TREND_RECORDS]), /syntx/i);
   assert.equal(audit.records.length, 54);
-  assert.equal(audit.videos.length, 127);
-  assert.equal(new Set(trendPreviews.map(item => item.id)).size, 127);
+  assert.equal(audit.videos.length, 122);
+  assert.equal(new Set(trendPreviews.map(item => item.id)).size, 122);
   for (const row of audit.records) {
     assert.equal(hash(asset(row.previewPath)), row.localPreviewSha256, row.id);
     assert.equal(hash(DECEMBER_TREND_RECORDS[row.id].prompt), row.sourcePromptSha256, row.id);
@@ -49,13 +49,11 @@ test('every imported trend is paired with the audited artwork and draft metadata
     assert.notEqual(row.videoSha256, row.excludedClipSha256, row.id);
     assert.equal(video.toString('ascii', 4, 8), 'ftyp', row.id);
     if (item.previewSeconds != null || row.previewOrigin) {
-      assert.ok(['silent-excerpt', 'archived-excerpt', 'library-excerpt'].includes(row.previewOrigin), row.id);
+      assert.ok(['silent-excerpt', 'archived-excerpt'].includes(row.previewOrigin), row.id);
       assert.equal(item.previewSeconds, 4, row.id);
       assert.equal(item.previewSeconds, row.previewSeconds, row.id);
       assert.equal(!!row.videoUrl, row.previewOrigin === 'silent-excerpt', row.id);
-      if (row.previewOrigin === 'library-excerpt') {
-        assert.equal(hash(asset(row.previewSourcePath)), row.previewSourceSha256, row.id);
-      }
+      assert.equal(row.previewSourceTrend, undefined, row.id);
       if (row.previewOrigin === 'archived-excerpt') {
         assert.match(row.previewSourceCommit, /^[a-f0-9]{40}$/, row.id);
         assert.match(row.excludedClipSha256, /^[a-f0-9]{64}$/, row.id);
@@ -89,8 +87,8 @@ test('Trends previews have one silent H.264 track and short clips match their ba
 });
 
 test('search, categories, kind and live availability combine without promoting previews', () => {
-  assert.equal(browse({ ready: true }).length, 127);
-  assert.equal(trendPreviews.filter(x => x.adapted).length, 118);
+  assert.equal(browse({ ready: true }).length, 122);
+  assert.equal(trendPreviews.filter(x => x.adapted).length, 113);
   assert.deepEqual(browse({ ready: true, models: [] }), []);
   assert.deepEqual(browse({ ready: true, models: models.map(m => ({ ...m, gated: true })) }), []);
   assert.deepEqual(browse({ category: 'christmas', query: 'RIDE night', kind: 'video' }).map(x => x.id), ['unwrapped-night-ride']);
@@ -107,9 +105,20 @@ test('search, categories, kind and live availability combine without promoting p
   assert.ok(recent.every((item, i) => !i || item.published <= recent[i - 1].published));
 });
 
-test('all 127 authenticated drafts arrive in Studio with one image slot and no paid preset', async () => {
+test('skipped videos have no Trends cards, hosted previews or authenticated drafts', async () => {
+  for (const id of Object.keys(audit.skippedVideos)) {
+    assert.ok(!trendPreviews.some(item => item.id === id), id);
+    for (const ext of ['mp4', 'webp']) {
+      assert.throws(() => asset('/trends/' + id + '.' + ext), { code: 'ENOENT' }, id);
+    }
+    const response = await GET({ headers: new Headers({ 'x-veyrnox-auth-id': 'test' }) }, { params: { id } });
+    assert.equal(response.status, 404, id);
+  }
+});
+
+test('all 122 authenticated drafts arrive in Studio with one image slot and no paid preset', async () => {
   const get = (id, signedIn = true) => GET({ headers: new Headers(signedIn ? { 'x-veyrnox-auth-id': 'test' } : {}) }, { params: { id } });
-  assert.equal((await get('bed-trap', false)).status, 401);
+  assert.equal((await get('burning-last-year', false)).status, 401);
   assert.equal((await get('__proto__')).status, 404);
   for (const item of trendPreviews) {
     const response = await get(item.id);
