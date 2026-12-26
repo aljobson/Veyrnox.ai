@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { publicTemplateCards } from '../lib/clientTemplates.js';
+import { trendCards } from '../lib/trendCards.js';
 import { GET } from '../app/api/v1/trends/[id]/draft/route.js';
 import DECEMBER_TREND_RECORDS from '../app/veyrnox/_lib/decemberTrendRecords.json' with { type: 'json' };
 import trendPreviews from '../app/veyrnox/_lib/trendPreviews.json' with { type: 'json' };
@@ -17,6 +19,15 @@ const models = ['seedance-2.0-photo-kie', 'seedance-2.6-flash-photo'].map((id, i
 }));
 const browse = filters => browseTrends({ cards: [], previews: trendPreviews, popularIds: [], category: 'all',
   kind: 'all', sort: 'featured', ready: false, query: '', models, ...filters });
+
+test('Trends sends resolved media without internal source keys', () => {
+  const all = publicTemplateCards();
+  const cards = trendCards();
+  assert.ok(all.some(card => card.clipKey));
+  assert.deepEqual(cards.map(card => [card.id, card.clip]), all.map(card => [card.id, card.clip]));
+  assert.ok(cards.every(card => !Object.hasOwn(card, 'clipKey')));
+  assert.doesNotMatch(JSON.stringify(cards), /syntx/i);
+});
 
 test('every imported trend is paired with the audited artwork and draft metadata', () => {
   assert.doesNotMatch(JSON.stringify([trendPreviews, DECEMBER_TREND_RECORDS]), /syntx/i);
