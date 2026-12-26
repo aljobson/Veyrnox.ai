@@ -1,6 +1,6 @@
 // English strings for prc. Add keys here; keep their original wording and placeholders.
 export default {
-    'prc.title': 'What things cost',
+    'prc.title': 'Pricing',
     'prc.intro': 'Prices in credits, straight from the model list. The total is always shown before you start.',
     'prc.each': '{credits} credits',
     'prc.each.one': '{count} credit',

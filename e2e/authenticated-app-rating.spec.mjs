@@ -11,7 +11,7 @@ const listen = page => page.addInitScript(() => {
   const add = window.addEventListener;
   window.addEventListener = function (name, ...rest) { if (name === 'veyrnox:generation-succeeded') window.winListeners = (window.winListeners || 0) + 1; return add.call(this, name, ...rest); };
 });
-const win = async (page, id) => { if (ON) await page.waitForFunction(() => window.winListeners >= 2); await page.evaluate(job_id => window.dispatchEvent(new CustomEvent('veyrnox:generation-succeeded', {
+const win = async (page, id) => { await page.waitForFunction(count => window.winListeners >= count, ON ? 2 : 1); await page.evaluate(job_id => window.dispatchEvent(new CustomEvent('veyrnox:generation-succeeded', {
   detail: { job_id, label: 'Synthetic result', credits: 2, non_job: true, target: '/app/library' },
 })), id); };
 

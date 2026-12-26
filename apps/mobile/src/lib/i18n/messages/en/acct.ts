@@ -91,7 +91,7 @@ export default {
     'acct.exploreSection': 'Find and set up',
     'acct.search': 'Search',
     'acct.models': 'Models',
-    'acct.pricing': 'What things cost',
+    'acct.pricing': 'Pricing',
     'acct.brandKit': 'Brand kit',
     'acct.about': 'About Veyrnox.ai',
     // App-only: light and dark appearance.
