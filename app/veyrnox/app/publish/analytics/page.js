@@ -213,7 +213,7 @@ function PortfolioAnalytics({ accounts, range, comparisonRange, includeContent }
   }, [accounts, range.from, range.to, comparisonRange?.from, comparisonRange?.to, attempt]);
 
   if (result === null) return <p className="text-sm text-vx-fg-muted">{t("app.publish.analytics.loadingAccounts")}</p>;
-  if (result.summary.accounts === 0) return <p role="alert" className="text-sm text-vx-danger">{t("app.publish.analytics.accountsFailed")} <button type="button" className={button} onClick={() => { setResult(null); setAttempt((n) => n + 1); }}>{t("recovery.retry")}</button></p>;
+  if (result.summary.accounts === 0) return <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-vx-danger"><p>{t("app.publish.analytics.accountsFailed")}</p><button type="button" className={button} onClick={() => { setResult(null); setAttempt((n) => n + 1); }}>{t("recovery.retry")}</button></div>;
   const summary = result.summary;
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
