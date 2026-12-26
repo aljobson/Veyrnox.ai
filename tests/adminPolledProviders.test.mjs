@@ -26,13 +26,15 @@ test.before(() => { console.error = () => {}; });
 test.after(() => { console.error = realError; });
 
 const RPC_OK = { ok: true, since: '2026-11-02T00:00:00Z', hours: 24, by_source: [], failures: [], stuck_events: [] };
+const ACCESS_OK = { ok: true, role: 'owner', permissions: ['webhooks'] };
+const answer = (pathname) => Response.json(pathname.endsWith('/admin_permissions') ? ACCESS_OK : RPC_OK);
 
 test('the webhooks answer carries a polled panel read from submitted jobs of the four providers only', async () => {
     const urls = [];
     globalThis.fetch = async (url) => {
         const u = new URL(String(url));
         urls.push(u);
-        return u.pathname === '/rest/v1/jobs' ? Response.json([]) : Response.json(RPC_OK);
+        return u.pathname === '/rest/v1/jobs' ? Response.json([]) : answer(u.pathname);
     };
     await withEnv(CONFIGURED, async ({ GET }) => {
         const res = await GET(request(ADMIN));
@@ -66,8 +68,9 @@ test('counts in-flight jobs, the oldest age, and jobs past the sweep timeout plu
 
 test('a failed jobs read leaves polled null and keeps the webhook figures', async () => {
     globalThis.fetch = async (url) => {
-        if (new URL(String(url)).pathname === '/rest/v1/jobs') throw new Error('network down with secret detail');
-        return Response.json(RPC_OK);
+        const { pathname } = new URL(String(url));
+        if (pathname === '/rest/v1/jobs') throw new Error('network down with secret detail');
+        return answer(pathname);
     };
     await withEnv(CONFIGURED, async ({ GET }) => {
         const res = await GET(request(ADMIN));

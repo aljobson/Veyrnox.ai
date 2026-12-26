@@ -39,6 +39,15 @@ function harness(gatewayFetch) {
   const cleanup = effects.map(callback => callback());
   return { render, cleanup: () => cleanup.forEach(callback => callback?.()) };
 }
+test('a role without the figures still gets the links to its sections, and a non-administrator does not', async () => {
+  for (const [code, shown] of [['permission_denied', true], ['not_admin', false]]) {
+    const app = harness(async () => { throw new GatewayError(403, code); });
+    await tick();
+    const tree = nodes(app.render());
+    assert.equal(tree.some(node => node.type === 'admin-expansion-links'), shown, code);
+    assert.equal(tree.some(node => node.props?.href === '/app/admin/violations'), shown, code);
+  }
+});
 function nodes(tree) {
   if (Array.isArray(tree)) return tree.flatMap(nodes);
   if (!tree || typeof tree !== 'object') return [];
@@ -49,7 +58,7 @@ function text(tree) {
   if (tree && typeof tree === 'object') return text(tree.props?.children);
   return typeof tree === 'string' ? tree : '';
 }
-for (const [status, code, expected] of [[403, 'mfa_required', /verify.*authenticator/i], [403, 'access_required', /Cloudflare Access/i], [403, 'not_admin', /not an administrator/i], [403, 'unknown_private_code', /access could not be verified/i], [401, 'unauthenticated', /Sign in with an administrator/], [503, 'unavailable', /unavailable right now/]]) {
+for (const [status, code, expected] of [[403, 'mfa_required', /verify.*authenticator/i], [403, 'access_required', /Cloudflare Access/i], [403, 'not_admin', /not an administrator/i], [403, 'permission_denied', /role does not include these figures/i], [403, 'unknown_private_code', /access could not be verified/i], [401, 'unauthenticated', /Sign in with an administrator/], [503, 'unavailable', /unavailable right now/]]) {
   test(`admin metrics distinguishes safe denial ${status}/${code}`, async () => {
     const app = harness(async () => { throw new GatewayError(status, code); });
     await tick();

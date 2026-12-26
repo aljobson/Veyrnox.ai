@@ -8,7 +8,7 @@ register('data:text/javascript,'+encodeURIComponent("export async function resol
 const { freshAdminMfa } = await import('../lib/adminPanelApi.js');
 const { POST } = await import('../app/api/v1/admin/roles/route.js');
 test('the one SQL permission matrix agrees exactly with the JS mirror', async () => {
-  const sql=await readFile(new URL('../packages/db/schema/supabase/0747_admin_credit_role_and_closed_accounts.sql',import.meta.url),'utf8');
+  const sql=await readFile(new URL('../packages/db/schema/supabase/0748_admin_role_matrix_everywhere.sql',import.meta.url),'utf8');
   const matrix=JSON.parse(sql.match(/'(\{"owner":.+?\})'::jsonb/)[1]);
   assert.deepEqual(matrix,ADMIN_PERMISSIONS);
   assert.equal(adminCan('owner','roles.write',false),false);
@@ -16,7 +16,9 @@ test('the one SQL permission matrix agrees exactly with the JS mirror', async ()
   assert.equal(adminCan('finance','plans.write',true),false);
   assert.equal(adminCan('viewer','support.write',true),false);
   assert.equal(adminCan('support','support.write',true),true);
-  for (const role of Object.keys(matrix)) assert.equal(adminCan(role,'credits.write',true),role==='owner',`${role} moves credits`);
+  for (const permission of ['credits.write','evidence.release']) {
+    for (const role of Object.keys(matrix)) assert.equal(adminCan(role,permission,true),role==='owner',`${role} holds ${permission}`);
+  }
   const finance=visibleAdminTabs({isAdmin:true,permissions:matrix.finance}).map(t=>t.id);
   assert.deepEqual(finance,['payments','affiliates','plans']);
   assert.deepEqual(visibleAdminTabs({isAdmin:true,permissions:['*']}),[]);

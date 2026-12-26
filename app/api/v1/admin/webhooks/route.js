@@ -10,6 +10,7 @@
 import { NextResponse } from 'next/server';
 import { rpc } from '../../../../../packages/db/supabase-client.js';
 import { adminGate, rpcFailure, rpcRefusal, NO_STORE } from '../../../../../lib/adminGate.js';
+import { panelAccess } from '../../../../../lib/adminPanelApi.js';
 import { readPolledProviders } from '../../../../../lib/adminPolledProviders.js';
 
 const WHERE = 'api/v1/admin/webhooks';
@@ -26,6 +27,8 @@ export async function GET(req) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) return NextResponse.json({ error: 'limit_invalid' }, { status: 400 });
     let result;
     try {
+        // SQL gives the endpoints permission the totals only; this page shows failures too.
+        await panelAccess(g, 'webhooks');
         result = await rpc('admin_webhook_deliveries', { p_auth_id: g.authId, p_hours: hours, p_limit: limit }, g.cfg);
     } catch (err) {
         return rpcFailure(err, WHERE);

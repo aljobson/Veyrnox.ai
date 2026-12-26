@@ -180,6 +180,7 @@ function message(code) {
     no_token: 'Sign in with an administrator account.',
     unauthenticated: 'Sign in with an administrator account.',
     not_admin: 'This account is not an administrator.',
+    permission_denied: 'Your administrator role does not cover this. Ask an owner.',
     mfa_required: 'Unlock this session with your authenticator above, then try again.',
     appeal_not_found: 'That appeal no longer exists. Refresh the list.',
     appeal_decided: 'This appeal was already decided. Refresh the list.',
