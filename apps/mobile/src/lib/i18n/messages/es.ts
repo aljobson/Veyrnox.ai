@@ -900,6 +900,7 @@ const es = {
     'app.music.video.own.err.inUse': 'Un videoclip todavía usa este audio. Elimínalo cuando el video termine.',
     'app.music.video.own.err.off': 'El audio subido no está disponible ahora. Elige una canción de tu biblioteca.',
     'app.music.video.own.err.upload': 'El audio no se guardó. Inténtalo de nuevo.',
+    'musicDiscover.lic.useTemplate': 'Usar como plantilla',
 } as const;
 
 export default es;
