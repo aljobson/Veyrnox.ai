@@ -140,19 +140,18 @@
   box-shadow: 0 -14px 44px -10px #fe5b232e, 0 -2px 5px #ff712220;
   display: flex; flex-direction: column; gap: 4px;
 }
+.hero :global(.vx-prompt-ring):has([data-panel]) { z-index: 35; }
 .composer:focus-within { border-color: rgb(var(--vx-accent) / .75); }
 .prompt { align-items: flex-start; gap: 14px; }
 .prompt textarea { flex: 1; min-width: 0; padding: 1px; font-size: 14px; line-height: 21px; resize: none; background: transparent; }
 .prompt textarea::placeholder { color: rgb(var(--vx-fg-muted)); }
 .prompt textarea:focus-visible { outline: none; }
-.prompt > a { display: grid; place-items: center; width: 40px; height: 52px; border-radius: 6px; background: rgb(var(--vx-fg) / .045); border: 1px dashed var(--hairline); }
+.prompt .addMedia { display: grid; place-items: center; width: 40px; height: 52px; border-radius: 6px; background: rgb(var(--vx-fg) / .045); border: 1px dashed var(--hairline); }
 .usage { justify-content: flex-end; gap: 10px; }
 .controls { text-align: start; flex-wrap: wrap; gap: 6px; margin-top: auto; color: rgb(var(--vx-fg-body)); font-size: 13px; }
-.controls select, .controls button, .controls > span { cursor: pointer; min-height: 32px; border-radius: 30px; padding: 0 8px; }
+.controls button, .controls > span { cursor: pointer; min-height: 32px; border-radius: 30px; padding: 0 8px; }
 .controls > span { display: flex; align-items: center; cursor: auto; }
-.controls select { min-width: 0; max-width: min(220px, 100%); background: rgb(var(--vx-fg) / .05); }
-.controls option { color: rgb(var(--vx-fg)); background: rgb(var(--vx-panel)); }
-.controls button:hover, .controls select:hover, .prompt > a:hover { background: rgb(var(--vx-fg) / .1); }
+.controls button:hover, .prompt .addMedia:hover { background: rgb(var(--vx-fg) / .1); }
 .controls .generate { margin-inline-start: auto; gap: 6px; padding: 0; }
 .generate span { display: grid; place-items: center; background: rgb(var(--vx-accent)); color: rgb(var(--vx-accent-ink)); height: 32px; width: 32px; border-radius: 50%; }
 .controls button:disabled { cursor: not-allowed; opacity: .5; }
@@ -171,7 +170,7 @@
   .banner span { padding-inline: 8px; }
   .prompt textarea { font-size: 16px; }
   .controls .generate { flex: 1 0 auto; justify-content: flex-end; }
-  .controls select, .controls button, .chips > *, .tabs > * { min-height: 42px; }
+  .controls button, .chips > *, .tabs > * { min-height: 42px; }
   .controls { gap: 4px; }
   .composer { min-height: 195px; }
 }
@@ -198,7 +197,12 @@
   .frame > :global(.vx-sidebar) nav :is(a,button) { min-height: 44px; }
 }
 @media (max-width: 480px) {
-  .controls select:first-child { max-width: 46%; }
   .controls .generate { gap: 5px; }
   .prompt textarea { line-height: 1.35; }
 }
+.tabs { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+.attachments { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.attachments > span { font-size: 12px; color: rgb(var(--vx-fg-body)); }
+.thumb { position: relative; width: 54px; height: 62px; border-radius: 8px; cursor: pointer; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.thumb span { position: absolute; top: 1px; inset-inline-end: 1px; background: #111c; padding: 3px; border-radius: 50%; color: white; }

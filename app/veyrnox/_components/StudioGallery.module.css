@@ -79,7 +79,7 @@
   mask-image: linear-gradient(to right, black calc(100% - 26px), transparent);
 }
 .allTypes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); }
-.explore button { border-radius: 12px; min-height: 73px; padding-inline: 11px; }
+.explore button { border-radius: 12px; min-height: 72px; padding-inline: 11px; }
 .more { flex: none; min-width: 160px; }
 .more svg:last-child { margin-inline-start: auto; }
 .types button, .allTypes button {
@@ -155,7 +155,7 @@
 }
 .gallery .action:focus-visible { outline-color: #180a05; outline-offset: -5px; }
 .action:hover { filter: brightness(1.12); }
-.viewport { position: relative; }
+.viewport { position: relative; container-type: inline-size; }
 .track, .grid {
   display: grid;
   gap: var(--gap);
@@ -169,26 +169,61 @@
   overscroll-behavior-x: contain;
 }
 .grid { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); }
+/* On wide shelves the final cover peeks out to indicate more horizontal content.
+   Expanded grids continue to show every cover in full. */
+@container (min-width: 1300px) {
+  .track { grid-auto-columns: max(214px, calc((100% + var(--gap)) / var(--columns) - var(--gap))); }
+}
+@media (min-width: 1081px) {
+  .action { min-width: 208px; }
+}
 .poster {
   display: block;
   position: relative;
   scroll-snap-align: start;
-  aspect-ratio: .594;
+  aspect-ratio: 214 / 360;
   border-radius: 11px;
   overflow: hidden;
   background: rgb(var(--vx-fg) / .075);
 }
 .poster img, .poster video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.poster > span:last-child {
+.caption {
   position: absolute;
-  inset: auto 0 0;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   color: white;
   padding: 42px 12px 12px;
   font-size: 14px;
   font-weight: 500;
   line-height: 1.35;
-  background: linear-gradient(transparent, #000b 52%, #000d);
+  overflow-wrap: anywhere;
+  background: linear-gradient(transparent, #000b 52%, #000d) bottom / 100% max(34%, 112px) no-repeat;
 }
+.remix {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 20px);
+  padding: 5px 9px;
+  border: 1px solid #ffffff38;
+  border-radius: 999px;
+  color: white;
+  background: #100d0cce;
+  font-size: 12px;
+  font-weight: 600;
+}
+.remix svg { color: #ffb392; }
+.poster:is(:hover, :focus-visible) .remix {
+  color: #180a05;
+  background: var(--ember);
+  border-color: transparent;
+}
+.poster:is(:hover, :focus-visible) .remix svg { color: inherit; }
 .poster small {
   display: block;
   font-size: 12px;
@@ -256,8 +291,8 @@
   .shelf header { flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
   .titles h2 { font-size: 28px; }
   .titles:has(p) { flex-basis: 100%; }
-  .titles p, .poster > span:last-child { font-size: 13px; }
-  .poster > span:last-child { padding-inline: 8px; }
+  .titles p, .caption { font-size: 13px; }
+  .caption { padding-inline: 8px; }
   .action { font-size: 12px; padding-inline: 12px; min-height: 38px; }
   .back, .forward { height: 38px; width: 38px; }
 }

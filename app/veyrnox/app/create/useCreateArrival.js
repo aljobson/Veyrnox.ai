@@ -64,8 +64,10 @@ export function useCreateArrival({
     const replay = !strict && params.get('again') ? readGenerationReplay(params.get('again')) : null;
     const presetId = strict ? null : params.get('preset') || replay?.preset || null;
     // Reserve the incoming recipe before waiting so recovery cannot replace it.
-    if (presetId) incomingDraft.current = true;
-    if ((presetId && arrivalApplied.current) || arrivalLoading) return;
+    const referenceKey = !presetId && !strict && !replay && params.has('model') &&
+      /^ref-[a-f0-9-]{36}$/.test(params.get('references')) ? params.get('references') : null;
+    if (presetId || referenceKey) incomingDraft.current = true;
+    if (((presetId || referenceKey) && arrivalApplied.current) || arrivalLoading) return;
     const controller = new AbortController();
     const start = (preset) => {
       arrivalApplied.current = true;
@@ -90,6 +92,7 @@ export function useCreateArrival({
       const matchedTemplateMedia = Boolean(preset && templateMediaHandoffMatches(window, preset.id));
       let takenTemplateMedia = null;
       if (preset) takenTemplateMedia = takeTemplateMediaHandoff(window, preset.id, wanted);
+      else if (referenceKey) takenTemplateMedia = takeTemplateMediaHandoff(window, referenceKey, wanted);
       else if (!strict && hadTemplateMedia) clearTemplateMediaHandoff(window);
       const arrivalModel = (arrivalModels || catalogModels).find((candidate) => candidate.id === wanted);
       const handedMedia = takenTemplateMedia && arrivalModel?.media?.image && generationSlotKind('image') === 'image' ? takenTemplateMedia : null;
@@ -117,8 +120,9 @@ export function useCreateArrival({
       const draft = (arrival ? arrival.draft : resolveTemplateDraft(preset, wanted, storedDraft))
         || (replay?.prompt ? { prompt: replay.prompt } : null)
         || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null)
-        || guidedDraft;
-      if (!strict) incomingDraft.current = Boolean(draft || videoSoundDraft);
+        || guidedDraft
+        || (referenceKey ? { prompt: '' } : null);
+      if (!strict) incomingDraft.current = Boolean(draft || videoSoundDraft || referenceKey);
       if (videoSoundDraft) {
         setPrompt(videoSoundDraft.prompt);
         setSources({ video: { assetId: videoSoundDraft.jobId, previewUrl: videoSoundDraft.assetUrl, label: videoSoundDraft.label } });
@@ -128,9 +132,10 @@ export function useCreateArrival({
       if (!videoSoundDraft && (recoveredSources || handedMedia)) {
         const handedSources = handedMedia ? { image: handedMedia.images ? handedMedia.images.map(file => ({ file, previewUrl: URL.createObjectURL(file) })) : { file: handedMedia.image, previewUrl: URL.createObjectURL(handedMedia.image) } } : {};
         setSources({ ...(recoveredSources || {}), ...handedSources });
-        setConsent(true);
+        // A reference selected in the prompt still needs the usual rights check.
+        setConsent(!referenceKey);
       }
-      if (matchedTemplateMedia) setAttachNotice(handedMedia ? '' : translation.current('app.create.templatePhotoHandoff'));
+      if (matchedTemplateMedia || referenceKey) setAttachNotice(handedMedia ? '' : translation.current('app.create.templatePhotoHandoff'));
       if (storedDraft?.followup) setPlannedFollowup(storedDraft.followup);
       if (!strict && draft?.aspect) incomingAspect.current = draft.aspect;
       if (draft?.durationSeconds && (preset || !/^\d{1,2}s$/.test(params.get('duration') || ''))) setDuration(`${draft.durationSeconds}s`);

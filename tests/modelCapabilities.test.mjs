@@ -53,7 +53,7 @@ const CATALOG = [
     // Crun text-to-video routes, standby since migration 0369 (ADR-0256): the records ship before any route is active.
     'crun:google/veo3-1-lite-t2v', 'crun:google/veo3-1-fast-t2v', 'crun:google/veo3-1-t2v', 'crun:bytedance/seedance2-0-fast-t2v',
     // MAGI-2 text to video, staged inactive by migration 0668.
-    'crun:sandai/magi-2-t2v',
+    'crun:sandai/magi-2-t2v', 'crun:happywan-t2v',
     // Seedance 2.0 Photo, Hailuo 02 and Wan 2.5 on Crun, first route from migrations 0725 (Seedance) and 0727 (Hailuo, Wan).
     'crun:bytedance/seedance2-0-i2v', 'crun:minimax/hailuo-02', 'crun:wan/2-5-preview-t2v',
     // Crun text-to-image, added with the image adapter (ADR-0256).

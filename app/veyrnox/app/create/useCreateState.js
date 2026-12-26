@@ -165,7 +165,8 @@ export function useCreateState() {
   const arrivalApplied = useRef(false);
   const [strictVideo, setStrictVideo] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('videoFit') ? {} : null);
   const [readyArrival, setReadyArrival] = useState(null);
-  const [templateEntry] = useState(() => typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('preset')));
+  const [templateEntry] = useState(() => typeof window !== 'undefined' &&
+    ['preset', 'references'].some(key => new URLSearchParams(window.location.search).get(key)));
   // Ordinary studio entries must not restart (or cancel media loads) when the catalog arrives.
   const arrivalModels = templateEntry ? catalogModels : null;
   const arrivalLoading = templateEntry && catalogLoading;

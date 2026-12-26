@@ -89,7 +89,7 @@ export function PriceSlip({ models, priceReady = true, onStart, mode, composer: 
 
   if (Composer) return <Composer {...{
     mode, kindNow, kindStart, chooseKind, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
-    cost, unit, priceReady, prompt, setPrompt, used, max, promptTooLong, onSubmit,
+    cost, unit, priceReady, prompt, setPrompt, used, max, promptTooLong, onSubmit, models: open, onStart,
   }} />;
 
   return (

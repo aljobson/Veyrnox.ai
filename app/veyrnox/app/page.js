@@ -91,7 +91,7 @@ function Home({ mode }) {
   const suggestedLabel = (index) => (index === 0 && profile.ready && hasRealAnswer(profile) ? t('app.create.firstRun.suggested') : null);
   return (
     <div className={styles.frame}>
-      {!mode && <StudioBanner />}
+      <StudioBanner mode={mode} />
       {/* No balance prop: AppNav reads the signed-in balance itself. This
           used to pass a hardcoded 823, so the pill showed a number that
           belonged to nobody. */}

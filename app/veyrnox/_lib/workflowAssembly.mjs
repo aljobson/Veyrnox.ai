@@ -4,8 +4,7 @@ import { motionPass, processSingleClip, processingLimit } from './filmTools.mjs'
 import { timelineSize } from './editorRender.mjs';
 import { FPS } from './editorTimeline.mjs';
 
-// Keep the full duration of the original video. A transition occupies the
-// beginning of the incoming shot. The last still always holds after the blend.
+// Keep both source durations except for an explicit overlap at a join.
 function checked(result) {
   if (result.error) throw Error('invalid');
   return result;
@@ -25,20 +24,20 @@ export function endpointOpacity(index, frameCount, fadeFrames) {
   return [first, j > 0 ? smooth(j / fade) : 0];
 }
 
-function paintEndpoints([first, last], fadeFrames) {
+function paintEndpoints([first, last], { fadeFrames, fitEndpoints }) {
   return (ctx, width, height, index, count) => {
     const [head, tail] = endpointOpacity(index, count, fadeFrames);
     if (!head && !tail) return;
     const photo = head ? first : last;
-    const scale = Math.max(width / photo.width, height / photo.height);
+    const scale = (fitEndpoints ? Math.min : Math.max)(width / photo.width, height / photo.height);
     const w = photo.width * scale, h = photo.height * scale;
     ctx.save();
-    // Matte transparent pixels so the underlying clip never leaks through the endpoints.
-    if (head === 1 || tail === 1) {
+    // Fade the surrounding matte with the photo when preserving its full frame.
+    ctx.globalAlpha = head || tail;
+    if (fitEndpoints || head === 1 || tail === 1) {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
     }
-    ctx.globalAlpha = head || tail;
     ctx.drawImage(photo, (width - w) / 2, (height - h) / 2, w, h);
     ctx.restore();
   };
@@ -47,26 +46,35 @@ function paintEndpoints([first, last], fadeFrames) {
 export function assembleTimeline(mode, sources, options) {
   const { seconds, transition, effect, amount, aspect, audio, movement } = options;
   const locked = mode === 'frames' && options.lockEndpoints;
-  const replaceAudio = mode === 'restyle' && audio && options.replaceAudio;
+  const palette = mode === 'restyle' && options.transferLook;
+  if (palette && !['original','look'].every(id => sources.some(s => s.id === id && s.kind === 'video'))) throw Error('invalid');
+  const replaceAudio = mode === 'restyle' && !palette && audio && options.replaceAudio;
   const soundtrack = sources.find(source => source.id === 'soundtrack');
   if (replaceAudio && !soundtrack?.hasAudio) throw Error('noSoundtrack');
   if (locked && (!sources.some(source => source.id === 'middle' && source.kind === 'video' && source.frames >= 2) ||
     !['first','last'].every(id => sources.some(source => source.id === id && source.kind === 'image')))) throw Error('invalid');
+  // The editor reads through the outgoing cut while blending the incoming
+  // clip. Reserve a moving tail for both picture and sound instead of
+  // dissolving over the last frozen frame after the source has ended.
+  const overlap = mode === 'extend' && sources.length === 2 && transition !== 'cut' &&
+      Number.isInteger(options.overlapFrames)
+    ? Math.max(0, Math.min(options.overlapFrames, FPS, ...sources.map(s => Math.floor(s.frames / 2))))
+    : 0;
   let timeline = { ...emptySequence(), aspect };
   const key = (frame, scale) => ({ frame, scale, x: .5, y: .5, rotation: 0, opacity: 1, easing: 'ease-in-out' });
   for (const source of sources) {
-    if (mode === 'restyle' && source === soundtrack) continue;
+    if (mode === 'restyle' && (source === soundtrack || source.id === 'look')) continue;
     timeline = checked(addSequenceMedia(timeline, source));
     // Include both bitmaps in the export memory budget without creating extra clips.
     if (locked && source.id !== 'middle') continue;
     const image = source.kind === 'image';
-    const len = image ? Math.max(1,Math.round(seconds * FPS)) : source.frames;
+    const len = image ? Math.max(1,Math.round(seconds * FPS)) : source.frames - (source === sources[0] ? overlap : 0);
     const moving = image && (mode === 'animate' || mode === 'sequence');
     const blend = transition !== 'cut' && timeline.video.length > 0;
     timeline = checked(addSequenceClip(timeline, 'video', source.id, {
       len, volume: audio && !replaceAudio ? 1 : 0,
-      ...(blend ? { transitionType: transition, transition: Math.min(15, Math.floor(len / 2)) } : {}),
-      ...(effect !== 'none' && !image ? { effect: { type: effect, intensity: amount / 100 } } : {}),
+      ...(blend ? { transitionType: transition, transition: overlap || Math.min(15, Math.floor(len / 2)) } : {}),
+      ...(!palette && effect !== 'none' && !image ? { effect: { type: effect, intensity: amount / 100 } } : {}),
       ...(moving ? { keyframes: [key(0, movement === 'in' ? 1 : 1.22), key(len - 1, movement === 'in' ? 1.22 : 1)] } : {}),
     }));
   }
@@ -111,13 +119,21 @@ export async function finishMovie(mode, slots, options, signal, progress) {
     ? (await import('./filmPass.mjs')).filmPass(options) : null;
   const { exportTimeline } = await import('./editorExport.mjs');
   const endpoints = [];
+  let swatches;
   try {
     if (mode === 'frames' && options.lockEndpoints) {
       for (const id of ['first', 'last']) {
         signal.throwIfAborted();
         endpoints.push(await createImageBitmap(blobs.get(id)));
       }
-      finishFrame = paintEndpoints(endpoints, options.fadeFrames);
+      finishFrame = paintEndpoints(endpoints, options);
+    }
+    if (mode === 'restyle' && options.transferLook) {
+      const { sampleLook } = await import('./motionPlayback.mjs');
+      const { createLookPass } = await import('./filmPicture.mjs');
+      const grade = createLookPass(await sampleLook(blobs.get('look'), signal), options.lookStrength);
+      finishFrame = grade.paint;
+      swatches = grade.swatches;
     }
     signal.throwIfAborted();
     const blob = await exportTimeline(timeline, blobs, {
@@ -126,7 +142,7 @@ export async function finishMovie(mode, slots, options, signal, progress) {
     });
     signal.throwIfAborted();
     const audio = [...timeline.video, ...timeline.audio].some(clip => clip.volume > 0 && timeline.media[clip.mediaId].hasAudio);
-    return { blob, ...timelineSize(timeline,options.height), frameRate:FPS, seconds: sequenceEnd(timeline) / FPS, audio };
+    return { blob, ...timelineSize(timeline,options.height), frameRate:FPS, seconds: sequenceEnd(timeline) / FPS, audio, swatches };
   } finally {
     for (const bitmap of endpoints) bitmap.close();
   }

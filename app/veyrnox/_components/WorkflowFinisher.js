@@ -42,8 +42,11 @@ function Preview({ result, say }) {
   }, [result]);
   return <div className="space-y-2">
     <video controls playsInline ref={ref} className="max-h-80 w-full rounded-xl bg-black" />
+    {result.swatches && <div aria-hidden="true" className="flex h-3 overflow-hidden rounded-lg">
+      {result.swatches.map((color, i) => <span className="flex-1" key={i} style={{ backgroundColor:color }} />)}
+    </div>}
     <p>{result.seconds.toFixed(2)}s · {say(result.audio ? 'withAudio' : 'silent')}</p>
-    <p className="tabular-nums">{result.width} × {result.height} · {result.frameRate} fps</p>
+    <p className="tabular-nums">{result.width} × {result.height} · {say('fps', { rate: result.frameRate })}</p>
     {result.tool==='optical-flow' && <p>{say('filmInterpolated',{count:result.interpolationFrames})}</p>}
     {result.noPersonFrames>0 && <p>{say('filmMissing',{count:result.noPersonFrames})}</p>}
     <button className={primary} type="button" onClick={() => {
@@ -58,8 +61,9 @@ function Preview({ result, say }) {
 export default function WorkflowFinisher({ mode, say, initial = {}, target, sequence, tool, lockEndpoints = false }) {
   const [options,setOptions] = useState(()=>({
     ...(mode==='video' ? filmPreset(tool) : {}),
-    continuation:'join',
-    lockEndpoints, fadeFrames: 6, replaceAudio: false,
+    continuation:'join', overlapFrames: 8,
+    lockEndpoints, fadeFrames: 6, fitEndpoints: false, replaceAudio: false,
+    transferLook: false, lookStrength: 65,
     seconds: 2, movement: 'in', transition: 'cut', height: videoSizes[target]?.[1] || 720, aspect: target==='4K' ? '16:9' : 'source',
     effect: mode === 'restyle' && !initial.original ? 'mono' : 'none', amount: 100, audio: true,
   }));
@@ -77,12 +81,22 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
   const hold=mode==='extend' && options.continuation==='hold';
   const reuse=mode==='extend' && options.continuation!=='join';
   const locked = mode === 'frames' && options.lockEndpoints;
-  const replaceAudio = mode === 'restyle' && options.audio && options.replaceAudio;
+  const transfer = mode === 'restyle' && options.transferLook;
+  const replaceAudio = mode === 'restyle' && !transfer && options.audio && options.replaceAudio;
   const slots = sequence ? sequence.map((file,i)=>({id:'photo-'+i,kind:'image',file})) :
     slotsFor[mode].filter(([id])=>!reuse || id!=='next').map(([id,kind,optional]) => ({
       id, kind, optional: optional && !locked, file: files[id],
     }));
   if (replaceAudio) slots.push({ id: 'soundtrack', kind: 'video', file: files.soundtrack });
+  if (transfer) {
+    // An imported result normally supplies the picture and its input supplies
+    // the sound. For colour transfer keep the input's picture and timing too.
+    const fromDraft = !!initial.soundtrack;
+    const sourceKey = fromDraft ? 'soundtrack' : 'original';
+    const lookKey = fromDraft ? 'original' : 'look';
+    slots[0] = { id:'original', fileKey:sourceKey, kind:'video', file:files[sourceKey] };
+    slots.push({ id:'look', fileKey:lookKey, kind:'video', file:files[lookKey] });
+  }
   const slotLabel = id => say(locked && id === 'middle' ? 'requiredMiddle' :
     mode === 'restyle' && id === 'original' ? 'pictureClip' : id);
   const ready = slots.every(slot => slot.file || slot.optional);
@@ -144,22 +158,35 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
           onChange={event=>change('lockEndpoints',event.target.checked)}/>{say('lockEndpoints')}</label>
         {locked && <>
           <p className="text-xs text-vx-fg-muted">{say('lockNote')}</p>
+          <label className="flex gap-2"><input type="checkbox" checked={options.fitEndpoints}
+            onChange={event=>change('fitEndpoints',event.target.checked)}/>{say('fitEndpoints')}</label>
           <label className="block">{say('fadeFrames')} · {options.fadeFrames}
             <input type="range" className="block min-h-9 w-full accent-vx-accent" min={1} max={15} step={1}
               value={options.fadeFrames} onChange={event=>change('fadeFrames',Number(event.target.value))}/>
           </label>
         </>}
       </>}
-      {mode==='restyle' && options.audio && <>
+      {mode==='restyle' && <>
+        <label className="flex gap-2"><input type="checkbox" checked={transfer}
+          onChange={event=>{setAllowed(false);change('transferLook',event.target.checked);}}/>{say('transferLook')}</label>
+        {transfer && <>
+          <p className="text-xs text-vx-fg-muted">{say('lookHelp')}</p>
+          <label className="block">{say('lookStrength')} · {options.lookStrength}%
+            <input type="range" className="block min-h-10 w-full accent-vx-accent" min={1} max={100}
+              value={options.lookStrength} onChange={event=>change('lookStrength',Number(event.target.value))}/>
+          </label>
+        </>}
+      </>}
+      {mode==='restyle' && !transfer && options.audio && <>
         <label className="flex gap-2"><input type="checkbox" checked={replaceAudio}
           onChange={event=>{setAllowed(false);change('replaceAudio',event.target.checked);}}/>{say('replaceAudio')}</label>
         {replaceAudio && <p className="text-xs text-vx-fg-muted">{say('soundtrackNote')}</p>}
       </>}
-      {!sequence && slots.map(({ id, kind, file }) => <div key={id}>
+      {!sequence && slots.map(({ id, fileKey = id, kind, file }) => <div key={id}>
         {file && <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="min-w-0 break-all text-xs font-semibold">{[slotLabel(id),file.name?.trim()].filter(Boolean).join(' · ')}</span>
           <button type="button" className={button} onClick={()=>{
-            reset(); setAllowed(false); setFiles({ ...files, [id]:undefined });
+            reset(); setAllowed(false); setFiles({ ...files, [fileKey]:undefined });
           }}>{say('removeFile')}</button>
         </div>}
         <label className="block">{file ? say('replaceFile') : slotLabel(id)}
@@ -167,7 +194,7 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
           reset();
           setAllowed(false);
           const picked = event.target.files?.[0];
-          if (picked) {setRevision(n=>n+1);setFiles({ ...files, [id]: picked });}
+          if (picked) {setRevision(n=>n+1);setFiles({ ...files, [fileKey]: picked });}
           event.target.value = '';
         }}/>
         </label>
@@ -184,12 +211,19 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
           expanded={['subtitles','erase'].includes(options.tool)}/>
       </>}
       {hold && <p>{say('silentTail')}</p>}
-      {!locked && !replaceAudio && slots.length > 1 && controls.transition}
+      {!locked && !replaceAudio && !transfer && slots.length > 1 && controls.transition}
+      {mode === 'extend' && !reuse && options.transition !== 'cut' && <>
+        <label className="block">{say('overlapFrames')} · {options.overlapFrames}
+          <input type="range" className="block min-h-10 w-full accent-vx-accent" min={2} max={30}
+            value={options.overlapFrames} onChange={event=>change('overlapFrames',Number(event.target.value))}/>
+        </label>
+        <p className="text-xs text-vx-fg-muted">{say('overlapHelp')}</p>
+      </>}
       {(mode === 'animate' || sequence) && controls.movement}
       {!locked && (hold || slots.some(s => s.kind === 'image')) && controls.seconds}
       {hasVideo && <>
-        {controls.effect}
-        {options.effect !== 'none' && <label className="block">{say('amount')} · {options.amount}%
+        {!transfer && controls.effect}
+        {!transfer && options.effect !== 'none' && <label className="block">{say('amount')} · {options.amount}%
           <input className="block min-h-10 w-full accent-vx-accent" type="range" min={1} max={100}
             value={options.amount} onChange={event => change('amount',Number(event.target.value))}/>
         </label>}
