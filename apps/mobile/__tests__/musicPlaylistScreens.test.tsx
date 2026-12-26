@@ -337,5 +337,6 @@ test('Discover puts moods above the tool links and keeps the template button sho
     await mount(<Discover />);
     const headers = root.container.queryAll(n => n.props.accessibilityRole === 'header').flatMap(n => n.children);
     expect(headers.indexOf(t('musicDiscover.home.browseByMood'))).toBeLessThan(headers.indexOf(t('musicDiscover.home.shortcutsTitle')));
-    expect(button(t('musicLicensed.use', { title: 'Rounding' })).queryAll(n => n.children.includes(t('musicDiscover.lic.useTemplate')))).not.toHaveLength(0);
+    // Voice control finds a button by the words on it, so its spoken name starts with them.
+    expect(button(`${t('musicDiscover.lic.useTemplate')}, Rounding`).queryAll(n => n.children.includes(t('musicDiscover.lic.useTemplate')))).not.toHaveLength(0);
 });

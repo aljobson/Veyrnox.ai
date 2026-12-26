@@ -104,7 +104,7 @@ function Browse({ signedIn }: { signedIn: boolean }) {
                     <Text accessibilityRole="alert">{t('musicDiscover.home.audioOffline')}</Text>
                     <Button label={t('music.retry')} onPress={() => play(track.id)} />
                 </> : null}
-                {start ? <Button variant="secondary" label={t('musicDiscover.lic.useTemplate')} accessibilityLabel={rawText(t('musicLicensed.use', { title: track.title }))}
+                {start ? <Button variant="secondary" label={t('musicDiscover.lic.useTemplate')} accessibilityLabel={rawText(`${t('musicDiscover.lic.useTemplate')}, ${track.title}`)}
                     onPress={() => router.push({ pathname: '/music/create', params: start } as never)} /> : null}
                 {playing === track.id ? <Text selectable variant="footnote">{track.attribution} {track.licenseUrl}</Text> : null}
             </DiscoverTile>;
