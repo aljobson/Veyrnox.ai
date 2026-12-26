@@ -19,6 +19,7 @@ import styles from './TrendGallery.module.css';
 const categories = ['all', 'new', 'featuring-you', 'popular', 'christmas', 'celebrations', 'movies', 'cartoons', 'products', 'realistic', 'fashion', 'dance', 'cars', 'animals', 'action', 'comedy', 'magic', 'horror', 'vfx'];
 const kinds = ['all', 'image', 'video'];
 const batch = 24;
+const draftStatus = { idle: '', loading: 'loading', error: 'error' };
 const defaults = { category: 'all', kind: 'all', ready: false, sort: 'featured', query: '' };
 const poster = item => '/trends/' + item.id + '.webp';
 const video = item => '/trends/' + item.id + '.mp4';
@@ -44,9 +45,9 @@ function PreviewCard({ item, onOpen, draft, t }) {
 function TrendDialog({ item, model, close, t }) {
   const panel = useRef(null);
   const router = useRouter();
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(draftStatus.idle);
   async function openDraft() {
-    setStatus('loading');
+    setStatus(draftStatus.loading);
     try {
       const { gatewayFetch } = await import('../_lib/gateway');
       if (!panel.current) return;
@@ -54,7 +55,7 @@ function TrendDialog({ item, model, close, t }) {
       if (!panel.current) return;
       const draft = trendDraft(item, model, prompt);
       if (!draft || !writeStudioDraft(window.sessionStorage, draft)) {
-        setStatus('error');
+        setStatus(draftStatus.error);
         return;
       }
       const params = new URLSearchParams({ model: publicModelId(draft.model), duration: draft.durationSeconds + 's' });
@@ -62,8 +63,8 @@ function TrendDialog({ item, model, close, t }) {
       router.push('/app/create?' + params);
     } catch (error) {
       if (!panel.current) return;
-      if (error.status !== 401) { setStatus('error'); return; }
-      setStatus('');
+      if (error.status !== 401) { setStatus(draftStatus.error); return; }
+      setStatus(draftStatus.idle);
       // Email and OAuth sign-ins leave the page. Restore just the public
       // selection, never prompt text or an instruction to start a job.
       const params = new URLSearchParams({ trend: item.id });
@@ -83,8 +84,8 @@ function TrendDialog({ item, model, close, t }) {
           {model ? <>
             <p>{model.name} · {item.draftSeconds}s · {model.aspects ? item.aspect : t('presets.cat.YOUR PHOTO')}</p>
             <p>{item.adapted ? t('trends.adaptedHelp') : t('trends.draftHelp')}</p>
-            <button type="button" disabled={status === 'loading'} onClick={openDraft}>{t('trends.open')}</button>
-            {status === 'error' && <p role="alert">{t('recovery.retry')}</p>}
+            <button type="button" disabled={status === draftStatus.loading} onClick={openDraft}>{t('trends.open')}</button>
+            {status === draftStatus.error && <p role="alert">{t('recovery.retry')}</p>}
           </> : <p>{t('trends.previewHelp')}</p>}
         </div>
       </div>

@@ -61,7 +61,7 @@ export function browseTrends({ cards, previews, popularIds, category, kind, sort
   });
   if (sort !== 'featured') return sorted;
   // Interleave photos, playable trends and tested templates in reading order.
-  const photos = sorted.filter(item => item.kind === 'image');
+  const photos = sorted.filter(item => !item.tags && item.kind === 'image');
   const videos = sorted.filter(item => item.tags);
   const tested = sorted.filter(item => !item.tags && item.kind !== 'image');
   const result = [];
