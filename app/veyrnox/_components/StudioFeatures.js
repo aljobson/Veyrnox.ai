@@ -10,6 +10,7 @@ import { editorLink } from '../_lib/motionEvents.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 import { BrandName } from './BrandName';
 import { Icon } from './Icon';
+import { StudioMedia } from './StudioMedia';
 import { Logo } from './Logo';
 import styles from './StudioFeatures.module.css';
 
@@ -33,9 +34,7 @@ function PreviewLink({ href, base, children, caption, className }) {
       onFocus={event => { if (event.currentTarget.matches(':focus-visible')) play(); }}
       onPointerLeave={() => setPlaying(false)} onBlur={() => setPlaying(false)}>
       <span className={styles.scene} aria-hidden="true">
-        <Image fill alt="" loading={children ? 'eager' : 'lazy'} src={base + '.jpg'} />
-        {playing && <video muted autoPlay playsInline loop src={base + '.mp4'} poster={base + '.jpg'}
-          onError={() => setPlaying(false)} />}
+        <StudioMedia eager={!!children} playing={playing} src={base + '.mp4'} poster={base + '.jpg'} />
         {children}
       </span>
       {caption}
@@ -57,7 +56,7 @@ function Artwork({ id, say }) {
       {id === 'avatar' && (
         <span className={styles.frames}>
           {filmFrames.map(key => (
-            <Image key={key} src={motionMedia(key) + '.jpg'} width={200} height={112} loading="eager" alt="" />
+            <Image key={key} src={motionMedia(key) + '.jpg'} width={200} height={112} loading="eager" alt="" onError={event => { event.currentTarget.hidden = true; }} />
           ))}
         </span>
       )}

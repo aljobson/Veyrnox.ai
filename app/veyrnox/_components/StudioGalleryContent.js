@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import { StudioMedia } from './StudioMedia';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
@@ -52,9 +52,7 @@ function Poster({ card, say, prices }) {
       onPointerLeave={() => setPlaying(false)}
       onFocus={event => { if (event.target.matches(':focus-visible')) preview(); }}
       onBlur={() => setPlaying(false)}>
-      <Image src={card.poster} alt="" unoptimized width={220} height={370} />
-      {playing && <video aria-hidden="true" muted autoPlay playsInline loop src={card.src}
-        poster={card.poster} onError={() => setPlaying(false)} />}
+      <StudioMedia poster={card.poster} src={card.src} playing={playing} />
       <span>{say('card.' + card.id, card.name)}
         <small>{prices[card.id]}</small>
       </span>
@@ -90,6 +88,7 @@ function Rail({ id, items, prices, say, grid = false }) {
     const sign = getComputedStyle(element).direction === 'rtl' ? -1 : 1;
     element.scrollBy({ left: sign * direction * element.clientWidth });
   }
+  if (!items.length) return null;
   const heading = 'gallery-' + id;
   return (
     <section id={heading} className={styles.shelf} aria-labelledby={heading + '-title'}>
@@ -145,7 +144,7 @@ function Discovery({ query, setQuery, filter, setFilter, say }) {
             <button type="button" key={group} aria-pressed={filter === 'type.' + group}
               onClick={() => select('type.' + group)}>
               {say('type.' + group)}
-              <Image src={motionMedia(id) + '.jpg'} alt="" unoptimized width={58} height={84} />
+              <span className={styles.topicArt}><StudioMedia poster={motionMedia(id) + '.jpg'} src={motionMedia(id) + '.mp4'} /></span>
             </button>)}
         </div>
         <button type="button" className={styles.more} aria-expanded={all} aria-controls="gallery-types"
@@ -191,7 +190,8 @@ export default function StudioGallery({ home = false, shelvesOnly = false }) {
             say('matches', galleryCopy.matches, { count: results.length })}</span>
           <button type="button" onClick={() => { setQuery(''); setFilter(''); }}>{say('clear')}</button>
         </div>
-        {results.length > 0 && <Rail prices={prices} id="results" items={results} say={say} grid />}
+        {results.length ? <Rail prices={prices} id="results" items={results} say={say} grid /> :
+          <Rail prices={prices} id="remix" items={shelves[0][1]} say={say} />}
       </div> : shelves.map(([id, items]) => <Rail prices={prices} key={id} id={id} items={items} say={say} />)}
     </div>
   );

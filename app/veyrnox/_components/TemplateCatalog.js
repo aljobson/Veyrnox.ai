@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { CatalogTemplateRun } from './CatalogTemplateRun.js';
-import { TemplatePreview } from './TemplatePreview.js';
+import { TemplatePreview, TemplateStill } from './TemplatePreview.js';
 import dynamic from 'next/dynamic';
+import { StudioLoading } from './StudioGallery';
 import {
   MUSIC_SAMPLE_PREVIEW_SECONDS,
   startMusicSamplePreview,
@@ -23,7 +24,7 @@ import { CRUN_TEMPLATE_SUBJECT_FILTERS, crunSubjectCopyKeys, crunSubjectFilterMa
 // Keep the fragment target available while the browser loads the editing tools.
 const MotionCollection = dynamic(() => import('./MotionCollection.js').then(mod => mod.MotionCollection), {
   ssr: false,
-  loading: () => <div id="motion-templates" aria-busy="true" className="min-h-96 rounded-2xl bg-vx-panel" />,
+  loading: () => <StudioLoading editor />,
 });
 
 const PROVIDERS = [
@@ -72,18 +73,21 @@ function SubjectBadge({ subjectCategory, t }) {
 
 function ReadyCard({ item, badge, offer, t }) {
   const { credits } = offer;
+  const name = item.name?.trim() || item.category?.trim() || badge || t('app.templates.metaTitle');
   return (
-    <li className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
-      <div className="relative aspect-[4/3] overflow-hidden bg-[radial-gradient(circle_at_top_left,var(--color-vx-accent),transparent_58%),linear-gradient(145deg,#0d1824,#152d3f)]">
-        {item.video ? <TemplatePreview src={item.video} poster={item.poster} name={item.name} />
-          : item.poster ? <img src={item.poster} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : null}
-        <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">{badge}</span>
+    <li className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
+      <div className="relative aspect-[4/3] overflow-hidden bg-vx-base">
+        {item.video ? <TemplatePreview src={item.video} poster={item.poster} name={name} />
+          : <TemplateStill key={item.poster} name={name}>
+            {item.poster ? <img src={item.poster} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" /> : null}
+          </TemplateStill>}
+        {badge && <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">{badge}</span>}
       </div>
-      <div className="p-4">
-        <h3 className="text-base font-black">{item.name}</h3>
-        <p className="mt-1 text-xs text-vx-fg-muted">{item.category}{offer.model ? ` · ${offer.model}` : ''}{offer.showDuration && item.durationSeconds ? ` · ${item.durationSeconds}s` : ''}</p>
-        {credits ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.price', { count: credits })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{offer.pending ? '—' : t('app.templates.priceUnavailable')}</p>}
-        <div className="mt-4 flex flex-wrap gap-2">
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="text-base font-bold leading-tight wrap-anywhere">{name}</h3>
+        <p className="mt-1 text-xs text-vx-fg-muted">{[item.category, offer.model, offer.showDuration && item.durationSeconds ? `${item.durationSeconds}s` : ''].filter(Boolean).join(' · ')}</p>
+        {credits ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.price', { count: credits })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{offer.pending ? <><span aria-hidden="true">— </span>{t('app.create.checkingPrices')}</> : t('app.templates.priceUnavailable')}</p>}
+        <div className="mt-auto flex flex-wrap gap-2 pt-4">
           {/* The clip at full size, uncropped. The card shows it cut to the card's shape. */}
           {item.video && <a href={item.video} target="_blank" rel="noreferrer" className="vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-accent">{t('app.templates.openPreview')}</a>}
           {credits || offer.pending ? <Link href={`/presets/${encodeURIComponent(item.id)}`} className="vx-press inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink">{t('app.templates.openTemplate')}</Link>
@@ -95,21 +99,22 @@ function ReadyCard({ item, badge, offer, t }) {
 }
 
 function ProviderCard({ item, providerId, provider, runs, t }) {
+  const name = item.name?.trim() || item.category?.trim() || t('app.templates.effect', { provider });
   const input = item.maxInputCount === 0 ? t('app.templates.image.none')
     : item.minInputCount !== item.maxInputCount ? t('app.templates.image.range', { min: item.minInputCount, max: item.maxInputCount })
       : item.inputCount ? t(item.inputCount === 1 ? 'app.templates.image.one' : 'app.templates.image.other', { count: item.inputCount }) : item.inputRequirement;
   const validPrices = item.prices?.filter(entry => Number.isInteger(entry.credits) && entry.credits > 0) || [];
-  const price = validPrices.length ? validPrices.map(entry => `${entry.resolution} · ${entry.credits}`).join(' / ')
+  const price = validPrices.length ? validPrices.map(entry => [entry.resolution, entry.credits].filter(Boolean).join(' · ')).join(' / ')
     : Number.isInteger(item.credits) && item.credits > 0 ? `${item.credits}` : null;
   const hasVideo = item.previewKind === 'video' && item.previewUrl;
   const stillPreview = item.coverUrl || (item.previewKind === 'image' ? item.previewUrl : null);
   return (
     <li className="flex min-h-64 flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
       <div className="relative aspect-[4/3] overflow-hidden bg-vx-base">
-        {hasVideo ? <TemplatePreview src={item.previewUrl} poster={item.coverUrl} name={item.name} />
-          : stillPreview ? <img src={stillPreview} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : (
-          <div role="img" aria-label={t('app.templates.previewUnavailable', { name: item.name })} className="flex h-full items-center justify-center bg-vx-panel px-6 text-center text-sm font-semibold text-vx-fg-muted">{t('app.templates.previewUnavailableShort')}</div>
-        )}
+        {hasVideo ? <TemplatePreview src={item.previewUrl} poster={item.coverUrl} name={name} />
+          : <TemplateStill key={stillPreview} name={name}>
+            {stillPreview ? <img src={stillPreview} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" /> : null}
+          </TemplateStill>}
         {/* One wrapping row: provider at the start, subject at the end; on a narrow card the subject drops under the provider. */}
         <div data-testid="template-card-badges" className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-1.5">
           <span className="max-w-full rounded-full border border-white/20 bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">{t('app.templates.effect', { provider })}</span>
@@ -118,7 +123,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
       </div>
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-lg font-black">{item.name}</h3>
+          <h3 className="text-base font-bold leading-tight wrap-anywhere">{name}</h3>
           {item.tag && <span className="text-[10px] font-bold text-vx-fg-muted">{item.tag}</span>}
         </div>
         <p className="mt-1 text-xs text-vx-fg-muted">{item.category}</p>

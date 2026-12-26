@@ -157,7 +157,7 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
       </>}
       {!sequence && slots.map(({ id, kind, file }) => <div key={id}>
         {file && <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="min-w-0 break-all text-xs font-semibold">{slotLabel(id)} · {file.name}</span>
+          <span className="min-w-0 break-all text-xs font-semibold">{[slotLabel(id),file.name?.trim()].filter(Boolean).join(' · ')}</span>
           <button type="button" className={button} onClick={()=>{
             reset(); setAllowed(false); setFiles({ ...files, [id]:undefined });
           }}>{say('removeFile')}</button>
@@ -173,7 +173,7 @@ export default function WorkflowFinisher({ mode, say, initial = {}, target, sequ
         </label>
       </div>)}
       {sequence && <ol className="list-inside list-decimal break-all">
-        {slots.map(slot=><li key={slot.id}>{slot.file.name}</li>)}
+        {slots.map((slot,index)=><li key={slot.id}>{slot.file.name?.trim() || say('intermediate',{number:index+1})}</li>)}
       </ol>}
       {!motion && <>
       {single && <>

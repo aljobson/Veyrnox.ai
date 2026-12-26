@@ -68,6 +68,13 @@
   .frame > :global(.vx-sidebar) nav { padding: 0 10px 16px; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; }
   .frame > :global(.vx-sidebar) nav ul { gap: 0; }
   .frame > :global(.vx-sidebar) nav :is(a,button) { min-height: 34px; font-size: 14px; font-weight: 400; }
+  .frame > :global(.vx-sidebar) nav a span span {
+    white-space: normal;
+    line-height: 1.28;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+  .frame > :global(.vx-sidebar) nav a:has(span span:nth-child(2)) { padding-block: 6px; }
   .frame > :global(.vx-sidebar) nav button { font-size: 12px; padding-top: 4px; }
   .frame > :global(.vx-sidebar) nav a[aria-current] {
     color: rgb(var(--vx-accent));
@@ -185,4 +192,13 @@
   .models > div { grid-template-columns: 1fr; }
   .hero[data-mode] { margin-bottom: 32px; }
   .hero[data-mode] > p { margin-bottom: 20px; }
+}
+
+@media (pointer: coarse) {
+  .frame > :global(.vx-sidebar) nav :is(a,button) { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .controls select:first-child { max-width: 46%; }
+  .controls .generate { gap: 5px; }
+  .prompt textarea { line-height: 1.35; }
 }
