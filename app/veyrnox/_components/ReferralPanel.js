@@ -3,28 +3,43 @@ import { pluralKey } from '../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../components/I18nProvider';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
 import { CopyButton } from './CopyButton';
 
-// ADR-0071: the signed-in account's own referral link and how many friends joined through it. Shows nothing while the feature is off.
+const whole = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);
+
+// ADR-0071: the signed-in account's own referral link, how many friends joined through it and the Credits that earned. `program` is the live
+// ADR-0411 terms; without it the first-Pack terms apply. Shows nothing while the feature is off.
 export function ReferralPanel() {
   const { t, locale } = useI18n();
   const [info, setInfo] = useState(null);
   useEffect(() => {
     let live = true;
     gatewayFetch('/referrals')
-      .then((r) => { if (live && r && r.enabled && typeof r.code === 'string') setInfo({ code: r.code, referred: Number.isInteger(r.referred) ? r.referred : 0 }); })
+      .then((r) => { if (live && r && r.enabled && typeof r.code === 'string') setInfo({ code: r.code, referred: whole(r.referred), pending: whole(r.pending), earned: whole(r.earned), program: r.program || null }); })
       .catch(() => {}); // no panel is the safe answer
     return () => { live = false; };
   }, []);
+  const section = useRef(null);
+  // /app/account#refer opens before the panel exists, so go to it once it does, unless the reader has already moved.
+  useEffect(() => {
+    if (info && window.location.hash === '#refer' && window.scrollY < 1) section.current?.scrollIntoView({ block: 'start' });
+  }, [info]);
   if (!info) return null;
   const link = `${window.location.origin}/?ref=${info.code}`;
+  const { program, pending, earned } = info;
+  const number = (value) => value.toLocaleString(localeTag(locale));
   return (
-    <section className="rounded-2xl border border-vx-border p-5" aria-labelledby="refer-heading">
+    <section ref={section} id="refer" className="scroll-mt-24 rounded-2xl border border-vx-border p-5" aria-labelledby="refer-heading">
       <h2 id="refer-heading" className="font-bold mb-2">{t("app.account.referral.title")}</h2>
-      <p className="text-sm text-vx-fg-muted mb-4">
-        {t("app.account.referral.policy")} {t("app.account.referral.friend")}</p>
+      {program ? (
+        <p className="text-sm text-vx-fg-muted mb-4">
+          {t("app.account.referral.program", { percent: program.percent, months: program.months })} {t("app.account.referral.friend")}</p>
+      ) : (
+        <p className="text-sm text-vx-fg-muted mb-4">
+          {t("app.account.referral.policy")} {t("app.account.referral.friend")}</p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <input readOnly aria-label={t("app.account.referral.link")} value={link} onFocus={(e) => e.target.select()}
           className="min-w-0 flex-1 rounded-lg border border-vx-border bg-vx-panel p-3 text-sm" />
@@ -33,6 +48,12 @@ export function ReferralPanel() {
       <p className="text-sm text-vx-fg-muted mt-3">
         {t(pluralKey(t, locale, 'app.account.referral.joined', info.referred), { count: locale === 'en' ? info.referred : info.referred.toLocaleString(localeTag(locale)) })}
       </p>
+      {program || pending || earned ? (
+        <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3 border-t border-vx-border pt-4">
+          <div><dt className="text-sm text-vx-fg-muted">{t("app.account.referral.pending")}</dt><dd className="font-bold tabular-nums">{number(pending)}</dd></div>
+          <div><dt className="text-sm text-vx-fg-muted">{t("app.account.referral.earned")}</dt><dd className="font-bold tabular-nums">{number(earned)}</dd></div>
+        </dl>
+      ) : null}
     </section>
   );
 }
