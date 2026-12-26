@@ -175,6 +175,15 @@ const repriceKnowledge = text => text
 
 // The frozen one-screen work order explicitly retires these decorative/help surfaces.
 const retiredOneScreenKnowledge = {
+    // ADR-0414: the section links come from lib/adminTabs.js (tests/adminOverview.test.mjs checks that none is missing).
+    '/app/admin': {
+        headings: new Set(['By model']),
+        links: new Set(['users', 'cinema', 'violations', 'appeals', 'reports', 'webhooks', 'security'].map(id => `/app/admin/${id}`)),
+    },
+    '/app/admin/users': {
+        headings: new Set(['Account ledger']),
+        descriptions: new Set(['Every credit movement on one account, with the reason the ledger recorded, and the append-only action log. A grant adds Pack credits through the ledger with your email and a note that only administrators see; it cannot be edited afterwards. Content warnings and takedowns are recorded on the violations page .']),
+    },
     '/app/text-to-speech': {
         headings: new Set(['Give the script a voice.', 'Script', 'See the result before you start']),
         descriptions: new Set(['TEXT TO SPEECH STUDIO', '17 stock voices · 17 named languages plus auto-detect · no cloning', 'PRICE PINNED · STOCK VOICES · REFUND ON FAILURE']),

@@ -9,6 +9,7 @@ class GatewayError extends Error {
 }
 const source = readFileSync(new URL('../app/veyrnox/app/admin/page.js', import.meta.url), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
+import * as charts from '../app/veyrnox/_lib/adminCharts.mjs';
 import { adminMetricsState } from '../app/veyrnox/_lib/adminMetricsState.js';
 function harness(gatewayFetch) {
   let cursor = 0;
@@ -21,7 +22,7 @@ function harness(gatewayFetch) {
     useCallback: callback => callback,
     useEffect(callback) { if (initial) effects.push(callback); },
   };
-  const stubs = { './_components/AdminExpansionLinks': { AdminExpansionLinks: 'admin-expansion-links' }, react: hooks, 'next/link': 'a', '../../_components/NavBar': { AppNav: 'nav' }, '../../_components/Main': { Main: 'main' }, '../../_components/Chip': { Chip: 'span' }, '../../_components/MfaPanel': { MfaPanel: 'mfa-panel' }, '../../_lib/gateway': { gatewayFetch, GatewayError } };
+  const stubs = { './_components/AdminDirectory': { AdminDirectory: 'admin-directory' }, './_components/OverviewPanel': { OverviewPanel: 'overview-panel' }, './_components/ChartCard': { StatTile: 'stat-tile' }, './_components/AdminPanel': { AdminTable: 'admin-table', adminControl: '' }, '../../_lib/adminCharts.mjs': charts, react: hooks, 'next/link': 'a', '../../_components/NavBar': { AppNav: 'nav' }, '../../_components/Main': { Main: 'main' }, '../../_components/Chip': { Chip: 'span' }, '../../_components/MfaPanel': { MfaPanel: 'mfa-panel' }, '../../_lib/gateway': { gatewayFetch, GatewayError } };
   const loaded = { exports: {} };
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   new Function('require', 'module', 'exports', code)(id => {
@@ -44,8 +45,8 @@ test('a role without the figures still gets the links to its sections, and a non
     const app = harness(async () => { throw new GatewayError(403, code); });
     await tick();
     const tree = nodes(app.render());
-    assert.equal(tree.some(node => node.type === 'admin-expansion-links'), shown, code);
-    assert.equal(tree.some(node => node.props?.href === '/app/admin/violations'), shown, code);
+    assert.equal(tree.some(node => node.type === 'admin-directory'), shown, code);
+    assert.equal(tree.some(node => node.type === 'overview-panel'), false, `${code}: no figures`);
   }
 });
 function nodes(tree) {
@@ -88,7 +89,7 @@ test('retry clears previously loaded metrics and a late old request cannot repla
   pending[0].resolve({ generated_at: '2026-10-16T00:00:00Z', jobs_total: 7 });
   await tick();
   assert.match(text(app.render()), /verify.*authenticator/i);
-  assert.doesNotMatch(text(app.render()), /By model/);
+  assert.ok(!nodes(app.render()).some(node => node.type?.name === 'LastDay'));
 });
 test('unmounted requests cannot update dashboard state', async () => {
   let resolve;
@@ -97,7 +98,7 @@ test('unmounted requests cannot update dashboard state', async () => {
   app.cleanup();
   resolve({ generated_at: '2026-10-16T00:00:00Z' });
   await tick();
-  assert.doesNotMatch(text(app.render()), /By model/);
+  assert.ok(!nodes(app.render()).some(node => node.type?.name === 'LastDay'));
 });
 test('only fixed typed error categories are accepted; missing and unexpected errors are unavailable', () => {
   for (const error of [null, undefined, new Error('private'), { status: 500 }]) assert.equal(adminMetricsState(error), 'error');
@@ -107,16 +108,17 @@ test('only fixed typed error categories are accepted; missing and unexpected err
 test('a successful read renders real metrics and hides retry; read never adds a write method', async () => {
   const app = harness(async (...args) => { assert.deepEqual(args, ['/admin/metrics']); return { generated_at: '2026-10-16T00:00:00Z' }; });
   await tick();
-  assert.ok(nodes(app.render()).some(node => typeof node.type === 'function' && node.type.name === 'Kpis'));
+  assert.ok(nodes(app.render()).some(node => typeof node.type === 'function' && node.type.name === 'LastDay'));
   assert.ok(!nodes(app.render()).some(node => node.type === 'button' && text(node) === 'Retry metrics'));
 });
 test('metrics without a valid generated_at render the cards and omit the timestamp line instead of crashing', async () => {
-  for (const payload of [{ jobs_total: 3 }, { jobs_total: 3, generated_at: 'not a date' }]) {
-    const app = harness(async () => payload);
+  for (const [generated_at, stamped] of [[undefined, false], ['not a date', false], ['2026-10-16T00:00:00Z', true]]) {
+    const app = harness(async () => ({ jobs_total: 3, generated_at }));
     await tick();
-    const out = app.render();
-    assert.ok(nodes(out).some(node => typeof node.type === 'function' && node.type.name === 'Kpis'));
-    assert.doesNotMatch(text(out), /READ FROM JOBS AND THE LEDGER/);
+    const day = nodes(app.render()).find(node => node.type?.name === 'LastDay');
+    const out = day.type(day.props);
+    assert.ok(nodes(out).some(node => node.type?.name === 'Kpis'));
+    assert.equal(/Read from jobs and the ledger/.test(text(out)), stamped, String(generated_at));
   }
 });
 test('late rejected request cannot hide a newer successful response', async () => {
@@ -129,7 +131,7 @@ test('late rejected request cannot hide a newer successful response', async () =
   pending[0].reject(new GatewayError(403, 'not_admin'));
   await tick();
   assert.doesNotMatch(text(app.render()), /not an administrator/);
-  assert.ok(nodes(app.render()).some(node => typeof node.type === 'function' && node.type.name === 'Kpis'));
+  assert.ok(nodes(app.render()).some(node => typeof node.type === 'function' && node.type.name === 'LastDay'));
 });
 test('unexpected thrown error cannot leak backend text', async () => {
   const app = harness(async () => { throw new Error('private backend detail'); });

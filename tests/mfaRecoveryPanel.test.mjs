@@ -54,6 +54,7 @@ function harness(ctx, { panel = false, options = {}, props = {} } = {}) {
         '../../../lib/i18n/translate.mjs': { tOr }, '../../../lib/i18n/locales.mjs': { localeTag },
         '../../lib/authClient.js': auth, '../../lib/mfaRecoveryClient.js': client,
         './RecoveryCodesPanel.js': { default: 'recovery-panel', __esModule: true },
+        './Icon': { IconTile: 'i' },
     };
     new Function('require', 'module', 'exports', js)(id => mocks[id] ?? require(id), module, module.exports);
     const Component = panel ? module.exports.MfaPanel : module.exports.default;

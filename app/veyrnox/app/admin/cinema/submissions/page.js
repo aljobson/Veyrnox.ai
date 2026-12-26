@@ -34,7 +34,7 @@ function Queue() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); return () => { generation.current++; }; }, [load]);
   return <div className="mx-auto max-w-3xl px-4 py-10 pb-32 sm:px-8">
-    <Link href="/app/admin" className="text-sm underline">Back to operations</Link>
+    <Link href="/app/admin" className="flex min-h-11 w-fit items-center text-sm underline">Back to operations</Link>
     <h1 className="mt-5 text-3xl font-black">Cinema publication queue</h1>
     <p className="my-5 text-vx-fg-body">Review requires a Cinema administrator account and a fresh authenticator check. Approval publishes the whole title; rejection returns it to the creator as a draft with your note.</p>
     <MfaPanel requireFresh onVerified={load} />

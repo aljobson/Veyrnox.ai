@@ -19,6 +19,7 @@ import { Button } from '../../../_components/Button';
 import { Chip } from '../../../_components/Chip';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { adminUserHandoff } from '../../../_lib/adminUserHandoff';
+import { CustomerList } from '../_components/CustomerList';
 
 import { isUuid } from '../../../../../lib/validate.js';
 const nf = new Intl.NumberFormat('en-US');
@@ -42,6 +43,7 @@ function Account({ initialQuery }) {
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   const activeLookup = useRef(null);
+  const box = useRef(null);
 
   const invalidate = useCallback(() => {
     generation.current++;
@@ -60,9 +62,18 @@ function Account({ initialQuery }) {
     if (version === generation.current) setLedger(data);
   }, []);
 
-  async function find(event) {
+  function find(event) {
     event?.preventDefault();
-    const q = query.trim();
+    return open(query.trim());
+  }
+
+  function choose(userId) {
+    setQuery(userId);
+    box.current?.focus();
+    return open(userId);
+  }
+
+  async function open(q) {
     if (!q) return;
     const version = ++generation.current;
     activeLookup.current = null;
@@ -96,23 +107,21 @@ function Account({ initialQuery }) {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 pb-32 sm:px-8">
-      <Link href="/app/admin" className="text-sm underline">Back to operations</Link>
-      <Chip tone="danger" className="mt-5 mb-3">ADMIN · ACCOUNTS</Chip>
-      <h1 className="text-3xl font-black tracking-[-0.02em]">Account ledger</h1>
+    <div className="mx-auto max-w-5xl px-4 py-10 pb-32 sm:px-8">
+      <Link href="/app/admin" className="flex min-h-11 w-fit items-center text-sm underline">Back to operations</Link>
+      <Chip tone="danger" className="mt-5 mb-3">ADMIN · CUSTOMERS</Chip>
+      <h1 className="font-vx text-3xl font-bold">Customers</h1>
       <p className="my-5 text-vx-fg-body max-w-[640px]">
-        Every credit movement on one account, with the reason the ledger recorded, and the append-only action log.
+        Find one account, or choose it from the list, to see its balance, every credit movement and what administrators did.
         A grant adds Pack credits through the ledger with your email and a note that only administrators see; it cannot be edited afterwards.
         Content warnings and takedowns are recorded on the <Link href="/app/admin/violations" className="underline">violations page</Link>.
       </p>
-      <MfaPanel />
-
       {/* `action` covers a press before this page's code is ready: React holds that submit and runs it once the
           form is live, instead of letting the browser reload the page. After that, `onSubmit` takes every press. */}
       <form onSubmit={find} action={() => { find(); }} className="mt-6 flex flex-wrap items-end gap-3" aria-label="Find a user">
         <label className="grow min-w-[260px]">
           <span className="block font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">EMAIL, USER ID OR JOB ID</span>
-          <input value={query} onChange={(e) => reset(e.target.value)} autoComplete="off" spellCheck={false}
+          <input ref={box} value={query} onChange={(e) => reset(e.target.value)} autoComplete="off" spellCheck={false}
             className="mt-1 w-full rounded-lg border border-vx-border bg-vx-panel p-3 text-sm font-vx-mono focus:outline-hidden focus:border-vx-accent" />
         </label>
         <Button type="submit" disabled={busy || !query.trim()}>{busy ? 'Looking…' : 'Find'}</Button>
@@ -125,6 +134,9 @@ function Account({ initialQuery }) {
         <GrantForm key={`${lookup.user.id}-grant`} userId={lookup.user.id} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} />
         <GrantForm key={`${lookup.user.id}-clawback`} userId={lookup.user.id} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} clawback pack={ledger?.balance ? ledger.balance.balance - (ledger.balance.free_balance ?? 0) - ledger.balance.subscription_balance : null} />
       </div>}
+      {!lookup && <CustomerList onOpen={choose} />}
+      {/* Straight after the credit forms, which can ask for a code. The history below can be long. */}
+      <div className="mt-10"><MfaPanel /></div>
       {ledger && <Entries rows={ledger.entries} />}
       {ledger && <Actions rows={ledger.actions} />}
     </div>
@@ -325,7 +337,7 @@ function message(code, reasonMax = 200) {
     unauthenticated: 'Sign in with an administrator account.',
     not_admin: 'This account is not an administrator.',
     permission_denied: 'Only an owner can move credits or release evidence. Your role may not cover this account view.',
-    mfa_required: 'Unlock this session with your authenticator above, then try again.',
+    mfa_required: 'Unlock this session with your authenticator below, then try again.',
     account_frozen: 'This account is frozen. Review it and unfreeze it before changing its credits.',
     account_deleted: 'This account was deleted; its balance is left as it is.',
     user_not_found: 'No account matches that email, user id or job id.',

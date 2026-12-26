@@ -29,19 +29,19 @@ test('duplicate clicks during a pending mutation issue only one request',async()
   const pending=mutation.save({reason:'Test'});await mutation.save({reason:'Test'});assert.equal(calls,1);
   finish();await pending;
 });
-test('dashboard expansion navigation only reads permissions and never submits a write',async()=>{
+test('the admin directory only reads permissions and never submits a write',async()=>{
   const effects=[],calls=[],loaded={exports:{}};
-  const source=readFileSync(new URL('../app/veyrnox/app/admin/_components/AdminExpansionLinks.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../app/veyrnox/app/admin/_components/AdminDirectory.js',import.meta.url),'utf8');
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   new Function('require','exports',code)(id=>{
-    if(id==='react')return {useState:()=>[[],()=>{}],useEffect:fn=>effects.push(fn)};
+    if(id==='react')return {useState:()=>[null,()=>{}],useEffect:fn=>effects.push(fn)};
     if(id==='react/jsx-runtime')return require(id);
     if(id==='next/link')return 'a';
-    if(id.endsWith('/adminTabs'))return {ADMIN_TABS:[]};
+    if(id.endsWith('/adminTabs'))return {adminGroups:()=>[]};
     if(id.endsWith('/gateway'))return {gatewayFetch:async(...args)=>{calls.push(args);return {permissions:[]};}};
     throw Error('unexpected dependency '+id);
   },loaded.exports);
-  loaded.exports.AdminExpansionLinks();
+  loaded.exports.AdminDirectory();
   const cleanups=effects.map(fn=>fn());await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(calls,[['/admin/permissions']]);
   for(const cleanup of cleanups)cleanup?.();

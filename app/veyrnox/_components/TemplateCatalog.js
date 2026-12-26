@@ -76,18 +76,18 @@ function ReadyCard({ item, badge, offer, t }) {
   const name = item.name?.trim() || item.category?.trim() || badge || t('app.templates.metaTitle');
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
-      <div className="relative aspect-[4/3] overflow-hidden bg-vx-base">
+      <div className="relative aspect-[3/4] overflow-hidden bg-vx-base sm:aspect-[4/3]">
         {item.video ? <TemplatePreview src={item.video} poster={item.poster} name={name} />
           : <TemplateStill key={item.poster} name={name}>
             {item.poster ? <img src={item.poster} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" /> : null}
           </TemplateStill>}
         {badge && <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">{badge}</span>}
       </div>
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
         <h3 className="text-base font-bold leading-tight wrap-anywhere">{name}</h3>
         <p className="mt-1 text-xs text-vx-fg-muted">{[item.category, offer.model, offer.showDuration && item.durationSeconds ? `${item.durationSeconds}s` : ''].filter(Boolean).join(' · ')}</p>
         {credits ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.price', { count: credits })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{offer.pending ? <><span aria-hidden="true">— </span>{t('app.create.checkingPrices')}</> : t('app.templates.priceUnavailable')}</p>}
-        <div className="mt-auto flex flex-wrap gap-2 pt-4">
+        <div className="mt-auto flex flex-wrap gap-2 pt-4 max-sm:flex-col max-sm:[&>*]:justify-center max-sm:[&>*]:px-2">
           {/* The clip at full size, uncropped. The card shows it cut to the card's shape. */}
           {item.video && <a href={item.video} target="_blank" rel="noreferrer" className="vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-accent">{t('app.templates.openPreview')}</a>}
           {credits || offer.pending ? <Link href={`/presets/${encodeURIComponent(item.id)}`} className="vx-press inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink">{t('app.templates.openTemplate')}</Link>
@@ -110,7 +110,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
   const stillPreview = item.coverUrl || (item.previewKind === 'image' ? item.previewUrl : null);
   return (
     <li className="flex min-h-64 flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
-      <div className="relative aspect-[4/3] overflow-hidden bg-vx-base">
+      <div className="relative aspect-[3/4] overflow-hidden bg-vx-base sm:aspect-[4/3]">
         {hasVideo ? <TemplatePreview src={item.previewUrl} poster={item.coverUrl} name={name} />
           : <TemplateStill key={stillPreview} name={name} aria-label={t('app.templates.previewUnavailable', { name })}>
             {stillPreview ? <img src={stillPreview} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" /> : null}
@@ -121,7 +121,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
           <SubjectBadge subjectCategory={item.subjectCategory} t={t} />
         </div>
       </div>
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <h3 className="text-base font-bold leading-tight wrap-anywhere">{name}</h3>
           {item.tag && <span className="text-[10px] font-bold text-vx-fg-muted">{item.tag}</span>}
@@ -130,7 +130,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
         {input && <p className="mt-4 text-sm leading-6 text-vx-fg-body">{t('app.templates.input', { input })}</p>}
         {item.requirements?.length > 0 && <p className="mt-3 line-clamp-3 text-xs leading-5 text-vx-fg-muted">{item.requirements.slice(0, 3).map(part => `${part.label}: ${part.value}`).join(' · ')}</p>}
         {price ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.customerCredits', { price })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{t('app.templates.priceUnavailable')}</p>}
-        <div className="mt-auto flex flex-wrap gap-2 pt-5">
+        <div className="mt-auto flex flex-wrap gap-2 pt-5 max-sm:flex-col max-sm:[&>*]:justify-center max-sm:[&>*]:px-2">
           {item.previewUrl && <a href={item.previewUrl} target="_blank" rel="noreferrer" className="vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-accent">{t('app.templates.openPreview')}</a>}
           {price ? <CatalogTemplateRun item={item} provider={providerId} runs={runs} t={t} /> : <button type="button" disabled className="inline-flex min-h-11 items-center rounded-full bg-vx-accent px-4 text-sm font-extrabold text-vx-accent-ink opacity-50">{t('app.templates.useTemplate')}</button>}
         </div>
@@ -320,7 +320,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
           <div className="mb-4 mt-8 flex items-end justify-between gap-3">
             <div><h3 className="text-xl font-black">{t('app.templates.readyCount', { count: visibleLocal.length })}</h3></div>
           </div>
-          {visibleLocal.length ? <><ul data-testid="template-catalog-ready" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <ReadyCard key={item.id} item={item} badge={t('app.templates.ready')} offer={templateReadyCardOffer(item, modelPrices, swaps, catalog)} t={t} />)}</ul>{moreReady}</>
+          {visibleLocal.length ? <><ul data-testid="template-catalog-ready" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <ReadyCard key={item.id} item={item} badge={t('app.templates.ready')} offer={templateReadyCardOffer(item, modelPrices, swaps, catalog)} t={t} />)}</ul>{moreReady}</>
             : needle ? <Empty query={query} t={t} />
               : <p className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.noLocal')}</p>}
           <div className="mb-4 mt-12">
@@ -342,7 +342,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
           )}
           {error[provider] && <div role="status" className="mb-4 rounded-xl border border-vx-money/40 bg-vx-money/5 px-4 py-3 text-sm text-vx-fg-body">{error[provider]} <button type="button" className="ms-2 min-h-11 font-bold text-vx-accent underline" onClick={() => loadRemote(provider, 1)}>{t('app.templates.retry')}</button></div>}
           {!remote[provider] && loading === provider ? <p role="status" className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.loadingIndex', { provider: t(info.labelKey) })}</p>
-            : visibleRemote.length ? <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{visibleRemote.map(item => <ProviderCard key={item.catalogId || item.id} runs={runs} item={item} providerId={provider} provider={t(info.labelKey)} t={t} />)}</ul>
+            : visibleRemote.length ? <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">{visibleRemote.map(item => <ProviderCard key={item.catalogId || item.id} runs={runs} item={item} providerId={provider} provider={t(info.labelKey)} t={t} />)}</ul>
               : remote[provider] && (searchedRemote.length ? <SubjectFilterEmpty hasMore={hasMoreRemote} label={t(CRUN_TEMPLATE_SUBJECT_FILTERS.find(filter => filter.id === subjectFilter)?.labelKey || 'app.templates.subject.filter.all')} t={t} />
                 : <Empty query={query} t={t} />)}
           {hasMoreRemote && (

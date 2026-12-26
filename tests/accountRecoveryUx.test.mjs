@@ -45,6 +45,7 @@ function mfaHarness(listFactors) {
     '../../lib/authClient.js': { listFactors, getAal: () => 'aal1', getStoredUserId: () => 'u1' },
     '../../lib/mfaRecoveryClient.js': { generateRecoveryCodes: async () => [] },
     './RecoveryCodesPanel.js': { default: () => null, __esModule: true },
+    './Icon': { IconTile: () => null },
   });
   return {
     render() { cursor = 0; return renderToStaticMarkup(MfaPanel()); },

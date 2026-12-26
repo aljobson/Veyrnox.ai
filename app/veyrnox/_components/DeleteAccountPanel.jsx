@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { signOut } from '../../lib/authClient';
 import { BLOCKER_COPY, prepareDeletion, confirmDeletion } from '../_lib/accountDeletion';
+import { IconTile } from './Icon';
 
 const button = 'rounded-full border border-vx-border px-4 py-2 text-sm font-bold disabled:opacity-50';
 const UNKNOWN_BLOCKER = 'unknown';
@@ -44,7 +45,7 @@ export function DeleteAccountPanel({ compact = false, actionClassName, startLabe
 
   const ready = plan?.state === 'ready';
   return <section className={compact ? '' : "rounded-2xl border border-vx-danger/50 p-5"}>
-    {!compact && <h2 className="font-bold mb-2">{t("app.account.delete.title")}</h2>}
+    {!compact && <h2 className="mb-2 flex items-center gap-3 font-bold"><IconTile name="trash" tone="text-vx-danger" />{t("app.account.delete.title")}</h2>}
     <p className="text-sm text-vx-fg-muted mb-4">{t("app.account.delete.policy")}</p>
     {startLabel
       ? <button type="button" disabled={busy} className={actionClassName ? `${actionClassName} w-full` : button} onClick={start}>{startLabel}</button>

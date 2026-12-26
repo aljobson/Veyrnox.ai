@@ -2,14 +2,26 @@
 import { useState } from 'react';
 import { AppNav } from '../../../_components/NavBar';
 import { Main } from '../../../_components/Main';
+import { fillDays, number } from '../../../_lib/adminCharts.mjs';
 import { AdminPanel, AdminTable, adminControl } from '../_components/AdminPanel';
+import { RankedBars } from '../_components/ChartCard';
+import { DayChart } from '../_components/DayChart';
+
+const VIEWS = [{ key: 'views', label: 'Page views', tone: 'mint' }];
+const BARS = [['countries', 'Countries', 'country'], ['devices', 'Devices', 'device'], ['referrers', 'Where visits come from', 'referrer_host']];
+const SHOWN = 8;
 export default function Page() {
   const [days,setDays]=useState(30);
   return <><AppNav /><Main><AdminPanel title="Traffic" endpoint={'/admin/traffic?days='+days} description="Server-rendered page responses, aggregated hourly in UTC.">
     {data=><>
-      <label className="grid gap-2">Window<select className={adminControl} value={days} onChange={e=>setDays(Number(e.target.value))}>{[1,7,30,90].map(d=><option key={d} value={d}>{d} days</option>)}</select></label>
-      <p>{data.telemetry?'Telemetry enabled.':'Telemetry off. Stored history, if any, remains visible until retention removes it.'} Best-effort counts undercount: after a flush, another request at least 60 seconds later is needed to flush again; isolate eviction loses buffered counts. Turning telemetry off drops buffered counts. Only hourly cells with at least 5 views contribute to every figure, including views by day (small cells hidden for privacy); totals undercount. Smaller cells are suppressed before grouping to reduce identification risk; this is not a guarantee of anonymity. Counts exclude client navigation, prefetch and cached responses served before the Worker. These are page responses, not unique people. No cookies or client beacons are used. Data is retained for 90 days and pruned on the next ingest.</p>
-      {[['days','Views by day','day'],['paths','Top 100 paths','path_pattern'],['countries','Countries','country'],['devices','Devices','device'],['referrers','Referrer hosts','referrer_host']].map(([key,title,column])=><AdminTable key={key} title={title} rows={data[key]} columns={[{key:column,label:title},{key:'views',label:'Views (cells with 5+ views)'}]}/>)}
+      <label className="flex flex-wrap items-center gap-3">Window<select className={adminControl} value={days} onChange={e=>setDays(Number(e.target.value))}>{[1,7,30,90].map(d=><option key={d} value={d}>{d === 1 ? '1 day' : `${d} days`}</option>)}</select></label>
+      {!data.telemetry && <p role="status" className="mt-4 text-vx-warn">Telemetry off. Nothing new is being recorded.</p>}
+      <div className="mt-4"><DayChart title="Page views per day" note="Pages served, not people" rows={fillDays(data.days,'day',data.window_days+1)} series={VIEWS} /></div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">{BARS.map(([key,title,column])=><RankedBars key={key} title={title} note={data[key].length>SHOWN?`Top ${SHOWN} of ${number(data[key].length)}`:undefined} rows={data[key].slice(0,SHOWN).map(row=>({key:String(row[column]),label:row[column]||'Not known',value:row.views}))} />)}</div>
+      <AdminTable title="Most viewed pages" rows={data.paths} columns={[{key:'path_pattern',label:'Page'},{key:'views',label:'Views (cells with 5+ views)',render:number}]} />
+      <details className="mt-6 rounded-xl border border-vx-border p-4"><summary className="cursor-pointer font-semibold">What these counts leave out</summary>
+        <p className="mt-3 text-sm text-vx-fg-body">Only hourly cells with at least 5 views are counted (small cells hidden for privacy), so totals undercount. A cell is one page, country, device and source. Moving between pages inside the app, prefetching and cached pages are not counted, and some counts are lost when a server restarts. These are page responses, not unique people. No cookies are used, and figures are kept for 90 days.</p>
+      </details>
     </>}
   </AdminPanel></Main></>;
 }

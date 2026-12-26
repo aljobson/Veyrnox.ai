@@ -242,6 +242,7 @@ function panel(account) {
   const { AccountHandlePanel } = load('app/veyrnox/_components/AccountHandlePanel.jsx', {
     react: React, '../../../components/I18nProvider': i18n, '../../../lib/accountHandle.js': accountHandle,
     '../_lib/useAccountHandle': { useAccountHandle: () => ({ snapshot: null, error: '', ...account }) },
+    './Icon': { IconTile: () => null },
   });
   return renderToStaticMarkup(React.createElement(AccountHandlePanel));
 }

@@ -27,7 +27,7 @@ function harness(file, extra = '', mocks = {}) {
     '../../../lib/i18n/translate.mjs':{tOr,pluralKey},
     '../../../lib/i18n/locales.mjs':{localeTag},
     '../../../lib/minimumAge':{MINIMUM_AGE,AGE_CONFIRMATION_VERSION},
-    './Modal':{Modal:()=>null}, './ConfirmDialog':{ConfirmDialog:()=>null}, './DeleteAccountPanel':{DeleteAccountPanel:()=>null},
+    './Modal':{Modal:()=>null}, './ConfirmDialog':{ConfirmDialog:()=>null}, './DeleteAccountPanel':{DeleteAccountPanel:()=>null}, './Icon':{IconTile:()=>null},
     ...mocks,
   };
   const js = ts.transpileModule(readFileSync(file,'utf8')+extra,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText;

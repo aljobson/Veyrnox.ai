@@ -6,6 +6,7 @@ import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
 import { CopyButton } from './CopyButton';
+import { IconTile } from './Icon';
 
 const whole = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);
 
@@ -32,7 +33,7 @@ export function ReferralPanel() {
   const number = (value) => value.toLocaleString(localeTag(locale));
   return (
     <section ref={section} id="refer" className="scroll-mt-24 rounded-2xl border border-vx-border p-5" aria-labelledby="refer-heading">
-      <h2 id="refer-heading" className="font-bold mb-2">{t("app.account.referral.title")}</h2>
+      <h2 id="refer-heading" className="mb-2 flex items-center gap-3 font-bold"><IconTile name="heart" />{t("app.account.referral.title")}</h2>
       {program ? (
         <p className="text-sm text-vx-fg-muted mb-4">
           {t("app.account.referral.program", { percent: program.percent, months: program.months })} {t("app.account.referral.friend")}</p>

@@ -27,16 +27,26 @@ function useSweep() {
     return { sweep: reduced || !width ? null : { progress, width }, setWidth };
 }
 
+function Band({ sweep }: { sweep: { progress: Animated.Value; width: number } | null }) {
+    const styles = useThemedStyles(sheets);
+    return sweep ? <Animated.View
+        pointerEvents="none"
+        style={[styles.band, { width: sweep.width, transform: [{ translateX: sweep.progress.interpolate({ inputRange: [0, 1], outputRange: [-sweep.width, sweep.width] }) }] }]}
+    /> : null;
+}
+
 // A grey box. The shimmer lives inside it, so only the boxes move.
 function Bone({ style }: { style: StyleProp<ViewStyle> }) {
     const styles = useThemedStyles(sheets);
-    const sweep = useContext(Sweep);
-    return <View style={[styles.bone, style]}>
-        {sweep ? <Animated.View
-            pointerEvents="none"
-            style={[styles.band, { width: sweep.width, transform: [{ translateX: sweep.progress.interpolate({ inputRange: [0, 1], outputRange: [-sweep.width, sweep.width] }) }] }]}
-        /> : null}
-    </View>;
+    return <View style={[styles.bone, style]}><Band sweep={useContext(Sweep)} /></View>;
+}
+
+/** The same band behind the words of a frame that is waiting for its picture. Fills its parent; still with reduced motion. */
+export function Shimmer() {
+    const styles = useThemedStyles(sheets);
+    const { sweep, setWidth } = useSweep();
+    return <View testID="shimmer" pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        style={styles.fill} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}><Band sweep={sweep} /></View>;
 }
 
 export function LoadingSkeleton({ label, variant, rows }: { label?: string; variant: LoadingSkeletonVariant; rows?: number }) {
@@ -135,6 +145,7 @@ const sheets = themedStyles((p) => ({
     // No padding of its own: every screen already pads, and the boxes must start where the content does.
     wrap: { width: '100%' },
     bone: { overflow: 'hidden' },
+    fill: { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, overflow: 'hidden' },
     band: { position: 'absolute', top: 0, bottom: 0, start: 0, opacity: 0.16, experimental_backgroundImage: `linear-gradient(90deg, transparent 34%, ${p.accent} 50%, transparent 66%)` },
     stack: { gap: ds.space.md },
     grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: ds.space.md },

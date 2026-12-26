@@ -5,6 +5,7 @@ import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { useCallback, useEffect, useState } from 'react';
 import { listOAuthGrants, revokeOAuthGrant } from '../../lib/authClient';
 import { ConfirmDialog } from './ConfirmDialog';
+import { IconTile } from './Icon';
 
 const button = 'rounded-full border border-vx-border px-4 py-2 text-sm font-bold disabled:opacity-50';
 
@@ -75,7 +76,7 @@ export function OAuthGrantsPanel() {
   return <section data-testid="oauth-grants" className="rounded-2xl border border-vx-border p-5" aria-labelledby="connected-assistants-heading">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 id="connected-assistants-heading" className="font-bold mb-2">{t("app.account.oauth.title")}</h2>
+        <h2 id="connected-assistants-heading" className="mb-2 flex items-center gap-3 font-bold"><IconTile name="robot" />{t("app.account.oauth.title")}</h2>
         <p className="text-sm text-vx-fg-muted">{t("app.account.oauth.help")}</p>
       </div>
       <button type="button" disabled={state === 'loading' || state === 'revoking'} className={button} data-testid="oauth-grants-refresh" onClick={load}>{t("app.publish.developer.refresh")}</button>

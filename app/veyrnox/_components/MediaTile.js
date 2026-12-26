@@ -62,11 +62,12 @@ export function MediaTile({ playLabel, href, clip, mediaClassName = '', mediaSty
         {ariaLabel && <span className="sr-only">{ariaLabel}</span>}
         {/* `ambient`: the clip keeps its own shape inside a frame shared with
             its neighbours, and a blurred copy of its poster fills the bars,
-            so a row of mixed shapes lines up without cropping anything. */}
+            so a row of mixed shapes lines up without cropping anything.
+            `ambient="phone"` does so below 640 px only. */}
         {ambient && clip?.poster && (
           <>
-            <Image src={clip.poster} alt="" aria-hidden sizes="64px" fill className="scale-125 object-cover opacity-80 blur-2xl saturate-150" style={{ objectPosition: clip.objectPosition }} />
-            <span aria-hidden className="absolute inset-0 bg-black/30" />
+            <Image src={clip.poster} alt="" aria-hidden sizes="64px" fill className={`${ambient === 'phone' ? 'sm:hidden ' : ''}scale-125 object-cover opacity-80 blur-2xl saturate-150`} style={{ objectPosition: clip.objectPosition }} />
+            <span aria-hidden className={`${ambient === 'phone' ? 'sm:hidden ' : ''}absolute inset-0 bg-black/30`} />
           </>
         )}
         {clip?.poster && (

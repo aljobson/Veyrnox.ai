@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { HANDLE_SURFACES } from '../../../lib/accountHandle.js';
 import { useAccountHandle } from '../_lib/useAccountHandle';
+import { IconTile } from './Icon';
 
 const button = 'min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold disabled:opacity-50';
 // Keeps "@name" in one piece inside a right-to-left sentence.
@@ -24,7 +25,7 @@ export function AccountHandlePanel() {
     finally { setBusy(false); }
   }
   return <section className="rounded-2xl border border-vx-border p-5" aria-labelledby="handle-heading">
-    <h2 id="handle-heading" className="font-bold mb-2">{t('handle.title')}</h2>
+    <h2 id="handle-heading" className="mb-2 flex items-center gap-3 font-bold"><IconTile name="at" />{t('handle.title')}</h2>
     {readFailed ? <div role="alert" className="text-sm">
       <p className="mb-3">{t('app.account.handle.loadFailed')}</p>
       <button type="button" disabled={busy} onClick={() => run(reload)} className={button}>{t('app.account.handle.retry')}</button>

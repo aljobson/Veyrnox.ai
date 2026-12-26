@@ -29,6 +29,10 @@
   --color-vx-danger: rgb(var(--vx-danger));
   --color-vx-danger-ink: rgb(var(--vx-danger-ink));
   --color-vx-warn: rgb(var(--vx-warn));
+  --color-vx-chart-mint: rgb(var(--vx-chart-mint));
+  --color-vx-chart-sky: rgb(var(--vx-chart-sky));
+  --color-vx-chart-fail: rgb(var(--vx-chart-fail));
+  --color-vx-chart-money: rgb(var(--vx-chart-money));
   --color-vx-hue-iris: rgb(var(--vx-hue-iris));
   --color-vx-hue-sky: rgb(var(--vx-hue-sky));
   --color-vx-hue-rose: rgb(var(--vx-hue-rose));
@@ -114,6 +118,13 @@
   --vx-hue-green: 110 210 140;
   --vx-hue-teal: 80 205 200;
   --vx-hue-orange: 255 150 90;
+  /* Filled chart shapes (ADR-0414). The accent and money text colours are too
+     bright to tell apart as bars and lines; these are the same hues, stepped
+     until a colour-blind reader can separate them, 3:1 on vx-panel. */
+  --vx-chart-mint: 22 168 140;
+  --vx-chart-sky: 76 141 240;
+  --vx-chart-fail: 232 80 58;
+  --vx-chart-money: 176 123 30;
   /* One strong ease-out for every UI response; the built-in easings are too
      weak to feel intentional. On :root, not .vx-root: the sign-in dialog,
      the floating buttons and the toasts mount outside that subtree, and an
@@ -150,6 +161,10 @@
   --vx-hue-green: 20 120 60;
   --vx-hue-teal: 10 110 120;
   --vx-hue-orange: 190 80 20;
+  --vx-chart-mint: 0 138 110;
+  --vx-chart-sky: 43 102 217;
+  --vx-chart-fail: 208 56 42;
+  --vx-chart-money: 154 100 0;
 }
 
 /* Follow the device: the same light set, only when the device is light. */
@@ -180,6 +195,10 @@
     --vx-hue-green: 20 120 60;
     --vx-hue-teal: 10 110 120;
     --vx-hue-orange: 190 80 20;
+    --vx-chart-mint: 0 138 110;
+    --vx-chart-sky: 43 102 217;
+    --vx-chart-fail: 208 56 42;
+    --vx-chart-money: 154 100 0;
   }
 }
 

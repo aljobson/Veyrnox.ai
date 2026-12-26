@@ -69,6 +69,13 @@ async function openMore() { await click(root.container.queryAll(n => n.props.acc
 async function count(n: number) { await openMore(); await act(async () => mockOptions.onChange({ ...mockOptions.values, count: n })); }
 async function settleJobs() { mockJob.mockResolvedValue({ state: 'succeeded', credits: 10, model_id: 'm', refunded: false }); await tick(30_000); }
 async function tick(ms: number) { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); }
+test('a running result shimmers in its frame; a finished one does not', async () => {
+    const shimmer = () => root.container.queryAll(n => n.props.testID === 'shimmer');
+    mockJob.mockResolvedValue({ state: 'running', credits: 10, model_id: 'm', refunded: false });
+    await act(async () => root.render(<CreateResult api={mockApi as unknown as ApiClient} batch={batch} catalog={[mockModel]} onTerminal={jest.fn()} />));
+    expect(shimmer()).toHaveLength(1);
+    await settleJobs(); expect(shimmer()).toHaveLength(0);
+});
 test('N1: a running two-picture batch keeps full-width cards with the whole progress text; finished pictures form the grid', async () => {
     const two: ResultBatch = { ...batch, ids: ['a', 'b'], count: 2 };
     const halfWidth = () => root.container.queryAll(n => (RN.StyleSheet.flatten(n.props.style) as any)?.width === '48%');
