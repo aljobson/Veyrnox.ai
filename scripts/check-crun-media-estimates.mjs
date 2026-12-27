@@ -43,6 +43,47 @@ export function* samples() {
     }
 }
 
+// A separate bounded sweep of production models. Never include customer sources.
+export function* nativeSamples() {
+    const pair = [image, frames + 'autumn.jpg'];
+    for (const mode of ['std', 'pro', '4K']) {
+        for (const duration of [5, 10, 15]) {
+            for (const audio of [false, true]) {
+                for (const img_urls of [[image], pair]) {
+                    yield { model: 'kling/v3', input: { mode, prompt, duration, audio, img_urls, multi_shots: false } };
+                }
+            }
+        }
+    }
+    for (const model of ['google/nano-banana-3', 'google/nano-banana-pro']) {
+        const pro = model.endsWith('pro');
+        for (const resolution of pro ? ['1K', '2K', '4K'] : ['1K', '2K', '4K', '8K']) {
+            for (const edit of [false, true]) yield { model, input: { prompt, resolution, aspect_ratio: 'auto',
+                ...(pro ? { output_format: 'png' } : {}), ...(edit ? { img_urls: [image] } : {}) } };
+        }
+    }
+    for (const duration of [...lengths, 35, 40, 45]) {
+        for (const resolution of ['480P', '720P', '1080P']) {
+            yield { model: 'happywan-t2v', input: { prompt, duration, resolution, aspect_ratio: '16:9', audio: resolution !== '720P' } };
+        }
+    }
+    for (const duration of lengths) {
+        yield { model: 'sandai/magi-2-t2v', input: { prompt, duration, resolution: '1080p', aspect_ratio: '16:9', generate_audio: false } };
+    }
+    for (const resolution of ['480P', '720P', '1080P']) {
+        for (const duration of [5, 10]) yield { model: 'wan/2-5-preview-t2v',
+            input: { prompt, duration, resolution, aspect_ratio: '16:9', prompt_extend: false, shot_type: 'single' } };
+    }
+    for (const resolution of ['720p', '1080p']) {
+        for (const duration of [4, 6, 8]) yield { model: 'google/veo3-1-lite-t2v',
+            input: { prompt, duration, resolution, aspect_ratio: '16:9' } };
+    }
+    for (const duration of [6, 10]) {
+        for (const resolution of ['512P', '768P']) yield { model: 'minimax/hailuo-02',
+            input: { prompt, resolution, duration, prompt_optimizer: false } };
+    }
+}
+
 // Migration 0740. Apply both the 1.5x conversion and a 50% gross margin
 // at $0.00649 per retail credit. Never round a fractional quote down.
 export function minimumRetail(credits) {
@@ -55,12 +96,12 @@ export function minimumRetail(credits) {
     return Math.max(ceil(3n * amount, 2n * scale), ceil(amount * 1000000n, 206n * 3245n * scale));
 }
 
-export async function report(key, request = fetch, log = console.log, wait = pause) {
+export async function report(key, request = fetch, log = console.log, wait = pause, native = false) {
     if (!key?.trim()) return 1;
     let incomplete = false;
-    for (const sample of samples()) {
+    for (const sample of native ? nativeSamples() : samples()) {
         const { model, input } = sample;
-        const row = { model, resolution: input.resolution, seconds: input.duration ?? null,
+        const row = { model, resolution: input.resolution, mode: input.mode, seconds: input.duration ?? null,
             images: input.img_urls?.length ?? 0, audio: input.audio ?? input.generate_audio ?? null };
         let response;
         try {
@@ -89,5 +130,5 @@ export async function report(key, request = fetch, log = console.log, wait = pau
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    process.exitCode = await report(process.env.CRUN_BALANCE_API_KEY);
+    process.exitCode = await report(process.env.CRUN_BALANCE_API_KEY, fetch, console.log, pause, process.argv[2] === '--native');
 }
