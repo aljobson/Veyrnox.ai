@@ -410,6 +410,8 @@ export function MotionSettingsPicker({ state, onExample }) {
   const [source, setSource] = useState(null);
   const whole = native && source?.id === native.id && source.epoch === state.accountEpoch && source.price === native.credits;
   const clipText = key => tOr(state.t, 'app.studioStart.' + key, studioStart[key]);
+  const clipLabel = clipText('wholeClip');
+  const clipLimit = state.t('app.seedance25.cap');
   const images = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('image/'));
   const videos = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('video/'));
   return <>
@@ -448,15 +450,15 @@ export function MotionSettingsPicker({ state, onExample }) {
       </label>
       {native && !local && <div data-testid="native-video" className="space-y-2 rounded-xl border border-vx-field p-3">
         <label className="block cursor-pointer font-semibold">
-          {clipText('wholeClip')} · {native.name}
-          <input type="file" accept="video/mp4" className="mt-2 block w-full text-sm file:mr-2 file:rounded-lg file:bg-vx-accent file:px-3 file:py-2 file:text-vx-accent-ink"
+          {clipLabel} · {native.name}
+          <input type="file" accept="video/mp4" className="mt-2 block w-full text-sm file:me-2 file:rounded-lg file:bg-vx-accent file:px-3 file:py-2 file:text-vx-accent-ink"
             onChange={event => {
               const file = event.target.files?.[0];
               if (file) setSource({ file, id: native.id, epoch: state.accountEpoch, price: native.credits,
                 prompt: state.prompt.trim() || clipText(mode === 'extend' ? 'fullExtend' : 'fullRestyle') });
             }} />
         </label>
-        <p>{state.t('app.seedance25.cap')}</p>
+        <p>{clipLimit}</p>
         {editorRoute && editor && multitrack && <Link href={editorRoute} prefetch={false} className="text-sm underline">{tr('wholeClip')}</Link>}
       </div>}
       {finish && <button type="button" className={button + ' w-full'} aria-pressed={local}
