@@ -1,5 +1,5 @@
 .gallery {
-  --ember: var(--studio-accent, #ff723d);
+  --shelf-red: var(--studio-red, 242 28 56);
   --gap: 16px;
   --columns: 6;
   --tile: rgb(var(--vx-fg) / .055);
@@ -24,10 +24,10 @@
   border-radius: 14px;
   background:
     linear-gradient(rgb(var(--vx-panel) / .97) 0 0) padding-box,
-    linear-gradient(105deg, transparent 10%, #ff8b5680, transparent 90%) border-box;
+    linear-gradient(105deg, transparent 10%, rgb(var(--shelf-red) / .5), transparent 90%) border-box;
   border: 1px solid transparent;
   color: rgb(var(--vx-fg-muted));
-  box-shadow: 0 -9px 44px -18px #fe602e89;
+  box-shadow: 0 -9px 44px -18px rgb(var(--shelf-red) / .5);
   cursor: text;
 }
 .search:focus-within { border-color: rgb(var(--vx-accent)); }
@@ -110,10 +110,10 @@
   padding: 23px;
   border-radius: 24px;
   background:
-    radial-gradient(ellipse 79% 85px at 82% -17px, #ff652e91, #ec562321 59%, transparent 100%) padding-box,
-    radial-gradient(ellipse 55px 70% at 0 -64px, #fc632f7a, transparent) padding-box,
+    radial-gradient(ellipse 79% 85px at 82% -17px, rgb(var(--shelf-red) / .57), rgb(var(--shelf-red) / .13) 59%, transparent 100%) padding-box,
+    radial-gradient(ellipse 55px 70% at 0 -64px, rgb(var(--shelf-red) / .48), transparent) padding-box,
     linear-gradient(rgb(var(--vx-base) / .99) 0 0) padding-box,
-    linear-gradient(162deg, #ee7742b0, #8637198a 15%, rgb(var(--vx-fg) / .05) 40%) border-box;
+    linear-gradient(162deg, rgb(var(--shelf-red) / .69), #8711278a 15%, rgb(var(--vx-fg) / .05) 40%) border-box;
   border: 1px solid transparent;
 }
 .shelf header {
@@ -137,7 +137,7 @@
   transform: scaleX(.57);
   overflow-wrap: anywhere;
 }
-.titles em { font-style: normal; color: light-dark(#a4340e, var(--ember)); }
+.titles em { font-style: normal; color: light-dark(#b00e25, var(--studio-accent, #ff5565)); }
 .action {
   display: inline-flex;
   align-items: center;
@@ -146,15 +146,15 @@
   min-height: 42px;
   padding: 8px 30px;
   border-radius: 999px;
-  background: linear-gradient(165deg, #ff5929, var(--ember));
-  box-shadow: inset 0 -3px 0 #521a064d, 0 6px 16px #1906012b;
-  color: #180a05;
+  background: linear-gradient(165deg, #db1132, rgb(var(--studio-action, 203 15 44)));
+  box-shadow: inset 0 -3px 0 #5506164d, 0 6px 16px #1902082b;
+  color: white;
   font-size: 16px;
   font-weight: 600;
   text-align: center;
 }
-.gallery .action:focus-visible { outline-color: #180a05; outline-offset: -5px; }
-.action:hover { filter: brightness(1.12); }
+.gallery .action:focus-visible { outline-color: white; outline-offset: -5px; }
+.action:hover { background: rgb(var(--studio-action-hover, 177 11 36)); }
 .viewport { position: relative; container-type: inline-size; }
 .track, .grid {
   display: grid;
@@ -219,8 +219,8 @@
 }
 .remix svg { color: #3ee6c4; }
 .poster:is(:hover, :focus-visible) .remix {
-  color: #180a05;
-  background: var(--ember);
+  color: white;
+  background: rgb(var(--studio-action, 203 15 44));
   border-color: transparent;
 }
 .poster:is(:hover, :focus-visible) .remix svg { color: inherit; }
