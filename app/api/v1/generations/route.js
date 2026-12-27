@@ -495,7 +495,7 @@ export async function POST(req) {
     }
     if (record.outputStems && !editorFeatureEnabled('EDITOR_AUDIO_STEMS_ENABLED')) return NextResponse.json({ error: 'audio_stems_unavailable' }, { status: 503 });
     if (!ownerProof && modelRow.gated_flag) return NextResponse.json({ error: 'model_gated' }, { status: 402 });
-    for (const key of ['output_resolution', 'audio_enabled', ...SPEECH_CONTROL_KEYS]) {
+    for (const key of ['output_resolution', 'audio_enabled', 'prompt_optimizer', 'translate_prompt', 'shot_type', 'prompt_extend', ...SPEECH_CONTROL_KEYS]) {
         if (inputs[key] !== undefined && !Object.hasOwn(record.inputs, key)) {
             return NextResponse.json({ error: `inputs_key_not_allowed:${key}` }, { status: 400 });
         }
