@@ -18,7 +18,7 @@ export default function Page() {
     {data=><>
       <label className="flex flex-wrap items-center gap-3">Window<select className={adminControl} value={days} onChange={e=>setDays(Number(e.target.value))}>{[1,7,30,90].map(d=><option key={d} value={d}>{d === 1 ? '1 day' : `${d} days`}</option>)}</select></label>
       {!data.telemetry && <p role="status" className="mt-4 text-vx-warn">Telemetry off. Nothing new is being recorded.</p>}
-      <div className="mt-4"><DayChart title="Page views per day" note="Every stored view. Pages served, not people" emptyText={data.small_hidden ? HIDDEN_DAYS : undefined} rows={fillDays(data.days,'day',data.window_days+1)} series={VIEWS} /></div>
+      <div className="mt-4"><DayChart title="Page views per day" note="Days under 5 views are left blank. Pages served, not people" emptyText={data.small_hidden ? HIDDEN_DAYS : undefined} rows={fillDays(data.days,'day',data.window_days+1)} series={VIEWS} /></div>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">{BARS.map(([key,title,column])=><RankedBars key={key} title={title} empty={data.small_hidden ? HIDDEN_CELLS : undefined} note={data[key].length>SHOWN?`Top ${SHOWN} of ${number(data[key].length)}`:undefined} rows={data[key].slice(0,SHOWN).map(row=>({key:String(row[column]),label:row[column]||'Not known',value:row.views}))} />)}</div>
       <AdminTable title="Most viewed pages" empty={data.small_hidden ? HIDDEN_CELLS : undefined} rows={data.paths} columns={[{key:'path_pattern',label:'Page'},{key:'views',label:'Views (cells with 5+ views)',render:number}]} />
       <details className="mt-6 rounded-xl border border-vx-border p-4"><summary className="cursor-pointer font-semibold">What these counts leave out</summary>

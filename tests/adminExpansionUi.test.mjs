@@ -34,6 +34,7 @@ test('Traffic says when stored views are hidden, and only claims nothing was rec
  const said=extra=>render('traffic',{...data,...extra}).map(text).join(' ');
  assert.match(said({small_hidden:false}),/Nothing recorded in this period/);
  assert.match(said({}),/Nothing recorded in this period/,'before the figures migration the reply has no small_hidden');
+ assert.match(said({days:[{day:new Date().toISOString().slice(0,10),views:9}]}),/Days under 5 views are left blank/,'a blank day must not read as no views');
  const hidden=said({small_hidden:true});
  assert.doesNotMatch(hidden,/Nothing recorded|No records/);
  assert.match(hidden,/Fewer than 5 views on each day so far/);assert.match(hidden,/hidden for privacy/);

@@ -1,20 +1,21 @@
 'use client';
 
+import { TrendDialog } from './TrendDialog';
+import { matchesTrend, trendModel } from '../_lib/trends';
+import { catalogue, homeRows, recommendations, seasonal, shelves, videoRows } from '../_lib/studioShelves.js';
 import { StudioMedia } from './StudioMedia';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { galleryCopy } from '../../../lib/i18n/messages/motion/studioGallery.mjs';
-import { homeCollectionsCopy } from '../../../lib/i18n/messages/motion/homeLinks.mjs';
 import { goals } from '../_lib/motionDiscovery.mjs';
 import { useCatalog } from '../_lib/useCatalog';
 import { motionQuote } from '../_lib/motionDraft';
 import { motionText } from '../_lib/motionText';
 import { studioCards, studioProject } from '../_lib/studioCards.mjs';
 import { motionTemplates, startMotion } from '../_lib/motionTemplates.mjs';
-import { editorLink } from '../_lib/motionEvents.mjs';
-import { motionMedia, remixMedia } from '../_lib/motionMedia.mjs';
+import { motionMedia } from '../_lib/motionMedia.mjs';
 import { motionLink } from '../_lib/motionReminder.mjs';
 import { Icon } from './Icon';
 import styles from './StudioGallery.module.css';
@@ -25,42 +26,33 @@ const topics = {
   shop: 'gift-wrap', social: 'ornament', effects: 'petals', stories: 'pet-school',
   present: 'guest', beauty: 'scent', motion: 'train', design: 'album', rhythm: 'stage', remix: 'question',
 };
-const cards = motionTemplates.filter(({ id }) => motionMedia(id)).map(({ id, name, group, headline, collection }) => ({
-  id, name, group, headline, collection, href: editorLink(id),
-  poster: motionMedia(id) + '.jpg', src: motionMedia(id) + '.mp4',
-}));
-const remixes = homeCollectionsCopy.groups.find(({ id }) => id === 'remixes').clips.map(([, name, id]) => ({
-  id, name, group: 'remix', href: '/app/templates?studioCard=' + id + '#motion-templates', ...remixMedia(id),
-}));
-const catalogue = [...remixes, ...cards];
-const selected = (...ids) => ids.map(id => catalogue.find(card => card.id === id)).filter(Boolean);
-const seasonal = selected('winter', 'ornament', 'frost', 'gift-wrap', 'midnight', 'autumn',
-  'birthday', 'invite', 'wedding', 'festival', 'halloween', 'graduation');
-const recommendations = [...remixes, ...selected('pet-dance', 'wildlife', 'duet', 'petals', 'dance')];
-const shelves = [
-  ['remix', selected('paper-city', 'pet-dance', 'field', 'splash', 'wildlife', 'winter', 'duet', 'petals', 'dance')],
-  ['trending', selected(
-    'cloudfall', 'paper-city', 'in-hand', 'light-trail', 'eyewear', 'zoom',
-    'backyard-orbit', 'pet-school', 'drive', 'petal-rain', 'giant', 'river',
-    'profile', 'orbit', 'echo', 'wipe', 'miniature', 'pocket-size',
-    'crane', 'levitate', 'freeze', 'billboard', 'trailer', 'floating',
-  )],
-  ...['social', 'effects', 'fashion', 'launch', 'shop', 'present', 'creator', 'motion', 'stories',
-    'spaces', 'beauty', 'design', 'rhythm'].map(id => [id, cards.filter(card => card.group === id)]),
-];
-
-function Poster({ card, say, prices }) {
+function Poster({ card, say, prices, onTrend, draftLabel }) {
   const [playing, setPlaying] = useState(false);
   function preview() {
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);
   }
+  const events = {
+    onPointerEnter(event) { if (event.pointerType === 'mouse') preview(); },
+    onPointerLeave() { setPlaying(false); },
+    onFocus(event) { if (event.target.matches(':focus-visible')) preview(); },
+    onBlur() { setPlaying(false); },
+  };
+  const media = <StudioMedia poster={card.poster} src={card.src} playing={playing} />;
+  if (card.trend) return (
+    <button type="button" className={styles.poster} aria-haspopup="dialog" {...events}
+      onClick={() => { setPlaying(false); onTrend(card.trend); }}>
+      {media}
+      <span className={styles.caption}>{card.name}
+        <span className={styles.remix}>
+          <Icon name="play" size={14} />{card.trend.previewSeconds ?? card.trend.seconds}s
+        </span>
+        <small>{draftLabel}</small>
+      </span>
+    </button>
+  );
   return (
-    <Link className={styles.poster} href={card.href} prefetch={false}
-      onPointerEnter={event => { if (event.pointerType === 'mouse') preview(); }}
-      onPointerLeave={() => setPlaying(false)}
-      onFocus={event => { if (event.target.matches(':focus-visible')) preview(); }}
-      onBlur={() => setPlaying(false)}>
-      <StudioMedia poster={card.poster} src={card.src} playing={playing} />
+    <Link className={styles.poster} href={card.href} prefetch={false} {...events}>
+      {media}
       <span className={styles.caption}>{say('card.' + card.id, card.name)}
         {card.group === 'remix' && <span className={styles.remix}>
           <Icon name="shuffle" size={15} />{say('remix')}
@@ -71,7 +63,10 @@ function Poster({ card, say, prices }) {
   );
 }
 
-function Rail({ id, items, prices, say, grid = false }) {
+function Rail({ id, items, prices, say, grid = false, onTrend, available }) {
+  const { t } = useI18n();
+  const [search, setSearch] = useState('');
+  const isTrends = !!onTrend;
   const track = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const [edges, setEdges] = useState({ start: true, end: false });
@@ -101,12 +96,14 @@ function Rail({ id, items, prices, say, grid = false }) {
   }
   if (!items.length) return null;
   const heading = 'gallery-' + id;
+  const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const visible = isTrends && expanded && words.length ? items.filter(({ trend }) => matchesTrend(trend, words)) : items;
   return (
     <section id={heading} className={styles.shelf} aria-labelledby={heading + '-title'}>
       <header>
         <div className={styles.titles}>
           <h2 id={heading + '-title'}>
-            {id === 'season' ? <>{say('brand')} <em>{say('season')}</em></> :
+            {isTrends ? <>{t('trends.title')} <em>{items.length}</em></> : id === 'season' ? <>{say('brand')} <em>{say('season')}</em></> :
               say(id === 'results' ? id : 'title.' + id)}
           </h2>
           {id === 'season' && <p>{say('seasonIntro')}</p>}
@@ -114,12 +111,19 @@ function Rail({ id, items, prices, say, grid = false }) {
         {id === 'season' && <Link className={styles.action} prefetch={false} href={motionLink('season')}>{say('seasonLink')}</Link>}
         {!grid && <button className={styles.action} type="button" aria-expanded={expanded}
           aria-controls={heading + '-cards'} onClick={() => setExpanded(!expanded)}>
-          {say(expanded ? 'collapse' : 'expand')}
+          {isTrends && !expanded ? t('musicDiscover.home.seeAll') : say(expanded ? 'collapse' : 'expand')}
         </button>}
       </header>
+      {isTrends && expanded && <label className={styles.search}>
+        <input type="search" aria-label={t('trends.search')} placeholder={t('trends.search')} maxLength={80}
+          value={search} onChange={event => setSearch(event.target.value)} />
+        <Icon name="search" size={18} />
+      </label>}
+      {!visible.length && <p role="status">{t('presets.search.empty')}</p>}
       <div className={styles.viewport}>
         <div ref={track} id={heading + '-cards'} className={scrollable ? styles.track : styles.grid}>
-          {items.map(card => <Poster prices={prices} key={card.id} card={card} say={say} />)}
+          {visible.map(card => <Poster prices={prices} key={card.id} card={card} say={say} onTrend={onTrend}
+            draftLabel={card.trend && t(trendModel(card.trend, available) ? 'trends.draft' : 'trends.preview')} />)}
         </div>
         {scrollable && <>
           <button type="button" className={styles.back} aria-label={say('previous')} disabled={edges.start}
@@ -167,7 +171,7 @@ function Discovery({ query, setQuery, filter, setFilter, say }) {
   );
 }
 
-export default function StudioGallery({ home = false, shelvesOnly = false }) {
+export default function StudioGallery({ home = false, shelvesOnly = false, videoTrends = false }) {
   const { t } = useI18n();
   const say = (key, fallback = galleryCopy[key], vars) => tOr(t, 'app.studioGallery.' + key, fallback, vars);
   const { models, live, loading } = useCatalog();
@@ -182,6 +186,9 @@ export default function StudioGallery({ home = false, shelvesOnly = false }) {
       return [item.id, total ? label('projectGenerate', { total }) : label('priceSettings')];
     }));
   }, [models, live, loading, t]);
+  const [selectedTrend, setSelectedTrend] = useState(null);
+  const available = live ? models : [];
+  const rows = videoTrends ? (home ? homeRows : videoRows) : shelves;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
   const term = query.trim().toLowerCase();
@@ -193,8 +200,8 @@ export default function StudioGallery({ home = false, shelvesOnly = false }) {
   });
   return (
     <div className={styles.gallery} data-testid="studio-gallery">
-      {home ? <Rail prices={prices} id="season" items={seasonal} say={say} grid /> :
-        !shelvesOnly && <Discovery {...{ query, setQuery, filter, setFilter, say }} />}
+      {home && !videoTrends && <Rail prices={prices} id="season" items={seasonal} say={say} grid />}
+      {!home && !shelvesOnly && <Discovery {...{ query, setQuery, filter, setFilter, say }} />}
       {results ? <div>
         <div className={styles.summary}>
           <span role="status">{!results.length ? say('empty') : results.length === 1 ? say('single') :
@@ -203,7 +210,10 @@ export default function StudioGallery({ home = false, shelvesOnly = false }) {
         </div>
         {results.length ? <Rail prices={prices} id="results" items={results} say={say} grid /> :
           <Rail prices={prices} id="remix" items={recommendations} say={say} />}
-      </div> : shelves.map(([id, items]) => <Rail prices={prices} key={id} id={id} items={items} say={say} />)}
+      </div> : rows.map(([id, items]) => <Rail prices={prices} key={id} id={id} items={items} say={say}
+        grid={id === 'season'} available={available} onTrend={videoTrends && id === 'trending' ? setSelectedTrend : undefined} />)}
+      {videoTrends && selectedTrend && <TrendDialog item={selectedTrend} model={trendModel(selectedTrend, available)}
+        t={t} returnPath="/app/trends" close={() => setSelectedTrend(null)} />}
     </div>
   );
 }
