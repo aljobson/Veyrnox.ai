@@ -123,17 +123,15 @@ function FrameShape({ ratio }) {
   </svg>;
 }
 
-function Settings({ model, choices, showModels, nameOf, priceReady, setModelId, ratio, setAspect, seconds, setSeconds, tier, setResolution, saveSize, setSaveSize, say, t }) {
+function Settings({ model, choices, showModels, nameOf, priceReady, ratio, setAspect, seconds, setSeconds, tier, setResolution, saveSize, setSaveSize, say, t }) {
   const descriptionId = useId();
   const video = model.kind === 'video';
-  const variants = resolutionVariants(model.id, choices);
   const size = tierLabel(tier) || resolutionLabel(model, choices);
-  // Resolution may select a tier of this video model, never a different model.
-  const pool = video ? [model] : variants.length ? variants.map(row => row.model) : choices;
-  const native = priceReady ? nativeSizeChoices(pool.map(item => ({ model: item, durations: item.durations })),
-    model.id, seconds, ({ model: item }) => (item.resolutionTiers?.options || [null]).map(option => ({
-      label: tierLabel(option) || resolutionLabel(item, choices),
-      tierId: option?.id || '', price: unitPrice(item, option, seconds),
+  // A generation size belongs to the selected model. Only Models can switch it.
+  const native = priceReady ? nativeSizeChoices([{ model, durations: model.durations }],
+    model.id, seconds, () => (model.resolutionTiers?.options || [null]).map(option => ({
+      label: tierLabel(option) || resolutionLabel(model, choices),
+      tierId: option?.id || '', price: unitPrice(model, option, seconds),
     }))) : [];
   const exports = outputSizes(model.kind);
   const shapes = ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'];
@@ -142,9 +140,10 @@ function Settings({ model, choices, showModels, nameOf, priceReady, setModelId, 
   return <div className={styles.settings}>
     {!!model.aspects?.length && <fieldset>
       <legend>{say('aspect')}</legend>
-      <div className={styles.segments} data-shapes={video || undefined}>
+      <div className={styles.segments} data-shapes={video || undefined}
+        data-image-grid={!video && aspects.length > 6 || undefined}>
         {aspects.map(value => <button key={value} type="button" onClick={() => setAspect(value)}
-          aria-pressed={ratio === value}><FrameShape ratio={value} />{value}</button>)}
+          data-auto={value === 'auto' || undefined} aria-pressed={ratio === value}><FrameShape ratio={value} />{value}</button>)}
       </div>
     </fieldset>}
     {video && <fieldset>
@@ -155,28 +154,26 @@ function Settings({ model, choices, showModels, nameOf, priceReady, setModelId, 
     </fieldset>}
     {native.length ? <fieldset>
       <legend>{say(video ? 'resolution' : 'generateSize')}</legend>
-      <div className={styles.segments}>
+      {!video && native.length === 1 ? <div className={styles.fixed}>
+        <p data-native-size={native[0].label}>{native[0].label} · {creditLabel(native[0].price)}</p>
+        {showModels && <button type="button" onClick={showModels}>{say('models')}<Icon name="chevronDown" size={13} /></button>}
+      </div> : <div className={styles.segments}>
         {(video ? exports : native.map(option => option.label)).map(label => {
           const choice = native.find(option => option.label === label);
           if (!choice) return <button key={label} type="button" disabled>{label}</button>;
-          const { tierId, offer, price } = choice;
-          const item = offer.model;
-          const description = nameOf(item) + ' · ' + creditLabel(price);
+          const { tierId, price } = choice;
+          const description = nameOf(model) + ' · ' + creditLabel(price);
           return <button key={label} type="button" aria-label={label} aria-describedby={descriptionId + '-' + label}
-            data-native-size={label} title={description} aria-pressed={model.id === item.id && size === label}
-            onClick={() => {
-              if (item.id !== model.id) setModelId(item.id);
-              setResolution({ model: item.id, id: tierId });
-            }}>
+            data-native-size={label} title={description} aria-pressed={size === label}
+            onClick={() => setResolution({ model: model.id, id: tierId })}>
             <strong>{label}</strong>
-            {!video && <><small className="max-w-full text-wrap break-words leading-tight">{nameOf(item)}</small>
-              <small>{creditLabel(price)}</small></>}
+            {!video && <small>{creditLabel(price)}</small>}
           </button>;
         })}
         {native.map(({ label, offer, price }) => <span key={label + '-description'} id={descriptionId + '-' + label} hidden>
           {nameOf(offer.model)} · {creditLabel(price)}
         </span>)}
-      </div>
+      </div>}
     </fieldset> : size && <fieldset><legend>{say('resolution')}</legend><p>{size}</p></fieldset>}
     <details className={styles.save} open={!video || !!saveSize}>
       <summary>{say('saveSize')}{saveSize && ' · ' + saveSize}</summary>

@@ -5,12 +5,11 @@ const box = (type, payload) => {
   return bytes;
 };
 const join = (...parts) => Buffer.concat(parts);
-export function lipSyncMp4({ movieScale = 10000, video = 7.2, movie = video, audio = null, duplicateVideo = false, handler = 'vide', enabled = true, edit = null, composition = false, compositionOffset = null, compositionOffsets = null, sampleCount = 180, duplicateHandler = false } = {}) {
-  const scale = 10000;
+export function lipSyncMp4({ movieScale = 10000, scale = 10000, width = 640, height = 360, video = 7.2, movie = video, audio = null, duplicateVideo = false, handler = 'vide', enabled = true, edit = null, composition = false, compositionOffset = null, compositionOffsets = null, sampleCount = 180, duplicateHandler = false } = {}) {
   function track(seconds, kind) {
     const tkhd = Buffer.alloc(84); tkhd[3] = enabled ? 3 : 0;
     tkhd.writeUInt32BE(Math.ceil(seconds * movieScale - 1e-6), 20);
-    if (kind !== 'soun') { tkhd.writeUInt32BE(640 * 65536, 76); tkhd.writeUInt32BE(360 * 65536, 80); }
+    if (kind !== 'soun') { tkhd.writeUInt32BE(width * 65536, 76); tkhd.writeUInt32BE(height * 65536, 80); }
     const mdhd = Buffer.alloc(24); mdhd.writeUInt32BE(scale, 12); mdhd.writeUInt32BE(Math.round(seconds * scale), 16);
     const hdlr = Buffer.alloc(24); hdlr.write(kind, 8);
     const stts = Buffer.alloc(16); stts.writeUInt32BE(1, 4); stts.writeUInt32BE(sampleCount, 8); stts.writeUInt32BE(Math.round(seconds * scale / sampleCount), 12);
