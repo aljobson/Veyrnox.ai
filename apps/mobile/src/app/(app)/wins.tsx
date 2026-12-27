@@ -3,6 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Card, Text, themedStyles, useThemedStyles } from '../../components/ui';
 import { LoadingSkeleton } from '../../components/LoadingSkeleton';
+import { WinsHero } from '../../components/wins/WinsHero';
 import { WinsYearSections } from '../../components/wins/WinsYearSections';
 import { useYourWins } from '../../lib/useYourWins';
 import { t, plural, formatNumber, getLocale } from '../../lib/i18n';
@@ -18,17 +19,7 @@ export default function YourWinsScreen() {
         <Text variant="title1" accessibilityRole="header">{t('wins.title')}</Text>
         {loading ? <LoadingSkeleton variant="dashboard" /> : !value ? <Text>{t('wins.unavailable')}</Text> : <>
             <View style={styles.switch}>{(['week', 'all'] as const).map(key => <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: range === key }} onPress={() => setRange(key)} style={[styles.choice, range === key && styles.selected]}><Text>{t(`wins.${key}`)}</Text></Pressable>)}</View>
-            <Card style={styles.panel}>
-                <Text accessibilityRole="header">{t('wins.creations')}</Text>
-                <Text style={[styles.number, styles.total]}>{formatNumber(value.creations.total)}</Text>
-                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.bar}>{Object.entries(value.creations.by_type).map(([kind, n]) => n > 0 && <View key={kind} style={[styles[kind as 'image' | 'video' | 'audio' | 'other'], { flex: n }]} />)}</View>
-                <View style={styles.legend}>{Object.entries(value.creations.by_type).map(([kind, n]) => (kind !== 'other' || n > 0) && <View style={styles.legendItem} key={kind}><View style={[styles.dot, styles[kind as 'image' | 'video' | 'audio' | 'other']]} /><Text style={styles.number}>{t(`wins.${kind === 'video' ? 'videoType' : kind}`)}: {formatNumber(n)}</Text></View>)}</View>
-            </Card>
-            <Text variant="title2" accessibilityRole="header">{t('wins.what')}</Text>
-            <Row label={t('wins.video')} value={t('wins.duration', { minutes: formatNumber(Math.floor(value.video_seconds / 60)), seconds: formatNumber(value.video_seconds % 60) })} />
-            <Row label={t('wins.credits')} value={formatNumber(value.credits_used)} />
-            <Row label={t('wins.posts')} value={formatNumber(value.posts)} />
-            {value.views && <><Row label={t('wins.views')} value={formatNumber(value.views.total)} /><Text variant="caption">{t('wins.reported', { networks: value.views.networks.join(', ') })}</Text></>}
+            <WinsHero value={value} />
             <WinsYearSections data={data} period={value} dateText={dateText} />
             {data.streak && <View style={styles.section}>
                 <Text variant="title2" accessibilityRole="header">{t('wins.streak')}</Text>
@@ -55,14 +46,7 @@ const sheets = themedStyles(p => ({
     switch: { flexDirection: 'row', gap: ds.space.sm },
     choice: { minHeight: 44, paddingHorizontal: ds.space.lg, justifyContent: 'center', borderRadius: ds.radius.pill, borderWidth: 1, borderColor: p.borderSubtle },
     selected: { borderColor: p.accent, backgroundColor: p.accentSubtle },
-    panel: { padding: ds.space.lg, gap: ds.space.md },
-    total: { fontSize: 56, lineHeight: 64 },
     number: { fontVariant: ['tabular-nums'] },
-    bar: { height: 12, flexDirection: 'row', borderRadius: 6, overflow: 'hidden', backgroundColor: p.borderSubtle },
-    image: { backgroundColor: p.accent }, video: { backgroundColor: p.iris }, audio: { backgroundColor: p.warning }, other: { backgroundColor: p.textSecondary },
-    legend: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.md },
-    legendItem: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
-    dot: { width: 8, height: 8, borderRadius: 4 },
     row: { flexDirection: 'row', justifyContent: 'space-between', gap: ds.space.md },
     label: { flex: 1 }, section: { gap: ds.space.md },
     days: { flexDirection: 'row', gap: ds.space.sm },

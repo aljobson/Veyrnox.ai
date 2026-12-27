@@ -5,6 +5,7 @@ import YourWinsScreen from '../src/app/(app)/wins';
 import type { YourWins } from '../src/lib/yourWins';
 const mockFetch = jest.fn();
 const mockApi = {};
+jest.mock('../src/components/wins/LatestCreations', () => ({ LatestCreations: () => null }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'loading-viewer', subscribeCacheUser: () => () => {} }));
 jest.mock('../src/lib/yourWins', () => ({ YOUR_WINS_ENABLED: true, subscribeYourWinsStale: () => () => {}, fetchYourWins: (...args: unknown[]) => mockFetch(...args) }));

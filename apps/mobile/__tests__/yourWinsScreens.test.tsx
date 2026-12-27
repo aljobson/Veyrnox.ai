@@ -5,6 +5,7 @@ import YourWinsScreen from '../src/app/(app)/wins';
 import type { YourWins } from '../src/lib/yourWins';
 let mockData: YourWins | null = null;
 const mockPush = jest.fn();
+jest.mock('../src/components/wins/LatestCreations', () => ({ LatestCreations: () => null }));
 jest.mock('../src/lib/useYourWins',()=>({useYourWins:()=>({data:mockData,loading:false})}));
 jest.mock('expo-router',()=>({useRouter:()=>({push:mockPush}),Stack:{Screen:()=>null}}));
 jest.mock('../src/components/VeyCardPeek',()=>({VeyCardPeek:()=>null,peekRoom:()=>40}));

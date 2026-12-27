@@ -6648,6 +6648,8 @@ export default {
   "wins.days.other": "{count} дней",
   "wins.checked": "Отметка есть",
   "wins.empty": "Нет отметки",
+  "wins.latest": "Последние работы",
+  "wins.openLibrary": "Открыть библиотеку",
   "wins.highlights": "Главное",
   "wins.favourite": "Любимая модель",
   "wins.biggestSpend": "Самые большие траты",
