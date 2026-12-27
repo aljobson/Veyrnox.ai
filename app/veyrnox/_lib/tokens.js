@@ -173,7 +173,9 @@ export const ASPECT_RATIOS = ['16:9', '9:16', '1:1', '4:3', '3:4', '3:2', '2:3',
 /** The same aspect choices Create exposes: only values declared by the provider contract. */
 export function modelAspectRatios(model) {
   if (!model) return [];
-  return Array.isArray(model.aspects) ? ASPECT_RATIOS.filter((aspect) => model.aspects.includes(aspect)) : [];
+  if (!Array.isArray(model.aspects)) return [];
+  const shapes = ASPECT_RATIOS.filter(aspect => model.aspects.includes(aspect));
+  return model.kind === 'video' && model.aspects.includes('auto') ? [...shapes, 'auto'] : shapes;
 }
 export const RESOLUTIONS = ['1K', '2K', '4K'];
 
