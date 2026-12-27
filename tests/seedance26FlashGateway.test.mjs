@@ -68,8 +68,8 @@ async function order(model, inputs, { request = {}, start = pngHead(), end = png
 
 const paired = { consent: true, references: [END, START] };
 test('Kling Standard orders by role across Library and upload, preserving each confirmed duration price', async () => {
-    for (const duration_seconds of [5, 10, 15]) {
-        const credits = 105 * duration_seconds / 5;
+    for (let duration_seconds = 3; duration_seconds <= 15; duration_seconds++) {
+        const credits = 105 * Math.ceil(duration_seconds / 5);
         const { status, body, debits, sent, records } = await order(PHOTO, { duration_seconds }, { request: { ...paired, confirmed_credits: credits } });
         assert.equal(status, 200, JSON.stringify(body));
         assert.deepEqual(debits, [credits]);
@@ -100,8 +100,8 @@ test('public frame pairs use the ordinary account and prices, with no owner proo
     assert.equal(listed[0].capabilities.media.endImage.required, false);
     assert.equal(listed[0].capabilities.media.endImage.maxFiles, 1);
     const viewer = { admin: false, aal: 'aal1' };
-    for (const duration_seconds of [5, 10, 15]) {
-        const credits = duration_seconds * 21;
+    for (let duration_seconds = 3; duration_seconds <= 15; duration_seconds++) {
+        const credits = 105 * Math.ceil(duration_seconds / 5);
         const result = await order(PHOTO, { duration_seconds }, { ...viewer, request: { ...paired, max_charge_credits: credits } });
         assert.equal(result.status, 200, JSON.stringify(result.body));
         assert.deepEqual(result.debits, [credits]);
@@ -184,22 +184,40 @@ test('a length nobody sells is still refused at the boundary', async () => {
 
 test('happywan keeps the duration and billed units in sync', async () => {
     const row = { ...FLASH, id: 'happywan', provider_endpoint: 'crun:happywan-t2v', credits_5s: 105 };
-    for (let seconds = 5; seconds <= 45; seconds += 5) {
+    for (let seconds = 2; seconds <= 45; seconds++) {
         const { status, body, debits, sent } = await order(row, { duration_seconds: seconds });
         assert.equal(status, 200, JSON.stringify(body));
-        assert.deepEqual(debits, [row.credits_5s * seconds / 5]);
+        assert.deepEqual(debits, [row.credits_5s * Math.ceil(seconds / 5)]);
         assert.equal(sent[0].input.duration, seconds);
     }
 });
 
 test('magi-2 keeps the duration and billed units in sync', async () => {
     const row = { ...FLASH, id: 'magi-2', provider_endpoint: 'crun:sandai/magi-2-t2v', credits_5s: 128 };
-    for (let seconds = 5; seconds <= 30; seconds += 5) {
+    for (let seconds = 4; seconds <= 30; seconds++) {
         const { status, body, debits, sent } = await order(row, { duration_seconds: seconds });
         assert.equal(status, 200, JSON.stringify(body));
-        assert.deepEqual(debits, [row.credits_5s * seconds / 5]);
+        assert.deepEqual(debits, [row.credits_5s * Math.ceil(seconds / 5)]);
         assert.equal(sent[0].input.duration, seconds);
     }
+});
+
+test('whole seconds stay bound to the exact offer, contract and approved price', async () => {
+    const happyWan = { ...FLASH, id: 'happywan', provider_endpoint: 'crun:happywan-t2v', credits_5s: 105 };
+    const magi = { ...FLASH, id: 'magi-2', provider_endpoint: 'crun:sandai/magi-2-t2v', credits_5s: 128 };
+    for (const [row, values] of [
+        [PHOTO, [2, 3.5, 16, '7']], [happyWan, [1, 46, 4.5, '25']], [magi, [3, 31, 7.8, null]],
+        [FLASH, [4, 6, 29]], [{ ...happyWan, provider_endpoint: magi.provider_endpoint }, [2, 44]],
+    ]) {
+        for (const duration_seconds of values) {
+            const result = await order(row, { duration_seconds }, row === PHOTO ? { request: paired } : {});
+            assert.equal(result.status, 400, JSON.stringify({ duration_seconds, body: result.body }));
+            assert.deepEqual([result.debits, result.sent], [[], []]);
+        }
+    }
+    const stale = await order(PHOTO, { duration_seconds: 6 }, { request: { ...paired, confirmed_credits: 105 } });
+    assert.ok(stale.status >= 400 && stale.status < 500);
+    assert.deepEqual([stale.debits, stale.sent], [[], []]);
 });
 
 test('automatic framing reaches the selected text model at the same price', async () => {

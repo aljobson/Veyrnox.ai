@@ -75,7 +75,9 @@ export function CreateModelList({
               <div role="group" aria-label={t("pricing.col.model")} aria-describedby={linkedTemplate ? 'create-template-model-note' : undefined} className="flex flex-col gap-2">
                 {pickerModels.map((m) => {
                   const lengths = catalogStatus === 'live' ? videoLengths(m) : [];
-                  const priceUnit = lengths.length > 1 && m.durations[0] === VIDEO_UNIT_SECONDS ? ` / ${lengths[0]}` : '';
+                  const unitIndex = m.durations?.indexOf(VIDEO_UNIT_SECONDS) ?? -1;
+                  const priceUnit = lengths.length > 1 && lengths[unitIndex] ? ` / ${lengths[unitIndex]}` : '';
+                  const continuous = lengths.length > 5 && m.durations.every((s, index) => s === m.durations[0] + index);
                   const issue = modelSwapIssue(m);
                   const reason = issue ? modelSwapIssueText(issue) : '';
                   const reasonId = reason ? `create-model-reason-${m.id}` : undefined;
@@ -96,7 +98,7 @@ export function CreateModelList({
                       {modelId === m.id ? <Icon name="check" size={14} /> : null}
                       <span className="min-w-0 text-start">
                         <span className="block break-words text-sm font-bold">{m.name}</span>
-                        {lengths.length > 1 && <span className="mt-0.5 block text-xs text-vx-fg-muted">{lengths.join(' · ')}</span>}
+                        {lengths.length > 1 && <span className="mt-0.5 block text-xs text-vx-fg-muted">{continuous ? `${lengths[0]}–${lengths.at(-1)}` : lengths.join(' · ')}</span>}
                       </span>
                       {m.gated && (
                         <span className="text-xs font-semibold text-vx-money shrink-0">{t("app.create.premium")}</span>

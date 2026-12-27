@@ -36,8 +36,9 @@ export function modelPriceUnit(model, t = ENGLISH) {
     const sourceLimit = sourceDurationLimit(model);
     if (sourceLimit) return t('unit.videoSource', { n: sourceLimit });
     const durations = model?.durations?.length ? model.durations : [5];
-    const base = outputDurationLabel({ ...model, kind }, durations[0]).replace(/s$/i, ' s');
-    const doubles = durations.includes(10) && durations[0] === 5;
+    const priceUnit = durations.includes(5) ? 5 : durations[0];
+    const base = outputDurationLabel({ ...model, kind }, priceUnit).replace(/s$/i, ' s');
+    const doubles = durations.includes(10) && priceUnit === 5;
     return t(doubles ? 'unit.videoClipDouble' : 'unit.videoClip', { base });
   }
   const stems = model?.outputStems || model?.capabilities?.outputStems;
