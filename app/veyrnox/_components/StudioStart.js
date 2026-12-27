@@ -6,7 +6,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { studioStart } from '../../../lib/i18n/messages/motion/studioStart.mjs';
 import { publicModelId } from '../../../lib/publicModelIds.js';
-import { activeTierOf, unitPrice } from '../_lib/createSwitchPrice';
+import { activeTierOf, sizeForDraft, unitPrice } from '../_lib/createSwitchPrice';
 import { promptModels } from '../_lib/starterModels';
 import { distinctShelfNames } from '../_lib/tokens';
 import { outputDurationLabel } from '../_lib/chatMedia';
@@ -65,10 +65,11 @@ export function StudioComposer(props) {
     ? (sound?.model === model.id ? sound.value : model.presentation?.audioIncluded ?? true) : undefined;
   const [output, setOutput] = useState(null);
   const saveSize = output?.kind === kindNow ? output.size : '';
-  const tier = activeTierOf(model, resolution?.model === model.id ? resolution.id : '');
-  const cost = unitPrice(model, tier, seconds);
   const options = model.aspects || [];
   const ratio = options.includes(aspect) ? aspect : options[0];
+  const sized = sizeForDraft(model, seconds + 's', ratio, !priceReady || refs.attached);
+  const tier = activeTierOf(sized, resolution?.model === model.id ? resolution.id : '');
+  const cost = unitPrice(sized, tier, seconds);
   function submit(event) {
     event.preventDefault();
     if (refs.blocked || promptTooLong) return;
@@ -108,8 +109,9 @@ export function StudioComposer(props) {
       <div className={styles.controls}>
         {music ? <span>{t('slip.quoted')}</span> : <>
           {!!choices.length && <StudioPicker attached={refs.attached} reference={refs.options} saveSize={saveSize}
-            setSaveSize={size => setOutput({ kind: kindNow, size })} {...{ video, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
-            ratio, setAspect, tier, setResolution, priceReady, say, t, audioEnabled, setSound }} />}
+            setSaveSize={size => setOutput({ kind: kindNow, size })} {...{ video, model: sized, choices, setModelId, nameOf, seconds, lengths,
+            setSeconds: value => { if (tier?.seconds && value !== seconds) setResolution(null); setSeconds(value); },
+            ratio, setAspect: value => { if (tier?.aspect && value !== ratio) setResolution(null); setAspect(value); }, tier, setResolution, priceReady, say, t, audioEnabled, setSound }} />}
         </>}
         <button type="submit" className={styles.generate} disabled={promptTooLong || refs.blocked}>
           {t('slip.generate')}

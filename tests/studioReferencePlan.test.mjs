@@ -165,3 +165,14 @@ test('the selected video controls all rail stops and their billable options', ()
   }
   assert.deepEqual(videoLengthChoices(flash, () => ({ label: '8s', price: null })), []);
 });
+
+test('generation sizes retain native prices and tier ids even outside the export presets', () => {
+  const sizes = (kind, labels) => nativeSizeChoices([{ model: { kind, id: 'a', modality: 'text-to-' + kind },
+    durations: [15] }], 'a', 15, () => labels.map((label, i) => ({ label, tierId: String(i), price: 10 + i })))
+    .map(({ label, tierId, price }) => [label, tierId, price]);
+  assert.deepEqual(sizes('video', ['768P', ' 512p ', '4k', '720P', '480.5p', '1K', '7 20p', '2p']),
+    [['512p', '1', 11], ['720p', '3', 13], ['768p', '0', 10], ['4K', '2', 12]]);
+  assert.deepEqual(sizes('image', ['2K', '1.5k', '1K', '720p', '', null]),
+    [['1K', '2', 12], ['1.5K', '1', 11], ['2K', '0', 10]]);
+  assert.deepEqual(sizes('video', ['720p', '720P', '1080p']), [['1080p', '2', 12]]);
+});

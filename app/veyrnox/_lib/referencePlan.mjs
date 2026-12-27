@@ -162,14 +162,32 @@ const supportsDuration = (offer, kind, seconds) =>
   kind !== 'video' ||
   (Array.isArray(offer.durations) && offer.durations.some((d) => d === seconds));
 
-// Returns the choice fields if valid, otherwise null. Never guesses or converts.
-const readChoice = (raw, sizes) => {
-  if (raw === null || typeof raw !== 'object') return null;
-  const { label, tierId, price } = raw;
-  if (!sizes.includes(label)) return null;
-  if (typeof tierId !== 'string') return null; // empty allowed for fixed pricing
-  if (!isPositiveInteger(price)) return null;
-  return { label, tierId, price };
+const SIZE_LABEL = /^([1-9]\d*)(?:\.(\d*[1-9]))?([pk])$/i;
+const MIN_LINES = 144;
+const MAX_LINES = 4320;
+const MAX_THOUSANDS = 16;
+
+// Supplier labels like ' 768P ' or '1.5k' become '768p' and '1.5K'. Fractional
+// line counts and out-of-range values are refused, never rounded.
+const readSize = (raw, kind) => {
+  if (typeof raw !== 'string') return null;
+  const match = SIZE_LABEL.exec(raw.trim());
+  if (!match) return null;
+  const [, whole, fraction, unit] = match;
+  const isK = unit.toLowerCase() === 'k';
+  if (fraction && !isK) return null;
+  if (kind === 'image' && !isK) return null;
+  if (kind === 'video' && isK && Number(whole) < 2) return null;
+  const value = Number(fraction ? `${whole}.${fraction}` : whole);
+  if (isK ? value > MAX_THOUSANDS : value < MIN_LINES || value > MAX_LINES) return null;
+  return { label: `${whole}${fraction ? `.${fraction}` : ''}${isK ? 'K' : 'p'}`, unit: isK ? 1 : 0, value };
+};
+
+// The model owns generation tiers. outputSizes is for local export only.
+const readChoice = (raw, kind) => {
+  const size = readSize(raw?.label, kind);
+  if (!size || typeof raw.tierId !== 'string' || !isPositiveInteger(raw.price)) return null;
+  return { ...size, tierId: raw.tierId, price: raw.price };
 };
 
 // Current-model choices win; otherwise the lowest price. Strict comparison keeps
@@ -205,7 +223,6 @@ export function nativeSizeChoices(offers, currentId, seconds, resolve) {
   if (gated || premium || !currentId) return [];
   if (!isKnownKind(kind) || !isNonEmptyString(modality)) return [];
 
-  const sizes = outputSizes(kind);
   const bestBySize = new Map();
 
   for (const offer of offers) {
@@ -215,10 +232,19 @@ export function nativeSizeChoices(offers, currentId, seconds, resolve) {
     if (model.gated || model.premium) continue;
     if (!supportsDuration(offer, kind, seconds)) continue;
 
+    const rows = new Map();
+    const conflicts = new Set();
+    for (const raw of resolve(offer, seconds) || []) {
+      const choice = readChoice(raw, kind);
+      if (!choice) continue;
+      const seen = rows.get(choice.label);
+      if (!seen) rows.set(choice.label, choice);
+      else if (seen.tierId !== choice.tierId || seen.price !== choice.price) conflicts.add(choice.label);
+    }
+
     const isCurrent = model.id === currentId;
-    for (const raw of resolve(offer, seconds)) {
-      const choice = readChoice(raw, sizes);
-      if (choice === null) continue;
+    for (const choice of rows.values()) {
+      if (conflicts.has(choice.label)) continue;
       const candidate = { offer, ...choice, isCurrent };
       if (beats(candidate, bestBySize.get(choice.label))) {
         bestBySize.set(choice.label, candidate);
@@ -226,10 +252,7 @@ export function nativeSizeChoices(offers, currentId, seconds, resolve) {
     }
   }
 
-  return sizes
-    .filter((size) => bestBySize.has(size))
-    .map((size) => {
-      const { offer, label, tierId, price } = bestBySize.get(size);
-      return { offer, label, tierId, price };
-    });
+  return [...bestBySize.values()]
+    .sort((a, b) => a.unit - b.unit || a.value - b.value)
+    .map(({ offer, label, tierId, price }) => ({ offer, label, tierId, price }));
 }

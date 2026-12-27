@@ -38,3 +38,12 @@ test('the modular model picker exposes all-price filtering, search and recovery'
   assert.match(picker, /app\.create\.modelPicker\.none/);
   assert.match(picker, /app\.create\.modelPicker\.showAll/);
 });
+
+test('numbered releases in Create match Studio without substituting an available variant', () => {
+  const flash = { id: 'flash', name: 'Seedance 2.6 Flash', kind: 'video' };
+  const plain = { id: 'plain', name: 'Seedance 2.6', kind: 'video' };
+  assert.deepEqual(filterModelsForPicker([flash], 'Seedance 2.6'), []);
+  assert.deepEqual(filterModelsForPicker([flash, plain], 'seedance 2.6'), [plain]);
+  assert.deepEqual(filterModelsForPicker([flash], 'Seedance 2.6 Flash'), [flash]);
+  assert.deepEqual(filterModelsForPicker([flash, plain], 'Seedance'), [flash, plain]);
+});

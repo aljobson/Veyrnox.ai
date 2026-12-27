@@ -42,7 +42,8 @@ function tierLabel(tier) {
 
 function lengthSteps(model, tier) {
   return videoLengthChoices(model, seconds => ({
-    label: outputDurationLabel(model, seconds), price: unitPrice(model, tier, seconds),
+    label: outputDurationLabel(model, seconds),
+    price: unitPrice(model, tier?.seconds && tier.seconds !== seconds ? activeTierOf(model) : tier, seconds),
   }));
 }
 
@@ -154,20 +155,17 @@ function Settings({ model, choices, showModels, nameOf, priceReady, ratio, setAs
     </fieldset>}
     {native.length ? <fieldset>
       <legend>{say(video ? 'resolution' : 'generateSize')}</legend>
-      {!video && native.length === 1 ? <div className={styles.fixed}>
+      {native.length === 1 ? <div className={styles.fixed}>
         <p data-native-size={native[0].label}>{native[0].label} · {creditLabel(native[0].price)}</p>
         {showModels && <button type="button" onClick={showModels}>{say('models')}<Icon name="chevronDown" size={13} /></button>}
       </div> : <div className={styles.segments}>
-        {(video ? exports : native.map(option => option.label)).map(label => {
-          const choice = native.find(option => option.label === label);
-          if (!choice) return <button key={label} type="button" disabled>{label}</button>;
-          const { tierId, price } = choice;
+        {native.map(({ label, tierId, price }) => {
           const description = nameOf(model) + ' · ' + creditLabel(price);
           return <button key={label} type="button" aria-label={label} aria-describedby={descriptionId + '-' + label}
-            data-native-size={label} title={description} aria-pressed={size === label}
+            data-native-size={label} title={description} aria-pressed={(tier?.id || '') === tierId}
             onClick={() => setResolution({ model: model.id, id: tierId })}>
             <strong>{label}</strong>
-            {!video && <small>{creditLabel(price)}</small>}
+            <small>{creditLabel(price)}</small>
           </button>;
         })}
         {native.map(({ label, offer, price }) => <span key={label + '-description'} id={descriptionId + '-' + label} hidden>
