@@ -201,6 +201,11 @@ export function buildRequest(target, inputs, { liteProof = false } = {}) {
     const aspect = inputs.aspect_ratio === undefined ? '16:9' : inputs.aspect_ratio;
     if (!spec.aspects.has(aspect)) return { ok: false, error: 'aspect_ratio_unsupported' };
     const veo = target.model.startsWith('google/veo3-1-');
+    const translate = inputs.translate_prompt;
+    if (translate !== undefined && (typeof translate !== 'boolean' || !target.model.startsWith('google/veo3-1-lite-'))) {
+        return { ok: false, error: 'inputs_invalid:translate_prompt' };
+    }
+    const promptOptions = translate === undefined ? {} : { translate_prompt: translate };
     const imageRequest = veo && (inputs.image_url !== undefined || target.model.endsWith('-i2v'));
     if (inputs.img_urls !== undefined || inputs.reference_urls !== undefined || inputs.video_url !== undefined || inputs.audio_url !== undefined || inputs.endImage_url !== undefined
         || (!veo && inputs.image_url !== undefined)) return { ok: false, error: 'input_media_unsupported' };
@@ -213,7 +218,7 @@ export function buildRequest(target, inputs, { liteProof = false } = {}) {
         // Five is the existing UI billing unit; the output remains eight seconds.
         if (inputs.duration_seconds !== undefined && ![5, 8].includes(inputs.duration_seconds)) return { ok: false, error: 'duration_not_supported' };
         return { ok: true, body: { model: target.model.replace(/-t2v$/, '-i2v'), input: {
-            prompt, duration: 8, resolution: '720p', aspect_ratio: aspect, img_urls: [...images],
+            prompt, duration: 8, resolution: '720p', aspect_ratio: aspect, ...promptOptions, img_urls: [...images],
         } } };
     }
     // Only a model sold at more than one resolution reads the caller's tier; the others keep their one priced resolution.
@@ -226,7 +231,7 @@ export function buildRequest(target, inputs, { liteProof = false } = {}) {
         if (!spec.resolutions.has(tier) && !proofSize) return { ok: false, error: 'resolution_not_supported' };
         resolution = tier;
     }
-    const input = { prompt, duration: seconds, resolution, aspect_ratio: aspect };
+    const input = { prompt, duration: seconds, resolution, aspect_ratio: aspect, ...promptOptions };
     if (spec.audio) input.audio = true;
     if (spec.audioField) {
         if (inputs.audio_enabled !== undefined && typeof inputs.audio_enabled !== 'boolean') return { ok: false, error: 'inputs_invalid:audio_enabled' };

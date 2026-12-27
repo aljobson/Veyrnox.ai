@@ -1,4 +1,5 @@
 'use client';
+import { videoPromptOptions, changeVideoPromptOption } from '../../_lib/videoPromptOptions.mjs';
 import { matchesVideo } from '../../_lib/landingDraft';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../../components/I18nProvider';
@@ -112,13 +113,11 @@ export function useCreateState() {
   const [audioDurations, setAudioDurations] = useState({});
   const [aspect, setAspect] = useState('16:9');
   const [frame, setFrame] = useState('');
-  // Output tier (720p … 4k) for models whose provider offers more than the catalog tier; '' = the model's base tier.
   const [sizeChoice, setResolution] = useState('');
   const resolution = typeof sizeChoice === 'string' ? sizeChoice : sizeChoice.model === modelId ? sizeChoice.id : '';
   const [videoSound, setVideoSound] = useState(null);
   const [recoveredPrompt, setRecoveredPrompt] = useState(null); // Recovery has no template provenance; preserve its unedited bytes.
   const [typed, setPrompt] = useState(null); // null until the user types or a draft is restored
-  // Each declared slot holds a file or a Library asset with its preview.
   const [sources, setSources] = useState({});
   const [templateSlotsBusy, setTemplateSlotsBusy] = useState({});
   const [animationPortrait, setAnimationPortrait] = useState(null);
@@ -141,7 +140,6 @@ export function useCreateState() {
   const [plannedFollowup, setPlannedFollowup] = useState(null);
   const [continuationError, setContinuationError] = useState('');
   const [attachNotice, setAttachNotice] = useState('');
-  // A ?model= the catalog does not have: say so instead of silently opening another model.
   const urlModel = useRef('');
   const [missingModel, setMissingModel] = useState(null);
   const [balance, setBalance] = useState(null);
@@ -154,7 +152,6 @@ export function useCreateState() {
   const frameFallback = models.find((m) => m.id === FRAME_MODEL_ID);
   // True while a batch is still being sent, so New generation cannot clear it halfway.
   const [sending, setSending] = useState(false);
-  // useOnlineStatus verifies connectivity with a real request.
   const online = useOnlineStatus();
   const incomingDraft = useRef(false);
   // Keep the requested ratio until the live catalog (or the complete registry-derived
@@ -184,8 +181,9 @@ export function useCreateState() {
   });
   const selectedModel = models.find((m) => m.id === (swap.scene?.swapOffer || modelId));
   const model = selectedModel || null;
-  const offersSound = model?.audioOptions?.length > 1 && model.kind === 'video';
-  const audioEnabled = offersSound ? (videoSound?.model === model.id ? videoSound.value : model.presentation?.audioIncluded ?? true) : undefined;
+  const [promptChoice, setPromptChoice] = useState(null);
+  const promptOptions = videoPromptOptions(model, promptChoice);
+  const audioEnabled = model?.audioOptions?.length > 1 && model.kind === 'video' ? (videoSound?.model === model.id ? videoSound.value : model.presentation?.audioIncluded ?? true) : undefined;
   // Preserve the submitted model while the next draft changes.
   const resultModel = job ? catalogModels.find((m) => m.id === job.model_id) : null;
   const resultModelName = job?.model_name || resultModel?.name || job?.model_id || 'Generation';
@@ -321,7 +319,7 @@ export function useCreateState() {
   const n = canBatchVideo ? videoCount : imageCount(model, count);
   // The server decides what is free; the first `freeLeft` jobs of a batch are, the rest cost the catalog price.
   const freeLeft = freeLeftFor(freeMap, modelId);
-  const formIdentity = useMemo(() => ({}), [swapId, modelId, prompt, duration, aspect, frame, resolution, audioEnabled, n, seed, negative, voice, audioDuration, cinemaOn, cinema, characterOn, character, sources, consent, presetParam, accountEpoch]);
+  const formIdentity = useMemo(() => ({}), [swapId, modelId, prompt, duration, aspect, frame, resolution, audioEnabled, promptChoice, n, seed, negative, voice, audioDuration, cinemaOn, cinema, characterOn, character, sources, consent, presetParam, accountEpoch]);
   const continuation = useRef(null);
   const [batchView, setBatchView] = useState(null);
   const activeBatch = batchView?.identity === formIdentity ? batchView : null;
@@ -403,7 +401,7 @@ export function useCreateState() {
     modelId, draftRecovery, attachConverting, sourcesConverting, inFlight, sending, generating, model, balance, payable,
     unsupportedSource, setError: setSubmitError, catalogStatus, sourceBlocked: sourceBlocked || videoBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
     overLimit, missingSource, missingConsent, missingPrompt, promptTooLong, promptLimit, number, missingVoice, invalidAudioDuration, setSending,
-    duration, isShort, aspectOptions, aspect, continuation, formIdentity, n, unitCost, quote, finalPrompt, activeTier, audioEnabled, seed,
+    duration, isShort, aspectOptions, aspect, continuation, formIdentity, n, unitCost, quote, finalPrompt, activeTier, audioEnabled, promptInputs: promptOptions.inputs, seed,
     negative, voice, audioDuration, loop, uploadSource, strictOwnerProofSources, presetParam, startJobs, addJob,
     activeTemplate, keptTemplate, reloadCatalog, setBatchView, clearJobs, setContinuationError, job, router
   });
@@ -481,6 +479,7 @@ export function useCreateState() {
       : unitCost !== strictVideo.videoFit.credits ? 'requote' : 'length',
     setAspect: edit(setAspect), count, setCount, catalogStatus, reloadCatalog, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(id => { chooseModel(id); setSources(previous => fitSources(models.find(item => item.id === id)?.media, previous)); }),
     modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(setResolution),
+    promptSwitches: promptOptions.switches, togglePrompt: edit(({ key, on }) => setPromptChoice(changeVideoPromptOption(model.id, promptChoice, key, on))),
     audioEnabled, toggleVideoSound: edit(() => setVideoSound({ model: model.id, value: !audioEnabled })), models, frame, setFrame,
     audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, oddlingTransfer, characterOn, setCharacterOn,
     character, setCharacter, seed, setSeed, negative, setNegative, loop, setLoop, takesCamera, cinemaOn, setCinemaOn, cinema,

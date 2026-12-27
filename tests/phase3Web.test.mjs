@@ -12,7 +12,8 @@ import { fallbackModels } from '../app/veyrnox/_lib/modelList.js';
 import { modelPreview } from '../app/veyrnox/_lib/modelPreviews.js';
 
 test('Veo Lite offers 4, 6 and 8 seconds for one priced clip', () => {
-    const [model] = withPublicModelIds(toPublicModels([{id:'veo-3.1-lite-kie',modality:'text-to-video',name:'Veo 3.1 Lite',provider:'crun',provider_endpoint:'crun:google/veo3-1-lite-t2v',credits_5s:23}])).map(catalogOutput);
+    const [model] = withPublicModelIds(toPublicModels([{id:'veo-3.1-lite-kie',modality:'text-to-video',name:'Veo 3.1 Lite (8s)',provider:'crun',provider_endpoint:'crun:google/veo3-1-lite-t2v',credits_5s:23}])).map(catalogOutput);
+    assert.equal(model.name,'Veo 3.1 Lite');
     assert.deepEqual(model.durations,[4,6,8]);
     assert.deepEqual(model.capabilities.lengths,[4,6,8]);
     assert.deepEqual(model.capabilities.presentation.durationByOption,{4:'4',5:'8',6:'6'});

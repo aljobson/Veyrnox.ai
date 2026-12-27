@@ -9,13 +9,22 @@ import { CameraPanel } from '../../_components/CameraPanel';
 import Link from 'next/link';
 
 export function CreateMorePanel({
-    tierOptions, t, audioEnabled, toggleVideoSound, activeTier, setResolution, model, duration, models, chooseModel, frame, setFrame, sourceDurationMax,
+    tierOptions, t, audioEnabled, toggleVideoSound, promptSwitches, togglePrompt, activeTier, setResolution, model, duration, models, chooseModel, frame, setFrame, sourceDurationMax,
     fixedDurationLabel, audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, number, oddlingTransfer,
     characterOn, setCharacterOn, character, setCharacter, isShort, seed, setSeed, negative, setNegative, loop, setLoop,
     takesCamera, cinemaOn, setCinemaOn, cinema, setCinema
 }) {
   const tierLabel = id => tierOptions.find(tier => tier.id === id)?.label || (id === '4k' ? '4K' : id);
-  return (<>              {typeof audioEnabled === 'boolean' && <button type="button" role="switch" aria-checked={audioEnabled}
+  return (<>
+              {promptSwitches?.map(({ key, name, on, disabled }) => (
+                <button key={key} type="button" role="switch" aria-checked={on} disabled={disabled}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full border border-vx-border px-3 py-2 text-xs aria-checked:text-vx-accent disabled:opacity-70"
+                  onClick={() => togglePrompt({ key, on })}>
+                  <span aria-hidden="true" className={`h-2 w-2 rounded-full ${on ? 'bg-vx-accent' : 'bg-vx-fg-faint'}`} />
+                  {t('app.chat.media.' + name)}
+                </button>
+              ))}
+              {typeof audioEnabled === 'boolean' && <button type="button" role="switch" aria-checked={audioEnabled}
                 className="inline-flex items-center gap-2 rounded-full border border-vx-border px-3 py-2 text-xs aria-checked:text-vx-accent"
                 onClick={toggleVideoSound}>
                 <span aria-hidden="true" className={`h-2 w-2 rounded-full ${audioEnabled ? 'bg-vx-accent' : 'bg-vx-fg-faint'}`} />

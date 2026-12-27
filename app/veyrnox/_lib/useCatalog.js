@@ -59,6 +59,7 @@ export function fromApi(models) {
     resolutions: m.capabilities?.inputs?.output_resolution?.values || [],
     resolutionTiers: m.capabilities?.resolutionTiers || null,
     audioOptions: m.capabilities?.inputs?.audio_enabled?.values || [],
+    promptFields: m.capabilities?.inputs,
     // Auto Short (ADR-0029): takes a topic instead of a prompt.
     takesTopic: !!m.capabilities?.inputs?.topic,
     // Clip Editor: edits Library files, so it is started from the Library, never Create.
