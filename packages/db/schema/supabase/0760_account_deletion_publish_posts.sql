@@ -15,7 +15,11 @@ BEGIN
     FROM public.social_posts p JOIN public.social_brands b ON b.id=p.brand_id
    WHERE i.post_id=p.id AND b.owner_user_id=p_user_id AND p.status IN ('draft','scheduled','failed','canceled');
   DELETE FROM public.social_ad_campaigns c USING public.social_posts p, public.social_brands b
-   WHERE c.source_post_id=p.id AND b.id=p.brand_id AND b.owner_user_id=p_user_id AND p.status IN ('draft','scheduled','failed','canceled');
+   WHERE c.source_post_id=p.id AND b.id=p.brand_id AND b.owner_user_id=p_user_id AND p.status IN ('draft','scheduled','failed','canceled')
+     AND c.status='draft' AND c.provider_campaign_id IS NULL;
+  -- A boost that ran keeps its record without the post.
+  UPDATE public.social_ad_campaigns c SET mode='standalone' FROM public.social_posts p JOIN public.social_brands b ON b.id=p.brand_id
+   WHERE c.source_post_id=p.id AND b.owner_user_id=p_user_id AND p.status IN ('draft','scheduled','failed','canceled') AND c.mode='boost';
   UPDATE public.social_approval_reviewers v SET email='deleted-'||v.id::text||'@erased.invalid',comment=NULL
     FROM public.social_approval_requests r JOIN public.social_brands b ON b.id=r.brand_id
    WHERE v.request_id=r.id AND b.owner_user_id=p_user_id;
