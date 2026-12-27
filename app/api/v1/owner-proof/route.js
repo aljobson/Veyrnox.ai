@@ -1,3 +1,4 @@
+import { withLiteSize } from '../../../../lib/veoLite4k.js';
 import { FRAME_OFFER, acceptsFramePair, withEndFrame } from '../../../../lib/klingFrames.js';
 import { ownerProofReceipts } from '../../../../lib/ownerProofReceipts.js';
 import { NextResponse } from 'next/server';
@@ -39,7 +40,7 @@ export async function GET(req) {
             if (veoI2vOffer(row.id) && !await veoI2vAvailable(row, cfg, { ownerProof: true })) continue;
             models.push({ id: publicModelId(row.id), name: publicModelName(row.name), modality: row.modality,
                 credits: row.credits_5s, gated: false, bestValue: row.provider === 'crun',
-                durations: lengthsFor(record), capabilities: publicCapabilities(record) });
+                durations: lengthsFor(record), capabilities: withLiteSize(row, publicCapabilities(record)) });
         }
         return reply({ models });
     } catch { return reply({ error: 'catalog_lookup_failed' }, 502); }

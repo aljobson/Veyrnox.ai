@@ -62,7 +62,7 @@ const PROVIDERS = {
         check: (record, modelRow, inputs) => {
             const target = crun.parseEndpoint(modelRow.provider_endpoint);
             if (!target) return { ok: false, error: 'provider_unsupported' };
-            const built = crun.buildRequest(target, inputs, { liteProof: record?.liteProof === true });
+            const built = crun.buildRequest(target, inputs, { lite4k: record?.lite4k === true });
             if (built.ok && promptOverLimit(record ?? capabilityFor(modelRow.provider_endpoint), inputs)) return { ok: false, error: 'inputs_invalid:prompt' };
             return built;
         },
@@ -71,7 +71,7 @@ const PROVIDERS = {
             cfg: envConfig(),
             reservationKey: `generic:${job.job_id}:${crypto.randomUUID()}`,
             purpose: 'generic.create',
-            submit: (submitJob, submitOptions) => crun.submitTask(submitJob, { ...submitOptions, liteProof: record?.liteProof === true, faceIdentity: options?.faceIdentity === true }),
+            submit: (submitJob, submitOptions) => crun.submitTask(submitJob, { ...submitOptions, lite4k: record?.lite4k === true, faceIdentity: options?.faceIdentity === true }),
         }),
     },
     // Higgsfield (ADR-0256 phase 5): polling only (no callback registered), so a job is accepted only when R2 is
