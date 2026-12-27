@@ -18,7 +18,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 import * as promptBox from '../app/veyrnox/_lib/promptBox.js';
 import { sourceDurationLimit } from '../app/veyrnox/_lib/modelPricing.js';
-import { MODELS } from '../app/veyrnox/_lib/tokens.js';
+import * as tokens from '../app/veyrnox/_lib/tokens.js';
 import { fallbackCapabilitiesFor } from '../lib/fallbackModelCapabilities.js';
 
 const require = createRequire(import.meta.url);
@@ -105,8 +105,25 @@ function text(node) {
 const result = tree => find(tree, node => node.props?.['data-assistant-target'] === 'create.result');
 const button = tree => find(tree, node => node.props?.['data-assistant-target'] === 'create.generate');
 
+test('Create keeps automatic framing for images that declare it without changing numeric defaults', () => {
+  for (const [kind, aspects, expected] of [
+    ['image', ['auto', '3:4', '21:9'], ['3:4', '21:9', 'auto']],
+    ['image', ['16:9', '3:4'], ['16:9', '3:4']],
+    ['video', ['auto', '3:4'], ['3:4']],
+    ['image', [], []],
+  ]) {
+    const page = harness([], { ...image, kind, aspects }, { '../../_lib/tokens': tokens });
+    const picker = () => find(page.render(), node => node.props?.assistantTarget === 'create.aspect');
+    assert.deepEqual(picker()?.props.options || [], expected);
+    if (expected.includes('auto')) {
+      picker().props.onChange('auto');
+      assert.equal(picker().props.value, 'auto');
+    }
+  }
+});
+
 test('Kling O1 keeps the real Create duration ControlRow for both 5s and 10s', () => {
-  const bundled = MODELS.find(model => model.id === 'kling-o1-reference');
+  const bundled = tokens.MODELS.find(model => model.id === 'kling-o1-reference');
   const capabilities = fallbackCapabilitiesFor(bundled.id);
   for (const selected of [bundled, { ...bundled, media: capabilities.media, presentation: capabilities.presentation }]) {
     const row = find(harness([], selected).render(), node => node.props?.assistantTarget === 'create.duration');

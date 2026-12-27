@@ -39,7 +39,7 @@ async function order(model, inputs) {
 }
 
 test('every length sold is admitted, charged by the second and sent as ordered', async () => {
-    for (const [duration_seconds, credits] of [[5, 99], [10, 198], [15, 297], [20, 396], [30, 594]]) {
+    for (const [duration_seconds, credits] of [[5, 99], [10, 198], [15, 297], [20, 396], [25, 495], [30, 594]]) {
         const { status, body, debits, sent } = await order(FLASH, { duration_seconds });
         assert.equal(status, 200, JSON.stringify(body));
         assert.deepEqual(debits, [credits]);
@@ -55,7 +55,7 @@ test('a 1080p order is refused before any charge', async () => {
 });
 
 test('a model with one fixed length refuses a longer clip before any charge', async () => {
-    for (const duration_seconds of [15, 20, 30]) {
+    for (const duration_seconds of [15, 20, 25, 30]) {
         const { status, body, debits, sent } = await order(MAGI, { duration_seconds });
         assert.equal(status, 400);
         assert.equal(body.error, 'duration_not_supported');
@@ -64,7 +64,7 @@ test('a model with one fixed length refuses a longer clip before any charge', as
 });
 
 test('a length nobody sells is still refused at the boundary', async () => {
-    const { status, body, debits } = await order(FLASH, { duration_seconds: 25 });
+    const { status, body, debits } = await order(FLASH, { duration_seconds: 26 });
     assert.equal(status, 400);
     assert.equal(body.error, 'inputs_invalid:duration_seconds');
     assert.deepEqual(debits, []);
