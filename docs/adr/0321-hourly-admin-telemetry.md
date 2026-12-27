@@ -33,8 +33,8 @@ With the switch on, a quiet site showed "Nothing recorded in this period" while 
 This replaces one part of the decision above, that daily totals leave out the same cells as the breakdowns. From migration 0761:
 
 - The daily figure is the sum of every stored view that day. A day with fewer than five views in all is left out.
-- The page, country, device and referrer breakdowns are unchanged: an hourly cell under five views is left out before anything is added up.
-- Days are whole UTC days, whatever window is chosen. With the old rolling start, two windows could be compared to work out what a single hour held.
+- The page, country, device and referrer breakdowns keep their rule: an hourly cell under five views is left out before anything is added up.
+- Every figure covers the same hours: whole UTC days, from the start of the first day in the window. The breakdowns used a rolling start before. With the old rolling start, two windows could be compared to work out what a single hour held.
 - `small_hidden` says whether any cell in the window is under five views, so the page can say figures are hidden. It is a yes or no, not a count.
 
 What this gives away: the daily figure minus a breakdown is the number of views that were left out. It does not say which page, country, device or referrer they had. Someone who refreshes the page through the day can see the current day's figure rise. Only an administrator with the `traffic` permission can read either. This is less protection than the first design. The owner decides whether to accept that by merging this amendment.

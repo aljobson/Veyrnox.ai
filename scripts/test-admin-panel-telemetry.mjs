@@ -54,6 +54,11 @@ try {
  await q("INSERT INTO public.traffic_hourly SELECT (date_trunc('day',now() AT TIME ZONE 'UTC')-interval '1 day'+make_interval(hours=>h)) AT TIME ZONE 'UTC','/','GB','desktop','direct',1 FROM generate_series(0,23) h");
  const yesterday=async days=>(await call('admin_traffic_summary',[owner.auth,days])).days.find(r=>r.day<hour.slice(0,10));
  assert.equal((await yesterday(1)).views,24,'the first day of a window is complete');assert.deepEqual(await yesterday(1),await yesterday(7));
+ // The daily figure and the breakdowns cover the same hours, so the gap between them is exactly the hidden cells.
+ await q("INSERT INTO public.traffic_hourly VALUES((date_trunc('day',now() AT TIME ZONE 'UTC')-interval '1 day') AT TIME ZONE 'UTC','/pricing','DE','mobile','direct',9)");
+ const window=await call('admin_traffic_summary',[owner.auth,1]),sum=rows=>rows.reduce((n,r)=>n+Number(r.views),0);
+ const hidden=Number((await one('SELECT sum(views) AS n FROM public.traffic_hourly WHERE views<5')).n);
+ for(const key of ['paths','countries','devices','referrers'])assert.equal(sum(window.days)-sum(window[key]),hidden,key+' covers the same hours as the daily figure');
  await q("INSERT INTO public.traffic_hourly VALUES(now()-interval '91 days','other','ZZ','other','other',1)");await call('telemetry_ingest',['[]']);
  assert.equal((await one("SELECT count(*)::int n FROM public.traffic_hourly WHERE hour<now()-interval '90 days'")).n,0);
  for(const table of ['traffic_hourly','route_usage_hourly']) {
