@@ -112,3 +112,7 @@ The key is one Worker secret, `APPLE_SIGNIN_KEY`: `{"kid":"<10-character key id>
 - `scripts/test-account-deletion.mjs` (in `ledger-tests.yml`, against the full replay) proves: the erasure and what stays; the ledger and balance unchanged and all four reconcile functions clean; replay at every stage; Frozen, hold, subscription, in-flight and team refusals, including a freeze that lands after the token; expiry and the rate limit; no second sign-up grant; only the service role may call anything; and a guard that fails when a new table references `users` without being classified here.
 - `tests/accountDeletionRoute.test.mjs` and `tests/identityHeaders.test.mjs` cover the routes, the 401 before any outbound call, and the flag.
 - The Account screen (ADR-0110) can wire its disabled button to these two calls.
+
+## Amendment 6 (2026-12-26): Publish rows that held a deletion back
+
+Migration 0764, [ADR-0413](0413-reviews-hold-and-feeds-can-post.md). Deleting the brand's unsent posts failed when a boost draft, a feed item or a review request pointed at one, and the person was refused with no reason. `private.publish_release_posts` releases those rows first. A post that was in review stays as an empty row, because its review log is append-only; the reviewers' emails go. A published link page is taken down. The rest of open question 2 (inbox messages, contacts, analytics) is unchanged.
