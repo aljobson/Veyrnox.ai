@@ -21,6 +21,28 @@ const rows=['edit','extend'].map(task=>({id:`seedance-2.5-${task}`,name:task,act
 const control={id:'visible-control',name:'Visible control',active:true,gated_flag:false,provider:'fal',provider_endpoint:'fal-ai/flux-2-pro',credits_5s:4,modality:'text-to-image'};
 const absent=value=>assert.doesNotMatch(typeof value==='string'?value:JSON.stringify(value),/seedance-2\.5-(edit|extend)/);
 const request=path=>new Request(`https://veyrnox.test${path}`,{headers:{'x-veyrnox-auth-id':'11111111-1111-4111-8111-111111111111','x-veyrnox-auth-client-id':'client'}});
+test('active full-clip offers reach the dedicated uploader with live prices and no proof overlay',async t=>{
+ const before=process.env.APP_RUNTIME_FLAGS;
+ t.after(()=>{process.env.APP_RUNTIME_FLAGS=before;});
+ process.env.APP_RUNTIME_FLAGS='{"seedance25":true}';
+ const {seedance25Models}=await import('../lib/seedance25Client.mjs');
+ const {nativeClipOffer}=await import('../app/veyrnox/_lib/referencePlan.mjs');
+ const {fromApi}=await import('../app/veyrnox/_lib/useCatalog.js');
+ const active=rows.map((row,i)=>({...row,credits_5s:[417,429][i]}));
+ const visible=fromApi(toPublicModels(active));
+ const clip=new Blob(['mp4'],{type:'video/mp4'});
+ assert.deepEqual(seedance25Models(visible).map(row=>row.credits),[417,429]);
+ for(const [mode,index] of [['restyle',0],['extend',1]]){
+  const offer=nativeClipOffer(visible,mode,clip,4.5);
+  assert.equal(offer.id,active[index].id);
+  assert.equal(offer.isEdit,true);
+  assert.equal(nativeClipOffer(visible,mode,clip,index?6.1:10.1),null);
+ }
+ for(const patch of [{active:false},{gated_flag:true}]){
+  assert.deepEqual(seedance25Models(fromApi(toPublicModels(active.map(row=>({...row,...patch}))))),[]);
+ }
+});
+
 test('runtime-off omits both offers from public, pages, sitemap, MCP, developer listings even if catalog rows are active',async t=>{
  t.mock.method(globalThis,'fetch',async url=>{
   assert.equal(new URL(String(url)).pathname,'/rest/v1/model_catalog');

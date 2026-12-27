@@ -91,6 +91,34 @@ test('Kling Standard orders by role across Library and upload, preserving each c
     assert.equal(single.status, 200); assert.equal(single.sent[0].input.img_urls.length, 1); assert.deepEqual(single.debits, [105]);
 });
 
+test('public frame pairs use the ordinary account and prices, with no owner proof privileges', async (t) => {
+    const previous = process.env.APP_RUNTIME_FLAGS;
+    t.after(() => { process.env.APP_RUNTIME_FLAGS = previous; });
+    process.env.APP_RUNTIME_FLAGS = '{"klingEndFrame":true}';
+    const { toPublicModels, normalizeCachedModels } = await import('../lib/publicCatalog.js');
+    const listed = toPublicModels([PHOTO]);
+    assert.equal(listed[0].capabilities.media.endImage.required, false);
+    assert.equal(listed[0].capabilities.media.endImage.maxFiles, 1);
+    const viewer = { admin: false, aal: 'aal1' };
+    for (const duration_seconds of [5, 10, 15]) {
+        const credits = duration_seconds * 21;
+        const result = await order(PHOTO, { duration_seconds }, { ...viewer, request: { ...paired, max_charge_credits: credits } });
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        assert.deepEqual(result.debits, [credits]);
+        assert.equal(result.sent[0].input.img_urls.length, 2);
+        assert.equal(result.records.find(row => row.p_inputs).p_inputs.owner_proof, undefined);
+    }
+    for (const row of [{ ...PHOTO, credits_5s: 104 }, { ...PHOTO, gated_flag: true }, { ...PHOTO, active: false }]) {
+        assert.equal(toPublicModels([row])[0]?.capabilities.media.endImage, undefined);
+        const refused = await order(row, {}, { ...viewer, request: paired });
+        assert.ok(refused.status >= 400);
+        assert.deepEqual([refused.sent, refused.debits], [[], []]);
+    }
+    process.env.APP_RUNTIME_FLAGS = '{}';
+    assert.equal(normalizeCachedModels(listed)[0].capabilities.media.endImage, undefined);
+    assert.equal(toPublicModels([PHOTO])[0].capabilities.media.endImage, undefined);
+});
+
 test('unauthorized or malformed frames never debit or dispatch', async () => {
     for (const options of [
         { request: { ...paired, consent: false } }, { request: { ...paired, references: [END] } },

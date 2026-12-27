@@ -468,7 +468,7 @@ export function useCreateState() {
   }
   const showArtwork = receiptLayout && !jobs.length && !job && !presetParam && !activeTemplate && !keptTemplate && !openingTemplate && swapId === null && !oddlingTransfer && hasCreateArtwork(model?.kind);
   return {
-    canBatchVideo, videoCount, setVideoCount,
+    canBatchVideo, videoCount, setVideoCount, clipCatalog: catalogModels,
     workflowReady: hydrated && catalogStatus === 'live' && !strictVideo && !presetParam && !keptTemplate &&
       !activeTemplate && !animationPortrait && !oddlingTransfer && swapId === null && !missingModel &&
       !draftRecovery.restoring && !draftRecovery.blocked && !activeBatch && !hasJobs && !sending &&
