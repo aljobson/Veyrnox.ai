@@ -128,14 +128,16 @@ test('Wan 2.5 sends 720P single shot with prompt extension off, 5 or 10 s, three
   assert.ok(buildRequest({ model: WAN }, { prompt: 'x'.repeat(1501) }).error);
 });
 
-test('Hailuo and Wan: the public picker is the same on Crun as on kie, and the fallback names Crun', () => {
+test('Hailuo and Wan retain the original controls and add only priced Wan resolutions on Crun', () => {
   for (const { id, kie, crun, credits } of MODELS_727) {
     assert.ok(capabilityFor(crun), crun);
-    assert.deepEqual(
-      publicCapabilities(withRoutePromptLimit(id, capabilityFor(crun))),
-      publicCapabilities(withRoutePromptLimit(id, capabilityFor(kie))),
-      id,
-    );
+    const offered = publicCapabilities(withRoutePromptLimit(id, capabilityFor(crun)));
+    if (id === 'wan-2.5-kie') {
+      assert.deepEqual(offered.resolutionTiers.options.map(row => [row.id, row.multiplier]),
+        [['480p', 1], ['720p', 1], ['1080p', 1.5]]);
+      delete offered.resolutionTiers;
+    }
+    assert.deepEqual(offered, publicCapabilities(withRoutePromptLimit(id, capabilityFor(kie))), id);
     assert.deepEqual(PROMPT_ROUTES[id], [crun, kie], id);
     assert.equal(FALLBACK_MODEL_ENDPOINTS[id], crun, id);
     assert.equal(MODELS.find((m) => m.id === id).credits, credits, id);

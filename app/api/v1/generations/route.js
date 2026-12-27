@@ -460,7 +460,7 @@ export async function POST(req) {
     // The same limit the catalog offers: the lowest among the routes that can serve this model.
     // An extra slot must never grant the dark-model, allowance or gating exceptions.
     const framePair = modelId === FRAME_OFFER && references.references.some(ref => ref.slot === 'endImage');
-    if (framePair && (!acceptsFramePair(modelRow) || !idempotencyKey || ![5, 10].includes(inputs.duration_seconds ?? 5)
+    if (framePair && (!acceptsFramePair(modelRow) || !idempotencyKey || ![5, 10, 15].includes(inputs.duration_seconds ?? 5)
         || catalogTemplate || templateSwap || templateClip || !await ownerProofEligible(req, cfg))) {
         return NextResponse.json({ error: 'source_slot_invalid' }, { status: 400 });
     }
@@ -473,7 +473,8 @@ export async function POST(req) {
     }
     // New staged contracts refuse globally valid but model-undeclared controls
     // before legacy records filter the create page's shared control set.
-    if (record.strictInputs && suppliedInputKeys.some(key => key !== 'duration_seconds' && !Object.hasOwn(record.inputs, key))) {
+    if (record.strictInputs && suppliedInputKeys.some(key => key !== 'duration_seconds'
+        && !(key === 'resolution' && record.tiers) && !Object.hasOwn(record.inputs, key))) {
         return NextResponse.json({ error: 'inputs_key_not_allowed' }, { status: 400 });
     }
     if (record.outputStems && !editorFeatureEnabled('EDITOR_AUDIO_STEMS_ENABLED')) return NextResponse.json({ error: 'audio_stems_unavailable' }, { status: 503 });

@@ -59,7 +59,7 @@ const MODELS = {
     'sandai/magi-2-t2v': { seconds: new Set(videoBillingLengths), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio', seed: true },
     // HappyWan text to video (Alibaba, docs.crun.ai/models/happywan/text-to-video.json, read 2026-12-20). Its API takes
     // 2-45 s; the gateway prices whole five-second units. Audio defaults on.
-    'happywan-t2v': { seconds: new Set(happyWanLengths), resolutions: new Set(['720P']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto']), audio: true },
+    'happywan-t2v': { seconds: new Set(happyWanLengths), resolutions: new Set(['720P', '480P', '1080P']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto']), audio: true },
 };
 // Crun retired Veo 3.1 and Veo 3.1 Fast (CreateTask answers 422; migration 0724 takes them out of the catalog). Their
 // endpoints still parse so jobs and music video orders already on them can be read; no new request is built for them.
@@ -213,12 +213,17 @@ export function buildRequest(target, inputs) {
     // Only a model sold at more than one resolution reads the caller's tier; the others keep their one priced resolution.
     let resolution = [...spec.resolutions][0];
     if (spec.resolutions.size > 1 && inputs.resolution !== undefined) {
-        if (!spec.resolutions.has(inputs.resolution)) return { ok: false, error: 'resolution_not_supported' };
-        resolution = inputs.resolution;
+        const tier = target.model === 'happywan-t2v' && typeof inputs.resolution === 'string'
+            ? inputs.resolution.toUpperCase() : inputs.resolution;
+        if (!spec.resolutions.has(tier)) return { ok: false, error: 'resolution_not_supported' };
+        resolution = tier;
     }
     const input = { prompt, duration: seconds, resolution, aspect_ratio: aspect };
     if (spec.audio) input.audio = true;
-    if (spec.audioField) input[spec.audioField] = true;
+    if (spec.audioField) {
+        if (inputs.audio_enabled !== undefined && typeof inputs.audio_enabled !== 'boolean') return { ok: false, error: 'inputs_invalid:audio_enabled' };
+        input[spec.audioField] = inputs.audio_enabled ?? true;
+    }
     if (spec.seed && inputs.seed !== undefined) {
         if (!Number.isInteger(inputs.seed) || inputs.seed < 0 || inputs.seed > 2147483647)
             return { ok: false, error: 'inputs_invalid:seed' };
@@ -484,7 +489,7 @@ function buildKlingRequest(target, spec, inputs) {
     if (!prompt) return { ok: false, error: 'prompt_required' };
     if (prompt.length > KLING_PROMPT_MAX) return { ok: false, error: 'inputs_invalid:prompt' };
     const seconds = inputs.duration_seconds === undefined ? 5 : inputs.duration_seconds;
-    if (!KLING_SECONDS.has(seconds)) return { ok: false, error: 'duration_not_supported' };
+    if (!KLING_SECONDS.has(seconds) && !(target.model === 'kling/v3-std' && seconds === 15)) return { ok: false, error: 'duration_not_supported' };
     // Audio is pinned off: the catalog rows are costed without it, and Crun bills sound extra (1.5x on 3.0, 2x on 2.6).
     const input = { mode: spec.mode, prompt, duration: seconds, audio: false };
     if (spec.image === 'required') {
@@ -550,9 +555,13 @@ function buildKlingAvatarRequest(inputs) {
     } } };
 }
 
+const proResolutions = { '1080p': '1K', '1440p': '2K', '4k': '4K' };
 function buildImageRequest(target, spec, inputs) {
+    const pro = spec.apiModel === NANO_BANANA_PRO_MODEL;
+    const tier = inputs.resolution ?? '1440p';
+    if (pro && !Object.hasOwn(proResolutions, tier)) return { ok: false, error: 'resolution_not_supported' };
     if (spec.apiModel) {
-        const refused = refuseOtherKeys(inputs, new Set(['prompt', 'aspect_ratio', ...(spec.imageMax === undefined ? [] : ['image_url'])]));
+        const refused = refuseOtherKeys(inputs, new Set(['prompt', 'aspect_ratio', ...(pro ? ['resolution'] : []), ...(spec.imageMax === undefined ? [] : ['image_url'])]));
         if (refused) return refused;
     }
     const prompt = typeof inputs.prompt === 'string' ? inputs.prompt.trim() : '';
@@ -567,6 +576,7 @@ function buildImageRequest(target, spec, inputs) {
     if (!images.every(isHttpsUrl)) return { ok: false, error: 'inputs_invalid:image_url' };
     return { ok: true, body: { model: spec.apiModel || target.model, input: {
         prompt, ...(images.length ? { img_urls: images } : {}), aspect_ratio: aspect, ...spec.fixed,
+        ...(pro ? { resolution: proResolutions[tier] } : {}),
     } } };
 }
 

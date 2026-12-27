@@ -47,7 +47,7 @@ const EDITOR_FLAG = 'veyrnox_editor'; const editorFlag = () => { try { return wi
 const never = () => () => {};
 const savedView = () => readView(window.localStorage);
 const off = () => false;
-const reviewCosts = () => new URLSearchParams(window.location.search).get('review') === 'receipts';
+const reviewCosts = () => new URLSearchParams(window.location?.search).get('review') === 'receipts';
 const on = () => true;
 const gridView = () => 'grid';
 const isVideo = (r) => !!r.asset_url && !!r.mime_type?.startsWith('video/');
@@ -282,7 +282,7 @@ export default function Library() {
       <AppNav balance={balance} active="library" readAccount={!!actor} />
       <Main>
       {review && models.some(m => m.id === 'seedance-2.5-edit' && !publicModels.some(p => p.id === m.id)) &&
-        <ValidationReceipts key={actor} />}
+        <ValidationReceipts key={actor} t={t} />}
       {listLive === false && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
           <div role="status" className="rounded-lg border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body flex items-start gap-2">

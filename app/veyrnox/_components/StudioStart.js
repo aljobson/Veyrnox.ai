@@ -60,6 +60,9 @@ export function StudioComposer(props) {
   const unit = video ? t('slip.unitClip', { length: outputDurationLabel(model, seconds) }) : t('slip.unitImage');
   const [aspect, setAspect] = useState('');
   const [resolution, setResolution] = useState(null);
+  const [sound, setSound] = useState(null);
+  const audioEnabled = model.audioOptions?.length > 1
+    ? (sound?.model === model.id ? sound.value : model.presentation?.audioIncluded ?? true) : undefined;
   const [output, setOutput] = useState(null);
   const saveSize = output?.kind === kindNow ? output.size : '';
   const tier = activeTierOf(model, resolution?.model === model.id ? resolution.id : '');
@@ -70,7 +73,7 @@ export function StudioComposer(props) {
     event.preventDefault();
     if (refs.blocked || promptTooLong) return;
     if (refs.attached) refs.review({ prompt, ratio, seconds, resolution: tier?.id, saveSize, onStart });
-    else onSubmit(event, ratio, tier?.id, publicModelId(model.id), saveSize);
+    else onSubmit(event, ratio, tier?.id, publicModelId(model.id), saveSize, audioEnabled);
   }
   // Whole clips must use the measured quote and its own final confirmation.
   // Unmount the ordinary Generate button until the user returns to stills.
@@ -106,7 +109,7 @@ export function StudioComposer(props) {
         {music ? <span>{t('slip.quoted')}</span> : <>
           {!!choices.length && <StudioPicker attached={refs.attached} reference={refs.options} saveSize={saveSize}
             setSaveSize={size => setOutput({ kind: kindNow, size })} {...{ video, model, choices, setModelId, nameOf, seconds, lengths, setSeconds,
-            ratio, setAspect, tier, setResolution, priceReady, say, t }} />}
+            ratio, setAspect, tier, setResolution, priceReady, say, t, audioEnabled, setSound }} />}
         </>}
         <button type="submit" className={styles.generate} disabled={promptTooLong || refs.blocked}>
           {t('slip.generate')}

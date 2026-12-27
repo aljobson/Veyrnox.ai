@@ -4,7 +4,7 @@ import { getAccessToken } from '../../../lib/authClient.js';
 import { readOwnerProof } from '../../../../lib/ownerProofOverlay.mjs';
 
 // Private opt-in review, never loaded automatically during ordinary Library visits.
-export function ValidationReceipts() {
+export function ValidationReceipts({ t }) {
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
   async function refresh() {
@@ -18,19 +18,19 @@ export function ValidationReceipts() {
     } catch { setRows(false); }
     finally { setBusy(false); }
   }
-  return <section lang="en" className="mx-auto max-w-[1500px] px-4 pt-4 sm:px-8">
+  return <section className="mx-auto max-w-[1500px] px-4 pt-4 sm:px-8">
     <div className="rounded-2xl border border-vx-border bg-vx-panel p-4 text-sm text-vx-fg-body">
       <button type="button" onClick={refresh} disabled={busy}
         className="min-h-11 rounded-full border border-vx-border px-4 text-vx-accent">
-        {busy ? 'Checking costs…' : 'Check private test costs'}
+        {busy ? t('app.seedance25.receipt.checking') : t('app.seedance25.receipt.check')}
       </button>
       <div role="status">
-        {rows === false && <p>Test costs unavailable. Check your admin session.</p>}
-        {rows?.length === 0 && <p>No stored private tests.</p>}
+        {rows === false && <p>{t('app.seedance25.receipt.error')}</p>}
+        {rows?.length === 0 && <p>{t('app.seedance25.receipt.empty')}</p>}
         {Array.isArray(rows) && rows.map(row => <p key={row.job} className="mt-3">
-          {row.job} · {row.credits} Veyrnox.ai credits · {row.charge
-            ? <>{row.charge.billed} supplier credits · {row.charge.minimum} minimum · {row.charge.covered ? 'Meets margin' : 'Below margin'}</>
-            : 'Supplier charge unconfirmed'}
+          {row.job} · {t('app.seedance25.receipt.retail', { credits: row.credits })} · {row.charge
+            ? <>{t('app.seedance25.receipt.cost', { paid: row.charge.billed, floor: row.charge.minimum })} · {row.charge.covered ? t('app.seedance25.receipt.pass') : t('app.seedance25.receipt.low')}</>
+            : t('app.seedance25.receipt.unknown')}
         </p>)}
       </div>
     </div>

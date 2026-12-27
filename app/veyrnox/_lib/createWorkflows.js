@@ -49,7 +49,7 @@ export function workflowQuote(offer, duration, resolution) {
   const seconds = durations.includes(duration) ? duration : offer.seconds;
   const tier = activeTierOf(model, resolution);
   return { seconds, tier, length: seconds ? outputDurationLabel(model, seconds) : '',
-    resolution: tier?.id || model.presentation?.resolutionLabel || '',
+    resolution: tier?.label || tier?.id || model.presentation?.resolutionLabel || '',
     price: unitPrice(model, tier, seconds) };
 }
 

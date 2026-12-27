@@ -68,7 +68,7 @@ async function order(model, inputs, { request = {}, start = pngHead(), end = png
 
 const paired = { consent: true, references: [END, START] };
 test('Kling Standard orders by role across Library and upload, preserving each confirmed duration price', async () => {
-    for (const duration_seconds of [5, 10]) {
+    for (const duration_seconds of [5, 10, 15]) {
         const credits = 105 * duration_seconds / 5;
         const { status, body, debits, sent, records } = await order(PHOTO, { duration_seconds }, { request: { ...paired, confirmed_credits: credits } });
         assert.equal(status, 200, JSON.stringify(body));
