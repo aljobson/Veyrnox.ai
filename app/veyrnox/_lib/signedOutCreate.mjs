@@ -35,7 +35,7 @@ export function signedOutCandidates(models, kind) {
 export function signedOutQuote(model) {
   if (model.kind !== 'video') return { credits: model.credits, seconds: null };
   const seconds = !model.durations?.length || model.durations.includes(5) ? 5 : model.durations[0];
-  return { credits: clipCredits(model.credits, seconds), seconds };
+  return { credits: clipCredits(model.credits, seconds, model.id), seconds };
 }
 
 /** Keep the words, or require acknowledgement before opening sign-up without them. */

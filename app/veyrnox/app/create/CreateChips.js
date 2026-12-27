@@ -23,7 +23,7 @@ export function CreateChips({
     </CreateControlMenu>
               {model?.kind === 'video' && !fixedDurationLabel && !sourceDurationMax && (
                 <ChipSelect assistantTarget="create.duration" aria-label={t("app.create.durationHeading")} options={durations} value={duration} onChange={setDuration} placement="down" icon="timer"
-                  formatOption={(option) => t('presets.use.lengthCost', { length: outputDurationLabel(model, Number(option.replace('s', ''))), credits: clipCredits(model.credits, Number(option.replace('s', ''))) })}
+                  formatOption={(option) => t('presets.use.lengthCost', { length: outputDurationLabel(model, Number(option.replace('s', ''))), credits: clipCredits(model.credits, Number(option.replace('s', '')), model.id) })}
                   formatValue={(option) => outputDurationLabel(model, Number(option.replace('s', '')))} />
               )}
               <SmartCutShapeHint actor={accountEpoch} video={model?.kind === 'video'} options={aspectOptions} value={aspect} onChange={setAspect} />

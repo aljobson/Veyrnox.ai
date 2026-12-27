@@ -1,7 +1,8 @@
 import { FRAME_OFFER, acceptsFramePair, publicFramePairs, withEndFrame } from '../../../../lib/klingFrames.js';
 import { MUSIC_ONLY_MODEL_IDS } from '../../../../lib/musicOnlyModels.js';
 import { promptOverLimit, withRoutePromptLimit } from '../../../../lib/promptRouteLimits.js';
-import { ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
+import { matchesLiteProof, liteProof } from '../../../../lib/veoLiteProof.mjs';
+import { liteProofCapability, ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
 import { DEFAULT_MOTION_PROMPT } from '../../../../lib/additionalModelCapabilities.js';
 import { veoI2vFingerprint, replayVeoI2v } from '../../../../lib/veoI2vReplay.js';
 import { veoI2vAvailable } from '../../../../lib/veoI2vAdmission.js';
@@ -63,7 +64,7 @@ import { tieredCredits } from '../../../../lib/resolutionTiers.js';
 import { isCreditAmount, PRICE_UNAVAILABLE } from '../../../../lib/creditAmount.js';
 // Constrain idempotency keys to a safe printable range, shared with job lookup.
 import { IDEMPOTENCY_RE } from '../../../../lib/validate.js';
-import { pricedDuration } from '../../../../lib/veoLiteDuration.js';
+import { billableSeconds, pricedDuration } from '../../../../lib/veoLiteDuration.js';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
 import { loadCrunTemplateGeneration, crunTemplateProviderInputs } from '../../../../lib/crunTemplateGeneration.js';
 
@@ -97,7 +98,7 @@ function priceFor(modelRow, inputs, record = null) {
     const seconds = isVideo ? (inputs.duration_seconds || UNIT_SECONDS) : UNIT_SECONDS;
     // A higher resolution tier multiplies the unit price (lib/resolutionTiers.js); the base tier is the catalog price.
     const unit = record ? tieredCredits(modelRow.credits_5s, record, inputs.resolution) : modelRow.credits_5s;
-    return unit * Math.ceil(seconds / UNIT_SECONDS);
+    return unit * Math.ceil(billableSeconds(modelRow.id, seconds) / UNIT_SECONDS);
 }
 
 /** Refuses before any debit; a free allowance or an owner proof still needs a valid listed price. */
@@ -169,7 +170,13 @@ export async function POST(req) {
         return NextResponse.json({ error: 'music_generation_required' }, { status: 409 });
     }
     let proofRate, proofEligible = false, ownerProof = false;
-    const proofCandidate = (seedance25Offer(modelId) || (veoI2vOffer(modelId) && readGenerationSources(body).references?.length > 0))
+    const privateLite = idempotencyKey === liteProof.idempotency_key && matchesLiteProof(body);
+    if (!privateLite && idempotencyKey === liteProof.idempotency_key) {
+        return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
+    }
+    // A fixed calibration shot is injected here, never by a client or a template.
+    if (privateLite) inputs.prompt = 'A close shot of a polished green glass marble rolling across orange sandstone, fine grains in side light. Slow camera tracking, natural shadows. No text or music.';
+    const proofCandidate = (privateLite || seedance25Offer(modelId) || (veoI2vOffer(modelId) && readGenerationSources(body).references?.length > 0))
         && ownerProofCandidate(req, { modelId });
     // Dark Seedance already has a rate boundary for valid replay-shaped requests.
     // Other offers keep their existing validation and rate-check ordering below.
@@ -455,6 +462,12 @@ export async function POST(req) {
         return NextResponse.json({ error: 'image_generation_unavailable', retry_after_seconds: 60 }, { status: 503, headers: { 'retry-after': '60' } });
     }
     // Check before declaredInputs drops undeclared controls on these deliberately non-strict records.
+    if (modelId === 'hailuo-02-kie' && inputs.resolution !== undefined) {
+        return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
+    }
+    if (hasVeoSource && inputs.duration_seconds !== undefined && inputs.duration_seconds !== 5) {
+        return NextResponse.json({ error: 'duration_not_supported' }, { status: 400 });
+    }
     if (hasVeoSource && inputs.resolution !== undefined && inputs.resolution !== '720p') {
         return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
     }
@@ -466,7 +479,8 @@ export async function POST(req) {
         || catalogTemplate || templateSwap || templateClip || (privateFramePair && !await ownerProofEligible(req, cfg)))) {
         return NextResponse.json({ error: 'source_slot_invalid' }, { status: 400 });
     }
-    const baseRecord = ownerProofCapability(modelRow, ownerProof);
+    const baseRecord = privateLite ? liteProofCapability(modelRow, ownerProof) : ownerProofCapability(modelRow, ownerProof);
+    if (privateLite && !baseRecord) return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
     const publicRecord = withRoutePromptLimit(modelRow.id, framePair ? withEndFrame(baseRecord) : baseRecord);
     const record = templateSwap && publicRecord ? templateSwapCapability(publicRecord, templateSwap, swapPeople, swapImages) : publicRecord;
     if (!record || record.provider !== modelRow.provider) {
@@ -522,6 +536,10 @@ export async function POST(req) {
     // A record that needs a frame shape (Crun Kling O1 reference) gets it from the uploaded video's own size, never from the client.
     const modelInputs = withDerivedAspect(record, record.strictInputs ? trimPromptInput(inputs) : declaredInputs(record, inputs, { serverMedia: !!(templateClip || templateSwap || catalogTemplate) }), sources);
     // Some builders pin their one length and ignore this field, but the price follows it: a longer clip needs a model that sells it.
+    if (modelId === 'veo-3.1-lite-kie' && modelInputs.duration_seconds !== undefined
+        && !lengthsFor(record).includes(modelInputs.duration_seconds)) {
+        return NextResponse.json({ error: 'duration_not_supported' }, { status: 400 });
+    }
     if ((LONG_VIDEO_SECONDS.includes(modelInputs.duration_seconds) || offersWholeSecond(modelId, modelInputs.duration_seconds))
         && !lengthsFor(record).includes(modelInputs.duration_seconds)) {
         return NextResponse.json({ error: 'duration_not_supported' }, { status: 400 });
@@ -596,6 +614,8 @@ export async function POST(req) {
     // S5: the admitted key and confirmed price are stored so a replay can be compared with them.
     if (templateSwap && swapDispatch && keyedSwitch) storedInputs = { ...storedInputs, template_swap_choice: { key: swapOption.key, confirmed_credits: confirmedCredits ?? null } };
     const quotedCredits = catalogTemplate?.credits ?? (seedance25Billing ? seedance25Billing.credits : priceFor(modelRow, pricedInputs, record));
+    if (privateLite && (quotedCredits !== confirmedCredits || modelInputs.resolution !== '4k'
+        || modelInputs.duration_seconds !== 4)) return priceUnavailable(modelId);
     if (!isCreditAmount(quotedCredits)) return priceUnavailable(modelId);
     if (catalogTemplate && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
     // A swap on a row with its own price always has its confirmed price compared: a ceiling may not stand in for the price shown.

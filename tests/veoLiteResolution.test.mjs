@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { liteProof } from '../lib/veoLiteProof.mjs';
 import { buildRequest as crunBuild } from '../packages/adapters/crun.js';
 import { buildRequest as kieBuild, parseEndpoint as kieParse } from '../packages/adapters/kie.js';
 import { capabilityFor, publicCapabilities } from '../lib/modelCapabilities.js';
@@ -64,7 +65,7 @@ test('kie Veo stays a 720p-only fallback: a 1080p or 4k job can never hop to veo
     assert.equal(providerFor('kie').check(capabilityFor('veo:veo3_lite'), { provider_endpoint: 'veo:veo3_lite' }, { prompt: 'a boat' }).ok, true);
 });
 
-function gateway(t, id = 'veo-3.1-lite-kie', endpoint = LITE, base = 23) {
+function gateway(t, id = 'veo-3.1-lite-kie', endpoint = LITE, base = 23, { admin = false, replay = false } = {}) {
     const image = endpoint === 'crun:google/nano-banana-pro';
     const calls = [];
     t.mock.method(console, 'error', () => {});
@@ -73,8 +74,8 @@ function gateway(t, id = 'veo-3.1-lite-kie', endpoint = LITE, base = 23) {
         const url = new URL(String(target)), body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
         calls.push({ url, body });
         if (url.pathname === '/rest/v1/model_catalog') return Response.json([{ id, provider: 'crun', provider_endpoint: endpoint, modality: image ? 'text-to-image' : 'text-to-video', credits_5s: base, active: true, gated_flag: false, free_allowance_per_day: 0 }]);
-        if (url.pathname === '/rest/v1/users') return Response.json([{ id: AUTH }]);
-        if (url.pathname.endsWith('/rpc/ledger_debit')) return Response.json({ ok: true, job_id: JOB, balance_after: 100 });
+        if (url.pathname === '/rest/v1/users') return Response.json([{ id: AUTH, is_admin: admin }]);
+        if (url.pathname.endsWith('/rpc/ledger_debit')) return Response.json({ ok: true, job_id: JOB, balance_after: 100, idempotent: replay });
         if (url.pathname.includes('/rpc/')) return Response.json({ ok: true });
         if (url.pathname.startsWith('/rest/v1/')) return Response.json([]);
         if (url.hostname === 'api.crun.ai') return Response.json({ code: 200, data: { task_id: 'lite-task' } });
@@ -92,6 +93,32 @@ for (const [resolution, credits] of [[undefined, 23], ['1080p', 34]]) test(`gate
     assert.equal(g.debit().p_credits, credits);
     assert.equal(g.crun().model, 'google/veo3-1-lite-t2v');
     assert.equal(g.crun().input.resolution, resolution ?? '720p');
+});
+
+for (const [requested, actual] of [[4,4],[5,8],[6,6],[8,8]]) {
+    for (const [resolution, cost] of [['720p',23],['1080p',34]]) {
+        test(`Lite ${requested}s at ${resolution} sends ${actual}s and charges one clip`, async t => {
+            const g = gateway(t);
+            assert.equal((await g.post({ resolution, duration_seconds: requested })).status, 200);
+            assert.equal(g.debit().p_credits, cost);
+            assert.equal(g.crun().input.duration, actual);
+        });
+    }
+}
+for (const [requested, actual, cost] of [[5,6,47],[6,6,47],[10,10,94]]) {
+    test(`Hailuo ${requested}s sends ${actual}s at 768P`, async t => {
+        const g = gateway(t, 'hailuo-02-kie', 'crun:minimax/hailuo-02', 47);
+        assert.equal((await g.post({ duration_seconds: requested })).status, 200);
+        assert.equal(g.debit().p_credits, cost);
+        assert.equal(g.crun().input.duration, actual);
+        assert.equal(g.crun().input.resolution, '768P');
+    });
+}
+for (const seconds of [2,7,10,15,'6',null,4.5]) test(`Lite refuses invalid seconds ${JSON.stringify(seconds)} before payment`, async t => {
+    const g = gateway(t);
+    assert.equal((await g.post({duration_seconds: seconds})).status, 400);
+    assert.equal(g.debit(), undefined);
+    assert.equal(g.crun(), undefined);
 });
 
 for (const resolution of ['4k', '1440p']) test(`gateway: an unsold tier (${resolution}) is refused before any debit or supplier call`, async t => {
@@ -139,4 +166,54 @@ for (const on of [true, false]) test(`MAGI-2 sound ${on} uses the selected 30s a
     assert.equal(g.debit().p_credits, 768);
     assert.equal(g.crun().input.generate_audio, on);
     assert.equal(g.crun().input.duration, 30);
+});
+
+function proofFixture(t, { admin = true, replay = false, enabled = true, base = 23 } = {}) {
+    const previous = process.env.APP_RUNTIME_FLAGS;
+    t.after(() => {
+        if (previous === undefined) delete process.env.APP_RUNTIME_FLAGS;
+        else process.env.APP_RUNTIME_FLAGS = previous;
+    });
+    process.env.APP_RUNTIME_FLAGS = JSON.stringify({ ownerProof: enabled });
+    return gateway(t, undefined, LITE, base, { admin, replay });
+}
+
+const proofRequest = (body = liteProof, headers = {}) => POST(new Request('https://veyrnox.test/api/v1/generations', {
+    method: 'POST', headers: { 'x-veyrnox-auth-id': AUTH, 'x-veyrnox-auth-aal': 'aal2', 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+}));
+
+test('private Lite proof charges the confirmed amount once, records a receipt and sends the requested 4K size', async t => {
+    const g = proofFixture(t);
+    const response = await proofRequest();
+    assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+    assert.equal(g.debit().p_credits, 113);
+    assert.equal(g.debit().p_inputs.owner_proof, true);
+    assert.equal(g.debit().p_idempotency_key, liteProof.idempotency_key);
+    assert.equal(g.calls.filter(c => c.url.hostname === 'api.crun.ai').length, 1);
+    assert.deepEqual(g.crun().input, { prompt: g.debit().p_inputs.prompt, resolution: '4k', aspect_ratio: '16:9', duration: 4 });
+    assert.equal(tiersFor(capabilityFor(LITE)).includes('4k'), false);
+});
+
+test('a duplicate owner proof returns the original job without another supplier call', async t => {
+    const g = proofFixture(t, { replay: true });
+    assert.equal((await (await proofRequest()).json()).job_id, JOB);
+    assert.equal(g.crun(), undefined);
+});
+
+for (const [name, settings, change, headers] of [
+    ['ordinary account', { admin: false }], ['disabled switch', { enabled: false }],
+    ['old price', { base: 22 }], ['password only', {}, {}, { 'x-veyrnox-auth-aal': 'aal1' }],
+    ['OAuth', {}, {}, { 'x-veyrnox-auth-client-id': 'third-party' }],
+    ['fresh key', {}, { idempotency_key: 'another-key-123' }], ['missing limit', {}, { max_charge_credits: undefined }],
+    ['changed price', {}, { confirmed_credits: 112 }], ['extra input', {}, { inputs: { ...liteProof.inputs, liteProof: true } }],
+    ['different tier', {}, { inputs: { ...liteProof.inputs, resolution: '720p' } }],
+    ['different duration', {}, { inputs: { ...liteProof.inputs, duration_seconds: 6 } }],
+    ['different prompt', {}, { inputs: { ...liteProof.inputs, prompt: 'Other' } }],
+]) test('4K test rejects ' + name + ' before debit', async t => {
+    const g = proofFixture(t, settings);
+    const response = await proofRequest({ ...liteProof, ...change }, headers);
+    assert.ok(response.status >= 400);
+    assert.equal(g.debit(), undefined);
+    assert.equal(g.crun(), undefined);
 });

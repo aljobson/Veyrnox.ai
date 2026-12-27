@@ -272,7 +272,7 @@
       "path": "app/veyrnox/_components/UseTemplate.js",
       "rule": "per-lane-byte-compare-array",
       "blaVersion": "3.0.1",
-      "sha256": "b5ebabcf6c59929179d806b2350ef12c5a31ca695ff5184be09670523ae48fd4",
+      "sha256": "21492a5c8974d1eeed218048d44dbc74ea094ca2ab993dfd41ef75aaf8c9c720",
       "count": 1,
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",

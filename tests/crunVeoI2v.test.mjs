@@ -105,7 +105,8 @@ for (const [name, options, inputs, extra, expected] of [
     ['10-second image request', {}, { duration_seconds: 10 }, {}, 'duration_not_supported'],
     ['video slot', {}, {}, { source_key: undefined, references: [{ slot: 'video', origin: 'upload', key: SOURCE }] }, 'source_slot_invalid'],
     ['end frame', {}, {}, { source_key: undefined, references: [{ slot: 'endImage', origin: 'upload', key: SOURCE }] }, 'source_slot_invalid'],
-    ['4 seconds', {}, { duration_seconds: 4 }, {}, 'inputs_invalid:duration_seconds'],
+    ['4 seconds', {}, { duration_seconds: 4 }, {}, 'duration_not_supported'],
+    ['6 seconds', {}, { duration_seconds: 6 }, {}, 'duration_not_supported'],
     ['auto aspect', {}, { aspect_ratio: 'auto' }, {}, 'aspect_ratio_unsupported'],
 ]) test(`refuses ${name} without debit or supplier call`, async () => {
     const f = fixture(options);

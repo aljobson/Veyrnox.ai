@@ -1,3 +1,4 @@
+import { billableSeconds } from '../../../lib/veoLiteDuration.js';
 import { IMAGE_TEMPLATE_MODELS } from './imageTemplateModels.js';
 import { templateRoute } from '../../../lib/templateRoute.js';
 import { internalModelId } from '../../../lib/publicModelIds.js';
@@ -50,8 +51,8 @@ export const COST_MULTIPLIER_10S = 2;
 // Same rule the server debits by (app/api/v1/generations): one catalog
 // unit per started 5 seconds, so 5s = 1x, 10s = 2x, 15s = 3x.
 export const VIDEO_UNIT_SECONDS = 5;
-export function clipCredits(unitCredits, seconds) {
-  return unitCredits * Math.ceil((Number(seconds) || VIDEO_UNIT_SECONDS) / VIDEO_UNIT_SECONDS);
+export function clipCredits(unitCredits, seconds, modelId) {
+  return unitCredits * Math.ceil(billableSeconds(modelId, Number(seconds) || VIDEO_UNIT_SECONDS) / VIDEO_UNIT_SECONDS);
 }
 
 /**
@@ -164,7 +165,7 @@ export function presetCredits(preset, catalog, durationSeconds = preset.duration
   const row = id && Array.isArray(catalog) ? catalog.find((m) => m.id === id) : null;
   if (preset.kind === 'image') return typeof row?.credits === 'number' ? row.credits : null;
   const unit = row && typeof row.credits === 'number' ? row.credits : (id !== modelIdForName(preset.model) ? MODELS.find(m => m.id === id)?.credits : preset.credits);
-  return durationSeconds ? clipCredits(unit, durationSeconds) : unit;
+  return durationSeconds ? clipCredits(unit, durationSeconds, id) : unit;
 }
 
 // Every ratio a model's provider contract can declare, most used first. A model still offers only the ones it declares.
