@@ -1,6 +1,12 @@
 name: CRUN media estimates
 on:
   workflow_dispatch:
+    inputs:
+      coverage:
+        type: choice
+        description: Which calculation set to check
+        options: [standard, native]
+        default: standard
 
 permissions:
   contents: read
@@ -27,4 +33,10 @@ jobs:
       - name: Compare calculation-only quotes with the credit floor
         env:
           CRUN_BALANCE_API_KEY: ${{ secrets.CRUN_BALANCE_API_KEY }}
-        run: node scripts/check-crun-media-estimates.mjs
+          COVERAGE: ${{ inputs.coverage }}
+        run: |
+          if [ "$COVERAGE" = native ]; then
+            node scripts/check-crun-media-estimates.mjs --native
+          else
+            node scripts/check-crun-media-estimates.mjs
+          fi
