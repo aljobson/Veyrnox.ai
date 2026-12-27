@@ -16,8 +16,12 @@ for (const task of ['edit', 'extend']) {
     const record = capabilityFor(endpoint);
     assert.equal(record.strictInputs, true);
     assert.equal(publicCapabilities(record).media.video.maxFiles, 1);
+    const media = { dimensions: { width: 720, height: 1280 }, frameRate: 24, contentType: 'video/mp4' };
+    assert.equal(record.media.video.minSide, 300);
+    assert.equal(record.media.video.maxSide, 6000);
+    assert.equal(record.media.video.maxPixels, 8_295_044);
     for (const [seconds, error] of [[3.9, 'source_too_short'], [10.01, 'source_too_long'], [null, 'source_length_unknown']]) {
-      assert.equal(checkSource(record, { video_url: { seconds, videoSeconds: seconds } }).error, error);
+      assert.equal(checkSource(record, { video_url: { ...media, seconds, videoSeconds: seconds } }).error, error);
     }
   });
   test(`${task}: every unsupported input is refused`, () => {

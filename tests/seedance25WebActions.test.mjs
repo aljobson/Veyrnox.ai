@@ -35,9 +35,9 @@ function component(request) {
     };
     const source = readFileSync('app/veyrnox/_components/Seedance25Actions.js', 'utf8');
     const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-    const module = { exports: {} };
-    new Function('require', 'module', 'exports', code)(id => dependencies[id] || require(id), module, module.exports);
-    return props => { cursor = 0; refCursor = 0; return module.exports.Seedance25Actions(props); };
+    const fixture = { exports: {} };
+    new Function('require', 'module', 'exports', code)(id => dependencies[id] || require(id), fixture, fixture.exports);
+    return props => { cursor = 0; refCursor = 0; return fixture.exports.Seedance25Actions(props); };
 }
 function nodes(tree, match) {
     if (!tree || typeof tree !== 'object') return [];
@@ -48,6 +48,24 @@ const model = { id: 'seedance-2.5-edit', credits: 76, media: { video: { required
 test('web hides gated placeholders', () => {
     assert.equal(component(() => assert.fail('no request'))({ models: [{ ...model, gated: true }], assetId: 'asset' }), null);
 });
+for (const code of ['source_too_small', 'source_frame_rate_out_of_range', 'source_too_long', 'service_unavailable']) {
+    test(`web shows safe next steps after a rejected quote (${code})`, async () => {
+        const requests = [];
+        const render = component(async path => {
+            requests.push(path);
+            throw Object.assign(new Error('private gateway details'), { code });
+        });
+        const props = { models: [model], assetId: 'asset' };
+        const click = key => nodes(render(props), node => node.type === 'button' && node.props.children === `app.seedance25.${key}`)[0].props.onClick();
+        click('edit');
+        nodes(render(props), node => node.type === 'textarea')[0].props.onChange({ target: { value: 'Warmer light' } });
+        await click('quote');
+        assert.deepEqual(requests, ['/generations/quote']);
+        const [alert] = nodes(render(props), node => node.props?.role === 'alert');
+        assert.equal(alert.props.children, code === 'service_unavailable' ? 'app.seedance25.error' : 'app.seedance25.clip');
+        assert.equal(nodes(render(props), node => node.props?.children === 'app.seedance25.confirm').length, 0);
+    });
+}
 for(const task of ['edit','extend']) test(`web ${task}: confirms measured credits and shows no submitted cancel control`, async () => {
     const offer={...model,id:`seedance-2.5-${task}`,credits:task==='edit'?76:78};
     const credits=task==='edit'?152:78;
