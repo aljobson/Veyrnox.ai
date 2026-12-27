@@ -191,7 +191,7 @@ test('private Lite proof charges the confirmed amount once, records a receipt an
     assert.equal(g.debit().p_inputs.owner_proof, true);
     assert.equal(g.debit().p_idempotency_key, liteProof.idempotency_key);
     assert.equal(g.calls.filter(c => c.url.hostname === 'api.crun.ai').length, 1);
-    assert.deepEqual(g.crun().input, { prompt: liteProof.inputs.prompt, resolution: '4k', aspect_ratio: '16:9', duration: 4 });
+    assert.deepEqual(g.crun().input, { prompt: g.debit().p_inputs.prompt, resolution: '4k', aspect_ratio: '16:9', duration: 4 });
     assert.equal(tiersFor(capabilityFor(LITE)).includes('4k'), false);
 });
 

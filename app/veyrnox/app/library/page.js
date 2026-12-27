@@ -17,6 +17,7 @@ import { readJobHistory, pushJobHistory, removeFromJobHistory } from '../../_lib
 import { EditSheet } from '../../_components/EditSheet';
 import { SmartCutEntry } from '../../_components/SmartCutEntry';
 import { useCatalog } from '../../_lib/useCatalog';
+import { internalModelId } from '../../../../lib/publicModelIds.js';
 import { liteProof } from '../../../../lib/veoLiteProof.mjs';
 import { readOwnerProof } from '../../../../lib/ownerProofOverlay.mjs';
 import { useOwnerProofCatalog } from '../../_lib/useOwnerProofModels.js';
@@ -283,7 +284,7 @@ export default function Library() {
       <AppNav balance={balance} active="library" readAccount={!!actor} />
       <Main>
       {review && models.some(m => m.id === 'seedance-2.5-edit' && !publicModels.some(p => p.id === m.id)) &&
-        <ValidationReceipts key={actor} t={t} />}
+        <ValidationReceipts key={actor} t={t} models={publicModels} />}
       {listLive === false && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
           <div role="status" className="rounded-lg border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body flex items-start gap-2">
@@ -416,7 +417,8 @@ export default function Library() {
 }
 
 // Private opt-in review, never loaded automatically during ordinary Library visits.
-function ValidationReceipts({ t }) {
+function ValidationReceipts({ t, models }) {
+  const testModel = models.find(item => item.id === internalModelId(liteProof.model_id));
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
   async function refresh() {
@@ -436,7 +438,7 @@ function ValidationReceipts({ t }) {
         className="min-h-11 rounded-full border border-vx-border px-4 text-vx-accent">
         {busy ? t('app.seedance25.receipt.checking') : t('app.seedance25.receipt.check')}
       </button>
-      {Array.isArray(rows) && <PrivateLiteClip t={t} />}
+      {Array.isArray(rows) && testModel?.name && <PrivateLiteClip t={t} modelName={testModel.name} />}
       <div role="status">
         {rows === false && <p>{t('app.seedance25.receipt.error')}</p>}
         {rows?.length === 0 && <p>{t('app.seedance25.receipt.empty')}</p>}
@@ -450,9 +452,13 @@ function ValidationReceipts({ t }) {
   </section>;
 }
 
-function PrivateLiteClip({ t }) {
+function PrivateLiteClip({ t, modelName }) {
   const [status, setStatus] = useState('');
   const sent = useRef(false);
+  // The private offer label follows the exact request and stays out of public help.
+  const { resolution, duration_seconds: seconds } = liteProof.inputs;
+  const label = [t('app.seedance25.confirm'), modelName, resolution.toUpperCase(), seconds + 's',
+    t('app.seedance25.receipt.retail', { credits: liteProof.confirmed_credits })].join(' · ');
   async function runOnce() {
     if (sent.current) return;
     sent.current = true;
@@ -470,7 +476,7 @@ function PrivateLiteClip({ t }) {
   return <div className="mt-3">
     <button type="button" disabled={!!status} onClick={runOnce}
       className="min-h-11 rounded-full border border-vx-border px-4 text-vx-accent disabled:opacity-50">
-      {t('app.seedance25.confirm')} · Veo Lite · 4K · 4s · {t('app.seedance25.receipt.retail', { credits: liteProof.confirmed_credits })}
+      {label}
     </button>
     <p role="status" className="mt-1 break-all">{status}</p>
   </div>;

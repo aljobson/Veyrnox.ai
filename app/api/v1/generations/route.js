@@ -174,6 +174,8 @@ export async function POST(req) {
     if (!privateLite && idempotencyKey === liteProof.idempotency_key) {
         return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
     }
+    // A fixed calibration shot is injected here, never by a client or a template.
+    if (privateLite) inputs.prompt = 'A close shot of a polished green glass marble rolling across orange sandstone, fine grains in side light. Slow camera tracking, natural shadows. No text or music.';
     const proofCandidate = (privateLite || seedance25Offer(modelId) || (veoI2vOffer(modelId) && readGenerationSources(body).references?.length > 0))
         && ownerProofCandidate(req, { modelId });
     // Dark Seedance already has a rate boundary for valid replay-shaped requests.
