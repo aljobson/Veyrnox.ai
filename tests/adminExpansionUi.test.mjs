@@ -12,10 +12,10 @@ function text(tree){if(Array.isArray(tree))return tree.map(text).join(' ');if(ty
 const panel=compile('app/veyrnox/app/admin/_components/AdminPanel.js',id=>id==='react'?hooks:id==='react/jsx-runtime'?jsx:{});
 const chartPart=(file,extra={})=>compile('app/veyrnox/app/admin/_components/'+file+'.js',id=>id==='react'?hooks:id==='react/jsx-runtime'?jsx:id.endsWith('adminCharts.mjs')?charts:extra);
 const chartCard=chartPart('ChartCard'),dayChart=chartPart('DayChart',chartCard);
-function render(name,data,offline=false){
+function render(name,data,offline=false,DayChart=dayChart.DayChart){
  const page=compile('app/veyrnox/app/admin/'+name+'/page.js',id=>{
   if(id==='react')return hooks;if(id==='react/jsx-runtime')return jsx;
-  if(id.endsWith('adminCharts.mjs'))return charts;if(id.endsWith('/ChartCard'))return chartCard;if(id.endsWith('/DayChart'))return dayChart;
+  if(id.endsWith('adminCharts.mjs'))return charts;if(id.endsWith('/ChartCard'))return chartCard;if(id.endsWith('/DayChart'))return{DayChart};
   if(id.endsWith('NavBar'))return{AppNav:()=>jsx.jsx('header',{})};if(id.endsWith('/Main'))return{Main:({children})=>jsx.jsx('main',{children})};
   if(id.endsWith('AdminPanel'))return{...panel,AdminPanel:({children})=>children(data,()=>{},offline)};
   if(id.endsWith('useAdminMutation'))return{useAdminMutation:()=>({save(){},pending:false,error:'',message:''})};
@@ -34,10 +34,20 @@ test('Traffic says when stored views are hidden, and only claims nothing was rec
  const said=extra=>render('traffic',{...data,...extra}).map(text).join(' ');
  assert.match(said({small_hidden:false}),/Nothing recorded in this period/);
  assert.match(said({}),/Nothing recorded in this period/,'before the figures migration the reply has no small_hidden');
- assert.match(said({days:[{day:new Date().toISOString().slice(0,10),views:9}]}),/Days under 5 views are left blank/,'a blank day must not read as no views');
+ assert.match(said({}),/A count under 5 is left out here and marked in the table/,'a missing bar must not read as no views');
  const hidden=said({small_hidden:true});
  assert.doesNotMatch(hidden,/Nothing recorded|No records/);
- assert.match(hidden,/Fewer than 5 views on each day so far/);assert.match(hidden,/hidden for privacy/);
+ assert.match(hidden,/No day has 5 views from bots or 5 from everyone else yet/);assert.match(hidden,/hidden for privacy/);
+});
+test('Traffic shows bots and everyone else apart, and marks a hidden count instead of calling it none',()=>{
+ const today=new Date().toISOString().slice(0,10),data={telemetry:true,window_days:1,paths:[],countries:[],devices:[],referrers:[]};
+ const daily=days=>{const seen=[];render('traffic',{...data,days},false,props=>{seen.push(props);return null;});return seen[0];};
+ const split=daily([{day:today,views:512,bots:512,others:null}]);
+ assert.deepEqual(split.series.map(s=>s.label),['Bots','Everyone else']);
+ const [before,now]=split.rows,shown=row=>split.series.map(s=>split.format(row[s.key]));
+ assert.deepEqual(shown(now),['512','<5']);
+ assert.deepEqual(shown(before),['0','0'],'a day with nothing stored is none');
+ assert.deepEqual(daily([{day:today,views:9}]).series.map(s=>s.label),['Page views'],'before migration 0765 the reply has one figure');
 });
 test('finance sees no availability controls; owner writes are disabled offline and retired rows are not options',()=>{
  const data={plans:[],packs:[{id:'web-209',editable:true},{id:'web-100',editable:false}],history:[],permissions:['plans.read']};
