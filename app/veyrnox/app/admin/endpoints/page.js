@@ -2,6 +2,7 @@
 import { AppNav } from '../../../_components/NavBar';
 import { Main } from '../../../_components/Main';
 import { useState } from 'react';
+import { ModelReview } from '../_components/ModelReview';
 import { AdminPanel, AdminTable, adminControl } from '../_components/AdminPanel';
 export default function Page() {
   const [query,setQuery] = useState('');
@@ -10,6 +11,7 @@ export default function Page() {
     {data => {
       const rows = data.inventory.filter(row => row.path.toLowerCase().includes(query.toLowerCase()));
       return <>
+        <ModelReview />
         <AdminTable title="Webhook deliveries (24 h)" rows={data.webhooks} columns={[
           {key:'source',label:'Source'},{key:'total',label:'Total'},{key:'accepted',label:'Accepted'},
           {key:'rejected_signature',label:'Rejected signature'},{key:'failed',label:'Failed'},

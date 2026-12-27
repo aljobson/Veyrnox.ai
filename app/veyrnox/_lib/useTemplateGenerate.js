@@ -30,7 +30,7 @@ export function useTemplateGenerate({ preset, model, prompt, aspect, aspectOptio
   const uploaded = useRef({});
   const files = photos || (photo ? [photo] : []);
   const photoToken = files.map(fileIdentity);
-  const identity = JSON.stringify([model?.id, templateClip ? normalizeTemplateClipPrompt(prompt) : prompt, aspect, durationSeconds, preset.id, photoToken, templateClip?.id]);
+  const identity = JSON.stringify([model?.id, templateClip ? normalizeTemplateClipPrompt(prompt) : prompt, aspect, durationSeconds, preset.id, preset.portraitTier, photoToken, templateClip?.id]);
   const activeBatch = batchView?.identity === identity ? batchView : null;
   const quote = activeBatch?.quote ?? allocationSnapshot(activeBatch ?? { accepted: [null], unknown: new Set() }, activeBatch?.unit ?? unitCost, model ? freeLeftFor(freeMap, model.id) : 0);
   const payable = quote.payable ?? quote.total;

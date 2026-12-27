@@ -50,6 +50,8 @@ export function templateInputs(preset, model, { prompt, aspect, durationSeconds,
     // video template gets the same reference-first continuity instruction.
     prompt: guarded ?? text,
     aspect_ratio: aspectOptions.length ? aspect : undefined,
+    resolution: preset.kind === 'image' && preset.portraitTier && preset.portraitTier !== model.resolutionTiers?.base
+      && model.resolutionTiers?.options?.some(option => option.id === preset.portraitTier) ? preset.portraitTier : undefined,
     duration_seconds: model.kind === 'video' ? durationSeconds : undefined,
     ...settingsInputs(model, { seed: '', negative: preset.negativePrompt || '', voice: '', duration: '' }),
   };

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { sizeForDraft } from '../_lib/createSwitchPrice';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { CREATE_KINDS, HANDED_OVER, openHandedKind } from '../_lib/createKinds';
 import { AFFORDABLE_START_MODEL_ID, clipCredits, distinctShelfNames } from '../_lib/tokens';
@@ -83,7 +84,8 @@ export function PriceSlip({ models, priceReady = true, onStart, mode, composer: 
     const qs = new URLSearchParams({ model: publicId || model.id });
     if (saveSize) qs.set('saveSize', saveSize);
     if (model.audioOptions?.includes(audioEnabled)) qs.set('sound', audioEnabled ? 'on' : 'off');
-    if (model.resolutionTiers?.options?.some(tier => tier.id === resolution)) qs.set('resolution', resolution);
+    const sized = sizeForDraft(model, seconds + 's', aspect, !priceReady);
+    if (sized.resolutionTiers?.options?.some(tier => tier.id === resolution)) qs.set('resolution', resolution);
     if (model.aspects?.includes(aspect)) qs.set('aspect', aspect);
     if (isVideo && seconds !== 5) qs.set('duration', seconds + 's');
     router.push(`/app/create?${qs.toString()}`);

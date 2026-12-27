@@ -1,8 +1,15 @@
+import { searchStudioModels } from './searchStudioModels.mjs';
 import { modelBadges, modelSummary } from './modelSummaries.js';
 
 export function filterModelsForPicker(models, query = '') {
   const wanted = query.trim().toLowerCase();
   if (!wanted) return models;
+
+  // Keep capability and family searches broad. A numbered release must match
+  // the actual model, so a Flash or Pro variant never stands in for it.
+  if (/\d+\.\d+/.test(wanted) && /\p{L}/u.test(wanted)) {
+    return searchStudioModels(models.map(item => ({ item, name: item.name })), wanted).matches.map(row => row.item);
+  }
 
   return models.filter((model) => [
     model.name,
