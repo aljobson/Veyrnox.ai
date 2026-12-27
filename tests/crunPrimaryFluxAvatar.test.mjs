@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { buildRequest, endpointKind, parseEndpoint, submitTask } from '../packages/adapters/crun.js';
-import { capabilityFor, checkSource } from '../lib/modelCapabilities.js';
+import { capabilityFor, checkInputs, checkSource, publicCapabilities } from '../lib/modelCapabilities.js';
 import { classifySubmitFailure } from '../lib/supplierRoutesFailover.js';
 
 const flux = { model: 'flux-2-pro' };
@@ -22,6 +22,22 @@ test('Flux sends the proved request, keeps the seed and the 4:3 default', () => 
   assert.equal(plain.body.input.aspect_ratio, '4:3');
   assert.equal(Object.hasOwn(plain.body.input, 'seed'), false);
   assert.equal(endpointKind('crun:flux-2-pro'), 'image');
+});
+
+test('both Flux text offers send all explicit ratios, with no input-image setting or backup substitution', () => {
+  const ratios = ['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2', '4:5', '5:4'];
+  for (const model of ['flux-2-pro', 'flux-2-pro-no-seed']) {
+    const record = capabilityFor('crun:' + model);
+    assert.deepEqual(publicCapabilities(record).inputs.aspect_ratio.values, ratios);
+    for (const aspect_ratio of ratios) {
+      const inputs = { prompt: 'a bicycle', aspect_ratio };
+      assert.equal(buildRequest({ model }, inputs).body.input.aspect_ratio, aspect_ratio);
+    }
+    assert.equal(buildRequest({ model }, { prompt: 'a bicycle', aspect_ratio: 'match_input_image' }).ok, false);
+  }
+  for (const route of ['fal-ai/flux-2-pro', 'market:flux-2/pro-text-to-image']) {
+    assert.equal(checkInputs(capabilityFor(route), { prompt: 'a bicycle', aspect_ratio: '5:4' }).ok, false);
+  }
 });
 
 test('Flux refuses what Crun or the priced unit cannot take', () => {

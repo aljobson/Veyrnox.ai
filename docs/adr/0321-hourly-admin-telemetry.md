@@ -54,3 +54,15 @@ From migration 0765 each day has `bots` (device class `bot`) and `others` (every
 What this gives away: for each day, whether a part had 1 to 4 views. The count itself stays hidden.
 
 "Everyone else" is not a count of people. The class comes from words in the user agent, so a bot that calls itself a browser lands there, and so do the administrators' own visits.
+
+## Amendment 4 — The lists leave bots out (2026-12-27)
+
+The daily figure was split, but the page, country, device and referrer lists still counted bots, and showed almost nothing else. The owner asked for bots to be taken out of the lists too.
+
+From migration 0766:
+
+- The four lists count only cells whose device class is not `bot`. The daily figure still shows bots.
+- The rule for small cells does not change: an hourly cell under five views is left out before anything is added up. On a quiet site the lists can be empty for days.
+- `others_hidden` says whether a cell that is not a bot is under five views, so an empty list can say whether visits are hidden or there were none. It is a yes or no, not a count. `small_hidden` still covers every cell.
+
+What this gives away: the daily "everyone else" figure minus a list is the number of views, not from bots, that the list left out. The device list already allowed that sum, because it showed bots on their own row. It does not say which page, country, device or referrer the views had.

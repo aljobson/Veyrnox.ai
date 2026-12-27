@@ -13,7 +13,7 @@ async function person(role){const auth=randomUUID();await q('INSERT INTO auth.us
 async function refuses(fn,code){await q('SAVEPOINT refused');try{await assert.rejects(fn,e=>e.code===code);}finally{await q('ROLLBACK TO SAVEPOINT refused');}}
 try {
  await q('BEGIN');const read=name=>readFile(new URL('../packages/db/schema/supabase/'+name+'.sql',import.meta.url),'utf8');
- const migration=await read('0431_admin_telemetry'),totals=await read('0761_traffic_daily_totals'),split=await read('0765_traffic_bot_split');await q(migration);await q(migration);await q(totals);await q(split);await q(split);
+ const migration=await read('0431_admin_telemetry'),totals=await read('0761_traffic_daily_totals'),split=await read('0765_traffic_bot_split'),withoutBots=await read('0766_traffic_lists_without_bots');await q(migration);await q(migration);await q(totals);await q(split);await q(split);await q(withoutBots);await q(withoutBots);
  await q('DELETE FROM public.traffic_hourly');await q('DELETE FROM public.route_usage_hourly');
  const owner=await person('owner'),ordinary=await person(),finance=await person('finance');
  for(const u of [ordinary,finance]){await refuses(()=>call('admin_traffic_summary',[u.auth,30]),'42501');await refuses(()=>call('admin_endpoint_usage',[u.auth]),'42501');}
@@ -71,6 +71,18 @@ try {
  assert.deepEqual(await sides(5,5),{views:10,bots:5,others:5},'the threshold is inclusive');
  assert.deepEqual(await sides(3,3),{views:0,bots:null,others:null},'two hidden sides do not add up to a shown total');
  assert.deepEqual(await sides(9,0),{views:9,bots:9,others:0},'none is not the same as hidden');
+ // The lists leave bots out, and say apart from the daily figure whether they hide anything.
+ const lists=async cells=>{
+  await q('DELETE FROM public.traffic_hourly');
+  for(const [path,country,device,referrer,views]of cells)await q('INSERT INTO public.traffic_hourly VALUES($1,$2,$3,$4,$5,$6)',[hour,path,country,device,referrer,views]);
+  const {paths,countries,devices,referrers,small_hidden,others_hidden}=await call('admin_traffic_summary',[owner.auth,1]);
+  return {paths,countries,devices,referrers,small_hidden,others_hidden};
+ };
+ const none={paths:[],countries:[],devices:[],referrers:[]},bot=['/','US','bot','direct',400];
+ assert.deepEqual(await lists([bot,['/pricing','GB','desktop','google.com',6]]),{paths:[{path_pattern:'/pricing',views:6}],countries:[{country:'GB',views:6}],devices:[{device:'desktop',views:6}],referrers:[{referrer_host:'google.com',views:6}],small_hidden:false,others_hidden:false},'only the visit that is not a bot is listed');
+ assert.deepEqual(await lists([bot,['/','US','desktop','direct',7]]),{paths:[{path_pattern:'/',views:7}],countries:[{country:'US',views:7}],devices:[{device:'desktop',views:7}],referrers:[{referrer_host:'direct',views:7}],small_hidden:false,others_hidden:false},'bot views are not added to a group they share');
+ assert.deepEqual(await lists([bot,['/','GB','bot','direct',3]]),{...none,small_hidden:true,others_hidden:false},'a hidden bot cell does not claim that visits are hidden');
+ assert.deepEqual(await lists([bot,['/','GB','mobile','direct',4]]),{...none,small_hidden:true,others_hidden:true},'four visits stay hidden, and the page can say so');
  await q("INSERT INTO public.traffic_hourly VALUES(now()-interval '91 days','other','ZZ','other','other',1)");await call('telemetry_ingest',['[]']);
  assert.equal((await one("SELECT count(*)::int n FROM public.traffic_hourly WHERE hour<now()-interval '90 days'")).n,0);
  for(const table of ['traffic_hourly','route_usage_hourly']) {
@@ -79,7 +91,7 @@ try {
   const columns=await q('SELECT column_name FROM information_schema.columns WHERE table_schema=\'public\' AND table_name=$1',[table]);assert.ok(columns.every(r=>!/(ip|user_id|cookie|url|agent)/.test(r.column_name)));
  }
  assert.deepEqual((await one("SELECT proconfig,prosecdef,has_function_privilege('anon',oid,'EXECUTE') anon,has_function_privilege('authenticated',oid,'EXECUTE') signed_in,has_function_privilege('service_role',oid,'EXECUTE') worker FROM pg_proc WHERE oid='public.admin_traffic_summary(uuid,int)'::regprocedure")),{proconfig:['search_path=""'],prosecdef:true,anon:false,signed_in:false,worker:true});
- await q(migration);await q(migration);await q(totals);await q(split);await q(split);
+ await q(migration);await q(migration);await q(totals);await q(split);await q(split);await q(withoutBots);await q(withoutBots);
  for(const fn of ['reconcile_balances','reconcile_free_credits','reconcile_subscription_credits'])assert.deepEqual(await q('SELECT * FROM public.'+fn+'()'),[]);
  console.log('S5 telemetry: bounds, privacy shape, permissions, aggregation, retention, RLS and replay passed');
 }finally{await q('ROLLBACK');await c.end();}
