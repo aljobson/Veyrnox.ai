@@ -10,6 +10,20 @@ test('exact price floors use whole retail credits and reject ambiguous values', 
     for (const value of [null, '65.73', 0, -1, NaN, Infinity, 1e-10, 1e30]) assert.equal(minimumRetail(value), null);
 });
 
+test('the standard calculation covers every Lite length and keeps reference and multi-shot variants distinct', () => {
+    const all = [...samples()];
+    const byModel = model => all.filter(item => item.model === model).map(item => item.input);
+    assert.deepEqual(byModel('google/veo3-1-lite-t2v').map(x => [x.duration, x.resolution]),
+        [[4, '4k'], [6, '4k'], [8, '4k']]);
+    const photos = byModel('google/veo3-1-lite-i2v');
+    assert.equal(photos.length, 9);
+    assert.ok(photos.every(x => x.img_urls.length === 1 && x.img_urls[0].startsWith('https://veyrnox.ai/')));
+    assert.deepEqual(byModel('minimax/hailuo-02').map(x => x.duration), [6, 10]);
+    const shots = byModel('wan/2-5-preview-t2v');
+    assert.equal(shots.length, 6);
+    assert.ok(shots.every(x => x.shot_type === 'multi' && x.prompt_extend === true));
+});
+
 test('only estimates are sent, no prompts, keys or response strings in the report', async () => {
     const lines = [], tasks = [...samples()];
     assert.equal(new Set(tasks.map(task => JSON.stringify(task))).size, tasks.length);
