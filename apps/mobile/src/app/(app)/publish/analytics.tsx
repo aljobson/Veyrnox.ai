@@ -175,7 +175,7 @@ export default function AnalyticsScreen() {
             </> : null}
             {data && summary ? (
                 <>
-                    <Text style={styles.muted}>{t('analytics.last', { days: range })}{data.syncFailing ? ` ${t('analytics.syncFailing')}` : data.lastOkAt ? ` ${t('analytics.updated', { when: new Date(data.lastOkAt).toLocaleString(formatLocale()) })}` : ''}</Text>
+                    <Text style={styles.muted}>{t('analytics.last', { days: range })}{data.syncFailing ? ` ${t('analytics.syncFailing')}` : data.lastOkAt ? ` ${t('analytics.updated', { when: new Date(data.lastOkAt).toLocaleString(formatLocale()) })}` : ` ${t('app.publish.analytics.awaitNumbers')}`}</Text>
                     {compare && compareFailed ? <Text style={styles.muted}>{t('analytics.compareFailed')}</Text> : null}
                     <View style={styles.stats}>
                         <Stat label={t('analytics.followers')} value={summary.followers === null ? '–' : summary.followers.toLocaleString(formatLocale())} change={before ? delta(summary.followersChange, before.followersChange) : null} />

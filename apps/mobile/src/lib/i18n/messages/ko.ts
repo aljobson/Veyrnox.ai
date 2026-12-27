@@ -983,6 +983,8 @@ const ko = {
     'app.publish.team.expired': '{role} · 만료됨',
     'app.publish.contactProfile.limit': '태그는 최대 10개, 각각 32자까지이며 < 또는 >는 쓸 수 없습니다.',
     'app.publish.contactImport.required': '플랫폼 ID 또는 사용자 이름과 이름을 입력하세요.',
+    'app.publish.analytics.awaitNumbers': '아직 수치가 없습니다. 계정을 연결한 뒤 몇 시간 내에 첫 데이터가 표시됩니다.',
+    'app.publish.analytics.stale': '이 계정의 최근 업데이트가 실패하여 수치가 오래되었을 수 있습니다.',
     'app.publish.autolists.textOnlyHelp': '피드 게시물은 링크가 있는 텍스트입니다. Instagram, TikTok, YouTube, Pinterest에는 이미지나 동영상이 필요하므로 건너뜁니다.',
     'app.publish.autolists.invalidUrl': '이 피드 주소는 사용할 수 없습니다. https://로 시작하는 공개 주소를 입력하세요. 예: https://example.com/feed.xml',
     'app.publish.autolists.error.no_text_accounts': '이 대기열에는 이미지가 필요한 네트워크만 있습니다. Facebook이나 LinkedIn처럼 텍스트를 게시할 수 있는 네트워크를 추가하세요.',

@@ -111,6 +111,7 @@ export function syncWebI18n(check = false) {
             ...readCatalog(join(WEB, 'app', code, 'publish-contact-profile.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'publish-contact-import.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'review-fixes.mjs')),
+            ...readCatalog(join(WEB, 'app', code, 'publish-analytics.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'publish-autolists.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'publish-ads.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'publish-workflows.mjs')),

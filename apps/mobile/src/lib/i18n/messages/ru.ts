@@ -983,6 +983,8 @@ const ru = {
     'app.publish.team.expired': '{role} · Срок истёк',
     'app.publish.contactProfile.limit': 'Используйте до 10 тегов, не более 32 символов каждый, без < и >.',
     'app.publish.contactImport.required': 'Укажите ID или имя пользователя на платформе и имя.',
+    'app.publish.analytics.awaitNumbers': 'Данных пока нет. Первые появятся в течение нескольких часов после подключения аккаунта.',
+    'app.publish.analytics.stale': 'Последнее обновление аккаунта не удалось, поэтому показатели могут быть устаревшими.',
     'app.publish.autolists.textOnlyHelp': 'Публикации из ленты состоят из текста и ссылки. Для Instagram, TikTok, YouTube и Pinterest нужно изображение или видео, поэтому они пропускаются.',
     'app.publish.autolists.invalidUrl': 'Этот адрес ленты нельзя использовать. Введите общедоступный адрес, который начинается с https://, например https://example.com/feed.xml.',
     'app.publish.autolists.error.no_text_accounts': 'В этой очереди только сети, которым нужно изображение. Добавьте сеть, которая принимает текст, например Facebook или LinkedIn.',

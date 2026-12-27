@@ -33,7 +33,7 @@ export function AnalyticsPortfolio({ entries, previous, failed, includeContent, 
             <Text style={styles.muted}>{row.account.network}</Text>
             <Text style={styles.text}>{t('publishReporting.accountRow', { audience: number(row.summary.followers), posts: number(row.summary.posts), interactions: number(row.summary.interactions) })}</Text>
             <Text style={styles.text}>{t('publishReporting.metricsRow', { reach: number(row.reach), impressions: number(row.impressions), views: number(row.views) })}</Text>
-            {row.failing || !row.lastOkAt ? <Text style={styles.muted}>{t('publishReporting.attention')}</Text> : null}
+            {row.failing || !row.lastOkAt ? <Text style={styles.muted}>{t(row.failing ? 'app.publish.analytics.stale' : 'app.publish.analytics.awaitNumbers')}</Text> : null}
         </View>) : null}
     </View>;
 }

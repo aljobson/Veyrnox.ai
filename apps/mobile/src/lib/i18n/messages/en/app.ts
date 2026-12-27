@@ -66,6 +66,8 @@ export default {
     "app.create.sources.audio.add": "Add audio",
 
     "app.publish.carousel.limit": "Files selected: {count} · Maximum {max}",
+    "app.publish.analytics.awaitNumbers": "No numbers yet. The first ones arrive within a few hours of connecting an account.",
+    "app.publish.analytics.stale": "The latest update for this account failed, so these numbers may be out of date.",
     "app.publish.autolists.textOnlyHelp": "Feed posts are text with a link. Instagram, TikTok, YouTube and Pinterest need a picture or video, so they are skipped.",
     "app.publish.autolists.invalidUrl": "That feed address cannot be used. Enter a public address that starts with https://, such as https://example.com/feed.xml.",
     "app.publish.autolists.error.no_text_accounts": "This queue only has networks that need a picture. Add a network that takes text, such as Facebook or LinkedIn.",

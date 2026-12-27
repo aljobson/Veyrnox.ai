@@ -983,6 +983,8 @@ const fr = {
     'app.publish.team.expired': '{role} · Expirée',
     'app.publish.contactProfile.limit': 'Utilisez jusqu’à 10 étiquettes de 32 caractères maximum chacune, sans < ni >.',
     'app.publish.contactImport.required': 'Saisissez un identifiant ou un pseudo de la plateforme, et un nom.',
+    'app.publish.analytics.awaitNumbers': 'Pas encore de chiffres. Les premiers arrivent quelques heures après la connexion d’un compte.',
+    'app.publish.analytics.stale': 'La dernière mise à jour de ce compte a échoué ; ces chiffres peuvent donc être obsolètes.',
     'app.publish.autolists.textOnlyHelp': 'Les publications issues d’un flux sont du texte avec un lien. Instagram, TikTok, YouTube et Pinterest exigent une image ou une vidéo et sont donc ignorés.',
     'app.publish.autolists.invalidUrl': 'Cette adresse de flux ne peut pas être utilisée. Saisissez une adresse publique commençant par https://, par exemple https://example.com/feed.xml.',
     'app.publish.autolists.error.no_text_accounts': 'Cette file ne contient que des réseaux qui exigent une image. Ajoutez un réseau qui accepte le texte, comme Facebook ou LinkedIn.',

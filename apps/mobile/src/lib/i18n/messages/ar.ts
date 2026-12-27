@@ -983,6 +983,8 @@ const ar = {
     'app.publish.team.expired': '{role} · منتهية الصلاحية',
     'app.publish.contactProfile.limit': 'استخدم حتى 10 وسوم، كل منها حتى 32 حرفًا، من دون < أو >.',
     'app.publish.contactImport.required': 'أدخل معرّف المنصة أو اسم المستخدم، واسمًا.',
+    'app.publish.analytics.awaitNumbers': 'لا توجد أرقام بعد. تظهر الأرقام الأولى خلال ساعات قليلة من ربط الحساب.',
+    'app.publish.analytics.stale': 'فشل آخر تحديث لهذا الحساب، لذا قد تكون هذه الأرقام قديمة.',
     'app.publish.autolists.textOnlyHelp': 'منشورات الخلاصة نص مع رابط. تحتاج Instagram وTikTok وYouTube وPinterest إلى صورة أو فيديو، لذلك يتم تخطيها.',
     'app.publish.autolists.invalidUrl': 'لا يمكن استخدام عنوان الخلاصة هذا. أدخل عنوانًا عامًا يبدأ بـ https://، مثل https://example.com/feed.xml.',
     'app.publish.autolists.error.no_text_accounts': 'تضم هذه القائمة شبكات تحتاج إلى صورة فقط. أضف شبكة تقبل النص، مثل Facebook أو LinkedIn.',

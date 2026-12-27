@@ -77,6 +77,15 @@ test('invalid saved account falls back to portfolio, failures stay quiet and Ret
     mockRequest.mockImplementation(async (path: string) => path === '/api/v1/social/accounts' ? { accounts } : analytics);
     await press('Retry'); expect(has('Audience')).toBe(true);
 });
+test('an account says why its numbers are missing or old', async () => {
+    const waiting = 'No numbers yet. The first ones arrive within a few hours of connecting an account.', old = 'The latest update for this account failed, so these numbers may be out of date.';
+    mockRequest.mockImplementation(async (path: string) => path === '/api/v1/social/accounts' ? { accounts }
+        : { ...analytics, sync: path.includes('accountId=a') ? {} : { last_ok_at: '2026-10-27', failing: true } });
+    await mount();
+    expect(has(waiting)).toBe(true); expect(has(old)).toBe(true);
+    await press('Studio');
+    expect(has(waiting)).toBe(true); expect(has(old)).toBe(false);
+});
 test('partial failures show a count and compare uses only accounts loaded in both periods', async () => {
     mockParams = { compare: '1' };
     mockRequest.mockImplementation(async (path: string) => {

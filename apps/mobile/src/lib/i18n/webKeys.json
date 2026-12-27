@@ -980,6 +980,8 @@
   "app.publish.team.expired",
   "app.publish.contactProfile.limit",
   "app.publish.contactImport.required",
+  "app.publish.analytics.awaitNumbers",
+  "app.publish.analytics.stale",
   "app.publish.autolists.textOnlyHelp",
   "app.publish.autolists.invalidUrl",
   "app.publish.autolists.error.no_text_accounts",
