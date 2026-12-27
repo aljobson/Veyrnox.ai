@@ -24,3 +24,7 @@ Since 2024 Apple rejects an upload whose code uses a "required reason" API witho
 ## Consequences
 
 - No dependency change, but `app.json` is native config: it takes effect on the next native build.
+
+## Amendment 1 (2026-12-27): optional usage analytics
+
+ADR-0271 added PostHog usage analytics, sent only after the person agrees, under the account id. The manifest still listed app functionality only. It now also declares **Product Interaction** (linked, not tracking, purpose Analytics) and adds the Analytics purpose to **User ID**. The unit test pins that those two types, and no others, carry the Analytics purpose. This takes effect with the next native build; the App Store privacy answers must say the same.
