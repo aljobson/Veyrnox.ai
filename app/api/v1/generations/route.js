@@ -26,6 +26,7 @@ import { replaySwapScene } from '../../../../lib/swapSceneReplay.js';
 import { loadSwapScene } from '../../../../lib/swapSceneGate.js';
 import { checkSwapRequest, resolveSwapVideo } from '../../../../lib/swapSceneGeneration.js';
 import { hasRuntimeReplay } from '../../../../lib/runtimeReplay.js';
+import { klingStandardLengths, offersWholeSecond } from '../../../../lib/videoBillingLengths.js';
 import { LONG_VIDEO_SECONDS, validateInputs } from '../../../../lib/generationInputValidation.js';
 import { SPEECH_CONTROL_KEYS } from '../../../../lib/speechInputs.js';
 import { isFeatureKilled } from '../../../../lib/runtimeSwitchCache.js';
@@ -269,7 +270,7 @@ export async function POST(req) {
         } catch { /* A failed read never admits a new request. */ }
         return NextResponse.json({ error: templateCheck.error }, { status: 400 });
     }
-    const inputsCheck = (hasTemplateSwap || body.template_clip !== undefined) ? { ok: true } : validateInputs(inputs);
+    const inputsCheck = (hasTemplateSwap || body.template_clip !== undefined) ? { ok: true } : validateInputs(inputs, modelId);
     if (!inputsCheck.ok) return NextResponse.json({ error: inputsCheck.error }, { status: 400 });
     if (Object.hasOwn(inputs, 'narration_text')) {
         const narration = normaliseNarration(inputs.narration_text);
@@ -461,7 +462,7 @@ export async function POST(req) {
     // An extra slot must never grant the dark-model, allowance or gating exceptions.
     const framePair = modelId === FRAME_OFFER && references.references.some(ref => ref.slot === 'endImage');
     const privateFramePair = framePair && !publicFramePairs();
-    if (framePair && (!acceptsFramePair(modelRow) || !idempotencyKey || ![5, 10, 15].includes(inputs.duration_seconds ?? 5)
+    if (framePair && (!acceptsFramePair(modelRow) || !idempotencyKey || !klingStandardLengths.includes(inputs.duration_seconds ?? 5)
         || catalogTemplate || templateSwap || templateClip || (privateFramePair && !await ownerProofEligible(req, cfg)))) {
         return NextResponse.json({ error: 'source_slot_invalid' }, { status: 400 });
     }
@@ -521,7 +522,8 @@ export async function POST(req) {
     // A record that needs a frame shape (Crun Kling O1 reference) gets it from the uploaded video's own size, never from the client.
     const modelInputs = withDerivedAspect(record, record.strictInputs ? trimPromptInput(inputs) : declaredInputs(record, inputs, { serverMedia: !!(templateClip || templateSwap || catalogTemplate) }), sources);
     // Some builders pin their one length and ignore this field, but the price follows it: a longer clip needs a model that sells it.
-    if (LONG_VIDEO_SECONDS.includes(modelInputs.duration_seconds) && !lengthsFor(record).includes(modelInputs.duration_seconds)) {
+    if ((LONG_VIDEO_SECONDS.includes(modelInputs.duration_seconds) || offersWholeSecond(modelId, modelInputs.duration_seconds))
+        && !lengthsFor(record).includes(modelInputs.duration_seconds)) {
         return NextResponse.json({ error: 'duration_not_supported' }, { status: 400 });
     }
     // Refuse before the debit anything the provider request cannot express at

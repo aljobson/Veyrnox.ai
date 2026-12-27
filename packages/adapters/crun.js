@@ -1,5 +1,5 @@
 import { previewOffers, buildPreview } from '../../lib/crunPreviewOffers.js';
-import { happyWanLengths, videoBillingLengths } from '../../lib/videoBillingLengths.js';
+import { happyWanLengths, klingStandardLengths, magiLengths } from '../../lib/videoBillingLengths.js';
 /**
  * Crun provider adapter (ADR-0256, phase 5), Worker runtime, no dependencies.
  *
@@ -57,7 +57,7 @@ const MODELS = {
     'bytedance/seedance2-0-mini-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16', '1:1']), audio: true },
     // MAGI-2 (Sand AI, docs.crun.ai/models/sandai/magi-2-text-to-video, read 2026-12-06): 4-30 s, 1080p only, audio
     // through `generate_audio` (defaults on; sent explicitly). Priced in five-second units.
-    'sandai/magi-2-t2v': { seconds: new Set(videoBillingLengths), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio', seed: true },
+    'sandai/magi-2-t2v': { seconds: new Set(magiLengths), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio', seed: true },
     // HappyWan text to video (Alibaba, docs.crun.ai/models/happywan/text-to-video.json, read 2026-12-20). Its API takes
     // 2-45 s; the gateway prices whole five-second units. Audio defaults on.
     'happywan-t2v': { seconds: new Set(happyWanLengths), resolutions: new Set(['720P', '480P', '1080P']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto']), audio: true },
@@ -193,8 +193,9 @@ export function buildRequest(target, inputs) {
     if (!prompt.trim()) return { ok: false, error: 'prompt_required' };
     // Fixed models can deliver a different length from their legacy billing unit.
     // Variable models always send the exact duration admitted and charged by the gateway.
-    const [first] = spec.seconds;
-    const seconds = spec.seconds.size > 1 && inputs.duration_seconds !== undefined ? inputs.duration_seconds : first;
+    // An omitted length buys the default five seconds, even if a shorter clip is available.
+    const defaultSeconds = spec.seconds.has(5) ? 5 : spec.seconds.values().next().value;
+    const seconds = spec.seconds.size > 1 && inputs.duration_seconds !== undefined ? inputs.duration_seconds : defaultSeconds;
     if (!spec.seconds.has(seconds)) return { ok: false, error: 'duration_not_supported' };
     const aspect = inputs.aspect_ratio === undefined ? '16:9' : inputs.aspect_ratio;
     if (!spec.aspects.has(aspect)) return { ok: false, error: 'aspect_ratio_unsupported' };
@@ -493,7 +494,7 @@ function buildKlingRequest(target, spec, inputs) {
     if (!prompt) return { ok: false, error: 'prompt_required' };
     if (prompt.length > KLING_PROMPT_MAX) return { ok: false, error: 'inputs_invalid:prompt' };
     const seconds = inputs.duration_seconds === undefined ? 5 : inputs.duration_seconds;
-    if (!KLING_SECONDS.has(seconds) && !(target.model === 'kling/v3-std' && seconds === 15)) return { ok: false, error: 'duration_not_supported' };
+    if (target.model === 'kling/v3-std' ? !klingStandardLengths.includes(seconds) : !KLING_SECONDS.has(seconds)) return { ok: false, error: 'duration_not_supported' };
     // Audio is pinned off: the catalog rows are costed without it, and Crun bills sound extra (1.5x on 3.0, 2x on 2.6).
     const input = { mode: spec.mode, prompt, duration: seconds, audio: false };
     if (spec.image === 'required') {

@@ -49,7 +49,7 @@ export function GenerationSettings({ model, seed, onSeed, negative, onNegative, 
             id="vx-negative"
             value={negative}
             onChange={(e) => onNegative(e.target.value)}
-            maxLength={2000}
+            maxLength={model.negativeMax ?? 2000}
             rows={2}
             placeholder={t("app.create.settings.example")}
             className="mt-1.5 w-full rounded-lg border border-vx-field bg-vx-base px-3 py-2 text-[13px]"
