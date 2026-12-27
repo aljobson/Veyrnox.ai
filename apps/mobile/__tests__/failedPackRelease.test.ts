@@ -1,4 +1,4 @@
-import { FAILED_PACK_RETRY_MS, FAILED_PACK_WAIT_MS, releaseFailedPacks, type AppleRecord } from '../src/billing/failedPackRelease';
+import { FAILED_PACK_RETRY_MAX_MS, FAILED_PACK_RETRY_MS, FAILED_PACK_WAIT_MS, releaseFailedPacks, type AppleRecord } from '../src/billing/failedPackRelease';
 import { storeReportedFailure } from '../src/billing/storeErrors';
 import { blockingAttempt, chargedPacks, loadPendingAttempts, markAttemptFailed, markPackCharged, recordPendingAttempt, resetPendingAttemptsForTests } from '../src/billing/pendingAttempts';
 
@@ -106,6 +106,12 @@ test('the stored record is not refreshed while the phone alone already keeps the
     await failed(); clock += FAILED_PACK_WAIT_MS;
     const from = apple({ purchases: async () => listed(['new']) }); await run(from);
     expect(from.freshRecord).not.toHaveBeenCalled();
+});
+test('a pack that stays locked is asked about less and less often, down to every fifteen minutes', async () => {
+    await failed(); clock += FAILED_PACK_WAIT_MS;
+    const from = apple({ purchases: async () => listed(['new']) }), waits: number[] = [];
+    for (let check = 0; check < 7; check++) { const { nextCheckMs } = await run(from); waits.push(nextCheckMs! / 60_000); clock += nextCheckMs!; }
+    expect(waits).toEqual([1, 1, 2, 4, 8, 15, 15]); expect(FAILED_PACK_RETRY_MAX_MS).toBe(15 * 60_000);
 });
 test('a pack with no failure reported by the store never unlocks by time', async () => {
     await recordPendingAttempt(OWNER, PACK, 'pack'); clock += 100 * FAILED_PACK_WAIT_MS;

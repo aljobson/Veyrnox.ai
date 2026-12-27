@@ -4,7 +4,7 @@ import { createRoot } from 'test-renderer';
 import { useFailedPackRelease } from '../src/billing/useFailedPackRelease';
 
 const mockCheck = jest.fn();
-jest.mock('../src/billing/failedPackRelease', () => ({ releaseFailedPacks: (...args: unknown[]) => mockCheck(...args) }));
+jest.mock('../src/billing/failedPackRelease', () => ({ FAILED_PACK_RETRY_MAX_MS: 15 * 60_000, releaseFailedPacks: (...args: unknown[]) => mockCheck(...args) }));
 jest.mock('../src/billing/applePurchases', () => ({ applePurchases: jest.fn() }));
 jest.mock('../src/billing/storePurchaseStore', () => ({ clearSettledPending: jest.fn(), getPurchaseSnapshot: () => ({}), subscribePurchase: () => () => undefined }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'alice' }));
@@ -32,6 +32,13 @@ test('a slow earlier check does not cancel the wait a later check has set', asyn
     await act(async () => { endFirst({ released: 1, nextCheckMs: null }); });
     await act(async () => { await jest.advanceTimersByTimeAsync(10 * MINUTE); });
     expect(mockCheck).toHaveBeenCalledTimes(3);
+    await act(async () => root.unmount());
+});
+test('a check that fails outright is tried again', async () => {
+    mockCheck.mockRejectedValueOnce(new Error('unexpected')).mockResolvedValue({ released: 0, nextCheckMs: null });
+    const { root } = await mount();
+    await act(async () => { await jest.advanceTimersByTimeAsync(15 * MINUTE); });
+    expect(mockCheck).toHaveBeenCalledTimes(2);
     await act(async () => root.unmount());
 });
 test('nothing is checked while the store is signed in as another session', async () => {

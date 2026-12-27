@@ -8,7 +8,10 @@ import { clearPendingAttempt, failedPacks, hasNewApplePurchase, hasUnknownTransa
 // finished without recording because its server refused it. The account's store record is a second look, for a payment made
 // on another device. Anything that cannot be read, or was worked out offline, keeps the pack locked.
 export const FAILED_PACK_WAIT_MS = 10 * 60_000;
+// A pack that stays locked is asked about again after as long as it is already overdue, within these two limits.
 export const FAILED_PACK_RETRY_MS = 60_000;
+export const FAILED_PACK_RETRY_MAX_MS = 15 * 60_000;
+const retryAfter = (overdueMs: number) => Math.min(Math.max(overdueMs, FAILED_PACK_RETRY_MS), FAILED_PACK_RETRY_MAX_MS);
 
 export interface AppleRecord {
     purchases(productId: string): Promise<ListedPurchases>;
@@ -49,7 +52,7 @@ export async function releaseFailedPacks(owner: string, apple: AppleRecord, stil
     // A pack that turned out to be paid also leaves the failed list, but it is still pending: only one that is gone unlocked.
     const released = due.filter(pack => pendingAttemptId(owner, pack.productId) !== pack.attemptId).length;
     if (!stillCurrent()) return { released, nextCheckMs: null };
-    const retry = due.some(pack => locked.has(pack.attemptId)) ? [FAILED_PACK_RETRY_MS] : [];
-    const next = [...later, ...retry];
+    const retries = waits.filter(({ pack, left }) => left <= 0 && locked.has(pack.attemptId)).map(({ left }) => retryAfter(-left));
+    const next = [...later, ...retries];
     return { released, nextCheckMs: next.length > 0 ? Math.min(...next) : null };
 }

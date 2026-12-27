@@ -4,7 +4,7 @@ import Purchases from 'react-native-purchases';
 import type { SessionTask } from '../auth/sessionTask';
 import { getCacheUser } from '../lib/appCache';
 import { applePurchases } from './applePurchases';
-import { releaseFailedPacks, type AppleRecord } from './failedPackRelease';
+import { FAILED_PACK_RETRY_MAX_MS, releaseFailedPacks, type AppleRecord } from './failedPackRelease';
 import { clearSettledPending, getPurchaseSnapshot, subscribePurchase } from './storePurchaseStore';
 
 const apple: AppleRecord = {
@@ -26,7 +26,8 @@ export function useFailedPackRelease(ready: boolean, bound: RefObject<{ gen: num
             const current = () => live && task.current() && bound.current?.gen === task.gen && owner === getCacheUser();
             if (!owner || !current()) return;
             const run = ++latest;
-            const { released, nextCheckMs } = await releaseFailedPacks(owner, apple, current);
+            const { released, nextCheckMs } = await releaseFailedPacks(owner, apple, current)
+                .catch(() => ({ released: 0, nextCheckMs: FAILED_PACK_RETRY_MAX_MS })); // Nothing was unlocked: ask again later.
             if (released > 0) clearSettledPending();
             if (!live || run !== latest) return;
             clearTimeout(timer);
