@@ -29,6 +29,15 @@ test('new admin pages render exactly one main and readable empty states',()=>{
   ['support',{permissions:['support'],tickets:[],intake:false,next:null},'No tickets'],
  ]){const n=render(name,data);assert.equal(n.filter(x=>x.type==='main').length,1);assert.ok(n.some(x=>text(x).includes(label)));}
 });
+test('Traffic says when stored views are hidden, and only claims nothing was recorded when that is so',()=>{
+ const data={telemetry:true,window_days:7,days:[],paths:[],countries:[],devices:[],referrers:[]};
+ const said=extra=>render('traffic',{...data,...extra}).map(text).join(' ');
+ assert.match(said({small_hidden:false}),/Nothing recorded in this period/);
+ assert.match(said({}),/Nothing recorded in this period/,'before the figures migration the reply has no small_hidden');
+ const hidden=said({small_hidden:true});
+ assert.doesNotMatch(hidden,/Nothing recorded|No records/);
+ assert.match(hidden,/Fewer than 5 views on each day so far/);assert.match(hidden,/hidden for privacy/);
+});
 test('finance sees no availability controls; owner writes are disabled offline and retired rows are not options',()=>{
  const data={plans:[],packs:[{id:'web-209',editable:true},{id:'web-100',editable:false}],history:[],permissions:['plans.read']};
  assert.equal(render('plans',data).filter(n=>n.type==='form').length,0);

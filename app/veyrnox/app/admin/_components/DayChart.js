@@ -28,7 +28,7 @@ function segment(x, top, width, height, rounded) {
  * One value per UTC day, as stacked columns or lines on one shared axis.
  * Pointer, touch and arrow keys read a day; the card's table view holds every value.
  */
-export function DayChart({ title, note, rows, series, kind = 'columns', format = number, axis = compact }) {
+export function DayChart({ title, note, rows, series, kind = 'columns', format = number, axis = compact, emptyText = 'Nothing recorded in this period.' }) {
   const [box, width] = useWidth();
   const [active, setActive] = useState(null);
   const plot = width - LEFT - RIGHT, slot = plot / rows.length;
@@ -71,7 +71,7 @@ export function DayChart({ title, note, rows, series, kind = 'columns', format =
           : <line x1={x(active)} x2={x(active)} y1={TOP} y2={TOP + PLOT} className="stroke-vx-border-boost" strokeWidth="1" />)}
         {!empty && (kind === 'columns' ? <Columns {...{ rows, series, slot, x, y }} /> : <Lines {...{ rows, series, x, y, active }} />)}
       </svg>
-      {empty && <p className="absolute inset-0 flex items-center justify-center pb-7 pl-11 text-sm text-vx-fg-muted">Nothing recorded in this period.</p>}
+      {empty && <p className="absolute inset-0 flex items-center justify-center pb-7 pl-11 text-sm text-vx-fg-muted">{emptyText}</p>}
       {day && !empty && <div className="pointer-events-none absolute top-2 z-10 rounded-xl border border-vx-border-boost bg-vx-base p-3 text-xs shadow-lg"
         style={{ width: TOOLTIP_WIDTH, left: x(active) + TOOLTIP_WIDTH + 12 > width ? Math.max(0, x(active) - TOOLTIP_WIDTH - 12) : x(active) + 12 }}>
         <p className="font-semibold text-vx-fg">{dayLabel(day.day)}</p>
