@@ -12,13 +12,16 @@ const call=async(n,a)=>(await one('SELECT public.'+n+'('+a.map((_,i)=>'$'+(i+1))
 async function person(role){const auth=randomUUID();await q('INSERT INTO auth.users(id,email) VALUES($1,$2)',[auth,auth+'@example.invalid']);const u=await one('UPDATE public.users SET is_admin=$2 WHERE auth_id=$1 RETURNING id',[auth,!!role]);if(role)await q('INSERT INTO public.admin_roles(user_id,role) VALUES($1,$2)',[u.id,role]);return{...u,auth};}
 async function refuses(fn,code){await q('SAVEPOINT refused');try{await assert.rejects(fn,e=>e.code===code);}finally{await q('ROLLBACK TO SAVEPOINT refused');}}
 try {
- await q('BEGIN');const migration=await readFile(new URL('../packages/db/schema/supabase/0431_admin_telemetry.sql',import.meta.url),'utf8');await q(migration);await q(migration);
+ await q('BEGIN');const read=name=>readFile(new URL('../packages/db/schema/supabase/'+name+'.sql',import.meta.url),'utf8');
+ const migration=await read('0431_admin_telemetry'),totals=await read('0761_traffic_daily_totals');await q(migration);await q(migration);await q(totals);await q(totals);
+ await q('DELETE FROM public.traffic_hourly');await q('DELETE FROM public.route_usage_hourly');
  const owner=await person('owner'),ordinary=await person(),finance=await person('finance');
  for(const u of [ordinary,finance]){await refuses(()=>call('admin_traffic_summary',[u.auth,30]),'42501');await refuses(()=>call('admin_endpoint_usage',[u.auth]),'42501');}
  for(const days of [0,91,null])await refuses(()=>call('admin_traffic_summary',[owner.auth,days]),'22023');
  await q("DELETE FROM public.runtime_switches WHERE key='telemetry'");
  assert.equal((await call('telemetry_ingest',['[]'])).accepted,0);
- assert.equal((await call('admin_traffic_summary',[owner.auth,30])).telemetry,false);
+ const idle=await call('admin_traffic_summary',[owner.auth,30]);
+ assert.equal(idle.telemetry,false);assert.deepEqual(idle.days,[]);assert.equal(idle.small_hidden,false,'nothing stored means nothing hidden');
  await q("INSERT INTO public.runtime_switches(key,state,reason,updated_by) VALUES('telemetry','on','Local proof',$1)",[owner.id]);
  const hour=new Date(Math.floor(Date.now()/3600000)*3600000).toISOString();
  const traffic={kind:'traffic',hour,path_pattern:'/',country:'GB',device:'desktop',referrer_host:'direct',views:2};
@@ -26,7 +29,9 @@ try {
  for(const batch of [Array(501).fill(traffic),[{...traffic,ip:'1.2.3.4'}],[{...traffic,path_pattern:null}],[{...route,route_pattern:12}],[{...traffic,path_pattern:'x'.repeat(513)}],[{...traffic,views:1.5}],[{...traffic,referrer_host:'alice.example.com'}],[{...route,calls:null}],[{...route,latency_ms_max:60001}]])await refuses(()=>call('telemetry_ingest',[JSON.stringify(batch)]),'22023');
  assert.equal((await call('telemetry_ingest',[JSON.stringify([traffic,route])])).accepted,2);
  assert.equal((await call('telemetry_ingest',[JSON.stringify([traffic])])).accepted,1);
- assert.deepEqual((await call('admin_traffic_summary',[owner.auth,30])).paths,[],'four-view hourly tuple is suppressed');
+ const small=await call('admin_traffic_summary',[owner.auth,30]);
+ assert.deepEqual(small.paths,[],'four-view hourly tuple is suppressed');
+ assert.deepEqual(small.days,[],'a day with four views in all stays blank');assert.equal(small.small_hidden,true,'the page can say that something is hidden');
  assert.deepEqual((await call('admin_endpoint_usage',[owner.auth])).usage,[],'three-call hourly tuple is suppressed');
  // Deploy skew must not discard the known rows sharing an unknown-pattern batch.
  assert.equal((await call('telemetry_ingest',[JSON.stringify([traffic,route,{...traffic,path_pattern:'/future/private-path'},{...route,route_pattern:'/api/future/private-path'}])])).accepted,4);
@@ -41,9 +46,19 @@ try {
  await call('telemetry_ingest',[JSON.stringify([rare])]);
  let report=await call('admin_traffic_summary',[owner.auth,30]);
  for(const [key,field,value]of [['paths','path_pattern','/about'],['countries','country','FR'],['devices','device','tablet'],['referrers','referrer_host','bing.com']])assert.ok(!report[key].some(r=>r[field]===value));
- assert.equal(report.days.reduce((n,r)=>n+r.views,0),6,'daily totals use the same suppression');
+ assert.deepEqual(report.days,[{day:hour.slice(0,10),views:12}],'the day counts every stored view, also from hidden cells');
+ assert.equal(report.countries.reduce((n,r)=>n+r.views,0),6,'the breakdowns still leave small cells out');assert.equal(report.small_hidden,true);
  await call('telemetry_ingest',[JSON.stringify([{...rare,views:1}])]);
  report=await call('admin_traffic_summary',[owner.auth,30]);assert.equal(report.paths.find(r=>r.path_pattern==='/about').views,5,'threshold is inclusive');
+ // Whole UTC days: two windows cannot be compared to work out what one hour held.
+ await q("INSERT INTO public.traffic_hourly SELECT (date_trunc('day',now() AT TIME ZONE 'UTC')-interval '1 day'+make_interval(hours=>h)) AT TIME ZONE 'UTC','/','GB','desktop','direct',1 FROM generate_series(0,23) h");
+ const yesterday=async days=>(await call('admin_traffic_summary',[owner.auth,days])).days.find(r=>r.day<hour.slice(0,10));
+ assert.equal((await yesterday(1)).views,24,'the first day of a window is complete');assert.deepEqual(await yesterday(1),await yesterday(7));
+ // The daily figure and the breakdowns cover the same hours, so the gap between them is exactly the hidden cells.
+ await q("INSERT INTO public.traffic_hourly VALUES((date_trunc('day',now() AT TIME ZONE 'UTC')-interval '1 day') AT TIME ZONE 'UTC','/pricing','DE','mobile','direct',9)");
+ const window=await call('admin_traffic_summary',[owner.auth,1]),sum=rows=>rows.reduce((n,r)=>n+Number(r.views),0);
+ const hidden=Number((await one('SELECT sum(views) AS n FROM public.traffic_hourly WHERE views<5')).n);
+ for(const key of ['paths','countries','devices','referrers'])assert.equal(sum(window.days)-sum(window[key]),hidden,key+' covers the same hours as the daily figure');
  await q("INSERT INTO public.traffic_hourly VALUES(now()-interval '91 days','other','ZZ','other','other',1)");await call('telemetry_ingest',['[]']);
  assert.equal((await one("SELECT count(*)::int n FROM public.traffic_hourly WHERE hour<now()-interval '90 days'")).n,0);
  for(const table of ['traffic_hourly','route_usage_hourly']) {
@@ -51,7 +66,8 @@ try {
   for(const role of ['anon','authenticated','service_role'])assert.equal((await one('SELECT has_table_privilege($1,$2,\'SELECT,INSERT,UPDATE,DELETE\') AS allowed',[role,'public.'+table])).allowed,false);
   const columns=await q('SELECT column_name FROM information_schema.columns WHERE table_schema=\'public\' AND table_name=$1',[table]);assert.ok(columns.every(r=>!/(ip|user_id|cookie|url|agent)/.test(r.column_name)));
  }
- await q(migration);await q(migration);
+ assert.deepEqual((await one("SELECT proconfig,prosecdef,has_function_privilege('anon',oid,'EXECUTE') anon,has_function_privilege('authenticated',oid,'EXECUTE') signed_in,has_function_privilege('service_role',oid,'EXECUTE') worker FROM pg_proc WHERE oid='public.admin_traffic_summary(uuid,int)'::regprocedure")),{proconfig:['search_path=""'],prosecdef:true,anon:false,signed_in:false,worker:true});
+ await q(migration);await q(migration);await q(totals);await q(totals);
  for(const fn of ['reconcile_balances','reconcile_free_credits','reconcile_subscription_credits'])assert.deepEqual(await q('SELECT * FROM public.'+fn+'()'),[]);
  console.log('S5 telemetry: bounds, privacy shape, permissions, aggregation, retention, RLS and replay passed');
 }finally{await q('ROLLBACK');await c.end();}
