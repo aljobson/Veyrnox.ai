@@ -248,7 +248,12 @@ export function StudioPicker(props) {
     <button {...toggle('models')} className={styles.model} aria-label={t('slip.model') + ' · ' + nameOf(model)}>
       <ModelMark model={model} /><span>{nameOf(model)}</span>
     </button>
-    {video && typeof model.presentation?.audioIncluded === 'boolean' && <span className={styles.audio}>
+    {video && typeof props.audioEnabled === 'boolean' ? <button type="button" role="switch" className={styles.audio}
+      aria-checked={props.audioEnabled} aria-label={t('app.chat.media.generateAudio')}
+      onClick={() => props.setSound({ model: model.id, value: !props.audioEnabled })}>
+      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${props.audioEnabled ? 'bg-vx-accent' : 'bg-vx-fg-faint'}`} />
+      {videoAudioLabel(model, props.audioEnabled)}
+    </button> : video && typeof model.presentation?.audioIncluded === 'boolean' && <span className={styles.audio}>
       <svg width="15" height="15" viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeWidth="1.7" aria-hidden="true">
         <ellipse cx="6" cy="14.5" rx="3.7" ry="3.1" /><path d="M9.7 14V2c2.4 3.8 5.2 4.4 8 5" />
       </svg>{videoAudioLabel(model)}

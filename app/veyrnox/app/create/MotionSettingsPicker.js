@@ -59,7 +59,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const [aspect, setAspect] = useState(state.aspect);
   const [search, setSearch] = useState('');
   const [sizeFilter,setSizeFilter] = useState('');
-  const [choice, setChoice] = useState('');
+  const [choice, setChoice] = useState(mode === 'frames' ? state.modelId : '');
   const [duration, setDuration] = useState(null);
   const [tier, setTier] = useState('');
   const [files, setFiles] = useState([]);
@@ -256,7 +256,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     </label>}
     {tiers.length > 1 ? <label className="block">{say('resolution')}
       <select className={field} value={quote.tier?.id} onChange={event => setTier(event.target.value)}>
-        {tiers.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}
+        {tiers.map(item => <option key={item.id} value={item.id}>{item.label || item.id}</option>)}
       </select>
     </label> : quote.resolution && <p>{say('resolution')} · {quote.resolution}</p>}
     {!!ratios.length && <label className="block">{tr('ratios')}

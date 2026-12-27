@@ -114,6 +114,7 @@ export function useCreateState() {
   const [frame, setFrame] = useState('');
   // Output tier (720p … 4k) for models whose provider offers more than the catalog tier; '' = the model's base tier.
   const [resolution, setResolution] = useState('');
+  const [videoSound, setVideoSound] = useState(null);
   const [recoveredPrompt, setRecoveredPrompt] = useState(null); // Recovery has no template provenance; preserve its unedited bytes.
   const [typed, setPrompt] = useState(null); // null until the user types or a draft is restored
   // Each declared slot holds a file or a Library asset with its preview.
@@ -177,11 +178,13 @@ export function useCreateState() {
     setStrictVideo, arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel, setAttachNotice, translation, setPlannedFollowup, incomingAspect,
     setCharacter, setOddlingTransfer, setPortraitStatus, models, modelId, sources, goal, typed, duration, aspect, count, seed,
     negative, voice, audioDurations, cinemaOn, cinema, characterOn, character, setRecoveredPrompt, chooseModel, setAspect,
-    setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, clearJobs, setError, attachSeq,
+    setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, setVideoSound, clearJobs, setError, attachSeq,
     setAttachConverting, setAccountEpoch, catalogLoading, catalogLive, templateData, setMissingModel
   });
   const selectedModel = models.find((m) => m.id === (swap.scene?.swapOffer || modelId));
   const model = selectedModel || null;
+  const offersSound = model?.audioOptions?.length > 1 && model.kind === 'video';
+  const audioEnabled = offersSound ? (videoSound?.model === model.id ? videoSound.value : model.presentation?.audioIncluded ?? true) : undefined;
   // Preserve the submitted model while the next draft changes.
   const resultModel = job ? catalogModels.find((m) => m.id === job.model_id) : null;
   const resultModelName = job?.model_name || resultModel?.name || job?.model_id || 'Generation';
@@ -317,7 +320,7 @@ export function useCreateState() {
   const n = canBatchVideo ? videoCount : imageCount(model, count);
   // The server decides what is free; the first `freeLeft` jobs of a batch are, the rest cost the catalog price.
   const freeLeft = freeLeftFor(freeMap, modelId);
-  const formIdentity = useMemo(() => ({}), [swapId, modelId, prompt, duration, aspect, frame, resolution, n, seed, negative, voice, audioDuration, cinemaOn, cinema, characterOn, character, sources, consent, presetParam, accountEpoch]);
+  const formIdentity = useMemo(() => ({}), [swapId, modelId, prompt, duration, aspect, frame, resolution, audioEnabled, n, seed, negative, voice, audioDuration, cinemaOn, cinema, characterOn, character, sources, consent, presetParam, accountEpoch]);
   const continuation = useRef(null);
   const [batchView, setBatchView] = useState(null);
   const activeBatch = batchView?.identity === formIdentity ? batchView : null;
@@ -352,10 +355,7 @@ export function useCreateState() {
   useCreateJourney({ model, models, catalogLive, prompt, characterOn, character, sources, duration, aspect, n, cost, balance,
     missingSource: missingSource || draftRecovery.blocked, missingConsent, missingPrompt, missingVoice, animationMismatch, generating, sending, jobs, error, seed, negative, cinemaOn, cinema,
     setModelId, setPrompt, setSources, setConsent, setDuration, setAnimationPortrait });
-  // A 10s selection must not survive a switch to a model that only sells 5s:
-  // the gateway would reject it and the quoted price would have been double.
-  // A restored Film Studio draft can name a model absent from the fallback
-  // catalog. Preserve its duration until that model's real lengths arrive.
+  // Recheck duration on model switches, once restored Film Studio models have loaded.
   useEffect(() => {
     if (strictVideo || draftRecovery.restoring || catalogLoading || !catalogLive || !model) return;
     const available = durationKey.split(',');
@@ -402,7 +402,7 @@ export function useCreateState() {
     modelId, draftRecovery, attachConverting, sourcesConverting, inFlight, sending, generating, model, balance, payable,
     unsupportedSource, setError: setSubmitError, catalogStatus, sourceBlocked: sourceBlocked || videoBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
     overLimit, missingSource, missingConsent, missingPrompt, promptTooLong, promptLimit, number, missingVoice, invalidAudioDuration, setSending,
-    duration, isShort, aspectOptions, aspect, continuation, formIdentity, n, unitCost, quote, finalPrompt, activeTier, seed,
+    duration, isShort, aspectOptions, aspect, continuation, formIdentity, n, unitCost, quote, finalPrompt, activeTier, audioEnabled, seed,
     negative, voice, audioDuration, loop, uploadSource, strictOwnerProofSources, presetParam, startJobs, addJob,
     activeTemplate, keptTemplate, reloadCatalog, setBatchView, clearJobs, setContinuationError, job, router
   });
@@ -479,7 +479,8 @@ export function useCreateState() {
       : !aspectOptions.includes(strictVideo.aspect) && strictVideo.aspect ? 'format'
       : unitCost !== strictVideo.videoFit.credits ? 'requote' : 'length',
     setAspect: edit(setAspect), count, setCount, catalogStatus, reloadCatalog, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(id => { chooseModel(id); setSources(previous => fitSources(models.find(item => item.id === id)?.media, previous)); }),
-    modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(setResolution), models, frame, setFrame,
+    modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(setResolution),
+    audioEnabled, toggleVideoSound: edit(() => setVideoSound({ model: model.id, value: !audioEnabled })), models, frame, setFrame,
     audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, oddlingTransfer, characterOn, setCharacterOn,
     character, setCharacter, seed, setSeed, negative, setNegative, loop, setLoop, takesCamera, cinemaOn, setCinemaOn, cinema,
     setCinema, jobs, hasJobs, presetParam, keptTemplate, swapId, pickGoal, resultAspect, generating, showArtwork, job,

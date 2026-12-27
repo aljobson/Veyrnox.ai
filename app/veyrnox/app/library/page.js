@@ -17,6 +17,7 @@ import { readJobHistory, pushJobHistory, removeFromJobHistory } from '../../_lib
 import { EditSheet } from '../../_components/EditSheet';
 import { SmartCutEntry } from '../../_components/SmartCutEntry';
 import { useCatalog } from '../../_lib/useCatalog';
+import { readOwnerProof } from '../../../../lib/ownerProofOverlay.mjs';
 import { useOwnerProofCatalog } from '../../_lib/useOwnerProofModels.js';
 import { mergeHydrated, shouldPoll, withAccountList } from '../../_lib/jobWindow';
 import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
@@ -28,7 +29,7 @@ import { useLibraryRefresh } from '../../_lib/useLibraryRefresh';
 import { FilmLibraryMasters } from '../../_components/film/FilmLibraryMasters';
 import { DeviceLibrary, DeviceUploadButton } from '../../_components/DeviceLibrary';
 import { EditorLibraryRenders } from '../../_components/editor/EditorLibraryRenders';
-import { getSession, getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
+import { getAccessToken, getSession, getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
 import { useOlderLibraryJobs } from '../../_lib/useOlderLibraryJobs';
 import { markSmartCutIntent, useSmartCutIntent } from '../../_lib/useSmartCutIntent';
 import { Icon } from '../../_components/Icon';
@@ -46,6 +47,7 @@ const EDITOR_FLAG = 'veyrnox_editor'; const editorFlag = () => { try { return wi
 const never = () => () => {};
 const savedView = () => readView(window.localStorage);
 const off = () => false;
+const reviewCosts = () => new URLSearchParams(window.location?.search).get('review') === 'receipts';
 const on = () => true;
 const gridView = () => 'grid';
 const isVideo = (r) => !!r.asset_url && !!r.mime_type?.startsWith('video/');
@@ -57,6 +59,7 @@ export default function Library() {
   const number = value => locale === 'en' ? String(value) : value.toLocaleString(localeTag(locale));
   const { models: publicModels } = useCatalog();
   const models = useOwnerProofCatalog(publicModels);
+  const review = useSyncExternalStore(never, reviewCosts, off);
   const [tab, setTab] = useState('all');
   const [shape, setShape] = useState('all');
   const [kind, setKind] = useState('all');
@@ -278,6 +281,8 @@ export default function Library() {
     <div className="min-h-dvh">
       <AppNav balance={balance} active="library" readAccount={!!actor} />
       <Main>
+      {review && models.some(m => m.id === 'seedance-2.5-edit' && !publicModels.some(p => p.id === m.id)) &&
+        <ValidationReceipts key={actor} t={t} />}
       {listLive === false && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
           <div role="status" className="rounded-lg border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body flex items-start gap-2">
@@ -407,4 +412,38 @@ export default function Library() {
       </Main>
     </div>
   );
+}
+
+// Private opt-in review, never loaded automatically during ordinary Library visits.
+function ValidationReceipts({ t }) {
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function refresh() {
+    setBusy(true);
+    setRows(null);
+    try {
+      const token = getAccessToken();
+      if (!token) throw new Error();
+      const result = await readOwnerProof('/api/v1/owner-proof?review=receipts', token);
+      setRows(result.receipts);
+    } catch { setRows(false); }
+    finally { setBusy(false); }
+  }
+  return <section className="mx-auto max-w-[1500px] px-4 pt-4 sm:px-8">
+    <div className="rounded-2xl border border-vx-border bg-vx-panel p-4 text-sm text-vx-fg-body">
+      <button type="button" onClick={refresh} disabled={busy}
+        className="min-h-11 rounded-full border border-vx-border px-4 text-vx-accent">
+        {busy ? t('app.seedance25.receipt.checking') : t('app.seedance25.receipt.check')}
+      </button>
+      <div role="status">
+        {rows === false && <p>{t('app.seedance25.receipt.error')}</p>}
+        {rows?.length === 0 && <p>{t('app.seedance25.receipt.empty')}</p>}
+        {Array.isArray(rows) && rows.map(row => <p key={row.job} className="mt-3">
+          {row.job} · {t('app.seedance25.receipt.retail', { credits: row.credits })} · {row.charge
+            ? <>{t('app.seedance25.receipt.cost', { paid: row.charge.billed, floor: row.charge.minimum })} · {row.charge.covered ? t('app.seedance25.receipt.pass') : t('app.seedance25.receipt.low')}</>
+            : t('app.seedance25.receipt.unknown')}
+        </p>)}
+      </div>
+    </div>
+  </section>;
 }

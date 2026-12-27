@@ -1,3 +1,5 @@
+import { FRAME_OFFER, acceptsFramePair, withEndFrame } from '../../../../lib/klingFrames.js';
+import { ownerProofReceipts } from '../../../../lib/ownerProofReceipts.js';
 import { NextResponse } from 'next/server';
 import { envConfig, select } from '../../../../packages/db/supabase-client.js';
 import { OWNER_PROOF_OFFERS, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
@@ -13,18 +15,26 @@ const reply = (body, status = 200) => NextResponse.json(body, {
 export async function GET(req) {
     if (!req.headers.get('x-veyrnox-auth-id')) return reply({ error: 'not_authenticated' }, 401);
     const cfg = envConfig();
+    if (req.url && new URL(req.url).searchParams.get('review') === 'receipts') {
+        try {
+            const receipts = await ownerProofReceipts(req, cfg);
+            return receipts ? reply({ receipts }) : reply({ error: 'model_not_found' }, 404);
+        } catch { return reply({ error: 'receipt_lookup_failed' }, 502); }
+    }
     if (!await ownerProofEligible(req, cfg)) return reply({ error: 'model_not_found' }, 404);
     try {
         const rows = await select('model_catalog', {
-            columns: 'id,name,modality,credits_5s,provider,provider_endpoint',
-            filter: `id=in.(${OWNER_PROOF_OFFERS.join(',')})`,
+            columns: 'id,name,modality,credits_5s,provider,provider_endpoint,active,gated_flag',
+            filter: `id=in.(${[...OWNER_PROOF_OFFERS, FRAME_OFFER].join(',')})`,
         }, cfg);
         const models = [];
         for (const row of rows) {
-            if (!OWNER_PROOF_OFFERS.includes(row.id)) continue;
+            const frames = acceptsFramePair(row);
+            if (!frames && !OWNER_PROOF_OFFERS.includes(row.id)) continue;
             if (row.id.startsWith('seedance-2.5-') && (row.provider !== 'crun'
                 || row.provider_endpoint !== `crun:bytedance/seedance2-5-r2v:${row.id.endsWith('-edit') ? 'edit' : 'extend'}`)) continue;
-            const record = ownerProofCapability(row, true);
+            const base = ownerProofCapability(row, true);
+            const record = frames ? withEndFrame(base) : base;
             if (!record || record.provider !== row.provider) continue;
             if (veoI2vOffer(row.id) && !await veoI2vAvailable(row, cfg, { ownerProof: true })) continue;
             models.push({ id: publicModelId(row.id), name: publicModelName(row.name), modality: row.modality,
