@@ -20,7 +20,7 @@ export function templatePromptHidden(template, prompt, revealedId) {
 
 /** What Library and the job tray call a run: the template's name for its own words, the customer's words otherwise. */
 export function jobHistoryLabels(template, prompt) {
-  if (isUneditedTemplatePrompt(template, prompt)) {
+  if (isUneditedTemplatePrompt(template, prompt) || (template?.portraitTier && prompt === template.prompt)) {
     const title = presetTitle(template.name);
     return { labels: 2, prompt: shortJobLabel(title, 60), name: shortJobLabel(title, 40) };
   }

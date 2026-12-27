@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { StudioPortrait } from './StudioPortrait';
+import { portraits } from '../_lib/studioPortraits.mjs';
 import { studioCards, studioPhotoPoster, studioProject } from '../_lib/studioCards.mjs';
 import { paintCard } from '../_lib/cardArt.mjs';
 import { remixMedia } from '../_lib/motionMedia.mjs';
@@ -185,6 +187,8 @@ function CardEditor({card,say,catalog,launch}) {
 
 export default function StudioCards({initial,say,catalog,launch}) {
   const [selected,setSelected]=useState(initial);
+  const portrait = portraits.find(item => item.id === initial);
+  if (portrait) return <StudioPortrait key={portrait.id} card={portrait} catalog={catalog} />;
   const card=studioCards.find(item=>item.id===selected) || studioCards[0];
   function select(item) {
     setSelected(item.id);

@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+import { portraits, portraitOffer, trendingPortraits } from '../_lib/studioPortraits.mjs';
 import { TrendDialog } from './TrendDialog';
 import { matchesTrend, trendModel } from '../_lib/trends';
 import { catalogue, homeRows, recommendations, seasonal, shelves, videoRows } from '../_lib/studioShelves.js';
@@ -37,7 +39,7 @@ function Poster({ card, say, prices, onTrend, draftLabel }) {
     onFocus(event) { if (event.target.matches(':focus-visible')) preview(); },
     onBlur() { setPlaying(false); },
   };
-  const media = <StudioMedia poster={card.poster} src={card.src} playing={playing} />;
+  const media = card.kind === 'image' ? <Image fill unoptimized src={card.poster} alt="" /> : <StudioMedia poster={card.poster} src={card.src} playing={playing} />;
   if (card.trend) return (
     <button type="button" className={styles.poster} aria-haspopup="dialog" {...events}
       onClick={() => { setPlaying(false); onTrend(card.trend); }}>
@@ -178,9 +180,13 @@ export default function StudioGallery({ home = false, shelvesOnly = false, video
   // Quote the default sequence, just as the editor does. No order is sent by a card.
   const prices = useMemo(() => {
     const label = motionText(t);
-    const entries = [...motionTemplates, ...studioCards.filter(card => card.kind === 'video')];
+    const entries = [...portraits, ...motionTemplates, ...studioCards.filter(card => card.kind === 'video')];
     return Object.fromEntries(entries.map(item => {
       if (!live || loading) return [item.id, label(loading ? 'checking' : 'unpriced')];
+      if (item.kind === 'image' && item.slots) {
+        const offer = portraitOffer(item, models);
+        return [item.id, offer ? label('projectGenerate', { total: offer.initial.price }) : label('unpriced')];
+      }
       const draft = item.kind === 'video' ? studioProject(item, item.subject) : startMotion(item);
       const { total } = motionQuote(models, draft);
       return [item.id, total ? label('projectGenerate', { total }) : label('priceSettings')];
@@ -188,11 +194,12 @@ export default function StudioGallery({ home = false, shelvesOnly = false, video
   }, [models, live, loading, t]);
   const [selectedTrend, setSelectedTrend] = useState(null);
   const available = live ? models : [];
-  const rows = videoTrends ? (home ? homeRows : videoRows) : shelves;
+  const rows = videoTrends ? (home ? homeRows : videoRows) : shelves.map(([id, items]) =>
+    [id, id === 'trending' ? trendingPortraits(items) : items]);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
   const term = query.trim().toLowerCase();
-  const results = (filter || term) && catalogue.filter(card => {
+  const results = (filter || term) && (videoTrends ? catalogue : [...portraits, ...catalogue]).filter(card => {
     if (filter && filter !== 'type.' + card.group && !goals[filter]?.includes(card.group)
       && !(filter === 'viral' && card.group === 'remix')) return false;
     return !term || [say('card.' + card.id, card.name), card.collection, card.headline, say('type.' + card.group)]

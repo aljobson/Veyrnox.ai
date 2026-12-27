@@ -7,7 +7,7 @@ import { FilePicture, SourcePreview } from './SourcePreview.js';
 import { TemplatePhotoExample } from './TemplatePhotoExample.js';
 
 // Fixed positions: removing Photo 2 never moves Photo 3 into its place.
-export function TemplatePhotoSlots({ count, exampleKind = 'face', files, previews = [], onChange, onBusy, locked = false }) {
+export function TemplatePhotoSlots({ count, labels, exampleKind = 'face', files, previews = [], onChange, onBusy, locked = false }) {
   const { t } = useI18n();
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState({});
@@ -45,13 +45,13 @@ export function TemplatePhotoSlots({ count, exampleKind = 'face', files, preview
   }
   return <fieldset className="mt-4 min-w-0 space-y-4 rounded-2xl border border-vx-border p-4">
     <legend className="px-2 font-bold">{count === 1 ? t('presets.fidelity.orderedPhotoOne') : t('presets.fidelity.orderedPhotos', { count })}</legend>
-    <TemplatePhotoExample kind={exampleKind} />
+    {!labels && <TemplatePhotoExample kind={exampleKind} />}
     {Array.from({ length: count }, (_, index) => {
-      const label = t('presets.fidelity.photoSlot', { number: index + 1 });
+      const label = labels?.[index] || t('presets.fidelity.photoSlot', { number: index + 1 });
       const file = files[index];
       return <div key={index} className="space-y-2 rounded-xl bg-vx-panel p-4">
         <p className="font-bold">{label}</p>
-        {count > 1 && <p className="text-sm text-vx-fg-muted">{t('presets.fidelity.photoSlotGuidance', { number: index + 1 })}</p>}
+        {!labels && count > 1 && <p className="text-sm text-vx-fg-muted">{t('presets.fidelity.photoSlotGuidance', { number: index + 1 })}</p>}
         {file && (previews[index] ? <SourcePreview kind="image" url={previews[index]} label={label} className="h-24 w-24 rounded-lg object-cover" />
           : file instanceof Blob && <FilePicture file={file} label={label} className="h-24 w-24 rounded-lg object-cover" />)}
         <p role="status" className="break-words text-sm text-vx-fg-muted">{busy[index] ? t('presets.use.photoPreparing') : file?.name || (file ? t('presets.fidelity.photoReady') : t('presets.use.photoHint'))}</p>

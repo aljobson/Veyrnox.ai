@@ -10,6 +10,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { capabilityFor, publicCapabilities, lengthsFor } from '../lib/modelCapabilities.js';
 import * as creditUnit from '../lib/creditUnit.js';
+import * as switchPrice from '../app/veyrnox/_lib/createSwitchPrice.js';
 import * as pricing from '../app/veyrnox/_lib/modelPricing.js';
 import * as chatMedia from '../app/veyrnox/_lib/chatMedia.js';
 import * as tokens from '../app/veyrnox/_lib/tokens.js';
@@ -36,6 +37,7 @@ function component(path, name, stateValues) {
     '../../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30_000, NEGATIVE_PROMPT_MAX: 2_000 },
     '../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30_000, NEGATIVE_PROMPT_MAX: 2_000 },
     '../../_lib/chatMedia': chatMedia, '../_lib/chatMedia': chatMedia,
+    '../_lib/createSwitchPrice': switchPrice,
     '../../_lib/modelPricing': pricing, '../_lib/modelPricing': pricing,
     '../../_lib/createErrors': { ERROR_COPY: {} }, '../SourcePickers': { SourcePickers: () => null }, '../SpeechSongNudge': { SpeechSongNudge: () => null }, '../PromptTools': { DictateButton: () => null, EnhanceButton: () => null, appendSpoken: (a, b) => a + b }, '../Icon': { Icon: () => null },
     '../AddFilesDialog': { AddFilesDialog: () => null },

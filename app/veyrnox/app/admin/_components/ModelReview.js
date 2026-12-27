@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { checkSettings, reviewDefaults, reviewFields, reviewModels, reviewModes } from '../../../../../lib/seedSettings.mjs';
+import { checkSettings, reviewGuidance, reviewDefaults, reviewFields, reviewModels, reviewModes } from '../../../../../lib/seedSettings.mjs';
 import { adminControl } from './AdminPanel';
 
 function Choice({ label, value, options, change }) {
@@ -45,10 +45,7 @@ function SettingsDraft({ id, mode }) {
                 value={values[key]} change={value => update(key, value)} />)}
         </div>
         <div className="mt-4 space-y-2" role="status">
-            {mode === 'upscale' && <p>Requires a completed 480p draft from this model less than 14 days old.</p>}
-            {mode === 'edit' && <p>Uses the source video length.</p>}
-            {mode === 'frames' && <p>The first image starts the video. The optional second image ends it.</p>}
-            {id === 'seedream-5-pro' && values.background === 'transparent' && <p>The source image must contain an alpha channel.</p>}
+            {reviewGuidance(id, mode, values).map(line => <p key={line}>{line}</p>)}
             {issue && <p>{issue}</p>}
         </div>
         {!issue && <a className={adminControl + ' mt-4 inline-flex items-center'} download={'veyrnox-' + id + '-' + mode + '.json'}
@@ -60,9 +57,8 @@ export function ModelReview() {
     const [id, setId] = useState('seedance-2.6');
     const [mode, setMode] = useState('text');
     return <details className="my-6 rounded-xl border border-vx-border p-4 text-sm">
-        <summary className="cursor-pointer font-medium">Review model settings</summary>
-        <p className="my-4">Prepare a local settings draft for validation. These versions still need verified prices and delivery.
-            No files are uploaded and no credits are spent.</p>
+        <summary className="cursor-pointer font-medium">Review settings for {reviewModels[id]}</summary>
+        <p className="my-4">Prepare a local {reviewModes(id)[mode].toLowerCase()} draft for {reviewModels[id]}. No files are uploaded and no credits are spent.</p>
         <div className="grid gap-4 sm:grid-cols-2">
             <Choice label="Model" value={id} options={reviewModels} change={value => { setId(value); setMode('text'); }} />
             <Choice label="Mode" value={mode} options={reviewModes(id)} change={setMode} />
