@@ -12,6 +12,13 @@ DECLARE
     offer RECORD;
     affected INTEGER;
 BEGIN
+    -- A newly provisioned database has no delivery history. Leave both offers
+    -- inactive there. Once jobs exist, require both receipts or abort atomically.
+    IF NOT EXISTS (SELECT 1 FROM public.jobs) THEN
+        RAISE NOTICE 'No delivery history. The two clip offers remain gated.';
+        RETURN;
+    END IF;
+
     FOR offer IN SELECT * FROM (VALUES
         ('seedance-2.5-edit', 'crun:bytedance/seedance2-5-r2v:edit', 417, 1.3480, '7c61b0be'),
         ('seedance-2.5-extend', 'crun:bytedance/seedance2-5-r2v:extend', 429, 1.3880, 'd14ac335')
