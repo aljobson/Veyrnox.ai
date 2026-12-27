@@ -90,6 +90,32 @@ test('magi-2 keeps the duration and billed units in sync', async () => {
     }
 });
 
+test('automatic framing reaches the selected text model at the same price', async () => {
+    const happyWan = { ...FLASH, id: 'happywan', provider_endpoint: 'crun:happywan-t2v', credits_5s: 105 };
+    for (const row of [FLASH, happyWan]) {
+        const { status, body, sent, debits } = await order(row, { duration_seconds: 25, aspect_ratio: 'auto' });
+        assert.equal(status, 200, JSON.stringify(body));
+        assert.equal(sent[0].input.aspect_ratio, 'auto');
+        assert.deepEqual(debits, [row.credits_5s * 5]);
+    }
+});
+
+test('MAGI-2 forwards a user seed including zero, with no seed by default', async () => {
+    const row = { ...FLASH, id: 'magi-2', provider_endpoint: 'crun:sandai/magi-2-t2v', credits_5s: 128 };
+    for (const seed of [undefined, 0, 2147483647]) {
+        const { status, body, debits, sent } = await order(row, { duration_seconds: 30, seed });
+        assert.equal(status, 200, JSON.stringify(body));
+        assert.deepEqual(debits, [768]);
+        assert.equal(sent[0].input.seed, seed);
+        assert.equal(sent[0].input.generate_audio, true);
+    }
+    for (const seed of [-1, 0.5, 2147483648]) {
+        const { status, debits, sent } = await order(row, { duration_seconds: 30, seed });
+        assert.equal(status, 400);
+        assert.deepEqual([debits, sent], [[], []]);
+    }
+});
+
 test('a 45 second selection never carries over to a 30 second model', async () => {
     for (const row of [FLASH, { ...FLASH, id: 'magi-2', provider_endpoint: 'crun:sandai/magi-2-t2v', credits_5s: 128 }]) {
         const { status, body, debits, sent } = await order(row, { duration_seconds: 45 });

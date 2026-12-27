@@ -14,11 +14,10 @@ test('the request preserves the chosen length and registered resolution', () => 
   });
 });
 
-test('the six fixed aspect ratios pass; auto and unlisted ratios are refused', () => {
-  for (const aspect of ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']) {
+test('the six fixed aspect ratios and automatic framing pass, unlisted ratios are refused', () => {
+  for (const aspect of ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto']) {
     assert.equal(buildRequest({ model: MODEL }, { prompt: 'x', aspect_ratio: aspect }).body.input.aspect_ratio, aspect);
   }
-  assert.equal(buildRequest({ model: MODEL }, { prompt: 'x', aspect_ratio: 'auto' }).error, 'aspect_ratio_unsupported');
   assert.equal(buildRequest({ model: MODEL }, { prompt: 'x', aspect_ratio: '2:3' }).error, 'aspect_ratio_unsupported');
 });
 
