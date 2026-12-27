@@ -139,6 +139,25 @@ test('top-up updates the mounted focused balance card and refreshes free fields'
     expect(announce).toHaveBeenCalledWith(t('credits.pending'));
     expect(announce).not.toHaveBeenCalledWith(t('credits.added', { balance: 1443 }));
 });
+test.each(['pending', 'cancelled'])('a %s pack purchase explains itself once, right under the pack that was pressed', async result => {
+    jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    mockBilling.purchase.mockResolvedValue(result);
+    await mount(); await press(`${t('pricing.packs.buy')}, 156 credits, £10.00`);
+    const order = root.container.queryAll(n => n.props.testID === `purchase-outcome-${result}`
+        || (n.props.accessibilityRole === 'button' && /(156|1,?177) credits/.test(String(n.props.accessibilityLabel))))
+        .map(n => n.props.testID ?? n.props.accessibilityLabel);
+    expect(order).toHaveLength(3);
+    expect(order[0]).toContain('156 credits'); expect(order[1]).toBe(`purchase-outcome-${result}`); expect(order[2]).toMatch(/1,?177 credits/);
+});
+test('a pack outcome from another screen is announced once, although the pack list loads after it', async () => {
+    const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    mockBilling.purchase.mockResolvedValue('pending');
+    await mount(); await press(`${t('pricing.packs.buy')}, 156 credits, £10.00`);
+    await act(async () => root.unmount()); announce.mockClear();
+    root = createRoot(); await mount();
+    expect(text()).toContain(t('credits.pending'));
+    expect(announce.mock.calls.filter(([said]) => said === t('credits.pending'))).toHaveLength(1);
+});
 test('restore republishes balance and rereads details', async () => {
     await mount(); mockBilling.restore.mockImplementation(async () => { mockBalance = { ...mockBalance, balance: 1500 }; });
     await press(t('credits.restore')); expect(text()).toContain('1,500');

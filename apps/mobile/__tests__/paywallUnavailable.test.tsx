@@ -363,7 +363,7 @@ test('a failed external preparation shows failure feedback and never resumes Sto
     expect(root.container.queryAll(n => n.props.children === "That didn't go through. Try again in a moment.")).toHaveLength(1);
 });
 
-test.each([['20', 'pending', false], ['1', 'cancelled', true], ['2', 'error', false]] as const)('dashboard error code %s records %s (charged nothing: %s)', async (code, kind, definitive) => {
+test.each([['20', 'pending', false, false], ['1', 'cancelled', true, false], ['2', 'error', false, true]] as const)('dashboard error code %s records %s (charged nothing: %s, reported by the App Store as failed: %s)', async (code, kind, definitive, reported) => {
     const packageBeingPurchased = { identifier: 'starter', product: { identifier: 'ai.veyrnox.generation.starter.monthly', price: 9.99, priceString: '£9.99', currencyCode: 'GBP' } };
     const finish = jest.fn((outcome: unknown) => outcome);
     const operation = { opId: 43, kind: 'plan', productId: packageBeingPurchased.product.identifier, origin: ORIGIN, live: () => true, ready: Promise.resolve(true), markStore: jest.fn(async () => true), complete: jest.fn(), finish, abort: jest.fn() };
@@ -373,7 +373,7 @@ test.each([['20', 'pending', false], ['1', 'cancelled', true], ['2', 'error', fa
     await act(async () => root.render(<Paywall />));
     await act(async () => { nativeProps.onPurchasePackageInitiated({ packageBeingPurchased, resume: jest.fn() }); await Promise.resolve(); });
     await act(async () => nativeProps.onPurchaseError({ error: { code } }));
-    expect(finish).toHaveBeenCalledWith({ kind }, definitive);
+    expect(finish).toHaveBeenCalledWith({ kind }, definitive, reported);
 });
 
 test.each([true, false])('dashboard restore reports restored=%s through the shared operation', async restored => {

@@ -12,7 +12,7 @@ import {
     type ExternalPurchaseOperation, type NativeLease, type PurchaseRequest,
 } from '../../billing/storePurchaseStore';
 import { acceptOffer, matchesAccepted } from '../../billing/acceptedOffer';
-import { storeChargedNothing } from '../../billing/storeErrors';
+import { storeChargedNothing, storeReportedFailure } from '../../billing/storeErrors';
 import { checkPaywallPurchase, parsePaywallOffering, paywallsEnabled } from '../../billing/paywallGate';
 import { PURCHASED_HOLD_MS, isPlanPick, paywallVey } from '../../billing/paywallVey';
 import { VeyCharacter } from '../../components/VeyCharacter';
@@ -154,7 +154,7 @@ export default function Paywall() {
     const onError = useCallback(({ error }: { error: PurchasesError }) => {
         // Only an error the store says charged nothing settles the attempt; any other failure stays pending.
         const outcome = active.current?.finish({ kind: error.code === PAYMENT_PENDING_ERROR ? 'pending'
-            : error.code === PURCHASE_CANCELLED_ERROR ? 'cancelled' : 'error' }, storeChargedNothing(error));
+            : error.code === PURCHASE_CANCELLED_ERROR ? 'cancelled' : 'error' }, storeChargedNothing(error), storeReportedFailure(error));
         if (outcome?.kind === 'pending') react({ type: 'pending' });
         else if (outcome?.kind === 'cancelled') react({ type: 'cancelled' });
         else if (outcome?.kind === 'error') react({ type: 'failed' });

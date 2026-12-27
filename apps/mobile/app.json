@@ -18,6 +18,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "UIViewControllerBasedStatusBarAppearance": false,
         "CFBundleName": "Veyrnox.ai",
+        "SKIncludeConsumableInAppPurchaseHistory": true,
         "UISupportedInterfaceOrientations": [
           "UIInterfaceOrientationPortrait",
           "UIInterfaceOrientationLandscapeLeft",
