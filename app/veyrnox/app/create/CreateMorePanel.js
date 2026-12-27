@@ -15,7 +15,12 @@ export function CreateMorePanel({
     takesCamera, cinemaOn, setCinemaOn, cinema, setCinema
 }) {
   const tierLabel = id => tierOptions.find(tier => tier.id === id)?.label || (id === '4k' ? '4K' : id);
-  return (<>
+  return (<>              {typeof audioEnabled === 'boolean' && <button type="button" role="switch" aria-checked={audioEnabled}
+                className="inline-flex items-center gap-2 rounded-full border border-vx-border px-3 py-2 text-xs aria-checked:text-vx-accent"
+                onClick={toggleVideoSound}>
+                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${audioEnabled ? 'bg-vx-accent' : 'bg-vx-fg-faint'}`} />
+                {t('app.chat.media.generateAudio')}
+              </button>}
               {promptSwitches?.map(({ key, name, on, disabled }) => (
                 <button key={key} type="button" role="switch" aria-checked={on} disabled={disabled}
                   className="inline-flex min-h-10 items-center gap-2 rounded-full border border-vx-border px-3 py-2 text-xs aria-checked:text-vx-accent disabled:opacity-70"
@@ -24,12 +29,6 @@ export function CreateMorePanel({
                   {t('app.chat.media.' + name)}
                 </button>
               ))}
-              {typeof audioEnabled === 'boolean' && <button type="button" role="switch" aria-checked={audioEnabled}
-                className="inline-flex items-center gap-2 rounded-full border border-vx-border px-3 py-2 text-xs aria-checked:text-vx-accent"
-                onClick={toggleVideoSound}>
-                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${audioEnabled ? 'bg-vx-accent' : 'bg-vx-fg-faint'}`} />
-                {t('app.chat.media.generateAudio')}
-              </button>}
               {tierOptions.length > 1 && (
                 <ChipSelect assistantTarget="create.resolution" aria-label={t('app.create.resolutionHeading')} options={tierOptions.map((o) => o.id)} value={activeTier?.id} onChange={setResolution} placement="down" icon="frameCorners"
                   formatValue={tierLabel}
