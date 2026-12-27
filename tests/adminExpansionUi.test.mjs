@@ -49,6 +49,14 @@ test('Traffic shows bots and everyone else apart, and marks a hidden count inste
  assert.deepEqual(shown(before),['0','0'],'a day with nothing stored is none');
  assert.deepEqual(daily([{day:today,views:9}]).series.map(s=>s.label),['Page views'],'before migration 0765 the reply has one figure');
 });
+test('Traffic says the lists leave bots out, and tells hidden visits from none',()=>{
+ const data={telemetry:true,window_days:1,days:[],paths:[],countries:[],devices:[],referrers:[],small_hidden:true};
+ const said=extra=>render('traffic',{...data,...extra}).map(text).join(' ');
+ assert.match(said({others_hidden:true}),/The lists below leave bots out/);assert.match(said({others_hidden:true}),/hidden for privacy/);
+ const none=said({others_hidden:false});
+ assert.match(none,/No views in this period, leaving bots out/);assert.doesNotMatch(none,/Every group is still under 5|Nothing recorded|No records/,'only bot views are hidden, so nothing else is');
+ assert.doesNotMatch(said({}),/The lists below leave bots out|No views in this period, leaving bots out/,'before migration 0766 the lists still count bots');
+});
 test('finance sees no availability controls; owner writes are disabled offline and retired rows are not options',()=>{
  const data={plans:[],packs:[{id:'web-209',editable:true},{id:'web-100',editable:false}],history:[],permissions:['plans.read']};
  assert.equal(render('plans',data).filter(n=>n.type==='form').length,0);
