@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { minimumRetail, samples, nativeSamples, report } from '../scripts/check-crun-media-estimates.mjs';
+import { minimumRetail, samples, nativeSamples, seedSamples, report } from '../scripts/check-crun-media-estimates.mjs';
 
 test('exact price floors use whole retail credits and reject ambiguous values', () => {
     for (const [raw, expected] of [[65.73, 99], [391.69, 588], [2, 3], [2.000001, 4], [0.01, 1]]) {
@@ -103,4 +103,33 @@ test('unpriced settings identify the blocker without echoing untrusted response 
         assert.equal(JSON.parse(lines[0].slice(12)).reason, reason);
         assert.doesNotMatch(lines[0], /private|minimum|credits/);
     }
+});
+
+test('Seedance and Seedream quote checks distinguish each variant without creating a task', async () => {
+    const cases = [...seedSamples()], rows = [];
+    assert.equal(cases.length, 90);
+    assert.equal(new Set(cases.map(sample => JSON.stringify(sample))).size, cases.length);
+    let index = 0;
+    const result = await report('private', async (url, options) => {
+        assert.equal(url, 'https://api.crun.ai/api/v1/client/job/estimate-credits');
+        assert.equal(options.redirect, 'manual');
+        const sample = JSON.parse(options.body);
+        assert.deepEqual(sample, cases[index++]);
+        const { input, model } = sample;
+        assert.ok(!model.endsWith('-d2v') && !('direct_byteplus' in input));
+        for (const ref of [...(input.img_urls || []), ...(input.reference_images || []), ...(input.reference_videos || [])]) {
+            assert.match(ref, /^https:\/\/veyrnox\.ai\/motion-previews\/(ornament|autumn)\.(jpg|mp4)$/);
+        }
+        if (model.startsWith('bytedance/seedance2-6')) assert.notEqual(input.resolution, '480p');
+        if (input.draft) assert.equal(input.resolution, '480p');
+        if (input.layer_decomposition) assert.ok(!('aspect_ratio' in input) && input.img_urls.length === 1);
+        return Response.json({ code: 200, data: { estimated: input.duration === -1, credits: 2 } });
+    }, line => rows.push(JSON.parse(line.slice(12))), async () => {}, 'seed');
+    assert.equal(result, 1);
+    assert.equal(rows.length, cases.length);
+    assert.equal(new Set(rows.map(row => JSON.stringify(row))).size, cases.length);
+    assert.equal(rows.filter(row => row.task === 'edit' && row.videos === 1 && row.reason === 'provisional' && !row.minimum).length, 2);
+    assert.equal(rows.filter(row => row.minimum === 3).length, 88);
+    assert.equal(rows.filter(row => row.layers).length, 2);
+    assert.doesNotMatch(JSON.stringify(rows), /private|https|jug|reference_images|img_urls/);
 });

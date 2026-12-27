@@ -5,7 +5,7 @@ on:
       coverage:
         type: choice
         description: Which calculation set to check
-        options: [standard, native]
+        options: [standard, native, seed]
         default: standard
 
 permissions:
@@ -37,6 +37,8 @@ jobs:
         run: |
           if [ "$COVERAGE" = native ]; then
             node scripts/check-crun-media-estimates.mjs --native
+          elif [ "$COVERAGE" = seed ]; then
+            node scripts/check-crun-media-estimates.mjs --seed
           else
             node scripts/check-crun-media-estimates.mjs
           fi
