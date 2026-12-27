@@ -296,3 +296,5 @@
   .action { font-size: 12px; padding-inline: 12px; min-height: 38px; }
   .back, .forward { height: 38px; width: 38px; }
 }
+.shelf > .search { margin-bottom: 20px; }
+button.poster { width: 100%; text-align: start; }
