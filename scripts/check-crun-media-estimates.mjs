@@ -35,6 +35,18 @@ export function* samples() {
             for (const duration of durations) yield { model, input: { prompt, ...input, resolution, audio, duration } };
         }
     }
+    // Check the paused 4K tier and additional modes without creating jobs or publishing prices.
+    for (const duration of [4, 6, 8]) {
+        yield { model: 'google/veo3-1-lite-t2v', input: { prompt, duration, resolution: '4k', aspect_ratio: '16:9' } };
+        for (const resolution of ['720p', '1080p', '4k']) yield { model: 'google/veo3-1-lite-i2v',
+            input: { prompt, duration, resolution, aspect_ratio: 'auto', img_urls: [image] } };
+    }
+    for (const duration of [6, 10]) yield { model: 'minimax/hailuo-02',
+        input: { prompt, resolution: '1080P', duration, prompt_optimizer: false } };
+    for (const resolution of ['480P', '720P', '1080P']) {
+        for (const duration of [5, 10]) yield { model: 'wan/2-5-preview-t2v',
+            input: { prompt, duration, resolution, aspect_ratio: '16:9', prompt_extend: true, shot_type: 'multi' } };
+    }
     for (const model of ['openai/gpt-image-2-5', 'openai/gpt-image-2-6', 'bytedance/seedream-5-5', 'bytedance/seedream-5-pro']) {
         const gpt = model.startsWith('openai/');
         for (const resolution of gpt ? ['1k', '2k', '4k'] : ['1K', '1.5K', '2K']) {
@@ -102,6 +114,7 @@ export async function report(key, request = fetch, log = console.log, wait = pau
     for (const sample of native ? nativeSamples() : samples()) {
         const { model, input } = sample;
         const row = { model, resolution: input.resolution, mode: input.mode, seconds: input.duration ?? null,
+            ...(input.shot_type ? { shotType: input.shot_type, expand: input.prompt_extend } : {}),
             images: input.img_urls?.length ?? 0, audio: input.audio ?? input.generate_audio ?? null };
         let response;
         try {
