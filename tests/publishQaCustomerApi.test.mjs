@@ -45,7 +45,7 @@ const api = (path, init = {}) => new Request(`https://veyrnox.test/api/publish/v
 const app = (path, method = 'GET', body) => new Request(`https://veyrnox.test/api/v1/social/${path}`, { method,
   headers: { 'x-veyrnox-auth-id': owner, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
 const outcome = async (response) => [response.status, (await response.json()).error];
-const newPost = () => api('posts', { method: 'POST', body: JSON.stringify({ publishNow: true, text: 'Hi', accountIds: [account], media: [{ mediaType: 'video', jobId: job }], idempotencyKey: 'idem-12345678' }) });
+const newPost = () => api('posts', { method: 'POST', body: JSON.stringify({ publishNow: true, text: 'Hi', accountIds: [account], media: [{ mediaType: 'video', jobId: job }], idempotencyKey: 'x'.repeat(16) }) });
 
 test('a key created by a team manager reads and posts to the brand', async () => {
   stub();
