@@ -1,4 +1,4 @@
--- 0760 (ADR-0111 amendment 6): a Publish brand no longer stops its owner deleting their account, and its link page goes with it.
+-- 0764 (ADR-0111 amendment 6): a Publish brand no longer stops its owner deleting their account, and its link page goes with it.
 -- erase_account deletes the brand's unsent posts. A boost draft, a feed item or a review request pointing at one of them made that
 -- delete fail, so the whole deletion was refused with no reason. The review log is append-only and must keep its request, so a post
 -- that was sent for review stays as an empty row. Inbox messages and contacts are still kept (ADR-0111, open question 2).

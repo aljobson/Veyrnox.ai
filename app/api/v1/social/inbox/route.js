@@ -50,7 +50,7 @@ export async function GET(req) {
         let result;
         try { result = await rpc('list_social_inbox_page', { ...args, p_before: cursor?.[0] ?? null, p_before_id: cursor?.[1] ?? null }, cfg); }
         catch (error) {
-            // Deployed before migration 0758: the first page, as before.
+            // Deployed before migration 0762: the first page, as before.
             if (cursor || !isMissingRpc(error, 'list_social_inbox_page')) throw error;
             result = await rpc('list_social_inbox', args, cfg);
         }

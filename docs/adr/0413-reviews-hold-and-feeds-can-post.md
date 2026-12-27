@@ -1,6 +1,6 @@
 # ADR-0413 — Reviews hold, and feeds can post
 
-Status: implemented; takes effect as migrations 0759 and 0760 are applied and the Worker is deployed.
+Status: implemented; takes effect as migrations 0763 and 0764 are applied and the Worker is deployed.
 Date: 2026-12-26.
 
 ## Context
@@ -14,16 +14,16 @@ A full test of Publish on 2026-12-26 found four rules the database did not keep.
 
 ## Decision
 
-1. **Reviews (0759).** `approve_social_post_batch` skips a post with a pending request and answers `AWAITING_REVIEW` when nothing else
+1. **Reviews (0763).** `approve_social_post_batch` skips a post with a pending request and answers `AWAITING_REVIEW` when nothing else
    is in the batch. The post stays in the draft list, marked, because discarding it there is how a request is withdrawn; that now
    closes the request.
-2. **Feeds (0759).** Facebook, X, LinkedIn, Threads, Bluesky and Google Business accept a post with no media
+2. **Feeds (0763).** Facebook, X, LinkedIn, Threads, Bluesky and Google Business accept a post with no media
    (`lib/social/textPost.js`). Only a post that never had media counts: one whose picture has gone keeps its media row and still fails.
    A feed skips networks that need a picture, shortens the title rather than the link, stops with the brand's plan, and leaves items
    that were waiting for review when automatic posting is turned on.
-3. **Shared brands (0759).** A member sees the owner's email beside a brand that is not theirs. The invitation already came from
+3. **Shared brands (0763).** A member sees the owner's email beside a brand that is not theirs. The invitation already came from
    that person.
-4. **Account deletion (0760, ADR-0111 amendment 6).** Rows that point at an unsent post are released first, and a published link page
+4. **Account deletion (0764, ADR-0111 amendment 6).** Rows that point at an unsent post are released first, and a published link page
    is taken down. The review log is append-only, so a post that was in review stays as an empty row with its reviewers' emails removed.
 
 ## Consequences

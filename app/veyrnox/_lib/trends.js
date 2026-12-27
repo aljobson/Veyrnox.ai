@@ -29,15 +29,17 @@ export function trendTags(card) {
   return tags;
 }
 
+export function matchesTrend(item, words) {
+  const text = [item.name, ...item.tags].join(' ').replaceAll('-', ' ').toLowerCase();
+  return words.every(word => text.includes(word));
+}
+
 // Keep useful results at the top even when there is no local Popular ranking.
 // The source's popularity tags and likes describe its snapshot only.
 export function browseTrends({ cards, previews, popularIds, category, kind, sort, ready, query, models }) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const ranks = new Map(popularIds.map((id, index) => [id, index]));
-  const matches = previews.filter(item => {
-    const text = [item.name, ...item.tags].join(' ').replaceAll('-', ' ').toLowerCase();
-    return words.every(word => text.includes(word));
-  });
+  const matches = previews.filter(item => matchesTrend(item, words));
   const entries = [...cards, ...matches].filter(item => {
     if (kind !== 'all' && kind !== (item.kind || 'video')) return false;
     if (ready && item.tags && !trendModel(item, models)) return false;

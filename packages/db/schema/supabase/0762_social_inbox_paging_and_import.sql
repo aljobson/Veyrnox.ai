@@ -1,4 +1,4 @@
--- 0758: Publish inbox and contacts. Page past the first 50 conversations and 100 contacts, keep what a contact
+-- 0762: Publish inbox and contacts. Page past the first 50 conversations and 100 contacts, keep what a contact
 -- re-import does not mention, take tags in any language, and store the brand's own comment as its reply.
 -- The list functions of 0309 and 0319 stay, so the previous release keeps working. The replaced functions keep their
 -- arguments and answers.
