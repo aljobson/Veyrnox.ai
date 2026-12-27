@@ -96,6 +96,46 @@ export function* nativeSamples() {
     }
 }
 
+// Exercise each supported input mode without sending any customer data.
+// An upscale from a draft requires a real, recent, billed task. Never fake one.
+export function* seedSamples() {
+    for (const version of ['2-6', '2-5']) {
+        const model = 'bytedance/seedance' + version;
+        const sizes = version === '2-5' ? ['480p', '720p', '1080p', '4k'] : ['720p', '1080p', '4k'];
+        for (const resolution of sizes) {
+            for (const duration of [4, 5, 15, 30]) {
+                for (const audio of [false, true]) {
+                    yield { model: model + '-t2v', input: { prompt, resolution, duration, aspect_ratio: '16:9', audio } };
+                }
+            }
+        }
+        const base = { prompt, resolution: '720p', duration: 5, aspect_ratio: 'auto', audio: true };
+        yield { model: model + '-t2v', input: { ...base, aspect_ratio: '9:16', output_format: 'mov', return_last_frame: true } };
+        if (version === '2-5') yield { model: model + '-t2v', input: { ...base, resolution: '480p', draft: true } };
+        for (const img_urls of [[image], [image, frames + 'autumn.jpg']]) {
+            yield { model: model + '-i2v', input: { ...base, img_urls } };
+        }
+        yield { model: model + '-r2v', input: { ...base, task_type: 'reference', reference_images: [image] } };
+        for (const task_type of ['edit', 'extend']) {
+            yield { model: model + '-r2v', input: { ...base, task_type, reference_videos: [frames + 'ornament.mp4'],
+                duration: task_type === 'edit' ? -1 : 5 } };
+        }
+    }
+    for (const model of ['bytedance/seedream-5-5', 'bytedance/seedream-5-pro']) {
+        for (const resolution of ['1K', '1.5K', '2K']) {
+            for (const count of [0, 1, 2]) {
+                const refs = count ? { img_urls: [image, frames + 'autumn.jpg'].slice(0, count) } : {};
+                yield { model, input: { prompt, resolution, aspect_ratio: '1:1', ...refs } };
+            }
+        }
+        const layers = { prompt, resolution: '1K', img_urls: [image], layer_decomposition: true, output_format: 'png' };
+        if (model === 'bytedance/seedream-5-5') {
+            yield { model, input: { prompt, resolution: '1K', background: 'transparent', output_format: 'png' } };
+            yield { model, input: { ...layers, max_images: 2, text_recognition: true } };
+        } else yield { model, input: layers };
+    }
+}
+
 // Migration 0740. Apply both the 1.5x conversion and a 50% gross margin
 // at $0.00649 per retail credit. Never round a fractional quote down.
 export function minimumRetail(credits) {
@@ -108,14 +148,18 @@ export function minimumRetail(credits) {
     return Math.max(ceil(3n * amount, 2n * scale), ceil(amount * 1000000n, 206n * 3245n * scale));
 }
 
-export async function report(key, request = fetch, log = console.log, wait = pause, native = false) {
+export async function report(key, request = fetch, log = console.log, wait = pause, coverage = 'standard') {
     if (!key?.trim()) return 1;
     let incomplete = false;
-    for (const sample of native ? nativeSamples() : samples()) {
+    const batch = coverage === 'seed' ? seedSamples() : coverage === 'native' || coverage === true ? nativeSamples() : samples();
+    for (const sample of batch) {
         const { model, input } = sample;
         const row = { model, resolution: input.resolution, mode: input.mode, seconds: input.duration ?? null,
             ...(input.shot_type ? { shotType: input.shot_type, expand: input.prompt_extend } : {}),
-            images: input.img_urls?.length ?? 0, audio: input.audio ?? input.generate_audio ?? null };
+            ...(coverage === 'seed' ? { aspect: input.aspect_ratio, task: input.task_type, videos: input.reference_videos?.length ?? 0,
+                draft: input.draft, lastFrame: input.return_last_frame, format: input.output_format, background: input.background,
+                layers: input.layer_decomposition, maxImages: input.max_images, textRecognition: input.text_recognition } : {}),
+            images: input.img_urls?.length ?? input.reference_images?.length ?? 0, audio: input.audio ?? input.generate_audio ?? null };
         // Record only controlled categories and status numbers. Never print
         // supplier messages, unconfirmed amounts, keys, URLs or prompts.
         const gap = (reason, status) => {
@@ -166,5 +210,7 @@ export async function report(key, request = fetch, log = console.log, wait = pau
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    process.exitCode = await report(process.env.CRUN_BALANCE_API_KEY, fetch, console.log, pause, process.argv[2] === '--native');
+    const arg = process.argv[2];
+    if (arg && arg !== '--native' && arg !== '--seed') process.exitCode = 1;
+    else process.exitCode = await report(process.env.CRUN_BALANCE_API_KEY, fetch, console.log, pause, arg?.slice(2));
 }
