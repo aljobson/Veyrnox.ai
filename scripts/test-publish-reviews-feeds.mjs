@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0759 and 0760 (ADR-0413): reviews, feeds, shared brands and account deletion.
+// 0763 and 0764 (ADR-0413): reviews, feeds, shared brands and account deletion.
 // Runs against the full migration replay. Everything is rolled back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -51,7 +51,7 @@ const statusOf = async (id) => (await one('SELECT status FROM public.social_post
 
 await c.query('BEGIN');
 try {
-    for (const file of ['0759_social_review_and_feeds', '0760_account_deletion_publish_posts']) {
+    for (const file of ['0763_social_review_and_feeds', '0764_account_deletion_publish_posts']) {
         const sql = (await readFile(new URL(`../packages/db/schema/supabase/${file}.sql`, import.meta.url), 'utf8')).replace(/^(BEGIN|COMMIT);$/gm, '');
         await c.query(sql); await c.query(sql);
     }
