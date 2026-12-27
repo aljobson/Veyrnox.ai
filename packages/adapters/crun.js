@@ -1,3 +1,4 @@
+import { previewOffers, buildPreview } from '../../lib/crunPreviewOffers.js';
 import { happyWanLengths, videoBillingLengths } from '../../lib/videoBillingLengths.js';
 /**
  * Crun provider adapter (ADR-0256, phase 5), Worker runtime, no dependencies.
@@ -59,7 +60,7 @@ const MODELS = {
     'sandai/magi-2-t2v': { seconds: new Set(videoBillingLengths), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio', seed: true },
     // HappyWan text to video (Alibaba, docs.crun.ai/models/happywan/text-to-video.json, read 2026-12-20). Its API takes
     // 2-45 s; the gateway prices whole five-second units. Audio defaults on.
-    'happywan-t2v': { seconds: new Set(happyWanLengths), resolutions: new Set(['720P']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto']), audio: true },
+    'happywan-t2v': { seconds: new Set(happyWanLengths), resolutions: new Set(['720P', '480P', '1080P']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto']), audio: true },
 };
 // Crun retired Veo 3.1 and Veo 3.1 Fast (CreateTask answers 422; migration 0724 takes them out of the catalog). Their
 // endpoints still parse so jobs and music video orders already on them can be read; no new request is built for them.
@@ -136,12 +137,13 @@ const KLING_O1_SWAP_TIERS = Object.freeze({
 const isKlingO1Swap = model => Object.hasOwn(KLING_O1_SWAP_TIERS, model);
 // These requests carry signed links to a person's photo or voice, so Crun's own refusal text is never kept.
 const isVeoI2v = model => /^google\/veo3-1-(?:lite-|fast-)?i2v$/.test(model);
-const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === QWEN_VOICE_CLONING_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || model === NANO_BANANA_3_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL || model === SEEDANCE_26_FLASH_I2V;
+const redactsRefusal = model => model === 'kling/v3-std' || isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === QWEN_VOICE_CLONING_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || model === NANO_BANANA_3_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL || model === SEEDANCE_26_FLASH_I2V;
 const ENDPOINT_RE = /^crun:([a-z0-9][a-z0-9./_-]{1,80})$/i;
 const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
 /** @returns {{model:string}|null} */
 export function parseEndpoint(endpoint) {
+    if (typeof endpoint === 'string' && Object.hasOwn(previewOffers, endpoint)) return { model: endpoint.slice(5) };
     if (typeof endpoint === 'string' && endpoint.startsWith('crun:') && seedance25Task(endpoint.slice(5))) return { model: endpoint.slice(5) };
     const m = ENDPOINT_RE.exec(String(endpoint || ''));
     return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || m[1] === QWEN_VOICE_DESIGN_MODEL || m[1] === QWEN_VOICE_CLONING_MODEL || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || CRUN_VIDEO_TWIN_MODELS.includes(m[1]) || SEEDANCE_26_FLASH_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || m[1] === SUNO_SEPARATION_MODEL || isKlingO1Swap(m[1]) || m[1] === KLING_V4_SWAP_MODEL) ? { model: m[1] } : null;
@@ -149,6 +151,7 @@ export function parseEndpoint(endpoint) {
 
 /** 'video', 'image', 'audio' (music), 'stems' (vocal split) or 'speech' for a Crun endpoint this adapter owns, else null. */
 export function endpointKind(endpoint) {
+    if (typeof endpoint === 'string' && Object.hasOwn(previewOffers, endpoint)) return previewOffers[endpoint].kind;
     const target = parseEndpoint(endpoint);
     return target ? ([SUNO_MODEL, SUNO_SOUNDS_MODEL].includes(target.model) ? 'audio' : target.model === SUNO_SEPARATION_MODEL ? 'stems' : [QWEN_ENDPOINT, QWEN_VOICE_DESIGN_MODEL, QWEN_VOICE_CLONING_MODEL].includes(target.model) ? 'speech' : IMAGE_MODELS[target.model] || CRUN_IMAGE_TOOL_MODELS.includes(target.model) ? 'image' : 'video') : null;
 }
@@ -159,6 +162,7 @@ export function endpointKind(endpoint) {
  * @returns {{ok:true, body:object}|{ok:false, error:string}}
  */
 export function buildRequest(target, inputs) {
+    if (Object.hasOwn(previewOffers, 'crun:' + target.model)) return buildPreview(target.model, inputs);
     if (TEMPLATE_MODELS.has(target.model)) return buildTemplateRequest(target.model, inputs);
     if (target.model === QWEN_ENDPOINT) return buildQwenRequest(inputs);
     if (target.model === QWEN_VOICE_DESIGN_MODEL) return buildQwenVoiceDesignRequest(inputs);
@@ -213,12 +217,17 @@ export function buildRequest(target, inputs) {
     // Only a model sold at more than one resolution reads the caller's tier; the others keep their one priced resolution.
     let resolution = [...spec.resolutions][0];
     if (spec.resolutions.size > 1 && inputs.resolution !== undefined) {
-        if (!spec.resolutions.has(inputs.resolution)) return { ok: false, error: 'resolution_not_supported' };
-        resolution = inputs.resolution;
+        const tier = target.model === 'happywan-t2v' && typeof inputs.resolution === 'string'
+            ? inputs.resolution.toUpperCase() : inputs.resolution;
+        if (!spec.resolutions.has(tier)) return { ok: false, error: 'resolution_not_supported' };
+        resolution = tier;
     }
     const input = { prompt, duration: seconds, resolution, aspect_ratio: aspect };
     if (spec.audio) input.audio = true;
-    if (spec.audioField) input[spec.audioField] = true;
+    if (spec.audioField) {
+        if (inputs.audio_enabled !== undefined && typeof inputs.audio_enabled !== 'boolean') return { ok: false, error: 'inputs_invalid:audio_enabled' };
+        input[spec.audioField] = inputs.audio_enabled ?? true;
+    }
     if (spec.seed && inputs.seed !== undefined) {
         if (!Number.isInteger(inputs.seed) || inputs.seed < 0 || inputs.seed > 2147483647)
             return { ok: false, error: 'inputs_invalid:seed' };
@@ -474,7 +483,9 @@ function buildKlingO1SwapRequest(inputs, { model, resolution }) {
 }
 
 function buildKlingRequest(target, spec, inputs) {
+    const paired = target.model === 'kling/v3-std' && inputs.endImage_url !== undefined;
     const allowed = new Set(['prompt', 'duration_seconds', ...(spec.image === 'required' ? ['image_url'] : ['aspect_ratio'])]);
+    if (paired) allowed.add('endImage_url');
     for (const key of Object.keys(inputs)) {
         if (!allowed.has(key)) return { ok: false, error: `inputs_key_not_allowed:${key.slice(0, 32)}` };
     }
@@ -482,7 +493,7 @@ function buildKlingRequest(target, spec, inputs) {
     if (!prompt) return { ok: false, error: 'prompt_required' };
     if (prompt.length > KLING_PROMPT_MAX) return { ok: false, error: 'inputs_invalid:prompt' };
     const seconds = inputs.duration_seconds === undefined ? 5 : inputs.duration_seconds;
-    if (!KLING_SECONDS.has(seconds)) return { ok: false, error: 'duration_not_supported' };
+    if (!KLING_SECONDS.has(seconds) && !(target.model === 'kling/v3-std' && seconds === 15)) return { ok: false, error: 'duration_not_supported' };
     // Audio is pinned off: the catalog rows are costed without it, and Crun bills sound extra (1.5x on 3.0, 2x on 2.6).
     const input = { mode: spec.mode, prompt, duration: seconds, audio: false };
     if (spec.image === 'required') {
@@ -492,6 +503,10 @@ function buildKlingRequest(target, spec, inputs) {
         // element_list payload): send them as plain text, exactly as the kie builder does.
         input.prompt = prompt.replace(/@([a-zA-Z][a-zA-Z0-9_]{0,39}:v[1-9]\d{0,3})\b/g, '$1');
         input.img_urls = [url];
+        if (paired) {
+            if (!isHttpsUrl(inputs.endImage_url)) return { ok: false, error: 'inputs_invalid:endImage_url' };
+            input.img_urls.push(inputs.endImage_url);
+        }
         input.multi_shots = false;
     } else {
         const aspect = inputs.aspect_ratio === undefined ? '16:9' : inputs.aspect_ratio;
@@ -544,9 +559,13 @@ function buildKlingAvatarRequest(inputs) {
     } } };
 }
 
+const proResolutions = { '1080p': '1K', '1440p': '2K', '4k': '4K' };
 function buildImageRequest(target, spec, inputs) {
+    const pro = spec.apiModel === NANO_BANANA_PRO_MODEL;
+    const tier = inputs.resolution ?? '1440p';
+    if (pro && !Object.hasOwn(proResolutions, tier)) return { ok: false, error: 'resolution_not_supported' };
     if (spec.apiModel) {
-        const refused = refuseOtherKeys(inputs, new Set(['prompt', 'aspect_ratio', ...(spec.imageMax === undefined ? [] : ['image_url'])]));
+        const refused = refuseOtherKeys(inputs, new Set(['prompt', 'aspect_ratio', ...(pro ? ['resolution'] : []), ...(spec.imageMax === undefined ? [] : ['image_url'])]));
         if (refused) return refused;
     }
     const prompt = typeof inputs.prompt === 'string' ? inputs.prompt.trim() : '';
@@ -561,6 +580,7 @@ function buildImageRequest(target, spec, inputs) {
     if (!images.every(isHttpsUrl)) return { ok: false, error: 'inputs_invalid:image_url' };
     return { ok: true, body: { model: spec.apiModel || target.model, input: {
         prompt, ...(images.length ? { img_urls: images } : {}), aspect_ratio: aspect, ...spec.fixed,
+        ...(pro ? { resolution: proResolutions[tier] } : {}),
     } } };
 }
 
