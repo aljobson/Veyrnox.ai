@@ -13,7 +13,7 @@ async function person(role){const auth=randomUUID();await q('INSERT INTO auth.us
 async function refuses(fn,code){await q('SAVEPOINT refused');try{await assert.rejects(fn,e=>e.code===code);}finally{await q('ROLLBACK TO SAVEPOINT refused');}}
 try {
  await q('BEGIN');const read=name=>readFile(new URL('../packages/db/schema/supabase/'+name+'.sql',import.meta.url),'utf8');
- const migration=await read('0431_admin_telemetry'),totals=await read('0759_traffic_daily_totals');await q(migration);await q(migration);await q(totals);await q(totals);
+ const migration=await read('0431_admin_telemetry'),totals=await read('0761_traffic_daily_totals');await q(migration);await q(migration);await q(totals);await q(totals);
  await q('DELETE FROM public.traffic_hourly');await q('DELETE FROM public.route_usage_hourly');
  const owner=await person('owner'),ordinary=await person(),finance=await person('finance');
  for(const u of [ordinary,finance]){await refuses(()=>call('admin_traffic_summary',[u.auth,30]),'42501');await refuses(()=>call('admin_endpoint_usage',[u.auth]),'42501');}

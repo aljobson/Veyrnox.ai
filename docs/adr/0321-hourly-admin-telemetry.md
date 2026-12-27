@@ -30,7 +30,7 @@ This amendment turns nothing on. Merging the wording is not the confirmation the
 
 With the switch on, a quiet site showed "Nothing recorded in this period" while views were being stored, because no hourly cell had reached five. The owner asked for the overall daily total to be shown.
 
-This replaces one part of the decision above, that daily totals leave out the same cells as the breakdowns. From migration 0759:
+This replaces one part of the decision above, that daily totals leave out the same cells as the breakdowns. From migration 0761:
 
 - The daily figure is the sum of every stored view that day. A day with fewer than five views in all is left out.
 - The page, country, device and referrer breakdowns are unchanged: an hourly cell under five views is left out before anything is added up.

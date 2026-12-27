@@ -1,4 +1,4 @@
--- 0759_traffic_daily_totals.sql
+-- 0761_traffic_daily_totals.sql
 -- ADR-0321 amendment 2: the daily figure on the Traffic page counts every stored
 -- view. The page, country, device and referrer breakdowns still leave out hourly
 -- cells under 5 views, and a day under 5 views in all is left out too.
