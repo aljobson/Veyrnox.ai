@@ -9,7 +9,7 @@ export function ResolutionVariantChoice({ model, models, seconds, onChoose, aria
   const variants = resolutionVariants(model?.id, models);
   if (!variants.length) return null;
   const current = variants.find((variant) => variant.model.id === model.id);
-  const priced = (variant) => `${variant.label} · ${clipCredits(variant.model.credits, seconds)}`;
+  const priced = (variant) => `${variant.label} · ${clipCredits(variant.model.credits, seconds, variant.model.id)}`;
   return (
     <ChipSelect assistantTarget="create.resolution" aria-label={ariaLabel} options={variants.map((variant) => variant.label)}
       value={current?.label} onChange={(label) => onChoose(variants.find((variant) => variant.label === label).model.id)}

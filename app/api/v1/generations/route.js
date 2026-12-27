@@ -63,7 +63,7 @@ import { tieredCredits } from '../../../../lib/resolutionTiers.js';
 import { isCreditAmount, PRICE_UNAVAILABLE } from '../../../../lib/creditAmount.js';
 // Constrain idempotency keys to a safe printable range, shared with job lookup.
 import { IDEMPOTENCY_RE } from '../../../../lib/validate.js';
-import { pricedDuration } from '../../../../lib/veoLiteDuration.js';
+import { billableSeconds, pricedDuration } from '../../../../lib/veoLiteDuration.js';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
 import { loadCrunTemplateGeneration, crunTemplateProviderInputs } from '../../../../lib/crunTemplateGeneration.js';
 
@@ -97,7 +97,7 @@ function priceFor(modelRow, inputs, record = null) {
     const seconds = isVideo ? (inputs.duration_seconds || UNIT_SECONDS) : UNIT_SECONDS;
     // A higher resolution tier multiplies the unit price (lib/resolutionTiers.js); the base tier is the catalog price.
     const unit = record ? tieredCredits(modelRow.credits_5s, record, inputs.resolution) : modelRow.credits_5s;
-    return unit * Math.ceil(seconds / UNIT_SECONDS);
+    return unit * Math.ceil(billableSeconds(modelRow.id, seconds) / UNIT_SECONDS);
 }
 
 /** Refuses before any debit; a free allowance or an owner proof still needs a valid listed price. */
@@ -455,6 +455,12 @@ export async function POST(req) {
         return NextResponse.json({ error: 'image_generation_unavailable', retry_after_seconds: 60 }, { status: 503, headers: { 'retry-after': '60' } });
     }
     // Check before declaredInputs drops undeclared controls on these deliberately non-strict records.
+    if (modelId === 'hailuo-02-kie' && inputs.resolution !== undefined) {
+        return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
+    }
+    if (hasVeoSource && inputs.duration_seconds !== undefined && inputs.duration_seconds !== 5) {
+        return NextResponse.json({ error: 'duration_not_supported' }, { status: 400 });
+    }
     if (hasVeoSource && inputs.resolution !== undefined && inputs.resolution !== '720p') {
         return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
     }
@@ -522,6 +528,10 @@ export async function POST(req) {
     // A record that needs a frame shape (Crun Kling O1 reference) gets it from the uploaded video's own size, never from the client.
     const modelInputs = withDerivedAspect(record, record.strictInputs ? trimPromptInput(inputs) : declaredInputs(record, inputs, { serverMedia: !!(templateClip || templateSwap || catalogTemplate) }), sources);
     // Some builders pin their one length and ignore this field, but the price follows it: a longer clip needs a model that sells it.
+    if (modelId === 'veo-3.1-lite-kie' && modelInputs.duration_seconds !== undefined
+        && !lengthsFor(record).includes(modelInputs.duration_seconds)) {
+        return NextResponse.json({ error: 'duration_not_supported' }, { status: 400 });
+    }
     if ((LONG_VIDEO_SECONDS.includes(modelInputs.duration_seconds) || offersWholeSecond(modelId, modelInputs.duration_seconds))
         && !lengthsFor(record).includes(modelInputs.duration_seconds)) {
         return NextResponse.json({ error: 'duration_not_supported' }, { status: 400 });

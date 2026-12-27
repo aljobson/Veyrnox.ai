@@ -46,7 +46,7 @@ const MODELS = {
     // (owner-approved paid run, 21 Dec 2026: 1920x1080). 1080p is sold through the capability record's resolution tiers
     // (lib/additionalModelCapabilities.js); the first entry is the default. Crun also offers 4k, which is paused (UAT
     // 22 Dec, M-1) and so is never built here.
-    'google/veo3-1-lite-t2v': { seconds: new Set([8]), resolutions: new Set(['720p', '1080p']), aspects: new Set(['16:9', '9:16']) },
+    'google/veo3-1-lite-t2v': { seconds: new Set([8, 4, 6]), resolutions: new Set(['720p', '1080p']), aspects: new Set(['16:9', '9:16']) },
     'google/veo3-1-fast-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16']) },
     'google/veo3-1-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16']) },
     // Seedance has an `audio` switch that defaults to off (the 2026-10-24 probe clip was silent). The offer it backs
@@ -195,7 +195,8 @@ export function buildRequest(target, inputs) {
     // Variable models always send the exact duration admitted and charged by the gateway.
     // An omitted length buys the default five seconds, even if a shorter clip is available.
     const defaultSeconds = spec.seconds.has(5) ? 5 : spec.seconds.values().next().value;
-    const seconds = spec.seconds.size > 1 && inputs.duration_seconds !== undefined ? inputs.duration_seconds : defaultSeconds;
+    const requested = target.model.startsWith('google/veo3-1-lite-') && inputs.duration_seconds === 5 ? 8 : inputs.duration_seconds;
+    const seconds = spec.seconds.size > 1 && requested !== undefined ? requested : defaultSeconds;
     if (!spec.seconds.has(seconds)) return { ok: false, error: 'duration_not_supported' };
     const aspect = inputs.aspect_ratio === undefined ? '16:9' : inputs.aspect_ratio;
     if (!spec.aspects.has(aspect)) return { ok: false, error: 'aspect_ratio_unsupported' };

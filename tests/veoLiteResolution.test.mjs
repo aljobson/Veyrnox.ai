@@ -94,6 +94,32 @@ for (const [resolution, credits] of [[undefined, 23], ['1080p', 34]]) test(`gate
     assert.equal(g.crun().input.resolution, resolution ?? '720p');
 });
 
+for (const [requested, actual] of [[4,4],[5,8],[6,6],[8,8]]) {
+    for (const [resolution, cost] of [['720p',23],['1080p',34]]) {
+        test(`Lite ${requested}s at ${resolution} sends ${actual}s and charges one clip`, async t => {
+            const g = gateway(t);
+            assert.equal((await g.post({ resolution, duration_seconds: requested })).status, 200);
+            assert.equal(g.debit().p_credits, cost);
+            assert.equal(g.crun().input.duration, actual);
+        });
+    }
+}
+for (const [requested, actual, cost] of [[5,6,47],[6,6,47],[10,10,94]]) {
+    test(`Hailuo ${requested}s sends ${actual}s at 768P`, async t => {
+        const g = gateway(t, 'hailuo-02-kie', 'crun:minimax/hailuo-02', 47);
+        assert.equal((await g.post({ duration_seconds: requested })).status, 200);
+        assert.equal(g.debit().p_credits, cost);
+        assert.equal(g.crun().input.duration, actual);
+        assert.equal(g.crun().input.resolution, '768P');
+    });
+}
+for (const seconds of [2,7,10,15,'6',null,4.5]) test(`Lite refuses invalid seconds ${JSON.stringify(seconds)} before payment`, async t => {
+    const g = gateway(t);
+    assert.equal((await g.post({duration_seconds: seconds})).status, 400);
+    assert.equal(g.debit(), undefined);
+    assert.equal(g.crun(), undefined);
+});
+
 for (const resolution of ['4k', '1440p']) test(`gateway: an unsold tier (${resolution}) is refused before any debit or supplier call`, async t => {
     const g = gateway(t);
     const response = await g.post({ resolution });

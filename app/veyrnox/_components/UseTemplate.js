@@ -84,7 +84,7 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
   const isVideo = model ? model.kind === 'video' : Boolean(preset.durationSeconds);
   const durationOptions = templateOfferedDurations(model, templateClip);
   const durationSeconds = templateClip ? 5 : isVideo ? (durationOptions.includes(pickedSeconds) ? pickedSeconds : durationOptions[0]) : undefined;
-  const costFor = (seconds) => model ? (isVideo ? clipCredits(model.credits, seconds) : model.credits) : presetCredits(preset, models, seconds);
+  const costFor = (seconds) => model ? (isVideo ? clipCredits(model.credits, seconds, model.id) : model.credits) : presetCredits(preset, models, seconds);
   const credits = costFor(durationSeconds);
   const href = presetHref(preset, durationSeconds, { model: modelId, aspect, templateClip });
   function pickModel(id) {

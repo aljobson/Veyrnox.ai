@@ -58,7 +58,7 @@ export function PriceSlip({ models, priceReady = true, onStart, mode, composer: 
   const startable = promptModels(open, model.kind);
   const choices = startable.includes(model) ? startable : [model, ...startable];
   const kindStart = { image: starter?.kind === 'image' ? starter : promptModels(open, 'image')[0], video: starterVideo };
-  const cost = isVideo ? clipCredits(model.credits, seconds) : model.credits;
+  const cost = isVideo ? clipCredits(model.credits, seconds, model.id) : model.credits;
   const sourceDurationMax = sourceDurationLimit(model);
   const { used, max, over: promptTooLong } = promptUse(prompt, handedKind ? HANDED_OVER[handedKind] : model);
   const unit = sourceDurationMax ? t('slip.unitSource', { n: sourceDurationMax })

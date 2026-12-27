@@ -24,7 +24,7 @@ export function CreateMorePanel({
               {tierOptions.length > 1 && (
                 <ChipSelect assistantTarget="create.resolution" aria-label={t('app.create.resolutionHeading')} options={tierOptions.map((o) => o.id)} value={activeTier?.id} onChange={setResolution} placement="down" icon="frameCorners"
                   formatValue={tierLabel}
-                  formatOption={(id) => { const m = tierOptions.find((o) => o.id === id).multiplier; const c = Math.max(model.credits, Math.ceil(model.credits * m - 1e-9)); return `${tierLabel(id)} · ${model.kind === 'video' ? clipCredits(c, Number(duration.replace('s', ''))) : c}`; }} />
+                  formatOption={(id) => { const m = tierOptions.find((o) => o.id === id).multiplier; const c = Math.max(model.credits, Math.ceil(model.credits * m - 1e-9)); return `${tierLabel(id)} · ${model.kind === 'video' ? clipCredits(c, Number(duration.replace('s', '')), model.id) : c}`; }} />
               )}
               {model?.kind === 'video' && <ResolutionVariantChoice model={model} models={models} seconds={Number(duration.replace('s', ''))} onChoose={chooseModel} ariaLabel={t('app.create.resolutionHeading')} />}
               <FrameChoice modelId={model?.id} value={frame} onChange={setFrame} />
