@@ -6483,6 +6483,8 @@ export default {
   "wins.days.other": "{count} Tage",
   "wins.checked": "Eingecheckt",
   "wins.empty": "Kein Check-in",
+  "wins.latest": "Neueste Kreationen",
+  "wins.openLibrary": "Bibliothek öffnen",
   "wins.highlights": "Höhepunkte",
   "wins.favourite": "Lieblingsmodell",
   "wins.biggestSpend": "Höchste Ausgabe",

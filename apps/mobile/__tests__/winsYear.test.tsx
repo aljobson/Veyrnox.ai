@@ -17,6 +17,7 @@ import {
 import type { YourWins } from '../src/lib/yourWins';
 
 let mockData: YourWins | null = null;
+jest.mock('../src/components/wins/LatestCreations', () => ({ LatestCreations: () => null }));
 jest.mock('../src/lib/useYourWins', () => ({ useYourWins: () => ({ data: mockData, loading: false }) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
 

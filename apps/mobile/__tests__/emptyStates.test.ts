@@ -36,7 +36,8 @@ describe('where the empty states and prompt show', () => {
     const app = (...p: string[]) => src('app', '(app)', ...p);
 
     test('an empty Library and an empty Posts list say what to do next', () => {
-        expect(app('(tabs)', 'library.tsx')).toContain('<EmptyState');
+        expect(app('(tabs)', 'library.tsx')).toContain('<LibraryEmpty');
+        expect(src('components', 'library', 'LibraryEmpty.tsx')).toContain('<EmptyState');
         expect(app('publish', 'posts.tsx')).toContain('<EmptyState');
     });
 

@@ -6566,6 +6566,8 @@ export default {
   "wins.days.other": "{count} jours",
   "wins.checked": "Présence confirmée",
   "wins.empty": "Aucune présence",
+  "wins.latest": "Dernières créations",
+  "wins.openLibrary": "Ouvrir la bibliothèque",
   "wins.highlights": "Temps forts",
   "wins.favourite": "Modèle préféré",
   "wins.biggestSpend": "Plus grosse dépense",

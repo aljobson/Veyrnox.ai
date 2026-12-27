@@ -6564,6 +6564,8 @@ export default {
   "wins.days.other": "{count} dias",
   "wins.checked": "Check-in feito",
   "wins.empty": "Sem check-in",
+  "wins.latest": "Criações mais recentes",
+  "wins.openLibrary": "Abrir a biblioteca",
   "wins.highlights": "Destaques",
   "wins.favourite": "Modelo favorito",
   "wins.biggestSpend": "Maior gasto",

@@ -5436,6 +5436,12 @@
     "ratio": 1.8
   },
   {
+    "id": "wins.openLibrary",
+    "english": "Open Library",
+    "translation": "Ouvrir la bibliothèque",
+    "ratio": 1.83
+  },
+  {
     "id": "wins.busiestDay",
     "english": "Busiest day",
     "translation": "Jour le plus actif",

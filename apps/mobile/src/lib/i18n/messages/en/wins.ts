@@ -36,6 +36,8 @@ export default {
   "wins.days.other": "{count} days",
   "wins.checked": "Checked in",
   "wins.empty": "No check-in",
+  "wins.latest": "Latest creations",
+  "wins.openLibrary": "Open Library",
   "wins.highlights": "Highlights",
   "wins.favourite": "Favourite model",
   "wins.biggestSpend": "Biggest spend",

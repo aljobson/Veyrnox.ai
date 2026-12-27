@@ -6482,6 +6482,8 @@ export default {
   "wins.days.other": "{count} दिन",
   "wins.checked": "चेक-इन किया",
   "wins.empty": "चेक-इन नहीं",
+  "wins.latest": "नई रचनाएँ",
+  "wins.openLibrary": "लाइब्रेरी खोलें",
   "wins.highlights": "खास पल",
   "wins.favourite": "पसंदीदा मॉडल",
   "wins.biggestSpend": "सबसे ज़्यादा खर्च",

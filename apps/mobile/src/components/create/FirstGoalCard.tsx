@@ -26,6 +26,23 @@ export const EXAMPLE: Record<'image' | 'video' | 'audio', () => string> = {
     audio: () => t('create.firstGoal.example.audio'),
 };
 
+/** One tappable example prompt for each kind of creation. The first question and an empty Library both show it. */
+export function ExamplePrompts({ onChoose }: { readonly onChoose: (goal: 'image' | 'video') => void }) {
+    const styles = useThemedStyles(sheets);
+    const pressStyle = usePressStyle();
+    return (
+        <View style={styles.choices}>
+            {CREATE_FIRST_GOAL_EXAMPLES.map((goal) => (
+                <Pressable key={goal} accessibilityRole="button" accessibilityLabel={rawText(`${LABEL[goal]()}. ${EXAMPLE[goal]()}`)} onPress={() => onChoose(goal)}
+                    style={({ pressed }) => [styles.example, pressed && pressStyle]}>
+                    <Text variant="bodyStrong" tone="primary">{LABEL[goal]()}</Text>
+                    <Text variant="footnote" tone="secondary">{EXAMPLE[goal]()}</Text>
+                </Pressable>
+            ))}
+        </View>
+    );
+}
+
 interface FirstGoalCardProps {
     readonly onChoose: (goal: FirstGoal) => void;
     readonly onSkip: () => void;
@@ -42,15 +59,7 @@ export function FirstGoalCard({ onChoose, onSkip }: FirstGoalCardProps) {
         return (
             <Card style={styles.card}>
                 <Text variant="title2" tone="primary" accessibilityRole="header">{t('create.firstGoal.title')}</Text>
-                <View style={styles.choices}>
-                    {CREATE_FIRST_GOAL_EXAMPLES.map((goal) => (
-                        <Pressable key={goal} accessibilityRole="button" accessibilityLabel={rawText(`${LABEL[goal]()}. ${EXAMPLE[goal]()}`)} onPress={() => onChoose(goal)}
-                            style={({ pressed }) => [styles.example, pressed && pressStyle]}>
-                            <Text variant="bodyStrong" tone="primary">{LABEL[goal]()}</Text>
-                            <Text variant="footnote" tone="secondary">{EXAMPLE[goal]()}</Text>
-                        </Pressable>
-                    ))}
-                </View>
+                <ExamplePrompts onChoose={onChoose} />
                 <Button variant="tertiary" label={t('create.firstGoal.skip')} onPress={onSkip} />
             </Card>
         );
