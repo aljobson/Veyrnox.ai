@@ -140,6 +140,8 @@ try {
     await review(leaver, reviewed, reviewBatch);
     await q(`INSERT INTO public.social_ad_campaigns (brand_id, source_post_id, created_by_user_id, network, mode, name, objective, daily_budget_cents, currency)
         VALUES ($1, $2, $3, 'meta', 'boost', 'B', 'traffic', 500, 'USD')`, [leaver.brand, boosted.id, leaver.id]);
+    const ran = await one(`INSERT INTO public.social_ad_campaigns (brand_id, source_post_id, created_by_user_id, network, mode, name, objective, daily_budget_cents, currency, status, provider_campaign_id)
+        VALUES ($1, $2, $3, 'meta', 'boost', 'Ran', 'traffic', 500, 'USD', 'completed', 'c-1') RETURNING id`, [leaver.brand, boosted.id, leaver.id]);
     const q2 = (await one(`INSERT INTO public.social_publish_queues (brand_id, name, timezone, account_ids) VALUES ($1, 'Q', 'UTC', $2) RETURNING id`, [leaver.brand, [acc[0][0]]])).id;
     const a2 = (await one(`INSERT INTO public.social_publish_autolists (brand_id, queue_id, created_by_user_id, name, feed_url, auto_schedule) VALUES ($1, $2, $3, 'F', 'https://example.com/f', true) RETURNING id`, [leaver.brand, q2, leaver.id])).id;
     await q(`INSERT INTO public.social_publish_autolist_items (autolist_id, external_id, title, link, status, post_id) VALUES ($1, '1', 'T', 'https://example.com', 'scheduled', $2)`, [a2, fed.id]);
@@ -149,6 +151,8 @@ try {
     const token = (await call('prepare_account_deletion', leaver.auth)).confirmation_token;
     const erased = await call('erase_account', leaver.auth, token);
     assert.equal(erased.ok, true, JSON.stringify(erased));
+    assert.deepEqual(await q('SELECT id, mode, source_post_id FROM public.social_ad_campaigns WHERE brand_id = $1', [leaver.brand]),
+        [{ id: ran.id, mode: 'standalone', source_post_id: null }], 'a boost that ran keeps its record, a draft goes');
     assert.equal((await call('read_social_smartlink_public', slug)).ok, false, 'the link page is down');
     const left = await q('SELECT id, status, global_text FROM public.social_posts WHERE brand_id = $1', [leaver.brand]);
     assert.deepEqual(left, [{ id: reviewed.id, status: 'canceled', global_text: '' }]);
