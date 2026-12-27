@@ -17,6 +17,8 @@ import { templateImageFileError } from '../../_lib/templateMediaHandoff.js';
 import { button, field } from '../../_components/motionControls.js';
 
 import { workflowCopy as copy } from '../../../../lib/i18n/messages/motion/workshop.mjs';
+import { Seedance25Actions } from '../../_components/Seedance25Actions';
+import { studioStart } from '../../../../lib/i18n/messages/motion/studioStart.mjs';
 import { seedance25Models } from '../../../../lib/seedance25Client.mjs';
 import { STUDIO_DESTINATIONS } from '../../_lib/studioNavigation.js';
 import { useEditorEnabled } from '../../_components/EditorFlag';
@@ -404,7 +406,12 @@ export function MotionSettingsPicker({ state, onExample }) {
   const editor = useEditorEnabled();
   const multitrack = useMultitrackEnabled();
   const nativeId = { extend:'seedance-2.5-extend', restyle:'seedance-2.5-edit' }[mode];
-  const native = nativeId && seedance25Models(state.models).find(item=>item.id===nativeId && !item.premium);
+  const native = nativeId && seedance25Models(state.clipCatalog).find(item=>item.id===nativeId && !item.premium);
+  const [source, setSource] = useState(null);
+  const whole = native && source?.id === native.id && source.epoch === state.accountEpoch && source.price === native.credits;
+  const clipText = key => tOr(state.t, 'app.studioStart.' + key, studioStart[key]);
+  const clipLabel = clipText('wholeClip');
+  const clipLimit = state.t('app.seedance25.cap');
   const images = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('image/'));
   const videos = (state.jobs || []).filter(job => job.state === 'succeeded' && job.asset_url && job.mime_type?.startsWith('video/'));
   return <>
@@ -433,15 +440,26 @@ export function MotionSettingsPicker({ state, onExample }) {
         trigger.current?.focus();
       }}>
       <CreateDesk state={state} onExample={onExample} />
-      {state.workflowReady && open && <>
+      {whole && <Seedance25Actions key={native.id} models={[native]} file={source.file}
+        inline={{ initial: source.prompt, update: state.setPrompt, back: () => setSource(null), backLabel: clipText('useStills') }} />}
+      {state.workflowReady && open && !whole && <>
       <label className="block font-bold"><span className="sr-only">{say('select')}</span>
         <select className={field} value={mode} onChange={event => select(event.target.value, false)}>
           {Object.keys(workflows).map(key => <option key={key} value={key}>{say(key)}</option>)}
         </select>
       </label>
-      {editorRoute && editor && multitrack && native && !local && <div data-testid="native-video" className="space-y-2 rounded-xl border border-vx-field p-3">
-        <Link href={editorRoute} prefetch={false} className={button}>{tr('wholeClip')} · {native.name}</Link>
-        <p className="text-sm text-vx-fg-body">{tr('wholeClipNote')}</p>
+      {native && !local && <div data-testid="native-video" className="space-y-2 rounded-xl border border-vx-field p-3">
+        <label className="block cursor-pointer font-semibold">
+          {clipLabel} · {native.name}
+          <input type="file" accept="video/mp4" className="mt-2 block w-full text-sm file:me-2 file:rounded-lg file:bg-vx-accent file:px-3 file:py-2 file:text-vx-accent-ink"
+            onChange={event => {
+              const file = event.target.files?.[0];
+              if (file) setSource({ file, id: native.id, epoch: state.accountEpoch, price: native.credits,
+                prompt: state.prompt.trim() || clipText(mode === 'extend' ? 'fullExtend' : 'fullRestyle') });
+            }} />
+        </label>
+        <p>{clipLimit}</p>
+        {editorRoute && editor && multitrack && <Link href={editorRoute} prefetch={false} className="text-sm underline">{tr('wholeClip')}</Link>}
       </div>}
       {finish && <button type="button" className={button + ' w-full'} aria-pressed={local}
         onClick={() => select(mode, !local)}>{tr(local ? 'back' : finish === 'photo' ? 'localPhoto' : 'local')}</button>}

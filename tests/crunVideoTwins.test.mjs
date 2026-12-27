@@ -6,6 +6,7 @@ import { capabilityFor, checkInputs, publicCapabilities } from '../lib/modelCapa
 import { PROMPT_ROUTES, withRoutePromptLimit } from '../lib/promptRouteLimits.js';
 import { FALLBACK_MODEL_ENDPOINTS } from '../lib/fallbackModelCapabilities.js';
 import { MODELS } from '../app/veyrnox/_lib/tokens.js';
+import { pinsCrunNegative } from '../lib/crunVideoTwins.js';
 
 // Seedance 2.0 Photo on Crun (migration 0725), then Hailuo 02 and Wan 2.5 (migration 0727). One paid probe each, 2026-12-21.
 const SEEDANCE = 'bytedance/seedance2-0-i2v';
@@ -143,6 +144,8 @@ test('Hailuo and Wan keep shared controls and expose extra Wan sizes and ratios 
       delete offered.resolutionTiers;
       assert.deepEqual(offered.inputs.aspect_ratio.values, ['16:9', '9:16', '1:1', '4:3', '3:4']);
       offered.inputs.aspect_ratio.values = offered.inputs.aspect_ratio.values.slice(0, 3);
+      assert.deepEqual(offered.inputs.negative_prompt, { type: 'string', max: 500 });
+      if (!publicCapabilities(capabilityFor(kie)).inputs.negative_prompt) delete offered.inputs.negative_prompt;
     }
     assert.deepEqual(offered, publicCapabilities(withRoutePromptLimit(id, capabilityFor(kie))), id);
     assert.deepEqual(PROMPT_ROUTES[id], [crun, kie], id);
@@ -219,6 +222,53 @@ test('0727 copies the 0716 submit and claim bodies with only the two named chang
   assert.equal(price(sql727).replace(redo, '  unit:=oldq.shot_credits;'), price(v716));
   assert.ok(sql727.indexOf('FUNCTION private.mv716_price(') > sql727.indexOf('FUNCTION private.mv716_models()'));
   assert.match(sql727, /'private\.mv716_price\(text,text,integer,uuid,uuid\)'/);
+});
+
+test('Wan 2.5 on Crun sends the negative prompt as typed, up to 500 characters, and omits a blank one', () => {
+  const wan = capabilityFor(`crun:${WAN}`);
+  const typed = '  low quality, blurry  ';
+  const longest = 'n'.repeat(500);
+  for (const negative_prompt of [typed, longest]) {
+    const inputs = { prompt: 'a red boat', negative_prompt };
+    assert.equal(buildRequest({ model: WAN }, inputs).body.input.negative_prompt, negative_prompt);
+    assert.deepEqual(checkInputs(wan, inputs), { ok: true });
+  }
+  for (const negative_prompt of [undefined, '', '   ']) {
+    const sent = buildRequest({ model: WAN }, { prompt: 'a red boat', negative_prompt });
+    assert.equal(sent.ok, true);
+    assert.equal(Object.hasOwn(sent.body.input, 'negative_prompt'), false);
+  }
+});
+
+test('Wan 2.5 on Crun refuses a negative prompt it cannot send whole, before any paid call', () => {
+  const wan = capabilityFor(`crun:${WAN}`);
+  for (const negative_prompt of ['n'.repeat(501), 123, null, true, {}, ['low quality']]) {
+    const inputs = { prompt: 'a red boat', negative_prompt };
+    assert.equal(buildRequest({ model: WAN }, inputs).error, 'inputs_invalid:negative_prompt');
+    assert.deepEqual(checkInputs(wan, inputs), { ok: false, error: 'inputs_invalid:negative_prompt' });
+  }
+  assert.ok(buildRequest({ model: SEEDANCE }, { prompt: 'abc', image_url: PICTURE, negative_prompt: 'blurry' }).error);
+  assert.ok(buildRequest({ model: HAILUO }, { prompt: 'abc', negative_prompt: 'blurry' }).error);
+});
+
+test('the public contract offers the negative prompt on Crun Wan only, at 500 characters', () => {
+  assert.deepEqual(publicCapabilities(capabilityFor(`crun:${WAN}`)).inputs.negative_prompt, { type: 'string', max: 500 });
+  for (const endpoint of [CRUN, `crun:${HAILUO}`]) {
+    assert.equal(publicCapabilities(capabilityFor(endpoint)).inputs.negative_prompt, undefined, endpoint);
+  }
+});
+
+test('a Wan job with a negative prompt never fails over to a backup that could drop it', () => {
+  const wan = capabilityFor(`crun:${WAN}`);
+  assert.equal(pinsCrunNegative(wan, { prompt: 'a red boat', negative_prompt: 'blurry' }), true);
+  assert.equal(pinsCrunNegative(wan, { prompt: 'a red boat', negative_prompt: 123 }), true);
+  for (const negative_prompt of [undefined, '', '   ']) {
+    assert.equal(pinsCrunNegative(wan, { prompt: 'a red boat', negative_prompt }), false);
+  }
+  for (const endpoint of [CRUN, `crun:${HAILUO}`, 'market:wan/2-5-text-to-video']) {
+    assert.equal(pinsCrunNegative(capabilityFor(endpoint), { prompt: 'a red boat', negative_prompt: 'blurry' }), false, endpoint);
+  }
+  assert.match(readFileSync('lib/generationProviderSubmit.js', 'utf8'), /&& !pinsCrunNegative\(record, modelInputs\),/);
 });
 
 test('0727 is applied only after the landing film is rendered again with Wan at 180', () => {

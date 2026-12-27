@@ -11,7 +11,7 @@ const { POST } = await import('../app/api/v1/generations/route.js');
 const { POST: QUOTE } = await import('../app/api/v1/generations/quote/route.js');
 const AUTH='11111111-1111-4111-8111-111111111111', JOB='22222222-2222-4222-8222-222222222222', ASSET='33333333-3333-4333-8333-333333333333';
 const model = task => ({ id: `seedance-2.5-${task}`, provider: 'crun', provider_endpoint: `crun:bytedance/seedance2-5-r2v:${task}`,
- modality: 'video-to-video', credits_5s: task === 'edit' ? 76 : 78, active: true, gated_flag: false });
+ modality: 'video-to-video', credits_5s: task === 'edit' ? 417 : 429, active: true, gated_flag: false });
 const body = (task='edit') => ({ model_id: model(task).id, idempotency_key: 'seedance25-test', consent: true,
  references: [{ slot: 'video', origin: 'asset', asset_id: ASSET }], inputs: { prompt: 'Restyle this clip' } });
 const req = (b, aal = 'aal1') => new Request('https://veyrnox.test/api/v1/generations', { method:'POST', headers: { 'x-veyrnox-auth-id': AUTH, 'x-veyrnox-auth-aal': aal, 'content-type':'application/json' }, body: JSON.stringify(b) });
@@ -101,14 +101,14 @@ for(const task of ['edit','extend']) {
   b.inputs.prompt='changed'; assert.equal((await POST(req(b))).status,409);
  });
  for(const seconds of (task==='edit' ? [3.9,10.01] : [3.9,6.1])) test(`${task}: ${seconds}s refused before debit`,async t=>{
-  const net=network(t,{task,seconds}); const response=await POST(req({...body(task),confirmed_credits:152}));
+  const net=network(t,{task,seconds}); const response=await POST(req({...body(task),confirmed_credits:834}));
   assert.equal(response.status,400); assert.match((await response.json()).error,/source_too_(short|long)/); assert.equal(net.debits().length,0);
   assert.equal((await QUOTE(req(body(task)))).status,400);
  });
  test(`${task}: missing/extra/wrong slots and stale confirmation never debit`,async t=>{
   const net=network(t,{task});
   for(const references of [[],[...body(task).references,...body(task).references],[{...body(task).references[0],slot:'image'}]]) {
-   assert.equal((await POST(req({...body(task),references,confirmed_credits:152}))).status,400);
+   assert.equal((await POST(req({...body(task),references,confirmed_credits:834}))).status,400);
   }
   assert.equal((await POST(req({...body(task),confirmed_credits:1}))).status,409);
   assert.equal(net.debits().length,0);
@@ -174,21 +174,21 @@ for (const task of ['edit','extend']) {
  });
  test(`${task}: picture minimum and conservative container maximum include longer audio`,async t=>{
   const net=network(t,{task,seconds:3.9,audio:5});
-  assert.equal((await POST(req({...body(task),confirmed_credits:78}))).status,400);
+  assert.equal((await POST(req({...body(task),confirmed_credits:429}))).status,400);
   assert.equal(net.debits().length,0);
  });
 }
 test('edit bills conservative container duration when audio outlasts picture',async t=>{
  const net=network(t,{seconds:5,audio:5.5}), b=body();
  const quote=await QUOTE(req(b)), q=await quote.json();
- assert.equal(quote.status,200);assert.equal(q.source_seconds,5.5);assert.equal(q.credits,152);
+ assert.equal(quote.status,200);assert.equal(q.source_seconds,5.5);assert.equal(q.credits,834);
  assert.equal((await POST(req({...b,confirmed_credits:q.credits}))).status,200);
  assert.equal(net.debits()[0].body.p_credits,q.credits);
 });
 test('extend refuses longer audio beyond six seconds even when picture is five seconds',async t=>{
  const net=network(t,{task:'extend',seconds:5,audio:6.1});
  for(const handler of [QUOTE,POST]) {
-  const r=await handler(req({...body('extend'),confirmed_credits:78}));
+  const r=await handler(req({...body('extend'),confirmed_credits:429}));
   assert.equal(r.status,400);assert.equal((await r.json()).error,'source_too_long');
  }
  assert.equal(net.debits().length,0);
@@ -277,7 +277,7 @@ for (const task of ['edit', 'extend']) {
   t.after(()=>{process.env.APP_RUNTIME_FLAGS=old;});
   const net=network(t,{task,seconds:5,active:false,gated:true,admin:true}), b=body(task);
   const quote=await QUOTE(req(b,'aal2')); assert.equal(quote.status,200); const q=await quote.json();
-  assert.equal(q.credits,task==='edit'?76:78);
+  assert.equal(q.credits,task==='edit'?417:429);
   const response=await POST(req({...b,confirmed_credits:q.credits},'aal2'));
   assert.equal(response.status,200,JSON.stringify(await response.json()));
   assert.equal(net.debits().length,1); assert.equal(net.debits()[0].body.p_credits,q.credits);
