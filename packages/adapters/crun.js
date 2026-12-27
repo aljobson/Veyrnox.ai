@@ -46,7 +46,7 @@ const MODELS = {
     // (owner-approved paid run, 21 Dec 2026: 1920x1080). 1080p is sold through the capability record's resolution tiers
     // (lib/additionalModelCapabilities.js); the first entry is the default. Crun also offers 4k, which is paused (UAT
     // 22 Dec, M-1) and so is never built here.
-    'google/veo3-1-lite-t2v': { seconds: new Set([8]), resolutions: new Set(['720p', '1080p']), aspects: new Set(['16:9', '9:16']) },
+    'google/veo3-1-lite-t2v': { seconds: new Set([8, 4, 6]), resolutions: new Set(['720p', '1080p']), aspects: new Set(['16:9', '9:16']) },
     'google/veo3-1-fast-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16']) },
     'google/veo3-1-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16']) },
     // Seedance has an `audio` switch that defaults to off (the 2026-10-24 probe clip was silent). The offer it backs
@@ -161,7 +161,7 @@ export function endpointKind(endpoint) {
  * model cannot take instead of changing what the user asked for.
  * @returns {{ok:true, body:object}|{ok:false, error:string}}
  */
-export function buildRequest(target, inputs) {
+export function buildRequest(target, inputs, { liteProof = false } = {}) {
     if (Object.hasOwn(previewOffers, 'crun:' + target.model)) return buildPreview(target.model, inputs);
     if (TEMPLATE_MODELS.has(target.model)) return buildTemplateRequest(target.model, inputs);
     if (target.model === QWEN_ENDPOINT) return buildQwenRequest(inputs);
@@ -195,7 +195,8 @@ export function buildRequest(target, inputs) {
     // Variable models always send the exact duration admitted and charged by the gateway.
     // An omitted length buys the default five seconds, even if a shorter clip is available.
     const defaultSeconds = spec.seconds.has(5) ? 5 : spec.seconds.values().next().value;
-    const seconds = spec.seconds.size > 1 && inputs.duration_seconds !== undefined ? inputs.duration_seconds : defaultSeconds;
+    const requested = target.model.startsWith('google/veo3-1-lite-') && inputs.duration_seconds === 5 ? 8 : inputs.duration_seconds;
+    const seconds = spec.seconds.size > 1 && requested !== undefined ? requested : defaultSeconds;
     if (!spec.seconds.has(seconds)) return { ok: false, error: 'duration_not_supported' };
     const aspect = inputs.aspect_ratio === undefined ? '16:9' : inputs.aspect_ratio;
     if (!spec.aspects.has(aspect)) return { ok: false, error: 'aspect_ratio_unsupported' };
@@ -220,7 +221,9 @@ export function buildRequest(target, inputs) {
     if (spec.resolutions.size > 1 && inputs.resolution !== undefined) {
         const tier = target.model === 'happywan-t2v' && typeof inputs.resolution === 'string'
             ? inputs.resolution.toUpperCase() : inputs.resolution;
-        if (!spec.resolutions.has(tier)) return { ok: false, error: 'resolution_not_supported' };
+        const proofSize = liteProof === true && target.model === 'google/veo3-1-lite-t2v'
+            && seconds === 4 && aspect === '16:9' && tier === '4k';
+        if (!spec.resolutions.has(tier) && !proofSize) return { ok: false, error: 'resolution_not_supported' };
         resolution = tier;
     }
     const input = { prompt, duration: seconds, resolution, aspect_ratio: aspect };
@@ -592,7 +595,7 @@ export async function submitTask(job, cfg) {
     if (!/^[A-Za-z0-9._-]{1,128}$/.test(String(job.job_id || ''))) return { ok: false, outcome: 'rejected', error: 'invalid job_id' };
     const target = parseEndpoint(job.provider_endpoint);
     if (!target) return { ok: false, outcome: 'rejected', error: 'invalid provider_endpoint' };
-    const req = buildRequest(target, job.inputs || {});
+    const req = buildRequest(target, job.inputs || {}, { liteProof: cfg?.liteProof === true });
     if (!req.ok) return { ok: false, outcome: 'rejected', error: req.error, clientError: req.error };
     if (!cfg?.apiKey) return { ok: false, outcome: 'rejected', error: 'provider_not_configured' };
     // The same submit-only template wording fal's Kling Pro request gets (ADR-0351); stored inputs never change.

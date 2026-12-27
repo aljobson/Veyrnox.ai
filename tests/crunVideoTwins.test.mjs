@@ -106,12 +106,13 @@ test('0725 asserts each step and runs in one transaction', () => {
   assert.ok(sql.includes("priority = 2 AND supplier = 'kie' AND endpoint = 'market:bytedance/seedance-2' AND cost_per_unit = 1.0250"));
 });
 
-test('Hailuo 02 sends 6 s at 768P with the optimiser off, and takes no picture, shape or other length', () => {
+test('Hailuo 02 sends 6 or 10 s at 768P with the optimiser off, and takes no picture, shape or other length', () => {
   assert.deepEqual(buildRequest({ model: HAILUO }, { prompt: 'a red boat', duration_seconds: 5 }), {
     ok: true,
     body: { model: HAILUO, input: { prompt: 'a red boat', duration: 6, resolution: '768P', prompt_optimizer: false } },
   });
-  assert.ok(buildRequest({ model: HAILUO }, { prompt: 'a red boat', duration_seconds: 10 }).error);
+  assert.equal(buildRequest({ model: HAILUO }, { prompt: 'a red boat', duration_seconds: 10 }).body.input.duration, 10);
+  assert.ok(buildRequest({ model: HAILUO }, { prompt: 'a red boat', duration_seconds: 15 }).error);
   assert.ok(buildRequest({ model: HAILUO }, { prompt: 'a red boat', image_url: PICTURE }).error);
   assert.ok(buildRequest({ model: HAILUO }, { prompt: 'a red boat', aspect_ratio: '16:9' }).error);
   assert.ok(buildRequest({ model: HAILUO }, { prompt: 'x'.repeat(1501) }).error);
@@ -146,6 +147,11 @@ test('Hailuo and Wan keep shared controls and expose extra Wan sizes and ratios 
       offered.inputs.aspect_ratio.values = offered.inputs.aspect_ratio.values.slice(0, 3);
       assert.deepEqual(offered.inputs.negative_prompt, { type: 'string', max: 500 });
       if (!publicCapabilities(capabilityFor(kie)).inputs.negative_prompt) delete offered.inputs.negative_prompt;
+    } else {
+      assert.deepEqual(offered.lengths, [5, 10]);
+      assert.deepEqual(offered.presentation.durationByOption, { 5: '6', 10: '10' });
+      offered.lengths = [5];
+      delete offered.presentation.durationByOption[10];
     }
     assert.deepEqual(offered, publicCapabilities(withRoutePromptLimit(id, capabilityFor(kie))), id);
     assert.deepEqual(PROMPT_ROUTES[id], [crun, kie], id);

@@ -36,7 +36,7 @@ import { outputDurationLabel } from '../../_lib/chatMedia';
 import { sourceList, generationSourceState, generationSlotKind, hasGenerationSource } from '../../../../lib/generationSourceSlots.mjs';
 import { ownerProofExposure, hasOwnerProofExposure } from '../../../../lib/ownerProofOverlay.mjs';
 import { fitSources, leftOutFiles, switchOfferFor } from '../../../../lib/createLeftOut.mjs';
-import { activeTierOf, choseTextOnly, isTextOnlyModel, switchPrices, unitPrice } from '../../_lib/createSwitchPrice';
+import { activeTierOf, choseTextOnly, isTextOnlyModel, settledSeconds, switchPrices, unitPrice } from '../../_lib/createSwitchPrice';
 import { useSourceFit } from '../../_lib/useSourceFit';
 import { isTemplatePromptPlaceholder } from '../../../../lib/templatePromptPlaceholder.js';
 import { ownPromptOf } from '../../_lib/privateTemplatePrompt';
@@ -360,7 +360,7 @@ export function useCreateState() {
   useEffect(() => {
     if (strictVideo || draftRecovery.restoring || catalogLoading || !catalogLive || !model) return;
     const available = durationKey.split(',');
-    if (!available.includes(duration)) setDuration(available[0]);
+    if (!available.includes(duration)) setDuration(settledSeconds(model, Number(duration.slice(0, -1))) + 's');
   }, [strictVideo, catalogLoading, catalogLive, model, durationKey, duration, draftRecovery.restoring]);
   function setAudioDuration(value) {
     if (!model?.id) return;

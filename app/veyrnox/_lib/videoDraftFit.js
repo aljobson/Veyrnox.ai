@@ -12,7 +12,7 @@ export function videoOptions(model) {
     if (!Number.isInteger(option) || option < 1 || option > 60) return [];
     const label = outputDurationLabel(model, option);
     const match = /^(\d+)\s*(?:s|sec|seconds?)$/i.exec(label?.trim());
-    return match && +match[1] > 0 ? [{ option, seconds: +match[1], credits: clipCredits(unit, option) }] : [];
+    return match && +match[1] > 0 ? [{ option, seconds: +match[1], credits: clipCredits(unit, option, model.id) }] : [];
   });
 }
 

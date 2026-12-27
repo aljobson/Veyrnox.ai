@@ -23,11 +23,17 @@ export function activeTierOf(model, resolution) {
 export function unitPrice(model, tier, seconds) {
   if (!model) return 0;
   const tierUnit = Math.max(model.credits, Math.ceil(model.credits * (tier?.multiplier ?? 1) - 1e-9));
-  return model.kind === 'video' ? clipCredits(tierUnit, seconds) : tierUnit;
+  return model.kind === 'video' ? clipCredits(tierUnit, seconds, model.id) : tierUnit;
 }
 
-/** The length the form settles on once this model is open: the one picked, or the model's first when it does not sell that one. */
-const settledSeconds = (model, seconds) => !model.durations?.length || model.durations.includes(seconds) ? seconds : model.durations[0];
+// Both restored links and model switches can use delivered seconds instead of the older option number.
+export function settledSeconds(model, seconds) {
+  const choices = model?.durations;
+  if (!choices?.length) return 5;
+  if (choices.includes(seconds)) return seconds;
+  const mapped = choices.find(s => Number(model.presentation?.durationByOption?.[s]) === seconds);
+  return mapped ?? (choices.includes(5) ? 5 : choices[0]);
+}
 
 /** What Create will show after a switch to `model`: the form keeps its count, tier and length wherever the model takes them. */
 export function payableAfterSwitch(model, { seconds, resolution, count, freeMap, videoCount = 1 }) {
@@ -39,7 +45,7 @@ export function payableAfterSwitch(model, { seconds, resolution, count, freeMap,
 /** What `model` costs at this clip length, or at its own first length when it does not sell this one. Display only: the server sets the charge. */
 export function modelPriceAt(model, seconds) {
   if (model.kind !== 'video') return model.credits;
-  return clipCredits(model.credits, settledSeconds(model, seconds));
+  return clipCredits(model.credits, settledSeconds(model, seconds), model.id);
 }
 
 /** The template's own model when the one now picked costs something else; otherwise null and nothing is said. */

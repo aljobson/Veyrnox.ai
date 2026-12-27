@@ -11,13 +11,15 @@ import { cancelCandidate, pendingSchedule } from '../app/lib/publishCancellation
 import { fallbackModels } from '../app/veyrnox/_lib/modelList.js';
 import { modelPreview } from '../app/veyrnox/_lib/modelPreviews.js';
 
-test('fixed Veo Lite output is eight seconds for one priced clip', () => {
+test('Veo Lite offers 4, 6 and 8 seconds for one priced clip', () => {
     const [model] = withPublicModelIds(toPublicModels([{id:'veo-3.1-lite-kie',modality:'text-to-video',name:'Veo 3.1 Lite',provider:'crun',provider_endpoint:'crun:google/veo3-1-lite-t2v',credits_5s:23}])).map(catalogOutput);
-    assert.deepEqual(model.durations,[8]);
-    assert.deepEqual(model.capabilities.lengths,[8]);
-    assert.equal(model.capabilities.presentation.fixedDurationLabel,'8s');
+    assert.deepEqual(model.durations,[4,6,8]);
+    assert.deepEqual(model.capabilities.lengths,[4,6,8]);
+    assert.deepEqual(model.capabilities.presentation.durationByOption,{4:'4',5:'8',6:'6'});
     const [picker] = fromApi([model]);
-    assert.equal(clipCredits(picker.credits,picker.durations[0]),23);
+    assert.deepEqual(picker.durations,[4,6,5]);
+    for (const n of picker.durations) assert.equal(clipCredits(picker.credits,n,picker.id),23);
+    assert.equal(clipCredits(23,6,'magi-2'),46);
     assert.equal(pricedDuration(picker.id,8),5);
     assert.equal(pricedDuration('another-model',8),8);
     assert.equal(pricedDuration(picker.id,'8'),'8');
