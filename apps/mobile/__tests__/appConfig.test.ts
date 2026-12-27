@@ -71,7 +71,9 @@ describe('permissions', () => {
     });
 
     test('no other usage strings are set by hand', () => {
-        expect(Object.keys(expo.ios.infoPlist)).toEqual(['ITSAppUsesNonExemptEncryption', 'UIViewControllerBasedStatusBarAppearance', 'CFBundleName', 'UISupportedInterfaceOrientations']);
+        expect(Object.keys(expo.ios.infoPlist)).toEqual(['ITSAppUsesNonExemptEncryption', 'UIViewControllerBasedStatusBarAppearance', 'CFBundleName', 'SKIncludeConsumableInAppPurchaseHistory', 'UISupportedInterfaceOrientations']);
+        // The failed-pack check reads finished credit-pack payments from Apple; without this key they are left out (ADR-0108).
+        expect(expo.ios.infoPlist.SKIncludeConsumableInAppPurchaseHistory).toBe(true);
     });
 
     test('the status bar style is the app\'s own, not the system appearance', () => {

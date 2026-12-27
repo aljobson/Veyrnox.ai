@@ -2,7 +2,8 @@ import { consumeClaim, resetNativeLeaseForTests, reserveNative, releaseNative, n
 import { bindCacheUser, getCacheUser, wipeCache } from '../src/lib/appCache';
 import { subscribeBalance } from '../src/lib/balanceEvents';
 import { waitForBalanceChange } from '../src/lib/billing';
-import { blockingAttempt, consumedTransactionsSnapshot, pendingAttemptsSnapshot, reconcilePendingAttempts, recordPendingAttempt, resetPendingAttemptsForTests } from '../src/billing/pendingAttempts';
+import { purchaseActionPolicy, selectPurchaseViewState } from '../src/billing/purchaseViewState';
+import { blockingAttempt, consumedTransactionsSnapshot, failedPacks, markPackCharged, pendingAttemptsSnapshot, reconcilePendingAttempts, recordPendingAttempt, resetPendingAttemptsForTests } from '../src/billing/pendingAttempts';
 function deferred<T>() {
     let resolve!: (value: T) => void, reject!: (error: Error) => void;
     const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
@@ -16,12 +17,12 @@ const beginSessionTask = () => {
     const gen = generation, user = getCacheUser();
     return { gen, user: user ?? null, current: () => gen === generation && user === getCacheUser(), tokens: {} as any };
 };
-const api = { getBalance: jest.fn() };
+const api = { getBalance: jest.fn(), request: jest.fn() };
 // The provider's final handoff, reduced to its last step: the durable pending record (its offer checks are tested in
 // billingProviderSafety). A failed write means no sheet.
 const handoff = async (target: any) => {
     const id = target.product.identifier;
-    if (!(await recordPendingAttempt(getCacheUser()!, id, id.startsWith('ai.veyrnox.credits.') ? 'pack' : 'plan'))) throw new Error('pending_unresolved');
+    if (!(await recordPendingAttempt(getCacheUser()!, id, id.startsWith('ai.veyrnox.credits.') ? 'pack' : 'plan', { appleIds: [] }))) throw new Error('pending_unresolved');
     return 'ok' as const;
 };
 const billing = { canPurchase: true, canRestore: true, generationPurchaseReady: true, purchase: jest.fn(), restore: jest.fn(), prepareStoreHandoff: jest.fn(handoff) };
@@ -47,6 +48,7 @@ function external(request: Parameters<typeof startExternalPurchase>[0] = pack) {
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 beforeEach(async () => {
     jest.useFakeTimers(); resetPendingAttemptsForTests(); await wipeCache(); await bindCacheUser('buyer'); generation++; resetNativeLeaseForTests();
+    api.request.mockReset().mockResolvedValue({ status: 'pending' });
     api.getBalance.mockReset().mockResolvedValue({ balance: 0 }); billing.purchase.mockReset().mockResolvedValue('purchased');
     billing.restore.mockReset().mockResolvedValue(true); billing.prepareStoreHandoff.mockReset().mockImplementation(handoff); billing.canPurchase = true; billing.canRestore = true; billing.generationPurchaseReady = true;
 });
@@ -71,6 +73,78 @@ test('confirmation survives dismissal, keeps the shared lock, publishes only the
     // The delivered balance is published, but success is held: no server record ties it to this transaction.
     expect(getPurchaseSnapshot().outcome).toEqual({ kind: 'pending' });
     expect(published).toHaveBeenCalledWith('buyer', 105); expect(purchaseBusy()).toBe(false); unsubscribe();
+});
+describe('a pack is confirmed only by the server record of its own transaction', () => {
+    const credited = { kind: 'credited', balance: 105, credits: 100, price: '£4.99' };
+    // The provider's settled store charge: recorded handoff, then the tie to this exact transaction.
+    const charge = async () => {
+        await recordPendingAttempt('buyer', pkg.product.identifier, 'pack');
+        await markPackCharged('buyer', pkg.product.identifier, 'tx-9', 'store');
+        return 'purchased';
+    };
+    beforeEach(() => { billing.purchase.mockImplementation(charge); });
+
+    test('the server says credited: the purchase ends as credited with the new balance, and packs can be bought again', async () => {
+        const published = jest.fn(), unsubscribe = subscribeBalance(published);
+        api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockResolvedValue({ balance: 105 });
+        api.request.mockResolvedValue({ status: 'credited' });
+        const op = start(); await jest.advanceTimersByTimeAsync(0); await op.completion;
+        expect(getPurchaseSnapshot().outcome).toEqual(credited);
+        expect(api.request.mock.calls[0]![0]).toBe('/api/v1/store-purchases/status?transactionId=tx-9');
+        expect(published).toHaveBeenCalledWith('buyer', 105); unsubscribe();
+        expect(purchaseActionPolicy(selectPurchaseViewState(getPurchaseSnapshot(), 'ready', true)).buy).toBe(true);
+    });
+    test('credits that land between the two reads are still confirmed', async () => {
+        api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockResolvedValue({ balance: 105 });
+        api.request.mockResolvedValueOnce({ status: 'unknown' }).mockResolvedValue({ status: 'credited' });
+        const op = start(); await jest.advanceTimersByTimeAsync(2000); await op.completion;
+        expect(getPurchaseSnapshot().outcome).toEqual(credited);
+    });
+    test('credited is confirmed even when other activity kept the balance from rising', async () => {
+        api.getBalance.mockResolvedValue({ balance: 5 }); api.request.mockResolvedValue({ status: 'credited' });
+        const op = start(); await jest.advanceTimersByTimeAsync(0); await op.completion;
+        expect(getPurchaseSnapshot().outcome).toEqual({ ...credited, balance: 5 });
+    });
+    test.each([
+        ['pending', () => Promise.resolve({ status: 'pending' })], ['unknown', () => Promise.resolve({ status: 'unknown' })],
+        ['malformed', () => Promise.resolve(null)], ['failed', () => Promise.reject(new Error('offline'))],
+    ])('a risen balance with a %s server answer is never called credited, and the pack stays blocked', async (_name, answer) => {
+        api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockResolvedValue({ balance: 105 }); api.request.mockImplementation(answer);
+        const op = start(); await jest.advanceTimersByTimeAsync(40_000); await op.completion;
+        expect(getPurchaseSnapshot().outcome).toEqual({ kind: 'pending' });
+        expect(blockingAttempt('buyer', pkg.product.identifier)).not.toBeNull();
+    });
+    test('credited without a balance to show stays pending', async () => {
+        api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockRejectedValue(new Error('offline'));
+        api.request.mockResolvedValue({ status: 'credited' });
+        const op = start(); await jest.advanceTimersByTimeAsync(40_000); await op.completion;
+        expect(getPurchaseSnapshot().outcome).toEqual({ kind: 'pending' });
+    });
+    test('a RevenueCat-only charge id is never sent to the server and never confirmed', async () => {
+        billing.purchase.mockImplementation(async () => {
+            await recordPendingAttempt('buyer', pkg.product.identifier, 'pack');
+            await markPackCharged('buyer', pkg.product.identifier, 'rc-9', 'rc');
+            return 'purchased';
+        });
+        api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockResolvedValue({ balance: 105 }); api.request.mockResolvedValue({ status: 'credited' });
+        const op = start(); await jest.advanceTimersByTimeAsync(40_000); await op.completion;
+        expect(getPurchaseSnapshot().outcome).toEqual({ kind: 'pending' }); expect(api.request).not.toHaveBeenCalled();
+    });
+    test('an account change while the server is being asked confirms nothing', async () => {
+        const status = deferred<{ status: string }>(); api.request.mockReturnValue(status.promise);
+        const op = start(); await jest.advanceTimersByTimeAsync(0); expect(getPurchaseSnapshot().phase).toBe('confirming');
+        const published = jest.fn(), unsubscribe = subscribeBalance(published); const reads = api.getBalance.mock.calls.length;
+        await bindCacheUser('other'); status.resolve({ status: 'credited' }); await op.completion; await flush();
+        expect(getPurchaseSnapshot()).toMatchObject({ phase: 'idle', outcome: null });
+        expect(api.getBalance).toHaveBeenCalledTimes(reads); expect(published).not.toHaveBeenCalled(); unsubscribe();
+    });
+    test('a RevenueCat Paywalls purchase is confirmed the same way', async () => {
+        api.getBalance.mockResolvedValueOnce({ balance: 5 }).mockResolvedValue({ balance: 105 }); api.request.mockResolvedValue({ status: 'credited' });
+        const op = external(); await op.ready; await op.markStore();
+        const claim = await claimAndSpend(op, { productId: pkg.product.identifier, transactionId: 'tx-9' });
+        const completion = op.complete(claim as any); await jest.advanceTimersByTimeAsync(0);
+        expect(await completion).toEqual(credited);
+    });
 });
 test.each(['owner', 'generation'])('late native completion after %s change keeps the store reserved, then cannot touch a replacement', async change => {
     const published = jest.fn(), unsubscribe = subscribeBalance(published);
@@ -239,11 +313,20 @@ test('external pack completion with its own transaction confirms delivery but ho
     expect(typeof claim).toBe('object');
     const completion = op.complete(claim as any);
     expect(getPurchaseSnapshot().phase).toBe('confirming');
-    await jest.advanceTimersByTimeAsync(2000);
-    // No server record ties the balance to this transaction, so "credited" is never claimed.
+    await jest.advanceTimersByTimeAsync(40_000);
+    // The server never confirmed this transaction, so "credited" is never claimed.
     expect(await completion).toEqual({ kind: 'pending' });
     expect(published).toHaveBeenCalledWith('buyer', 105);
     unsubscribe();
+});
+
+test.each([[true, 1], [false, 0]])('a sheet error the App Store reported as a failure (%s) starts the pack\'s wait and never frees it at once', async (reported, waiting) => {
+    const op = external(); expect(await op.ready).toBe(true); expect(await op.markStore()).toBe(true);
+    expect(op.finish({ kind: 'error' }, false, reported)).toEqual({ kind: 'error' }); await flush();
+    expect(failedPacks('buyer')).toHaveLength(waiting);
+    expect(blockingAttempt('buyer', pkg.product.identifier)).not.toBeNull();
+    op.finish({ kind: 'error' }, false, true); await flush();
+    expect(failedPacks('buyer')).toHaveLength(waiting);
 });
 
 test('an unrelated balance increase never confirms a pack without its own store transaction', async () => {

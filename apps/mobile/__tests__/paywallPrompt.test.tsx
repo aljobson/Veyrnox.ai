@@ -238,7 +238,7 @@ test.each([0, 5, 100])('no automatic offer at balance %i or on spend', async amo
 test('new session at zero can open depleted and a previous Credits purchase outcome is ignored', async () => {
     mockBalance = 100; mockPath = '/credits'; await mount(false);
     mockBilling.purchase.mockResolvedValue('purchased');
-    const result = startPurchase({ kind: 'plan', pkg: plans[0] as any, accepted: acceptOffer(plans[0] as any, 'generation', 200)! }, { api: mockApi, billing: mockBilling, beginSessionTask: mockBegin });
+    const result = startPurchase({ kind: 'plan', pkg: plans[0] as any, accepted: acceptOffer(plans[0] as any, 'generation', 200)! }, { api: mockApi as any, billing: mockBilling, beginSessionTask: mockBegin });
     if (typeof result === 'string') throw Error(result); await act(async () => result.completion);
     mockPath = '/'; mockBalance = 0; await balance(0); await mount(); expect(mood('worried')).toBe(true); await tick(2000); expect(nodes('radio')).toHaveLength(3);
     await balance(100); await press(t('credits.paywall.later'));

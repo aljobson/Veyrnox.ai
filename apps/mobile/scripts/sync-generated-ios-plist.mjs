@@ -52,6 +52,7 @@ export function assertVeyrnoxInfoPlist(value) {
 export function expectedGeneratedFields(value) {
     return {
         ...value,
+        SKIncludeConsumableInAppPurchaseHistory: true,
         UISupportedInterfaceOrientations: [...PHONE_ORIENTATIONS],
         NSSpeechRecognitionUsageDescription: SPEECH_USAGE,
         NSMicrophoneUsageDescription: MICROPHONE_USAGE,
@@ -60,6 +61,7 @@ export function expectedGeneratedFields(value) {
 
 export function generatedFieldsMatch(value) {
     return JSON.stringify(value?.UISupportedInterfaceOrientations) === JSON.stringify(PHONE_ORIENTATIONS)
+        && value?.SKIncludeConsumableInAppPurchaseHistory === true
         && value?.NSSpeechRecognitionUsageDescription === SPEECH_USAGE
         && value?.NSMicrophoneUsageDescription === MICROPHONE_USAGE;
 }

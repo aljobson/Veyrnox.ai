@@ -5,6 +5,7 @@ import { entitlementKey, planEntitled } from './paidOffer';
 // purchase of the same family (or the same pack) is refused while an attempt is unresolved. An attempt is recorded,
 // and the write confirmed, before any store sheet may open. It leaves the ledger only on:
 //   - an explicit cancel or failure from the store for that attempt,
+//   - for a pack the App Store reported as failed, Apple showing no new payment for it after a wait (failedPackRelease.ts),
 //   - a plan entitlement naming exactly that product, or
 //   - for a pack, owner-bound server proof that its own store transaction (one this attempt had not already seen, and
 //     never one used by another attempt) was fulfilled. No balance reading settles a pack: an unrelated grant could
@@ -36,6 +37,10 @@ export interface PendingAttempt {
     /** Credits the pack grants and the balance before it (packs; informational). */
     readonly credits: number | null;
     readonly balanceBefore: number | null;
+    /** When the App Store reported this pack's purchase as failed without saying whether it charged; otherwise null. */
+    readonly failedAt: number | null;
+    /** The payments the phone's App Store list already held for this pack before the sheet opened; null when unread. */
+    readonly appleIds: readonly string[] | null;
 }
 /** The two id spaces a pack's charge can be recorded in. They never mix: the status route only takes 'store'. */
 export type IdKind = 'store' | 'rc';
@@ -80,7 +85,7 @@ class Malformed extends Error { constructor() { super('pending_malformed'); } }
 /** One saved attempt, validated field by field. Optional fields may be absent (older releases) but never malformed. */
 function parseAttempt(item: unknown): PendingAttempt {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Malformed();
-    const { attemptId, owner, productId, kind, startedAt, baseline, transactionId, transactionKind, credits, balanceBefore } = item as Record<string, unknown>;
+    const { attemptId, owner, productId, kind, startedAt, baseline, transactionId, transactionKind, credits, balanceBefore, failedAt, appleIds } = item as Record<string, unknown>;
     if (!text(owner) || !text(productId) || (kind !== 'pack' && kind !== 'plan') || typeof startedAt !== 'number' || !Number.isFinite(startedAt)) throw new Malformed();
     if (attemptId !== undefined && !text(attemptId)) throw new Malformed();
     if (baseline !== undefined && (!Array.isArray(baseline) || !baseline.every(text))) throw new Malformed();
@@ -88,11 +93,14 @@ function parseAttempt(item: unknown): PendingAttempt {
     if (transactionKind !== undefined && transactionKind !== null && !isKind(transactionKind)) throw new Malformed();
     if (credits !== undefined && credits !== null && !isCount(credits)) throw new Malformed();
     if (balanceBefore !== undefined && balanceBefore !== null && !isCount(balanceBefore)) throw new Malformed();
+    if (failedAt !== undefined && failedAt !== null && !isCount(failedAt)) throw new Malformed();
+    if (appleIds !== undefined && appleIds !== null && (!Array.isArray(appleIds) || !appleIds.every(text))) throw new Malformed();
     if (kind === 'plan' && text(transactionId)) throw new Malformed(); // Only packs are tied to a transaction.
     return { attemptId: text(attemptId) ? attemptId : `legacy:${owner}:${productId}:${startedAt}`, owner, productId, kind, startedAt,
         baseline: Array.isArray(baseline) ? [...baseline] as string[] : [], transactionId: text(transactionId) ? transactionId : null,
         transactionKind: text(transactionId) ? kindOrLegacy(transactionKind) : null,
-        credits: isCount(credits) ? credits : null, balanceBefore: isCount(balanceBefore) ? balanceBefore : null };
+        credits: isCount(credits) ? credits : null, balanceBefore: isCount(balanceBefore) ? balanceBefore : null,
+        failedAt: isCount(failedAt) ? failedAt : null, appleIds: Array.isArray(appleIds) ? [...appleIds] as string[] : null };
 }
 function parseConsumed(item: unknown): Consumed {
     const { owner, transactionId, kind } = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
@@ -190,6 +198,8 @@ export interface AttemptEvidence {
     readonly baseline?: readonly string[];
     readonly credits?: number | null;
     readonly balanceBefore?: number | null;
+    /** Payments the phone's App Store list held for this pack before the sheet opened; null when it could not be read. */
+    readonly appleIds?: readonly string[] | null;
 }
 
 /**
@@ -203,7 +213,7 @@ export async function recordPendingAttempt(owner: string, productId: string, kin
     const attemptId = newAttemptId();
     const saved = await persist([...attempts, { attemptId, owner, productId, kind, startedAt: now(), baseline: (evidence.baseline ?? []).filter(text),
         transactionId: null, transactionKind: null, credits: isCount(evidence.credits) ? evidence.credits : null,
-        balanceBefore: isCount(evidence.balanceBefore) ? evidence.balanceBefore : null }]);
+        balanceBefore: isCount(evidence.balanceBefore) ? evidence.balanceBefore : null, failedAt: null, appleIds: evidence.appleIds ?? null }]);
     return saved ? attemptId : null;
 }
 
@@ -216,6 +226,40 @@ export async function clearPendingAttempt(owner: string, attemptId: string | nul
     const target = attempts.find(item => item.attemptId === attemptId && item.owner === owner && item.transactionId === null);
     if (!target) return false;
     return persistDurably(attempts.filter(item => item !== target));
+}
+
+/** The App Store reported this uncharged pack attempt as failed, without saying whether it charged: its wait starts now. */
+export async function markAttemptFailed(owner: string, attemptId: string | null | undefined): Promise<boolean> {
+    const target = attempts.find(item => item.attemptId === attemptId && item.owner === owner && item.kind === 'pack' && item.transactionId === null);
+    if (!target) return false;
+    return persistDurably(attempts.map(item => item === target ? { ...item, failedAt: now() } : item));
+}
+
+export interface FailedPack { readonly attemptId: string; readonly productId: string; readonly failedAt: number }
+
+/**
+ * The account's packs the App Store reported as failed, with no charge recorded since. A pack whose purchase began without
+ * a readable phone list is left out: a new payment could not be told from an old one, so it never unlocks by time.
+ */
+export function failedPacks(owner: string): FailedPack[] {
+    return attempts.flatMap(item => item.owner === owner && item.kind === 'pack' && item.transactionId === null && item.failedAt !== null && item.appleIds !== null
+        ? [{ attemptId: item.attemptId, productId: item.productId, failedAt: item.failedAt }] : []);
+}
+
+/**
+ * True when the phone's App Store list holds an unfinished payment for this attempt's pack, or one that was not there
+ * before the sheet opened. Another account's payment on this phone counts too: the App Store may have handed it this one's.
+ */
+export function hasNewApplePurchase(owner: string, attemptId: string, listed: { readonly ids: readonly string[]; readonly unfinished: readonly string[] }): boolean {
+    const known = attempts.find(item => item.attemptId === attemptId && item.owner === owner)?.appleIds;
+    return !known || listed.unfinished.length > 0 || listed.ids.some(id => !known.includes(id));
+}
+
+/** True when the record holds a transaction for this attempt's product that is neither from before it nor used by another. */
+export function hasUnknownTransaction(owner: string, attemptId: string, info: ReconcileInfo): boolean {
+    const attempt = attempts.find(item => item.attemptId === attemptId && item.owner === owner);
+    return !attempt || transactionIdsFor(info, attempt.productId).some(id => !attempt.baseline.includes(id)
+        && !consumed.some(item => item.owner === owner && item.transactionId === id));
 }
 
 /**

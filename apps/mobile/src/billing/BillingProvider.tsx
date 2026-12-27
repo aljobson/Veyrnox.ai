@@ -9,15 +9,17 @@ import { ApiError } from '../lib/api';
 import { revenueCatKey, generationPlanFor, isRetiredGenerationProduct, stayDiscountFor } from '../lib/billing';
 import { getCacheUser } from '../lib/appCache';
 import { confirmAccepted, matchesAccepted, type AcceptedOffer } from './acceptedOffer';
-import { storeChargedNothing } from './storeErrors';
+import { storeChargedNothing, storeReportedFailure } from './storeErrors';
+import { applePurchases } from './applePurchases';
+import { useFailedPackRelease } from './useFailedPackRelease';
 import { verifiedProduct, entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
 import {
-    blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markPackCharged, recordPendingAttempt, reconcilePendingAttempts,
-    transactionIdsFor, type AttemptEvidence, type ChargedPack,
+    blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markAttemptFailed, markPackCharged, recordPendingAttempt,
+    reconcilePendingAttempts, transactionIdsFor, type AttemptEvidence, type ChargedPack,
 } from './pendingAttempts';
 import { awaitPackCredit, checkChargedPacks as checkCharged, publishBalanceAfterCredit } from './packCredit';
 import {
-    consumeClaim, currentEpoch, holdsNative, releaseNative, reserveNative, transactionMatches,
+    clearSettledPending, consumeClaim, currentEpoch, getPurchaseSnapshot, holdsNative, releaseNative, reserveNative, subscribePurchase, transactionMatches,
     type HandoffResult, type NativeLease, type StoreClaim,
 } from './storePurchaseStore';
 import { APP_ENV } from '../lib/config';
@@ -165,6 +167,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     const salesOpen = sales.gen === generation && sales.open;
     const canRestore = authStatus === 'signedIn' && storeReady;
     const canPurchase = canRestore && salesOpen;
+    useFailedPackRelease(canRestore, bound, beginSessionTask);
 
     const readCustomer = useCallback(async (task: SessionTask) => {
         const read = ++salesRead.current;
@@ -206,6 +209,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         if (!owner || authStatus !== 'signedIn' || !task.current()) return;
         const released = await checkCharged(api, owner);
         publishCharged(task, owner);
+        if (released > 0) clearSettledPending();
         if (task.current()) await publishBalanceAfterCredit(api, owner, released);
     }, [api, authStatus, beginSessionTask, publishCharged]);
 
@@ -217,6 +221,12 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         });
         return () => subscription.remove();
     }, [refreshSales, followCharged]);
+
+    // A pack purchase that has just ended may have recorded or released its own charge: show the packs as they now stand.
+    useEffect(() => subscribePurchase(() => {
+        const { phase, kind, owner } = getPurchaseSnapshot();
+        if (phase === 'done' && kind === 'pack' && owner) publishCharged(beginSessionTask(), owner);
+    }), [beginSessionTask, publishCharged]);
 
     // App start and every sign-in: check the account's charged packs once.
     useEffect(() => { void followCharged().catch(() => undefined); }, [followCharged, generation]);
@@ -451,8 +461,10 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         if (kind === 'pack') {
             // The transactions this account already had for this pack, read before any record, so an earlier purchase
             // can never settle this one.
-            const balance = await api.getBalance();
-            evidence = { baseline: transactionIdsFor(history, productId), credits: accepted.grant, balanceBefore: balance.balance };
+            // An unread phone list does not stop the purchase; it only means a refusal never unlocks by time.
+            const [balance, listed] = await Promise.all([api.getBalance(),
+                Platform.OS === 'ios' ? applePurchases(productId).catch(() => null) : null]);
+            evidence = { baseline: transactionIdsFor(history, productId), credits: accepted.grant, balanceBefore: balance.balance, appleIds: listed?.ids ?? null };
         }
         if (stale(task, owner, bound.current)) return 'cancelled';
         const attemptId = await recordPendingAttempt(owner, productId, kind, evidence);
@@ -479,6 +491,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         if (isPaymentPending(err)) return 'pending'; // Deferred by the store: the attempt stays until reconciled.
         if (!storeChargedNothing(err)) {
             if (task.current()) captureEvent('purchase_finished', { product, outcome: 'failed' });
+            if (storeReportedFailure(err)) await markAttemptFailed(owner, attemptId);
             void refreshStoreRecord(task);
             return 'pending';
         }
@@ -515,6 +528,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
                 void awaitPackCredit(api, owner, transactionId, 'store', { stillOwner: () => task.current() && owner === getCacheUser() })
                     .then(async credited => {
                         publishCharged(task, owner);
+                        if (credited) clearSettledPending();
                         if (task.current()) await publishBalanceAfterCredit(api, owner, credited ? 1 : 0);
                     }).catch(() => undefined);
             }
