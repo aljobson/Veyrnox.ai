@@ -302,7 +302,10 @@ export function useCreateState() {
   const preparedPromptLength = isShort ? prompt.trim().length : finalPrompt().length;
   const promptTooLong = preparedPromptLength > promptLimit;
   // Only offer aspect ratios explicitly declared by this model's provider contract.
-  const aspectOptions = isShort ? [] : modelAspectRatios(model);
+  const ratios = isShort ? [] : modelAspectRatios(model);
+  // Preserve Studio's automatic image framing without changing Create's default shape.
+  const aspectOptions = !isShort && model?.kind === 'image' && model.aspects?.includes('auto')
+    ? [...ratios, 'auto'] : ratios;
   useFirstRunCreate({ t, blocked: !!strictVideo || !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
   // Higher tiers cost more; the gateway applies the same multiplier (lib/resolutionTiers.js) and the catalog publishes it.
   const tierOptions = model?.resolutionTiers?.options || [];
