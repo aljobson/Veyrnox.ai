@@ -64,14 +64,15 @@ test('kie Veo stays a 720p-only fallback: a 1080p or 4k job can never hop to veo
     assert.equal(providerFor('kie').check(capabilityFor('veo:veo3_lite'), { provider_endpoint: 'veo:veo3_lite' }, { prompt: 'a boat' }).ok, true);
 });
 
-function gateway(t) {
+function gateway(t, id = 'veo-3.1-lite-kie', endpoint = LITE, base = 23) {
+    const image = endpoint === 'crun:google/nano-banana-pro';
     const calls = [];
     t.mock.method(console, 'error', () => {});
     t.mock.method(console, 'warn', () => {});
     t.mock.method(globalThis, 'fetch', async (target, init = {}) => {
         const url = new URL(String(target)), body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
         calls.push({ url, body });
-        if (url.pathname === '/rest/v1/model_catalog') return Response.json([{ id: 'veo-3.1-lite-kie', provider: 'crun', provider_endpoint: LITE, modality: 'text-to-video', credits_5s: 23, active: true, gated_flag: false, free_allowance_per_day: 0 }]);
+        if (url.pathname === '/rest/v1/model_catalog') return Response.json([{ id, provider: 'crun', provider_endpoint: endpoint, modality: image ? 'text-to-image' : 'text-to-video', credits_5s: base, active: true, gated_flag: false, free_allowance_per_day: 0 }]);
         if (url.pathname === '/rest/v1/users') return Response.json([{ id: AUTH }]);
         if (url.pathname.endsWith('/rpc/ledger_debit')) return Response.json({ ok: true, job_id: JOB, balance_after: 100 });
         if (url.pathname.includes('/rpc/')) return Response.json({ ok: true });
@@ -80,7 +81,7 @@ function gateway(t) {
         throw new Error(`Unexpected request ${url.hostname}${url.pathname}`);
     });
     const post = inputs => POST(new Request('https://veyrnox.test/api/v1/generations', { method: 'POST', headers: { 'x-veyrnox-auth-id': AUTH, 'content-type': 'application/json' },
-        body: JSON.stringify({ model_id: 'veo-3.1-lite-kie', idempotency_key: `lite-tier-${inputs.resolution ?? "base"}-key`, inputs: { prompt: 'A boat sails', duration_seconds: 5, ...inputs } }) }));
+        body: JSON.stringify({ model_id: id, idempotency_key: `lite-tier-${inputs.resolution ?? "base"}-key`, inputs: { prompt: 'A boat sails', ...(!image && { duration_seconds: 5 }), ...inputs } }) }));
     return { calls, post, debit: () => calls.find(c => c.url.pathname.endsWith('/rpc/ledger_debit'))?.body, crun: () => calls.find(c => c.url.hostname === 'api.crun.ai')?.body };
 }
 
@@ -100,4 +101,42 @@ for (const resolution of ['4k', '1440p']) test(`gateway: an unsold tier (${resol
     assert.equal((await response.json()).error, 'resolution_not_supported');
     assert.equal(g.debit(), undefined);
     assert.equal(g.crun(), undefined);
+});
+
+for (const [id, endpoint, price, sizes] of [
+    ['nano-banana-pro-grsai', 'crun:google/nano-banana-pro', 12, [['1080p', '1K', 12], ['1440p', '2K', 12], ['4k', '4K', 15]]],
+    ['happywan', 'crun:happywan-t2v', 105, [['480p', '480P', 105], ['720p', '720P', 105], ['1080p', '1080P', 210]]],
+    ['wan-2.5-kie', 'crun:wan/2-5-preview-t2v', 180, [['480p', '480P', 180], ['720p', '720P', 180], ['1080p', '1080P', 270]]],
+]) {
+    for (const [resolution, native, quoted] of sizes) test(`gateway and catalog agree at ${endpoint} ${resolution}`, async t => {
+        const offered = publicCapabilities(capabilityFor(endpoint)).resolutionTiers.options;
+        const option = offered.find(row => row.id === resolution);
+        assert.equal(Math.ceil(option.multiplier * price - 1e-9), quoted);
+        if (id.includes('banana')) assert.equal(option.label, native);
+        const g = gateway(t, id, endpoint, price);
+        const units = id === 'happywan' ? 9 : id.startsWith('wan-') ? 2 : 1;
+        const response = await g.post({ resolution, ...(units > 1 && { duration_seconds: units * 5 }) });
+        assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+        assert.equal(g.debit().p_credits, quoted * units);
+        assert.equal(g.crun().input.resolution, native);
+    });
+    test(`reject unpriced sizes before debit for ${id}`, async t => {
+        const g = gateway(t, id, endpoint, price);
+        const response = await g.post({ resolution: id.includes('banana') ? '480p' : '4k' });
+        assert.equal(response.status, 400);
+        assert.equal(g.debit(), undefined);
+        assert.equal(g.crun(), undefined);
+    });
+}
+
+for (const on of [true, false]) test(`MAGI-2 sound ${on} uses the selected 30s and the displayed price`, async t => {
+    const endpoint = 'crun:sandai/magi-2-t2v';
+    const g = gateway(t, 'magi-2', endpoint, 128);
+    const options = publicCapabilities(capabilityFor(endpoint)).inputs.audio_enabled;
+    assert.deepEqual(options.values, [true, false]);
+    const response = await g.post({ audio_enabled: on, duration_seconds: 30 });
+    assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+    assert.equal(g.debit().p_credits, 768);
+    assert.equal(g.crun().input.generate_audio, on);
+    assert.equal(g.crun().input.duration, 30);
 });

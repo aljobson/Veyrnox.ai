@@ -9,15 +9,22 @@ import { CameraPanel } from '../../_components/CameraPanel';
 import Link from 'next/link';
 
 export function CreateMorePanel({
-    tierOptions, t, activeTier, setResolution, model, duration, models, chooseModel, frame, setFrame, sourceDurationMax,
+    tierOptions, t, audioEnabled, toggleVideoSound, activeTier, setResolution, model, duration, models, chooseModel, frame, setFrame, sourceDurationMax,
     fixedDurationLabel, audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, number, oddlingTransfer,
     characterOn, setCharacterOn, character, setCharacter, isShort, seed, setSeed, negative, setNegative, loop, setLoop,
     takesCamera, cinemaOn, setCinemaOn, cinema, setCinema
 }) {
-  return (<>              {tierOptions.length > 1 && (
+  const tierLabel = id => tierOptions.find(tier => tier.id === id)?.label || (id === '4k' ? '4K' : id);
+  return (<>              {typeof audioEnabled === 'boolean' && <button type="button" role="switch" aria-checked={audioEnabled}
+                className="inline-flex items-center gap-2 rounded-full border border-vx-border px-3 py-2 text-xs aria-checked:text-vx-accent"
+                onClick={toggleVideoSound}>
+                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${audioEnabled ? 'bg-vx-accent' : 'bg-vx-fg-faint'}`} />
+                {t('app.chat.media.generateAudio')}
+              </button>}
+              {tierOptions.length > 1 && (
                 <ChipSelect assistantTarget="create.resolution" aria-label={t('app.create.resolutionHeading')} options={tierOptions.map((o) => o.id)} value={activeTier?.id} onChange={setResolution} placement="down" icon="frameCorners"
-                  formatValue={(id) => (id === '4k' ? '4K' : id)}
-                  formatOption={(id) => { const m = tierOptions.find((o) => o.id === id).multiplier; const c = Math.max(model.credits, Math.ceil(model.credits * m - 1e-9)); return `${id === '4k' ? '4K' : id} · ${model.kind === 'video' ? clipCredits(c, Number(duration.replace('s', ''))) : c}`; }} />
+                  formatValue={tierLabel}
+                  formatOption={(id) => { const m = tierOptions.find((o) => o.id === id).multiplier; const c = Math.max(model.credits, Math.ceil(model.credits * m - 1e-9)); return `${tierLabel(id)} · ${model.kind === 'video' ? clipCredits(c, Number(duration.replace('s', ''))) : c}`; }} />
               )}
               {model?.kind === 'video' && <ResolutionVariantChoice model={model} models={models} seconds={Number(duration.replace('s', ''))} onChoose={chooseModel} ariaLabel={t('app.create.resolutionHeading')} />}
               <FrameChoice modelId={model?.id} value={frame} onChange={setFrame} />

@@ -73,11 +73,12 @@ test('private discovery returns only three public projections and leaves public 
         ? `crun:bytedance/seedance2-5-r2v:${id.endsWith('edit')?'edit':'extend'}`
         : `crun:google/veo3-1-${id.includes('lite')?'lite-':id.includes('fast')?'fast-':''}t2v`,
         active: !id.startsWith('seedance'), gated_flag: id.startsWith('seedance'), modality: 'text-to-video', credits_5s: 76 }));
+    let admissionOpen = true;
     t.mock.method(globalThis,'fetch',async url=>{
         const u=new URL(String(url));
         if(u.pathname.endsWith('/users'))return Response.json([{is_admin:true}]);
         if(u.pathname.endsWith('/model_catalog'))return Response.json(rows);
-        if(u.pathname.endsWith('/provider_spend_provider_policy'))return Response.json([{admission_open:true}]);
+        if(u.pathname.endsWith('/rpc/music_get_crun_availability'))return Response.json({ok:true,admission_open:admissionOpen,endpoint_open:!admissionOpen});
         if(u.pathname.endsWith('/model_routes')){
             const row=rows.find(r=>`eq.${r.id}`===u.searchParams.get('model_id'));
             return Response.json([{id:'route',model_id:row.id,supplier:'crun',endpoint:row.provider_endpoint,state:'active',priority:0,provenance:'licensed_reseller',parity_record:'existing text proof',breaker_opened_at:null}]);
@@ -89,6 +90,10 @@ test('private discovery returns only three public projections and leaves public 
     assert.doesNotMatch(JSON.stringify(body),/provider_endpoint|provider_cost|is_admin|img_urls|parity_record|signed-source/);
     assert.equal(body.models.filter(m=>m.capabilities.media.image?.maxFiles===1).length,1);
     assert.ok(body.models.every(m=>m.gated===false));
+    admissionOpen = false;
+    const paused = await (await GET(req())).json();
+    assert.deepEqual(paused.models, body.models.filter(model => !model.id.startsWith('veo-')));
+    admissionOpen = true;
     const publicRequest=new Request('https://veyrnox.test/api/catalog');
     const on=await publicGET(publicRequest), onBytes=await on.text();
     process.env.APP_RUNTIME_FLAGS='{}';const off=await publicGET(publicRequest);

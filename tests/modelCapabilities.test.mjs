@@ -18,6 +18,9 @@ import * as openrouter from '../packages/adapters/openrouter.js';
 // kie twins staged inactive by migration 0105 (a row with no record can never
 // be listed or bought, so the record ships before the row is switched on).
 const CATALOG = [
+    // Provider contracts ship before catalogue setup. No public offer or spending route.
+    'crun:happywan-prime-t2v', 'crun:muse-video-2-t2v', 'crun:kling/4-5-preview-t2v',
+    'crun:openai/gpt-image-2-5', 'crun:openai/gpt-image-2-6',
     'crun:bytedance/seedance2-5-r2v:edit', 'crun:bytedance/seedance2-5-r2v:extend',
     'crun:qwen3-tts/speech-synthesis',
     // Own-voice cloning, staged inactive by migration 0732 (ADR-0404).

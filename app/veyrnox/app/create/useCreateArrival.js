@@ -27,7 +27,7 @@ export function useCreateArrival({
     setStrictVideo, arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel: urlModelRef, setAttachNotice, translation, setPlannedFollowup, incomingAspect: incomingAspectRef,
     setCharacter, setOddlingTransfer, setPortraitStatus, models, modelId, sources, goal, typed, duration, aspect, count, seed,
     negative, voice, audioDurations, cinemaOn, cinema, characterOn, character, setRecoveredPrompt, chooseModel, setAspect,
-    setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, clearJobs, setError, attachSeq: attachSeqRef,
+    setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, setVideoSound, clearJobs, setError, attachSeq: attachSeqRef,
     setAttachConverting, setAccountEpoch, catalogLoading, catalogLive, templateData, setMissingModel
 }) {
   const sourceEpoch = sourceEpochRef;
@@ -105,6 +105,10 @@ export function useCreateArrival({
         if (!preset && params.get('model')) { urlModel.current = wanted; linkModel.current = params.get('model'); }
         setModelId(wanted);
         if (!strict && !preset && !replay && params.get('model')) {
+          const sound = params.get('sound');
+          if (arrivalModel?.audioOptions?.length > 1 && ['on', 'off'].includes(sound)) {
+            setVideoSound({ model: arrivalModel.id, value: sound === 'on' });
+          }
           const tier = params.get('resolution');
           if (arrivalModel?.resolutionTiers?.options?.some(option => option.id === tier)) setResolution(tier);
           const ratio = params.get('aspect');
