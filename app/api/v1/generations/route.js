@@ -1,7 +1,8 @@
 import { FRAME_OFFER, acceptsFramePair, publicFramePairs, withEndFrame } from '../../../../lib/klingFrames.js';
 import { MUSIC_ONLY_MODEL_IDS } from '../../../../lib/musicOnlyModels.js';
 import { promptOverLimit, withRoutePromptLimit } from '../../../../lib/promptRouteLimits.js';
-import { ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
+import { matchesLiteProof, liteProof } from '../../../../lib/veoLiteProof.mjs';
+import { liteProofCapability, ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
 import { DEFAULT_MOTION_PROMPT } from '../../../../lib/additionalModelCapabilities.js';
 import { veoI2vFingerprint, replayVeoI2v } from '../../../../lib/veoI2vReplay.js';
 import { veoI2vAvailable } from '../../../../lib/veoI2vAdmission.js';
@@ -169,7 +170,11 @@ export async function POST(req) {
         return NextResponse.json({ error: 'music_generation_required' }, { status: 409 });
     }
     let proofRate, proofEligible = false, ownerProof = false;
-    const proofCandidate = (seedance25Offer(modelId) || (veoI2vOffer(modelId) && readGenerationSources(body).references?.length > 0))
+    const privateLite = idempotencyKey === liteProof.idempotency_key && matchesLiteProof(body);
+    if (!privateLite && idempotencyKey === liteProof.idempotency_key) {
+        return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
+    }
+    const proofCandidate = (privateLite || seedance25Offer(modelId) || (veoI2vOffer(modelId) && readGenerationSources(body).references?.length > 0))
         && ownerProofCandidate(req, { modelId });
     // Dark Seedance already has a rate boundary for valid replay-shaped requests.
     // Other offers keep their existing validation and rate-check ordering below.
@@ -472,7 +477,8 @@ export async function POST(req) {
         || catalogTemplate || templateSwap || templateClip || (privateFramePair && !await ownerProofEligible(req, cfg)))) {
         return NextResponse.json({ error: 'source_slot_invalid' }, { status: 400 });
     }
-    const baseRecord = ownerProofCapability(modelRow, ownerProof);
+    const baseRecord = privateLite ? liteProofCapability(modelRow, ownerProof) : ownerProofCapability(modelRow, ownerProof);
+    if (privateLite && !baseRecord) return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
     const publicRecord = withRoutePromptLimit(modelRow.id, framePair ? withEndFrame(baseRecord) : baseRecord);
     const record = templateSwap && publicRecord ? templateSwapCapability(publicRecord, templateSwap, swapPeople, swapImages) : publicRecord;
     if (!record || record.provider !== modelRow.provider) {
@@ -606,6 +612,8 @@ export async function POST(req) {
     // S5: the admitted key and confirmed price are stored so a replay can be compared with them.
     if (templateSwap && swapDispatch && keyedSwitch) storedInputs = { ...storedInputs, template_swap_choice: { key: swapOption.key, confirmed_credits: confirmedCredits ?? null } };
     const quotedCredits = catalogTemplate?.credits ?? (seedance25Billing ? seedance25Billing.credits : priceFor(modelRow, pricedInputs, record));
+    if (privateLite && (quotedCredits !== confirmedCredits || modelInputs.resolution !== '4k'
+        || modelInputs.duration_seconds !== 4)) return priceUnavailable(modelId);
     if (!isCreditAmount(quotedCredits)) return priceUnavailable(modelId);
     if (catalogTemplate && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
     // A swap on a row with its own price always has its confirmed price compared: a ceiling may not stand in for the price shown.

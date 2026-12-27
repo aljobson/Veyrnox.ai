@@ -17,6 +17,7 @@ import { readJobHistory, pushJobHistory, removeFromJobHistory } from '../../_lib
 import { EditSheet } from '../../_components/EditSheet';
 import { SmartCutEntry } from '../../_components/SmartCutEntry';
 import { useCatalog } from '../../_lib/useCatalog';
+import { liteProof } from '../../../../lib/veoLiteProof.mjs';
 import { readOwnerProof } from '../../../../lib/ownerProofOverlay.mjs';
 import { useOwnerProofCatalog } from '../../_lib/useOwnerProofModels.js';
 import { mergeHydrated, shouldPoll, withAccountList } from '../../_lib/jobWindow';
@@ -435,6 +436,7 @@ function ValidationReceipts({ t }) {
         className="min-h-11 rounded-full border border-vx-border px-4 text-vx-accent">
         {busy ? t('app.seedance25.receipt.checking') : t('app.seedance25.receipt.check')}
       </button>
+      {Array.isArray(rows) && <PrivateLiteClip t={t} />}
       <div role="status">
         {rows === false && <p>{t('app.seedance25.receipt.error')}</p>}
         {rows?.length === 0 && <p>{t('app.seedance25.receipt.empty')}</p>}
@@ -446,4 +448,30 @@ function ValidationReceipts({ t }) {
       </div>
     </div>
   </section>;
+}
+
+function PrivateLiteClip({ t }) {
+  const [status, setStatus] = useState('');
+  const sent = useRef(false);
+  async function runOnce() {
+    if (sent.current) return;
+    sent.current = true;
+    setStatus(t('app.seedance25.wait'));
+    try {
+      const result = await gatewayFetch('/generations', {
+        method: 'POST', body: JSON.stringify(liteProof),
+      });
+      notifyBalanceChanged();
+      setStatus(result.job_id || t('app.seedance25.receipt.unknown'));
+    } catch (error) {
+      setStatus(error.body?.job_id || error.code || t('app.seedance25.receipt.unknown'));
+    }
+  }
+  return <div className="mt-3">
+    <button type="button" disabled={!!status} onClick={runOnce}
+      className="min-h-11 rounded-full border border-vx-border px-4 text-vx-accent disabled:opacity-50">
+      {t('app.seedance25.confirm')} · Veo Lite · 4K · 4s · {t('app.seedance25.receipt.retail', { credits: liteProof.confirmed_credits })}
+    </button>
+    <p role="status" className="mt-1 break-all">{status}</p>
+  </div>;
 }

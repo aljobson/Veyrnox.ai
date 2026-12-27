@@ -34,8 +34,17 @@ describe('iOS privacy manifest', () => {
             NSPrivacyCollectedDataTypeOtherUserContent: true,
             NSPrivacyCollectedDataTypePhotosorVideos: true,
             NSPrivacyCollectedDataTypeAudioData: true,
+            NSPrivacyCollectedDataTypeProductInteraction: true,
             NSPrivacyCollectedDataTypeCrashData: false,
         });
+    });
+
+    // ADR-0271: with consent, the app sends screen names and events to PostHog under the account id.
+    test('optional usage analytics is declared for the events and the id they carry, and nothing else', () => {
+        const analytics = manifest.NSPrivacyCollectedDataTypes
+            .filter((t) => t.NSPrivacyCollectedDataTypePurposes.includes('NSPrivacyCollectedDataTypePurposeAnalytics'))
+            .map((t) => t.NSPrivacyCollectedDataType);
+        expect(analytics.sort()).toEqual(['NSPrivacyCollectedDataTypeProductInteraction', 'NSPrivacyCollectedDataTypeUserID']);
     });
 });
 

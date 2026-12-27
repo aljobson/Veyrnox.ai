@@ -40,6 +40,7 @@ export default async function sitemap() {
   return [
     page('', 'weekly', 1.0),
     page('/about', 'yearly', 0.4),
+    page('/support', 'yearly', 0.4),
     page('/pricing', 'monthly', 0.9),
     page('/publish', 'monthly', 0.7),
     page('/presets', 'weekly', 0.7),

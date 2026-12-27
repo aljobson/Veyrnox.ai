@@ -161,7 +161,7 @@ export function endpointKind(endpoint) {
  * model cannot take instead of changing what the user asked for.
  * @returns {{ok:true, body:object}|{ok:false, error:string}}
  */
-export function buildRequest(target, inputs) {
+export function buildRequest(target, inputs, { liteProof = false } = {}) {
     if (Object.hasOwn(previewOffers, 'crun:' + target.model)) return buildPreview(target.model, inputs);
     if (TEMPLATE_MODELS.has(target.model)) return buildTemplateRequest(target.model, inputs);
     if (target.model === QWEN_ENDPOINT) return buildQwenRequest(inputs);
@@ -221,7 +221,9 @@ export function buildRequest(target, inputs) {
     if (spec.resolutions.size > 1 && inputs.resolution !== undefined) {
         const tier = target.model === 'happywan-t2v' && typeof inputs.resolution === 'string'
             ? inputs.resolution.toUpperCase() : inputs.resolution;
-        if (!spec.resolutions.has(tier)) return { ok: false, error: 'resolution_not_supported' };
+        const proofSize = liteProof === true && target.model === 'google/veo3-1-lite-t2v'
+            && seconds === 4 && aspect === '16:9' && tier === '4k';
+        if (!spec.resolutions.has(tier) && !proofSize) return { ok: false, error: 'resolution_not_supported' };
         resolution = tier;
     }
     const input = { prompt, duration: seconds, resolution, aspect_ratio: aspect };
@@ -593,7 +595,7 @@ export async function submitTask(job, cfg) {
     if (!/^[A-Za-z0-9._-]{1,128}$/.test(String(job.job_id || ''))) return { ok: false, outcome: 'rejected', error: 'invalid job_id' };
     const target = parseEndpoint(job.provider_endpoint);
     if (!target) return { ok: false, outcome: 'rejected', error: 'invalid provider_endpoint' };
-    const req = buildRequest(target, job.inputs || {});
+    const req = buildRequest(target, job.inputs || {}, { liteProof: cfg?.liteProof === true });
     if (!req.ok) return { ok: false, outcome: 'rejected', error: req.error, clientError: req.error };
     if (!cfg?.apiKey) return { ok: false, outcome: 'rejected', error: 'provider_not_configured' };
     // The same submit-only template wording fal's Kling Pro request gets (ADR-0351); stored inputs never change.

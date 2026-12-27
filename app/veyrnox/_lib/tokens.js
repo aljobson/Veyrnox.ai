@@ -243,6 +243,7 @@ export const SITE_PAGES = [
   { href: '/app/library',       label: 'Library',            description: 'Every generation you have run, successes and refunds.' },
   { href: '/app/credits',       label: 'Credits & billing',  description: 'Your purchased and subscription balances and recent ledger rows.' },
   { href: '/about',             label: 'About',              description: 'Verified company and contact information for Veyrnox Ltd.' },
+  { href: '/support',           label: 'Support',            description: 'Email support, and answers about credits, subscriptions and your account.' },
   { href: '/legal/terms',       label: 'Terms of Service',   description: 'The contract between you and Veyrnox Ltd.' },
   { href: '/legal/privacy',     label: 'Privacy Policy',     description: 'What we process, why, and for how long.' },
   { href: '/legal/gdpr',        label: 'GDPR & Data Rights', description: 'Access, export and deletion requests.' },
@@ -363,6 +364,7 @@ export const MORE_FEATURES = [
   // read as a link) or { label, href } (real route).
   { group: 'Company',   items: [
     { label: 'About',              href: '/about' },
+    { label: 'Support',            href: '/support' },
     { label: 'Terms',              href: '/legal/terms' },
     { label: 'Privacy',            href: '/legal/privacy' },
     { label: 'GDPR & Data Rights', href: '/legal/gdpr' },
