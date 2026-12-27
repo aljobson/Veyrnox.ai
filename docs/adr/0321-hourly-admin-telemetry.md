@@ -25,3 +25,18 @@ The wording says "may count", so it is true with the switch on or off.
 "About 90 days" has to hold in both states too. Pruning ran only on ingest, so turning collection off would have kept stored rows. Migration 0757 adds `telemetry_retention_sweep()`, a daily cron job that deletes rows older than 90 days from both hourly tables whatever the switch says. Ingest still prunes as before. No API role can call the sweep. `scripts/test-telemetry-retention.mjs` proves it with collection off.
 
 This amendment turns nothing on. Merging the wording is not the confirmation the decision above asks for: the owner still confirms the privacy conclusion when enabling the switch.
+
+## Amendment 2 — The daily figure counts every stored view (2026-12-27)
+
+With the switch on, a quiet site showed "Nothing recorded in this period" while views were being stored, because no hourly cell had reached five. The owner asked for the overall daily total to be shown.
+
+This replaces one part of the decision above, that daily totals leave out the same cells as the breakdowns. From migration 0761:
+
+- The daily figure is the sum of every stored view that day. A day with fewer than five views in all is left out.
+- The page, country, device and referrer breakdowns keep their rule: an hourly cell under five views is left out before anything is added up.
+- Every figure covers the same hours: whole UTC days, from the start of the first day in the window. The breakdowns used a rolling start before. With the old rolling start, two windows could be compared to work out what a single hour held.
+- `small_hidden` says whether any cell in the window is under five views, so the page can say figures are hidden. It is a yes or no, not a count.
+
+What this gives away: the daily figure minus a breakdown is the number of views that were left out. It does not say which page, country, device or referrer they had. Someone who refreshes the page through the day can see the current day's figure rise. Only an administrator with the `traffic` permission can read either. This is less protection than the first design. The owner decides whether to accept that by merging this amendment.
+
+Endpoint totals keep the first design.
