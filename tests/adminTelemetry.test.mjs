@@ -94,12 +94,15 @@ test('SQL and code allowlists agree for all inventory patterns; telemetry has no
 });
 
 test('Traffic and Endpoints label sums of retained cells without weakening suppression',async()=>{
- for(const [page,unit]of [['traffic','views'],['endpoints','calls']]) {
-  const source=await readFile(new URL('../app/veyrnox/app/admin/'+page+'/page.js',import.meta.url),'utf8');
+ const page=name=>readFile(new URL('../app/veyrnox/app/admin/'+name+'/page.js',import.meta.url),'utf8');
+ const [traffic,endpoints]=[await page('traffic'),await page('endpoints')];
+ for(const [source,unit]of [[traffic,'views'],[endpoints,'calls']]) {
   assert.ok(source.includes('cells with at least 5 '+unit));
-  assert.ok(source.includes('small cells hidden for privacy'));assert.ok(source.includes('totals undercount'));
+  assert.ok(source.includes('small cells hidden for privacy'));
   assert.ok(source.includes('cells with 5+ '+unit));
  }
+ assert.ok(endpoints.includes('totals undercount'));
+ assert.ok(traffic.includes('The daily figure counts every stored view'),'ADR-0321 amendment 2');
 });
 
 test('unknown HTML page responses collapse to other without retaining the path',async()=>{
