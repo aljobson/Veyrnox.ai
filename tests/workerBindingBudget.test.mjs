@@ -63,7 +63,8 @@ test('mobile push and Music notifications are on in production through grouped b
     assert.equal(JSON.parse(config.vars.MUSIC_RUNTIME_FLAGS).notifications, true);
 });
 
-test('store billing production switches are secrets and sandbox crediting is forbidden (ADR-0108)', () => {
+test('store billing adds no production var of its own and sandbox crediting is forbidden (ADR-0108 amendment 6)', () => {
+    // The switches are APP_RUNTIME_FLAGS keys: tests/storeBillingSwitches.test.mjs.
     for (const name of ['STORE_BILLING_ENABLED', 'STORE_SALES_ENABLED', 'REVENUECAT_WEBHOOK_SECRET', 'STORE_BILLING_ALLOW_SANDBOX']) {
         assert.equal(Object.hasOwn(config.vars, name), false, `${name} must not be a production var (ADR-0108)`);
     }

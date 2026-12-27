@@ -52,6 +52,20 @@ test('stage recording requires sales closed, selling requires sales secret, vars
     const version = worker(); version.resources.bindings[0].type = 'plain_text';
     assert.equal(check(fixture(), { workerVersions: [version] }).ok, false);
 });
+test('switches in APP_RUNTIME_FLAGS count, on exactly true, and a leftover binding beside them fails', () => {
+    const grouped = (flags, extra = []) => [{ resources: { bindings: [{ name: 'REVENUECAT_WEBHOOK_SECRET', type: 'secret_text' },
+        { name: 'APP_RUNTIME_FLAGS', type: 'plain_text', text: typeof flags === 'string' ? flags : JSON.stringify(flags) }, ...extra] } }];
+    const ok = (stage, flags, extra) => check(fixture(), { stage, workerVersions: grouped(flags, extra) }).ok;
+    assert.equal(ok('selling', { storeBilling: true, storeSales: true }), true);
+    assert.equal(ok('recording', { storeBilling: true, storeSales: false }), true);
+    assert.equal(ok('recording', { storeBilling: true, storeSales: true }), false);
+    assert.equal(ok('selling', { storeBilling: true, storeSales: false }), false);
+    for (const flags of [{ storeBilling: false }, { storeBilling: 'true' }, '{', '[]']) assert.equal(ok('recording', flags), false, String(flags));
+    for (const type of ['secret_text', 'plain_text']) {
+        assert.equal(ok('selling', { storeBilling: true, storeSales: true }, [{ name: 'STORE_SALES_ENABLED', type }]), false);
+        assert.equal(ok('recording', { storeBilling: true }, [{ name: 'STORE_BILLING_ENABLED', type }]), false);
+    }
+});
 test('unsigned empty runtime probe: 404/503 fail, 401 passes, no credentials or redirects', async () => {
     for (const status of [404,503,401,200,302]) {
         const seen = await probe('https://veyrnox.ai', async (url, init) => {

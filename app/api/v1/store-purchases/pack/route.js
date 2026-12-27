@@ -6,7 +6,7 @@
  * ai.veyrnox.credits.156 / 392 / 1177) to their pack; unknown or inactive IDs
  * return 404 PACK_NOT_FOUND.
  *
- * Off (404) until STORE_BILLING_ENABLED is "true". Identity is the
+ * Off (404) until store recording is switched on (lib/storeBilling.js). Identity is the
  * middleware-verified x-veyrnox-auth-id header only.
  */
 import { NextResponse } from 'next/server';

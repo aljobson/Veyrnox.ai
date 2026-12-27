@@ -164,7 +164,7 @@
     // adminCreditGrants: ADR-0086 amendment 1, manual credit grants and Pack clawbacks from the admin console, on 2026-12-26 at the
     // owner's word. Remove the key to switch both off; credits already granted or taken back stay as they are.
     // recap: ADR-0407. "owner" shows the recap to administrators only; true opens it to everyone; remove the key to switch it off.
-    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":false,\"chatCrun\":true,\"musicVideo\":true,\"musicVideoModels\":true,\"montageLiveness\":true,\"accountHandles\":\"on\",\"canvasV2\":true,\"ownerProof\":true,\"klingEndFrame\":true,\"seedance25\":true,\"oneCreateBox\":true,\"privacyExport\":true,\"recap\":\"owner\",\"adminCreditGrants\":true}",
+    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":false,\"chatCrun\":true,\"musicVideo\":true,\"musicVideoModels\":true,\"montageLiveness\":true,\"accountHandles\":\"on\",\"canvasV2\":true,\"ownerProof\":true,\"klingEndFrame\":true,\"seedance25\":true,\"oneCreateBox\":true,\"privacyExport\":true,\"recap\":\"owner\",\"adminCreditGrants\":true,\"storeBilling\":false,\"storeSales\":false}",
     // docs/editor/CAPTIONS.md: the Clip Editor's captions step. On 2026-10-08 at the owner's request: 0225 is applied on production, both
     // paths passed on staging. The edit sheet still hides it behind localStorage.veyrnox_editor_captions. Rollback: set "false" and deploy.
     "CLIP_EDIT_CAPTIONS_ENABLED": "true",
@@ -266,9 +266,9 @@
     // YouTube, LinkedIn and X public release; Google data-access review remains pending.
     // Previously queued targets continue even when public Publish is disabled.
     "PUBLISH_ENABLED": "true",
-    // ADR-0108 STORE_BILLING_ENABLED is deliberately NOT set here: production vars are at the
-    // 77 cap (tests/workerBindingBudget.test.mjs) and an unset flag is off. Turning it on needs
-    // migration 0344 applied, the REVENUECAT_WEBHOOK_SECRET secret, and one var swapped out.
+    // ADR-0108 amendment 6: store purchases are the "storeBilling" (recording) and "storeSales" (selling) keys of
+    // APP_RUNTIME_FLAGS above, because the Worker is at its 128 text-binding cap. Both ship false. Open them in the
+    // order of docs/mobile/STORE-BILLING-PRODUCTION.md. STORE_BILLING_ALLOW_SANDBOX never belongs in production.
     // Unlimited connections require the ownership-preserving writer in migration 0695.
     // Grouped to stay within Cloudflare's 128 text-binding limit. Migration 0293
     // and the Stripe checkout are live; qualify native video separately.
