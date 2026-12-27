@@ -1,3 +1,5 @@
+import { GENERATION_ASPECT_RATIOS } from '../lib/generationAspectRatios.js';
+import { cleanDraftBody } from '../lib/librarySync.js';
 import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -359,3 +361,23 @@ for (const enabled of [false, true]) {
     assert.equal(recovery.readCreateDraftRevision(h.tab, 'alice'), afterEditRevision);
   });
 }
+
+test('a local reload and the shared draft round trip preserve every supported shape', () => {
+  for (const aspect of GENERATION_ASPECT_RATIOS) {
+    const s = storage();
+    const original = { ...draft, aspect, sources: {}, duration: '15s' };
+    assert.equal(writeCreateDraft(s, 'alice', original, now), true);
+    const restored = readCreateDraft(s, 'alice', now + 1);
+    assert.equal(restored.aspect, aspect);
+    const body = cleanDraftBody({ draft: toSharedDraft(restored) });
+    assert.equal(body.ok, true);
+    const shared = fromSharedDraft(body.draft);
+    assert.equal(shared.aspect, aspect);
+    assert.equal(shared.duration, '15s');
+    assert.equal(shared.modelId, original.modelId);
+  }
+  for (const aspect of ['2:1', '__proto__', 'AUTO', null, 42]) {
+    assert.equal(cleanCreateDraft({ ...draft, aspect }).aspect, '16:9');
+    assert.equal(cleanDraftBody({ draft: { ...toSharedDraft(draft), aspect } }).draft.aspect, null);
+  }
+});

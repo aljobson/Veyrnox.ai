@@ -93,7 +93,7 @@ export const clearRemoteDraft = (api: Requester, base?: string | null, options?:
 
 const SHARED_KEYS = ['v', 'modelId', 'prompt', 'duration', 'aspect', 'count', 'seed', 'negative', 'voice'] as const;
 // What the server keeps of a save (lib/librarySync.js cleanDraftBody): a value it does not accept is replaced.
-const SERVER_ASPECTS = ['16:9', '9:16', '1:1', '4:5', '21:9'];
+const SERVER_ASPECTS = ['16:9', '9:16', '1:1', '4:3', '3:4', '3:2', '2:3', '5:4', '4:5', '21:9', 'auto'];
 const asStored = (d: SharedDraft): SharedDraft => ({
     ...d,
     duration: d.duration !== null && d.duration >= 1 && d.duration <= 600 ? d.duration : null,
