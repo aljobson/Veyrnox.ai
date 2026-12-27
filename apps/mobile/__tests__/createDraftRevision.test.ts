@@ -23,7 +23,7 @@ function account(prompt: string | null = null, rev: string | null = null) {
             state.sent.push(body);
             state.options.push(options);
             // As the server does, an aspect it does not know is stored as none.
-            const next = body.draft ? { ...body.draft, aspect: body.draft.aspect === '4:3' ? null : body.draft.aspect } : null;
+            const next = body.draft ? { ...body.draft, aspect: body.draft.aspect === '7:5' ? null : body.draft.aspect } : null;
             const had = state.draft !== null;
             const same = next ? next.prompt === state.draft?.prompt : state.draft === null;
             if ('base' in body && !same && state.rev !== null && body.base !== state.rev) throw new ApiError(409, 'draft_conflict');
@@ -98,7 +98,7 @@ test('a lost answer is recognised even when the server dropped the aspect', asyn
     const cache = fresh(), a = account();
     await loadDraft('veo-3', cache, 'u1', a);
     a.loseNext = true;
-    await saveDraft({ ...draft('one'), aspect: '4:3' }, cache, 'u1', a);
+    await saveDraft({ ...draft('one'), aspect: '7:5' }, cache, 'u1', a);
     await saveDraft(draft('two'), cache, 'u1', a);
     expect(a.draft?.prompt).toBe('two');
 });
