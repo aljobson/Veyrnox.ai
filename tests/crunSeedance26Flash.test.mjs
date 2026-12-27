@@ -10,7 +10,7 @@ import { chooseProbe } from '../scripts/probe-crun.mjs';
 const TEXT = 'crun:bytedance/seedance2-6-flash-t2v';
 const PHOTO = 'crun:bytedance/seedance2-6-flash-i2v';
 const PICTURE = 'https://cdn.example.test/a.jpg';
-const LENGTHS = [5, 10, 15, 20, 30];
+const LENGTHS = [5, 10, 15, 20, 25, 30];
 const build = (endpoint, inputs) => buildRequest(parseEndpoint(endpoint), inputs);
 
 test('text to video sends 5 s at 720p with sound unless the caller chooses a longer clip', () => {
@@ -58,9 +58,9 @@ test('the gateway record offers exactly what the builder accepts', () => {
     for (const duration_seconds of LENGTHS) {
       const inputs = { ...base, duration_seconds };
       assert.deepEqual(checkInputs(record, inputs), { ok: true });
-      assert.equal(build(endpoint, inputs).ok, true);
+      assert.equal(build(endpoint, inputs).body.input.duration, duration_seconds);
     }
-    assert.equal(checkInputs(record, { ...base, duration_seconds: 25 }).error, 'duration_not_supported');
+    assert.equal(checkInputs(record, { ...base, duration_seconds: 26 }).error, 'duration_not_supported');
     assert.equal(publicCapabilities(record).presentation.audioIncluded, true);
   }
   for (const aspect_ratio of capabilityFor(TEXT).inputs.aspect_ratio.values) assert.equal(build(TEXT, { prompt: 'x', aspect_ratio }).ok, true);
