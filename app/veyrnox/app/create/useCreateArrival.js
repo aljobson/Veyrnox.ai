@@ -106,13 +106,13 @@ export function useCreateArrival({
         setModelId(wanted);
         if (!strict && !preset && !replay && params.get('model')) {
           const sound = params.get('sound');
-          if (arrivalModel?.audioOptions?.length > 1 && ['on', 'off'].includes(sound)) {
-            setVideoSound({ model: arrivalModel.id, value: sound === 'on' });
-          }
+          // A cold link can precede the live catalogue. Only the selected offer
+          // can turn these model-bound preferences into a quote and job inputs.
+          if (['on', 'off'].includes(sound)) setVideoSound({ model: wanted, value: sound === 'on' });
           const tier = params.get('resolution');
-          if (arrivalModel?.resolutionTiers?.options?.some(option => option.id === tier)) setResolution(tier);
+          if (tier && tier.length <= 24) setResolution({ model: wanted, id: tier });
           const ratio = params.get('aspect');
-          if (arrivalModel?.aspects?.includes(ratio)) incomingAspect.current = ratio;
+          if (/^\d{1,3}:\d{1,3}$/.test(ratio)) incomingAspect.current = ratio;
         }
         // Show only the arriving model's kind (video template = video models), not every kind.
         setGoal(catalogModels.find((m) => m.id === wanted)?.kind || 'all');

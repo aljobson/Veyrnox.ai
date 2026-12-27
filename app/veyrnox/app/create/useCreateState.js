@@ -113,7 +113,8 @@ export function useCreateState() {
   const [aspect, setAspect] = useState('16:9');
   const [frame, setFrame] = useState('');
   // Output tier (720p … 4k) for models whose provider offers more than the catalog tier; '' = the model's base tier.
-  const [resolution, setResolution] = useState('');
+  const [sizeChoice, setResolution] = useState('');
+  const resolution = typeof sizeChoice === 'string' ? sizeChoice : sizeChoice.model === modelId ? sizeChoice.id : '';
   const [videoSound, setVideoSound] = useState(null);
   const [recoveredPrompt, setRecoveredPrompt] = useState(null); // Recovery has no template provenance; preserve its unedited bytes.
   const [typed, setPrompt] = useState(null); // null until the user types or a draft is restored
