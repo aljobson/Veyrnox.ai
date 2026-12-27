@@ -94,9 +94,12 @@ try {
     }
     await c.query('SAVEPOINT closed');
     for (const role of ['anon', 'authenticated']) {
-        await c.query(`SET LOCAL ROLE ${role}`);
-        await assert.rejects(c.query('SELECT public.list_social_calendar_v2($1,$2,$1,now(),now(),null,null,null,null)', [owner.auth, owner.brand]), { code: '42501' });
-        await c.query('ROLLBACK TO SAVEPOINT closed');
+        for (const args of ["list_social_calendar_v2($1,$2,$1,now(),now(),null,null,null,null)", 'cancel_social_post_v2($1,$2,$1,$2,now())',
+            'reschedule_social_post_v2($1,$2,$1,$2,now(),now())', 'restore_social_post_v2($1,$2,$1,$2,now(),now())']) {
+            await c.query(`SET LOCAL ROLE ${role}`);
+            await assert.rejects(c.query(`SELECT public.${args}`, [owner.auth, owner.brand]), { code: '42501' }, `${role} ${args}`);
+            await c.query('ROLLBACK TO SAVEPOINT closed');
+        }
     }
     console.log('publish calendar: ok');
 } finally {
