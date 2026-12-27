@@ -1,7 +1,24 @@
+import { publicModelId } from '../../../lib/publicModelIds.js';
+
 const isPhoto = (item) => item.frames.length === 1 && item.frames[0] === item.file;
 const stillsOf = (item) => (isPhoto(item) ? [item.file] : item.frames.filter((frame) => frame !== item.file));
 
 const FIXED_BRIEFS = { frames: 'framesBrief', extend: 'extendBrief', restyle: 'restyleBrief' };
+
+const photoModels = new Map([
+  ['seedance-2.6-flash', 'seedance-2.6-flash-photo'],
+  ['nano-banana-3', 'nano-banana-3-edit'],
+  ['nano-banana-pro-a2', 'nano-banana-pro-edit-a2'],
+]);
+
+// Choices already satisfy the current file count, price and workflow. Never
+// construct an unavailable edit model or override an explicit selection.
+export function referenceModel(choices, selected, textModel, hasEndpoints) {
+  const paired = !hasEndpoints && photoModels.get(publicModelId(textModel));
+  return choices.find(item => item.id === selected)
+    || (paired && choices.find(item => publicModelId(item.id) === paired))
+    || choices[0];
+}
 
 export function outputSizes(kind) {
   if (kind === 'video') return ['480p', '720p', '1080p', '4K'];

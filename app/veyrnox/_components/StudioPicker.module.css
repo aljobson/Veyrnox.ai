@@ -94,6 +94,9 @@
 .save[open] summary { margin-bottom: 6px; }
 .picker .export a { flex-direction: row; font-size: 12px; }
 .picker .segments[data-shapes] > * { flex: 1 1 0; min-width: 0; min-height: 56px; font-size: 13px; }
+.segments[data-image-grid] { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.picker .segments[data-image-grid] > button { min-width: 0; min-height: 48px; font-size: 13px; }
+.picker .segments[data-image-grid] > [data-auto] { grid-column: 1 / -1; flex-direction: row; min-height: 34px; }
 .picker .segments button:disabled { opacity: .33; cursor: not-allowed; background: transparent; }
 .segments [data-native-size] strong { font-weight: 550; }
 .stops { display: flex; flex-wrap: wrap; gap: 3px; padding-block: 4px; }
@@ -134,7 +137,11 @@
   .picker { width: 100%; gap: 3px; }
   .picker .model { max-width: calc(100% - 131px); }
   .picker .summary { gap: 7px; }
-  .picker .popover[data-panel] { inset-inline-start: 0; width: 100%; max-height: min(46dvh, 364px); }
+  /* Generate and its price wrap onto their own 42px row on narrow screens. */
+  .picker .popover[data-panel] {
+    inset-inline-start: 0; inset-block-start: calc(100% + 42px + 10px);
+    width: 100%; max-height: min(46dvh, 364px);
+  }
   .picker .segments > * { flex-basis: 42px; min-height: 42px; }
   .picker .segments[data-shapes] > * { font-size: 12px; letter-spacing: -.03em; }
   .picker .settings { padding: 11px; gap: 12px; }
