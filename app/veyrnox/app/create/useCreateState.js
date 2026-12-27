@@ -116,17 +116,14 @@ export function useCreateState() {
   const [resolution, setResolution] = useState('');
   const [recoveredPrompt, setRecoveredPrompt] = useState(null); // Recovery has no template provenance; preserve its unedited bytes.
   const [typed, setPrompt] = useState(null); // null until the user types or a draft is restored
-  // Start image for models whose catalog capabilities declare an image slot.
-  // Sources for the model's media slots: { image|video|audio: { file, previewUrl } },
-  // or { assetId, previewUrl, label } for an image picked from the Library.
+  // Each declared slot holds a file or a Library asset with its preview.
   const [sources, setSources] = useState({});
   const [templateSlotsBusy, setTemplateSlotsBusy] = useState({});
   const [animationPortrait, setAnimationPortrait] = useState(null);
   const [portraitStatus, setPortraitStatus] = useState('');
   const [libraryFor, setLibraryFor] = useState(null);
   const [drawing, setDrawing] = useState(false);
-  // Uploads can carry a real face or voice. The rights statement is part of the
-  // Terms and Acceptable Use Policy; the gateway still records it on the job (0096).
+  // The gateway records consent for face and voice uploads on the job (0096).
   const [consent, setConsent] = useState(true);
   const [cinemaOn, setCinemaOn] = useState(false);
   const [cinema, setCinema] = useState(DEFAULT_CINEMA);
@@ -155,8 +152,7 @@ export function useCreateState() {
   const frameFallback = models.find((m) => m.id === FRAME_MODEL_ID);
   // True while a batch is still being sent, so New generation cannot clear it halfway.
   const [sending, setSending] = useState(false);
-  // Offline notice: drafts stay readable, and the notice says why Generate will not work.
-  // Confirmed with a real request, not navigator.onLine alone (see useOnlineStatus).
+  // useOnlineStatus verifies connectivity with a real request.
   const online = useOnlineStatus();
   const incomingDraft = useRef(false);
   // Keep the requested ratio until the live catalog (or the complete registry-derived
@@ -186,8 +182,7 @@ export function useCreateState() {
   });
   const selectedModel = models.find((m) => m.id === (swap.scene?.swapOffer || modelId));
   const model = selectedModel || null;
-  // The controls describe the next draft, not the already submitted job.
-  // Keep the result attached to its own model even while the user browses.
+  // Preserve the submitted model while the next draft changes.
   const resultModel = job ? catalogModels.find((m) => m.id === job.model_id) : null;
   const resultModelName = job?.model_name || resultModel?.name || job?.model_id || 'Generation';
   const soundRequested = recipeId === 'faceless-reel' && plannedFollowup === 'generated-sound' && job?.model_id === 'wan-2.5-kie';
@@ -302,9 +297,9 @@ export function useCreateState() {
   const preparedPromptLength = isShort ? prompt.trim().length : finalPrompt().length;
   const promptTooLong = preparedPromptLength > promptLimit;
   // Only offer aspect ratios explicitly declared by this model's provider contract.
-  const ratios = isShort ? [] : modelAspectRatios(model);
+  const ratios = modelAspectRatios(model);
   // Preserve Studio's automatic image framing without changing Create's default shape.
-  const aspectOptions = !isShort && model?.kind === 'image' && model.aspects?.includes('auto')
+  const aspectOptions = isShort ? [] : model?.kind === 'image' && model.aspects?.includes('auto')
     ? [...ratios, 'auto'] : ratios;
   useFirstRunCreate({ t, blocked: !!strictVideo || !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
   // Higher tiers cost more; the gateway applies the same multiplier (lib/resolutionTiers.js) and the catalog publishes it.
