@@ -13,6 +13,15 @@ export function videoOutputs(model, value) {
   return takesVideoCount(model) && IMAGE_COUNTS.includes(value) ? value : 1;
 }
 
+// A restricted size must disappear from both the quote and the picker whenever its inputs change.
+export function sizeForDraft(model, duration, aspect, restricted) {
+  const option = model?.presentation?.landscape4k;
+  if (!option || restricted || duration !== option.seconds + 's' || aspect !== option.aspect ||
+      model.id !== 'veo-3.1-lite-kie' || model.credits !== 23 || model.gated || model.resolutionTiers?.base !== '720p') return model;
+  const options = [...model.resolutionTiers.options, option];
+  return { ...model, resolutionTiers: { ...model.resolutionTiers, options } };
+}
+
 /** The output tier in use: the one picked when this model sells it, otherwise the model's base tier. */
 export function activeTierOf(model, resolution) {
   const options = model?.resolutionTiers?.options || [];

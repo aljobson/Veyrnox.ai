@@ -1,8 +1,9 @@
 // Veo 3.1 Lite at 1080p on Crun (UAT uat-live-2026-12-21, PR-5 addendum). One catalog row, two resolution tiers:
 // 720p stays 23 credits; 1080p uses the existing price rule (Crun credits x 1.5, rounded up) on the owner-approved paid
 // run (22.5 Crun credits): 34. kie's Veo stays a 720p-only fallback.
-// 4K is paused by the owner (UAT 22 Dec, M-1: a 4K job never delivered), so a 4K request, including a stale one from an
-// old screen, is refused before any debit or supplier call.
+// 4K only applies to a four-second landscape text request. Other lengths retain the regular tiers.
+import { withLiteSize } from '../lib/veoLite4k.js';
+import { activeTierOf, sizeForDraft, unitPrice } from '../app/veyrnox/_lib/createSwitchPrice.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
@@ -35,7 +36,7 @@ test('the Lite record sells 720p and 1080p at 23 and 34 credits, and the catalog
     assert.deepEqual(tiers.options.map(o => [o.id, Math.ceil(23 * o.multiplier - 1e-9)]), [['720p', 23], ['1080p', 34]]);
 });
 
-test('4K is paused: not sold, not priced, not listed in the catalog', () => {
+test('4K is never a blanket tier on the base record', () => {
     assert.equal(tiersFor(record).includes('4k'), false);
     assert.equal(record.tiers.options['4k'], undefined);
     assert.equal(record.tiers.multipliers['4k'], undefined);
@@ -82,8 +83,8 @@ function gateway(t, id = 'veo-3.1-lite-kie', endpoint = LITE, base = 23, { admin
         if (url.hostname === 'api.crun.ai') return Response.json({ code: 200, data: { task_id: 'lite-task' } });
         throw new Error(`Unexpected request ${url.hostname}${url.pathname}`);
     });
-    const post = inputs => POST(new Request('https://veyrnox.test/api/v1/generations', { method: 'POST', headers: { 'x-veyrnox-auth-id': AUTH, 'content-type': 'application/json' },
-        body: JSON.stringify({ model_id: id, idempotency_key: `lite-tier-${inputs.resolution ?? "base"}-key`, inputs: { prompt: 'A boat sails', ...(!image && { duration_seconds: 5 }), ...inputs } }) }));
+    const post = (inputs, extra = {}) => POST(new Request('https://veyrnox.test/api/v1/generations', { method: 'POST', headers: { 'x-veyrnox-auth-id': AUTH, 'content-type': 'application/json' },
+        body: JSON.stringify({ model_id: id, idempotency_key: `lite-tier-${inputs.resolution ?? "base"}-key`, inputs: { prompt: 'A boat sails', ...(!image && { duration_seconds: 5 }), ...inputs }, ...extra }) }));
     return { calls, post, debit: () => calls.find(c => c.url.pathname.endsWith('/rpc/ledger_debit'))?.body, crun: () => calls.find(c => c.url.hostname === 'api.crun.ai')?.body };
 }
 
@@ -274,6 +275,45 @@ for (const [id, endpoint, inputs] of [
 ]) test(id + ' refuses ' + JSON.stringify(inputs) + ' before debit', async t => {
     const g = gateway(t, id, endpoint);
     assert.equal((await g.post(inputs)).status, 400);
+    assert.equal(g.debit(), undefined);
+    assert.equal(g.crun(), undefined);
+});
+
+const fourSeconds = { resolution: '4k', duration_seconds: 4, aspect_ratio: '16:9' };
+test('only a four-second landscape text draft quotes the conditional 4K size', () => {
+    const row = { id: 'veo-3.1-lite-kie', provider: 'crun', provider_endpoint: LITE, active: true,
+        credits_5s: 23, modality: 'text-to-video', gated_flag: false };
+    const plain = publicCapabilities(record);
+    for (const change of [{active:false},{gated_flag:true},{credits_5s:24},{provider:'kie'},{provider_endpoint:'other'}]) {
+        assert.equal(withLiteSize({ ...row, ...change }, plain), plain);
+    }
+    const model = { ...withLiteSize(row, plain), id: row.id, credits: 23, kind: 'video' };
+    const draft = sizeForDraft(model, '4s', '16:9', false);
+    assert.equal(unitPrice(draft, activeTierOf(draft, '4k'), 4), 113);
+    for (const args of [['8s','16:9',false], ['6s','16:9',false], ['4s','9:16',false], ['4s','16:9',true]]) {
+        assert.equal(activeTierOf(sizeForDraft(model, ...args), '4k').id, '720p');
+    }
+    assert.equal(activeTierOf(model, '4k').id, '720p');
+});
+
+test('a public 4K job keeps the user prompt, exact cost and ordinary access', async t => {
+    const g = gateway(t);
+    const r = await g.post(fourSeconds, { max_charge_credits: 113 });
+    assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+    assert.equal(g.debit().p_credits, 113);
+    assert.equal(g.debit().p_inputs.owner_proof, undefined);
+    assert.deepEqual(g.crun().input, { prompt: 'A boat sails', duration: 4, resolution: '4k', aspect_ratio: '16:9' });
+});
+for (const [name, inputs, extras = {}] of [
+    ['portrait', {aspect_ratio:'9:16'}], ['missing aspect', {aspect_ratio:undefined}],
+    ['legacy', {duration_seconds:5}], ['six', {duration_seconds:6}], ['eight', {duration_seconds:8}],
+    ['missing ceiling', {}, {max_charge_credits:undefined}], ['stale ceiling', {}, {max_charge_credits:112}],
+    ['excess ceiling', {}, {max_charge_credits:114}], ['wrong price', {}, {confirmed_credits:23}],
+    ['preset', {}, {preset:'old'}], ['missing key', {}, {idempotency_key:undefined}],
+]) test('public 4K refuses ' + name + ' before debit', async t => {
+    const g = gateway(t);
+    const r = await g.post({ ...fourSeconds, ...inputs }, { max_charge_credits:113, ...extras });
+    assert.ok(r.status >= 400);
     assert.equal(g.debit(), undefined);
     assert.equal(g.crun(), undefined);
 });

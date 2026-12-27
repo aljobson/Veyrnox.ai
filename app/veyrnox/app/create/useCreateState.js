@@ -37,7 +37,7 @@ import { outputDurationLabel } from '../../_lib/chatMedia';
 import { sourceList, generationSourceState, generationSlotKind, hasGenerationSource } from '../../../../lib/generationSourceSlots.mjs';
 import { ownerProofExposure, hasOwnerProofExposure } from '../../../../lib/ownerProofOverlay.mjs';
 import { fitSources, leftOutFiles, switchOfferFor } from '../../../../lib/createLeftOut.mjs';
-import { activeTierOf, choseTextOnly, isTextOnlyModel, settledSeconds, switchPrices, unitPrice } from '../../_lib/createSwitchPrice';
+import { activeTierOf, sizeForDraft, choseTextOnly, isTextOnlyModel, settledSeconds, switchPrices, unitPrice } from '../../_lib/createSwitchPrice';
 import { useSourceFit } from '../../_lib/useSourceFit';
 import { isTemplatePromptPlaceholder } from '../../../../lib/templatePromptPlaceholder.js';
 import { ownPromptOf } from '../../_lib/privateTemplatePrompt';
@@ -114,7 +114,7 @@ export function useCreateState() {
   const [aspect, setAspect] = useState('16:9');
   const [frame, setFrame] = useState('');
   const [sizeChoice, setResolution] = useState('');
-  const resolution = typeof sizeChoice === 'string' ? sizeChoice : sizeChoice.model === modelId ? sizeChoice.id : '';
+  const resolution = typeof sizeChoice === 'string' ? (sizeChoice === '4k' && modelId === 'veo-3.1-lite-kie' ? '' : sizeChoice) : sizeChoice.model === modelId ? sizeChoice.id : '';
   const [videoSound, setVideoSound] = useState(null);
   const [recoveredPrompt, setRecoveredPrompt] = useState(null); // Recovery has no template provenance; preserve its unedited bytes.
   const [typed, setPrompt] = useState(null); // null until the user types or a draft is restored
@@ -305,8 +305,9 @@ export function useCreateState() {
     ? [...ratios, 'auto'] : ratios;
   useFirstRunCreate({ t, blocked: !!strictVideo || !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
   // Higher tiers cost more; the gateway applies the same multiplier (lib/resolutionTiers.js) and the catalog publishes it.
-  const tierOptions = model?.resolutionTiers?.options || [];
-  const activeTier = activeTierOf(model, resolution);
+  const sized = sizeForDraft(model, duration, aspect, !catalogLive || hasUpload || !!(activeTemplate || presetParam || swap.scene || strictVideo));
+  const tierOptions = sized?.resolutionTiers?.options || [];
+  const activeTier = activeTierOf(sized, resolution);
   const unitCost = swap.scene ? swap.scene.credits : unitPrice(model, activeTier, Number(duration.replace('s', '')));
   const { switchOfferCost, templatePriceModel } = switchPrices({ switchOffer, keptTemplate, templateModel: linkedTemplateModel, model, filesLeftOut, duration, unitCost, resolution, count, freeMap });
   const videoBlocked = !!strictVideo && (!draftRecovery.transferCurrent() || !catalogLive || !matchesVideo(model, strictVideo)
@@ -478,7 +479,7 @@ export function useCreateState() {
       : !aspectOptions.includes(strictVideo.aspect) && strictVideo.aspect ? 'format'
       : unitCost !== strictVideo.videoFit.credits ? 'requote' : 'length',
     setAspect: edit(setAspect), count, setCount, catalogStatus, reloadCatalog, goalModels, setTier, tier, linkedTemplate, visibleModels, modelSwapIssue, chooseModel: edit(id => { chooseModel(id); setSources(previous => fitSources(models.find(item => item.id === id)?.media, previous)); }),
-    modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(setResolution),
+    modelSwapIssueText, freeMap, number, receiptLayout, tierOptions, activeTier, setResolution: edit(id => setResolution(id === '4k' && modelId === 'veo-3.1-lite-kie' ? { model: modelId, id } : id)),
     promptSwitches: promptOptions.switches, togglePrompt: edit(({ key, on }) => setPromptChoice(changeVideoPromptOption(model.id, promptChoice, key, on))),
     audioEnabled, toggleVideoSound: edit(() => setVideoSound({ model: model.id, value: !audioEnabled })), models, frame, setFrame,
     audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, oddlingTransfer, characterOn, setCharacterOn,

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { studioShortcuts } from '../../_lib/studioShortcuts.mjs';
 import { modelAspectRatios } from '../../_lib/tokens.js';
 import { IMAGE_COUNTS, imageCount, takesImageCount } from '../../_lib/imageBatch.js';
-import { payableAfterSwitch, takesVideoCount, videoOutputs } from '../../_lib/createSwitchPrice.js';
+import { payableAfterSwitch, sizeForDraft, takesVideoCount, videoOutputs } from '../../_lib/createSwitchPrice.js';
 import { finishingText } from '../../_lib/finishingText.js';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useRef, useState } from 'react';
@@ -80,10 +80,12 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   useEffect(() => () => pending.current?.abort(), []);
   const offer = offers.find(item => item.model.id === choice) || offers[0];
   if (!offer) return <p role="status">{say('noModel')}</p>;
-  const { model, durations, end } = offer;
-  const quote = workflowQuote(offer, duration, tier);
-  const ratios = modelAspectRatios(model);
+  const { durations, end } = offer;
+  const ratios = modelAspectRatios(offer.model);
   const ratio = ratios.includes(aspect) ? aspect : ratios[0];
+  const restricted = !['video', 'film'].includes(mode) || !!state.presetParam || Object.values(state.sources || {}).some(slot => sourceList(slot).length);
+  const model = sizeForDraft(offer.model, (durations.includes(duration) ? duration : offer.seconds) + 's', ratio, restricted);
+  const quote = workflowQuote({ ...offer, model }, duration, tier);
   const video = takesVideoCount(model);
   const copies = video ? videoOutputs(model, count) : imageCount(model, count);
   const payable = payableAfterSwitch(model, { seconds: quote.seconds, resolution: quote.tier?.id,
@@ -187,7 +189,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
     if (ratio) state.setAspect(ratio);
     if (takesImageCount(model)) state.setCount(copies);
     if (video) state.setVideoCount(copies, model.id);
-    state.setResolution(quote.tier?.id || '');
+    state.setResolution(quote.tier?.id === '4k' && model.id === 'veo-3.1-lite-kie' ? { model: model.id, id: '4k' } : quote.tier?.id || '');
     if (quote.seconds) state.setDuration(quote.seconds + 's');
     state.setCinemaOn(!!flow.cinema);
     if (model.takesLoop) state.setLoop(loop);

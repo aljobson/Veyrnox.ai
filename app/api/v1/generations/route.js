@@ -2,7 +2,8 @@ import { FRAME_OFFER, acceptsFramePair, publicFramePairs, withEndFrame } from '.
 import { MUSIC_ONLY_MODEL_IDS } from '../../../../lib/musicOnlyModels.js';
 import { promptOverLimit, withRoutePromptLimit } from '../../../../lib/promptRouteLimits.js';
 import { matchesLiteProof, liteProof } from '../../../../lib/veoLiteProof.mjs';
-import { liteProofCapability, ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
+import { acceptsLiteSize, withLite4k } from '../../../../lib/veoLite4k.js';
+import { ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
 import { DEFAULT_MOTION_PROMPT } from '../../../../lib/additionalModelCapabilities.js';
 import { veoI2vFingerprint, replayVeoI2v } from '../../../../lib/veoI2vReplay.js';
 import { veoI2vAvailable } from '../../../../lib/veoI2vAdmission.js';
@@ -479,8 +480,16 @@ export async function POST(req) {
         || catalogTemplate || templateSwap || templateClip || (privateFramePair && !await ownerProofEligible(req, cfg)))) {
         return NextResponse.json({ error: 'source_slot_invalid' }, { status: 400 });
     }
-    const baseRecord = privateLite ? liteProofCapability(modelRow, ownerProof) : ownerProofCapability(modelRow, ownerProof);
-    if (privateLite && !baseRecord) return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
+    let baseRecord = ownerProofCapability(modelRow, ownerProof);
+    if (modelId === 'veo-3.1-lite-kie' && inputs.resolution === '4k') {
+        const fromTemplate = !!(catalogTemplate || templateClip || templateSwap || swap || body.template_id || body.preset);
+        if (!idempotencyKey || (privateLite && !ownerProof) || !acceptsLiteSize(modelRow, inputs, references.references.length, fromTemplate, requestedMaxCharge)
+            || (confirmedCredits !== undefined && confirmedCredits !== liteProof.confirmed_credits)) {
+            return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
+        }
+        baseRecord = withLite4k(modelRow, baseRecord);
+        if (!baseRecord) return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
+    }
     const publicRecord = withRoutePromptLimit(modelRow.id, framePair ? withEndFrame(baseRecord) : baseRecord);
     const record = templateSwap && publicRecord ? templateSwapCapability(publicRecord, templateSwap, swapPeople, swapImages) : publicRecord;
     if (!record || record.provider !== modelRow.provider) {
@@ -614,7 +623,7 @@ export async function POST(req) {
     // S5: the admitted key and confirmed price are stored so a replay can be compared with them.
     if (templateSwap && swapDispatch && keyedSwitch) storedInputs = { ...storedInputs, template_swap_choice: { key: swapOption.key, confirmed_credits: confirmedCredits ?? null } };
     const quotedCredits = catalogTemplate?.credits ?? (seedance25Billing ? seedance25Billing.credits : priceFor(modelRow, pricedInputs, record));
-    if (privateLite && (quotedCredits !== confirmedCredits || modelInputs.resolution !== '4k'
+    if ((privateLite || record.lite4k) && (quotedCredits !== liteProof.confirmed_credits || modelInputs.resolution !== '4k'
         || modelInputs.duration_seconds !== 4)) return priceUnavailable(modelId);
     if (!isCreditAmount(quotedCredits)) return priceUnavailable(modelId);
     if (catalogTemplate && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
