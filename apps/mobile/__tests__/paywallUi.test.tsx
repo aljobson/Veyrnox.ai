@@ -52,7 +52,7 @@ describe('paywall UI wiring', () => {
         expect(source('src/billing/storePurchaseStore.ts')).toContain('deps.billing.restore(core.lease)');
         expect(credits).toContain('!billing.generationPurchaseReady');
         expect(credits).toContain('billing.refreshGenerationAccess()');
-        expect(source('src/billing/storePurchaseStore.ts')).toContain('minimumIncrease: pack.expectedCredits, deadlineMs: Date.now() + 40_000');
+        expect(source('src/billing/storePurchaseStore.ts')).toContain('pack.expectedCredits, deadlineMs: Date.now() + 40_000');
         expect(credits).toContain('[billing.generationSource, billing.publishSource]');
         expect(credits).toContain('purchase.actions.manage');
         expect(credits).toContain('LEGAL_LINKS.slice(0, 2)');

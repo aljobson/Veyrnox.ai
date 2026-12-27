@@ -11,9 +11,11 @@ import { captureEvent } from '../src/lib/analytics/events';
 import { publishBalance } from '../src/lib/balanceEvents';
 
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {
-    configure: jest.fn(), checkTrialOrIntroductoryPriceEligibility: jest.fn(), addCustomerInfoUpdateListener: jest.fn(), getOfferings: jest.fn(async () => ({ all: {} })),
+    invalidateCustomerInfoCache: jest.fn(async () => undefined), configure: jest.fn(), checkTrialOrIntroductoryPriceEligibility: jest.fn(), addCustomerInfoUpdateListener: jest.fn(), getOfferings: jest.fn(async () => ({ all: {} })),
     getPromotionalOffer: jest.fn(), purchaseDiscountedPackage: jest.fn(), getCustomerInfo: jest.fn(), logIn: jest.fn(), logOut: jest.fn(), purchasePackage: jest.fn(), restorePurchases: jest.fn(),
 } }));
+const mockListed = jest.fn(async (_productId: string): Promise<{ ids: string[]; unfinished: string[] }> => ({ ids: [], unfinished: [] }));
+jest.mock('../src/billing/applePurchases', () => ({ applePurchases: (productId: string) => mockListed(productId) }));
 // Server answers every purchase needs at the final handoff: open sales, the fresh pack and plan catalogs (no trial),
 // the free Publish tier and no Generation subscription. A test overrides one path through `routes`.
 let routes: Record<string, unknown> = {};
@@ -501,7 +503,7 @@ test('foreground closed-open-closed-open refreshes without sign-out or rebinding
     const logins = jest.mocked(Purchases.logIn).mock.calls.length;
     for (const sales_open of [false, true, false, true]) {
         mockApi.request.mockResolvedValue({ rc_customer_id: 'customer', sales_open });
-        await act(async () => { listeners.at(-1)!('active'); });
+        await act(async () => { listeners.forEach(listener => listener('active')); });
         expect(billing.salesOpen).toBe(sales_open); expect(billing.canPurchase).toBe(sales_open);
         expect(billing.canRestore).toBe(true);
     }
@@ -579,4 +581,98 @@ test.each([1, 2])('Apple trial eligibility is checked again at handoff (status %
     });
     expect(eligibility).toHaveBeenCalledTimes(2);
     expect(Purchases.purchasePackage).toHaveBeenCalledTimes(status === 2 ? 1 : 0);
+});
+
+test('the charged pack leaves the list as soon as the purchase itself is confirmed, without waiting for the next check', async () => {
+    const pack = paid('ai.veyrnox.credits.100');
+    let answers = 0;
+    mockApi.request.mockImplementation(async (path: string) => {
+        if (!path.startsWith('/api/v1/store-purchases/status')) return mockServe(path);
+        answers += 1; return { status: answers > 2 ? 'credited' : 'pending' };
+    });
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: info(), productIdentifier: 'ai.veyrnox.credits.100',
+        transaction: { productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-7' } } as any);
+    jest.useFakeTimers();
+    try {
+        let started!: ReturnType<typeof store.startPurchase>;
+        await act(async () => { started = store.startPurchase({ kind: 'pack', pkg: pack, expectedCredits: 100, accepted: accept(pack)! },
+            { api: mockApi as any, billing, beginSessionTask: mockBeginSessionTask as any }); await jest.advanceTimersByTimeAsync(0); });
+        expect(typeof started).toBe('object');
+        expect(billing.chargedPacks).toHaveLength(1);
+        await act(async () => { await jest.advanceTimersByTimeAsync(4_000); });
+        expect(store.getPurchaseSnapshot().outcome).toMatchObject({ kind: 'credited' });
+        expect(billing.chargedPacks).toHaveLength(0);
+    } finally { jest.useRealTimers(); }
+});
+
+test('credits confirmed after the purchase stopped waiting clear the unconfirmed message and let packs be bought again', async () => {
+    const pack = paid('ai.veyrnox.credits.100');
+    let credited = false;
+    mockApi.request.mockImplementation(async (path: string) => path.startsWith('/api/v1/store-purchases/status')
+        ? { status: credited ? 'credited' : 'pending' } : mockServe(path));
+    jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: info(), productIdentifier: 'ai.veyrnox.credits.100',
+        transaction: { productIdentifier: 'ai.veyrnox.credits.100', transactionIdentifier: 'tx-8' } } as any);
+    jest.useFakeTimers();
+    try {
+        await act(async () => { store.startPurchase({ kind: 'pack', pkg: pack, expectedCredits: 100, accepted: accept(pack)! },
+            { api: mockApi as any, billing, beginSessionTask: mockBeginSessionTask as any }); await jest.advanceTimersByTimeAsync(41_000); });
+        expect(store.getPurchaseSnapshot()).toMatchObject({ phase: 'done', outcome: { kind: 'pending' } });
+        await act(async () => { await billing.checkChargedPacks(); });
+        expect(store.getPurchaseSnapshot()).toMatchObject({ phase: 'done', outcome: { kind: 'pending' } });
+        credited = true;
+        await act(async () => { await billing.checkChargedPacks(); });
+        expect(billing.chargedPacks).toHaveLength(0);
+        expect(store.getPurchaseSnapshot()).toMatchObject({ phase: 'idle', outcome: null });
+    } finally { jest.useRealTimers(); }
+});
+
+describe('a pack the App Store refused', () => {
+    const TEN_MINUTES = 10 * 60_000;
+    const pack = paid('ai.veyrnox.credits.100');
+    const record = (transactions: unknown[] = []) => ({ ...info(), entitlements: { active: {}, verification: 'NOT_REQUESTED' }, nonSubscriptionTransactions: transactions }) as any;
+    const press = () => store.startPurchase({ kind: 'pack', pkg: pack, expectedCredits: 100, accepted: accept(pack)! },
+        { api: mockApi as any, billing, beginSessionTask: mockBeginSessionTask as any });
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.mocked(Purchases.getCustomerInfo).mockResolvedValue(record());
+        mockListed.mockReset().mockResolvedValue({ ids: [], unfinished: [] });
+    });
+    afterEach(() => { jest.useRealTimers(); });
+    async function refuse(code: string) {
+        jest.mocked(Purchases.purchasePackage).mockRejectedValueOnce(Object.assign(new Error('store'), { code }));
+        await act(async () => { press(); await jest.advanceTimersByTimeAsync(0); });
+        expect(store.getPurchaseSnapshot()).toMatchObject({ phase: 'done', outcome: { kind: 'pending' } });
+    }
+
+    test('unlocks by itself after ten minutes, and the next press opens the store again', async () => {
+        await refuse('2');
+        await act(async () => { await jest.advanceTimersByTimeAsync(TEN_MINUTES - 1000); });
+        expect(store.getPurchaseSnapshot().phase).toBe('done');
+        await act(async () => { await jest.advanceTimersByTimeAsync(2000); });
+        expect(Purchases.invalidateCustomerInfoCache).toHaveBeenCalled();
+        expect(store.getPurchaseSnapshot()).toMatchObject({ phase: 'idle', outcome: null });
+        jest.mocked(Purchases.purchasePackage).mockRejectedValueOnce({ code: '1', userCancelled: true });
+        await act(async () => { press(); await jest.advanceTimersByTimeAsync(0); });
+        expect(Purchases.purchasePackage).toHaveBeenCalledTimes(2);
+    });
+    test('stays locked when the phone lists a payment that was not there before the sheet opened', async () => {
+        await refuse('2'); mockListed.mockResolvedValue({ ids: ['new'], unfinished: [] });
+        await act(async () => { await jest.advanceTimersByTimeAsync(3 * TEN_MINUTES); });
+        expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+    });
+    test('the phone list is read before the store sheet opens', async () => {
+        await refuse('2');
+        expect(mockListed).toHaveBeenCalledWith('ai.veyrnox.credits.100');
+        expect(mockListed.mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(Purchases.purchasePackage).mock.invocationCallOrder[0]);
+    });
+    test('a phone list that cannot be read does not stop the purchase, but that pack then never unlocks by time', async () => {
+        mockListed.mockRejectedValueOnce(new Error('unavailable'));
+        await refuse('2'); expect(Purchases.purchasePackage).toHaveBeenCalledTimes(1);
+        await act(async () => { await jest.advanceTimersByTimeAsync(3 * TEN_MINUTES); });
+        expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+    });
+    test.each(['20', '10', '0'])('error %s, which is not an App Store refusal, never unlocks by time', async code => {
+        await refuse(code); await act(async () => { await jest.advanceTimersByTimeAsync(3 * TEN_MINUTES); });
+        expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
+    });
 });

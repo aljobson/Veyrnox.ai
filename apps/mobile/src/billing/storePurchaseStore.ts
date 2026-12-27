@@ -6,10 +6,12 @@ import { publishBalance } from '../lib/balanceEvents';
 import { generationPlanFor, waitForBalanceChange } from '../lib/billing';
 import type { AcceptedOffer } from './acceptedOffer';
 import { subscriptionDays, planEntitled, type RestoreVerdict } from './paidOffer';
-import { blockingAttempt, clearPendingAttempt, loadPendingAttempts, markPackCharged, pendingAttemptId, transactionIdsFor } from './pendingAttempts';
+import { readPackStatus, type PackStatusClient } from './packCredit';
+import { blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markAttemptFailed, markPackCharged, pendingAttemptId, settleCreditedPackDurably,
+    transactionIdsFor } from './pendingAttempts';
 
-// `credits` and `price` describe the pack bought, for the receipt; `price` is the store's own localized string. No path
-// produces 'credited' while the server has no per-transaction fulfilment proof: a charged pack ends 'pending'.
+// `credits` and `price` describe the pack bought, for the receipt; `price` is the store's own localized string. 'credited'
+// needs the server's own answer for this pack's exact store transaction; a risen balance alone ends 'pending'.
 export type PurchaseOutcome = { kind: 'credited'; balance: number; credits: number; price: string }
     | { kind: 'subscribed'; trial?: true }
     | { kind: 'restored' | 'nothingToRestore' | 'cancelled' | 'pending' | 'error' | 'sales_closed' };
@@ -24,7 +26,7 @@ export interface PurchaseOperation {
 }
 interface Dependencies {
     beginSessionTask(): SessionTask;
-    api: { getBalance(): Promise<{ balance: number }> };
+    api: { getBalance(): Promise<{ balance: number }> } & PackStatusClient;
     billing: { canPurchase: boolean; canRestore: boolean; generationPurchaseReady: boolean;
         purchase(pkg: PurchasesPackage, lease: NativeLease | undefined, accepted: AcceptedOffer): Promise<PurchaseResult>;
         restore(lease?: NativeLease): Promise<boolean | RestoreVerdict>;
@@ -82,11 +84,14 @@ export interface ExternalPurchaseOperation {
      * `definitive` marks an error the store says charged nothing. A cancel or a definitive error is a store-sheet
      * terminal event: it applies only while this operation is live with its sheet open (phase 'store'), and only then
      * is this operation's own attempt removed, by its durable id, if it has no recorded charge. Otherwise it changes
-     * nothing (an ambiguous origin never clears).
+     * nothing (an ambiguous origin never clears). `reportedFailure` marks an App Store failure that does not say whether
+     * it charged: the attempt stays, and a pack's wait for a fresh check starts.
      */
-    finish(outcome: { kind: 'cancelled' | 'pending' | 'error' | 'sales_closed' }, definitive?: boolean): PurchaseOutcome | null;
+    finish(outcome: { kind: 'cancelled' | 'pending' | 'error' | 'sales_closed' }, definitive?: boolean, reportedFailure?: boolean): PurchaseOutcome | null;
     abort(): void;
 }
+// Below every real balance, so the first one read counts as the answer.
+const ANY_BALANCE = -1;
 let serial = 0;
 let current: PurchaseOperation = empty();
 let session: SessionTask | null = null;
@@ -152,6 +157,13 @@ export function consumeClaim(claim: StoreClaim | null | undefined): PurchaseOrig
 }
 export function abortPreparing(opId: number) {
     if (current.opId === opId && current.phase === 'preparing') reset();
+}
+/** A pack that ended unconfirmed and has since been released by the server's answer no longer blocks the store. */
+export function clearSettledPending() {
+    const { phase, kind, owner, productId, outcome } = current;
+    if (phase !== 'done' || kind !== 'pack' || outcome?.kind !== 'pending' || !owner || !productId || owner !== getCacheUser()) return;
+    if (blockingAttempt(owner, productId) !== null) return;
+    current = empty(); emit();
 }
 export function settleExternalUnmount(operation: ExternalPurchaseOperation) {
     if (current.opId !== operation.opId) { operation.abort(); return; }
@@ -242,16 +254,30 @@ function beginOperation(request: PurchaseRequest, deps: GuardDependencies, paren
         opId, owner, origin: { owner, opId, gen: task.gen, epoch }, lease, ownsLease, controller, live, active, phase, finish,
         confirmPack: async (pack, before, balanceDeps) => {
             if (!phase('confirming')) return null;
-            const resultBalance = await waitForBalanceChange(async () => {
-                if (!active()) { controller.abort(); throw new Error('account_changed'); }
+            const productId = pack.pkg.product.identifier;
+            // Read before the first wait: a check elsewhere may release the entry while this one is still asking.
+            const charge = chargedPacks(owner).find(item => item.productId === productId && item.transactionKind === 'store');
+            const stillActive = () => { if (!active()) { controller.abort(); throw new Error('account_changed'); } };
+            let credited = false;
+            let latest = before;
+            const result = await waitForBalanceChange(async () => {
+                stillActive();
+                if (charge && !credited) credited = await readPackStatus(balanceDeps.api, owner, charge.transactionId, 'store') === 'credited';
+                stillActive();
                 const next = await balanceDeps.api.getBalance();
-                if (!active()) { controller.abort(); throw new Error('account_changed'); }
+                stillActive();
+                latest = next.balance;
+                if (charge && !credited) throw new Error('not_credited_yet');
                 return next.balance;
-            }, before, { minimumIncrease: pack.expectedCredits, deadlineMs: Date.now() + 40_000, signal: controller.signal });
+                // Once the server confirms the transaction any balance is the right one: spending may have hidden the rise.
+            }, charge ? ANY_BALANCE : before, { minimumIncrease: charge ? 1 : pack.expectedCredits, deadlineMs: Date.now() + 40_000, signal: controller.signal });
             if (!active()) return current.opId === opId ? current.outcome : null;
-            if (resultBalance.changed) publishBalance(owner, resultBalance.balance);
-            // The charge is proven, but no server record ties this balance to this transaction: success is held.
-            return finish({ kind: 'pending' });
+            if (charge && credited) await settleCreditedPackDurably(owner, charge.transactionId, 'store');
+            if (!active()) return current.opId === opId ? current.outcome : null;
+            const confirmed = credited && result.changed;
+            if (confirmed || latest >= before + pack.expectedCredits) publishBalance(owner, latest);
+            if (!confirmed) return finish({ kind: 'pending' });
+            return finish({ kind: 'credited', balance: latest, credits: pack.expectedCredits, price: pack.pkg.product.priceString });
         },
         finishRestore: async (verdict, balanceDeps) => {
             if (!phase('confirming')) return null;
@@ -341,12 +367,13 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
         attemptId = null;
         if (id) void clearPendingAttempt(core.owner, id);
     };
-    const finish = (outcome: PurchaseOutcome, definitive = false) => {
+    const finish = (outcome: PurchaseOutcome, definitive = false, reportedFailure = false) => {
         const nothingCharged = outcome.kind === 'cancelled' || (outcome.kind === 'error' && definitive);
         // A sheet terminal event is bound to this live operation's open sheet; arriving in any other state (another
         // operation, still preparing, already claimed or done) its origin is ambiguous and it changes nothing.
         if (nothingCharged && (!live() || current.phase !== 'store' || claiming)) return live() && current.phase === 'done' ? current.outcome : null;
         settleNative();
+        if (reportedFailure && !nothingCharged && live() && current.phase === 'store' && !claiming) void markAttemptFailed(core.owner, attemptId);
         const result = core.finish(outcome);
         // Cleared only when this very event ended the operation, for this operation's own uncharged attempt.
         if (nothingCharged && result === outcome) dropAttempt();

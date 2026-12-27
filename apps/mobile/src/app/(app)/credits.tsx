@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Text, Button, themedStyles, useThemedStyles } from '../../components/ui';
 import * as WebBrowser from 'expo-web-browser';
 import { Link, Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
@@ -214,6 +214,20 @@ export default function Credits() {
         }
     }
 
+    // What happened to a pack is said right under the pack that was pressed; everything else is said below the lists.
+    // While the pack list loads a pack's outcome waits for its place, so it is shown and announced once.
+    const packOutcome = !localOutcome && purchase.operation.kind === 'pack';
+    const outcomeWaits = packOutcome && (billing.status === 'loading' || (!storeBusy && packCatalogStatus === 'loading'));
+    const outcomeCardId = packOutcome && !storeBusy ? packs.find(item => item.id === activePackage?.identifier)?.id : undefined;
+    const outcomeView = outcomeWaits ? null : <>
+        {outcome?.kind === 'credited' ? <ReceiptSlip title={t('credits.receipt.title')} footer={t('credits.receipt.thanks')} rows={[
+            { label: t('credits.receipt.credits'), value: `+${outcome.credits}` },
+            { label: t('credits.receipt.paid'), value: outcome.price },
+            { label: t('credits.receipt.balance'), value: String(outcome.balance) },
+        ]} /> : null}
+        <PurchaseOutcomeState outcome={outcome} />
+    </>;
+
     return (
         <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" scrollIndicatorInsets={{ bottom: ds.space.lg }} contentContainerStyle={[styles.content, {
             paddingLeft: insets.left + ds.space.lg, paddingRight: insets.right + ds.space.lg, paddingBottom: insets.bottom + ds.space.huge,
@@ -271,27 +285,19 @@ export default function Credits() {
                 <Text variant="title2" tone="primary" accessibilityRole="header" style={styles.sectionTitle}>{t('credits.packs.title')}</Text>
                 {storeBusy ? null : packCatalogStatus === 'loading' ? <PurchaseState kind="loading" text={t('common.loading')} /> : packs.length === 0 ? (
                     <PurchaseState kind="unavailable" text={t('credits.unavailable')}><Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={retryPackCatalog} /></PurchaseState>
-                ) : <View style={styles.packList}>{packs.map(item => (
-                    <PackCard key={item.id} pack={item} best={bestPackId(packs) === item.id} saving={packSavingPercent(item, packs)} costs={costs}
+                ) : <View style={styles.packList}>{packs.map(item => <Fragment key={item.id}>
+                    <PackCard pack={item} best={bestPackId(packs) === item.id} saving={packSavingPercent(item, packs)} costs={costs}
                         busy={busyId === item.id} chosen={chosenId === item.id} onItsWay={onItsWayIds.has(item.productId)} unconfirmed={unconfirmedIds.has(item.productId)}
                         disabled={!purchase.actions.buy || !billing.canPurchase || busyId !== null} onPress={() => void buyPack(item.id)}>
                         {chosenId === item.id ? <VeyCardPeek /> : null}
                     </PackCard>
-                ))}</View>}
+                    {outcomeCardId === item.id ? outcomeView : null}
+                </Fragment>)}</View>}
                 <PackTaxNote />
             </View>
             </>}
 
-            {outcome?.kind === 'credited' ? (
-                <>
-                    <ReceiptSlip title={t('credits.receipt.title')} footer={t('credits.receipt.thanks')} rows={[
-                        { label: t('credits.receipt.credits'), value: `+${outcome.credits}` },
-                        { label: t('credits.receipt.paid'), value: outcome.price },
-                        { label: t('credits.receipt.balance'), value: String(outcome.balance) },
-                    ]} />
-                </>
-            ) : null}
-            <PurchaseOutcomeState outcome={outcome} />
+            {outcomeCardId ? null : outcomeView}
 
             {busyId === 'restore' ? <PurchaseState kind="restoring" text={t('projectDocument.restoring')} /> : null}
             <Button variant="tertiary" accessibilityRole="button" disabled={!purchase.actions.restore || busyId !== null || !billing.canRestore} onPress={() => void restore()} textStyle={styles.accentInk} label={t('credits.restore')} loading={busyId === 'restore'} />

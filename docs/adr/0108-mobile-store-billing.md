@@ -97,3 +97,17 @@ Amendment 2 made both switches production Worker secrets. On 2026-12-27 the live
 - **Sandbox crediting has no key.** `STORE_BILLING_ALLOW_SANDBOX` stays a staging binding, and `STORE_REVIEW_USER_ID` stays a secret (amendment 5), which needs one free binding when App Review starts.
 - **Opening or closing is a reviewed change.** It is one pull request and one deploy, and `tests/storeBillingSwitches.test.mjs` pins the current value. Closing sales takes as long as a deploy, as deleting the secret did.
 - **The readiness checker reads the values.** Secret values were hidden from it; the group is not. It fails if a switch is on in the group while its old binding is also present, because a hidden `"false"` would win.
+
+## Amendment 7 (2026-12-27): what the app says after a pack purchase, and when a failed pack unlocks
+
+**Confirmation.** The app says a pack's credits arrived only when `GET /api/v1/store-purchases/status` answers `credited` for that purchase's own store transaction. A risen balance alone still ends as unconfirmed. The outcome is shown under the pack that was pressed.
+
+**Unlocking.** A pack stays locked on the phone while its purchase is unresolved, so that nobody pays twice. Until now an App Store refusal locked it for good. A sandbox refusal on 2026-12-27 showed why the error cannot be used to unlock it: StoreKit turned Apple's explicit refusal into `StoreKitError.unknown`, which RevenueCat reports as `STORE_PROBLEM`, the same answer as a payment it lost track of.
+
+The owner decided that on iOS a pack whose purchase ended in `STORE_PROBLEM` unlocks 10 minutes later, only if Apple then shows no payment for it. Two places are read. The phone's own App Store list (native module `store-transactions`) is read before the sheet opens and again before unlocking: an unfinished payment, or one that was not there before, keeps the pack locked. A RevenueCat customer record fetched fresh is the second, for a payment made on another device. A list or record that cannot be read, and a record computed offline, keep the pack locked. A payment awaiting approval, a network or unknown error, and an app closed during the sheet never start the wait. Android is unchanged.
+
+`Transaction.unfinished` and the RevenueCat record are not enough by themselves: RevenueCat also finishes a transaction whose upload its server refused with any status that is not 5xx, so that payment is in neither. `SKIncludeConsumableInAppPurchaseHistory` is therefore set in `Info.plist`, which makes `Transaction.all` keep finished consumables. Apple honours it from iOS 18. On an older iOS, or when the list could not be read before the sheet opened, a refused pack stays locked. So does one refused before this release, and one for which another account on the same phone has since bought the same pack. The key also means RevenueCat's restore may send a credit pack transaction instead of a subscription one; restore must be checked in the sandbox before sales open. Credits are granted per transaction by our server, so a longer list grants nothing.
+
+**Accepted risk.** If Apple completes the first payment after the pack has unlocked and the person has bought it again, they pay twice and receive both packs' credits, because each transaction is credited once.
+
+The native module needs a new store build. On an older build the check cannot run and the pack stays locked.
