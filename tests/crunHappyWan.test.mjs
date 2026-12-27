@@ -7,10 +7,10 @@ import { buildRequest, endpointKind, parseEndpoint } from '../packages/adapters/
 // Adapter only: the catalog row and its price are not set here, so no route is live.
 const MODEL = 'happywan-t2v';
 
-test('the request pins 5 s at 720P with audio, whatever duration the page sends', () => {
+test('the request preserves the chosen length and registered resolution', () => {
   assert.deepEqual(buildRequest({ model: MODEL }, { prompt: 'a coastal town at sunset', duration_seconds: 10 }), {
     ok: true,
-    body: { model: MODEL, input: { prompt: 'a coastal town at sunset', duration: 5, resolution: '720P', aspect_ratio: '16:9', audio: true } },
+    body: { model: MODEL, input: { prompt: 'a coastal town at sunset', duration: 10, resolution: '720P', aspect_ratio: '16:9', audio: true } },
   });
 });
 
