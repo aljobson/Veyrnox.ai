@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { publicTemplateCards } from '../lib/clientTemplates.js';
+import { catalogue, homeRows, videoRows } from '../app/veyrnox/_lib/studioShelves.js';
+import { readyTemplateCatalog } from '../app/veyrnox/_lib/templateCatalogReady.js';
 import { trendCards } from '../lib/trendCards.js';
 import { GET } from '../app/api/v1/trends/[id]/draft/route.js';
 import DECEMBER_TREND_RECORDS from '../app/veyrnox/_lib/decemberTrendRecords.json' with { type: 'json' };
@@ -29,6 +31,28 @@ test('Trends sends resolved media without internal source keys', () => {
   assert.deepEqual(cards.map(card => [card.id, card.clip]), all.map(card => [card.id, card.clip]));
   assert.ok(cards.every(card => !Object.hasOwn(card, 'clipKey')));
   assert.doesNotMatch(JSON.stringify(cards), /syntx/i);
+});
+
+test('Home and Video show each Trends preview once without repeating tested or motion videos', () => {
+  const ready = readyTemplateCatalog().kling;
+  const drafted = trendPreviews.filter(item => item.playable);
+  const expected = [...drafted, ...catalogue, ...ready].map(item => item.id).sort();
+  for (const rows of [homeRows, videoRows]) {
+    const [[heading, trends]] = rows;
+    assert.equal(heading, 'trending');
+    assert.deepEqual(trends.map(card => card.trend?.id).sort(), drafted.map(item => item.id).sort());
+    for (const card of trends) {
+      assert.equal(card.src, '/trends/' + card.trend.id + '.mp4');
+      assert.equal(card.poster, '/trends/' + card.trend.id + '.webp');
+      assert.equal(card.href, undefined);
+    }
+    const all = rows.flatMap(([, cards]) => cards).concat(ready);
+    assert.deepEqual(all.map(card => card.id).sort(), expected);
+    assert.equal(new Set(all.map(card => card.id)).size, all.length);
+    assert.equal(new Set(all.map(card => card.src || card.video)).size, all.length);
+    assert.doesNotMatch(JSON.stringify(trends), /syntx|"prompt":/i);
+  }
+  assert.equal(new Set(audit.videos.map(row => row.videoSha256)).size, drafted.length);
 });
 
 test('every imported trend is paired with the audited artwork and draft metadata', () => {
