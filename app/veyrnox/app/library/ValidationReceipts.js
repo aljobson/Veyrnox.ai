@@ -28,7 +28,7 @@ export function ValidationReceipts() {
         {rows === false && <p>Test costs unavailable. Check your admin session.</p>}
         {rows?.length === 0 && <p>No stored private tests.</p>}
         {Array.isArray(rows) && rows.map(row => <p key={row.job} className="mt-3">
-          {row.job} · {row.credits} Veyrnox credits · {row.charge
+          {row.job} · {row.credits} Veyrnox.ai credits · {row.charge
             ? <>{row.charge.billed} supplier credits · {row.charge.minimum} minimum · {row.charge.covered ? 'Meets margin' : 'Below margin'}</>
             : 'Supplier charge unconfirmed'}
         </p>)}
