@@ -76,3 +76,31 @@ test('native estimates preserve mode, ordered frames and sound with no generatio
     assert.equal(rows.filter(row => row.resolution === '480P' && row.model === 'happywan-t2v').length, 9);
     assert.doesNotMatch(JSON.stringify(rows), /https:|jug|img_urls/);
 });
+
+test('unpriced settings identify the blocker without echoing untrusted response fields', async () => {
+    const rows = [];
+    const responses = [
+        Response.json({ code: 200, data: { estimated: true, credits: 1 } }),
+        Response.json({ code: 400, message: 'private' }),
+        Response.json({ code: 'private', data: { estimated: false, credits: 'private' } }),
+        new Response('private', { status: 422 }),
+        new Response('private', { status: 429 }),
+    ];
+    const result = await report('private', async () => responses.shift(), line => rows.push(JSON.parse(line.slice(12))), async () => {});
+    assert.equal(result, 1);
+    assert.deepEqual(rows.map(row => [row.reason, row.http]), [
+        ['provisional', 200], ['supplier', 200], ['malformed', 200], ['http', 422], ['http', 429],
+    ]);
+    assert.doesNotMatch(JSON.stringify(rows), /credits|minimum|private|prompt":/);
+    for (const [reason, request] of [
+        ['transport', async () => { throw new Error('private'); }],
+        ['oversize', async () => new Response('private'.repeat(3000))],
+        ['malformed', async () => new Response('private')],
+    ]) {
+        const lines = [];
+        assert.equal(await report('private', request, line => lines.push(line), async () => {}), 1);
+        assert.equal(lines.length, 1);
+        assert.equal(JSON.parse(lines[0].slice(12)).reason, reason);
+        assert.doesNotMatch(lines[0], /private|minimum|credits/);
+    }
+});
