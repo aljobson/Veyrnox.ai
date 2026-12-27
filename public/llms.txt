@@ -11,6 +11,7 @@ Prices are not listed in this file because they change. The live price of every 
 - [Tools](https://veyrnox.ai/tools): models that start from your own image, video or audio file (upscale, cut out, expand, edit, animate, lip-sync).
 - [Templates](https://veyrnox.ai/presets): ready-made prompt, model and aspect ratio in one click.
 - [About](https://veyrnox.ai/about): who runs the service.
+- [Support](https://veyrnox.ai/support): how to contact support, and common questions.
 
 ## Guides
 
