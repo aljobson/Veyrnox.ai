@@ -112,7 +112,8 @@ test('the draft keeps only the shared words-and-settings fields', () => {
     const ok = cleanDraftBody({ draft: { ...good, sources: { image: { assetId: 'a' } }, idempotencyKey: 'k', file: 'x', aspect: '3:2', count: 9, duration: 'abc' } });
     assert.equal(ok.ok, true);
     assert.deepEqual(Object.keys(ok.draft).sort(), ['aspect', 'count', 'duration', 'modelId', 'negative', 'prompt', 'seed', 'v', 'voice']);
-    assert.equal(ok.draft.aspect, null); assert.equal(ok.draft.count, 1); assert.equal(ok.draft.duration, null);
+    assert.equal(ok.draft.aspect, '3:2');
+    assert.equal(cleanDraftBody({ draft: { ...good, aspect: '7:5' } }).draft.aspect, null); assert.equal(ok.draft.count, 1); assert.equal(ok.draft.duration, null);
 });
 
 test('an empty, oversized or malformed draft is refused', () => {

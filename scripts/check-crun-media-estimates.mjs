@@ -116,6 +116,13 @@ export async function report(key, request = fetch, log = console.log, wait = pau
         const row = { model, resolution: input.resolution, mode: input.mode, seconds: input.duration ?? null,
             ...(input.shot_type ? { shotType: input.shot_type, expand: input.prompt_extend } : {}),
             images: input.img_urls?.length ?? 0, audio: input.audio ?? input.generate_audio ?? null };
+        // Record only controlled categories and status numbers. Never print
+        // supplier messages, unconfirmed amounts, keys, URLs or prompts.
+        const gap = (reason, status) => {
+            incomplete = true;
+            const http = Number.isInteger(status) && status >= 100 && status <= 599 ? status : undefined;
+            log('media-quote ' + JSON.stringify({ ...row, reason, http }));
+        };
         let response;
         try {
             response = await request(endpoint, {
@@ -123,20 +130,36 @@ export async function report(key, request = fetch, log = console.log, wait = pau
                 headers: { 'Content-Type': 'application/json', 'X-API-KEY': key.trim() },
                 body: JSON.stringify(sample),
             });
-            if ([401, 403, 429].includes(response.status) || response.status >= 500) return 1;
+            if ([401, 403, 429].includes(response.status) || response.status >= 500) {
+                gap('http', response.status);
+                return 1;
+            }
             if (response.status === 200) {
                 const body = await response.text();
-                if (Buffer.byteLength(body) > 16384) return 1;
-                const data = JSON.parse(body);
+                if (Buffer.byteLength(body) > 16384) {
+                    gap('oversize', response.status);
+                    return 1;
+                }
+                let data;
+                try { data = JSON.parse(body); } catch {
+                    gap('malformed', response.status);
+                    return 1;
+                }
                 const credits = data?.data?.credits;
                 const minimum = minimumRetail(credits);
                 if (data?.code === 200 && data?.data?.estimated === false && minimum !== null) {
                     Object.assign(row, { credits, minimum });
+                } else if (Number.isInteger(data?.code) && data.code !== 200) {
+                    gap('supplier', response.status);
+                } else {
+                    gap(data?.code === 200 && data?.data?.estimated === true ? 'provisional' : 'malformed', response.status);
                 }
-            }
-        } catch { return 1; }
-        if (!row.minimum) incomplete = true;
-        log('media-quote ' + JSON.stringify(row));
+            } else gap('http', response.status);
+        } catch {
+            gap('transport');
+            return 1;
+        }
+        if (row.minimum) log('media-quote ' + JSON.stringify(row));
         await wait(600);
     }
     return incomplete ? 1 : 0;
