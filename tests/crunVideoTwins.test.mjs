@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRequest, endpointKind, parseEndpoint } from '../packages/adapters/crun.js';
-import { capabilityFor, publicCapabilities } from '../lib/modelCapabilities.js';
+import { capabilityFor, checkInputs, publicCapabilities } from '../lib/modelCapabilities.js';
 import { PROMPT_ROUTES, withRoutePromptLimit } from '../lib/promptRouteLimits.js';
 import { FALLBACK_MODEL_ENDPOINTS } from '../lib/fallbackModelCapabilities.js';
 import { MODELS } from '../app/veyrnox/_lib/tokens.js';
@@ -116,19 +116,24 @@ test('Hailuo 02 sends 6 s at 768P with the optimiser off, and takes no picture, 
   assert.ok(buildRequest({ model: HAILUO }, { prompt: 'x'.repeat(1501) }).error);
 });
 
-test('Wan 2.5 sends 720P single shot with prompt extension off, 5 or 10 s, three ratios', () => {
+test('Wan 2.5 sends 720P single shot with prompt extension off, 5 or 10 s, five ratios', () => {
   assert.deepEqual(buildRequest({ model: WAN }, { prompt: 'a red boat', aspect_ratio: '9:16', duration_seconds: 10 }), {
     ok: true,
     body: { model: WAN, input: { prompt: 'a red boat', duration: 10, resolution: '720P', aspect_ratio: '9:16', prompt_extend: false, shot_type: 'single' } },
   });
   assert.equal(buildRequest({ model: WAN }, { prompt: 'a red boat' }).body.input.aspect_ratio, '16:9');
-  assert.ok(buildRequest({ model: WAN }, { prompt: 'a red boat', aspect_ratio: '4:3' }).error);
+  for (const aspect_ratio of ['4:3', '3:4']) {
+    const inputs = { prompt: 'a red boat', aspect_ratio };
+    assert.equal(buildRequest({ model: WAN }, inputs).body.input.aspect_ratio, aspect_ratio);
+    assert.equal(checkInputs(capabilityFor('market:wan/2-5-text-to-video'), inputs).ok, false);
+  }
+  assert.ok(buildRequest({ model: WAN }, { prompt: 'a red boat', aspect_ratio: '21:9' }).error);
   assert.ok(buildRequest({ model: WAN }, { prompt: 'a red boat', duration_seconds: 8 }).error);
   assert.ok(buildRequest({ model: WAN }, { prompt: 'a red boat', image_url: PICTURE }).error);
   assert.ok(buildRequest({ model: WAN }, { prompt: 'x'.repeat(1501) }).error);
 });
 
-test('Hailuo and Wan retain the original controls and add only priced Wan resolutions on Crun', () => {
+test('Hailuo and Wan keep shared controls and expose extra Wan sizes and ratios on Crun', () => {
   for (const { id, kie, crun, credits } of MODELS_727) {
     assert.ok(capabilityFor(crun), crun);
     const offered = publicCapabilities(withRoutePromptLimit(id, capabilityFor(crun)));
@@ -136,6 +141,8 @@ test('Hailuo and Wan retain the original controls and add only priced Wan resolu
       assert.deepEqual(offered.resolutionTiers.options.map(row => [row.id, row.multiplier]),
         [['480p', 1], ['720p', 1], ['1080p', 1.5]]);
       delete offered.resolutionTiers;
+      assert.deepEqual(offered.inputs.aspect_ratio.values, ['16:9', '9:16', '1:1', '4:3', '3:4']);
+      offered.inputs.aspect_ratio.values = offered.inputs.aspect_ratio.values.slice(0, 3);
     }
     assert.deepEqual(offered, publicCapabilities(withRoutePromptLimit(id, capabilityFor(kie))), id);
     assert.deepEqual(PROMPT_ROUTES[id], [crun, kie], id);
