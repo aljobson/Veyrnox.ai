@@ -20,7 +20,7 @@ import { useCatalog } from '../../_lib/useCatalog';
 import { internalModelId } from '../../../../lib/publicModelIds.js';
 import { liteProof } from '../../../../lib/veoLiteProof.mjs';
 import { readOwnerProof } from '../../../../lib/ownerProofOverlay.mjs';
-import { useOwnerProofCatalog } from '../../_lib/useOwnerProofModels.js';
+import { useOwnerProofCatalogState } from '../../_lib/useOwnerProofModels.js';
 import { mergeHydrated, shouldPoll, withAccountList } from '../../_lib/jobWindow';
 import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
 import { readFavourites, toggleFavourite, reconcileFavourites } from '../../_lib/favourites';
@@ -60,7 +60,7 @@ export default function Library() {
   const { t, locale } = useI18n();
   const number = value => locale === 'en' ? String(value) : value.toLocaleString(localeTag(locale));
   const { models: publicModels } = useCatalog();
-  const models = useOwnerProofCatalog(publicModels);
+  const { models, canReview } = useOwnerProofCatalogState(publicModels);
   const review = useSyncExternalStore(never, reviewCosts, off);
   const [tab, setTab] = useState('all');
   const [shape, setShape] = useState('all');
@@ -283,7 +283,7 @@ export default function Library() {
     <div className="min-h-dvh">
       <AppNav balance={balance} active="library" readAccount={!!actor} />
       <Main>
-      {review && models.some(m => m.id === 'seedance-2.5-edit' && !publicModels.some(p => p.id === m.id)) &&
+      {review && canReview &&
         <ValidationReceipts key={actor} t={t} models={publicModels} />}
       {listLive === false && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">

@@ -35,6 +35,12 @@ export function useOwnerProofModels() {
 }
 
 export function useOwnerProofCatalog(models) {
+    return useOwnerProofCatalogState(models).models;
+}
+
+export function useOwnerProofCatalogState(models) {
     const privateModels = useOwnerProofModels();
-    return useMemo(() => mergeOwnerProofModels(models, fromApi(privateModels).map(model => ({ ...model, ownerProofImage: !!model.media?.image && !models.find(publicModel => publicModel.id === model.id)?.media?.image }))), [models, privateModels]);
+    const catalog = useMemo(() => mergeOwnerProofModels(models, fromApi(privateModels).map(model => ({ ...model, ownerProofImage: !!model.media?.image && !models.find(publicModel => publicModel.id === model.id)?.media?.image }))), [models, privateModels]);
+    // A private offer can also be listed publicly. Only the authenticated overlay signals access.
+    return { models: catalog, canReview: privateModels.length > 0 };
 }
