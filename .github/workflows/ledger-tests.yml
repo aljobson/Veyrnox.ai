@@ -17,6 +17,7 @@ on:
       - "scripts/test-social-carousel.mjs"
       - "scripts/test-social-free-multi-account.mjs"
       - "scripts/test-publish-calendar-open.mjs"
+      - "scripts/test-publish-reviews-feeds.mjs"
       - "scripts/test-publish-comp-grant.mjs"
       - "scripts/test-music-plan-pass.mjs"
       - "scripts/test-cinema-creators.mjs"
@@ -308,6 +309,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-reconciliation-snapshot.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-social-free-multi-account.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-publish-calendar-open.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-publish-reviews-feeds.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-publish-comp-grant.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-plan-pass.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-recovery-health.mjs
