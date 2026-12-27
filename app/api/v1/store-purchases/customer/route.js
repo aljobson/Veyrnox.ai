@@ -5,7 +5,7 @@
  * RevenueCat as the app user id, so a purchase event can only name an account whose secret the buyer holds
  * (RevenueCat's own ids are chosen by the client, which would let anyone buy under someone else's).
  *
- * Off (404) until STORE_BILLING_ENABLED is "true". Identity is the middleware-verified header only.
+ * Off (404) until store recording is switched on (lib/storeBilling.js). Identity is the middleware-verified header only.
  */
 import { NextResponse } from 'next/server';
 import { rpc, envConfig } from '../../../../../packages/db/supabase-client.js';

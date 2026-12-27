@@ -86,3 +86,14 @@ With the flag exactly `"true"`:
 ## Amendment 5 (2026-11-01): App Review's sandbox purchases credit one named account
 
 Apple's reviewer buys in the store sandbox, and production ignores sandbox events so TestFlight testers cannot mint free Credits. Left alone, the reviewer pays, receives nothing and rejects the in-app purchases. Production now credits a sandbox event only when its RevenueCat customer belongs to the account named by the `STORE_REVIEW_USER_ID` Worker secret: the dedicated login written into the App Review notes. Any other account's sandbox purchase is still ignored, an unset or malformed value names nobody, and `STORE_BILLING_ALLOW_SANDBOX` stays forbidden in production. The webhook resolves the customer through `store_customers` (service role); a failed lookup answers 500 so RevenueCat retries. The exception covers packs and subscriptions alike, so the review account can hold Credits and plans that nobody paid for; use it only for review, never share its login, and delete the secret when no review is pending. An event that also names another registered account is not excepted, since the grant could reach that account. Sandbox events reach production only while the production webhook's environment is set to both; it returns to production after review.
+
+## Amendment 6 (2026-12-27): the production switches move into `APP_RUNTIME_FLAGS`, both off
+
+Amendment 2 made both switches production Worker secrets. On 2026-12-27 the live Worker held 63 vars and 65 secrets, 128 of Cloudflare's 128 text bindings, so adding either secret would make the next deploy fail. Recording is now the `storeBilling` key and sales the `storeSales` key of the production `APP_RUNTIME_FLAGS` object, as push and check-in already are. Both ship `false`: nothing is switched on by this change.
+
+- **On means exactly `true`.** A missing key, the string `"true"` or a malformed object is off.
+- **The old bindings still work.** `STORE_BILLING_ENABLED` and `STORE_SALES_ENABLED` open their switch at `"true"`, which is how staging runs, and close it at `"false"` whatever the group says. Neither may be a production var.
+- **The switches stay separate.** Sales can be closed while recording settles renewals and refunds.
+- **Sandbox crediting has no key.** `STORE_BILLING_ALLOW_SANDBOX` stays a staging binding, and `STORE_REVIEW_USER_ID` stays a secret (amendment 5), which needs one free binding when App Review starts.
+- **Opening or closing is a reviewed change.** It is one pull request and one deploy, and `tests/storeBillingSwitches.test.mjs` pins the current value. Closing sales takes as long as a deploy, as deleting the secret did.
+- **The readiness checker reads the values.** Secret values were hidden from it; the group is not. It fails if a switch is on in the group while its old binding is also present, because a hidden `"false"` would win.

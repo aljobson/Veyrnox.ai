@@ -8,6 +8,14 @@ export const EVENT_TYPES = ['non_renewing_purchase', 'cancellation', 'initial_pu
 const WEBHOOK = 'https://veyrnox.ai/api/webhook/revenuecat';
 const API = 'https://api.revenuecat.com';
 const storeFor = app => ({ app_store: 'ios', play_store: 'android' })[app?.type];
+// Recording and sales live in APP_RUNTIME_FLAGS in production, or in a secret of their own (ADR-0108 amendment 6).
+const SWITCHES = { recording: ['STORE_BILLING_ENABLED', 'storeBilling'], sales: ['STORE_SALES_ENABLED', 'storeSales'] };
+function groupedFlags(bindings) {
+    try {
+        const parsed = JSON.parse(bindings.find(b => b.name === 'APP_RUNTIME_FLAGS' && b.type === 'plain_text')?.text ?? '{}');
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+}
 const safe = value => String(value ?? '').replace(/[^a-zA-Z0-9._:$/ -]/g, '?').slice(0, 200);
 
 // Only GETs. Pagination cannot redirect the API key to another host/project.
@@ -127,10 +135,15 @@ export function checkReadiness(snapshot, { store = 'ios', stage = 'selling', wor
                 check(Array.isArray(bindings), 'Worker bindings readable');
                 if (!Array.isArray(bindings)) continue;
                 const hasSecret = name => bindings.some(b => b.name === name && ['secret_text', 'secret_key'].includes(b.type));
-                for (const name of ['STORE_BILLING_ENABLED', 'REVENUECAT_WEBHOOK_SECRET']) check(hasSecret(name), `Worker secret name ${name}`);
+                const flags = groupedFlags(bindings);
+                // A binding of its own can hold "false", which wins over the group and cannot be read here.
+                const opened = ([binding, key]) => flags[key] === true ? !bindings.some(b => b.name === binding) : hasSecret(binding);
+                const closed = ([binding, key]) => flags[key] !== true && !bindings.some(b => b.name === binding);
+                check(hasSecret('REVENUECAT_WEBHOOK_SECRET'), 'Worker secret name REVENUECAT_WEBHOOK_SECRET');
+                check(opened(SWITCHES.recording), 'recording on: APP_RUNTIME_FLAGS storeBilling, or the STORE_BILLING_ENABLED secret, not both');
                 check(!bindings.some(b => b.name === 'STORE_BILLING_ALLOW_SANDBOX'), 'Worker has no sandbox override (var or secret)');
-                if (stage === 'selling') check(hasSecret('STORE_SALES_ENABLED'), 'Worker secret name STORE_SALES_ENABLED');
-                else check(!bindings.some(b => b.name === 'STORE_SALES_ENABLED'), 'sales closed: STORE_SALES_ENABLED absent');
+                if (stage === 'selling') check(opened(SWITCHES.sales), 'sales on: APP_RUNTIME_FLAGS storeSales, or the STORE_SALES_ENABLED secret, not both');
+                else check(closed(SWITCHES.sales), 'sales closed: storeSales not true and STORE_SALES_ENABLED absent');
             }
             note('info', 'Secret names do not prove values or a working signing secret.');
         } else note('skipped', 'Worker not checked; use --worker');

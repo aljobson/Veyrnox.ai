@@ -2,7 +2,7 @@
 
 Owner runbook, 2026-10-29. This change sets no secrets, flags, store products or migrations. Run commands from a clean checkout of main containing the sales gate, after independent review. Android stays off until Play credentials and its own sandbox proof exist. Do not attach Android products to saleable offerings yet.
 
-`STORE_BILLING_ENABLED=true` records events and serves the customer route. `STORE_SALES_ENABLED=true` permits the updated phone to start purchases. Both default closed; closing sales leaves recording, Restore, entitlements and refunds working. These two switches and `REVENUECAT_WEBHOOK_SECRET` are production **Worker secrets**, not public vars. Never set `STORE_BILLING_ALLOW_SANDBOX` in production, even as a secret. Production ignores sandbox/TestFlight purchases.
+**Recording** records events and serves the customer route. **Sales** permits the updated phone to start purchases. Both default closed; closing sales leaves recording, Restore, entitlements and refunds working. In production they are the `storeBilling` and `storeSales` keys of `APP_RUNTIME_FLAGS` in `wrangler.jsonc` (ADR-0108 amendment 6), each on only at exactly `true` and changed by a reviewed pull request, because the Worker is at its 128 text-binding cap. Staging keeps the `STORE_BILLING_ENABLED` and `STORE_SALES_ENABLED` bindings. `REVENUECAT_WEBHOOK_SECRET` is a **Worker secret**. Never set `STORE_BILLING_ALLOW_SANDBOX` in production, even as a secret. Production ignores sandbox/TestFlight purchases.
 
 Builds 17–19 ignore `sales_open` and can buy whenever recording is on. **Do not enable production recording until a build containing this gate is the only build in TestFlight and in review.** Owner: expire/remove the older TestFlight builds and replace any review submission; verify the build inventory and installed version. If an older release remains usable, stop rollout until it is retired: the new switch cannot protect old code.
 
@@ -107,28 +107,27 @@ Repeat the authenticated request: require `sales_open: false`. Focus/foreground 
 
 ## 5. Enable production recording with sales closed — owner and release engineer
 
-First verify the old-build retirement requirement above and successful staging evidence. Ensure `STORE_SALES_ENABLED` is absent in production. Add a separate webhook at `https://veyrnox.ai/api/webhook/revenuecat`, environment **production**, covering the iOS app and all eight event types from step 2. Copy its signing secret securely.
+First verify the old-build retirement requirement above and successful staging evidence. Ensure `storeSales` is `false` in production and no `STORE_SALES_ENABLED` binding exists there. Add a separate webhook at `https://veyrnox.ai/api/webhook/revenuecat`, environment **production**, covering the iOS app and all eight event types from step 2. Copy its signing secret securely.
+
+If `REVENUECAT_WEBHOOK_SECRET` is already bound with this webhook's value, skip the next command. If the name is not bound, it needs a free text binding: at 128 of 128 Cloudflare refuses the deploy.
 
 ```sh
 npx wrangler versions secret put REVENUECAT_WEBHOOK_SECRET
-npx wrangler versions secret put STORE_BILLING_ENABLED
-# Signing secret at the first prompt; true at the second.
-gh workflow run deploy-production.yml --ref main
 ```
 
-Wait for deploy-production on main to complete successfully and verify its live version preserves both secret names. Each `versions secret put` creates a new, undeployed version from the newest upload; a branch preview uploaded between the two commands (or before the deploy) can leave one name behind, as happened with `CREATOR_PROFILE_ENABLED` on 2026-10-29. If `--worker` reports a name missing, put it again and redeploy main. Secret uploads alone do not activate them. Do not use the force-recovery option for routine activation.
+Then set `storeBilling` to `true` in the production `APP_RUNTIME_FLAGS` and in `tests/storeBillingSwitches.test.mjs`, leave `storeSales` at `false`, and merge the pull request. Wait for deploy-production on main to complete successfully and verify its live version preserves the secret name. `versions secret put` creates a new, undeployed version from the newest upload; a branch preview uploaded before the deploy can leave the name behind, as happened with `CREATOR_PROFILE_ENABLED` on 2026-10-29. If `--worker` reports the name missing, put it again and redeploy main. Secret uploads alone do not activate them. Do not use the force-recovery option for routine activation.
 
 ```sh
 node scripts/check-store-billing-readiness.mjs --store ios --stage recording --worker --probe https://veyrnox.ai
 ```
 
-Require exit 0, `sales closed`, and probe HTTP 401. A 404 means recording is off; a 503 means signing-secret or gateway configuration is missing (the route requires both). Fix the cause while sales stay closed. Binding presence cannot prove the flag value or the signing secret matches RevenueCat.
+Require exit 0, `sales closed`, and probe HTTP 401. A 404 means recording is off; a 503 means signing-secret or gateway configuration is missing (the route requires both). Fix the cause while sales stay closed. The checker reads the `APP_RUNTIME_FLAGS` keys from the live version. The value of any secret stays hidden from it, so it cannot prove that the signing secret matches RevenueCat.
 
 Use RevenueCat's **send test event** on the production webhook. Require a signed delivery returning 200 with an ignored test-event outcome and no credits granted. Only this signed delivery proves the signing secret. Keep evidence of the live version and delivery status.
 
 ## 5b. App Review account — owner
 
-Apple's reviewer buys in the sandbox, which production otherwise ignores (ADR-0108 amendment 5). Create a dedicated review login on veyrnox.ai, sign in once on the review build so it gets a store customer, and put the login in App Store Connect's review notes. Set its user id (UUID from `public.users`) as a Worker secret, then deploy main:
+Apple's reviewer buys in the sandbox, which production otherwise ignores (ADR-0108 amendment 5). Create a dedicated review login on veyrnox.ai, sign in once on the review build so it gets a store customer, and put the login in App Store Connect's review notes. Set its user id (UUID from `public.users`) as a Worker secret, then deploy main. The secret needs a free text binding: at 128 of 128 Cloudflare refuses the deploy, so free one first and recount.
 
 ```sh
 npx wrangler versions secret put STORE_REVIEW_USER_ID
@@ -143,14 +142,13 @@ Only that account's sandbox purchases credit. After review, set the production w
 
 ## 6. Open production sales — owner and release engineer
 
+Set `storeSales` to `true` in the production `APP_RUNTIME_FLAGS` and in `tests/storeBillingSwitches.test.mjs`, merge the pull request and wait for deploy-production to succeed.
+
 ```sh
-npx wrangler versions secret put STORE_SALES_ENABLED
-# Enter true, then deploy main and wait for success.
-gh workflow run deploy-production.yml --ref main
 node scripts/check-store-billing-readiness.mjs --store ios --stage selling --worker
 ```
 
-Require exit 0. Because secret values are not disclosed by the checker, additionally verify the authenticated production customer response says `sales_open: true` using step 4c's request with the production origin and production account token. Focus Credits on the new build; verify it enables purchase controls. Do not test real credit delivery using TestFlight: its sandbox events are intentionally ignored by production.
+Require exit 0. Additionally verify the authenticated production customer response says `sales_open: true` using step 4c's request with the production origin and production account token. Focus Credits on the new build; verify it enables purchase controls. Do not test real credit delivery using TestFlight: its sandbox events are intentionally ignored by production.
 
 ## 7. Match the first real purchase — owner buys; release engineer verifies read-only
 
@@ -195,11 +193,8 @@ A missing webhook row means the event was not accepted into processing; inspect 
 
 ## 8. Roll back by closing sales — owner and release engineer
 
-```sh
-npx wrangler versions secret delete STORE_SALES_ENABLED
-gh workflow run deploy-production.yml --ref main
-```
+Set `storeSales` back to `false` (and in its test) by pull request. This closes sales when deploy-production finishes, not at the merge. Delete any `STORE_SALES_ENABLED` binding found in production: at `true` it would keep sales open whatever the group says.
 
 Wait for the new live version, verify the authenticated customer response is `sales_open: false`, and repeat the recording-stage checker/probe. Verify the new build refuses purchases after focus/foreground and Restore works. New purchase SDK calls also re-read the server, so a stale open UI cannot bypass a closed switch. A purchase already in the store sheet may still complete and must settle.
 
-**Never delete `STORE_BILLING_ENABLED` or `REVENUECAT_WEBHOOK_SECRET` while any store purchase or subscription exists.** Renewals, refunds and in-flight purchases must keep recording. If recording was down, replay every undelivered event from RevenueCat before its retry window closes, use customer history for older events, and run step 7's transaction match for each pack purchase (and the corresponding subscription/event checks for subscription deliveries). Keep sales closed until reconciliation is complete. Closing sales is the rollback; do not roll the application back to a build that ignores the sales switch.
+**Never turn `storeBilling` off or delete `REVENUECAT_WEBHOOK_SECRET` while any store purchase or subscription exists.** A malformed `APP_RUNTIME_FLAGS` also turns recording off. Renewals, refunds and in-flight purchases must keep recording. If recording was down, replay every undelivered event from RevenueCat before its retry window closes, use customer history for older events, and run step 7's transaction match for each pack purchase (and the corresponding subscription/event checks for subscription deliveries). Keep sales closed until reconciliation is complete. Closing sales is the rollback; do not roll the application back to a build that ignores the sales switch.

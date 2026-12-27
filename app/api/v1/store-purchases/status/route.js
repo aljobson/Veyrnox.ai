@@ -5,7 +5,7 @@
  * touches prices, charges, the webhook or the purchase flow. Only the caller's own top-up can answer credited or
  * pending; another account's transaction answers exactly like one we have never seen.
  *
- * Off (404) until STORE_BILLING_ENABLED is "true". Identity is the middleware-verified header only.
+ * Off (404) until store recording is switched on (lib/storeBilling.js). Identity is the middleware-verified header only.
  * 400 transaction_id_invalid, 401 not_authenticated, 429 rate_limited, 503 temporarily_unavailable.
  */
 import { NextResponse } from 'next/server';

@@ -1,7 +1,7 @@
 /**
  * POST /api/webhook/revenuecat — Credit Packs bought in the iOS and Android apps (ADR-0108).
  *
- *   1. Off until STORE_BILLING_ENABLED is "true": 404, nothing read.
+ *   1. Off until store recording is switched on (lib/storeBilling.js): 404, nothing read.
  *   2. Verify X-RevenueCat-Webhook-Signature (HMAC-SHA256 over "<t>.<raw body>",
  *      5 minute tolerance) before the body is parsed. Invalid -> 401.
  *   3. NON_RENEWING_PURCHASE and CANCELLATION (a credit pack refund) credit and claw back packs; Publish Plan
