@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { currentFinish, finishPlan, referenceModel, referencePlan, nativeClipOffer, nativeEndpoints, nativeSizeChoices, videoLengthChoices } from '../app/veyrnox/_lib/referencePlan.mjs';
 import { searchStudioModels } from '../app/veyrnox/_lib/searchStudioModels.mjs';
+import { workflowOffers } from '../app/veyrnox/_lib/createWorkflows.js';
+import { takeTemplateMediaHandoff, writeTemplateMediaHandoff } from '../app/veyrnox/_lib/templateMediaHandoff.js';
 
 const photo = () => new Blob(['photo'], { type: 'image/jpeg' });
 const [a, b, c] = [photo(), photo(), photo()];
@@ -19,6 +21,33 @@ test('only the declared start and end slots receive the matching photo pair', ()
   assert.equal(nativeEndpoints({ ...pair, media: { image: { maxFiles: 2 } } }, draft), null);
   assert.equal(nativeEndpoints({ ...pair, media: { ...pair.media, audio: { required: true } } }, draft), null);
   assert.equal(nativeEndpoints({ ...pair, gated: true }, draft), null);
+});
+
+test('Flash uses two ordered endpoint slots only for Frames and only when the catalogue declares both', () => {
+  const image = { required: true, maxFiles: 1 };
+  const photo = { id: 'seedance-2.6-flash-photo', modality: 'image-to-video', kind: 'video', credits: 99,
+    takesPrompt: true, durations: [5, 10, 15, 30], media: { image } };
+  const native = { ...photo, media: { image, endImage: { required: false, maxFiles: 1 } } };
+  const other = { ...native, id: 'other-pair', credits: 50 };
+  const refs = { ...photo, id: 'references', media: { image: { required: true, maxFiles: 4 } } };
+  assert.deepEqual(workflowOffers([photo], 'frames'), []);
+  assert.deepEqual(workflowOffers([native, refs], 'reference').map(row => row.model), [refs]);
+  const choices = workflowOffers([native, refs, other], 'frames').map(row => row.model);
+  assert.equal(referenceModel(choices, '', 'seedance-2.6-flash', true), native);
+  assert.equal(referenceModel(choices, native.id, 'other', true), native);
+  assert.equal(referenceModel(choices, other.id, 'seedance-2.6-flash', true), other);
+  for (const ordered of [photos, [...photos].reverse()]) {
+    const finish = referencePlan(ordered, true, 'frames');
+    const target = {}, templateId = 'ref-' + crypto.randomUUID();
+    assert.ok(writeTemplateMediaHandoff(target, { templateId, modelId: native.id, images: finish.frames, finish }));
+    const handoff = takeTemplateMediaHandoff(target, templateId, native.id);
+    const slots = nativeEndpoints(native, handoff);
+    assert.equal(slots.image, ordered[0].file);
+    assert.equal(slots.endImage, ordered[1].file);
+    assert.equal(nativeEndpoints(photo, handoff), null);
+    assert.equal(nativeEndpoints(native, { ...handoff, finish: referencePlan(ordered, true) }), null);
+    assert.equal(takeTemplateMediaHandoff(target, templateId, native.id), null);
+  }
 });
 
 test('full video needs one matching active, priced offer and an MP4', () => {

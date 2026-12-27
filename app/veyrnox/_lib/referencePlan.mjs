@@ -14,9 +14,9 @@ const photoModels = new Map([
 // Choices already satisfy the current file count, price and workflow. Never
 // construct an unavailable edit model or override an explicit selection.
 export function referenceModel(choices, selected, textModel, hasEndpoints) {
-  const paired = !hasEndpoints && photoModels.get(publicModelId(textModel));
+  const paired = photoModels.get(publicModelId(textModel));
   return choices.find(item => item.id === selected)
-    || (paired && choices.find(item => publicModelId(item.id) === paired))
+    || (paired && choices.find(item => publicModelId(item.id) === paired && (!hasEndpoints || item.media?.endImage)))
     || choices[0];
 }
 

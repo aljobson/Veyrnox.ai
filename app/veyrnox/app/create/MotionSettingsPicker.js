@@ -59,7 +59,7 @@ function Settings({ state, mode, apply, say, label: tr, onExample }) {
   const [aspect, setAspect] = useState(state.aspect);
   const [search, setSearch] = useState('');
   const [sizeFilter,setSizeFilter] = useState('');
-  const [choice, setChoice] = useState('');
+  const [choice, setChoice] = useState(mode === 'frames' ? state.modelId : '');
   const [duration, setDuration] = useState(null);
   const [tier, setTier] = useState('');
   const [files, setFiles] = useState([]);

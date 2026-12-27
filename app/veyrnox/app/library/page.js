@@ -17,6 +17,7 @@ import { readJobHistory, pushJobHistory, removeFromJobHistory } from '../../_lib
 import { EditSheet } from '../../_components/EditSheet';
 import { SmartCutEntry } from '../../_components/SmartCutEntry';
 import { useCatalog } from '../../_lib/useCatalog';
+import { ValidationReceipts } from './ValidationReceipts';
 import { useOwnerProofCatalog } from '../../_lib/useOwnerProofModels.js';
 import { mergeHydrated, shouldPoll, withAccountList } from '../../_lib/jobWindow';
 import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
@@ -46,6 +47,7 @@ const EDITOR_FLAG = 'veyrnox_editor'; const editorFlag = () => { try { return wi
 const never = () => () => {};
 const savedView = () => readView(window.localStorage);
 const off = () => false;
+const reviewCosts = () => new URLSearchParams(window.location.search).get('review') === 'receipts';
 const on = () => true;
 const gridView = () => 'grid';
 const isVideo = (r) => !!r.asset_url && !!r.mime_type?.startsWith('video/');
@@ -57,6 +59,7 @@ export default function Library() {
   const number = value => locale === 'en' ? String(value) : value.toLocaleString(localeTag(locale));
   const { models: publicModels } = useCatalog();
   const models = useOwnerProofCatalog(publicModels);
+  const review = useSyncExternalStore(never, reviewCosts, off);
   const [tab, setTab] = useState('all');
   const [shape, setShape] = useState('all');
   const [kind, setKind] = useState('all');
@@ -278,6 +281,8 @@ export default function Library() {
     <div className="min-h-dvh">
       <AppNav balance={balance} active="library" readAccount={!!actor} />
       <Main>
+      {review && models.some(m => m.id === 'seedance-2.5-edit' && !publicModels.some(p => p.id === m.id)) &&
+        <ValidationReceipts key={actor} />}
       {listLive === false && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
           <div role="status" className="rounded-lg border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body flex items-start gap-2">

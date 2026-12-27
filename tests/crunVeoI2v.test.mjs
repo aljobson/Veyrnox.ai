@@ -25,7 +25,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 const variants = [['lite-', 'veo-3.1-lite-kie', 'veoI2vLite']];
 const RETIRED = [['fast-', 'veo-3.1-fast-kie', 'veoI2vFast'], ['', 'veo-3.1-kie', 'veoI2v31']];
 const marker = model => `[veo-i2v:${model}:signed-source:v1]`;
-function fixture({ variant = 0, retired = null, active = true, flags, breaker = null, parity, provider = 'crun', admission = true, routeState = 'active', readFailure = false, mime = 'image/png', replayFailure = null, rejection = null, admin = false, aal = 'aal1' } = {}) {
+function fixture({ variant = 0, retired = null, active = true, flags, breaker = null, parity, provider = 'crun', admission = true, admissionOk = true, routeState = 'active', readFailure = false, mime = 'image/png', replayFailure = null, rejection = null, admin = false, aal = 'aal1' } = {}) {
     const [part, id, flag] = retired === null ? variants[variant] : RETIRED[retired];
     process.env.APP_RUNTIME_FLAGS = JSON.stringify(flags ?? { [flag]: true });
     const apiModel = `google/veo3-1-${part}i2v`;
@@ -37,13 +37,17 @@ function fixture({ variant = 0, retired = null, active = true, flags, breaker = 
         if (table === 'model_catalog') return [row];
         if (table === 'jobs') { if (replayFailure === 'jobs') throw new Error('offline'); return savedJob ? [savedJob] : []; }
         if (table === 'model_routes') return [route];
-        if (table === 'provider_spend_provider_policy') { if (readFailure) throw new Error('offline'); return [{ admission_open: admission }]; }
         throw new Error(`Unexpected table ${table}`);
     };
     globalThis.fetch = async (url, init = {}) => {
         const u = new URL(String(url)), body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
         calls.push({ url: u, body });
         if (u.pathname.endsWith('/rpc/ledger_debit')) { savedJob = { id: JOB, model_id: id, inputs: structuredClone(body.p_inputs) }; return Response.json({ ok: true, job_id: JOB, balance_after: 100 }); }
+        if (u.pathname.endsWith('/rpc/music_get_crun_availability')) {
+            if (readFailure) throw new Error('offline');
+            // Suno's endpoint state must never decide Veo availability.
+            return Response.json({ ok: admissionOk, admission_open: admission, endpoint_open: !admission });
+        }
         if (u.pathname.includes('/rpc/')) return Response.json({ ok: true });
         if (u.pathname === '/rest/v1/users') { if (replayFailure === 'users') throw new Error('offline'); return Response.json([{ id: AUTH, is_admin: admin }]); }
         if (u.pathname.startsWith('/rest/v1/')) return Response.json(await read(u.pathname.split('/').pop()));
@@ -51,7 +55,7 @@ function fixture({ variant = 0, retired = null, active = true, flags, breaker = 
         if (u.hostname.endsWith('.r2.cloudflarestorage.com')) return new Response(mime === 'image/png' ? png : Buffer.from('00000018667479706d703432000000006d70343269736f6d', 'hex'), { status: 206, headers: { 'content-type': mime, 'content-range': `bytes 0-${png.length - 1}/${png.length}` } });
         throw new Error(`Unexpected URL ${u.hostname}${u.pathname}`);
     };
-    return { row, route, apiModel, calls, read, savedJob: () => savedJob, restore: () => { globalThis.fetch = real; },
+    return { row, route, apiModel, calls, read, pauseProvider: () => { admission = false; }, savedJob: () => savedJob, restore: () => { globalThis.fetch = real; },
         post: (inputs = {}, extra = {}) => POST(new Request('https://veyrnox.test/api/v1/generations', { method: 'POST', headers: { 'x-veyrnox-auth-id': AUTH, 'x-veyrnox-auth-aal': aal }, body: JSON.stringify({ model_id: id, idempotency_key: 'veo-i2v-test', consent: true, source_key: SOURCE, inputs: { prompt: 'A boat sails', duration_seconds: 5, ...inputs }, ...extra }) })) };
 }
 const debits = f => f.calls.filter(c => c.url.pathname.endsWith('/rpc/ledger_debit'));
@@ -86,6 +90,8 @@ for (const [name, options, inputs, extra, expected] of [
     ['recent breaker', { breaker: new Date().toISOString() }, {}, {}, 'image_generation_unavailable'],
     ['old breaker', { breaker: '2020-01-01T00:00:00Z' }, {}, {}, 'image_generation_unavailable'],
     ['provider paused', { admission: false }, {}, {}, 'image_generation_unavailable'],
+    ['provider RPC not ok', { admissionOk: false }, {}, {}, 'image_generation_unavailable'],
+    ['provider non-boolean', { admission: 'true' }, {}, {}, 'image_generation_unavailable'],
     ['provider missing', { admission: null }, {}, {}, 'image_generation_unavailable'],
     ['provider read fails', { readFailure: true }, {}, {}, 'image_generation_unavailable'],
     ['not Crun', { provider: 'kie' }, {}, {}, 'image_generation_unavailable'],
@@ -116,7 +122,7 @@ test('text-only seed filtering survives flags off and closed image admission', a
         assert.equal((await f.post({ seed: 42 }, { source_key: undefined })).status, 200);
         assert.equal(creates(f)[0].body.input.seed, undefined);
         assert.equal(creates(f)[0].body.model, 'google/veo3-1-lite-t2v');
-        assert.equal(f.calls.some(c => c.url.pathname.endsWith('provider_spend_provider_policy')), false);
+        assert.equal(f.calls.some(c => c.url.pathname.endsWith('/rpc/music_get_crun_availability')), false);
         assert.equal(f.calls.some(c => c.url.pathname.endsWith('/jobs')), false, 'ordinary text requests do not use source replay');
         const record = capabilityFor(f.row.provider_endpoint);
         assert.equal(record.strictInputs, undefined);
@@ -171,8 +177,8 @@ for (const closure of ['flag', 'breaker', 'admission']) test(`charged image repl
         if (closure === 'flag') process.env.APP_RUNTIME_FLAGS = '{}';
         if (closure === 'breaker') f.route.breaker_opened_at = new Date().toISOString();
         const fetchBeforeClosure = globalThis.fetch;
-        if (closure === 'admission') globalThis.fetch = (url, init) => String(url).includes('provider_spend_provider_policy')
-            ? Promise.resolve(Response.json([{ admission_open: false }])) : fetchBeforeClosure(url, init);
+        if (closure === 'admission') globalThis.fetch = (url, init) => String(url).includes('/rpc/music_get_crun_availability')
+            ? Promise.resolve(Response.json({ ok: true, admission_open: false })) : fetchBeforeClosure(url, init);
         f.calls.length = 0;
         const response = await f.post({ seed: 42 });
         assert.equal(response.status, 200);
@@ -231,7 +237,7 @@ test('catalog GET with enabled image flags stays publicly cacheable for 20 secon
 });
 test('all Veo variants use two batched eligibility reads, reuse and expire the flag-keyed cache, and fail closed', async t => {
     const fixtures = variants.map((_, variant) => fixture({ variant }));
-    // The custom read below is the only I/O; undo fixture network wrappers in reverse order.
+    // Undo fixture network wrappers in reverse order before setting up the batch RPC mock.
     fixtures.toReversed().forEach(f => f.restore());
     const flags = { veoI2vLite: true, veoI2vFast: true, veoI2v31: true };
     process.env.APP_RUNTIME_FLAGS = JSON.stringify(flags);
@@ -243,14 +249,21 @@ test('all Veo variants use two batched eligibility reads, reuse and expire the f
         if (table === failedTable) throw new Error('offline');
         if (table === 'model_catalog') return fixtures.map(f => f.row);
         if (table === 'model_routes') return fixtures.map(f => f.route);
-        if (table === 'provider_spend_provider_policy') return [{ admission_open: true }];
         throw new Error(table);
     };
+    t.mock.method(globalThis, 'fetch', async (url, init) => {
+        assert.equal(String(url), 'https://batch.test/rest/v1/rpc/music_get_crun_availability');
+        assert.equal(init.method, 'POST');
+        assert.deepEqual(JSON.parse(init.body), {});
+        reads.push({ table: 'music_get_crun_availability' });
+        if (failedTable === 'music_get_crun_availability') throw new Error('offline');
+        return Response.json({ ok: true, admission_open: true, endpoint_open: false });
+    });
     const options = { cfg: { supabaseUrl: 'https://batch.test', serviceRoleKey: 'test' }, selectRows: read, waitUntil: null };
     const eligibilityReads = () => reads.filter(r => r.table !== 'model_catalog');
     const results = await Promise.all([readPublicCatalog(options), readPublicCatalog(options)]);
     assert.ok(results.every(rows => rows.every(row => row.capabilities.media.image)));
-    assert.equal(eligibilityReads().length, 4, 'each concurrent miss owns its route and policy reads');
+    assert.equal(eligibilityReads().length, 4, 'each concurrent miss owns its route and admission reads');
     const routeQuery = eligibilityReads().find(r => r.table === 'model_routes').query;
     assert.ok(variants.every(([, id]) => routeQuery.filter.includes(id)));
     assert.match(routeQuery.columns, /model_catalog/);
@@ -259,7 +272,7 @@ test('all Veo variants use two batched eligibility reads, reuse and expire the f
     assert.equal((await readPublicCatalog(options))[0].capabilities.media.image, undefined);
     assert.equal(eligibilityReads().length, 4, 'with no image-to-video offer enabled nothing is read');
     process.env.APP_RUNTIME_FLAGS = JSON.stringify(flags);
-    for (const table of ['model_routes', 'provider_spend_provider_policy']) {
+    for (const table of ['model_routes', 'music_get_crun_availability']) {
         failedTable = table; now += 21000;
         assert.ok((await readPublicCatalog(options)).every(row => !row.capabilities.media.image));
     }
@@ -267,12 +280,13 @@ test('all Veo variants use two batched eligibility reads, reuse and expire the f
     assert.ok((await readPublicCatalog(options))[0].capabilities.media.image);
 });
 
-test('generation admission ignores a still-fresh discovery snapshot when a breaker opens', async () => {
+for (const closure of ['breaker', 'provider']) test(`generation rechecks ${closure} even with a fresh discovery snapshot`, async () => {
     const f = fixture();
     try {
         const options = { cfg: { supabaseUrl: 'https://db.test', serviceRoleKey: 'test' }, selectRows: f.read, waitUntil: null };
         assert.ok((await readPublicCatalog(options))[0].capabilities.media.image);
-        f.route.breaker_opened_at = new Date().toISOString();
+        if (closure === 'breaker') f.route.breaker_opened_at = new Date().toISOString();
+        else f.pauseProvider();
         assert.ok((await readPublicCatalog(options))[0].capabilities.media.image, 'discovery may retain its bounded snapshot');
         const response = await f.post();
         assert.equal(response.status, 503); assert.equal((await response.json()).error, 'image_generation_unavailable');
@@ -288,7 +302,6 @@ test('a stalled first catalog request cannot own the I/O awaited by a later requ
         const firstStarted = new Promise(resolve => { started = resolve; });
         const read = async table => {
             if (table === 'model_catalog') return [f.row];
-            if (table === 'provider_spend_provider_policy') return [{ admission_open: true }];
             if (table === 'model_routes') {
                 routeReads++;
                 if (routeReads === 1) { started(); return new Promise(() => {}); }
@@ -313,7 +326,6 @@ test('catalog eligibility has a local deadline and late success cannot publish a
     try {
         let release, routeReads = 0, settled = false;
         const read = async table => {
-            if (table === 'provider_spend_provider_policy') return [{ admission_open: true }];
             routeReads++; return new Promise(resolve => { release = resolve; });
         };
         const cfg = { supabaseUrl: 'https://deadline.test', serviceRoleKey: 'test' };
@@ -394,7 +406,7 @@ for(let variant=0;variant<variants.length;variant++) {
   } finally {f.restore();}
  });
 }
-for(const options of [{breaker:'2020-01-01T00:00:00Z'},{admission:false},{routeState:'standby'},{provider:'kie'},{readFailure:true},{mime:'video/mp4'}])
+for(const options of [{breaker:'2020-01-01T00:00:00Z'},{admission:false},{admissionOk:false},{routeState:'standby'},{provider:'kie'},{readFailure:true},{mime:'video/mp4'}])
 test(`owner proof Veo retains live admission and source guards ${JSON.stringify(options)}`,async()=>{
  const f=fixture({flags:{ownerProof:true},parity:'unproved',admin:true,aal:'aal2',...options});
  try{assert.ok((await f.post()).status>=400);assert.equal(debits(f).length,0);assert.equal(creates(f).length,0);}finally{f.restore();}

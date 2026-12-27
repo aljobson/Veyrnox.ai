@@ -1,3 +1,4 @@
+import { FRAME_OFFER, acceptsFramePair, withEndFrame } from '../../../../lib/klingFrames.js';
 import { MUSIC_ONLY_MODEL_IDS } from '../../../../lib/musicOnlyModels.js';
 import { promptOverLimit, withRoutePromptLimit } from '../../../../lib/promptRouteLimits.js';
 import { ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
@@ -409,7 +410,7 @@ export async function POST(req) {
     // A swap charged at another price than the public offer (amendment 24) needs the price its caller saw; a lower one is refused at the debit.
     if (swapDispatch && swapDispatch.row.credits_5s !== templateSwap.modelRow.credits_5s && requestedMaxCharge === undefined && confirmedCredits === undefined) return NextResponse.json({ error: 'confirmed_credits_required' }, { status: 400 });
     // Veo sources must be owned uploads/Library assets; never silently discard a supplied URL.
-    if (veoI2vOffer(modelId) && suppliedInputKeys.some(key => ['image_url', 'video_url'].includes(key))) {
+    if ((veoI2vOffer(modelId) || modelId === FRAME_OFFER) && suppliedInputKeys.some(key => ['image_url', 'endImage_url', 'video_url'].includes(key))) {
         return NextResponse.json({ error: 'source_slot_invalid' }, { status: 400 });
     }
     for (const slot of ['image','endImage','video','audio']) delete inputs[mediaInputKey(slot)];
@@ -457,7 +458,14 @@ export async function POST(req) {
         return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
     }
     // The same limit the catalog offers: the lowest among the routes that can serve this model.
-    const publicRecord = withRoutePromptLimit(modelRow.id, ownerProofCapability(modelRow, ownerProof));
+    // An extra slot must never grant the dark-model, allowance or gating exceptions.
+    const framePair = modelId === FRAME_OFFER && references.references.some(ref => ref.slot === 'endImage');
+    if (framePair && (!acceptsFramePair(modelRow) || !idempotencyKey || ![5, 10].includes(inputs.duration_seconds ?? 5)
+        || catalogTemplate || templateSwap || templateClip || !await ownerProofEligible(req, cfg))) {
+        return NextResponse.json({ error: 'source_slot_invalid' }, { status: 400 });
+    }
+    const baseRecord = ownerProofCapability(modelRow, ownerProof);
+    const publicRecord = withRoutePromptLimit(modelRow.id, framePair ? withEndFrame(baseRecord) : baseRecord);
     const record = templateSwap && publicRecord ? templateSwapCapability(publicRecord, templateSwap, swapPeople, swapImages) : publicRecord;
     if (!record || record.provider !== modelRow.provider) {
         console.error('[generations] no capability record for', modelRow.id, modelRow.provider_endpoint);
@@ -632,7 +640,7 @@ export async function POST(req) {
     // real template that belongs to this model, it never reaches a provider (the provider gets storedInputs / modelInputs below),
     // and a bad or missing one is simply ignored.
     const presetId = swap || templateClip || templateSwap ? null : templateStartId(body && body.preset, modelId);
-    const jobInputs = { ...storedInputs, ...(ownerProof ? { owner_proof: true } : {}), ...(presetId ? { preset_id: presetId } : {}),
+    const jobInputs = { ...storedInputs, ...(ownerProof || framePair ? { owner_proof: true } : {}), ...(presetId ? { preset_id: presetId } : {}),
         ...(templateCheck.metadata ? { template_fidelity: { ...templateCheck.metadata, request_hash: requestHash } } : {}) };
     // Only authenticated ownership + key proves a replay. Malformed reads are unknown.
     async function existingJob() {

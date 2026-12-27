@@ -48,11 +48,13 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
   const files = plan.frames;
   const attached = files.length > 0;
   const offers = workflowOffers(models, video ? 'animate' : 'edit').map(offer => offer.model);
-  const pairs = video ? workflowOffers(models, 'frames').filter(row => row.end).map(row => row.model) : [];
+  const pairs = video ? workflowOffers(clipCatalog, 'frames').filter(row => row.end).map(row => row.model) : [];
   const fits = (model, count) => publicSlotMax(model.media.image) >= count;
   const endpoints = plan.mode === 'frames' ? pairs.filter(m => nativeEndpoints(m, { images: files, finish: plan })) : [];
   const choices = [...endpoints, ...offers.filter(m => fits(m, files.length) && !endpoints.includes(m))];
   const model = referenceModel(choices, selected, textModel, endpoints.length > 0);
+  const canChooseFrames = !model && priceReady && !music && plan.mode === 'reference'
+    && plan.modes.includes('frames') && pairs.length > 0;
   const original = items.length === 1 ? items[0].file : null;
   const clip = priceReady && !music && video && nativeClipOffer(clipCatalog, plan.mode, original, items[0]?.seconds);
   const fullClip = clip && whole?.file === original && whole.modelId === clip.id && whole.credits === clip.credits
@@ -114,10 +116,11 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
         controller.signal.throwIfAborted();
       }
       setItems(old => old.concat(next));
-      setIntent(pair && !offers.some(m => fits(m, count)) ? 'frames' : operation);
+      // Only an explicit Frames choice can turn an ordinary photo into an end frame.
+      setIntent(operation);
       setWhole(null);
-      // Adding a second photo should keep the chosen edit model when it fits.
-      if (video || !attached) select('');
+      // Keep the chosen photo model available when the user adds another photo.
+      if (!attached || (video && !allPhotos)) select('');
     } catch {
       if (!controller.signal.aborted) setError(say('invalid'));
     } finally {
@@ -171,7 +174,7 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
   const note = endpoints.includes(model) ? 'nativeFrames'
     : plan.mode === 'extend' ? 'extendNote' : plan.mode === 'frames' ? 'framesNote'
     : plan.mode === 'restyle' ? 'restyleNote' : items.some(i => i.frames.length > 1) && 'sampled';
-  const message = busy ? say('reading') : blocked ? say('limit') : error || (note && say(note));
+  const message = busy ? say('reading') : canChooseFrames ? error : blocked ? say('limit') : error || (note && say(note));
   const tray = (attached || message) && <div className={styles.attachments} aria-busy={busy}>
     {items.map(({ file, frames }, index) => <Thumbnail key={index} file={frames.length === 1 ? file : frames[1]} say={say}
       remove={() => { if (!busy) { setItems(items.filter((_, i) => index !== i)); setIntent(''); setError(''); } }} />)}
@@ -183,12 +186,14 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
       </svg>
     </button>}
     {message && <span role="status">{message}</span>}
+    {canChooseFrames && <button type="button" disabled={busy} className="min-h-10 rounded-full border border-vx-border px-3"
+      onClick={() => setMode('frames')}>{say('mode.frames')}</button>}
     {clip && <button type="button" disabled={busy} className="min-h-10 rounded-full border border-vx-border px-3"
       onClick={() => setWhole({ file: original, modelId: clip.id, credits: clip.credits })}>{say('wholeClip')}</button>}
   </div>;
   function setMode(key) {
     setIntent(key);
-    select('');
+    if (key !== 'frames' || !pairs.some(item => item.id === selected)) select('');
     setError('');
   }
   return { picker, tray, handlers, review, attached, blocked, choices, model, select, fullClip, count: files.length,

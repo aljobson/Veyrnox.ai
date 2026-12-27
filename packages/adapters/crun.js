@@ -136,7 +136,7 @@ const KLING_O1_SWAP_TIERS = Object.freeze({
 const isKlingO1Swap = model => Object.hasOwn(KLING_O1_SWAP_TIERS, model);
 // These requests carry signed links to a person's photo or voice, so Crun's own refusal text is never kept.
 const isVeoI2v = model => /^google\/veo3-1-(?:lite-|fast-)?i2v$/.test(model);
-const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === QWEN_VOICE_CLONING_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || model === NANO_BANANA_3_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL || model === SEEDANCE_26_FLASH_I2V;
+const redactsRefusal = model => model === 'kling/v3-std' || isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === QWEN_VOICE_CLONING_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || model === NANO_BANANA_3_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_V4_SWAP_MODEL || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model) || model === SEEDANCE_I2V_MODEL || model === SEEDANCE_26_FLASH_I2V;
 const ENDPOINT_RE = /^crun:([a-z0-9][a-z0-9./_-]{1,80})$/i;
 const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
@@ -474,7 +474,9 @@ function buildKlingO1SwapRequest(inputs, { model, resolution }) {
 }
 
 function buildKlingRequest(target, spec, inputs) {
+    const paired = target.model === 'kling/v3-std' && inputs.endImage_url !== undefined;
     const allowed = new Set(['prompt', 'duration_seconds', ...(spec.image === 'required' ? ['image_url'] : ['aspect_ratio'])]);
+    if (paired) allowed.add('endImage_url');
     for (const key of Object.keys(inputs)) {
         if (!allowed.has(key)) return { ok: false, error: `inputs_key_not_allowed:${key.slice(0, 32)}` };
     }
@@ -492,6 +494,10 @@ function buildKlingRequest(target, spec, inputs) {
         // element_list payload): send them as plain text, exactly as the kie builder does.
         input.prompt = prompt.replace(/@([a-zA-Z][a-zA-Z0-9_]{0,39}:v[1-9]\d{0,3})\b/g, '$1');
         input.img_urls = [url];
+        if (paired) {
+            if (!isHttpsUrl(inputs.endImage_url)) return { ok: false, error: 'inputs_invalid:endImage_url' };
+            input.img_urls.push(inputs.endImage_url);
+        }
         input.multi_shots = false;
     } else {
         const aspect = inputs.aspect_ratio === undefined ? '16:9' : inputs.aspect_ratio;
