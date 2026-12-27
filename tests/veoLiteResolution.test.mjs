@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { videoPromptOptions, changeVideoPromptOption } from '../app/veyrnox/_lib/videoPromptOptions.mjs';
 import { liteProof } from '../lib/veoLiteProof.mjs';
 import { buildRequest as crunBuild } from '../packages/adapters/crun.js';
 import { buildRequest as kieBuild, parseEndpoint as kieParse } from '../packages/adapters/kie.js';
@@ -214,6 +215,65 @@ for (const [name, settings, change, headers] of [
     const g = proofFixture(t, settings);
     const response = await proofRequest({ ...liteProof, ...change }, headers);
     assert.ok(response.status >= 400);
+    assert.equal(g.debit(), undefined);
+    assert.equal(g.crun(), undefined);
+});
+
+const wan = 'crun:wan/2-5-preview-t2v';
+const hailuo = 'crun:minimax/hailuo-02';
+const controlsFor = (endpoint, choice) => videoPromptOptions({
+    id: endpoint, kind: 'video', promptFields: publicCapabilities(capabilityFor(endpoint)).inputs,
+}, choice);
+
+test('prompt options are model-specific, defaults leave old drafts alone and a single shot recovers its own setting', () => {
+    for (const endpoint of [wan, hailuo, LITE]) assert.deepEqual(controlsFor(endpoint).inputs, {});
+    const multi = changeVideoPromptOption(wan, null, 'shot_type', false);
+    assert.deepEqual(controlsFor(wan, multi).inputs, { shot_type: 'multi', prompt_extend: true });
+    assert.equal(controlsFor(wan, multi).switches.find(s => s.key === 'prompt_extend').disabled, true);
+    assert.deepEqual(controlsFor(wan, changeVideoPromptOption(wan, multi, 'shot_type', true)).inputs, {});
+    assert.deepEqual(controlsFor(LITE, multi).inputs, {});
+    assert.deepEqual(controlsFor(hailuo, multi).switches.map(s => s.key), ['prompt_optimizer']);
+    assert.deepEqual(controlsFor(LITE, multi).switches.map(s => s.key), ['translate_prompt']);
+    assert.deepEqual(videoPromptOptions({ kind: 'image', promptFields: { prompt_extend: { type: 'bool' } } }, multi).switches, []);
+});
+
+for (const [resolution, price] of [['480p', 180], ['720p', 180], ['1080p', 270]]) {
+    for (const seconds of [5, 10]) test('Wan 2.5 multiple shots at ' + resolution + ' ' + seconds + ' seconds', async t => {
+        const g = gateway(t, 'wan-2.5-kie', wan, 180);
+        const options = controlsFor(wan, changeVideoPromptOption(wan, null, 'shot_type', false)).inputs;
+        const res = await g.post({ ...options, duration_seconds: seconds, resolution });
+        assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+        assert.equal(g.debit().p_credits, price * seconds / 5);
+        assert.equal(g.crun().input.shot_type, 'multi');
+        assert.equal(g.crun().input.prompt_extend, true);
+        assert.equal(g.crun().input.duration, seconds);
+    });
+}
+
+for (const [id, endpoint, key, previous, base] of [
+    ['veo-3.1-lite-kie', LITE, 'translate_prompt', true, 23],
+    ['hailuo-02-kie', hailuo, 'prompt_optimizer', false, 47],
+    ['wan-2.5-kie', wan, 'prompt_extend', false, 180],
+]) test('changing ' + key + ' reaches only the chosen supplier and preserves the price', async t => {
+    const g = gateway(t, id, endpoint, base);
+    const options = controlsFor(endpoint, changeVideoPromptOption(endpoint, null, key, previous));
+    const res = await g.post(options.inputs);
+    assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+    assert.equal(g.debit().p_credits, base);
+    assert.equal(g.crun().input[key], !previous);
+    assert.equal(g.crun().input.prompt, 'A boat sails');
+});
+
+for (const [id, endpoint, inputs] of [
+    ['veo-3.1-lite-kie', LITE, { shot_type: 'multi' }],
+    ['veo-3.1-lite-kie', LITE, { translate_prompt: 'false' }],
+    ['hailuo-02-kie', hailuo, { prompt_extend: true }],
+    ['wan-2.5-kie', wan, { prompt_optimizer: true }],
+    ['wan-2.5-kie', wan, { shot_type: 'multi', prompt_extend: false }],
+    ['wan-2.5-kie', wan, { shot_type: 'other' }],
+]) test(id + ' refuses ' + JSON.stringify(inputs) + ' before debit', async t => {
+    const g = gateway(t, id, endpoint);
+    assert.equal((await g.post(inputs)).status, 400);
     assert.equal(g.debit(), undefined);
     assert.equal(g.crun(), undefined);
 });

@@ -142,6 +142,10 @@ test('Hailuo and Wan keep shared controls and expose extra Wan sizes and ratios 
     if (id === 'wan-2.5-kie') {
       assert.deepEqual(offered.resolutionTiers.options.map(row => [row.id, row.multiplier]),
         [['480p', 1], ['720p', 1], ['1080p', 1.5]]);
+      assert.deepEqual(offered.inputs.prompt_extend, { type: 'bool' });
+      assert.deepEqual(offered.inputs.shot_type, { type: 'enum', values: ['single', 'multi'] });
+      delete offered.inputs.shot_type;
+      delete offered.inputs.prompt_extend;
       delete offered.resolutionTiers;
       assert.deepEqual(offered.inputs.aspect_ratio.values, ['16:9', '9:16', '1:1', '4:3', '3:4']);
       offered.inputs.aspect_ratio.values = offered.inputs.aspect_ratio.values.slice(0, 3);
@@ -150,6 +154,8 @@ test('Hailuo and Wan keep shared controls and expose extra Wan sizes and ratios 
     } else {
       assert.deepEqual(offered.lengths, [5, 10]);
       assert.deepEqual(offered.presentation.durationByOption, { 5: '6', 10: '10' });
+      assert.deepEqual(offered.inputs.prompt_optimizer, { type: 'bool' });
+      delete offered.inputs.prompt_optimizer;
       offered.lengths = [5];
       delete offered.presentation.durationByOption[10];
     }

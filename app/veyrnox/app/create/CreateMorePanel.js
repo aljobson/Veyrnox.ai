@@ -9,7 +9,7 @@ import { CameraPanel } from '../../_components/CameraPanel';
 import Link from 'next/link';
 
 export function CreateMorePanel({
-    tierOptions, t, audioEnabled, toggleVideoSound, activeTier, setResolution, model, duration, models, chooseModel, frame, setFrame, sourceDurationMax,
+    tierOptions, t, audioEnabled, toggleVideoSound, promptSwitches, togglePrompt, activeTier, setResolution, model, duration, models, chooseModel, frame, setFrame, sourceDurationMax,
     fixedDurationLabel, audioDurationControl, audioDuration, invalidAudioDuration, setAudioDuration, number, oddlingTransfer,
     characterOn, setCharacterOn, character, setCharacter, isShort, seed, setSeed, negative, setNegative, loop, setLoop,
     takesCamera, cinemaOn, setCinemaOn, cinema, setCinema
@@ -21,6 +21,14 @@ export function CreateMorePanel({
                 <span aria-hidden="true" className={`h-2 w-2 rounded-full ${audioEnabled ? 'bg-vx-accent' : 'bg-vx-fg-faint'}`} />
                 {t('app.chat.media.generateAudio')}
               </button>}
+              {promptSwitches?.map(({ key, name, on, disabled }) => (
+                <button key={key} type="button" role="switch" aria-checked={on} disabled={disabled}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full border border-vx-border px-3 py-2 text-xs aria-checked:text-vx-accent disabled:opacity-70"
+                  onClick={() => togglePrompt({ key, on })}>
+                  <span aria-hidden="true" className={`h-2 w-2 rounded-full ${on ? 'bg-vx-accent' : 'bg-vx-fg-faint'}`} />
+                  {t('app.chat.media.' + name)}
+                </button>
+              ))}
               {tierOptions.length > 1 && (
                 <ChipSelect assistantTarget="create.resolution" aria-label={t('app.create.resolutionHeading')} options={tierOptions.map((o) => o.id)} value={activeTier?.id} onChange={setResolution} placement="down" icon="frameCorners"
                   formatValue={tierLabel}

@@ -23,7 +23,7 @@ export function useCreateSubmit({
     modelId, draftRecovery, attachConverting, sourcesConverting, inFlight: inFlightRef, sending, generating, model, balance, payable,
     unsupportedSource, setError, catalogStatus, sourceBlocked, templateData, templateBlocked, animationMismatch, needsReattach,
     overLimit, missingSource, missingConsent, missingPrompt, promptTooLong, promptLimit, number, missingVoice, invalidAudioDuration, setSending,
-    duration, isShort, aspectOptions, aspect, continuation: continuationRef, formIdentity, n, unitCost, quote, finalPrompt, activeTier, audioEnabled, seed,
+    duration, isShort, aspectOptions, aspect, continuation: continuationRef, formIdentity, n, unitCost, quote, finalPrompt, activeTier, audioEnabled, promptInputs, seed,
     negative, voice, audioDuration, loop, uploadSource, strictOwnerProofSources, presetParam, startJobs, addJob,
     activeTemplate, keptTemplate, reloadCatalog, setBatchView, clearJobs, setContinuationError, job, router
 }) {
@@ -131,6 +131,7 @@ export function useCreateSubmit({
     const inputs = isShort ? { topic: prompt.trim() } : {
       prompt: finalPrompt(),
       aspect_ratio: aspectOptions.length ? aspect : undefined,
+      ...promptInputs,
       audio_enabled: model.audioOptions?.length > 1 ? audioEnabled : undefined,
       resolution: activeTier && activeTier.id !== model.resolutionTiers.base ? activeTier.id : undefined,
       duration_seconds: !model.swap && model.kind === 'video' ? Number(duration.replace('s', '')) : undefined,
