@@ -13,7 +13,7 @@ async function person(role){const auth=randomUUID();await q('INSERT INTO auth.us
 async function refuses(fn,code){await q('SAVEPOINT refused');try{await assert.rejects(fn,e=>e.code===code);}finally{await q('ROLLBACK TO SAVEPOINT refused');}}
 try {
  await q('BEGIN');const read=name=>readFile(new URL('../packages/db/schema/supabase/'+name+'.sql',import.meta.url),'utf8');
- const migration=await read('0431_admin_telemetry'),totals=await read('0761_traffic_daily_totals');await q(migration);await q(migration);await q(totals);await q(totals);
+ const migration=await read('0431_admin_telemetry'),totals=await read('0761_traffic_daily_totals'),split=await read('0765_traffic_bot_split');await q(migration);await q(migration);await q(totals);await q(split);await q(split);
  await q('DELETE FROM public.traffic_hourly');await q('DELETE FROM public.route_usage_hourly');
  const owner=await person('owner'),ordinary=await person(),finance=await person('finance');
  for(const u of [ordinary,finance]){await refuses(()=>call('admin_traffic_summary',[u.auth,30]),'42501');await refuses(()=>call('admin_endpoint_usage',[u.auth]),'42501');}
@@ -31,7 +31,7 @@ try {
  assert.equal((await call('telemetry_ingest',[JSON.stringify([traffic])])).accepted,1);
  const small=await call('admin_traffic_summary',[owner.auth,30]);
  assert.deepEqual(small.paths,[],'four-view hourly tuple is suppressed');
- assert.deepEqual(small.days,[],'a day with four views in all stays blank');assert.equal(small.small_hidden,true,'the page can say that something is hidden');
+ assert.deepEqual(small.days,[{day:hour.slice(0,10),views:0,bots:0,others:null}],'four views are marked as hidden, and the count is not given');assert.equal(small.small_hidden,true,'the page can say that something is hidden');
  assert.deepEqual((await call('admin_endpoint_usage',[owner.auth])).usage,[],'three-call hourly tuple is suppressed');
  // Deploy skew must not discard the known rows sharing an unknown-pattern batch.
  assert.equal((await call('telemetry_ingest',[JSON.stringify([traffic,route,{...traffic,path_pattern:'/future/private-path'},{...route,route_pattern:'/api/future/private-path'}])])).accepted,4);
@@ -46,7 +46,7 @@ try {
  await call('telemetry_ingest',[JSON.stringify([rare])]);
  let report=await call('admin_traffic_summary',[owner.auth,30]);
  for(const [key,field,value]of [['paths','path_pattern','/about'],['countries','country','FR'],['devices','device','tablet'],['referrers','referrer_host','bing.com']])assert.ok(!report[key].some(r=>r[field]===value));
- assert.deepEqual(report.days,[{day:hour.slice(0,10),views:12}],'the day counts every stored view, also from hidden cells');
+ assert.deepEqual(report.days,[{day:hour.slice(0,10),views:12,bots:0,others:12}],'the day counts every stored view, also from hidden cells');
  assert.equal(report.countries.reduce((n,r)=>n+r.views,0),6,'the breakdowns still leave small cells out');assert.equal(report.small_hidden,true);
  await call('telemetry_ingest',[JSON.stringify([{...rare,views:1}])]);
  report=await call('admin_traffic_summary',[owner.auth,30]);assert.equal(report.paths.find(r=>r.path_pattern==='/about').views,5,'threshold is inclusive');
@@ -59,6 +59,18 @@ try {
  const window=await call('admin_traffic_summary',[owner.auth,1]),sum=rows=>rows.reduce((n,r)=>n+Number(r.views),0);
  const hidden=Number((await one('SELECT sum(views) AS n FROM public.traffic_hourly WHERE views<5')).n);
  for(const key of ['paths','countries','devices','referrers'])assert.equal(sum(window.days)-sum(window[key]),hidden,key+' covers the same hours as the daily figure');
+ // Bots and everyone else: a side under five is hidden, and the total cannot be used to work it out.
+ const sides=async(bots,others)=>{
+  await q('DELETE FROM public.traffic_hourly');
+  for(const [device,views]of [['bot',bots],['desktop',Math.ceil(others/2)],['mobile',Math.floor(others/2)]])if(views)await q("INSERT INTO public.traffic_hourly VALUES($1,'/','US',$2,'direct',$3)",[hour,device,views]);
+  const {day,...row}=(await call('admin_traffic_summary',[owner.auth,1])).days[0];assert.equal(day,hour.slice(0,10));return row;
+ };
+ assert.deepEqual(await sides(512,43),{views:555,bots:512,others:43});
+ assert.deepEqual(await sides(512,4),{views:512,bots:512,others:null},'the total must not give away four visitors');
+ assert.deepEqual(await sides(4,43),{views:43,bots:null,others:43});
+ assert.deepEqual(await sides(5,5),{views:10,bots:5,others:5},'the threshold is inclusive');
+ assert.deepEqual(await sides(3,3),{views:0,bots:null,others:null},'two hidden sides do not add up to a shown total');
+ assert.deepEqual(await sides(9,0),{views:9,bots:9,others:0},'none is not the same as hidden');
  await q("INSERT INTO public.traffic_hourly VALUES(now()-interval '91 days','other','ZZ','other','other',1)");await call('telemetry_ingest',['[]']);
  assert.equal((await one("SELECT count(*)::int n FROM public.traffic_hourly WHERE hour<now()-interval '90 days'")).n,0);
  for(const table of ['traffic_hourly','route_usage_hourly']) {
@@ -67,7 +79,7 @@ try {
   const columns=await q('SELECT column_name FROM information_schema.columns WHERE table_schema=\'public\' AND table_name=$1',[table]);assert.ok(columns.every(r=>!/(ip|user_id|cookie|url|agent)/.test(r.column_name)));
  }
  assert.deepEqual((await one("SELECT proconfig,prosecdef,has_function_privilege('anon',oid,'EXECUTE') anon,has_function_privilege('authenticated',oid,'EXECUTE') signed_in,has_function_privilege('service_role',oid,'EXECUTE') worker FROM pg_proc WHERE oid='public.admin_traffic_summary(uuid,int)'::regprocedure")),{proconfig:['search_path=""'],prosecdef:true,anon:false,signed_in:false,worker:true});
- await q(migration);await q(migration);await q(totals);await q(totals);
+ await q(migration);await q(migration);await q(totals);await q(split);await q(split);
  for(const fn of ['reconcile_balances','reconcile_free_credits','reconcile_subscription_credits'])assert.deepEqual(await q('SELECT * FROM public.'+fn+'()'),[]);
  console.log('S5 telemetry: bounds, privacy shape, permissions, aggregation, retention, RLS and replay passed');
 }finally{await q('ROLLBACK');await c.end();}

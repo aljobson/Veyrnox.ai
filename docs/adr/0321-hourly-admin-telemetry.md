@@ -40,3 +40,17 @@ This replaces one part of the decision above, that daily totals leave out the sa
 What this gives away: the daily figure minus a breakdown is the number of views that were left out. It does not say which page, country, device or referrer they had. Someone who refreshes the page through the day can see the current day's figure rise. Only an administrator with the `traffic` permission can read either. This is less protection than the first design. The owner decides whether to accept that by merging this amendment.
 
 Endpoint totals keep the first design.
+
+## Amendment 3 — Bots and everyone else are counted apart (2026-12-27)
+
+On the first full morning most stored views came from bots, so one daily bar read as visitors. The owner asked for bots to be shown separately.
+
+From migration 0765 each day has `bots` (device class `bot`) and `others` (every other device class):
+
+- A part with 1 to 4 views that day is null, not a number. None is 0, so the page can tell "none" from "hidden".
+- `views` adds up only the parts that are shown. If it kept the full sum, the total less the bots would give away a handful of visitors. This narrows amendment 2: the daily figure can now be up to 4 views short for a day with one hidden part. A day with both parts hidden comes back with `views` 0.
+- The page, country, device and referrer breakdowns do not change.
+
+What this gives away: for each day, whether a part had 1 to 4 views. The count itself stays hidden.
+
+"Everyone else" is not a count of people. The class comes from words in the user agent, so a bot that calls itself a browser lands there, and so do the administrators' own visits.
