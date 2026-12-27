@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { videoPromptOptions, changeVideoPromptOption } from '../app/veyrnox/_lib/videoPromptOptions.mjs';
+import { nativeTrials, availableTrials } from '../lib/nativeTrials.js';
 import { liteProof } from '../lib/veoLiteProof.mjs';
 import { buildRequest as crunBuild } from '../packages/adapters/crun.js';
 import { buildRequest as kieBuild, parseEndpoint as kieParse } from '../packages/adapters/kie.js';
@@ -67,15 +68,15 @@ test('kie Veo stays a 720p-only fallback: a 1080p or 4k job can never hop to veo
     assert.equal(providerFor('kie').check(capabilityFor('veo:veo3_lite'), { provider_endpoint: 'veo:veo3_lite' }, { prompt: 'a boat' }).ok, true);
 });
 
-function gateway(t, id = 'veo-3.1-lite-kie', endpoint = LITE, base = 23, { admin = false, replay = false } = {}) {
-    const image = endpoint === 'crun:google/nano-banana-pro';
+function gateway(t, id = 'veo-3.1-lite-kie', endpoint = LITE, base = 23, { admin = false, replay = false, staged = false } = {}) {
+    const image = endpoint === 'crun:google/nano-banana-pro' || endpoint.startsWith('crun:openai/gpt-image-');
     const calls = [];
     t.mock.method(console, 'error', () => {});
     t.mock.method(console, 'warn', () => {});
     t.mock.method(globalThis, 'fetch', async (target, init = {}) => {
         const url = new URL(String(target)), body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
         calls.push({ url, body });
-        if (url.pathname === '/rest/v1/model_catalog') return Response.json([{ id, provider: 'crun', provider_endpoint: endpoint, modality: image ? 'text-to-image' : 'text-to-video', credits_5s: base, active: true, gated_flag: false, free_allowance_per_day: 0 }]);
+        if (url.pathname === '/rest/v1/model_catalog') return Response.json([{ id, provider: 'crun', provider_endpoint: endpoint, modality: image ? 'text-to-image' : 'text-to-video', credits_5s: base, active: !staged, gated_flag: staged, free_allowance_per_day: 0 }]);
         if (url.pathname === '/rest/v1/users') return Response.json([{ id: AUTH, is_admin: admin }]);
         if (url.pathname.endsWith('/rpc/ledger_debit')) return Response.json({ ok: true, job_id: JOB, balance_after: 100, idempotent: replay });
         if (url.pathname.includes('/rpc/')) return Response.json({ ok: true });
@@ -316,4 +317,64 @@ for (const [name, inputs, extras = {}] of [
     assert.ok(r.status >= 400);
     assert.equal(g.debit(), undefined);
     assert.equal(g.crun(), undefined);
+});
+
+function trialGateway(t, trial, { admin = true, staged = true, replay = false, price = trial.credits, model = trial.model } = {}) {
+    const before = process.env.APP_RUNTIME_FLAGS;
+    t.after(() => { if (before === undefined) delete process.env.APP_RUNTIME_FLAGS; else process.env.APP_RUNTIME_FLAGS = before; });
+    process.env.APP_RUNTIME_FLAGS = JSON.stringify({ ownerProof: true });
+    return gateway(t, trial.id, 'crun:' + model, price, { admin, staged, replay });
+}
+test('preview trials have one key and one exact price per model', () => {
+    assert.equal(new Set(nativeTrials.map(x => x.order.idempotency_key)).size, 5);
+    assert.deepEqual(nativeTrials.map(x => x.credits), [173,90,23,3,3]);
+});
+for (const trial of nativeTrials) {
+    test('owner-only fixed request: ' + trial.id, async t => {
+        const g = trialGateway(t,trial);
+        const r = await proofRequest(trial.order);
+        assert.equal(r.status,200,JSON.stringify(await r.clone().json()));
+        assert.equal(g.debit().p_credits,trial.credits);
+        assert.equal(g.debit().p_inputs.owner_proof,true);
+        assert.equal(g.crun().model,trial.model);
+        const input = g.crun().input;
+        assert.equal(input.prompt,trial.order.inputs.prompt);
+        assert.equal(input.resolution.toLowerCase(),trial.size.toLowerCase());
+        assert.equal(input.aspect_ratio,trial.image ? '1:1' : '16:9');
+        if (trial.image) assert.equal(input.n,1);
+        else assert.equal(input.duration,5);
+    });
+    test('idempotent trial replay: ' + trial.id,async t => {
+        const g = trialGateway(t,trial,{replay:true});
+        assert.equal((await (await proofRequest(trial.order)).json()).job_id,JOB);
+        assert.equal(g.crun(),undefined);
+    });
+}
+for (const [name,options,change,headers] of [
+    ['non-owner',{admin:false}], ['public row',{staged:false}], ['different endpoint',{model:'happywan-t2v'}],
+    ['stale price',{price:172}], ['weaker session',{}, {}, {'x-veyrnox-auth-aal':'aal1'}],
+    ['OAuth',{}, {}, {'x-veyrnox-auth-client-id':'client'}], ['another key',{}, {idempotency_key:'unrelated-key-v2'}],
+    ['replaced prompt',{}, {inputs:{...nativeTrials[0].order.inputs,prompt:'Other'}}],
+    ['missing ceiling',{}, {max_charge_credits:undefined}], ['replaced duration',{}, {inputs:{...nativeTrials[0].order.inputs,duration_seconds:45}}],
+    ['added fields',{}, {references:[]}], ['wrong model',{}, {model_id:nativeTrials[1].id}],
+]) test('trial rejects ' + name + ' before debit',async t => {
+    const g=trialGateway(t,nativeTrials[0],options);
+    const r=await proofRequest({...nativeTrials[0].order,...change},headers);
+    assert.ok(r.status>=400);
+    assert.equal(g.debit(),undefined);
+    assert.equal(g.crun(),undefined);
+});
+
+test('owner sees staged offers only once and receives no private endpoint names',async()=>{
+    const read=async(table,args)=>{
+        if(table==='jobs'){
+            assert.match(args.filter,/^user_id=eq\.owner&/);
+            return [{idempotency_key:nativeTrials[0].order.idempotency_key}];
+        }
+        return nativeTrials.map((t,i)=>({id:t.id,provider:'crun',provider_endpoint:'crun:'+t.model,
+            credits_5s:t.credits,active:i===1,gated_flag:true,modality:t.image?'text-to-image':'text-to-video'}));
+    };
+    const items=await availableTrials('owner',read,{});
+    assert.deepEqual(items.map(x=>x.order),nativeTrials.slice(2).map(x=>x.order));
+    assert.doesNotMatch(JSON.stringify(items),/crun:|openai\//);
 });
