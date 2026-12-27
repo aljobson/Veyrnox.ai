@@ -297,6 +297,12 @@ function movedToCredits(field, text) {
 }
 
 const rewordedCopyKnowledge = new Map([
+    // Publish QA, 2026-12-26: buttons name what they delete, and the wording says what an import and a plan do.
+    ["Delete Autolist", "Delete {name}?"],
+    ["Delete queue", "Delete {name}?"],
+    ["Headers: external_id, name, tags, subscription_status, notes. Separate tags with |. Missing consent status defaults to unknown.",
+     "Headers: external_id, name, tags, subscription_status, notes. Separate tags with |. If a contact already exists, a column you leave out keeps what is saved, and an empty tags or notes cell clears it."],
+    ["They require the Publish Plan and the inbox workflows rollout switch.", "Inbox workflows are included with the Publish Plan."],
     ['You can stop renewal here. An unused initial cycle may qualify for a full cooling-off refund within fourteen days. Terms · Privacy',
      'You can stop renewal on the credits page. An unused initial cycle may qualify for a full cooling-off refund within fourteen days. Terms · Privacy'],
     ["Lines are never edited.", "Your full history stays in your account."],

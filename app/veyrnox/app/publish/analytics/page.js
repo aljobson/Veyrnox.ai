@@ -188,7 +188,7 @@ function DashboardView({ report }) {
 
 function PortfolioAnalytics({ accounts, range, comparisonRange, includeContent }) {
   const { t, locale, whole } = useAnalyticsFormats();
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(null), [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -210,10 +210,10 @@ function PortfolioAnalytics({ accounts, range, comparisonRange, includeContent }
         setResult({ summary: summarizePortfolio(entries), comparison, failed: settled.length - entries.length });
       });
     return () => { active = false; };
-  }, [accounts, range.from, range.to, comparisonRange?.from, comparisonRange?.to]);
+  }, [accounts, range.from, range.to, comparisonRange?.from, comparisonRange?.to, attempt]);
 
   if (result === null) return <p className="text-sm text-vx-fg-muted">{t("app.publish.analytics.loadingAccounts")}</p>;
-  if (result.summary.accounts === 0) return <p role="alert" className="text-sm text-vx-danger">{t("app.publish.analytics.accountsFailed")}</p>;
+  if (result.summary.accounts === 0) return <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-vx-danger"><p>{t("app.publish.analytics.accountsFailed")}</p><button type="button" className={button} onClick={() => { setResult(null); setAttempt((n) => n + 1); }}>{t("recovery.retry")}</button></div>;
   const summary = result.summary;
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">

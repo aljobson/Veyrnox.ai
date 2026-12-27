@@ -7,6 +7,7 @@ import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const INTERVALS = new Set([30, 60, 180, 360, 720, 1440]);
 function setup(req) {
   const authId = req.headers.get('x-veyrnox-auth-id');
@@ -19,7 +20,8 @@ function setup(req) {
 function mapped(result) {
   if (result?.ok) return null;
   const code = result?.code;
-  const status = code === 'PLAN_REQUIRED' ? 402 : code === 'FORBIDDEN' ? 403
+  if (code === 'PLAN_REQUIRED') return NextResponse.json({ error: 'publish_plan_required' }, { status: 402 });
+  const status = code === 'FORBIDDEN' ? 403
     : ['BRAND_NOT_FOUND', 'AUTOLIST_NOT_FOUND'].includes(code) ? 404
       : ['AUTOLIST_NAME_TAKEN', 'AUTOLIST_LIMIT'].includes(code) ? 409
         : code?.startsWith('INVALID_') ? 400 : 502;
@@ -46,16 +48,17 @@ export async function GET(req) {
 
 export async function PUT(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
-  let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+  let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
   const id = body?.id == null ? null : body.id;
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const captionTemplate = typeof body?.captionTemplate === 'string' ? body.captionTemplate.trim() : '';
   const feedUrl = safeFeedUrl(body?.feedUrl);
-  if ((id !== null && !isUuidLoose(id)) || !isUuidLoose(body?.queueId || '') || !name || name.length > 80 || !feedUrl
+  if ((id !== null && !isUuidLoose(id)) || !isUuidLoose(body?.queueId || '') || !name || name.length > 80
     || !validTemplate(captionTemplate) || !INTERVALS.has(body?.refreshIntervalMinutes)
     || typeof body?.enabled !== 'boolean' || typeof body?.autoSchedule !== 'boolean') {
     return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   }
+  if (!feedUrl) return NextResponse.json({ error: 'invalid_feed_url' }, { status: 400 });
   const limited = await socialPostWriteLimit(authId, cfg); if (limited) return limited;
   const brand = await resolveBrand(authId, cfg, 'api/v1/social/autolists:PUT', { request: req, allowedRoles: ['owner', 'manager', 'editor'] });
   if (brand.error) return brand.error;

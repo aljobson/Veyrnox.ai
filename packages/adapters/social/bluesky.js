@@ -31,15 +31,24 @@ export async function refreshAccessToken(_cfg, token, fetcher = fetch) {
     const { jwt, pds } = unpack(token);
     return session(await jsonRequest(`${pds}/xrpc/com.atproto.server.refreshSession`, { method: 'POST', headers: bearer(jwt) }, fetcher), pds);
 }
+/** Bluesky shows a link as plain words unless the post marks where it is, counted in UTF-8 bytes. */
+export function linkFacets(text) {
+    const size = (value) => new TextEncoder().encode(value).length;
+    return [...text.matchAll(/https:\/\/\S+/g)].map(({ 0: uri, index }) => ({
+        index: { byteStart: size(text.slice(0, index)), byteEnd: size(text.slice(0, index)) + size(uri) },
+        features: [{ $type: 'app.bsky.richtext.facet#link', uri }],
+    }));
+}
 export async function publishPost(token, { externalAccountId, caption, mediaType, mediaUrl, media, targetId }, fetcher = fetch, beforePublish = async () => {}) {
-    if (media === undefined) requireImage(mediaType);
+    const isText = mediaType === 'text';
+    if (media === undefined && !isText) requireImage(mediaType);
     if ([...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(caption)].length > 300) throw new Error('caption_too_long');
     const { jwt, pds } = unpack(token);
     // A deterministic record key makes a retry after a lost provider response
     // overwrite the same record, rather than creating another public post.
     if (!/^[0-9a-f-]{36}$/i.test(targetId || '')) throw new Error('invalid_target');
     const rkey = targetId.replaceAll('-', '');
-    const items = imageItems(media, mediaType, mediaUrl, 4);
+    const items = isText ? [] : imageItems(media, mediaType, mediaUrl, 4);
     const images = [];
     for (const item of items) {
         const { bytes, mime } = await readImage(item.mediaUrl, 1000000, fetcher);
@@ -50,7 +59,7 @@ export async function publishPost(token, { externalAccountId, caption, mediaType
     await beforePublish();
     const data = await jsonRequest(`${pds}/xrpc/com.atproto.repo.putRecord`, { ...jsonBody({ repo: externalAccountId, collection: 'app.bsky.feed.post', rkey,
         record: { $type: 'app.bsky.feed.post', text: caption, createdAt: new Date().toISOString(),
-            embed: { $type: 'app.bsky.embed.images', images } } }),
+            ...(isText ? { facets: linkFacets(caption) } : { embed: { $type: 'app.bsky.embed.images', images } }) } }),
         headers: { ...bearer(jwt), 'Content-Type': 'application/json' } }, fetcher);
     if (!data.uri) throw new Error('missing_post_id');
     return { platformPostId: data.uri, platformPostUrl: `https://bsky.app/profile/${encodeURIComponent(externalAccountId)}/post/${rkey}` };

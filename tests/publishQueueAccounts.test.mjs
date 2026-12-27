@@ -6,6 +6,7 @@ import ts from 'typescript';
 import * as helpers from '../app/veyrnox/_lib/publishQueueAccounts.js';
 import { translator } from '../lib/i18n/translate.mjs';
 import messages from '../lib/i18n/messages/app/en/publish-queues.mjs';
+import { zoneName } from '../lib/social/zoneName.js';
 
 const { queueAccountEligible, splitQueueAccounts, queueSaveAccountIds } = helpers;
 const active = id => ({ id, status: 'active', network: 'instagram', display_name: id });
@@ -58,6 +59,7 @@ function editor(initialAccounts = [active('A'), active('B')], savedIds = ['A', '
   };
   const require = createRequire(import.meta.url);
   const mocks = {
+    '../../../../../lib/social/zoneName.js': { zoneName },
     react,
     '../../../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) },
     '../../../../../lib/i18n/translate.mjs': { pluralKey: () => 'app.publish.queues.slots.other', tOr: (translate, key, fallback) => translate.messages[key] ? translate(key) : fallback },
@@ -71,10 +73,10 @@ function editor(initialAccounts = [active('A'), active('B')], savedIds = ['A', '
     },
   };
   const compiled = ts.transpileModule(source + '\nexport { Queues };', { compilerOptions: { jsx: ts.JsxEmit.React, jsxFactory: 'React.createElement', module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', 'React', compiled)(id => mocks[id] || (id === 'react/jsx-runtime' ? require(id) : {}), module, module.exports, react);
+  const loaded = { exports: {} };
+  new Function('require', 'module', 'exports', 'React', compiled)(id => mocks[id] || (id === 'react/jsx-runtime' ? require(id) : {}), loaded, loaded.exports, react);
   let tree;
-  function render() { cursor = 0; tree = module.exports.Queues(); first = false; return tree; }
+  function render() { cursor = 0; tree = loaded.exports.Queues(); first = false; return tree; }
   function nodes(node = tree) { return node && typeof node === 'object' ? [node, ...(node.props?.children || []).flatMap(child => nodes(child))] : []; }
   function text(node) { return typeof node === 'string' ? node : (node?.props?.children || []).map(text).join(''); }
   function button(label) { const buttons = nodes().filter(node => node.type === 'button'); const found = buttons.find(node => text(node) === label) || buttons.find(node => text(node).includes(label)); assert.ok(found, `button: ${label}`); return found; }

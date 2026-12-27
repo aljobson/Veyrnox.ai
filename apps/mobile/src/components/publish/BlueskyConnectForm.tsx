@@ -20,13 +20,14 @@ export function BlueskyConnectForm({ api, onCancel }: { api: ApiClient; onCancel
     }, [api]);
     async function submit() {
         if (running.current) return;
-        if (!BLUESKY_HANDLE_RE.test(handle) || handle.length > 253) return setError('publishDepth.bluesky.badHandle');
+        const name = handle.trim().replace(/^@/, '');
+        if (!BLUESKY_HANDLE_RE.test(name) || name.length > 253) return setError('publishDepth.bluesky.badHandle');
         if (!BLUESKY_APP_PASSWORD_RE.test(password)) return setError('publishDepth.bluesky.format');
         const secret = password;
         setPassword(''); // Clear the controlled field before awaiting the one-time exchange.
         running.current = true; setBusy(true); setError(null);
         const token = generation.current, user = getCacheUser();
-        const out = await connectBluesky(api, handle, secret);
+        const out = await connectBluesky(api, name, secret);
         if (token !== generation.current || user !== getCacheUser()) return;
         if (out.kind === 'connected') setDone(true);
         else setError(out.kind === 'error' ? out.key : 'publishDepth.bluesky.failed');

@@ -11,9 +11,12 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { touchTarget } from '../../../lib/a11y';
 import { t } from '../../../lib/i18n';
+import { createPageReader, type Page, type Shown } from '../../../lib/pageReader';
 import { STATUSES, contactsErrorKey, fetchContacts, type Contact, type Subscription } from '../../../lib/publishContacts';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { colors, LIST_END_PADDING } from '../../../theme';
+
+const contactId = (c: Contact) => `${c.accountId}:${c.externalId}`;
 
 export default function Contacts() {
     const api = usePublishApi();
@@ -25,16 +28,36 @@ export default function Contacts() {
     const [status, setStatus] = useState<Subscription | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [hasMore, setHasMore] = useState(false);
+    const [reader] = useState(() => createPageReader<Contact, string, Page<Contact, string>>(contactId));
+    const read = useCallback(async (cursor: string | null) => {
+        const page = await fetchContacts(api, { search, status, cursor });
+        return { rows: page.contacts, next: page.nextCursor };
+    }, [api, search, status]);
+
+    const show = useCallback((shown: Shown<Contact, unknown> | null) => {
+        if (!shown) return;
+        setContacts(shown.rows);
+        setHasMore(shown.hasMore);
+        setError(null);
+    }, []);
 
     const load = useCallback(async () => {
         try {
-            setContacts((await fetchContacts(api, { search, status })).contacts);
-            setError(null);
+            show(await reader.reload(read));
         } catch (err) {
             setContacts(null);
             setError(t(contactsErrorKey(err)));
         }
-    }, [api, search, status]);
+    }, [read, reader, show]);
+
+    async function loadMore() {
+        try {
+            show(await reader.more(read));
+        } catch (err) {
+            setError(t(contactsErrorKey(err)));
+        }
+    }
 
     useFocusEffect(useCallback(() => { void load(); }, [load]));
     const locked = !contacts && isPlanLockMessage(error);
@@ -59,7 +82,9 @@ export default function Contacts() {
             ) : (
                 <FlatList
                     data={contacts}
-                    keyExtractor={(c) => `${c.accountId}:${c.externalId}`}
+                    keyExtractor={contactId}
+                    onEndReached={() => { void loadMore(); }}
+                    ListFooterComponent={error ? <LoadError message={error} onRetry={() => { void loadMore(); }} /> : hasMore ? <ActivityIndicator color={colors.accent} /> : undefined}
                     contentContainerStyle={{ paddingBottom: LIST_END_PADDING }}
                     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
                     ListEmptyComponent={<Text style={styles.muted}>{t('contacts.none')}</Text>}

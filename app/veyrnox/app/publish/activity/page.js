@@ -9,12 +9,14 @@ import { AppNav } from '../../../_components/NavBar';
 import { Main } from '../../../_components/Main';
 import { getSession, onSessionChange } from '../../../../lib/authClient';
 import { listSocialActivity } from '../../../../lib/socialActivityClient';
+import { NETWORKS } from '../../../../lib/socialConnectClient';
 import BrandSwitcher from '../BrandSwitcher';
 import { activityLabel, activityLoadError } from '../../../_lib/publishPresentation';
 import { BrandName } from '../../../_components/BrandName';
 
 const currentAccount = () => getSession()?.user?.id || '';
 const noAccount = () => '';
+const networkLabel = (key) => NETWORKS.find((n) => n.key === key)?.label || key;
 const button = 'rounded-full border border-vx-border px-4 py-2 text-sm font-bold';
 
 export default function PublishActivityPage() {
@@ -50,7 +52,7 @@ function Activity() {
   return <div className="space-y-4">
     {notice && <p role="status" className="text-sm text-vx-fg-muted">{activityNotice(t, locale, notice)}</p>}
     {events.length === 0 ? <p className="rounded-2xl border border-vx-border p-5 text-sm text-vx-fg-muted">{t("app.publish.activity.empty")}</p> : <ol className="divide-y divide-vx-border rounded-2xl border border-vx-border">{events.map((event) => <li key={`${event.source}-${event.id}`} className="flex flex-wrap items-start justify-between gap-3 p-4">
-    <div><p className="font-bold">{tOr(t, `app.publish.activity.action.${event.action}`, locale === 'en' ? activityLabel(event.action) : t('app.publish.activity.unknown'))}</p><p className="mt-1 break-all text-sm text-vx-fg-muted">{event.actor_email} · {tOr(t, `app.publish.activity.source.${event.source}`, event.source)}</p></div>
+    <div><p className="font-bold">{tOr(t, `app.publish.activity.action.${event.action}`, locale === 'en' ? activityLabel(event.action) : t('app.publish.activity.unknown'))}{event.detail?.network && ` · ${tOr(t, `app.publish.network.${event.detail.network}`, networkLabel(event.detail.network))}`}</p><p className="mt-1 break-all text-sm text-vx-fg-muted">{event.actor_email} · {tOr(t, `app.publish.activity.source.${event.source}`, event.source)}</p></div>
     <time className="text-xs text-vx-fg-muted" dateTime={event.created_at}>{time.format(new Date(event.created_at))}</time>
   </li>)}</ol>}
     {error && <ActivityError error={error} />}

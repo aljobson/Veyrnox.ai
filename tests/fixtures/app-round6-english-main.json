@@ -76,7 +76,7 @@
   },
   {
     "area": "contactImport",
-    "text": "Add contactsAdd one person or import up to 250 contacts for a connected account.Add oneImport CSVConnected accountChoose an accountCSV fileHeaders: external_id, name, tags, subscription_status, notes. Separate tags with |. Missing consent status defaults to unknown.Import contacts",
+    "text": "Add contactsAdd one person or import up to 250 contacts for a connected account.Add oneImport CSVConnected accountChoose an accountCSV fileHeaders: external_id, name, tags, subscription_status, notes. Separate tags with |. If a contact already exists, a column you leave out keeps what is saved, and an empty tags or notes cell clears it.Import contacts",
     "labels": [
       "aria-label=\"Contact input method\""
     ]

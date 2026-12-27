@@ -110,7 +110,8 @@ export async function fetchConnectedAccount(accessToken, fetcher = fetch) {
  * network's v1 MVP scope. Throws UNSUPPORTED_MEDIA_TYPE for anything else
  * so the caller fails the target cleanly instead of silently dropping it. */
 export async function publishPost(accessToken, { externalAccountId, caption, mediaType, mediaUrl, media }, fetcher = fetch, beforePublish = async () => {}) {
-    if (media === undefined && mediaType !== 'image') {
+    const isText = mediaType === 'text';
+    if (media === undefined && mediaType !== 'image' && !isText) {
         const err = new Error(`unsupported media type: ${mediaType}`);
         err.code = 'UNSUPPORTED_MEDIA_TYPE';
         throw err;
@@ -123,7 +124,7 @@ export async function publishPost(accessToken, { externalAccountId, caption, med
         ...extra,
     });
 
-    const items = imageItems(media, mediaType, mediaUrl, 9);
+    const items = isText ? [] : imageItems(media, mediaType, mediaUrl, 9);
     const ids = [];
     for (const item of items) {
         const initRes = await fetcher(`${API_BASE}/rest/images?action=initializeUpload`, {
@@ -166,7 +167,7 @@ export async function publishPost(accessToken, { externalAccountId, caption, med
             commentary: caption || '',
             visibility: 'PUBLIC',
             distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] },
-            content: ids.length === 1 ? { media: { id: ids[0] } } : { multiImage: { images: ids.map(id => ({ id })) } },
+            ...(isText ? {} : { content: ids.length === 1 ? { media: { id: ids[0] } } : { multiImage: { images: ids.map(id => ({ id })) } } }),
             lifecycleState: 'PUBLISHED',
             isReshareDisabledByAuthor: false,
         }),

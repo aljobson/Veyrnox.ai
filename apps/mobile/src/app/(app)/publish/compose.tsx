@@ -167,8 +167,10 @@ export default function Compose() {
             ]);
             return;
         }
-        const answer = when.kind === 'now' ? t('publish.thispoststonowandispublic', { value1: where }) : t('publish.thisschedulesaposttoforYou', { value1: where, value2: when.at.toLocaleString(formatLocale(undefined), { dateStyle: 'medium', timeStyle: 'short' }) });
-        Alert.alert(when.kind === 'now' ? t('publish.postnow') : t('publish.schedulethispost'), answer, [
+        // YouTube can be unlisted or private, so the confirmation may not call the post public.
+        const hidden = showYoutube && draft.youtubeVisibility !== undefined && draft.youtubeVisibility !== 'public' ? `\n\nYouTube: ${t(`publishParity.youtube.${draft.youtubeVisibility}`)}` : '';
+        const summary = when.kind === 'now' ? t(hidden ? 'publish.thispostsnow' : 'publish.thispoststonowandispublic', { value1: where }) : t('publish.thisschedulesaposttoforYou', { value1: where, value2: when.at.toLocaleString(formatLocale(undefined), { dateStyle: 'medium', timeStyle: 'short' }) });
+        Alert.alert(when.kind === 'now' ? t('publish.postnow') : t('publish.schedulethispost'), `${summary}${hidden}`, [
             { text: t('publish.cancel2'), style: 'cancel' },
             { text: when.kind === 'now' ? t('publish.postnow2') : t('publish.schedule'), onPress: () => { if (!preparingRef.current && stillCurrent()) void send(draft, now, stillCurrent); } },
         ]);

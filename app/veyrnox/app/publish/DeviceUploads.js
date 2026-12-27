@@ -4,10 +4,12 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import { listSocialUploads, uploadSocialFile, removeSocialUpload } from '../../../lib/socialUploadsClient.js';
-import { checkSocialUpload } from '../../../../lib/social/uploadPolicy.js';
+import { checkSocialUpload, SOCIAL_UPLOAD_TYPES } from '../../../../lib/social/uploadPolicy.js';
 import { ConfirmDialog } from '../../_components/ConfirmDialog.js';
 import { toggleMedia } from '../../../../lib/social/carouselSelection.js';
 import { Icon } from '../../_components/Icon.js';
+import { needsConversion, prepareUpload, UploadConvertError } from '../../_lib/uploadConvert.mjs';
+import { fileMediaType } from '../../../../lib/uploadInputTypes.mjs';
 
 const button = 'vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-accent disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent';
 const primaryButton = `${button} border-vx-accent bg-vx-accent text-vx-accent-ink hover:border-vx-accent`;
@@ -16,6 +18,9 @@ const transferSteps = [
     { id: 'uploading', labelKey: 'app.publish.uploads.transfer.upload' },
     { id: 'checking', labelKey: 'app.publish.uploads.transfer.check' },
 ];
+// What an iPhone saves. No network takes these, so the browser turns them into JPEG and MP4 first.
+const IPHONE_TYPES = ['image/heic', 'image/heif', 'video/quicktime'];
+const accept = [...SOCIAL_UPLOAD_TYPES, ...IPHONE_TYPES, '.heic', '.heif', '.mov'].join(',');
 const errorCopy = (translate, code) => tOr(translate, `app.publish.uploads.error.${code}`, translate('app.publish.uploads.failed'));
 
 function transferStatus(translate, transfer) {
@@ -45,6 +50,7 @@ export default function DeviceUploads({ selected = [], max = 1, onSelect, onBusy
     const [notice, setNotice] = useState('');
     const [transfer, setTransfer] = useState(null);
     const [consent, setConsent] = useState(false);
+    const [converting, setConverting] = useState(false);
     const [removing, setRemoving] = useState(null);
     const [confirmRemove, setConfirmRemove] = useState(null);
     const [focusReadyId, setFocusReadyId] = useState('');
@@ -52,6 +58,7 @@ export default function DeviceUploads({ selected = [], max = 1, onSelect, onBusy
     const helpId = useId();
     const input = useRef(null);
     const controller = useRef(null);
+    const mounted = useRef(false);
     const readyFocus = useRef(null);
     const uploadAction = useRef(null);
 
@@ -62,6 +69,8 @@ export default function DeviceUploads({ selected = [], max = 1, onSelect, onBusy
             .finally(() => { if (live) setLoading(false); });
         return () => { live = false; controller.current?.abort(); };
     }, [list, t]);
+
+    useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
     useEffect(() => {
         if (focusReadyId && readyFocus.current) {
@@ -75,21 +84,31 @@ export default function DeviceUploads({ selected = [], max = 1, onSelect, onBusy
         }
     }, [files, focusReadyId, restoreUploadFocus, transfer]);
 
-    function chooseFile(event) {
-        const file = event.target.files?.[0];
+    async function chooseFile(event) {
+        const picked = event.target.files?.[0];
         event.target.value = '';
-        if (!file || controller.current) return;
-        const checked = checkSocialUpload(file.type, file.size);
-        if (!checked.ok) {
-            setError(`${errorCopy(t, checked.error)} ${t('app.publish.uploads.transfer.selectionKept')}`);
-            setNotice('');
-            return;
-        }
-        setTransfer({ file, phase: 'local', failedAt: '', progress: 0 });
-        setConsent(false);
+        if (!picked || controller.current || converting) return;
         setError('');
         setNotice('');
+        if (![...SOCIAL_UPLOAD_TYPES, ...IPHONE_TYPES].includes(fileMediaType(picked))) { refuse(errorCopy(t, 'upload_type_not_allowed')); return; }
+        let file;
+        try {
+            if (needsConversion(picked)) setConverting(true);
+            file = await prepareUpload(picked);
+        } catch (err) {
+            if (mounted.current) refuse(t(`app.create.convert.${err instanceof UploadConvertError ? err.code : 'image_unreadable'}`));
+            return;
+        } finally {
+            if (mounted.current) setConverting(false);
+        }
+        if (!mounted.current) return;
+        const checked = checkSocialUpload(file.type, file.size);
+        if (!checked.ok) { refuse(errorCopy(t, checked.error)); return; }
+        setTransfer({ file, phase: 'local', failedAt: '', progress: 0 });
+        setConsent(false);
     }
+
+    const refuse = (reason) => setError(`${reason} ${t('app.publish.uploads.transfer.selectionKept')}`);
 
     async function startUpload() {
         const file = transfer?.file;
@@ -162,12 +181,13 @@ export default function DeviceUploads({ selected = [], max = 1, onSelect, onBusy
             <span className="text-xs font-semibold text-vx-accent">{t('app.publish.uploads.transfer.readyCount', { count: files.length })}</span>
         </div>
         <p id={helpId} className="text-xs leading-5 text-vx-fg-muted">{t('app.publish.uploads.transfer.help')}</p>
-        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,video/mp4" onChange={chooseFile} className="sr-only" tabIndex={-1} aria-hidden="true" />
+        <input ref={input} type="file" accept={accept} onChange={chooseFile} className="sr-only" tabIndex={-1} aria-hidden="true" />
         <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={button} disabled={busy} aria-describedby={helpId} onClick={() => input.current?.click()}>{t(transfer ? 'app.publish.uploads.transfer.replace' : 'app.publish.uploads.transfer.choose')}</button>
-            {transfer && <button ref={uploadAction} type="button" className={`${primaryButton} ${busy ? 'cursor-wait opacity-70' : ''}`} disabled={!consent} aria-disabled={busy} onClick={() => void startUpload()}>{uploadActionLabel(t, transfer, busy)}</button>}
+            <button type="button" className={button} disabled={busy || converting} aria-describedby={helpId} onClick={() => input.current?.click()}>{t(transfer ? 'app.publish.uploads.transfer.replace' : 'app.publish.uploads.transfer.choose')}</button>
+            {transfer && <button ref={uploadAction} type="button" className={`${primaryButton} ${busy ? 'cursor-wait opacity-70' : ''}`} disabled={!consent || converting} aria-disabled={busy} onClick={() => void startUpload()}>{uploadActionLabel(t, transfer, busy)}</button>}
             {busy && <button type="button" className={button} onClick={() => controller.current?.abort()}>{t('app.publish.uploads.transfer.cancel')}</button>}
         </div>
+        {converting && <p role="status" className="text-sm text-vx-fg-muted">{t('app.publish.uploads.converting')}</p>}
 
         {transfer && <section data-testid="publish-upload-transfer" aria-label={t('app.publish.uploads.transfer.selectedFile')} className={`rounded-2xl border p-3 ${transfer.phase === 'failed' ? 'border-vx-danger/45 bg-vx-danger/[0.04]' : 'border-vx-border bg-vx-panel'}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">

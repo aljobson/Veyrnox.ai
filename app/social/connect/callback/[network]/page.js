@@ -69,7 +69,7 @@ export default function SocialConnectCallback() {
             if (!result.ok) throw new Error(result.code);
             window.location.replace('/app/publish');
         } catch (err) {
-            setStatus(err.body?.code === 'ACCOUNT_LIMIT' && err.body?.limit === 5 ? t('social.connect.limitFive') : connectionError(err.body?.error || err.body?.code || err.message, t) || t('social.connect.destinationFailed', { retry: t('social.connect.retry') }));
+            setStatus(err.body?.code === 'ACCOUNT_LIMIT' && err.body?.limit === 5 ? t('social.connect.limitFive') : connectionError(err.body?.error || err.body?.code || err.code || err.message, t) || t('social.connect.destinationFailed', { retry: t('social.connect.retry') }));
             setFailed(true); setSelection(null);
         } finally { setBusy(false); }
     }
@@ -96,6 +96,6 @@ export default function SocialConnectCallback() {
 }
 
 function connectionError(code, t) {
-        const key = { NO_YOUTUBE_CHANNEL: 'channel', ACCOUNT_LIMIT: 'limitOne', NO_ELIGIBLE_RESOURCE: 'noResource', selection_expired: 'expired', VERIFIER_MISSING: 'browser', invalid_state: 'used', not_authenticated: 'signedOut' }[code];
+        const key = { NO_YOUTUBE_CHANNEL: 'channel', ACCOUNT_LIMIT: 'limitOne', NO_ELIGIBLE_RESOURCE: 'noResource', selection_expired: 'expired', VERIFIER_MISSING: 'browser', invalid_state: 'used', not_authenticated: 'signedOut', no_token: 'signedOut', unauthenticated: 'signedOut' }[code];
         return key ? tOr(t, `social.connect.${key}`, code, { retry: t('social.connect.retry') }) : '';
 }

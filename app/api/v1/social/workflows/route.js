@@ -6,6 +6,7 @@ import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const KINDS = new Set(['message', 'comment', 'review']);
 const MATCHES = new Set(['contains', 'exact']);
 const headers = { 'Cache-Control': 'no-store' };
@@ -46,7 +47,7 @@ export async function GET(req) {
 export async function PUT(req) {
   const resolved = identity(req); if (resolved.error) return resolved.error;
   const limited = await limitRequestBody(req); if (limited.response) return limited.response;
-  let body; try { body = await limited.request.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
+  let body; try { body = await readBody(limited.request); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
   const workflowId = body?.id || null; const accountId = body?.accountId || null; const kind = body?.kind || null;
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const keyword = typeof body?.keyword === 'string' ? body.keyword.trim() : '';
@@ -57,6 +58,8 @@ export async function PUT(req) {
     || !replyText || replyText.length > 8000 || typeof body?.enabled !== 'boolean') {
     return NextResponse.json({ error: 'invalid_workflow' }, { status: 400, headers });
   }
+  // The matcher looks for the whole text, so a list would never match. Turning an old rule like that off still works.
+  if (body.enabled && /[,،、，]/.test(keyword)) return NextResponse.json({ error: 'one_keyword_only' }, { status: 400, headers });
   const brand = await resolveBrand(resolved.authId, resolved.cfg, 'api/v1/social/workflows:PUT', {
     request: req, allowedRoles: ['owner', 'manager', 'editor'],
   });

@@ -5,7 +5,7 @@ import Posts from '../src/app/(app)/publish/posts';
 let mockParams: { done?: string } = {};
 const mockCelebrate = jest.fn();
 const mockRouter = { push: jest.fn(), setParams: jest.fn((next: { done?: string }) => { mockParams = { ...mockParams, ...next }; }) };
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams, useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]), useLocalSearchParams: () => mockParams, useRouter: () => mockRouter }));
 jest.mock('../src/lib/veyMotion', () => ({ celebrateMoment: (title: string) => mockCelebrate(title) }));
 jest.mock('../src/lib/usePublishApi', () => { const api = {}; return { usePublishApi: () => api }; });
 jest.mock('../src/lib/publish', () => ({ fetchPosts: async () => [], mergePage: jest.fn(), postStatusLabel: String, publishErrorMessage: String }));

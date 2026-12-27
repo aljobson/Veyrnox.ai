@@ -83,7 +83,7 @@ export function templateValid(template: string): boolean {
 // A key into the catalog for what is wrong, or null.
 export function validateAutolist(i: AutolistInput): string | null {
     if (!i.name.trim() || i.name.trim().length > NAME_MAX) return 'autolists.err.name';
-    if (!httpsAddress(i.feedUrl)) return 'autolists.err.feed';
+    if (!httpsAddress(i.feedUrl)) return 'app.publish.autolists.invalidUrl';
     if (!i.queueId) return 'autolists.err.queue';
     if (!templateValid(i.captionTemplate)) return 'autolists.err.template';
     if (!(INTERVALS as readonly number[]).includes(i.refreshIntervalMinutes)) return 'autolists.err.interval';
@@ -103,9 +103,14 @@ export function autolistErrorKey(err: unknown): string {
     if (err.status === 403) return 'autolists.err.role';
     if (code === 'autolists_not_open') return 'autolists.err.notOpen';
     if (code === 'autolist_name_taken') return 'autolists.err.taken';
+    if (code === 'invalid_feed_url') return 'app.publish.autolists.invalidUrl';
     if (code === 'autolist_limit') return 'autolists.err.limit';
     if (err.status === 404) return 'autolists.err.gone';
     if (err.status === 429) return 'autolists.err.rate';
     if (err.status === 400) return 'autolists.err.invalid';
     return 'autolists.err.later';
 }
+
+// What the last refresh stored is a code. Same words as the website; a code never reaches the screen.
+const FEED_PROBLEMS = new Set(['no_text_accounts', 'feed_timeout', 'feed_http_error', 'feed_content_type', 'unsafe_feed_url', 'record_failed', 'schedule_failed', 'claim_failed']);
+export const feedProblemKey = (code: string): string => `app.publish.autolists.error.${FEED_PROBLEMS.has(code) ? code : 'unreadable'}`;

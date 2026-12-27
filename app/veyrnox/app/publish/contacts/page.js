@@ -3,13 +3,14 @@ import { localeTag } from '../../../../../lib/i18n/locales.mjs';
 import { tOr, pluralKey } from '../../../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../../../components/I18nProvider';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { AppNav } from '../../../_components/NavBar';
 import { Main } from '../../../_components/Main';
 import { getSession, onSessionChange } from '../../../../lib/authClient';
 import { listSocialAccounts, NETWORKS } from '../../../../lib/socialConnectClient';
-import { importSocialInboxContacts, listSocialInboxContacts, updateSocialInboxContact } from '../../../../lib/socialInboxClient';
+import { importSocialInboxContacts, updateSocialInboxContact } from '../../../../lib/socialInboxClient';
+import { contactKey, contactsPage, joinPages } from '../inbox/pages';
 import BrandSwitcher from '../BrandSwitcher';
 import NetworkLogo from '../NetworkLogo';
 import ContactProfileEditor from './ContactProfileEditor';
@@ -19,7 +20,7 @@ import { BrandName } from '../../../_components/BrandName';
 const currentAccount = () => getSession()?.user?.id || '';
 const noAccount = () => '';
 const button = 'rounded-full border border-vx-border px-4 py-2 text-sm font-bold disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
-const input = 'rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
+const input = 'min-w-0 max-w-full rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
 function label(network) { return NETWORKS.find((item) => item.key === network)?.label || network; }
 
 export default function PublishContacts() {
@@ -54,6 +55,8 @@ function ContactsDashboard() {
   const [filters, setFilters] = useState({ accountId: '', network: '', subscriptionStatus: '', search: '', tag: '' });
   const [draftSearch, setDraftSearch] = useState('');
   const [contacts, setContacts] = useState(null);
+  const [more, setMore] = useState({ cursor: null, total: null, busy: false, failed: false });
+  const reading = useRef(0);
   const [error, setError] = useState('');
   const editable = ['owner', 'manager', 'editor', 'reviewer'].includes(brandRole);
   const canImport = ['owner', 'manager', 'editor'].includes(brandRole);
@@ -69,11 +72,24 @@ function ContactsDashboard() {
 
   const load = useCallback(() => {
     if (paid !== true || enabled !== true) return;
+    const number = reading.current += 1;
     setError(''); setContacts(null);
-    listSocialInboxContacts(Object.fromEntries(Object.entries(filters).filter(([, value]) => value)))
-      .then((result) => { setContacts(result.contacts || []); setBrandRole(result.brandRole || 'viewer'); })
-      .catch(() => setError(t("app.publish.contacts.failed")));
+    contactsPage(filters)
+      .then((result) => { if (reading.current !== number) return;
+        setContacts(result.contacts || []); setBrandRole(result.brandRole || 'viewer');
+        setMore({ cursor: result.next_cursor || null, total: result.total, busy: false, failed: false }); })
+      .catch(() => { if (reading.current === number) setError(t("app.publish.contacts.failed")); });
   }, [enabled, filters, paid]);
+  async function loadMore() {
+    const number = reading.current;
+    setMore({ ...more, busy: true, failed: false });
+    try {
+      const result = await contactsPage(filters, more.cursor);
+      if (reading.current !== number) return;
+      setContacts((shown) => joinPages(shown, result.contacts, contactKey));
+      setMore({ cursor: result.next_cursor || null, total: result.total, busy: false, failed: false });
+    } catch { if (reading.current === number) setMore({ ...more, busy: false, failed: true }); }
+  }
   useEffect(() => {
     const timer = window.setTimeout(load, 0);
     return () => window.clearTimeout(timer);
@@ -95,7 +111,7 @@ function ContactsDashboard() {
       }} />}
     <section aria-label={t("app.publish.contacts.filters")} className="rounded-2xl border border-vx-border p-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.analytics.account")}<select className={input} value={filters.accountId} onChange={(event) => setFilters({ ...filters, accountId: event.target.value })}>
+        <label className="grid max-w-full grid-cols-1 gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.analytics.account")}<select className={input} value={filters.accountId} onChange={(event) => setFilters({ ...filters, accountId: event.target.value })}>
           <option value="">{t("app.publish.contacts.allAccounts")}</option>{accounts.map((item) => <option key={item.id} value={item.id}>{label(item.network)} · {item.display_name || item.external_account_id}</option>)}
         </select></label>
         <label className="grid gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.calendar.network")}<select data-testid="publish-contacts-network" className={input} value={filters.network} onChange={(event) => setFilters({ ...filters, network: event.target.value })}>
@@ -104,20 +120,23 @@ function ContactsDashboard() {
         <label className="grid gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.contacts.consent")}<select className={input} value={filters.subscriptionStatus} onChange={(event) => setFilters({ ...filters, subscriptionStatus: event.target.value })}>
           <option value="">{t("app.publish.contacts.anyStatus")}</option><option value="unknown">{t("app.publish.contacts.unknown")}</option><option value="subscribed">{t("app.publish.contacts.subscribed")}</option><option value="unsubscribed">{t("app.publish.contacts.unsubscribed")}</option>
         </select></label>
-        <form className="flex min-w-64 flex-1 gap-2" onSubmit={(event) => { event.preventDefault(); setFilters({ ...filters, search: draftSearch.trim() }); }}>
-          <label className="grid flex-1 gap-1 text-xs font-bold text-vx-fg-muted">{t("ui.search")}<input className={input} value={draftSearch} maxLength={100} placeholder={t("app.publish.contacts.search")} onChange={(event) => setDraftSearch(event.target.value)} /></label>
+        <form className="flex w-full min-w-0 gap-2 sm:w-auto sm:min-w-64 sm:flex-1" onSubmit={(event) => { event.preventDefault(); setFilters({ ...filters, search: draftSearch.trim() }); }}>
+          <label className="grid min-w-0 flex-1 grid-cols-1 gap-1 text-xs font-bold text-vx-fg-muted">{t("ui.search")}<input className={input} value={draftSearch} maxLength={100} placeholder={t("app.publish.contacts.search")} onChange={(event) => setDraftSearch(event.target.value)} /></label>
           <button type="submit" className={`${button} self-end`}>{t("ui.search")}</button>
         </form>
       </div>
     </section>
     {contacts === null ? <p className="text-sm text-vx-fg-muted">{t("app.publish.contacts.loadingDirectory")}</p> : contacts.length === 0 ? <section className="rounded-2xl border border-vx-border p-6"><h2 data-testid="publish-contacts-empty" className="font-bold">{t("app.publish.contacts.empty")}</h2>
       <p className="mt-2 text-sm text-vx-fg-muted">{t("app.publish.contacts.emptyHelp")}</p></section>
-      : <ul className="grid gap-4">{contacts.map((contact) => <li key={`${contact.account_id}:${contact.external_id}`} className="rounded-2xl border border-vx-border p-5">
+      : <><ul className="grid grid-cols-1 gap-4">{contacts.map((contact) => <li key={contactKey(contact)} className="rounded-2xl border border-vx-border p-5">
         <div className="flex items-start gap-3"><NetworkLogo network={contact.network} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="truncate text-lg font-black">{contact.name || t("app.publish.contacts.fallbackName")}</h2><span className="text-xs text-vx-fg-muted">{t('app.publish.contacts.active', { date: dateTime.format(new Date(contact.last_active_at)) })}</span></div>
-          <p className="mt-1 text-sm text-vx-fg-muted">{tOr(t, `app.publish.network.${contact.network}`, label(contact.network))} · {contact.account_name || t("app.publish.analytics.account")} · {t(pluralKey(t, locale, 'app.publish.contacts.conversations', contact.thread_count), { count: number.format(contact.thread_count) })} · {t(pluralKey(t, locale, 'app.publish.contacts.messages', contact.message_count), { count: number.format(contact.message_count) })}{contact.unread_count ? t(pluralKey(t, locale, 'app.publish.contacts.unread', contact.unread_count), { count: number.format(contact.unread_count) }) : ''}</p>
-          <ContactProfileEditor key={`${contact.subscription_status}:${(contact.tags || []).join(',')}:${contact.notes || ''}`} contact={contact} editable={editable} onSave={async (profile) => { await updateSocialInboxContact({ accountId: contact.account_id, externalId: contact.external_id, ...profile }); load(); }} />
+          <p className="mt-1 break-words text-sm text-vx-fg-muted">{tOr(t, `app.publish.network.${contact.network}`, label(contact.network))} · {contact.account_name || t("app.publish.analytics.account")} · {t(pluralKey(t, locale, 'app.publish.contacts.conversations', contact.thread_count), { count: number.format(contact.thread_count) })} · {t(pluralKey(t, locale, 'app.publish.contacts.messages', contact.message_count), { count: number.format(contact.message_count) })}{contact.unread_count ? t(pluralKey(t, locale, 'app.publish.contacts.unread', contact.unread_count), { count: number.format(contact.unread_count) }) : ''}</p>
+          <ContactProfileEditor contact={contact} editable={editable} onSave={async (profile) => { await updateSocialInboxContact({ accountId: contact.account_id, externalId: contact.external_id, ...profile }); }} />
         </div></div>
-      </li>)}</ul>}
+      </li>)}</ul>
+      {more.total != null && <p className="text-center text-sm text-vx-fg-muted">{t("app.publish.contacts.shown", { shown: number.format(contacts.length), total: number.format(more.total) })}</p>}
+      {more.failed && <p role="alert" className="text-center text-sm text-vx-danger">{t("app.publish.contacts.failed")}</p>}
+      {more.cursor && <div className="text-center"><button type="button" data-testid="publish-contacts-more" className={button} disabled={more.busy} onClick={loadMore}>{more.busy ? t("app.publish.contacts.loadingDirectory") : t("app.publish.inbox.loadMore")}</button></div>}</>}
   </div>;
 }

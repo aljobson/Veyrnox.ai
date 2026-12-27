@@ -21,6 +21,7 @@ import BrandSwitcher from './BrandSwitcher';
 import BrandKitCard from './BrandKitCard';
 import { PublishingWinsPanel } from '../../_components/PublishingWinsPanel';
 import { BrandName } from '../../_components/BrandName';
+import { accessNoticeKey } from '../../_lib/publishPresentation';
 
 const currentAccount = () => getSession()?.user?.id || '';
 const noAccount = () => '';
@@ -47,7 +48,7 @@ export default function Publish() {
         <NetworkLogo network={n.key} />{tOr(t, `app.publish.network.${n.key}`, n.label)}
       </li>)}
     </ul>
-    {account && <BrandKitCard key={account} />}
+    {account && <BrandKitCard key={`brand-kit:${account}`} />}
     {account ? <PublishControls key={account} initialJobId={initialJobId} initialUploadId={initialUploadId} /> : <div className="text-vx-fg-body">
       <p className="mb-4">{t("app.publish.signIn")}</p>
       <button type="button" className={button} onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</button>
@@ -93,8 +94,8 @@ function PublishControls({ initialJobId, initialUploadId }) {
   // Account pictures that failed to load (a network CDN outside img-src, or an expired signed link): show the logo.
   // Keep new local state after the established slots used by offline SSR fixtures.
   const [failedAvatars, setFailedAvatars] = useState(() => new Set());
-  // Accounts whose access ends within 30 days get a reconnect note. The clock is read once per visit, not on each render.
-  const [renewBy] = useState(() => Date.now() + 30 * 86400000);
+  // The clock is read once per visit, not on each render.
+  const [now] = useState(() => Date.now());
   const avatarFailed = useCallback((url) => setFailedAvatars((prev) => (prev.has(url) ? prev : new Set(prev).add(url))), []);
 
   const load = useCallback(async () => {
@@ -150,6 +151,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
     setDisconnecting(accountId);
     try {
       await disconnectSocialAccount(accountId);
+      setPostsRefreshToken((n) => n + 1);
       await load();
     } catch {
       setLoadError(t("app.publish.connect.disconnectFailed"));
@@ -220,6 +222,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
             {canManageAccounts && <button
               type="button"
               disabled={disconnecting === a.id}
+              aria-label={disconnecting === a.id ? undefined : t('app.publish.connect.disconnectAccount', { name: a.display_name || a.external_account_id, network: networkName(a.network) })}
               className={button}
               onClick={() => setConfirmDisconnect(a)}
             >
@@ -228,7 +231,7 @@ function PublishControls({ initialJobId, initialUploadId }) {
           </li>
         ))}
       </ul>
-      {active.filter((a) => a.token_expires_at && Date.parse(a.token_expires_at) <= renewBy).map((a) => <p key={a.id} role="alert" className="mt-3 text-sm font-bold text-vx-warn">{`${a.display_name || a.external_account_id}: ${t("app.publish.accessRenews", { value1: new Date(a.token_expires_at).toLocaleDateString(localeTag(locale)) })}`}</p>)}
+      {active.filter((a) => accessNoticeKey(a, now)).map((a) => <p key={a.id} role="alert" className="mt-3 text-sm font-bold text-vx-warn">{`${a.display_name || a.external_account_id}: ${t(accessNoticeKey(a, now), { value1: new Date(a.token_expires_at).toLocaleDateString(localeTag(locale)) })}`}</p>)}
     </section>
 
     {approvalsEnabled && paid && ['owner', 'manager', 'editor'].includes(brandRole) && <section className="rounded-2xl border border-vx-border p-5">

@@ -26,8 +26,11 @@ import { socialPostWriteLimit } from '../../../../../lib/socialPostWriteLimit.js
 import { rpc, envConfig, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { parsePostVariants } from '../../../../../lib/social/postVariants.js';
+import { schedulableInstant } from '../../../../../lib/social/scheduleLimit.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { instant } from '../../../../../lib/social/calendar.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const MEDIA_TYPES = new Set(['image', 'video']);
 
 function isUuid(v) {
@@ -64,7 +67,7 @@ export async function GET(req) {
     if (beforeId && !isUuid(beforeId)) {
         return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
     }
-    if (beforeCreatedAt && Number.isNaN(Date.parse(beforeCreatedAt))) {
+    if (beforeCreatedAt && !instant(beforeCreatedAt)) {
         return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
     }
 
@@ -100,7 +103,7 @@ export async function POST(req) {
 
     let body;
     try {
-        body = await req.json();
+        body = await readBody(req);
     } catch {
         return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
     }
@@ -118,7 +121,7 @@ export async function POST(req) {
     }
     // Use the server clock so Post now is independent of the device's time/date field.
     const scheduledAt = body?.publishNow === true ? new Date().toISOString() : body && body.scheduledAt;
-    if (typeof scheduledAt !== 'string' || Number.isNaN(Date.parse(scheduledAt))) {
+    if (!schedulableInstant(scheduledAt)) {
         return NextResponse.json({ error: 'invalid_schedule' }, { status: 400 });
     }
     const globalText = body && body.globalText;

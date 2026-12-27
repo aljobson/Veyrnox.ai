@@ -6,6 +6,7 @@ import { resolveBrand } from '../../../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../../../lib/validate.js';
+import { readBody } from '../../../../../../../lib/social/readBody.js';
 const headers = { 'Cache-Control': 'no-store' };
 function identity(req, threadId) {
   const authId = req.headers.get('x-veyrnox-auth-id');
@@ -39,7 +40,7 @@ export async function GET(req, context) {
 export async function PATCH(req, context) {
   const { threadId } = await context.params; const resolved = identity(req, threadId); if (resolved.error) return resolved.error;
   const limited = await limitRequestBody(req); if (limited.response) return limited.response;
-  let body; try { body = await limited.request.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
+  let body; try { body = await readBody(limited.request); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
   if (!isUuidLoose(body?.suggestionId || '') || !['use', 'dismiss'].includes(body?.action) || Object.keys(body || {}).length !== 2) {
     return NextResponse.json({ error: 'invalid_action' }, { status: 400, headers });
   }

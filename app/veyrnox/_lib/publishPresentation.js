@@ -1,4 +1,7 @@
+export { accessNoticeKey, postFailureKey } from '../../../lib/social/postNotices.js';
+
 const activityLabels = {
+  connect: 'Connected an account', reconnect: 'Reconnected an account', disconnect: 'Disconnected an account',
   connected: 'Connected an account', disconnected: 'Disconnected an account', created_post: 'Created a post',
   rescheduled_post: 'Rescheduled a post', post_rescheduled: 'Rescheduled a post', approved_draft: 'Approved drafts',
   approve_drafts: 'Approved drafts', discarded_draft: 'Discarded drafts', discard_drafts: 'Discarded drafts',
@@ -44,3 +47,5 @@ export function reportDeliverySummary(template) {
   const count = template.delivery_recipients?.length || 0;
   return `Delivers ${template.delivery_format?.toUpperCase() || 'PDF'} to ${count} recipient${count === 1 ? '' : 's'}`;
 }
+
+export const brandLabel = (brand) => brand.role !== 'owner' && brand.owner_email ? `${brand.label} (${brand.owner_email})` : brand.label;

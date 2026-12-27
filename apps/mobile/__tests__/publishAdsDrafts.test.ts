@@ -1,5 +1,5 @@
 import { ApiError } from '../src/lib/api';
-import { adsErrorKey, buildCampaignBody, canEditCampaigns, deleteCampaign, emptyForm, formFromCampaign, parseCampaignDetails, saveCampaign, type CampaignForm } from '../src/lib/publishAds';
+import { adNetworkName, adsErrorKey, buildCampaignBody, canEditCampaigns, deleteCampaign, emptyForm, formFromCampaign, parseCampaignDetails, saveCampaign, type CampaignForm } from '../src/lib/publishAds';
 
 const ID = '0a1b2c3d-1111-4222-8333-444455556666';
 const POST = '0a1b2c3d-1111-4222-8333-777788889999';
@@ -42,8 +42,8 @@ describe('ad drafts: building the request', () => {
         expect(buildCampaignBody(ok(over))).toEqual({ errorKey: key });
     });
     test('dates go out as ISO strings', () => {
-        const r = buildCampaignBody(ok({ starts: new Date('2026-12-01T10:00:00Z'), ends: new Date('2026-12-05T10:00:00Z') }));
-        expect(r).toMatchObject({ body: { startsAt: '2026-12-01T10:00:00.000Z', endsAt: '2026-12-05T10:00:00.000Z' } });
+        const r = buildCampaignBody(ok({ starts: new Date('2999-12-01T10:00:00Z'), ends: new Date('2999-12-05T10:00:00Z') }));
+        expect(r).toMatchObject({ body: { startsAt: '2999-12-01T10:00:00.000Z', endsAt: '2999-12-05T10:00:00.000Z' } });
     });
 });
 
@@ -90,5 +90,18 @@ describe('ad drafts: requests and errors', () => {
         expect(adsErrorKey(new ApiError(404, 'ads_not_open'))).toBe('ads.err.notOpen');
         expect(adsErrorKey(new ApiError(400, 'invalid_body'))).toBe('ads.err.invalid');
         expect(adsErrorKey(new ApiError(429, 'rate_limited'))).toBe('ads.err.rate');
+    });
+});
+
+describe('ad drafts: what the person reads', () => {
+    test('a campaign that has already ended is refused before it is sent, and by the server code', () => {
+        const past = ok({ starts: new Date('2020-01-01T09:00:00Z'), ends: new Date('2020-02-01T09:00:00Z') });
+        expect(buildCampaignBody(past)).toEqual({ errorKey: 'app.publish.ads.error.dates' });
+        expect(adsErrorKey(new ApiError(400, 'invalid_dates'))).toBe('app.publish.ads.error.dates');
+        const hour = 3_600_000;
+        expect(buildCampaignBody(ok({ starts: new Date(Date.now() - hour), ends: new Date(Date.now() + hour) }))).toHaveProperty('body');
+    });
+    test('networks are shown by name', () => {
+        expect(['meta', 'google', 'tiktok', 'linkedin', 'twitter'].map(adNetworkName)).toEqual(['Meta', 'Google', 'TikTok', 'LinkedIn', 'X']);
     });
 });

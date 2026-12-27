@@ -7,7 +7,7 @@ import { envConfig, rpc, SupabaseError } from '../../../../../../packages/db/sup
 import { isUuidLoose } from '../../../../../../lib/validate.js';
 const STATUSES=new Set(['success','error','pending']);
 const ROUTES=new Set(['/api/publish/v1/accounts','/api/publish/v1/posts']);
-function mapped(result){if(result?.ok)return null;const code=result?.code||'INTERNAL';const status=code==='PLAN_REQUIRED'?402:code==='FORBIDDEN'?403:code==='BRAND_NOT_FOUND'?404:code==='INVALID_INPUT'?400:502;return NextResponse.json({error:status===502?'internal':code.toLowerCase()},{status});}
+function mapped(result){if(result?.ok)return null;const code=result?.code||'INTERNAL';if(code==='PLAN_REQUIRED')return NextResponse.json({error:'publish_plan_required'},{status:402});const status=code==='FORBIDDEN'?403:code==='BRAND_NOT_FOUND'?404:code==='INVALID_INPUT'?400:502;return NextResponse.json({error:status===502?'internal':code.toLowerCase()},{status});}
 
 export async function GET(req){
   const authId=req.headers.get('x-veyrnox-auth-id');

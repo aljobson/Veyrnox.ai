@@ -24,6 +24,10 @@ describe('reading the lists', () => {
     test('logs', () => {
         expect(parseLogs({ logs: [{ id: 'l', method: 'GET', route: '/api/publish/v1/posts', response_status: 200, api_key_label: 'CI', key_prefix: 'vxk_ab', error_code: null, requested_at: '2026-01-01T00:00:00Z' }] })[0]).toMatchObject({ method: 'GET', status: 200, keyLabel: 'CI' });
     });
+    test('numbered rows, which is what the server sends, are kept', () => {
+        expect(parseLogs({ logs: [{ id: 950, method: 'GET', route: '/api/publish/v1/accounts', response_status: 200 }, { id: null }, { id: 1.5 }] })).toMatchObject([{ id: '950', status: 200 }]);
+        expect(parseWebhooks({ deliveries: [{ id: 12, event_type: 'post.failed' }] }).deliveries).toMatchObject([{ id: '12', event: 'post.failed' }]);
+    });
     test('a key is live until revoked or expired', () => {
         const base = { id: 'k', label: 'a', prefix: '', scopes: [], lastUsedAt: null };
         expect(keyLive({ ...base, expiresAt: '2999-01-01T00:00:00Z', revokedAt: null })).toBe(true);

@@ -7,6 +7,7 @@ import { socialPostWriteLimit } from '../../../../../lib/socialPostWriteLimit.js
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 // Bound every repeated group so validation remains constant-cost for request data.
 const EMAIL_RE = /^[^\s<>@]{1,64}@[^\s<>@]{1,185}\.[^\s<>@]{1,63}$/;
 const ROLES = new Set(['manager', 'editor', 'reviewer', 'analyst', 'viewer']);
@@ -49,7 +50,7 @@ export async function GET(req) {
         if (!resolved) return NextResponse.json({ error: 'invalid_brand_id' }, { status: 400 });
         const result = await rpc('list_social_team', { p_auth_id: authId, p_brand_id: resolved }, cfg);
         const response = mapped(result); if (response) return response;
-        return NextResponse.json({ brand_id: result.brand_id, brand_name: result.brand_name, actor_role: result.actor_role,
+        return NextResponse.json({ brand_id: result.brand_id, brand_name: result.brand_name, ...(result.owner_email ? { owner_email: result.owner_email } : {}), actor_role: result.actor_role,
             members: result.members || [], invitations: await withLinks(result.invitations, new URL(req.url).origin, signingSecret) }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (err) {
         console.error('[api/v1/social/team:GET] failed:', err instanceof SupabaseError ? err.status : 0);
@@ -59,7 +60,7 @@ export async function GET(req) {
 
 export async function POST(req) {
     const { authId, cfg, signingSecret, error } = setup(req); if (error) return error;
-    let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+    let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
     if (email.length > 254 || !EMAIL_RE.test(email) || !ROLES.has(body?.role) || body?.brandId != null && !isUuidLoose(body.brandId)) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
     const limited = await socialPostWriteLimit(authId, cfg); if (limited) return limited;
@@ -78,7 +79,7 @@ export async function POST(req) {
 
 export async function PATCH(req) {
     const { authId, cfg, error } = setup(req); if (error) return error;
-    let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+    let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
     if (!isUuidLoose(body?.brandId || '') || !isUuidLoose(body?.memberUserId || '') || !['role', 'remove'].includes(body?.action)
         || body.action === 'role' && !ROLES.has(body?.role)) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
     const limited = await socialPostWriteLimit(authId, cfg); if (limited) return limited;

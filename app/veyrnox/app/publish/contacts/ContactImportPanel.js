@@ -5,9 +5,11 @@ import { pluralKey } from '../../../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../../../lib/i18n/locales.mjs';
 import { useState } from 'react';
 import { parseContactCsv } from '../../../../../lib/social/contactCsv';
+import { keepOnlyFileColumns } from './csvColumns';
+import { typedTags } from '../../../../../lib/social/tagRule.js';
 
 const INPUT_MODES = ['manual', 'csv'];
-const input = 'rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
+const input = 'min-w-0 max-w-full rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
 const button = 'rounded-full border border-vx-border px-4 py-2 text-sm font-bold disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
 
 export default function ContactImportPanel({ accounts, onImport }) {
@@ -18,6 +20,7 @@ export default function ContactImportPanel({ accounts, onImport }) {
   const [tags, setTags] = useState(''); const [subscriptionStatus, setSubscriptionStatus] = useState('unknown');
   const [notes, setNotes] = useState(''); const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState(''); const [error, setError] = useState('');
+  const [invalidTags, setInvalidTags] = useState(false);
 
   async function submit(event) {
     event.preventDefault(); setError(''); setMessage('');
@@ -26,11 +29,14 @@ export default function ContactImportPanel({ accounts, onImport }) {
     try {
       if (mode === 'csv') {
         if (!file || file.size > 32768) throw new Error(t("app.publish.contactImport.fileSize"));
-        contacts = parseContactCsv(await file.text());
+        const text = await file.text();
+        contacts = keepOnlyFileColumns(text, parseContactCsv(text));
       } else {
-        contacts = [{ externalId: externalId.trim(), name: name.trim(),
-          tags: [...new Set(tags.split(',').map((value) => value.trim().toLowerCase()).filter(Boolean))],
-          subscriptionStatus, notes: notes.trim() }];
+        const cleaned = typedTags(tags);
+        if (!cleaned) { setInvalidTags(true); return; }
+        // What is left empty here keeps what a contact with this ID already has.
+        contacts = [{ externalId: externalId.trim(), name: name.trim(), ...(cleaned.length ? { tags: cleaned } : {}),
+          subscriptionStatus, ...(notes.trim() ? { notes: notes.trim() } : {}) }];
       }
       setBusy(true); const result = await onImport(accountId, contacts, mode);
       setMessage(t(pluralKey(t, locale, 'app.publish.contactImport.imported', result.imported), { count: locale === 'en' ? String(result.imported) : new Intl.NumberFormat(localeTag(locale)).format(result.imported) }));
@@ -47,7 +53,7 @@ export default function ContactImportPanel({ accounts, onImport }) {
         {INPUT_MODES.map((item) => <button type="button" key={item} className={`${button} ${mode === item ? 'border-vx-accent bg-vx-accent text-vx-accent-ink' : ''}`}
           aria-pressed={mode === item} onClick={() => { setMode(item); setError(''); setMessage(''); }}>{item === 'manual' ? t("app.publish.contactImport.one") : t("app.publish.contactImport.csv")}</button>)}
       </div></div>
-    <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={submit}>
+    <form className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={submit}>
       <label className="grid gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.contactImport.account")}<select className={input} required value={accountId} onChange={(event) => setAccountId(event.target.value)}>
         <option value="">{t("app.publish.contactImport.choose")}</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}
       </select></label>
@@ -57,7 +63,8 @@ export default function ContactImportPanel({ accounts, onImport }) {
         <label className="grid gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.contactImport.consent")}<select className={input} value={subscriptionStatus} onChange={(event) => setSubscriptionStatus(event.target.value)}>
           <option value="unknown">{t("app.publish.contacts.unknown")}</option><option value="subscribed">{t("app.publish.contacts.subscribed")}</option><option value="unsubscribed">{t("app.publish.contacts.unsubscribed")}</option>
         </select></label>
-        <label className="grid gap-1 text-xs font-bold text-vx-fg-muted sm:col-span-2">{t("app.publish.inbox.tagsHint")}<input className={input} value={tags} maxLength={329} onChange={(event) => setTags(event.target.value)} /></label>
+        <label className="grid gap-1 text-xs font-bold text-vx-fg-muted sm:col-span-2">{t("app.publish.inbox.tagsHint")}<input className={input} value={tags} maxLength={400} aria-invalid={invalidTags} onChange={(event) => { setTags(event.target.value); setInvalidTags(false); }} />
+          {invalidTags && <span role="alert" className="text-sm font-normal text-vx-danger">{t("app.publish.contactProfile.limit")}</span>}</label>
         <label className="grid gap-1 text-xs font-bold text-vx-fg-muted sm:col-span-2">{t("app.publish.contactImport.notes")}<textarea className={`${input} min-h-20 resize-y`} value={notes} maxLength={2000} onChange={(event) => setNotes(event.target.value)} /></label>
       </> : <div className="sm:col-span-2"><label className="grid gap-1 text-xs font-bold text-vx-fg-muted">{t("app.publish.contactImport.file")}<input type="file" accept=".csv,text/csv" required className={input}
         onChange={(event) => { setFile(event.target.files?.[0] || null); setError(''); setMessage(''); }} /></label>

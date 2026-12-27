@@ -75,6 +75,7 @@ export function adsErrorKey(err: unknown): string {
     if (err.code === 'post_not_found') return 'ads.err.postGone';
     if (err.status === 404) return 'ads.err.notOpen';
     if (err.status === 429) return 'ads.err.rate';
+    if (err.code === 'invalid_dates') return 'app.publish.ads.error.dates';
     if (err.status === 400) return 'ads.err.invalid';
     return 'ads.err.later';
 }
@@ -83,6 +84,8 @@ export function adsErrorKey(err: unknown): string {
 // as the web (`PUT`/`DELETE /api/v1/social/ads`); the server only edits or deletes a draft. A draft is a saved form: no
 // ad is bought and nothing is sent to an ad network. Starting, pausing and spending stay on veyrnox.ai.
 export const NETWORKS = ['meta', 'google', 'tiktok', 'linkedin', 'twitter'] as const;
+const NETWORK_NAMES: Record<string, string> = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', linkedin: 'LinkedIn', twitter: 'X' };
+export const adNetworkName = (network: string): string => NETWORK_NAMES[network] ?? network;
 export const OBJECTIVES = ['awareness', 'traffic', 'engagement', 'leads', 'sales'] as const;
 export const MODES = ['standalone', 'boost'] as const;
 const EDIT_ROLES = new Set(['owner', 'manager', 'editor']);
@@ -202,6 +205,7 @@ export function buildCampaignBody(f: CampaignForm): { body: CampaignBody } | { e
     const lead = f.leadFormUrl.trim();
     if ((dest && !httpsAddress(dest)) || (lead && !httpsAddress(lead))) return { errorKey: 'ads.err.url' };
     if (f.ends && (!f.starts || f.ends <= f.starts)) return { errorKey: 'ads.err.dates' };
+    if (f.ends && f.ends.getTime() <= Date.now()) return { errorKey: 'app.publish.ads.error.dates' };
     return {
         body: {
             id: f.id, sourcePostId: f.mode === 'boost' ? f.sourcePostId : null, network: f.network, mode: f.mode, name, objective: f.objective,

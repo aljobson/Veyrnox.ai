@@ -105,7 +105,7 @@ export function PublishUploadPanel(props: Props) {
         try {
             let assets: { uri: string; mimeType?: string }[] = [];
             if (source === 'files') {
-                const result = await DocumentPicker.getDocumentAsync({ type: [...SOCIAL_UPLOAD_TYPES], copyToCacheDirectory: true, multiple: max > 1 });
+                const result = await DocumentPicker.getDocumentAsync({ type: [...SOCIAL_UPLOAD_TYPES, 'image/heic', 'image/heif'], copyToCacheDirectory: true, multiple: max > 1 });
                 assets = result.canceled ? [] : result.assets;
             } else {
                 if (source === 'camera') {
@@ -115,7 +115,8 @@ export function PublishUploadPanel(props: Props) {
                 }
                 const result = source === 'camera'
                     ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, exif: false, base64: false })
-                    : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], allowsMultipleSelection: max > 1, orderedSelection: true, selectionLimit: remaining, allowsEditing: false, quality: 1, exif: false, base64: false });
+                    // iPhone videos are .mov, which the server refuses; a preset is what makes iOS hand back an MP4.
+                    : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], videoExportPreset: ImagePicker.VideoExportPreset.H264_1920x1080, allowsMultipleSelection: max > 1, orderedSelection: true, selectionLimit: remaining, allowsEditing: false, quality: 1, exif: false, base64: false });
                 assets = result.canceled ? [] : result.assets;
             }
             assets.forEach(asset => remember(asset.uri));

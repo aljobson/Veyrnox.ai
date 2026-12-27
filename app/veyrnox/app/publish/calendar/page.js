@@ -37,7 +37,7 @@ export default function Calendar() {
     const date=useSyncExternalStore(noSubscription,today,noAccount);
     return <><AppNav/><Main className="max-w-[1100px] mx-auto px-4 sm:px-8 py-10">
         <Link href="/app/publish" className="text-sm text-vx-accent underline"><BrandName>Veyrnox.ai Publish</BrandName></Link>
-        <h1 data-testid="publish-calendar-title" className="text-3xl font-black mt-3 mb-4">{t("label.Publishing calendar")}</h1>
+        <h1 data-testid="publish-calendar-title" className="text-3xl font-black mt-3 mb-4 break-words hyphens-auto">{t("label.Publishing calendar")}</h1>
         {account && <BrandSwitcher />}
         {account&&date?<CalendarAccess account={account} revision={revision} key={JSON.stringify([account,revision])} today={date}/>:<p className="text-sm">{t("app.publish.calendar.signIn")}{' '}<button type="button" className={button} onClick={()=>window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</button></p>}
     </Main></>;
@@ -257,7 +257,7 @@ function CalendarControls({today,client,planTier,brandRole}) {
         {message&&<p role="status" className="text-sm text-vx-accent">{message}</p>}
         {showPageRecovery&&<p id="calendar-recovery-alert" role="alert" className="text-sm text-vx-danger">{recoveryAlert}</p>}
         {loading?<p role="status" className="text-sm text-vx-fg-muted">{t("app.publish.calendar.loading")}</p>:<>
-            {!loading && result?.readOnly && <p role="status">{t('app.publish.calendar.readOnly')}</p>}
+            {!loadError && (result?.readOnly || !['owner','manager','editor'].includes(brandRole)) && <p role="status" className="text-sm">{t(result?.readOnly ? 'app.publish.calendar.readOnlyNow' : 'app.publish.calendar.readOnlyRole')}</p>}
             {loadError&&<p role="alert" className="text-sm text-vx-danger">{loadError}</p>}
             {!loadError&&posts.length===0&&<p className="text-sm text-vx-fg-muted">{t("app.publish.calendar.empty")}</p>}
             {view==='list'?<div className="space-y-4">{range.days.filter(day=>groups.get(day).length).map(day=><section key={day} aria-label={dayLabel(day,locale)}>

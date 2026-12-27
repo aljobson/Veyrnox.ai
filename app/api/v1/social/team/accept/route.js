@@ -5,6 +5,7 @@ import { teamInviteSigningSecret, verifyTeamInviteToken } from '../../../../../.
 import { envConfig, rpc, SupabaseError } from '../../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../../lib/validate.js';
+import { readBody } from '../../../../../../lib/social/readBody.js';
 export async function POST(req) {
     const authId = req.headers.get('x-veyrnox-auth-id');
     if (!isUuidLoose(authId || '')) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
@@ -12,7 +13,7 @@ export async function POST(req) {
     const cfg = envConfig();
     const signingSecret = teamInviteSigningSecret();
     if (!cfg.supabaseUrl || !cfg.serviceRoleKey || !signingSecret) return NextResponse.json({ error: 'teams_not_configured' }, { status: 503 });
-    let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+    let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
     const inviteId = await verifyTeamInviteToken(body?.token, signingSecret);
     if (!inviteId) return NextResponse.json({ error: 'invalid_or_expired_link' }, { status: 404 });
     const limited = await socialPostWriteLimit(authId, cfg); if (limited) return limited;

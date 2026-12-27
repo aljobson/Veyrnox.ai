@@ -13,7 +13,7 @@ import { ApiError } from '../../../lib/api';
 import { t } from '../../../lib/i18n';
 import { fetchPosts, type PublishPost } from '../../../lib/publish';
 import {
-    adsErrorKey, buildCampaignBody, emptyForm, fetchCampaignPage, formFromCampaign, saveCampaign,
+    adNetworkName, adsErrorKey, buildCampaignBody, emptyForm, fetchCampaignPage, formFromCampaign, saveCampaign,
     MODES, NETWORKS, OBJECTIVES, type CampaignForm,
 } from '../../../lib/publishAds';
 import { usePublishApi } from '../../../lib/usePublishApi';
@@ -134,7 +134,7 @@ export default function AdsEdit() {
                 {!canEdit ? <Text style={styles.muted}>{t('ads.readOnly')}</Text> : null}
                 {input(t('ads.name'), form.name, (v) => set('name', v), { maxLength: 120 })}
                 <Text style={styles.label} accessibilityRole="header">{t('ads.network')}</Text>
-                {chips(NETWORKS, form.network, (v) => set('network', v), (v) => v)}
+                {chips(NETWORKS, form.network, (v) => set('network', v), adNetworkName)}
                 <Text style={styles.label} accessibilityRole="header">{t('ads.mode')}</Text>
                 {chips(MODES, form.mode, (v) => set('mode', v), (v) => t(`ads.mode.${v}`))}
                 {form.mode === 'boost' ? (

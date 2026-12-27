@@ -6,7 +6,7 @@ export async function GET(req) {
   const authenticated = await authenticateSocialCustomerApiRequest(req, 'accounts:read', 'api/publish/v1/accounts:GET', '/api/publish/v1/accounts');
   if (authenticated.error) return authenticated.error;
   try {
-    const result = await rpc('list_social_accounts', { p_auth_id: authenticated.authId, p_brand_id: authenticated.brandId }, authenticated.cfg);
+    const result = await rpc('list_social_accounts', { p_auth_id: authenticated.ownerAuthId, p_brand_id: authenticated.brandId }, authenticated.cfg);
     if (!result?.ok) return socialCustomerApiResponse(authenticated, { error: 'service_unavailable' }, 503, 'service_unavailable');
     return socialCustomerApiResponse(authenticated, { data: (result.accounts || []).map((account) => ({
       id: account.id, network: account.network, external_account_id: account.external_account_id,

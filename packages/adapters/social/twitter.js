@@ -227,14 +227,15 @@ function numberOrZero(value) {
  * required to build the permalink — pass the value fetchConnectedAccount
  * returned at connect time. */
 export async function publishPost(accessToken, { username, caption, mediaType, mediaUrl, media }, fetcher = fetch, beforePublish = async () => {}) {
-    if (media === undefined && mediaType !== 'image') {
+    const isText = mediaType === 'text';
+    if (media === undefined && mediaType !== 'image' && !isText) {
         const err = new Error(`unsupported media type: ${mediaType}`);
         err.code = 'UNSUPPORTED_MEDIA_TYPE';
         throw err;
     }
     const auth = { Authorization: `Bearer ${accessToken}` };
 
-    const items = imageItems(media, mediaType, mediaUrl, 4);
+    const items = isText ? [] : imageItems(media, mediaType, mediaUrl, 4);
     const ids = [];
     for (const item of items) {
         const sourceRes = await fetcher(item.mediaUrl, { signal: AbortSignal.timeout(20000) });
@@ -288,7 +289,7 @@ export async function publishPost(accessToken, { username, caption, mediaType, m
     const postRes = await fetcher(`${API_BASE}/2/tweets`, {
         method: 'POST',
         headers: { ...auth, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: caption || '', media: { media_ids: ids } }),
+        body: JSON.stringify({ text: caption || '', ...(isText ? {} : { media: { media_ids: ids } }) }),
         signal: AbortSignal.timeout(15000),
     });
     const posted = await postRes.json().catch(() => null);

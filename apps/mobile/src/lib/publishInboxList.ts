@@ -1,8 +1,9 @@
 import { ApiError, type ApiClient } from './api';
+import { MAX_TAGS, cleanTag } from '../../../../lib/social/tagRule.js';
+import { TAG_HELP } from './publishContacts';
 import { KINDS, STATES, parseThread, type InboxKind, type InboxState, type Member, type Thread } from './publishInbox';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TAG = /^[a-z0-9][a-z0-9 _-]*$/;
 export const PRIORITIES = ['normal', 'high', 'urgent'] as const;
 export type Priority = typeof PRIORITIES[number];
 export interface InboxFilter {
@@ -17,8 +18,8 @@ export function inboxQuery(f: InboxFilter): string {
     if (f.accountId && UUID.test(f.accountId)) pairs.push(['accountId', f.accountId]);
     if (f.assignee && (f.assignee === 'unassigned' || UUID.test(f.assignee))) pairs.push(['assignee', f.assignee]);
     if (f.priority && PRIORITIES.includes(f.priority)) pairs.push(['priority', f.priority]);
-    const tag = f.tag?.trim().toLowerCase();
-    if (tag && tag.length <= 32 && TAG.test(tag)) pairs.push(['tag', tag]);
+    const tag = cleanTag(f.tag);
+    if (tag) pairs.push(['tag', tag]);
     const search = f.search?.trim();
     if (search && search.length <= 100) pairs.push(['search', search]);
     return pairs.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
@@ -37,10 +38,11 @@ export function parseInboxListing(body: unknown) {
         const m = object(raw), email = bounded(m.email, 80);
         return typeof m.user_id === 'string' && UUID.test(m.user_id) && email.trim() ? [{ userId: m.user_id, email }] : [];
     });
-    const tags = (Array.isArray(b.tags) ? b.tags : []).filter((tag): tag is string => typeof tag === 'string' && tag.length <= 32 && TAG.test(tag)).slice(0, 50);
-    return { threads, members, tags, counts: { all: number(c.all), unread: number(c.unread), unresolved: number(c.unresolved), resolved: number(c.resolved) } };
+    const tags = (Array.isArray(b.tags) ? b.tags : []).filter((tag): tag is string => typeof tag === 'string' && cleanTag(tag) !== null).slice(0, 50);
+    return { threads, members, tags, nextCursor: typeof b.next_cursor === 'string' && b.next_cursor ? b.next_cursor : null, counts: { all: number(c.all), unread: number(c.unread), unresolved: number(c.unresolved), resolved: number(c.resolved) } };
 }
-export const fetchInboxListing = async (api: ApiClient, filter: InboxFilter) => parseInboxListing(await api.request(`/api/v1/social/inbox?${inboxQuery(filter)}`));
+export const fetchInboxListing = async (api: ApiClient, filter: InboxFilter, cursor?: string | null) =>
+    parseInboxListing(await api.request(`/api/v1/social/inbox?${inboxQuery(filter)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`));
 async function patch(api: ApiClient, id: string, body: object) {
     if (!UUID.test(id)) throw new ApiError(400, 'invalid_thread_id');
     return api.request(`/api/v1/social/inbox/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -53,8 +55,8 @@ export function parseThreadTags(text: string): { tags: string[]; error?: never }
     for (const part of text.split(',')) {
         const tag = part.trim();
         if (!tag) continue;
-        if (tag.length > 32) return { error: 'publishOps.inbox.tagTooLong' };
+        if (cleanTag(tag) === null) return { error: TAG_HELP };
         if (!seen.has(tag.toLowerCase())) { seen.add(tag.toLowerCase()); tags.push(tag); }
     }
-    return tags.length > 10 ? { error: 'contacts.err.tooManyTags' } : { tags };
+    return tags.length > MAX_TAGS ? { error: TAG_HELP } : { tags };
 }

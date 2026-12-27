@@ -146,6 +146,7 @@ export default function AutolistEdit() {
                     <Switch disabled={!canWrite || busy} value={autoSchedule} onValueChange={setAutoSchedule} accessibilityLabel={t('autolists.autoSchedule')} />
                 </View>
                 <Text style={styles.muted}>{t('autolists.autoScheduleHint')}</Text>
+                <Text style={styles.muted}>{t('app.publish.autolists.textOnlyHelp')}</Text>
                 {problem ? <StatusText variant="inherit" style={styles.error} accessibilityRole="alert">{problem}</StatusText> : null}
                 {canWrite ? <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} style={[styles.button, touchTarget, busy && styles.off]} onPress={save}>
                     {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{t('autolists.save')}</Text>}

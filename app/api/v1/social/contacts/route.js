@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isMissingRpc } from '../../../../../lib/accountHandle.js';
 import { accountReadLimit } from '../../../../../lib/accountReadLimit.js';
 import { limitRequestBody } from '../../../../../lib/requestBodyLimit.js';
 import { socialPostWriteLimit } from '../../../../../lib/socialPostWriteLimit.js';
@@ -7,9 +8,11 @@ import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { envConfig, rpc, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { decodePageCursor, encodePageCursor } from '../inbox/pageCursor.js';
+import { cleanTag, cleanTags } from '../../../../../lib/social/tagRule.js';
+import { readBody, storableText } from '../../../../../lib/social/readBody.js';
 const NETWORKS = new Set(['instagram', 'facebook', 'twitter', 'linkedin', 'tiktok', 'youtube', 'threads', 'bluesky', 'twitch', 'gmb']);
 const STATUSES = new Set(['unknown', 'subscribed', 'unsubscribed']);
-const TAG = /^[a-z0-9][a-z0-9 _-]*$/;
 const headers = { 'Cache-Control': 'no-store' };
 
 function setup(req) {
@@ -37,19 +40,31 @@ export async function GET(req) {
   const network = url.searchParams.get('network') || null;
   const subscriptionStatus = url.searchParams.get('subscriptionStatus') || null;
   const search = url.searchParams.get('search')?.trim() || null;
-  const tag = url.searchParams.get('tag')?.trim().toLowerCase() || null;
+  const tagParam = url.searchParams.get('tag')?.trim() || null, tag = tagParam && cleanTag(tagParam);
+  const cursorParam = url.searchParams.get('cursor'), cursor = cursorParam ? decodePageCursor(cursorParam, 3) : null;
   if ((accountId && !isUuidLoose(accountId)) || (network && !NETWORKS.has(network))
-    || (subscriptionStatus && !STATUSES.has(subscriptionStatus)) || (search && search.length > 100)
-    || (tag && (tag.length > 32 || !TAG.test(tag)))) return NextResponse.json({ error: 'invalid_filter' }, { status: 400, headers });
+    || (subscriptionStatus && !STATUSES.has(subscriptionStatus)) || (search && (search.length > 100 || !storableText(search)))
+    || (tagParam && !tag) || (cursorParam && !cursor)) return NextResponse.json({ error: 'invalid_filter' }, { status: 400, headers });
   const limited = await accountReadLimit(authId, cfg, { contacts: [] }); if (limited) return limited;
   const brand = await resolveBrand(authId, cfg, 'api/v1/social/contacts:GET', {
     request: req, allowedRoles: ['owner', 'manager', 'editor', 'reviewer', 'analyst', 'viewer'],
   }); if (brand.error) return brand.error;
   try {
-    const result = await rpc('list_social_inbox_contacts', { p_auth_id: authId, p_brand_id: brand.brandId,
+    const args = { p_auth_id: authId, p_brand_id: brand.brandId,
       p_account_id: accountId, p_network: network, p_subscription_status: subscriptionStatus,
-      p_search: search, p_tag: tag }, cfg);
-    return mapped(result) || NextResponse.json({ contacts: result.contacts || [], brandRole: brand.role }, { headers });
+      p_search: search, p_tag: tag };
+    let result;
+    try {
+      result = await rpc('list_social_inbox_contacts_page', { ...args, p_before: cursor?.[0] ?? null,
+        p_before_account_id: cursor?.[1] ?? null, p_before_external_id: cursor?.[2] ?? null }, cfg);
+    } catch (err) {
+      // Deployed before migration 0762: the first page, as before.
+      if (cursor || !isMissingRpc(err, 'list_social_inbox_contacts_page')) throw err;
+      result = await rpc('list_social_inbox_contacts', args, cfg);
+    }
+    const last = result?.has_more === true ? result.contacts?.at(-1) : null;
+    return mapped(result) || NextResponse.json({ contacts: result.contacts || [], brandRole: brand.role,
+      total: result.total ?? null, next_cursor: last ? encodePageCursor([last.last_active_at, last.account_id, last.external_id]) : null }, { headers });
   } catch (err) {
     console.error('[api/v1/social/contacts:GET] failed:', err instanceof SupabaseError ? err.status : 0);
     return NextResponse.json({ error: 'internal' }, { status: 502, headers });
@@ -58,14 +73,14 @@ export async function GET(req) {
 
 export async function PATCH(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
-  let body; try { body = await req.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
+  let body; try { body = await readBody(req); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
   const accountId = body?.accountId;
   const externalId = typeof body?.externalId === 'string' ? body.externalId.trim() : '';
-  const tags = Array.isArray(body?.tags) ? [...new Set(body.tags.map((value) => typeof value === 'string' ? value.trim().toLowerCase() : ''))] : null;
+  const tags = cleanTags(body?.tags);
   const subscriptionStatus = body?.subscriptionStatus;
   const notes = typeof body?.notes === 'string' ? body.notes.trim() : '';
   if (!isUuidLoose(accountId || '') || !externalId || externalId.length > 256 || !STATUSES.has(subscriptionStatus)
-    || !tags || tags.length > 10 || tags.some((tag) => !tag || tag.length > 32 || !TAG.test(tag)) || notes.length > 2000) {
+    || !tags || notes.length > 2000) {
     return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers });
   }
   const limited = await socialPostWriteLimit(authId, cfg); if (limited) return limited;
@@ -86,21 +101,21 @@ export async function PATCH(req) {
 export async function POST(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
   const limitedBody = await limitRequestBody(req); if (limitedBody.response) return limitedBody.response;
-  let body; try { body = await limitedBody.request.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
+  let body; try { body = await readBody(limitedBody.request); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers }); }
   const accountId = body?.accountId;
   const source = body?.source;
   if (!isUuidLoose(accountId || '') || !['manual', 'csv'].includes(source) || !Array.isArray(body?.contacts)
     || body.contacts.length < 1 || body.contacts.length > 250) return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers });
+  // A field the request leaves out keeps the saved value; an empty one clears it.
   const contacts = body.contacts.map((item) => ({
     external_id: typeof item?.externalId === 'string' ? item.externalId.trim() : '',
     name: typeof item?.name === 'string' ? item.name.trim() : '',
-    tags: Array.isArray(item?.tags) ? [...new Set(item.tags.map((tag) => typeof tag === 'string' ? tag.trim().toLowerCase() : ''))] : null,
-    subscription_status: item?.subscriptionStatus || 'unknown',
-    notes: typeof item?.notes === 'string' ? item.notes.trim() : '',
+    ...(item?.tags === undefined ? {} : { tags: cleanTags(item.tags) }),
+    ...(item?.subscriptionStatus === undefined ? {} : { subscription_status: item.subscriptionStatus || 'unknown' }),
+    ...(item?.notes === undefined ? {} : { notes: typeof item.notes === 'string' ? item.notes.trim() : '' }),
   }));
   if (contacts.some((item) => !item.external_id || item.external_id.length > 256 || !item.name || item.name.length > 120
-    || !item.tags || item.tags.length > 10 || item.tags.some((tag) => !tag || tag.length > 32 || !TAG.test(tag))
-    || !STATUSES.has(item.subscription_status) || item.notes.length > 2000)
+    || item.tags === null || (item.subscription_status !== undefined && !STATUSES.has(item.subscription_status)) || item.notes?.length > 2000)
     || new Set(contacts.map((item) => item.external_id)).size !== contacts.length) {
     return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers });
   }

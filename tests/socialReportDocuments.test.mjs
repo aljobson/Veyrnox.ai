@@ -30,7 +30,7 @@ test('PDF and PowerPoint exports are valid binary containers with bounded filena
 
 function pdfText(bytes) {
   const source = new TextDecoder().decode(bytes);
-  return [...source.matchAll(/<([0-9a-f]+)> Tj/g)].map((m) => Buffer.from(m[1], 'hex').toString('latin1')).join('\n');
+  return [...source.matchAll(/<([0-9a-f]+)> Tj/g)].map((m) => new TextDecoder('windows-1252').decode(Buffer.from(m[1], 'hex'))).join('\n');
 }
 function fixture(posts = analytics.posts, evolution = analytics.evolution) {
   const entry = { account: analytics.account, data: { ...analytics, posts, evolution } };
@@ -62,11 +62,11 @@ test('empty and single-snapshot reports do not fabricate audience trends or metr
   assert.match(one, /a trend needs at least two/);
 });
 
-test('PDF safely encodes captions and normalizes typographic punctuation', () => {
+test('PDF safely encodes captions and keeps typographic punctuation', () => {
   const caption = 'Café — launch (x) \\ BT /Fake 99 Tf';
   const bytes = buildReportPdf({ ...template, report_title: 'October “performance”' }, fixture([{ caption, metrics: {} }]));
   const text = pdfText(bytes), source = new TextDecoder().decode(bytes);
-  assert.match(text, /October "performance"/); assert.match(text, /Café - launch/);
+  assert.match(text, /October “performance”/); assert.match(text, /Café — launch/);
   assert.ok(!source.includes('/Fake 99 Tf'));
   assert.ok(!source.includes('NaN')); assert.ok(!source.includes('Infinity'));
 });

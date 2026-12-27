@@ -124,7 +124,9 @@ export const planPeriodKey = (plan: WorkflowPlan): string =>
 
 export function workflowErrorKey(error: unknown): string {
     if (error instanceof ApiError) {
-        if ([402, 403, 404, 503].includes(error.status)) return 'publishWorkflows.unavailable';
+        if (error.code === 'one_keyword_only') return 'app.publish.workflows.keywordOne';
+        if (error.status === 402) return 'publish.thisneedsthePublishPlan';
+        if ([403, 404, 503].includes(error.status)) return 'publishWorkflows.unavailable';
         if (error.status === 0) return 'publishWorkflows.network';
     }
     return 'publishWorkflows.failed';

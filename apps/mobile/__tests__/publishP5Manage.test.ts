@@ -1,5 +1,6 @@
+import en from '../src/lib/i18n/messages/en';
 import { ApiError, type ApiClient } from '../src/lib/api';
-import { DEFAULT_TEMPLATE, autolistErrorKey, deleteAutolist, parseAutolists, saveAutolist, templateValid, validateAutolist, type AutolistInput } from '../src/lib/publishAutolists';
+import { DEFAULT_TEMPLATE, autolistErrorKey, deleteAutolist, feedProblemKey, parseAutolists, saveAutolist, templateValid, validateAutolist, type AutolistInput } from '../src/lib/publishAutolists';
 import { MAX_SLOTS, deleteQueue, parseMinute, parseQueueList, queueAdminErrorKey, saveQueue, slotText, sortSlots, validateQueue, type QueueInput } from '../src/lib/publishQueueAdmin';
 import { actionLabel, detailText, encodeCursor, parseActivity, parseTeam, teamErrorKey } from '../src/lib/publishTeam';
 
@@ -10,9 +11,10 @@ const apiWith = (result: unknown) => {
 
 describe('team', () => {
     test('reads members and invitations and never an invitation link', () => {
-        const t = parseTeam({ brand_name: 'Acme', actor_role: 'owner', members: [{ user_id: 'u1', email: 'a@x.test', role: 'owner', joined_at: '2026-10-01T00:00:00Z' }, { email: 'no-id@x.test' }], invitations: [{ id: 'i1', email: 'b@x.test', role: 'editor', status: 'pending', expires_at: '2026-10-30T00:00:00Z', url: 'https://example.test/secret' }] });
+        const t = parseTeam({ brand_name: 'Acme', actor_role: 'owner', members: [{ user_id: 'u1', email: 'a@x.test', role: 'owner', joined_at: '2026-10-01T00:00:00Z' }, { email: 'no-id@x.test' }], invitations: [{ id: 'i1', email: 'b@x.test', role: 'editor', status: 'pending', expires_at: '2099-10-30T00:00:00Z', url: 'https://example.test/secret' }] });
         expect(t.members).toHaveLength(1);
-        expect(t.invitations[0]).toEqual({ id: 'i1', email: 'b@x.test', role: 'editor', status: 'pending', expiresAt: '2026-10-30T00:00:00Z' });
+        expect(t.invitations[0]).toEqual({ id: 'i1', email: 'b@x.test', role: 'editor', status: 'pending', expiresAt: '2099-10-30T00:00:00Z', expired: false });
+        expect(parseTeam({ invitations: [{ id: 'i1', email: 'b@x.test', expires_at: '2026-10-30T00:00:00Z' }] }).invitations[0].expired).toBe(true);
         expect(JSON.stringify(t)).not.toContain('secret');
     });
     test('error keys', () => {
@@ -26,7 +28,7 @@ describe('activity', () => {
         const a = parseActivity({ events: [{ id: 'e1', source: 'publish', action: 'invite_member', actor_email: null, detail: { role: 'editor' }, created_at: '2026-10-19T10:00:00Z' }, { id: '', action: 'x' }], next_cursor: { created_at: '2026-10-19T10:00:00Z', id: 'e1', source: 'publish' } });
         expect(a.events).toHaveLength(1);
         expect(a.events[0].actor).toBe('System');
-        expect(a.events[0].detail).toBe('{"role":"editor"}');
+        expect(a.events[0].detail).toBe('Editor');
         expect(a.next).toEqual({ created_at: '2026-10-19T10:00:00Z', id: 'e1', source: 'publish' });
         expect(parseActivity({ events: [], history_limited: true }).limited).toBe(true);
     });
@@ -42,7 +44,11 @@ describe('activity', () => {
         expect(enc).toMatch(/^[A-Za-z0-9_-]+$/);
         expect(JSON.parse(atob(enc.replace(/-/g, '+').replace(/_/g, '/')))).toEqual(c);
     });
-    test('labels', () => expect(actionLabel('invite_member')).toBe('Invite member'));
+    test('labels', () => {
+        expect(actionLabel('role_changed')).not.toMatch(/_|app\./);
+        expect(actionLabel('role_changed')).not.toBe(actionLabel('something_new'));
+        expect(actionLabel('something_new')).toBe('Updated publishing settings');
+    });
 });
 
 describe('queue admin', () => {
@@ -97,8 +103,8 @@ describe('autolists', () => {
     });
     test('validation', () => {
         expect(validateAutolist(a())).toBeNull();
-        expect(validateAutolist(a({ feedUrl: 'http://example.test/feed' }))).toBe('autolists.err.feed');
-        expect(validateAutolist(a({ feedUrl: 'https://' }))).toBe('autolists.err.feed');
+        expect(validateAutolist(a({ feedUrl: 'http://example.test/feed' }))).toBe('app.publish.autolists.invalidUrl');
+        expect(validateAutolist(a({ feedUrl: 'https://' }))).toBe('app.publish.autolists.invalidUrl');
         expect(validateAutolist(a({ name: '' }))).toBe('autolists.err.name');
         expect(validateAutolist(a({ queueId: '' }))).toBe('autolists.err.queue');
         expect(validateAutolist(a({ refreshIntervalMinutes: 7 }))).toBe('autolists.err.interval');
@@ -113,6 +119,15 @@ describe('autolists', () => {
         const d = apiWith({ ok: true });
         await deleteAutolist(d.api, 'a1');
         expect(d.request.mock.calls[0][0]).toBe('/api/v1/social/autolists?id=a1');
+    });
+    test('a failed refresh is told in words, never as the stored code', () => {
+        for (const code of ['no_text_accounts', 'feed_timeout', 'feed_http_error', 'feed_content_type', 'unsafe_feed_url', 'record_failed', 'schedule_failed', 'claim_failed', 'something_new']) {
+            const words = (en as Record<string, string>)[feedProblemKey(code)];
+            expect(words).toMatch(/\.$/);
+            expect(words).not.toContain(code.replaceAll('_', ' '));
+        }
+        expect(feedProblemKey('something_new')).toBe('app.publish.autolists.error.unreadable');
+        expect(feedProblemKey('no_text_accounts')).not.toBe(feedProblemKey('feed_http_error'));
     });
     test('error keys', () => {
         expect(autolistErrorKey(new ApiError(409, 'autolist_name_taken'))).toBe('autolists.err.taken');

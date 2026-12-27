@@ -35,12 +35,13 @@ export async function fetchCandidates(token, fetcher = fetch) {
     return items;
 }
 export async function publishPost(token, { externalAccountId, caption, mediaType, mediaUrl }, fetcher = fetch, beforePublish = async () => {}) {
-    requireImage(mediaType);
+    if (mediaType !== 'text') requireImage(mediaType);
     if (!/^accounts\/\d+\/locations\/\d+$/.test(externalAccountId)) throw new Error('invalid_location');
     await beforePublish();
     const data = await jsonRequest(`https://mybusiness.googleapis.com/v4/${externalAccountId}/localPosts`, {
         method: 'POST', headers: { ...bearer(token), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ languageCode: 'en', summary: caption, topicType: 'STANDARD', media: [{ mediaFormat: 'PHOTO', sourceUrl: mediaUrl }] }),
+        body: JSON.stringify({ languageCode: 'en', summary: caption, topicType: 'STANDARD',
+            ...(mediaType === 'text' ? {} : { media: [{ mediaFormat: 'PHOTO', sourceUrl: mediaUrl }] }) }),
     }, fetcher);
     if (!data.name?.startsWith(`${externalAccountId}/localPosts/`)) throw new Error('missing_post_id');
     return { platformPostId: data.name, platformPostUrl: data.searchUrl || null, processing: data.state !== 'LIVE' };

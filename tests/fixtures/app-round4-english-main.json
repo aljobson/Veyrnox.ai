@@ -13,7 +13,7 @@
   },
   {
     "area": "commerce",
-    "text": "Manual catalogue. Product records are ready for campaigns. Shopify and WooCommerce sync stays disabled until provider connections and sync controls are added.New productProduct titleCurrencyPriceCompare-at priceInventoryCollectionsSeparate names with commas.Product URLImage URLDescriptionDiscount typeNo discountPercentageFixed amountVariantsAdd variantAdd sizes, colours or other purchasable versions when needed.Save productProductsUser product unchangedGBP 123.45 · 1234 in stock · 1 variantsEditArchive"
+    "text": "Manual catalogue. Product records are ready for campaigns. Shopify and WooCommerce sync stays disabled until provider connections and sync controls are added.New productProduct titleCurrencyAEDAFNALLAMDAOAARSAUDAWGAZNBAMBBDBDTBHDBIFBMDBNDBOBBRLBSDBTNBWPBYNBZDCADCDFCHFCLPCNYCOPCRCCUPCVECZKDJFDKKDOPDZDEGPERNETBEURFJDFKPGBPGELGHSGIPGMDGNFGTQGYDHKDHNLHTGHUFIDRILSINRIQDIRRISKJMDJODJPYKESKGSKHRKMFKPWKRWKWDKYDKZTLAKLBPLKRLRDLSLLYDMADMDLMGAMKDMMKMNTMOPMRUMURMVRMWKMXNMYRMZNNADNGNNIONOKNPRNZDOMRPABPENPGKPHPPKRPLNPYGQARRONRSDRUBRWFSARSBDSCRSDGSEKSGDSHPSLESOSSRDSSPSTNSVCSYPSZLTHBTJSTMTTNDTOPTRYTTDTWDTZSUAHUGXUSDUYUUZSVESVNDVUVWSTXAFXCDXCGXOFXPFYERZARZMWZWGPriceCompare-at priceInventoryCollectionsSeparate names with commas.Product URLImage URLDescriptionDiscount typeNo discountPercentageFixed amountVariantsAdd variantAdd sizes, colours or other purchasable versions when needed.Save productProductsUser product unchangedGBP 123.45 · 1234 in stock · 1 variantEditArchive"
   },
   {
     "area": "commerce",
@@ -21,7 +21,7 @@
   },
   {
     "area": "autolists",
-    "text": "← PublishRSS AutolistsYour AutolistsNew AutolistUser feed unchangedUser queue unchanged · Every 6 hours · Active · Auto-scheduleConnect a feedNamePosting queueUser queue unchangedHTTPS RSS or Atom URLCaption template{{title}}\n{{link}}Available fields: {{title}}, {{link}} and {{summary}}.RefreshEvery 30 minutesHourlyEvery 3 hoursEvery 6 hoursEvery 12 hoursDailyRefresh this feedAutomatically schedule new itemsNew unique items become text-only posts in the next open slots for this queue. Feed HTML and media are never copied. Turn this off to review imported items first.Feeds refresh on the five-minute worker cycle. Items are deduplicated by their feed ID or canonical link.Save Autolist"
+    "text": "← PublishRSS AutolistsYour AutolistsNew AutolistUser feed unchangedUser queue unchanged · Every 6 hours · Active · Auto-scheduleConnect a feedNamePosting queueUser queue unchangedHTTPS RSS or Atom URLCaption template{{title}}\n{{link}}Available fields: {{title}}, {{link}} and {{summary}}.RefreshEvery 30 minutesHourlyEvery 3 hoursEvery 6 hoursEvery 12 hoursDailyRefresh this feedAutomatically schedule new itemsFeed posts are text with a link. Instagram, TikTok, YouTube and Pinterest need a picture or video, so they are skipped.New unique items become text-only posts in the next open slots for this queue. Feed HTML and media are never copied. Turn this off to review imported items first.Feeds refresh on the five-minute worker cycle. Items are deduplicated by their feed ID or canonical link.Save Autolist"
   },
   {
     "area": "character",

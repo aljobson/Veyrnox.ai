@@ -1,7 +1,8 @@
 import { t } from './i18n';
 import { ApiError, type ApiClient } from './api';
 import { isLinkOnOrigin } from './bearerLink';
-import { brandStore } from './publishBrand';
+import { brandLabel, brandStore, roleLabel } from './publishBrand';
+import { networkName } from './networkLogos';
 
 // ADR-0163: team members and the activity log, read-only. Both routes answer 404 `teams_not_open` while the server flag
 // is off, and 403 unless the person is an owner or manager of the brand. Invitation links are never read or shown.
@@ -22,6 +23,7 @@ export interface Invitation {
     readonly role: string;
     readonly status: string;
     readonly expiresAt: string | null;
+    readonly expired: boolean;
 }
 export interface Team {
     readonly brandId: string;
@@ -45,9 +47,9 @@ export function parseTeam(body: unknown): Team {
         if (!isObject(i)) continue;
         const id = str(i.id);
         const email = str(i.email);
-        if (id && email) invitations.push({ id, email, role: str(i.role) ?? 'viewer', status: str(i.status) ?? 'pending', expiresAt: str(i.expires_at) });
+        if (id && email) invitations.push({ id, email, role: str(i.role) ?? 'viewer', status: str(i.status) ?? 'pending', expiresAt: str(i.expires_at), expired: i.expired === true || Date.parse(str(i.expires_at) ?? '') <= Date.now() });
     }
-    return { brandId: str(b.brand_id) ?? '', brandName: str(b.brand_name) ?? '', actorRole: str(b.actor_role) ?? '', members, invitations };
+    return { brandId: str(b.brand_id) ?? '', brandName: brandLabel(str(b.brand_name) ?? '', b.owner_email), actorRole: str(b.actor_role) ?? '', members, invitations };
 }
 
 // The chosen brand's id goes in the query because the team route does not read the brand header.
@@ -72,13 +74,14 @@ export interface ActivityCursor {
 
 const DETAIL_MAX = 160;
 
-// Detail is provider and person text, so it is shown as plain bounded text and never as markup.
+// Detail is provider and person text, so it is shown as plain bounded text and never as markup. A record names what it
+// was about: the network, the person and their role; anything else in it is for the server's own log.
 export function detailText(v: unknown): string | null {
-    if (v === null || v === undefined) return null;
-    const raw = typeof v === 'string' ? v : JSON.stringify(v);
+    const network = isObject(v) ? str(v.network) : null, role = isObject(v) ? str(v.role) : null;
+    const raw = isObject(v) ? [network && networkName(network), str(v.email), role && roleLabel(role)].filter(Boolean).join(' · ') : str(v);
     // eslint-disable-next-line no-control-regex
     const clean = (raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
-    if (!clean || clean === '{}' || clean === 'null') return null;
+    if (!clean) return null;
     return clean.length > DETAIL_MAX ? `${clean.slice(0, DETAIL_MAX)}…` : clean;
 }
 
@@ -106,10 +109,10 @@ export async function fetchActivity(api: ApiClient, cursor?: ActivityCursor | nu
     return parseActivity(await api.request(`/api/v1/social/activity?limit=50${cursor ? `&cursor=${encodeCursor(cursor)}` : ''}`));
 }
 
-// "invite_member" -> "Invite member"
-export const actionLabel = (a: string): string => {
-    const words = a.replace(/[_.-]+/g, ' ').trim();
-    return words ? words[0].toUpperCase() + words.slice(1) : a;
+// An action this version does not know still reads as a sentence: `t` gives an unknown key back.
+export const actionLabel = (action: string): string => {
+    const key = `app.publish.activity.action.${action}`, label = t(key);
+    return label === key ? t('app.publish.activity.unknown') : label;
 };
 
 export function teamErrorKey(err: unknown): string {
@@ -192,6 +195,8 @@ export async function inviteMember(api: ApiClient, brandId: string, email: strin
 }
 
 export function inviteErrorKey(err: unknown): string {
+    if (err instanceof ApiError && err.code === 'MEMBER_EXISTS') return 'app.publish.team.memberExists';
+    if (err instanceof ApiError && err.code === 'INVITE_EXISTS') return 'app.publish.team.inviteExists';
     if (err instanceof ApiError && err.status === 400) return 'team.err.inviteInvalid';
     if (err instanceof ApiError && err.status === 429) return 'team.err.rate';
     return teamActionErrorKey(err);

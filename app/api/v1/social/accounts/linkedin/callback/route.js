@@ -32,6 +32,7 @@ import { oauthStateSecretValid } from '../../../../../../../lib/social/oauthStat
 import { tokenCryptoConfig, encryptToken } from '../../../../../../../lib/social/tokenCrypto.js';
 
 import { isUuidLoose } from '../../../../../../../lib/validate.js';
+import { readBody } from '../../../../../../../lib/social/readBody.js';
 // Must match the connect route's CALLBACK_PATH exactly — this is the
 // redirect_uri the token exchange authenticates against.
 
@@ -54,7 +55,7 @@ export async function POST(req) {
 
     let body;
     try {
-        body = await req.json();
+        body = await readBody(req);
     } catch {
         return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
     }

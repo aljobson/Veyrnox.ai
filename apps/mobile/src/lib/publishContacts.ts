@@ -1,3 +1,4 @@
+import { MAX_TAGS, cleanTag } from '../../../../lib/social/tagRule.js';
 import { ApiError, type ApiClient } from './api';
 
 // ADR-0165: contacts, from the Publish inbox's conversations. A person's tags, subscription status and notes can be
@@ -11,8 +12,6 @@ const NOTES_MAX = 2000;
 
 export const STATUSES = ['unknown', 'subscribed', 'unsubscribed'] as const;
 export type Subscription = (typeof STATUSES)[number];
-export const TAG_RE = /^[a-z0-9][a-z0-9 _-]*$/;
-export const MAX_TAGS = 10;
 
 export interface Contact {
     readonly accountId: string;
@@ -28,7 +27,7 @@ export interface Contact {
     readonly notes: string;
 }
 
-export function parseContacts(body: unknown): { contacts: Contact[]; canEdit: boolean } {
+export function parseContacts(body: unknown): { contacts: Contact[]; canEdit: boolean; nextCursor: string | null } {
     const b = isObject(body) ? body : {};
     const contacts: Contact[] = [];
     for (const raw of Array.isArray(b.contacts) ? b.contacts : []) {
@@ -51,19 +50,35 @@ export function parseContacts(body: unknown): { contacts: Contact[]; canEdit: bo
     }
     // Tags and status can be changed by owner, manager, editor and reviewer.
     const canEdit = ['owner', 'manager', 'editor', 'reviewer'].includes(String(b.brandRole));
-    return { contacts, canEdit };
+    return { contacts, canEdit, nextCursor: str(b.next_cursor) };
 }
 
 export interface ContactFilter {
     readonly search?: string;
     readonly status?: Subscription | null;
+    readonly accountId?: string;
+    readonly cursor?: string | null;
 }
 
 export async function fetchContacts(api: ApiClient, f: ContactFilter = {}) {
     const q: string[] = [];
     if (f.search?.trim()) q.push(`search=${encodeURIComponent(f.search.trim().slice(0, 100))}`);
     if (f.status) q.push(`subscriptionStatus=${encodeURIComponent(f.status)}`);
+    if (f.accountId) q.push(`accountId=${encodeURIComponent(f.accountId)}`);
+    if (f.cursor) q.push(`cursor=${encodeURIComponent(f.cursor)}`);
     return parseContacts(await api.request(`/api/v1/social/contacts${q.length ? `?${q.join('&')}` : ''}`));
+}
+
+// Asks for the one person, so a contact far down the list opens too. A short ID also matches other people, so read on until it is found.
+export async function fetchContact(api: ApiClient, accountId: string, externalId: string) {
+    let cursor: string | null = null, found: Contact | undefined, canEdit: boolean;
+    do {
+        const page: ReturnType<typeof parseContacts> = await fetchContacts(api, { accountId, search: externalId, cursor });
+        found = page.contacts.find((c) => c.accountId === accountId && c.externalId === externalId);
+        canEdit = page.canEdit;
+        cursor = page.nextCursor;
+    } while (!found && cursor);
+    return { contact: found ?? null, canEdit };
 }
 
 // "VIP, Press" -> ["vip","press"]; entries that are not valid tags are dropped and reported.
@@ -71,19 +86,20 @@ export function parseTags(text: string): { tags: string[]; rejected: string[] } 
     const tags: string[] = [];
     const rejected: string[] = [];
     for (const part of text.split(',')) {
-        const t = part.trim().toLowerCase();
-        if (!t) continue;
-        if (t.length > 32 || !TAG_RE.test(t)) rejected.push(part.trim());
-        else if (!tags.includes(t)) tags.push(t);
+        if (!part.trim()) continue;
+        const tag = cleanTag(part);
+        if (tag === null) rejected.push(part.trim());
+        else if (!tags.includes(tag)) tags.push(tag);
     }
     return { tags, rejected };
 }
 
+export const TAG_HELP = 'app.publish.contactProfile.limit';
+
 // A key into the catalog for what is wrong, or null.
 export function validateEdit(tagsText: string, notes: string): string | null {
     const { tags, rejected } = parseTags(tagsText);
-    if (rejected.length > 0) return 'contacts.err.tag';
-    if (tags.length > MAX_TAGS) return 'contacts.err.tooManyTags';
+    if (rejected.length > 0 || tags.length > MAX_TAGS) return TAG_HELP;
     if (notes.trim().length > NOTES_MAX) return 'contacts.err.notes';
     return null;
 }

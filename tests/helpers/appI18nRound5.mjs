@@ -15,7 +15,7 @@ export const scenarios=[
  {area:'threads',name:'ThreadList',props:{threads:[thread],folders,folder:'folder'}},
  {area:'threads',name:'ThreadList',props:{threads:[thread],folders,folder:'folder'},states:['',null,'',null,null,'delete']},
  {area:'delivery',name:'DeliverySession',props:{actor:'test-user',result:{url:'blob:fixture'}},states:[true,false,'','',true,{uploadsEnabled:false,accounts:[]}]},
- {area:'workflows',name:'WorkflowManager',states:[[],[{id:'workflow',name:'User workflow unchanged',kind:'message',keyword:'User keyword unchanged',match_mode:'exact',suggestion_count:1234,enabled:true}], 'owner',true]},
+ {area:'workflows',name:'WorkflowManager',states:[[],[{id:'workflow',name:'User workflow unchanged',kind:'message',keyword:'User keyword unchanged',match_mode:'exact',suggestion_count:1234,enabled:true}], 'owner',true,true]},
  {area:'insights',name:'PostingInsights',states:[{insights:insight},false,0]},
  {area:'insights',name:'PostingInsights',states:[{insights:{...insight,measured_posts:0,heatmap:[]}},false,0]},
  {area:'queues',name:'Queues',states:[[],[{id:'queue',name:'User queue unchanged',slots:[{weekday:1,minute:540}],timezone:'UTC',enabled:true}],{id:null,name:'',timezone:'UTC',accountIds:[],enabled:true,slots:[{weekday:1,time:'09:00'}]},false,'','owner']},

@@ -54,7 +54,7 @@ test('Publish handoff resolves a verified upload in the current account, never U
     const uploaded = await ownedPublishUpload(async path => { assert.equal(path, '/social/uploads'); return { uploads: [{ id, mime_type: 'video/mp4', url: 'https://storage.test/private' }] }; }, id);
     assert.deepEqual(uploaded, { uploadId: id, mediaType: 'video', thumbUrl: 'https://storage.test/private' });
     await assert.rejects(ownedPublishUpload(() => assert.fail('invalid identifier fetched'), '../../other'));
-    for (const uploads of [[], [{ id, mime_type: 'image/png', url: 'https://storage.test/image' }], [{ id, mime_type: 'video/mp4', url: 'javascript:bad' }]]) await assert.rejects(ownedPublishUpload(async () => ({ uploads }), id));
+    for (const uploads of [[], [{ id, mime_type: 'text/html', url: 'https://storage.test/page' }], [{ id, mime_type: 'video/mp4', url: 'javascript:bad' }]]) await assert.rejects(ownedPublishUpload(async () => ({ uploads }), id));
 });
 
 test('destination readiness uses actual media support, deployment readiness, connections and upload gate', () => {

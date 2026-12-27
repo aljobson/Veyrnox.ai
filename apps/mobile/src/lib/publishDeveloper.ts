@@ -19,6 +19,8 @@ const QUERY_MAX = 80;
 
 const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+// Log and delivery rows are numbered (BIGSERIAL), unlike the UUIDs elsewhere.
+const rowId = (v: unknown): string | null => (typeof v === 'number' && Number.isSafeInteger(v) ? String(v) : str(v));
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
@@ -86,7 +88,7 @@ export function parseWebhooks(body: unknown): { endpoints: Webhook[]; deliveries
             return id ? { id, label: str(r.label) ?? t('publishDeveloper.webhook'), url: str(r.url) ?? '', events: strs(r.events), active: r.active !== false } : null;
         }),
         deliveries: each(b?.deliveries, (r) => {
-            const id = str(r.id);
+            const id = rowId(r.id);
             return id ? { id, event: str(r.event_type) ?? '', endpoint: str(r.endpoint_label), outcome: str(r.outcome), attempts: num(r.attempts), status: num(r.last_status), error: str(r.last_error) } : null;
         }),
     };
@@ -94,7 +96,7 @@ export function parseWebhooks(body: unknown): { endpoints: Webhook[]; deliveries
 
 export const parseLogs = (body: unknown): LogEntry[] =>
     each(rec(body)?.logs, (r) => {
-        const id = str(r.id);
+        const id = rowId(r.id);
         return id ? { id, method: str(r.method) ?? '', route: str(r.route) ?? '', status: num(r.response_status), keyLabel: str(r.api_key_label), keyPrefix: str(r.key_prefix), errorCode: str(r.error_code), at: str(r.requested_at) } : null;
     });
 

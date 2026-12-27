@@ -22,6 +22,7 @@ import { resolveBrand } from '../../../../../lib/social/resolveBrand.js';
 import { rpc, envConfig, SupabaseError } from '../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../lib/validate.js';
+import { readBody } from '../../../../../lib/social/readBody.js';
 const isUuid = (v) => typeof v === 'string' && isUuidLoose(v);
 
 function setup(req) {
@@ -69,7 +70,7 @@ export async function POST(req) {
 
     let body;
     try {
-        body = await req.json();
+        body = await readBody(req);
     } catch {
         return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
     }
@@ -116,7 +117,7 @@ export async function POST(req) {
     const r = out.result;
     if (!r || r.ok !== true) {
         const code = r && r.code;
-        const status = code === 'BRAND_NOT_FOUND' ? 404 : code === 'FORBIDDEN' ? 403 : code === 'PLAN_REQUIRED' ? 402 : code === 'INVALID_BATCH' ? 400 : 502;
+        const status = code === 'BRAND_NOT_FOUND' ? 404 : code === 'FORBIDDEN' ? 403 : code === 'PLAN_REQUIRED' ? 402 : code === 'INVALID_BATCH' ? 400 : code === 'AWAITING_REVIEW' ? 409 : 502;
         return NextResponse.json({ error: code ? code.toLowerCase() : 'internal' }, { status });
     }
     const payload = action === 'approve' ? { approved: r.approved, failed: r.failed } : { discarded: r.discarded };

@@ -8,6 +8,7 @@ import { socialPostWriteLimit } from '../../../../../../lib/socialPostWriteLimit
 import { envConfig, rpc, SupabaseError } from '../../../../../../packages/db/supabase-client.js';
 
 import { isUuidLoose } from '../../../../../../lib/validate.js';
+import { readBody } from '../../../../../../lib/social/readBody.js';
 const ALLOWED_SCOPES = new Set(['accounts:read', 'posts:read', 'posts:write']);
 const EXPIRY_DAYS = new Set([30, 90, 365]);
 
@@ -23,7 +24,8 @@ function setup(req) {
 function mapped(result) {
   if (result?.ok) return null;
   const code = result?.code || 'INTERNAL';
-  const status = code === 'PLAN_REQUIRED' ? 402 : code === 'FORBIDDEN' ? 403
+  if (code === 'PLAN_REQUIRED') return NextResponse.json({ error: 'publish_plan_required' }, { status: 402 });
+  const status = code === 'FORBIDDEN' ? 403
     : ['BRAND_NOT_FOUND', 'API_KEY_NOT_FOUND'].includes(code) ? 404
       : ['API_KEY_LIMIT', 'KEY_COLLISION'].includes(code) ? 409
         : code === 'INVALID_INPUT' ? 400 : 502;
@@ -47,7 +49,7 @@ export async function GET(req) {
 export async function POST(req) {
   const { authId, cfg, error } = setup(req); if (error) return error;
   const limitedBody = await limitRequestBody(req); if (limitedBody.response) return limitedBody.response;
-  let body; try { body = await limitedBody.request.json(); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
+  let body; try { body = await readBody(limitedBody.request); } catch { return NextResponse.json({ error: 'invalid_body' }, { status: 400 }); }
   const label = typeof body?.label === 'string' ? body.label.trim() : '';
   const scopes = Array.isArray(body?.scopes) ? [...new Set(body.scopes)] : [];
   const expiresInDays = Number(body?.expiresInDays);

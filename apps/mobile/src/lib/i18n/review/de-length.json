@@ -6196,5 +6196,29 @@
     "english": "Use this part",
     "translation": "Diesen Teil verwenden",
     "ratio": 1.62
+  },
+  {
+    "id": "app.publish.activity.action.save_publish_queue",
+    "english": "Saved a posting queue",
+    "translation": "Veröffentlichungswarteschlange gespeichert",
+    "ratio": 2
+  },
+  {
+    "id": "app.publish.activity.action.delete_publish_queue",
+    "english": "Deleted a posting queue",
+    "translation": "Veröffentlichungswarteschlange gelöscht",
+    "ratio": 1.7
+  },
+  {
+    "id": "app.publish.activity.action.reply_created",
+    "english": "Sent an inbox reply",
+    "translation": "Antwort im Posteingang gesendet",
+    "ratio": 1.63
+  },
+  {
+    "id": "app.publish.activity.action.restored_post",
+    "english": "Restored a post",
+    "translation": "Beitrag wiederhergestellt",
+    "ratio": 1.67
   }
 ]

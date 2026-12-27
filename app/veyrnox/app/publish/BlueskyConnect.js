@@ -15,7 +15,7 @@ export default function BlueskyConnect({ onConnected, onCancel }) {
         const appPassword = password;
         setPassword('');
         try {
-            await connectBluesky(identifier.trim(), appPassword);
+            await connectBluesky(identifier.trim().replace(/^@/, ''), appPassword);
             await onConnected();
         } catch (err) {
             setError(err.body?.code === 'ACCOUNT_LIMIT' ? (err.body.limit === 5 ? t("app.publish.bluesky.planLimit") : t("app.publish.bluesky.freeLimit"))
