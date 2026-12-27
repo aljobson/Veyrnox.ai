@@ -18,8 +18,8 @@ export async function GET(req) {
     const cfg = envConfig();
     if (req.url && new URL(req.url).searchParams.get('review') === 'receipts') {
         try {
-            const receipts = await ownerProofReceipts(req, cfg);
-            return receipts ? reply({ receipts }) : reply({ error: 'model_not_found' }, 404);
+            const result = await ownerProofReceipts(req, cfg, { includeTrials: true });
+            return result ? reply(result) : reply({ error: 'model_not_found' }, 404);
         } catch { return reply({ error: 'receipt_lookup_failed' }, 502); }
     }
     if (!await ownerProofEligible(req, cfg)) return reply({ error: 'model_not_found' }, 404);

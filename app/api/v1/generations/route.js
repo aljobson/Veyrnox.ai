@@ -1,6 +1,7 @@
 import { FRAME_OFFER, acceptsFramePair, publicFramePairs, withEndFrame } from '../../../../lib/klingFrames.js';
 import { MUSIC_ONLY_MODEL_IDS } from '../../../../lib/musicOnlyModels.js';
 import { promptOverLimit, withRoutePromptLimit } from '../../../../lib/promptRouteLimits.js';
+import { trialRequest, trialMatchesRow } from '../../../../lib/nativeTrials.js';
 import { matchesLiteProof, liteProof } from '../../../../lib/veoLiteProof.mjs';
 import { acceptsLiteSize, withLite4k } from '../../../../lib/veoLite4k.js';
 import { ownerProofCandidate, ownerProofEligible, ownerProofCapability } from '../../../../lib/ownerProof.js';
@@ -171,14 +172,18 @@ export async function POST(req) {
         return NextResponse.json({ error: 'music_generation_required' }, { status: 409 });
     }
     let proofRate, proofEligible = false, ownerProof = false;
+    const nativeTrial = trialRequest(body);
+    if (!nativeTrial && typeof idempotencyKey === 'string' && idempotencyKey.startsWith('native-check-')) {
+        return NextResponse.json({ error: 'inputs_key_not_allowed' }, { status: 400 });
+    }
     const privateLite = idempotencyKey === liteProof.idempotency_key && matchesLiteProof(body);
     if (!privateLite && idempotencyKey === liteProof.idempotency_key) {
         return NextResponse.json({ error: 'resolution_not_supported' }, { status: 400 });
     }
     // A fixed calibration shot is injected here, never by a client or a template.
     if (privateLite) inputs.prompt = 'A close shot of a polished green glass marble rolling across orange sandstone, fine grains in side light. Slow camera tracking, natural shadows. No text or music.';
-    const proofCandidate = (privateLite || seedance25Offer(modelId) || (veoI2vOffer(modelId) && readGenerationSources(body).references?.length > 0))
-        && ownerProofCandidate(req, { modelId });
+    const proofCandidate = (nativeTrial || privateLite || seedance25Offer(modelId) || (veoI2vOffer(modelId) && readGenerationSources(body).references?.length > 0))
+        && ownerProofCandidate(req, nativeTrial ? {} : { modelId });
     // Dark Seedance already has a rate boundary for valid replay-shaped requests.
     // Other offers keep their existing validation and rate-check ordering below.
     if (proofCandidate && seedance25Offer(modelId) && !seedance25Open(modelId)
@@ -315,9 +320,10 @@ export async function POST(req) {
     }
 
     if (proofCandidate && !proofEligible) {
-        proofEligible = await ownerProofEligible(req, cfg, { modelId });
+        proofEligible = await ownerProofEligible(req, cfg, nativeTrial ? {} : { modelId });
         ownerProof = proofEligible && proofRate?.ok === true;
     }
+    if (nativeTrial && !ownerProof) return NextResponse.json({ error: 'model_not_found' }, { status: 404 });
 
     if (veoI2vHash) {
         const replay = await replayVeoI2v(authId, modelId, idempotencyKey, veoI2vHash, cfg);
@@ -441,6 +447,7 @@ export async function POST(req) {
     }
     // The long-template Seedance offer is refused, before any charge, while its runtime key is off (lib/seedanceLongTemplates.js).
     if (!modelRow || (!ownerProof && !modelRow.active) || !seedanceLongModelOpen(modelRow.id)) return NextResponse.json({ error: 'model_not_found' }, { status: 404 });
+    if (nativeTrial && !trialMatchesRow(nativeTrial, modelRow)) return NextResponse.json({ error: 'model_not_found' }, { status: 404 });
     // ADR-0058 decision 9: Cloudflare supplies the visitor country. Keep US
     // requests off BytePlus until its written end-user ruling is recorded.
     if (modelRow.provider === 'byteplus' && req.headers.get('cf-ipcountry')?.trim().toUpperCase() === 'US') {
@@ -623,6 +630,7 @@ export async function POST(req) {
     // S5: the admitted key and confirmed price are stored so a replay can be compared with them.
     if (templateSwap && swapDispatch && keyedSwitch) storedInputs = { ...storedInputs, template_swap_choice: { key: swapOption.key, confirmed_credits: confirmedCredits ?? null } };
     const quotedCredits = catalogTemplate?.credits ?? (seedance25Billing ? seedance25Billing.credits : priceFor(modelRow, pricedInputs, record));
+    if (nativeTrial && quotedCredits !== nativeTrial.credits) return priceUnavailable(modelId);
     if ((privateLite || record.lite4k) && (quotedCredits !== liteProof.confirmed_credits || modelInputs.resolution !== '4k'
         || modelInputs.duration_seconds !== 4)) return priceUnavailable(modelId);
     if (!isCreditAmount(quotedCredits)) return priceUnavailable(modelId);
