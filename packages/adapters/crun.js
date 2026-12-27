@@ -1,3 +1,4 @@
+import { happyWanLengths, videoBillingLengths } from '../../lib/videoBillingLengths.js';
 /**
  * Crun provider adapter (ADR-0256, phase 5), Worker runtime, no dependencies.
  *
@@ -37,8 +38,8 @@ import { CRUN_VIDEO_TWIN_MODELS, SEEDANCE_I2V_MODEL, buildCrunVideoTwinRequest }
 
 export const CRUN_API_BASE = 'https://api.crun.ai';
 
-// Model id -> what the model accepts. Seconds are the clip lengths that map
-// onto one priced unit; resolutions are what the catalog row is priced at.
+// A single duration is a fixed output. Models with multiple durations bill
+// in five-second units and accept only the sizes in their catalog record.
 const MODELS = {
     // Lite takes Crun's `resolution` field: 720p (the catalog price) or 1080p, billed by Crun at 15 and 22.5 credits
     // (owner-approved paid run, 21 Dec 2026: 1920x1080). 1080p is sold through the capability record's resolution tiers
@@ -54,11 +55,11 @@ const MODELS = {
     // 8 s an Auto Short scene lasts. Celebrity Story scenes use it (lib/autoShortSteps.js); it is not sold alone.
     'bytedance/seedance2-0-mini-t2v': { seconds: new Set([8]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16', '1:1']), audio: true },
     // MAGI-2 (Sand AI, docs.crun.ai/models/sandai/magi-2-text-to-video, read 2026-12-06): 4-30 s, 1080p only, audio
-    // through `generate_audio` (defaults on; sent explicitly). Sold as one 5 s unit (migration 0668).
-    'sandai/magi-2-t2v': { seconds: new Set([5]), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio' },
+    // through `generate_audio` (defaults on; sent explicitly). Priced in five-second units.
+    'sandai/magi-2-t2v': { seconds: new Set(videoBillingLengths), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio', seed: true },
     // HappyWan text to video (Alibaba, docs.crun.ai/models/happywan/text-to-video.json, read 2026-12-20). Its API takes
-    // 2-45 s; the adapter pins one 5 s unit, like the other video rows, until a catalog price is chosen. Audio defaults on.
-    'happywan-t2v': { seconds: new Set([5]), resolutions: new Set(['720P']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audio: true },
+    // 2-45 s; the gateway prices whole five-second units. Audio defaults on.
+    'happywan-t2v': { seconds: new Set(happyWanLengths), resolutions: new Set(['720P']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto']), audio: true },
 };
 // Crun retired Veo 3.1 and Veo 3.1 Fast (CreateTask answers 422; migration 0724 takes them out of the catalog). Their
 // endpoints still parse so jobs and music video orders already on them can be read; no new request is built for them.
@@ -186,9 +187,11 @@ export function buildRequest(target, inputs) {
     if (RETIRED_MODELS.has(target.model)) return { ok: false, error: 'model_not_found' };
     const prompt = typeof inputs.prompt === 'string' ? inputs.prompt : '';
     if (!prompt.trim()) return { ok: false, error: 'prompt_required' };
-    // One priced unit per request: the catalog row is costed at this length, so it is pinned and the page's
-    // default duration_seconds is ignored, exactly as the kie Veo builder does (the studio sends 5 for every video).
-    const seconds = [...spec.seconds][0];
+    // Fixed models can deliver a different length from their legacy billing unit.
+    // Variable models always send the exact duration admitted and charged by the gateway.
+    const [first] = spec.seconds;
+    const seconds = spec.seconds.size > 1 && inputs.duration_seconds !== undefined ? inputs.duration_seconds : first;
+    if (!spec.seconds.has(seconds)) return { ok: false, error: 'duration_not_supported' };
     const aspect = inputs.aspect_ratio === undefined ? '16:9' : inputs.aspect_ratio;
     if (!spec.aspects.has(aspect)) return { ok: false, error: 'aspect_ratio_unsupported' };
     const veo = target.model.startsWith('google/veo3-1-');
@@ -213,10 +216,15 @@ export function buildRequest(target, inputs) {
         if (!spec.resolutions.has(inputs.resolution)) return { ok: false, error: 'resolution_not_supported' };
         resolution = inputs.resolution;
     }
-    return {
-        ok: true,
-        body: { model: target.model, input: { prompt, duration: seconds, resolution, aspect_ratio: aspect, ...(spec.audio ? { audio: true } : {}), ...(spec.audioField ? { [spec.audioField]: true } : {}) } },
-    };
+    const input = { prompt, duration: seconds, resolution, aspect_ratio: aspect };
+    if (spec.audio) input.audio = true;
+    if (spec.audioField) input[spec.audioField] = true;
+    if (spec.seed && inputs.seed !== undefined) {
+        if (!Number.isInteger(inputs.seed) || inputs.seed < 0 || inputs.seed > 2147483647)
+            return { ok: false, error: 'inputs_invalid:seed' };
+        input.seed = inputs.seed;
+    }
+    return { ok: true, body: { model: target.model, input } };
 }
 
 function buildTemplateRequest(model, inputs) {

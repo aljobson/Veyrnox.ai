@@ -7,18 +7,17 @@ import { buildRequest, endpointKind, parseEndpoint } from '../packages/adapters/
 // Adapter only: the catalog row and its price are not set here, so no route is live.
 const MODEL = 'happywan-t2v';
 
-test('the request pins 5 s at 720P with audio, whatever duration the page sends', () => {
+test('the request preserves the chosen length and registered resolution', () => {
   assert.deepEqual(buildRequest({ model: MODEL }, { prompt: 'a coastal town at sunset', duration_seconds: 10 }), {
     ok: true,
-    body: { model: MODEL, input: { prompt: 'a coastal town at sunset', duration: 5, resolution: '720P', aspect_ratio: '16:9', audio: true } },
+    body: { model: MODEL, input: { prompt: 'a coastal town at sunset', duration: 10, resolution: '720P', aspect_ratio: '16:9', audio: true } },
   });
 });
 
-test('the six fixed aspect ratios pass; auto and unlisted ratios are refused', () => {
-  for (const aspect of ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']) {
+test('the six fixed aspect ratios and automatic framing pass, unlisted ratios are refused', () => {
+  for (const aspect of ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto']) {
     assert.equal(buildRequest({ model: MODEL }, { prompt: 'x', aspect_ratio: aspect }).body.input.aspect_ratio, aspect);
   }
-  assert.equal(buildRequest({ model: MODEL }, { prompt: 'x', aspect_ratio: 'auto' }).error, 'aspect_ratio_unsupported');
   assert.equal(buildRequest({ model: MODEL }, { prompt: 'x', aspect_ratio: '2:3' }).error, 'aspect_ratio_unsupported');
 });
 

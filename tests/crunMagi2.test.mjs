@@ -8,10 +8,10 @@ import { buildRequest, endpointKind, parseEndpoint } from '../packages/adapters/
 const sql = readFileSync('packages/db/schema/supabase/0668_crun_magi2_staged.sql', 'utf8');
 const MODEL = 'sandai/magi-2-t2v';
 
-test('the request pins 5 s at 1080p with sound, whatever duration the page sends', () => {
+test('the request preserves the chosen length and registered resolution', () => {
   assert.deepEqual(buildRequest({ model: MODEL }, { prompt: 'a lighthouse in fog', duration_seconds: 10 }), {
     ok: true,
-    body: { model: MODEL, input: { prompt: 'a lighthouse in fog', duration: 5, resolution: '1080p', aspect_ratio: '16:9', generate_audio: true } },
+    body: { model: MODEL, input: { prompt: 'a lighthouse in fog', duration: 10, resolution: '1080p', aspect_ratio: '16:9', generate_audio: true } },
   });
 });
 
@@ -32,7 +32,7 @@ test('the adapter and registry own the endpoint as a video model', () => {
   assert.equal(endpointKind(`crun:${MODEL}`), 'video');
   const cap = capabilityFor(`crun:${MODEL}`);
   assert.equal(cap.kind, 'video');
-  assert.deepEqual(cap.fixed, { model: MODEL, resolution: '1080p', duration: 5 });
+  assert.deepEqual(cap.fixed, { model: MODEL, resolution: '1080p' });
 });
 
 test('the migration stages one inactive offer at 23 credits, inside the floor, with no route', () => {
