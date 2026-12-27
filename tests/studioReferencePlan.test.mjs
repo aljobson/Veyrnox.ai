@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentFinish, finishPlan, referencePlan, nativeClipOffer, nativeEndpoints, nativeSizeChoices, videoLengthChoices } from '../app/veyrnox/_lib/referencePlan.mjs';
+import { currentFinish, finishPlan, referenceModel, referencePlan, nativeClipOffer, nativeEndpoints, nativeSizeChoices, videoLengthChoices } from '../app/veyrnox/_lib/referencePlan.mjs';
 import { searchStudioModels } from '../app/veyrnox/_lib/searchStudioModels.mjs';
 
 const photo = () => new Blob(['photo'], { type: 'image/jpeg' });
@@ -36,6 +36,21 @@ test('full video needs one matching active, priced offer and an MP4', () => {
   for (const file of [a, new Blob(['clip'], { type: 'video/webm' }), new Blob(['large'], { type: 'video/mp4' })]) {
     assert.equal(nativeClipOffer(choices, 'extend', file, 5), null);
   }
+});
+
+test('adding photos preserves the matching edit model when eligible and respects manual selections', () => {
+  const standard = { id: 'nano-banana-3-edit', credits: 5 };
+  const pro = { id: 'nano-banana-pro-edit-grsai', credits: 12 };
+  const choices = [standard, pro];
+  assert.equal(referenceModel(choices, '', 'nano-banana-pro-grsai', false), pro);
+  assert.equal(referenceModel([pro, standard], '', 'nano-banana-3', false), standard);
+  assert.equal(referenceModel(choices, standard.id, 'nano-banana-pro-grsai', false), standard);
+  assert.equal(referenceModel(choices, pro.id, 'nano-banana-3', false), pro);
+  assert.equal(referenceModel([standard], pro.id, 'nano-banana-pro-grsai', false), standard);
+  assert.equal(referenceModel([], '', 'nano-banana-3', false), undefined);
+  const pair = { id: 'pair' }, flash = { id: 'seedance-2.6-flash-photo' };
+  assert.equal(referenceModel([pair, flash], '', 'seedance-2.6-flash', false), flash);
+  assert.equal(referenceModel([pair, flash], '', 'seedance-2.6-flash', true), pair);
 });
 
 test('sizes preserve current model, modality, duration and pricing, without inventing an export tier', () => {

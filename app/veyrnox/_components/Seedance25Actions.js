@@ -10,6 +10,12 @@ import { getSession } from '../../lib/authClient';
 import { useCatalog } from '../_lib/useCatalog';
 import { useOwnerProofCatalog } from '../_lib/useOwnerProofModels.js';
 
+const clipErrors = new Set([
+    'source_too_small', 'source_too_large', 'source_resolution_out_of_range', 'source_size_unknown',
+    'source_aspect_out_of_range', 'source_frame_rate_unknown', 'source_frame_rate_out_of_range',
+    'source_type_unsupported', 'source_length_unknown', 'source_too_short', 'source_too_long',
+]);
+
 export function Seedance25EditorActions({ file }) {
     const { models: publicModels } = useCatalog();
     const models = useOwnerProofCatalog(publicModels);
@@ -45,7 +51,12 @@ export function Seedance25Actions({ models, assetId, file, inline }) {
         try {
             if (submit) { const result = await session().submit(); if (alive.current) { setJobId(result.job_id); notifyBalanceChanged(); } }
             else { const result = await session().quote(model, prompt); if (alive.current) setQuote(result); }
-        } catch { if (alive.current) { setError(t('app.seedance25.error')); if (!attempt.current?.attempted) setQuote(null); } }
+        } catch (err) {
+            if (alive.current) {
+                setError(clipErrors.has(err?.code) ? t('app.seedance25.clip') : t('app.seedance25.error'));
+                if (!attempt.current?.attempted) setQuote(null);
+            }
+        }
         finally { locked.current = false; if (alive.current) { setBusy(false); setAttempted(!!attempt.current?.attempted); } }
     }
     if (jobId) return <Link href="/app/library" className="text-sm text-vx-accent">{t('app.seedance25.result')}</Link>;
@@ -56,7 +67,7 @@ export function Seedance25Actions({ models, assetId, file, inline }) {
             <button type="button" className="min-h-11 text-sm underline" disabled={busy || attempted}
                 onClick={inline.back}>{inline.backLabel}</button>
         </div> : <div className="flex flex-wrap gap-2">{offers.map(offer => <button type="button" key={offer.id} disabled={busy || attempted} aria-pressed={chosen === offer.id}
-            className="min-h-11 rounded-lg border border-vx-border px-3 text-sm" onClick={() => { setChosen(offer.id); setQuote(null); }}>
+            className="min-h-11 rounded-lg border border-vx-border px-3 text-sm" onClick={() => { setChosen(offer.id); setQuote(null); setError(''); }}>
             {t(offer.id.endsWith('-edit') ? 'app.seedance25.edit' : 'app.seedance25.extend')}</button>)}</div>}
         {model && <>
             <p className="text-sm text-vx-fg-muted">{t('app.seedance25.cap')}</p>

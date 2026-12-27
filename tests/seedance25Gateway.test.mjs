@@ -15,9 +15,10 @@ const model = task => ({ id: `seedance-2.5-${task}`, provider: 'crun', provider_
 const body = (task='edit') => ({ model_id: model(task).id, idempotency_key: 'seedance25-test', consent: true,
  references: [{ slot: 'video', origin: 'asset', asset_id: ASSET }], inputs: { prompt: 'Restyle this clip' } });
 const req = (b, aal = 'aal1') => new Request('https://veyrnox.test/api/v1/generations', { method:'POST', headers: { 'x-veyrnox-auth-id': AUTH, 'x-veyrnox-auth-aal': aal, 'content-type':'application/json' }, body: JSON.stringify(b) });
-function network(t, { task='edit', seconds=5.055, active=true, gated=false, refuse=false, spendRefuse=false, audio=null, admin=false }={}) {
+function network(t, { task='edit', seconds=5.055, active=true, gated=false, refuse=false, spendRefuse=false, audio=null, admin=false, video={} }={}) {
  const calls=[], state={job:null};
- const bytes=lipSyncMp4({video:seconds,audio,sampleCount:100});
+ // A 12 kHz clock represents 24, 30 and 60 fps exactly, and 180 frames at 337 ticks preserve the 5.055s pricing case.
+ const bytes=lipSyncMp4({video:seconds,audio,width:720,height:1280,scale:12000,sampleCount:seconds===5.055?180:Math.round(seconds*30),...video});
  t.mock.method(globalThis,'fetch',async (url,init={}) => {
   const u=new URL(String(url)), b=init.body ? JSON.parse(init.body) : null; calls.push({path:u.pathname,host:u.hostname,body:b});
   if(u.pathname==='/rest/v1/model_catalog') return Response.json([{...model(task),active,gated_flag:gated}]);
@@ -38,6 +39,34 @@ function network(t, { task='edit', seconds=5.055, active=true, gated=false, refu
  return {calls,state,debits:()=>calls.filter(c=>c.path.endsWith('/rpc/ledger_debit')), submits:()=>calls.filter(c=>c.host==='api.crun.ai')};
 }
 for(const task of ['edit','extend']) {
+ for(const [video,code] of [
+  [{width:450,height:800},'source_too_small'],
+  [{width:3841,height:2160},'source_too_large'],
+  [{width:480,height:1280},'source_aspect_out_of_range'],
+  [{width:1280,height:480},'source_aspect_out_of_range'],
+  [{width:0},'source_size_unknown'],
+  [{sampleCount:100},'source_frame_rate_out_of_range'],
+  [{sampleCount:375},'source_frame_rate_out_of_range'],
+  [{duplicateVideo:true},'source_frame_rate_unknown'],
+ ]) test(`${task}: rejects ${JSON.stringify(video)} on upload and Library before a quote or debit`, async t=>{
+  const net=network(t,{task,seconds:5,video});
+  for(const ref of [body(task).references[0],{slot:'video',origin:'upload',key:`uploads/${AUTH}/${ASSET}.mp4`}]) {
+   const b={...body(task),references:[ref]};
+   const quote=await QUOTE(req(b));
+   assert.equal(quote.status,400);assert.deepEqual(await quote.json(),{error:code});
+   const submit=await POST(req({...b,confirmed_credits:model(task).credits_5s}));
+   assert.equal(submit.status,400);assert.deepEqual(await submit.json(),{error:code});
+  }
+  assert.equal(net.debits().length,0);assert.equal(net.submits().length,0);
+ });
+ for(const [width,height,fps] of [[640,640,24],[3840,2160,60],[512,1280,30],[1280,512,30]]) {
+  test(`${task}: admits ${width}x${height} at ${fps}fps with a longer audio track`, async t=>{
+   const net=network(t,{task,seconds:5,audio:5.5,video:{width,height,sampleCount:5*fps}});
+   const response=await QUOTE(req(body(task))), q=await response.json();
+   assert.equal(response.status,200,JSON.stringify(q));assert.equal(q.source_seconds,5.5);
+   assert.equal(net.debits().length,0);assert.equal(net.submits().length,0);
+  });
+ }
  test(`${task}: raw control refusals leave no debit, even globally valid controls`,async t=>{
   const net=network(t,{task});
   const cases=[{resolution:'1080p'},{resolution:'720p'},{aspect_ratio:'auto'},{aspect_ratio:'16:9'},{duration_seconds:10},

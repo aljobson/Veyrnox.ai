@@ -7,7 +7,7 @@ import { publicModelId } from '../../../lib/publicModelIds.js';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { templateImageFileError, writeTemplateMediaHandoff } from '../_lib/templateMediaHandoff';
 import { workflowOffers } from '../_lib/createWorkflows';
-import { nativeClipOffer, nativeEndpoints, referencePlan } from '../_lib/referencePlan.mjs';
+import { nativeClipOffer, nativeEndpoints, referenceModel, referencePlan } from '../_lib/referencePlan.mjs';
 import { useOwnerProofCatalog } from '../_lib/useOwnerProofModels.js';
 import { Icon } from './Icon';
 import styles from './StudioFrame.module.css';
@@ -52,11 +52,7 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
   const fits = (model, count) => publicSlotMax(model.media.image) >= count;
   const endpoints = plan.mode === 'frames' ? pairs.filter(m => nativeEndpoints(m, { images: files, finish: plan })) : [];
   const choices = [...endpoints, ...offers.filter(m => fits(m, files.length) && !endpoints.includes(m))];
-  // Keep an explicitly chosen long clip on the corresponding photo offer.
-  // Native frame pairs keep priority when two endpoints were requested.
-  const preferred = !endpoints.length && textModel === 'seedance-2.6-flash'
-    ? choices.find(item => item.id === 'seedance-2.6-flash-photo') : null;
-  const model = choices.find(item => item.id === selected) || preferred || choices[0];
+  const model = referenceModel(choices, selected, textModel, endpoints.length > 0);
   const original = items.length === 1 ? items[0].file : null;
   const clip = priceReady && !music && video && nativeClipOffer(clipCatalog, plan.mode, original, items[0]?.seconds);
   const fullClip = clip && whole?.file === original && whole.modelId === clip.id && whole.credits === clip.credits
@@ -120,7 +116,8 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
       setItems(old => old.concat(next));
       setIntent(pair && !offers.some(m => fits(m, count)) ? 'frames' : operation);
       setWhole(null);
-      select('');
+      // Adding a second photo should keep the chosen edit model when it fits.
+      if (video || !attached) select('');
     } catch {
       if (!controller.signal.aborted) setError(say('invalid'));
     } finally {
