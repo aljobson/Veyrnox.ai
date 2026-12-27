@@ -107,7 +107,7 @@ function Home({ mode }) {
         </header>
         <StudioFeatures promoOnly={!!mode} />
         {mode === 'image' && live && <StudioModels models={models} kind={mode} />}
-        {mode === 'video' && <div className="my-12"><StudioGallery shelvesOnly /></div>}
+        {mode === 'video' && <div className="my-12"><StudioGallery shelvesOnly videoTrends /></div>}
         {mode === 'video' && live && <StudioModels models={models} kind={mode} />}
         {!mode && <>
 
@@ -147,7 +147,7 @@ function Home({ mode }) {
         </Link>
         <YourWinsCard />
         </>}
-        {mode !== 'video' && <div className="my-12"><StudioGallery home /></div>}
+        {mode !== 'video' && <div className="my-12"><StudioGallery home videoTrends={!mode} /></div>}
         {live && <MotionDiscoveryRail models={models} live={live} />}
         <section aria-labelledby="explore-presets-title" className="mb-12">
           <h2 id="explore-presets-title" className="vx-display text-balance text-[30px] sm:text-[38px]">{t.label('Templates')}</h2>
