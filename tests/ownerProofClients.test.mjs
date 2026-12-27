@@ -34,16 +34,31 @@ function harness(client, aal='aal2') {
     };
     const path=client==='web'?'app/veyrnox/_lib/useOwnerProofModels.js':'apps/mobile/src/lib/useOwnerProofModels.ts';
     const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
-    const module={exports:{}};
-    new Function('require','module','exports','window',code)(id=>{assert.ok(dependencies[id],id);return dependencies[id];},module,module.exports,{addEventListener(_event,fn){listeners.add(fn);},removeEventListener(_event,fn){listeners.delete(fn);}});
+    const targetModule={exports:{}};
+    new Function('require','module','exports','window',code)(id=>{assert.ok(dependencies[id],id);return dependencies[id];},targetModule,targetModule.exports,{addEventListener(_event,fn){listeners.add(fn);},removeEventListener(_event,fn){listeners.delete(fn);}});
     return {requests,
-        render(key=0){if(!instances.has(key))instances.set(key,{effects:[],memos:[]});instance=instances.get(key);cursor=0;return module.exports.useOwnerProofModels();},
+        render(key=0){if(!instances.has(key))instances.set(key,{effects:[],memos:[]});instance=instances.get(key);cursor=0;return targetModule.exports.useOwnerProofModels();},
+        catalog(models){if(!instances.has('catalog'))instances.set('catalog',{effects:[],memos:[]});instance=instances.get('catalog');cursor=0;return targetModule.exports.useOwnerProofCatalogState(models);},
         flush(){for(const run of pending.splice(0))run();},
         change(next){owner=next;generation++;status=next?'signedIn':'signedOut';if(client==='web')for(const fn of listeners)fn();},
         reviseSession(aal='aal2'){accessToken=token(aal);canReloadSession=()=>true;if(client==='web')for(const fn of listeners)fn();},
         focus(state='active'){for(const fn of listeners)fn(state);},
     };
 }
+test('receipt controls follow the owner response even when every offer is public', async () => {
+    const h = harness('web');
+    const offers = [{ id: 'seedance-2.5-edit' }, { id: 'seedance-2.5-extend' }, { id: privateModel.id }];
+    assert.equal(h.catalog(offers).canReview, false);
+    h.flush(); await settle();
+    h.requests[0].resolve({ models: offers }); await settle();
+    assert.deepEqual(h.catalog(offers).models.map(m => m.id), offers.map(m => m.id));
+    assert.equal(h.catalog(offers).canReview, true);
+    h.focus(); await settle();
+    h.requests[1].refuse(403); await settle();
+    assert.equal(h.catalog(offers).canReview, false);
+    h.change('other');
+    assert.equal(h.catalog(offers).canReview, false);
+});
 for(const client of ['web','phone']) {
     test(`${client}: same-session focus and token revalidation retain the image slot and pending pick`,async()=>{
         const h=harness(client);h.render();h.flush();await settle();assert.equal(h.requests.length,1);
@@ -126,8 +141,8 @@ test('actual public catalog hook on a signed-in page only loads the public catal
         '../../../lib/publicModelIds.js':{internalModelId:id=>id},
     };
     const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
-    const module={exports:{}};
-    new Function('require','module','exports','fetch',code)(id=>{assert.ok(dependencies[id],id);return dependencies[id];},module,module.exports,async path=>{requests.push(path);return Response.json({models:[{id:'public',modality:'text-to-video'}]});});
-    module.exports.useCatalog();for(const effect of effects)effect();await settle();
+    const targetModule={exports:{}};
+    new Function('require','module','exports','fetch',code)(id=>{assert.ok(dependencies[id],id);return dependencies[id];},targetModule,targetModule.exports,async path=>{requests.push(path);return Response.json({models:[{id:'public',modality:'text-to-video'}]});});
+    targetModule.exports.useCatalog();for(const effect of effects)effect();await settle();
     assert.deepEqual(requests,['/api/catalog']);
 });
