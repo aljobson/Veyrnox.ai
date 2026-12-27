@@ -1,3 +1,4 @@
+import { previewOffers, buildPreview } from '../../lib/crunPreviewOffers.js';
 import { happyWanLengths, videoBillingLengths } from '../../lib/videoBillingLengths.js';
 /**
  * Crun provider adapter (ADR-0256, phase 5), Worker runtime, no dependencies.
@@ -142,6 +143,7 @@ const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
 /** @returns {{model:string}|null} */
 export function parseEndpoint(endpoint) {
+    if (typeof endpoint === 'string' && Object.hasOwn(previewOffers, endpoint)) return { model: endpoint.slice(5) };
     if (typeof endpoint === 'string' && endpoint.startsWith('crun:') && seedance25Task(endpoint.slice(5))) return { model: endpoint.slice(5) };
     const m = ENDPOINT_RE.exec(String(endpoint || ''));
     return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || m[1] === QWEN_VOICE_DESIGN_MODEL || m[1] === QWEN_VOICE_CLONING_MODEL || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || CRUN_VIDEO_TWIN_MODELS.includes(m[1]) || SEEDANCE_26_FLASH_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || m[1] === SUNO_SEPARATION_MODEL || isKlingO1Swap(m[1]) || m[1] === KLING_V4_SWAP_MODEL) ? { model: m[1] } : null;
@@ -149,6 +151,7 @@ export function parseEndpoint(endpoint) {
 
 /** 'video', 'image', 'audio' (music), 'stems' (vocal split) or 'speech' for a Crun endpoint this adapter owns, else null. */
 export function endpointKind(endpoint) {
+    if (typeof endpoint === 'string' && Object.hasOwn(previewOffers, endpoint)) return previewOffers[endpoint].kind;
     const target = parseEndpoint(endpoint);
     return target ? ([SUNO_MODEL, SUNO_SOUNDS_MODEL].includes(target.model) ? 'audio' : target.model === SUNO_SEPARATION_MODEL ? 'stems' : [QWEN_ENDPOINT, QWEN_VOICE_DESIGN_MODEL, QWEN_VOICE_CLONING_MODEL].includes(target.model) ? 'speech' : IMAGE_MODELS[target.model] || CRUN_IMAGE_TOOL_MODELS.includes(target.model) ? 'image' : 'video') : null;
 }
@@ -159,6 +162,7 @@ export function endpointKind(endpoint) {
  * @returns {{ok:true, body:object}|{ok:false, error:string}}
  */
 export function buildRequest(target, inputs) {
+    if (Object.hasOwn(previewOffers, 'crun:' + target.model)) return buildPreview(target.model, inputs);
     if (TEMPLATE_MODELS.has(target.model)) return buildTemplateRequest(target.model, inputs);
     if (target.model === QWEN_ENDPOINT) return buildQwenRequest(inputs);
     if (target.model === QWEN_VOICE_DESIGN_MODEL) return buildQwenVoiceDesignRequest(inputs);
