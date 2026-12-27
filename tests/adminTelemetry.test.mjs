@@ -102,7 +102,7 @@ test('Traffic and Endpoints label sums of retained cells without weakening suppr
   assert.ok(source.includes('cells with 5+ '+unit));
  }
  assert.ok(endpoints.includes('totals undercount'));
- assert.ok(traffic.includes('The daily figure counts every stored view'),'ADR-0321 amendment 2');
+ assert.ok(traffic.includes('The daily figures count every stored view'),'ADR-0321 amendments 2 and 3');
 });
 
 test('unknown HTML page responses collapse to other without retaining the path',async()=>{
