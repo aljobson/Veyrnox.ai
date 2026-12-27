@@ -105,11 +105,13 @@ function text(node) {
 const result = tree => find(tree, node => node.props?.['data-assistant-target'] === 'create.result');
 const button = tree => find(tree, node => node.props?.['data-assistant-target'] === 'create.generate');
 
-test('Create keeps automatic framing for images that declare it without changing numeric defaults', () => {
+test('Create keeps automatic framing for images and videos that declare it without changing numeric defaults', () => {
   for (const [kind, aspects, expected] of [
     ['image', ['auto', '3:4', '21:9'], ['3:4', '21:9', 'auto']],
     ['image', ['16:9', '3:4'], ['16:9', '3:4']],
-    ['video', ['auto', '3:4'], ['3:4']],
+    ['video', ['auto', '3:4'], ['3:4', 'auto']],
+    ['video', ['16:9', '9:16'], ['16:9', '9:16']],
+    ['video', [], []],
     ['image', [], []],
   ]) {
     const page = harness([], { ...image, kind, aspects }, { '../../_lib/tokens': tokens });
