@@ -193,8 +193,9 @@ export function buildRequest(target, inputs) {
     if (!prompt.trim()) return { ok: false, error: 'prompt_required' };
     // Fixed models can deliver a different length from their legacy billing unit.
     // Variable models always send the exact duration admitted and charged by the gateway.
-    const [first] = spec.seconds;
-    const seconds = spec.seconds.size > 1 && inputs.duration_seconds !== undefined ? inputs.duration_seconds : first;
+    // An omitted length buys the default five seconds, even if a shorter clip is available.
+    const defaultSeconds = spec.seconds.has(5) ? 5 : spec.seconds.values().next().value;
+    const seconds = spec.seconds.size > 1 && inputs.duration_seconds !== undefined ? inputs.duration_seconds : defaultSeconds;
     if (!spec.seconds.has(seconds)) return { ok: false, error: 'duration_not_supported' };
     const aspect = inputs.aspect_ratio === undefined ? '16:9' : inputs.aspect_ratio;
     if (!spec.aspects.has(aspect)) return { ok: false, error: 'aspect_ratio_unsupported' };

@@ -205,6 +205,12 @@ test('magi-2 keeps the duration and billed units in sync', async () => {
 test('whole seconds stay bound to the exact offer, contract and approved price', async () => {
     const happyWan = { ...FLASH, id: 'happywan', provider_endpoint: 'crun:happywan-t2v', credits_5s: 105 };
     const magi = { ...FLASH, id: 'magi-2', provider_endpoint: 'crun:sandai/magi-2-t2v', credits_5s: 128 };
+    for (const row of [happyWan, magi]) {
+        const result = await order(row, {});
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        assert.equal(result.sent[0].input.duration, 5);
+        assert.deepEqual(result.debits, [row.credits_5s]);
+    }
     for (const [row, values] of [
         [PHOTO, [2, 3.5, 16, '7']], [happyWan, [1, 46, 4.5, '25']], [magi, [3, 31, 7.8, null]],
         [FLASH, [4, 6, 29]], [{ ...happyWan, provider_endpoint: magi.provider_endpoint }, [2, 44]],
