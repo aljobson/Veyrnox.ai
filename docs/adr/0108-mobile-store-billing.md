@@ -158,3 +158,12 @@ The webhook logs each move with its event id. The ledger shows which account eac
 - A flagged plan stays flagged. Later renewals credit nobody and are logged as needing a refund.
 - A Frozen account's plan can renew on another account, which is credited, because it is a new payment.
 - A referral earning for a payment is found through the plan's account. If the plan moves within the hour before the referral sweep has seen that payment, the referrer earns nothing for it.
+
+## Amendment 11 (2026-12-28): refunding a yearly plan
+
+A yearly plan is paid once and credited month by month (0383). A store refund reversed only the paid grant, which is month 1. From month 2 on it took nothing back, and the running month's credits stayed spendable until they expired. Migration 0773:
+
+- A refund also reverses the month that is running, as a website refund already does. Months that are over have expired, so there is nothing to take. Spent credits are not taken from Pack or Free Credits.
+- A refund, or a payment for a monthly plan, clears the paid year's schedule. It used to stay, so the hourly sweep went on granting the yearly plan's months beside the next payment.
+
+The known limit in amendment 10 still holds: a refund reverses the latest payment. If a yearly payment is refunded after a change to a monthly plan, the monthly plan's current credits go.
