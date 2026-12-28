@@ -208,7 +208,7 @@ const domains: Record<string, readonly string[]> = {
     "library.status.{}": ["ready", "creating", "queued", "failed", "held"],
     "library.type.{}": ["all", "image", "video", "audio", "favourites"],
     "library.view.{}": ["grid", "list"],
-    "libsrc.kind.{}": ["image", "video", "audio"],
+    "libsrc.kind.{}": ["image", "video", "audio", "music", "sound"],
     "oddlingsProjects.{}": ["saved", "full", "unavailable", "busy", "rejected", "conflict", "gone", "other", "orphanLost"],
     "publishHome.group.{}": ["work", "engage", "grow", "manage"],
     "publishHome.group.{}.lead": ["work", "engage", "grow", "manage"],
