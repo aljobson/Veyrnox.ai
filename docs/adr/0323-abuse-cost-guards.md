@@ -44,6 +44,30 @@ Credits, the ledger, `credit_balances`, refunds and every price are untouched. T
 per-user spend ceiling stays at $15/hour and $50/day: a heavy legitimate buyer can
 reach it, so lowering it is the owner's call with real usage numbers.
 
+## Amendment 1 (2026-12-28): room for several customers (0779)
+
+On 2026-12-28 a test batch of 149 short videos filled Crun's $10 hour and a
+separate generation was refused with `provider hour`. Crun serves 43 of the 73
+active models, and its cap for everybody was lower than the $15 that one account
+may use, so one busy account could refuse all others. The owner asked for the
+limit to be raised for multiple customers.
+
+| Limit | Before | After |
+| --- | ---: | ---: |
+| Crun, hour / day | $10 / $25 | $50 / $150 |
+| fal, hour / day | $10 / $25 | $30 / $75 |
+| All suppliers, hour | $50 | $75 |
+| All suppliers, day | $250 | $250 |
+| One account, hour / day | $15 / $50 | $15 / $50 |
+
+Three accounts at their own hourly limit now fit on Crun together. **The most a
+day can cost goes up:** Crun and fal together could reach $50 a day and can now
+reach $225. The overall $250 day limit is unchanged and was not reachable through
+the capped suppliers before (their day caps added up to $160). The prepaid supplier
+balance stays a second limit. The balance floors in
+`docs/operations/provider-balances.md` were set for smaller days and need the
+owner's review. Suppliers without an active catalogue model keep their limits.
+
 ## Rollback
 
 The migration only refuses new jobs and never blocks a refund, so a Worker-only
