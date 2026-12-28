@@ -1,6 +1,6 @@
 # ADR-0411 — Referral programme v2: 15% of every payment for 12 months, in Credits
 
-- **Status**: Built 2026-12-26 (owner: "Build it"), ships **off**. Switching it on is the owner's step.
+- **Status**: Built 2026-12-26 (owner: "Build it"), shipped **off**. The page opens in production with the change that sets its key; the database switch goes first.
 - **Changes**: [ADR-0071](0071-referrals.md) decisions 1 and 2 and "What this deliberately does not do" (one reward per friend, no subscriptions).
 - **Related**: ADR-0064 (subscriptions), ADR-0115 (mobile screen), ADR-0386 (Credit unit).
 
