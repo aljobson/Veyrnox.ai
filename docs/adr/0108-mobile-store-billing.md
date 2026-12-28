@@ -165,7 +165,6 @@ A yearly plan is paid once and credited month by month (0383). A store refund re
 
 - A refund also reverses the month that is running, as a website refund already does. Months that are over have expired, so there is nothing to take. Spent credits are not taken from Pack or Free Credits.
 - A refund, or a payment for a monthly plan, clears the paid year's schedule. It used to stay, so the hourly sweep went on granting the yearly plan's months beside the next payment.
-
 - A refund counts however late it arrives. It used to be ignored once the plan had expired, or after any later event, and the expiry a refund causes can arrive first. Now it is out of date only when a newer payment has been credited, and then it takes nothing.
 
-The known limit in amendment 10 still holds: a refund that is the newest event reverses the latest payment, whichever payment the store refunded. So a yearly payment refunded after a change to a monthly plan takes the monthly plan's current credits, and one refunded after the next year was paid ends that year. A flagged plan is still left for an operator.
+The known limit in amendment 10 still holds: a refund with no newer credited payment reverses the latest payment, whichever payment the store refunded. So a yearly payment refunded after a change to a monthly plan takes the monthly plan's current credits, and one refunded after the next year was paid ends that year. A flagged plan is still left for an operator.
