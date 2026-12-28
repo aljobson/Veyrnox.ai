@@ -2,6 +2,19 @@ import { tOr } from '../../../lib/i18n/translate.mjs';
 import { projectSubjects } from '../../../lib/i18n/messages/motion/en.mjs';
 
 const english = {
+  "graphicType": "Animate letters",
+  "graphicChart": "Plot your data",
+  "graphicExample": "Sample data",
+  "graphicData": "Mint, 48\nCoral, 32\nHoney, 20",
+  "graphicInvalid": "Use 2–8 unique labels of up to 24 characters and a decimal value for each. Use up to 8 digits before the decimal and 4 after.",
+  "graphicWordsError": "Enter three lines of up to 24 characters each.",
+  "graphicFileError": "Choose a readable CSV or TSV file up to 16 KB.",
+  "graphicTitle": "Chart title",
+  "graphicImport": "Import CSV or TSV",
+  "graphicWords": "One word or phrase per line",
+  "graphicValues": "One label and value per line, separated by a comma or tab",
+  "graphicUnsupported": "Use a browser with video recording support to save this animation.",
+  "graphicStop": "Stop preview",
   "browseSeries": "Collections",
   "guideSearch": "Find a template",
   "guideCategory": "Choose a collection",

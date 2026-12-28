@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { clipSummary, motionPricing, withClipTiming } from '../_lib/motionDraft.js';
+import { MotionGraphic } from './MotionGraphic.js';
+import { graphicKeys } from '../_lib/motionGraphics.mjs';
 import { CommercialReview } from './CommercialReview.js';
 import { briefLooks, lookElements, compareProducts, usesPresenter, requiresPhoto, matchedReferences, selectedAngles, splitScript } from '../_lib/commercialProjects.mjs';
 import { planSequence } from '../_lib/motionSequence.js';
@@ -114,6 +116,7 @@ export default function CommercialSetup({brief, project, patch, catalog, pricing
   }
   return <div className="flex min-w-0 flex-col gap-3 px-5 pt-6 text-sm md:border-s md:border-vx-border md:px-6 md:pt-8">
     <h2 id="motion-title" className="pe-10 text-balance text-2xl font-bold">{brief.name}</h2>
+    {graphicKeys.has(brief.key) && <MotionGraphic brief={brief} project={project} say={say} pause={pause}/>}
     {!brief.filmSeconds && <p className="text-xs text-vx-fg-muted">{say(brief.creative?'guideSample':'campaignSample')}</p>}
     {!fitting && !paired && <>
       <TemplatePhoto reference={reference} select={value=>{
