@@ -15,7 +15,7 @@ import { plural, t } from '../../lib/i18n';
 import { fetchCatalog, fetchCatalogCached, type CatalogModel } from '../../lib/media';
 import { ensureOnline, OfflineError } from '../../lib/network';
 import { offerFor, portraitHandoff, portraitModel, shortLink, shortModel, type Offer } from '../../lib/oddlingsHandoff';
-import type { Picks } from '../../lib/oddlingsBuilder';
+import { isChildPicks, type Picks } from '../../lib/oddlingsBuilder';
 import { colors } from '../../theme';
 
 interface Props {
@@ -58,7 +58,9 @@ export function HandoffCard({ picks, scene, motionId, onLeave, references = [], 
     }, [owner]);
 
     const portrait = models ? portraitModel(models, { reference: references.length > 0 }) : null;
-    const short = models ? shortModel(models) : null;
+    // Auto Short refuses topics with children in them, so a child character is not offered one.
+    const child = isChildPicks(picks);
+    const short = models && !child ? shortModel(models) : null;
 
     async function go(which: Which, model?: CatalogModel) {
         if (busy.current || (which === 'portrait' && referenceBusy)) return;
@@ -103,7 +105,7 @@ export function HandoffCard({ picks, scene, motionId, onLeave, references = [], 
             <Text style={styles.title} accessibilityRole="header">{t('oddlings.handoff.title')}</Text>
             <Text style={styles.body}>{t('oddlings.handoff.body')}</Text>
             <Choice label={t('oddlings.handoff.portrait')} offer={offerFor(portrait)} loading={!models && !problem} disabled={!!opening || referenceBusy} onPress={() => portrait && go('portrait', portrait)} />
-            <Choice label={t('oddlings.handoff.short')} offer={offerFor(short)} loading={!models && !problem} disabled={!!opening} onPress={() => short && go('short', short)} />
+            {child ? null : <Choice label={t('oddlings.handoff.short')} offer={offerFor(short)} loading={!models && !problem} disabled={!!opening} onPress={() => short && go('short', short)} />}
             <CreditBanner cost={offerFor(portrait)?.credits ?? null} />
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!opening }} disabled={!!opening} style={styles.choice} onPress={() => void go('chat')}>
                 <Text style={styles.choiceText}>{t(opening === 'chat' ? 'oddlingsStudio.openingChat' : 'oddlingsStudio.refineChat')}</Text>
