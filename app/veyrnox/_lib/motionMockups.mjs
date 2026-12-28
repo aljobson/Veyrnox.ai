@@ -1,4 +1,4 @@
-export const mockups = ["sticker","paper","magazine","notebook","stationery","poster","tablet","candle","phone","cup","tote","banner","invite","billboard","box","business","bag","postcard","brand","brochure","mug"];
+export { mockups } from './studioShortcuts.mjs';
 export const mockSizes = {mockSquare:[1600,1600],mockWide:[1920,1280],mockTall:[1440,1800]};
 
 export function renderMockup(c, art, { product, background, surface, contain, scale, rotation }) {

@@ -1,4 +1,5 @@
 import { TemplateTabs } from '../../../../components/TemplateTabs';
+import Link from 'next/link';
 import { Fragment } from 'react';
 import StudioGallery from '../../_components/StudioGallery';
 import { studioStart } from '../../../../lib/i18n/messages/motion/studioStart.mjs';
@@ -31,7 +32,7 @@ export default async function TemplatesPage({ searchParams }) {
       <Main className={styles.main}>
         {discovery && <TemplateTabs t={t} />}
         {discovery ? <>
-          <header className={styles.templates}><h1>{say('templates')}</h1></header>
+          <header className={styles.templates}><h1>{say('templates')}</h1><Link className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-vx-accent hover:underline" href="/app/use-cases">{t('app.useCases.title')}</Link></header>
           <StudioGallery />
         </> : <header className="max-w-4xl">
           <p className="text-sm font-semibold text-vx-accent">{t('app.templates.eyebrow')}</p>
