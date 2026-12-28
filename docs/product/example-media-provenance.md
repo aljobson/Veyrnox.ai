@@ -50,6 +50,10 @@ Made with the owner's approval to spend credits: text-to-video on Veo 3.1 Lite (
 
 The five clips with speech or singing have English captions beside them (`<slug>.vtt`), transcribed on-device from the shipped audio on 2026-12-28. The product clip has no speech. `/leaving-higgsfield` shows all six; replace the caption file whenever its clip changes.
 
+The Veo 3.1 Lite card on the home page plays `public/showcase/veyrnox-veo-lite-product.mp4`: the product clip above, made with Veo 3.1 Lite, scaled to 960x540 with the sound removed. Its poster is the same clip's poster at that size.
+
+The Muse card plays `public/showcase/veyrnox-muse-lantern-boat.mp4`: Muse Video 2.0 text to video, made on 2026-12-28 with the owner's approval to spend 23 credits (job `3ee9b2e8-d2a7-40b4-8721-b6cb314e8163`, first take). Original prompt: a red wooden boat with a lantern on a misty mountain lake. No people, text, brands or source media. Scaled to 960x540 with the sound removed; the poster is one of its frames.
+
 ## Ellis dance trio
 
 The fictional Ellis photo was edited with Nano Banana Pro Edit (12 credits) to add two fictional adults. Kling 3.0 image to video cost 135 credits (147 total at creation). A free local trim removed 3.79 to 4.56 seconds. No template media, song or copied routine. Scaled to 1080 × 600 without cropping. Silent, 102 frames. The final pose is the poster. Hair meets the top edge near three seconds.

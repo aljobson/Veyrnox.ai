@@ -45,11 +45,11 @@ export async function Hero({ models, packPrice }) {
 
 const modelOf = (href) => new URL(href, 'https://x').searchParams.get('model');
 
-// Four of the five clips are portrait (9:16 and 406:720) and one is 4:3. Each
-// at its own shape left the row ragged, with the 4:3 card a third of the height
-// of its neighbours and the five price lines on five different baselines. One
-// portrait frame (MediaTile `ambient`) keeps every clip whole, lines the
-// prices up, and lets the landscape clip sit in it on a blurred copy of itself.
+// The clips come in portrait, 4:3 and 16:9. Each at its own shape left the row
+// ragged, with the wide cards a third of the height of their neighbours and the
+// five price lines on five different baselines. One portrait frame (MediaTile
+// `ambient`) keeps every clip whole, lines the prices up, and lets a wide clip
+// sit in it on a blurred copy of itself.
 const PORTRAIT_FRAME = '9 / 16';
 
 export async function FeaturedHeroCards({ catalog }) {
