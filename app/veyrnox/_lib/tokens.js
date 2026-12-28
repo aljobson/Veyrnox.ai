@@ -283,7 +283,7 @@ export const FEATURE_CARDS = [
     kicker: 'Veo 3.1 Lite',
     title: 'Cinematic video, cost visible.',
     body: '8 seconds of 720p video for 23 credits, priced on the button.',
-    cta: 'Open Veo 3.1 Lite',
+    cta: 'Open Veo',
     href: '/app/create?model=veo-3.1-lite-a1',
     bg: 'linear-gradient(135deg,#1b0632 0%,#5a0e6a 55%,#e4318f 100%)' },
   { key: 'presets',
