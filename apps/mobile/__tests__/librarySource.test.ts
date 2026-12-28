@@ -37,6 +37,27 @@ describe('Library creations offered as a file', () => {
         expect(libraryChoices([job({ asset_expires_at: '2027-01-01T00:00:00Z', label: 'My cat' })], models, 'image', NOW)[0].name).toBe('My cat');
         expect(libraryChoices([job({ asset_expires_at: null })], models, 'image', NOW)[0].name).toBe('Name img');
     });
+    // Every audio model ever sold, so an old creation still lands in one list after its model is retired.
+    const SONGS = ['ace-step', 'ace-step-1.5', 'ace-step-add-section', 'ace-step-extend', 'ace-step-loop', 'ace-step-replace-section', 'crun-suno-v1', 'demucs-stems',
+        'mureka-stems-v3', 'mureka-track-add-v8', 'sam-audio-target-stem', 'stable-audio-3-cover', 'stable-audio-3-mashup', 'stable-audio-3-sample'];
+    const SOUNDS = ['elevenlabs-dialogue', 'elevenlabs-dialogue-kie', 'elevenlabs-sfx-v2', 'elevenlabs-tts-turbo', 'elevenlabs-tts-turbo-kie', 'inworld-tts',
+        'minimax-speech-2.6-hd', 'mmaudio-v2', 'qwen-3-tts-voice-design', 'qwen3-own-voice', 'qwen3-tts', 'suno-sounds', 'verified-voice-tts', 'zonos2-voice-clone'];
+    const audio = [...SONGS, ...SOUNDS].map(id => job({ job_id: id, model_id: id, output_kind: 'audio' }));
+    test('music offers songs only, and sound offers effects and voices only', () => {
+        expect(libraryChoices(audio, [], 'music', NOW).map(c => c.jobId)).toEqual(SONGS);
+        expect(libraryChoices(audio, [], 'sound', NOW).map(c => c.jobId)).toEqual(SOUNDS);
+        expect(libraryChoices(audio, [], 'audio', NOW)).toHaveLength(audio.length);
+    });
+    test('a new speech model is a sound even when its id does not say so', () => {
+        const spoken = job({ job_id: 's', model_id: 'aud', output_kind: 'audio' });
+        expect(libraryChoices([spoken], models, 'sound', NOW)).toHaveLength(1);
+        expect(libraryChoices([spoken], models, 'music', NOW)).toEqual([]);
+    });
+    test('music and sound never offer an image or a video', () => {
+        const others = [job(), job({ job_id: 'v', model_id: 'vid' })];
+        expect(libraryChoices(others, models, 'music', NOW)).toEqual([]);
+        expect(libraryChoices(others, models, 'sound', NOW)).toEqual([]);
+    });
     test('slots are listed in the fixed order', () => {
         expect(toSourceAssets({ audio: 'a', image: 'i' }, SLOT_ORDER)).toEqual([{ assetId: 'i', slot: 'image' }, { assetId: 'a', slot: 'audio' }]);
         expect(toSourceAssets({}, SLOT_ORDER)).toEqual([]);

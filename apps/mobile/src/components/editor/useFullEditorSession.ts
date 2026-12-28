@@ -21,7 +21,7 @@ import { t } from '../../lib/i18n';
 
 import { framesIn, timelineOf, type Clipboard, type Media, type Selection, type Timeline } from '../../lib/nativeEditorModel';
 import { fetchProject } from '../../lib/projects';
-import type { SlotKind } from '../../lib/sources';
+import type { LibraryKind } from '../../lib/librarySource';
 import type { Tool } from './tools/editorTools';
 
 type Ripple = 'none' | 'lane' | 'all';
@@ -137,7 +137,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const [projectAssets, setProjectAssets] = useState<Media[]>([]);
     const [replacements, setReplacements] = useState<Record<string, number>>({});
     const [localMediaUris, setLocalMediaUris] = useState<Record<string, string>>({});
-    const [libraryKind, setLibraryKind] = useState<SlotKind | null>(null);
+    const [libraryKind, setLibraryKind] = useState<LibraryKind | null>(null);
     const initialImport = useRef(false);
     const backups = useRef<Record<string, NonNullable<Media['assetSource']>>>({});
     const mergeBackups = useCallback((doc: ProjectDocument): ProjectDocument => {

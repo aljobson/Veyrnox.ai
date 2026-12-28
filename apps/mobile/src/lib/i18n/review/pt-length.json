@@ -1800,6 +1800,12 @@
     "ratio": 2.33
   },
   {
+    "id": "libsrc.kind.music",
+    "english": "music",
+    "translation": "áudio de música",
+    "ratio": 3
+  },
+  {
     "id": "menu.templates",
     "english": "Templates",
     "translation": "Modelos prontos",

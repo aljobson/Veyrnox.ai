@@ -1,5 +1,6 @@
 import type { SlotKind, SlotName } from './sources';
 import { jobKind, jobModelName } from './jobKind';
+import { isSpeechModel } from './createModelKind';
 import { kindMap } from './libraryView';
 import type { CatalogModel, Job } from './media';
 import { t } from './i18n';
@@ -20,13 +21,23 @@ export interface LibraryChoice {
     readonly createdAt: string;
 }
 
+// What a Library list shows: every file of one kind, or only one half of the audio.
+export type LibraryKind = SlotKind | 'music' | 'sound';
+export const libraryFileKind = (kind: LibraryKind): SlotKind => (kind === 'music' || kind === 'sound' ? 'audio' : kind);
+
+// The server sends no finer type than "audio", so the model tells songs from sounds. The id still works after a model is retired.
+const SOUND_MODEL_ID = /sfx|sounds|mmaudio|tts|speech|voice|dialogue/;
+const audioHalf = (job: Job, models: readonly CatalogModel[]): 'music' | 'sound' =>
+    SOUND_MODEL_ID.test(job.model_id) || models.some(m => m.id === job.model_id && isSpeechModel(m)) ? 'sound' : 'music';
+
 // Finished, stored, unheld, unexpired creations of the kind the slot needs. A job whose kind neither the server
 // nor the catalog knows is not offered, except an Editor export or a Smart Cut render, which is always a video.
-export function libraryChoices(jobs: readonly Job[], models: readonly CatalogModel[], kind: SlotKind, now: number = Date.now()): LibraryChoice[] {
+export function libraryChoices(jobs: readonly Job[], models: readonly CatalogModel[], kind: LibraryKind, now: number = Date.now()): LibraryChoice[] {
     const kinds = kindMap(models);
     const out: LibraryChoice[] = [];
     for (const j of jobs) {
-        if (jobKind(j, kinds) !== kind) continue;
+        if (jobKind(j, kinds) !== libraryFileKind(kind)) continue;
+        if ((kind === 'music' || kind === 'sound') && audioHalf(j, models) !== kind) continue;
         if (j.state !== 'succeeded' || !j.has_asset || j.held || isExpired(j, now)) continue;
         out.push({ jobId: j.job_id, name: j.label || jobModelName(j, models) || t(kind === 'video' ? 'handoff.editedVideo' : 'job.title'), createdAt: j.created_at });
     }

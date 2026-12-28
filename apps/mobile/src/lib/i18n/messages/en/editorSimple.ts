@@ -12,7 +12,7 @@ export default {
     "editorSimple.text": "Text",
     "editorSimple.layers": "Layers",
     "editorSimple.music": "Music",
-    "editorSimple.musicHint": "Add audio from your Veyrnox.ai library",
+    "editorSimple.musicHint": "Add music from your Veyrnox.ai library",
     "editorSimple.cleanVoice": "Clean Voice",
     "editorSimple.cleanVoiceHint": "Open noise reduction for the selected clip",
     "editorSimple.cleanVoiceSelect": "Select an audio or talking video clip first",
