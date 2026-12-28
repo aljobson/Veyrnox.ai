@@ -60,12 +60,18 @@ BEGIN
     END IF;
 END $$;
 
-INSERT INTO public.credit_subscription_store_products (channel, store_product_id, plan_id)
-VALUES
-    ('ios', 'ai.veyrnox.generation.lite.weekly', 'lite-weekly'),
-    ('ios', 'ai.veyrnox.generation.starter.weekly', 'starter-weekly'),
-    ('ios', 'ai.veyrnox.generation.plus.weekly', 'plus-weekly')
-ON CONFLICT (channel, store_product_id) DO UPDATE SET plan_id = EXCLUDED.plan_id;
+DO $$
+DECLARE affected BIGINT;
+BEGIN
+    INSERT INTO public.credit_subscription_store_products (channel, store_product_id, plan_id)
+    VALUES
+        ('ios', 'ai.veyrnox.generation.lite.weekly', 'lite-weekly'),
+        ('ios', 'ai.veyrnox.generation.starter.weekly', 'starter-weekly'),
+        ('ios', 'ai.veyrnox.generation.plus.weekly', 'plus-weekly')
+    ON CONFLICT (channel, store_product_id) DO UPDATE SET plan_id = EXCLUDED.plan_id;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 3 THEN RAISE EXCEPTION 'Expected three weekly store products, mapped %', affected; END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.apply_store_generation_event(
     p_rc_customer_id TEXT,
