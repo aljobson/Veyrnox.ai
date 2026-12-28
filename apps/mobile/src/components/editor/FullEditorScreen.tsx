@@ -81,7 +81,7 @@ import { Stack } from 'expo-router';
 import { Alert, Linking, Platform, Modal, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { HEADER_MAX_FONT_SCALE, touchTarget } from '../../lib/a11y';
 import { formatNumber, plural, t } from '../../lib/i18n';
-import type { LibraryChoice } from '../../lib/librarySource';
+import { libraryFileKind, type LibraryChoice } from '../../lib/librarySource';
 import { DEFAULT_TEXT_STYLE, addMarker, addTrack, canvasAspectSize, canvasOf, clipAt, copySelections, duplicateSelections, framesIn, groupSelections, invalidateChangedSemanticMasks, moveClip, pasteClipboard, pruneEmptiedExtraTracks,
     removeSelections, splitClip, splitClipAtFrames, timelineOf, updateClip, validCustomFonts, type Canvas, type Clip, type EditorTrack, type Media, type Selection, type TextClip, type Timeline, type TrackKind } from
     '../../lib/nativeEditorModel';
@@ -653,8 +653,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     ];
     const soundRows: SheetRow[] = [
         { id: 'new-audio-track', icon: 'plus', label: t('editorParity.newAudioTrack'), onPress: () => { setTargetTrackId(null); addTimelineTrack('audio'); } },
-        { id: 'add-sound', icon: 'audio', label: t('studioSkills.addsound'), disabled: libraryPending || replacing, onPress: () => setLibraryKind('audio') },
-        { id: 'music', icon: 'audio', label: t('editorSimple.music'), hint: t('editorSimple.musicHint'), disabled: replacing, onPress: () => setLibraryKind('audio') },
+        { id: 'add-sound', icon: 'audio', label: t('studioSkills.addsound'), disabled: libraryPending || replacing, onPress: () => setLibraryKind('sound') },
+        { id: 'music', icon: 'audio', label: t('editorSimple.music'), hint: t('editorSimple.musicHint'), disabled: replacing, onPress: () => setLibraryKind('music') },
         ...(VOICEOVER_AVAILABLE ? [{ id: 'voiceover', icon: 'microphone', label: t('editorVoiceover.open'), hint: t('editorSimple.voiceoverHint'), disabled: replacing,
             onPress: () => { setPlaying(false); setVoiceoverAt(clampFrame(frameStore.get())); setVoiceoverMessage(null); } }] : []),
         { id: 'clean-voice', icon: 'waveform', label: t('editorSimple.cleanVoice'), hint: selection && (selection.track === 'audio' || selectedMedia?.hasAudio)
@@ -947,7 +947,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             preparePicked={preparePicked} insert={placeVoiceover} onAdded={onVoiceoverAdded} onClose={() => { setVoiceoverAt(null); setTargetTrackId(null); }} /> : null}
         <AssetPackLibrarySheet key={`asset-pack-${projectId}`} visible={assetPackAt !== null && ready} playhead={timecode(assetPackAt ?? 0, timeline.fps)} onClose={() => { setAssetPackAt(null); setTargetTrackId(null); }} onAdd={addPackAsset} />
         <EditorSaveSheets sync={sync} held={firstOpen.shown !== 'save'} /><EditorVersionsSheet sync={sync} api={api} projectId={projectId} />
-        {libraryKind ? <LibraryChooser editorSheet api={api} kind={libraryKind} onClose={() => { setLibraryKind(null); setTargetTrackId(null); }} onPick={(choice) => importLibrary(choice, libraryKind)} /> : null}
+        {libraryKind ? <LibraryChooser editorSheet api={api} kind={libraryKind} onClose={() => { setLibraryKind(null); setTargetTrackId(null); }} onPick={(choice) => importLibrary(choice, libraryFileKind(libraryKind))} /> : null}
         <Modal visible={renameOpen} transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={() => { if (!renameBusy) setRenameOpen(false); }} accessibilityViewIsModal>
             <View style={styles.noticeBackdrop}><View style={styles.renameCard}>
                 <Text accessibilityRole="header" style={styles.noticeTitle}>{t('projects.rename')}</Text>
