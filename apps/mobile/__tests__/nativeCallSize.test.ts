@@ -45,7 +45,7 @@ function calls(source: string, file: string): Call[] {
     });
 }
 const limit = () => {
-    const source = readFileSync(resolve(__dirname, '../node_modules/expo-modules-core/ios/Core/Conversions.swift'), 'utf8');
+    const source = readFileSync(resolve(__dirname, '../node_modules/expo-modules-core/ios/ExpoModulesCore/Core/Conversions.swift'), 'utf8');
     const body = inside(source, source.indexOf('{', source.indexOf('static func toTuple')));
     return Math.max(...[...body.matchAll(/case (\d+):/g)].map(match => Number(match[1])));
 };
