@@ -39,11 +39,12 @@ export const AUDIT_SHOWCASE_CLIPS = {
     title: 'Product Hero 360',
     objectPosition: '50% 48%',
   },
-  'wan-2.5-kie': {
-    video: '/showcase/viral-high-flip.mp4',
-    aspectRatio: '406 / 720',
-    poster: '/showcase/viral-high-flip.jpg',
-    title: 'High flip',
+  'muse-video-2': {
+    video: '/showcase/veyrnox-muse-lantern-boat.mp4',
+    aspectRatio: '16 / 9',
+    poster: '/showcase/veyrnox-muse-lantern-boat.jpg',
+    title: 'Lantern boat',
+    generatedOnVeyrnox: true,
   },
   'nano-banana-kie': {
     video: '/showcase/viral-medieval-runway-look.mp4',
@@ -52,11 +53,12 @@ export const AUDIT_SHOWCASE_CLIPS = {
     title: 'Medieval Runway Look',
     objectPosition: '50% 10%',
   },
-  'kling-26': {
-    video: '/showcase/viral-world-morphing.mp4',
-    aspectRatio: '406 / 720',
-    poster: '/showcase/viral-world-morphing.jpg',
-    title: 'World morphing',
+  'veo-3.1-lite': {
+    video: '/showcase/veyrnox-veo-lite-product.mp4',
+    aspectRatio: '16 / 9',
+    poster: '/showcase/veyrnox-veo-lite-product.jpg',
+    title: 'Product clip',
+    generatedOnVeyrnox: true,
   },
   'presets': {
     video: '/showcase/viral-street-colossus.mp4',
@@ -485,7 +487,7 @@ export const AUDIT_SHOWCASE_CLIPS = {
 // The ACE Step clip is also a landing feature preview, so it remains public
 // after the unrelated Keyboard Duo template is removed. All other clips owned
 // only by prompt-gap templates stay in the audit manifest above.
-const INDEPENDENT_LANDING_CLIP_KEYS = new Set(['nano-banana-kie', 'ace-step', 'wan-2.5-kie', 'kling-26', 'presets', 'model-video', 'model-image', 'model-audio']);
+const INDEPENDENT_LANDING_CLIP_KEYS = new Set(['nano-banana-kie', 'ace-step', 'muse-video-2', 'veo-3.1-lite', 'presets', 'model-video', 'model-image', 'model-audio']);
 const BROKEN_TEMPLATE_ID_SET = new Set(BROKEN_TEMPLATE_IDS);
 const isWithdrawnTemplate = template => !isPublishableSourcePromptTemplate(template.id)
   || BROKEN_TEMPLATE_ID_SET.has(publicTemplateId(template.id));
@@ -496,7 +498,7 @@ const REMOVED_TEMPLATE_ONLY_CLIP_KEYS = new Set(SOURCE_TEMPLATES
     && !SOURCE_TEMPLATES.some(template => template.clipKey === key && !isWithdrawnTemplate(template))));
 const REPLACED_HIGGSFIELD_CLIP_KEY_SET = new Set(REPLACED_HIGGSFIELD_CLIP_KEYS);
 const PRESERVED_REPLACED_LANDING_CLIP_KEYS = new Set([
-  'wan-2.5-kie', 'kling-26', 'presets',
+  'muse-video-2', 'veo-3.1-lite', 'presets',
   'model-video', 'model-image', 'model-audio',
 ]);
 
