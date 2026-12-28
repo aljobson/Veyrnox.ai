@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { clipSummary, motionPricing, withClipTiming } from '../_lib/motionDraft.js';
-import { compareProducts, usesPresenter, requiresPhoto, matchedReferences, selectedAngles, splitScript } from '../_lib/commercialProjects.mjs';
+import { CommercialReview } from './CommercialReview.js';
+import { briefLooks, lookElements, compareProducts, usesPresenter, requiresPhoto, matchedReferences, selectedAngles, splitScript } from '../_lib/commercialProjects.mjs';
 import { planSequence } from '../_lib/motionSequence.js';
 import { ClipLength, TemplatePhoto, ReferenceImage } from './MotionPromptDraft.js';
 import { LibraryPicker } from './LibraryPicker.js';
@@ -73,13 +74,14 @@ function ChooseAngles({say, project, excluded, select, update, paired}) {
 }
 
 // Only the selected scenes are quoted, reviewed, charged and assembled.
-export default function CommercialSetup({brief, project, patch, catalog, pricing, say, review, edit}) {
+export default function CommercialSetup({brief, project, patch, catalog, pricing, say, review, edit, pause}) {
   const {live,loading,models,reload}=catalog;
   const {reference,setReference,choice,setChoice,setClipLength}=pricing;
   const [busy,setBusy]=useState(false);
   const [excluded,setExcluded]=useState([]);
   const [photos,setPhotos]=useState([null,null]);
   const [checked,setChecked]=useState(false);
+  const looks=briefLooks(brief);
   const fitting=brief.key==='fitting';
   const presenter=usesPresenter(brief);
   const paired=presenter || compareProducts(brief);
@@ -135,9 +137,19 @@ export default function CommercialSetup({brief, project, patch, catalog, pricing
       <input className={field} maxLength={80} value={project.product?.sku||''}
         onChange={e=>update({product:{url:project.product?.url||'',sku:e.target.value}})}/>
     </label>}
+    {looks.length>0 && <label>{say('studioLook')}
+      <select className={field} value={looks.findIndex(look=>look[1]===project.elements?.style)}
+        onChange={e=>update({elements:lookElements(project,brief,Number(e.target.value))})}>
+        <option value={-1}>{say('studioOriginal')}</option>
+        {looks.map(([name],i)=><option key={name} value={i}>{name}</option>)}
+      </select>
+      <small className="text-vx-fg-muted">{say('lookInfo')}</small>
+    </label>}
     {brief.lines && <CopyEditor brief={brief} project={project} update={update} say={say}/>}
     <ChooseAngles say={say} project={project} excluded={excluded} paired={paired}
       select={items=>{setExcluded(items);setChecked(false);}} update={update}/>
+    <CommercialReview brief={brief} project={chosen} say={say} disabled={busy} pause={pause}
+      files={paired ? (pair ? photos : []) : reference && brief.key!=='product-orbit' ? [reference] : []}/>
     {fitting ? <GarmentTransfer project={chosen} review={review} say={say} compact/> : <>
       {kind==='video' ? <ClipLength {...quote} choice={choice} setChoice={setChoice} setClipLength={setClipLength} say={say} disabled={busy}/> :
         <label>{say('cardModel')}
