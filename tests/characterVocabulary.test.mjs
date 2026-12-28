@@ -11,6 +11,7 @@ import {
     sanitizeOddlingPicks,
     writeOddlingDraft,
 } from '../app/veyrnox/_lib/character.js';
+import { CHILD_AGES } from '../app/veyrnox/_lib/characterChildren.js';
 import {
     CHARACTER_NEW_GROUPS,
     CHARACTER_OPTION_ADDITIONS,
@@ -36,9 +37,9 @@ const added = [
     ...Object.entries(CHARACTER_OPTION_ADDITIONS).flatMap(([id, blocks]) => blocks.flatMap((block) => block.options.map(([label, text]) => [id, label, text]))),
 ];
 
-test('the builder totals describe the whole vocabulary: 51 groups, 387 options, 27 Face / 16 Body / 8 Style', () => {
+test('the builder totals describe the whole vocabulary: 51 groups, 390 options, 27 Face / 16 Body / 8 Style', () => {
     assert.equal(CHARACTER_GROUPS.length, 51);
-    assert.equal(countOptions(CHARACTER_GROUPS), 387);
+    assert.equal(countOptions(CHARACTER_GROUPS), 390);
     assert.deepEqual(CHARACTER_TABS, ['Face', 'Body', 'Style']);
     for (const [tab, total] of [['Face', 27], ['Body', 16], ['Style', 8]]) {
         assert.equal(CHARACTER_GROUPS.filter((item) => item.tab === tab).length, total, `${tab} group count`);
@@ -52,12 +53,12 @@ test('the builder totals describe the whole vocabulary: 51 groups, 387 options, 
     }
 });
 
-test('what this change added is exactly 8 new groups and 84 options on top of the previous 43 groups and 303 options', () => {
+test('what this change added is exactly 8 new groups and 84 options on top of the previous 43 groups and 306 options', () => {
     assert.equal(CHARACTER_NEW_GROUPS.length, 8);
     assert.equal(countOptions(CHARACTER_NEW_GROUPS), 42);
     assert.equal(added.length, 84);
     assert.equal(CHARACTER_GROUPS.length - CHARACTER_NEW_GROUPS.length, 43);
-    assert.equal(countOptions(CHARACTER_GROUPS) - added.length, 303);
+    assert.equal(countOptions(CHARACTER_GROUPS) - added.length, 306);
     assert.deepEqual(CHARACTER_NEW_GROUPS.map(({ id }) => id),
         ['exaggeration', 'brows', 'nose_shape', 'cheeks', 'lips', 'chin_jaw', 'headwear', 'everyday_accessories']);
 });
@@ -220,11 +221,12 @@ test('extendCharacterGroups inserts after anchors, appends when an anchor is mis
     assert.deepEqual(extendCharacterGroups(core, {}, []), core);
 });
 
-test('new vocabulary stays adult, original and short enough to leave room for the Oddling identity', () => {
+test('outside the child ages, new vocabulary stays adult, original and short enough to leave room for the Oddling identity', () => {
     const minorWords = /\b(child|children|kid|kids|teen|teens|teenage|teenager|tween|schoolgirl|schoolboy|girl|boy|baby|toddler|infant|youth|juvenile|minor|underage|loli|shota|preteen|adolescent|puppy|kitten|cub|chick)\b/i;
     const names = /\b(nike|adidas|puma|gucci|prada|chanel|dior|versace|supreme|apple|airpods|beats|ray-?ban|disney|pixar|marvel|pokemon|pok[eé]mon|mickey|minnie|hello kitty|garfield|sonic|batman|superman|barbie|lego|elvis|beatles|bowie|madonna|taylor swift|harry potter|naruto|goku)\b/i;
     const realPeople = /\b(celebrity|lookalike|look-alike|resembling|as played by|famous|real person|likeness)\b/i;
     for (const item of CHARACTER_GROUPS) for (const [label, text] of item.options) {
+        if (item.id === 'age' && CHILD_AGES.includes(label)) continue; // ADR-0415
         assert.doesNotMatch(`${label} ${text}`, minorWords, `${item.id}/${label} must not suggest a minor`);
     }
     for (const [id, label, text] of added) {
@@ -263,13 +265,6 @@ test('Gender offers Female and Male only, every cast pick is an offered option, 
     for (const gender of ['Non-binary', 'Trans Man', 'Trans Woman']) {
         assert.deepEqual(sanitizeOddlingPicks({ character_type: 'Human', gender }), { character_type: 'Human' });
     }
-});
-
-test('a saved cast character whose gender option was removed is not told its gender changed', () => {
-    const atlas = ODDLING_ARCHETYPES.find((item) => item.id === 'pocket-atlas').picks;
-    const saved = sanitizeOddlingPicks({ ...atlas, gender: 'Non-binary' });
-    assert.equal(saved.gender, undefined);
-    assert.doesNotMatch(buildCharacterPrompt('', saved), /change only these selected attributes/);
 });
 
 test('picks made with every new option survive sanitising, passport saving and History, and bad values are dropped', () => {

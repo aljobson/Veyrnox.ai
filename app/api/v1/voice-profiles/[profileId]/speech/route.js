@@ -3,6 +3,7 @@ import { envConfig as dbConfig, rpc, select } from '../../../../../../packages/d
 import { envConfig as elevenConfig, isConfigured as elevenConfigured, synthesizeSpeech } from '../../../../../../packages/adapters/elevenlabs.js';
 import { envConfig as r2Config, isConfigured as r2Configured, putObject, sha256Hex } from '../../../../../../packages/adapters/r2.js';
 import { recordSubmittedJob, unknownSubmitResponse } from '../../../../../../lib/submitRejection.js';
+import { childSafetyRefused } from '../../../../../../lib/childSafety.js';
 import { UUID_RE, providerErrorStatus } from '../../../../../../lib/voiceProfiles.js';
 import { VERIFIED_VOICE_TTS_MODEL, VERIFIED_VOICE_TTS_PROVIDER, validVoiceSpeechBody, voiceSpeechEnabled } from '../../../../../../lib/voiceSpeech.js';
 
@@ -44,6 +45,10 @@ export async function POST(req, { params }) {
   try { raw = await req.json(); } catch { return json({ error: 'invalid_json' }, 400); }
   const body = validVoiceSpeechBody(raw);
   if (!body) return json({ error: 'speech_request_invalid' }, 400);
+  if (childSafetyRefused({ text: body.text })) {
+    console.error('[voice-speech] refused: child safety');
+    return json({ error: 'child_safety_refused' }, 400);
+  }
 
   const cfg = dbConfig(), provider = elevenConfig(), r2cfg = r2Config();
   if (!voiceSpeechEnabled() || !cfg.supabaseUrl || !cfg.serviceRoleKey

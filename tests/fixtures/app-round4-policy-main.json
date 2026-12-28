@@ -22,7 +22,7 @@
   "app.editor.sheet.captionHelp": "Captions are written from the speech in the finished video. A video with no speech can’t be captioned: the edit fails and your credits are refunded.",
   "app.create.character.intro": "Explore body shapes, sculptural hair, imaginative costumes and fantasy characters. Build a distinctive personality, visual style and recurring show.",
   "app.create.character.remixHelp": "Remix one changes a styling trait. Choose body shape and arm, leg, hand and foot sizes yourself in Body.",
-  "app.create.character.policy": "The prompt always describes an original adult fictional character, never a real person. Save the strongest result to your Library and reuse it as a visual reference for consistency.",
+  "app.create.character.policy": "The prompt always describes an original fictional character, never a real person. Save the strongest result to your Library and reuse it as a visual reference for consistency.",
   "app.publish.autolists.intro": "Turn RSS or Atom feed items into queue-ready posts without copying feed HTML or media.",
   "app.publish.autolists.roleHelp": "Your team role can view Autolists but cannot change them.",
   "app.publish.autolists.scheduleHelp": "New unique items become text-only posts in the next open slots for this queue. Feed HTML and media are never copied. Turn this off to review imported items first.",

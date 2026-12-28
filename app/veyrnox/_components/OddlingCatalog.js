@@ -5,6 +5,7 @@ import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { pluralKey, tOr } from '../../../lib/i18n/translate.mjs';
 import { useState } from 'react';
 import { CATALOG_CATEGORIES, CATEGORY_ICONS, categoryGroups, categoryProgress, controlKind } from '../_lib/oddlingCatalog';
+import { offeredGroup } from '../_lib/characterChildren';
 import { characterOptionLabel } from '../_lib/characterOptions';
 import { OddlingSection } from './OddlingSection';
 import { SliderGroup, SwatchGroup, TileGroup } from './OddlingCatalogControls';
@@ -38,8 +39,9 @@ export function OddlingCatalog({ picks, onPick }) {
   return (
     <div data-assistant-target="oddlings.doll-lab" role="group" aria-label={t("app.oddlings.catalog.title")} className="min-w-0 space-y-2">
       {SECTIONS.map((section) => {
-        const groups = categoryGroups(section);
-        const soleGroup = groups.length === 1 ? groups[0] : null;
+        const groups = categoryGroups(section).map((group) => offeredGroup(group, picks)).filter(Boolean);
+        if (!groups.length) return null;
+        const soleGroup = section.groupIds.length === 1 ? groups[0] : null;
         const { picked } = categoryProgress(section, picks);
         const title = section.id === LEAD_GROUP_ID
           ? tOr(t, `app.data.character.${soleGroup.id}`, soleGroup.label)
