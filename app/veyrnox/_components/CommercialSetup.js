@@ -52,7 +52,7 @@ function CopyEditor({brief,project,update,say}) {
   </details>;
 }
 
-function ChooseAngles({say, project, excluded, select, update, compare}) {
+function ChooseAngles({say, project, excluded, select, update, paired}) {
   return <details>
     <summary className="cursor-pointer py-2 font-bold">{say('angleChoice')} · {project.scenes.length-excluded.length}/{project.scenes.length}</summary>
     {project.scenes.map((scene,i)=>{
@@ -136,7 +136,7 @@ export default function CommercialSetup({brief, project, patch, catalog, pricing
         onChange={e=>update({product:{url:project.product?.url||'',sku:e.target.value}})}/>
     </label>}
     {brief.lines && <CopyEditor brief={brief} project={project} update={update} say={say}/>}
-    <ChooseAngles say={say} project={project} excluded={excluded} compare={paired}
+    <ChooseAngles say={say} project={project} excluded={excluded} paired={paired}
       select={items=>{setExcluded(items);setChecked(false);}} update={update}/>
     {fitting ? <GarmentTransfer project={chosen} review={review} say={say} compact/> : <>
       {kind==='video' ? <ClipLength {...quote} choice={choice} setChoice={setChoice} setClipLength={setClipLength} say={say} disabled={busy}/> :
