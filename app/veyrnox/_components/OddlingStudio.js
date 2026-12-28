@@ -30,6 +30,7 @@ import {
 } from '../_lib/character';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { writeOddlingChatHandoff } from '../_lib/oddlingChatHandoff';
+import { childSafePicks, isChildPicks } from '../_lib/characterChildren';
 import { changeCharacterPick } from '../_lib/characterOptions';
 import { parseOddlingDeepLink, withoutDeepLink } from '../_lib/oddlingExplore';
 import {
@@ -65,12 +66,19 @@ export default function OddlingStudio() {
   const [portraitId, setPortraitId] = useState('');
   const portrait = oddlingPortrait(portraitId);
   const [mode, setMode] = useState('portrait');
-  const [picks, setPicks] = useState(freshOddlingPicks);
+  const [chosenPicks, setPicks] = useState(freshOddlingPicks);
+  // A child shows, saves and sends only what a child may have; the other choices come back with an adult age.
+  const picks = childSafePicks(chosenPicks);
+  const child = isChildPicks(picks);
   const [motionId, setMotionId] = useState(ODDLING_MOTIONS[0].id);
   const [scene, setScene] = useState(ODDLING_SCENES[0]);
-  const [references, setReferences] = useState([]);
+  const [attached, setReferences] = useState([]);
+  const references = child ? [] : attached;
   const reference = references[0] || null;
-  const [referenceNote, setReferenceNote] = useState('');
+  const [typedNote, setReferenceNote] = useState('');
+  const referenceNote = child ? '' : typedNote;
+  // No photo goes with a child character. It is removed, not hidden, so an adult age does not bring it back.
+  if (child && (attached.length || typedNote)) { setReferences([]); setReferenceNote(''); }
   const [workspace, setWorkspace] = useState('explore');
   const [library, setLibrary] = useState([]);
   const [sheet, setSheet] = useState(null);
@@ -363,7 +371,8 @@ export default function OddlingStudio() {
             </div>
 
             {mode === 'motion' && <OddlingMotionPanel portrait={portrait} motionId={motionId} onMotion={setMotionId} priceLine={motionPrice} />}
-            <OddlingReferenceUpload references={references} max={referenceMax} onAdd={uploadReference} onRemove={removeReference} onMove={moveReference} note={referenceNote} onNote={setReferenceNote} />
+            {!child && <OddlingReferenceUpload references={references} max={referenceMax} onAdd={uploadReference} onRemove={removeReference} onMove={moveReference} note={referenceNote} onNote={setReferenceNote} />}
+            {child && <p className="rounded-xl border border-vx-border bg-vx-base p-3.5 text-xs leading-relaxed text-vx-fg-body">{t('app.oddlings.childMode')}</p>}
             {mode === 'portrait' && <OddlingCatalog picks={picks} onPick={setPick} />}
             <OddlingStorySections mode={mode} picks={picks} onPick={setPick} scene={scene} onScene={setScene} />
 

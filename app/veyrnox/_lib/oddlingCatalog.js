@@ -1,6 +1,7 @@
 // Oddling catalog: the same choices as the trait chips, laid out the way a character-creator game does it. Pure data and rules, no React.
 // Every control edits the existing `picks` object (one value per group id), so prompts, saved passports and the Create handoff do not change.
 import { CHARACTER_GROUPS } from './character.js';
+import { CHILD_AGES } from './characterChildren.js';
 
 /** Rail categories. Every character group sits in exactly one (pinned by a test), so nothing the old chips offered is lost. */
 export const CATALOG_CATEGORIES = Object.freeze([
@@ -63,7 +64,7 @@ export const SWATCHES = Object.freeze({
 
 // Ordered scales show a stepped slider. Position 0 is "Any" (no pick); positions 1..n are these values in this order, smallest first.
 export const SLIDER_SCALES = Object.freeze({
-  age: ['20s', '30s', '40s', '50s', '60s', '70+'],
+  age: [...CHILD_AGES, '20s', '30s', '40s', '50s', '60s', '70+'],
   height: ['Very Short', 'Short', 'Average', 'Tall', 'Very Tall'],
   head_size: ['Small', 'Medium', 'Large', 'Extra Large'],
   torso_size: ['Small', 'Medium', 'Large', 'Extra Large'],

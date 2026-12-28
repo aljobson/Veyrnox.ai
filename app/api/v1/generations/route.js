@@ -1,5 +1,6 @@
 import { FRAME_OFFER, acceptsFramePair, publicFramePairs, withEndFrame } from '../../../../lib/klingFrames.js';
 import { MUSIC_ONLY_MODEL_IDS } from '../../../../lib/musicOnlyModels.js';
+import { childPhotoRefused, childSafetyRefused } from '../../../../lib/childSafety.js';
 import { promptOverLimit, withRoutePromptLimit } from '../../../../lib/promptRouteLimits.js';
 import { trialRequest, trialMatchesRow } from '../../../../lib/nativeTrials.js';
 import { matchesLiteProof, liteProof } from '../../../../lib/veoLiteProof.mjs';
@@ -565,6 +566,12 @@ export async function POST(req) {
     const providerCheck = provider.check(record, modelRow, modelInputs);
     if (!providerCheck.ok) return NextResponse.json({ error: providerCheck.error }, { status: 400 });
     if (promptOverLimit(record, modelInputs)) return NextResponse.json({ error: 'inputs_invalid:prompt' }, { status: 400 });
+    // ADR-0415: before the debit, and before any supplier sees the words.
+    if (childSafetyRefused(modelInputs)) {
+        console.error('[generations] refused: child safety', modelId);
+        return NextResponse.json({ error: 'child_safety_refused' }, { status: 400 });
+    }
+    if (childPhotoRefused(modelInputs, references.references.length)) return NextResponse.json({ error: 'child_photo_refused' }, { status: 400 });
     // A missing or malformed catalog price must stop here: arithmetic would read null as 0 and let the job through for free.
     // Templates from the provider's catalog carry their own price, checked with every other one at quotedCredits below.
     if (!catalogTemplate && !isCreditAmount(modelRow.credits_5s)) return priceUnavailable(modelId);

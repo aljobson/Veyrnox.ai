@@ -1,10 +1,9 @@
 import { usePackCatalog } from '../../lib/usePackCatalog';
 import { router } from 'expo-router';
 import { Text, Button, themedStyles, useThemedStyles } from '../../components/ui';
-import * as WebBrowser from 'expo-web-browser';
 import { Link, Stack, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { Linking, Platform, ScrollView, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
@@ -302,7 +301,7 @@ export default function Credits() {
             {busyId === 'restore' ? <PurchaseState kind="restoring" text={t('projectDocument.restoring')} /> : null}
             <Button variant="tertiary" accessibilityRole="button" disabled={!purchase.actions.restore || busyId !== null || !billing.canRestore} onPress={() => void restore()} textStyle={styles.accentInk} label={t('credits.restore')} loading={busyId === 'restore'} />
             {purchase.actions.manage && ([billing.generationSource, billing.publishSource].some(source => source === 'store' || source === 'both')) && billing.managementURL ? (
-                <Button variant="tertiary" accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(billing.managementURL as string)} textStyle={styles.accentInk} label={t('credits.manage')} />
+                <Button variant="tertiary" accessibilityRole="link" onPress={() => void Linking.openURL(billing.managementURL as string).catch(() => undefined)} textStyle={styles.accentInk} label={t('credits.manage')} />
             ) : null}
             <View style={styles.legal}>
                 {LEGAL_LINKS.slice(0, 2).map((item) => (

@@ -5,7 +5,7 @@ import { displayLabel } from '../../lib/displayLabels';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MIN_TARGET } from '../../lib/a11y';
 import { plural } from '../../lib/i18n';
-import { CATEGORIES, groupById, type Category, type Picks } from '../../lib/oddlingsBuilder';
+import { CATEGORIES, groupById, offeredGroup, type Category, type Picks } from '../../lib/oddlingsBuilder';
 import { colors } from '../../theme';
 
 interface Props {
@@ -19,11 +19,12 @@ export const pickedIn = (category: Category, picks: Picks): number => category.g
 
 // The category rail and visual controls share the existing builder pick reducer.
 export function OddlingCatalog({ categoryId, picks, onCategory, onPick }: Props) {
-    const category = CATEGORIES.find((c) => c.id === categoryId) ?? CATEGORIES[0];
+    const offered = CATEGORIES.filter((c) => c.groupIds.some((id) => { const group = groupById(id); return group && offeredGroup(group, picks); }));
+    const category = offered.find((c) => c.id === categoryId) ?? CATEGORIES[0];
     return (
         <View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
-                {CATEGORIES.map((item) => {
+                {offered.map((item) => {
                     const on = item.id === category.id;
                     const n = pickedIn(item, picks);
                     return (
@@ -35,7 +36,8 @@ export function OddlingCatalog({ categoryId, picks, onCategory, onPick }: Props)
             </ScrollView>
             <Text style={styles.hint}>{displayLabel(category.hint)}</Text>
             {category.groupIds.map((id) => {
-                const group = groupById(id);
+                const full = groupById(id);
+                const group = full && offeredGroup(full, picks);
                 if (!group) return null;
                 const Control = controlKind(id) === 'swatch' ? SwatchGroup : controlKind(id) === 'slider' ? SliderGroup : TileGroup;
                 return <Control key={id} group={group} value={picks[id] || ''} onPick={onPick} />;

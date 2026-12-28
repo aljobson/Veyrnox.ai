@@ -6,6 +6,7 @@ import { useSessionTask, isAccountChanged } from '../../auth/sessionTask';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { ApiError, type ApiClient } from '../../lib/api';
 import { documentIdentity, validDocument, type ProjectDocument } from '../../lib/editorBridge';
+import { repairPresetBrightness } from '../../lib/editorFilterPresets';
 import { readDraft, writeDraft, removeDraft, type EditorDraft } from '../../lib/editorDrafts';
 import { beginManualEditorDelivery, cancelManualEditorCommit, createProject, conflictCopyName, finalizeManualEditorCommit, getDocument, getManualEditorCommitStatus, putDocument, putPaidDocument, quoteManualEditorCommit, editorErrorKey, type DocumentHead } from '../../lib/editorProjects';
 import { ambiguous, refused, canStart, canRetry, owns, retryDelay, decideDraft, createDraftQueue, type Operation } from '../../lib/editorSaveSafety';
@@ -437,7 +438,7 @@ export function useEditorSaveSync(options: Options) {
                     return;
                 }
                 restoreOp = null; attempt = 0;
-                await adopt(raw, op, op.identity);
+                await adopt({ ...raw, document: repairPresetBrightness(raw.document) }, op, op.identity);
             } catch (error) {
                 if (isAccountChanged(error)) { drop(); return; }
                 if (!holds(op)) return;
