@@ -4,7 +4,9 @@
 -- month 1: from month 2 on it took nothing and the running month stayed spendable. It now also reverses the running
 -- month, as a website refund already does (0383). The paid year's schedule also outlived the payment: after a refund, or
 -- a change to a monthly plan, the hourly sweep went on granting its months beside the next payment. It is now cleared by
--- both. Nothing to backfill: no store subscription exists in production. The signature is unchanged. Body: 0772.
+-- both. And a refund that arrived after the plan's expiry, or after any later event, was recorded and ignored; it is now
+-- ignored only when a newer payment has been credited, or the plan is flagged.
+-- Nothing to backfill: no store subscription exists in production. The signature is unchanged. Body: 0772.
 
 CREATE OR REPLACE FUNCTION public.apply_store_generation_event(
     p_rc_customer_id TEXT,
@@ -26,6 +28,7 @@ DECLARE
     v_user_id UUID;
     v_owner_id UUID;
     v_moved BOOLEAN := false;
+    v_refund BOOLEAN;
     v_event_key TEXT;
     v_sub public.credit_subscriptions%ROWTYPE;
     v_plan public.credit_subscription_plans%ROWTYPE;
@@ -134,9 +137,14 @@ BEGIN
     -- A move touches two balances: always locked in the same order.
     PERFORM 1 FROM public.credit_balances b
      WHERE b.user_id IN (v_sub.user_id, CASE WHEN v_moved THEN v_owner_id END) ORDER BY b.user_id FOR UPDATE;
-    IF (v_sub.last_event_at IS NOT NULL AND p_occurred_at < v_sub.last_event_at)
+    -- 0773: a refund counts however late it arrives: the expiry it causes, or any later unpaid event, can get here first.
+    -- It is out of date only when a newer payment has been credited since, which is not the payment it refunds.
+    v_refund := p_action = 'refund' AND v_sub.status IN ('active', 'past_due', 'ended')
+        AND NOT EXISTS (SELECT 1 FROM public.credit_subscription_events e
+             WHERE e.subscription_id = v_sub.id AND e.status = 'granted' AND e.occurred_at > p_occurred_at);
+    IF NOT v_refund AND ((v_sub.last_event_at IS NOT NULL AND p_occurred_at < v_sub.last_event_at)
        OR v_sub.status = 'flagged'
-       OR (v_sub.status IN ('ended', 'pending') AND p_action <> 'activate') THEN
+       OR (v_sub.status IN ('ended', 'pending') AND p_action <> 'activate')) THEN
         INSERT INTO public.credit_subscription_events (subscription_id, stripe_event_id, type, status, period_end, occurred_at)
         VALUES (v_sub.id, v_event_key, CASE WHEN p_action = 'refund' THEN 'refund' ELSE p_type END, v_sub.status, p_period_end, p_occurred_at);
         RETURN jsonb_build_object('ok', true, 'idempotent', false, 'stale', true,
@@ -167,7 +175,7 @@ BEGIN
         ended_at = CASE WHEN v_new = 'ended' THEN COALESCE(ended_at, p_occurred_at) WHEN v_new IN ('active','past_due','flagged') THEN NULL ELSE ended_at END,
         end_reason = CASE WHEN v_new = 'ended' THEN 'subscription_ended' WHEN v_new = 'flagged' THEN 'superseded'
                           WHEN v_new IN ('active','past_due') THEN NULL ELSE end_reason END,
-        last_event_at = p_occurred_at, updated_at = now()
+        last_event_at = GREATEST(last_event_at, p_occurred_at), updated_at = now()
     WHERE id = v_sub.id RETURNING * INTO v_sub;
 
     IF p_action = 'activate' AND p_type = 'initial_purchase_trial' AND v_new = 'active' THEN

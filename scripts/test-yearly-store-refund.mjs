@@ -49,6 +49,11 @@ const reconcile = async (...users) => {
         assert.deepEqual(await q(`SELECT * FROM public.${fn}() WHERE user_id = ANY($1)`, [users.map((u) => u.id)]), [], fn);
     }
 };
+/** The sweep needs all three; a refund or a monthly payment leaves none. */
+async function scheduleIsClear(otx) {
+    const s = await sub(otx);
+    assert.deepEqual([s.cycles_granted, s.cycle_anchor, s.cycle_key_base], [0, null, null]);
+}
 async function yearly(plan = 'starter') {
     const u = await user(); const otx = `otx_${hex()}`;
     const first = await event(u, otx, 'activate', 'initial_purchase', 1, { plan });
@@ -77,6 +82,7 @@ const cases = {
         assert.equal(await credits(u), 0, 'the rest of month 4 goes; other credits stay');
         assert.equal((await event(u, otx, 'refund', 'cancellation', 2, { id })).idempotent, true);
         assert.equal(await credits(u), 0, 'a replay changes nothing');
+        await scheduleIsClear(otx);
         await later(u, otx, 1);
         await sweep();
         assert.equal(await credits(u), 0, 'no month follows a refund');
@@ -129,9 +135,61 @@ const cases = {
         assert.deepEqual([await credits(u), await grants(u)], [0, 1]);
         await reconcile(u);
     },
+    async 'a refund that arrives after the expiry it caused still takes the running month back'() {
+        for (const [expired, refunded] of [[2, 3], [3, 2]]) {
+            const { u, otx } = await yearly();
+            await later(u, otx, 3);
+            await sweep();
+            await event(u, otx, 'expire', 'expiration', expired);
+            assert.equal((await event(u, otx, 'refund', 'cancellation', refunded)).status, 'ended');
+            assert.equal(await credits(u), 0);
+            await scheduleIsClear(otx);
+            await event(u, otx, 'activate', 'uncancellation', 4);
+            await later(u, otx, 1);
+            await sweep();
+            assert.equal(await credits(u), 0, 'a refunded year never starts again');
+            await reconcile(u);
+        }
+    },
+    async 'a refund of a monthly plan that arrives after its expiry takes the credits back'() {
+        const u = await user(); const otx = `otx_${hex()}`;
+        await event(u, otx, 'activate', 'initial_purchase', 1, { period: 'monthly' });
+        await event(u, otx, 'expire', 'expiration', 2, { period: 'monthly' });
+        await event(u, otx, 'refund', 'cancellation', 2, { period: 'monthly' });
+        assert.equal(await credits(u), 0);
+        await reconcile(u);
+    },
+    async 'a refund older than a later event that is not a payment still ends the plan'() {
+        const { u, otx } = await yearly();
+        await later(u, otx, 3);
+        await sweep();
+        await event(u, otx, 'cancel_at_period_end', 'cancellation', 4);
+        const id = `evt_${hex()}`;
+        const refund = await event(u, otx, 'refund', 'cancellation', 2, { id });
+        assert.deepEqual([refund.stale, refund.status], [false, 'ended']);
+        assert.equal(await credits(u), 0);
+        assert.equal((await event(u, otx, 'refund', 'cancellation', 2, { id })).idempotent, true);
+        assert.equal((await event(u, otx, 'activate', 'uncancellation', 3)).stale, true, 'events still apply in time order');
+        await later(u, otx, 1);
+        await sweep();
+        assert.equal(await credits(u), 0);
+        await reconcile(u);
+    },
+    async 'a refund older than a newer payment takes nothing from that payment'() {
+        const { u, otx } = await yearly();
+        await event(u, otx, 'activate', 'renewal', 3);
+        const refund = await event(u, otx, 'refund', 'cancellation', 2);
+        assert.deepEqual([refund.stale, refund.status], [true, 'active']);
+        assert.equal(await credits(u), STARTER);
+        await later(u, otx, 1);
+        await sweep();
+        assert.equal((await sub(otx)).cycles_granted, 2, 'the newer year goes on');
+        await reconcile(u);
+    },
     async 'a move from yearly to monthly ends the yearly schedule'() {
         const { u, otx } = await yearly();
         assert.equal((await event(u, otx, 'activate', 'renewal', 2, { period: 'monthly', plan: 'plus' })).granted, PLUS);
+        await scheduleIsClear(otx);
         await later(u, otx, 1);
         await sweep();
         assert.equal(await grants(u), 2, 'one grant for each payment');
