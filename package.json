@@ -44,7 +44,7 @@
     "@modelcontextprotocol/server": "^2.5.0",
     "@number-flow/react": "^0.6.2",
     "@posthog/next": "1.1.1",
-    "@posthog/nextjs-config": "1.14.2",
+    "@posthog/nextjs-config": "2.0.1",
     "@sentry/cloudflare": "11.27.0",
     "@visx/curve": "^4.0.1-alpha.0",
     "@visx/event": "^4.0.1-alpha.0",
