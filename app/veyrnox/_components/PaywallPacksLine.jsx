@@ -1,0 +1,35 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useI18n } from '../../../components/I18nProvider';
+import { cheapestPackPrice } from '../_lib/creditValue.js';
+
+/** The cheapest live pack's price, or null when it could not be read: the line then quotes no price. */
+export async function readPackPrice(fetcher = fetch) {
+  try {
+    const response = await fetcher('/api/credit-packs');
+    return response.ok ? cheapestPackPrice((await response.json())?.packs) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Under the subscribe heading: a pack is enough, no plan needed (ADR-0314 amendment 2). */
+export function PaywallPacksLine({ onClose }) {
+  const { t } = useI18n();
+  const [price, setPrice] = useState(undefined);
+  useEffect(() => {
+    let current = true;
+    readPackPrice().then((value) => { if (current) setPrice(value); });
+    return () => { current = false; };
+  }, []);
+  // The row keeps its height while the price loads, so the plans below do not jump.
+  return <p className="mt-2 min-h-12">
+    {price !== undefined && (
+      <Link href="/app/credits#credit-packs" onClick={onClose} className="inline-flex min-h-12 items-center font-bold leading-snug text-[#FAFAFA] underline decoration-[#FFD184] decoration-2 underline-offset-[6px] focus-visible:outline-[#FFD184]">
+        {price ? t('home.hero.packs', { price }) : t('pricing.packs.lead')}
+      </Link>
+    )}
+  </p>;
+}

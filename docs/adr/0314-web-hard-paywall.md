@@ -66,3 +66,7 @@ Signed-in cards use the monthly grant for illustration. Hide examples of
 purchasing power on failed, incomplete, stale or locally expired catalogue
 reads. A successful catalogue response can currently mask upstream staleness.
 The server freshness signal is separate work. No change to the switch default.
+
+## Amendment 2: the pop-up also offers packs (owner, 2026-12-28)
+
+Signed-out visitors met "Subscribe to start creating" with plans only, while the home page says no subscription is needed. Under the heading, the pop-up now carries the home page's line about credit packs, with the cheapest live price and a link to `/app/credits#credit-packs`. It quotes no price when none can be read. It is left out where a feature needs a plan, because a pack does not unlock that. The plans, prices and gate decisions are unchanged.
