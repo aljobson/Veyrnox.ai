@@ -2100,6 +2100,12 @@
     "ratio": 2.25
   },
   {
+    "id": "optionLabels0.option27",
+    "english": "Male",
+    "translation": "Männlich",
+    "ratio": 2
+  },
+  {
     "id": "optionLabels0.option276",
     "english": "Buzz Cut",
     "translation": "Bürstenschnitt",
