@@ -21,7 +21,8 @@ for(const [key,[name,group,steps]] of projectShots){
     creative:true,guide:true,route:'motionProject',kind:'video'});
 }
 for(const plan of specialistPlans){
-  kits.set(plan.slug,{...plan,key:plan.slug,creative:true,guide:true,route:'kit',kind:'video'});
+  const filmSeconds=projectFilmSeconds(plan.slug);
+  kits.set(plan.slug,{...plan,...(filmSeconds?{preview:plan.slug,filmSeconds}:{}),key:plan.slug,creative:true,guide:true,route:'kit',kind:'video'});
 }
 for(const card of photos){
   const preview=studioPhotoPoster(card)?.match(/^\/motion-previews\/([a-z0-9-]+)\.jpg$/)?.[1];
