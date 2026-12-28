@@ -36,6 +36,14 @@ const cases = character.ODDLING_ARCHETYPES.map((item, i) => {
   };
 });
 
+// Every cast character and every option given a child age: the app must cut and word them exactly as the web does.
+const childAges = character.CHARACTER_GROUPS.find((g) => g.id === 'age').options.map(([v]) => v).slice(0, 3);
+const everyOption = groups.flatMap((g) => g.options.map(([v]) => ({ [g.id]: v, age: childAges[0], ...(g.id === 'age' ? { age: v } : {}) })));
+const children = [...character.ODDLING_ARCHETYPES.map((item, i) => ({ ...item.picks, age: childAges[i % 3] })), ...everyOption].map((picks, i) => ({
+  picks, sanitized: character.sanitizeOddlingPicks(picks), prompt: studio.buildOddlingStudioPrompt({ picks }),
+  style: studio.randomizeOddlingStyle(picks, seeded(i)), all: studio.randomizeOddlingAll(picks, seeded(i)),
+}));
+
 const messy = [null, 'x', [], {}, { character_type: 'Nope', oddling_name: '  Ada\n\tLovelace  ', oddling_obsession: 'x'.repeat(300), oddling_voice: 'Dry oracle', oddling_show: 'Bad' },
   { brows: 'Thick', face_features: 'Tiny Brows', everyday_accessories: 'Glasses', accessories: 'Tiny Monocle' }];
-console.log(JSON.stringify({ cases, messy: messy.map((m) => character.sanitizeOddlingPicks(m)), empty: studio.buildOddlingStudioPrompt({ picks: {} }) }));
+console.log(JSON.stringify({ cases, children, messy: messy.map((m) => character.sanitizeOddlingPicks(m)), empty: studio.buildOddlingStudioPrompt({ picks: {} }) }));

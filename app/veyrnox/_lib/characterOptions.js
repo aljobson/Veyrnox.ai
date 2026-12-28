@@ -1,3 +1,8 @@
+import { childSafePicks } from './characterChildren.js';
+
+/** The start of every child prompt (ADR-0415). lib/childSafety.js looks for part of this wording. */
+export const CHILD_BASE = 'Family-friendly storybook picture of an original fictional child character, not a real person, fully dressed in everyday children\'s clothes, natural child proportions, clearly a young child, wholesome and age-appropriate';
+
 // Saved passports retain their original option keys; only the displayed wording changes.
 const LABELS = {
   ethnicity_origin_base: { Asian: 'East Asian', Mixed: 'Multiracial' },
@@ -78,14 +83,14 @@ export function conflictTopicPicks(topic, picks) {
  * choice. changeCharacterPick keeps hand edits free of these pairs, but picks that
  * reach a prompt another way (Remix styling, an old saved passport) can still
  * hold both, so every prompt and every sanitised passport goes through this.
- * Pure; the input is never changed.
+ * Pure; the input is never changed. A child's picks are also cut to what a child may have.
  */
 export function resolveExclusivePicks(picks) {
   const next = { ...picks };
   for (const [keep, drop] of EXCLUSIVE_PAIRS) {
     if (sideMatches(keep, keep.key, picks?.[keep.key]) && sideMatches(drop, drop.key, next[drop.key])) delete next[drop.key];
   }
-  return next;
+  return childSafePicks(next);
 }
 
 export function changeCharacterPick(picks, key, value) {
@@ -184,7 +189,7 @@ export const CHARACTER_SIZE_GROUPS = [
 ];
 
 // Everyday vocabulary added on top of the original builder. Every option stays
-// an original, fictional adult: animal types are "anthropomorphic adult", nothing
+// an original, fictional character: animal types are "anthropomorphic adult", nothing
 // names a real person, brand or franchise, and Exaggeration styles silhouette,
 // hair, clothing and accessories only. New picks are additive, so saved passports
 // keep working.

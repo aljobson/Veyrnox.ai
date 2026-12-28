@@ -1,10 +1,12 @@
 // Character builder: grouped traits turned into one portrait prompt.
 // Origin options say "... heritage" rather than stereotyped phenotype labels,
-// and the base prompt always asks for an original adult, not a real person
-// (Terms: no minors, no deepfakes). Client-side only: it changes the prompt,
+// and the base prompt always asks for an original character, not a real person.
+// A child age switches to the child base and rules in characterChildren.js
+// (ADR-0415). Client-side only: it changes the prompt,
 // never the model or the price.
 
-import { CHARACTER_SIZE_GROUPS, conflictTopicPicks, extendCharacterGroups, resolveExclusivePicks } from './characterOptions.js';
+import { CHARACTER_SIZE_GROUPS, CHILD_BASE, conflictTopicPicks, extendCharacterGroups, resolveExclusivePicks } from './characterOptions.js';
+import { CHILD_AGE_OPTIONS, childPhrase, isChildPicks } from './characterChildren.js';
 import { ODDLING_FEATURE_CHARACTERS } from './oddlingFeatureCharacters.js';
 import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
 
@@ -334,7 +336,8 @@ const CORE_CHARACTER_GROUPS = [
       ['Middle Eastern', 'middle eastern heritage'],
       ['Mixed', 'multiracial mixed heritage'],
   ] },
-  { id: 'age', tab: 'Face', label: 'Adult Age', options: [
+  { id: 'age', tab: 'Face', label: 'Age', options: [
+      ...CHILD_AGE_OPTIONS,
       ['20s', 'adult in their twenties'],
       ['30s', 'adult in their thirties'],
       ['40s', 'adult in their forties'],
@@ -645,6 +648,7 @@ const PROMPT_MAX = GENERATION_PROMPT_MAX;
 export function characterTraits(rawPicks) {
   const picks = resolveExclusivePicks(rawPicks);
   const parts = [];
+  const child = isChildPicks(picks);
   for (const g of CHARACTER_GROUPS) {
     const hit = g.options.find(([label]) => label === picks[g.id]);
     if (!hit) continue;
@@ -654,7 +658,7 @@ export function characterTraits(rawPicks) {
       if (!sides.length) continue;
       parts.push(sides.length === 1 ? hit[1].replaceAll(`${limb}s`, `${sides[0]} ${limb}`) : hit[1]);
     } else {
-      parts.push(hit[1]);
+      parts.push(child ? childPhrase(hit[1]) : hit[1]);
     }
   }
   return parts;
@@ -725,14 +729,16 @@ export function oddlingIdentity(picks) {
   const parts = [];
   const name = oneLine(picks?.oddling_name, 40);
   const obsession = oneLine(picks?.oddling_obsession, 140);
-  const rule = inheritedVisualCanon(picks);
+  // A cast preset's look belongs to an adult, so a child keeps only canon the person wrote.
+  const child = isChildPicks(picks);
+  const rule = child && inheritedPreset(picks) ? '' : inheritedVisualCanon(picks);
   const voice = optionPhrase(ODDLING_TONES, picks?.oddling_voice);
   const show = optionPhrase(ODDLING_SHOWS, picks?.oddling_show);
   if (name) parts.push(`fictional creator named ${name}`);
   if (obsession) parts.push(`interested in ${obsession}`);
   if (voice) parts.push(voice);
   if (show) parts.push(show);
-  const continuity = continuityLock(picks);
+  const continuity = child ? '' : continuityLock(picks);
   if (continuity) parts.push(continuity);
   if (rule) parts.push(`immutable visual canon: ${rule}`);
   return parts;
@@ -740,7 +746,7 @@ export function oddlingIdentity(picks) {
 
 /** Base portrait, the chosen traits, then the user's complete text. */
 export function buildCharacterPrompt(userText, picks) {
-  const head = [CHARACTER_BASE, ...characterTraits(picks), ...oddlingIdentity(picks)].join(', ');
+  const head = [isChildPicks(picks) ? CHILD_BASE : CHARACTER_BASE, ...characterTraits(picks), ...oddlingIdentity(picks)].join(', ');
   const extra = String(userText || '').trim();
   return extra ? `${head}, ${extra}` : head;
 }

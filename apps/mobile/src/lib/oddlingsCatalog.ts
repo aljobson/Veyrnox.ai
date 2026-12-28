@@ -101,7 +101,7 @@ export const PICTURE_TILES: Readonly<Record<string, { dir: string; styles: reado
 });
 
 export const SLIDER_SCALES: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  age: ['20s', '30s', '40s', '50s', '60s', '70+'],
+  age: ['Child 4-6', 'Child 7-9', 'Child 10-12', '20s', '30s', '40s', '50s', '60s', '70+'],
   height: ['Very Short', 'Short', 'Average', 'Tall', 'Very Tall'],
   head_size: ['Small', 'Medium', 'Large', 'Extra Large'],
   torso_size: ['Small', 'Medium', 'Large', 'Extra Large'],
