@@ -3,7 +3,8 @@ import type { ApiClient } from './api';
 import { config, DEV_MOCK } from './config';
 import type { Clip, Media, Timeline } from './nativeEditorModel';
 
-const LIBRARY_ID = /^j-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const LIBRARY_ID = /^j-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:--([a-z]+))?$/i;
+const PREVIEW_KINDS = ['video', 'image', 'audio'] as const;
 
 export interface ActiveEditorMedia {
     readonly clip: Clip;
@@ -12,7 +13,7 @@ export interface ActiveEditorMedia {
 
 export interface EditorMediaSource {
     readonly uri: string;
-    readonly kind: 'video' | 'image';
+    readonly kind: typeof PREVIEW_KINDS[number];
 }
 
 export function safeEditorMediaUrl(value: unknown, devApiBase: string | undefined = DEV_MOCK ? config.apiBase : undefined): string | null {
@@ -42,7 +43,7 @@ export function activeEditorMedia(timeline: Timeline, frame: number): ActiveEdit
 }
 
 export async function resolveEditorMediaSource(api: Pick<ApiClient, 'request'>, media: Media, signal?: AbortSignal): Promise<EditorMediaSource | null> {
-    const kind = media.kind === 'video' || media.kind === 'image' ? media.kind : null;
+    const kind = PREVIEW_KINDS.find(item => item === media.kind);
     if (!kind) return null;
 
     let body: { url?: unknown; content_type?: unknown; mime_type?: unknown };
@@ -51,13 +52,14 @@ export async function resolveEditorMediaSource(api: Pick<ApiClient, 'request'>, 
         body = await api.request(`/api/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/download`, { signal });
     } else {
         const match = LIBRARY_ID.exec(media.id);
-        if (!match) return null;
-        body = await api.request(`/api/v1/jobs/${encodeURIComponent(match[1])}/asset`, { signal });
+        // Only a sound can be one separated part of a song.
+        if (!match || match[2] && kind !== 'audio') return null;
+        body = await api.request(`/api/v1/jobs/${encodeURIComponent(match[1])}/asset${match[2] ? `?stem=${encodeURIComponent(match[2])}` : ''}`, { signal });
     }
 
     const uri = safeEditorMediaUrl(body.url);
     const contentType = String(body.content_type || body.mime_type || '').toLowerCase();
-    if (!uri || (kind === 'video' ? !contentType.startsWith('video/') : !contentType.startsWith('image/'))) return null;
+    if (!uri || !contentType.startsWith(`${kind}/`)) return null;
     return { uri, kind };
 }
 

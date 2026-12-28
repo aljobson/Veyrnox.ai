@@ -308,8 +308,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const takesCamera = (kindOf(model.modality) === 'image' || isVideo) && textInput(model)?.key === 'prompt' && !isAudioDriven(model) && !isSoundPass(model), speech = isSpeechModel(model);
     // Character first, then the camera, as on the web. Both only rewrite the prompt.
     const withCharacter = takesCharacter && characterOn ? buildCharacterPrompt(prompt, character) : prompt === presetPrompt || prompt === recoveredPrompt ? prompt : prompt.trim();
-    // A child is always drawn, so it takes no camera and lens wording.
-    const text = takesCamera && cameraOn && !(takesCharacter && characterOn && isChildPicks(character)) ? buildCinemaPrompt(withCharacter, cinema) : withCharacter;
+    const text = takesCamera && cameraOn && !(takesCharacter && characterOn && isChildPicks(character)) ? buildCinemaPrompt(withCharacter, cinema) : withCharacter; // a child is drawn: no camera words
     const text_ = textInput(model);
     const promptTooLong = !!text_ && text.length > text_.max;
     const contract = swapScene ? null : loadedContract; const contractMissing = !swapScene && !!templateRouteContract(template?.id) && !contract;

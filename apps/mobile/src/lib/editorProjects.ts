@@ -1,6 +1,7 @@
 import { t } from './i18n';
 import { ApiError, type ApiClient } from './api';
 import { MEDIA_ID, validDocument, type AssetError, type ProjectDocument } from './editorBridge';
+import { repairPresetBrightness } from './editorFilterPresets';
 import { mediaApi } from './media';
 import { observe } from './network';
 import { fetchWorkspaces, parseProject } from './projects';
@@ -26,12 +27,12 @@ const path = (id: string) => `/api/v1/projects/${encodeURIComponent(id)}/documen
 export async function getDocument(api: ApiClient, id: string): Promise<DocumentHead> {
     const head = await observe(api.request<DocumentHead>(path(id)));
     if (!Number.isSafeInteger(head?.revision) || head.revision < 0 || !validDocument(head.document, id)) throw new ApiError(503, 'invalid_response');
-    return head;
+    return { ...head, document: repairPresetBrightness(head.document) };
 }
 export async function getDocumentAt(api: ApiClient, id: string, revision: number): Promise<DocumentHead> {
     const head = await observe(api.request<DocumentHead>(`${path(id)}?revision=${encodeURIComponent(String(revision))}`));
     if (!Number.isSafeInteger(head?.revision) || head.revision < 0 || !validDocument(head.document, id)) throw new ApiError(503, 'invalid_response');
-    return head;
+    return { ...head, document: repairPresetBrightness(head.document) };
 }
 export type ManualEditorCommitStatus = { committed: boolean; pending: boolean; canceled: boolean; revision: number | null };
 export async function getManualEditorCommitStatus(api: ApiClient, id: string, key: string): Promise<ManualEditorCommitStatus> {

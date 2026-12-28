@@ -517,7 +517,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             return 'placed' as const;
         } finally { token.end(); setTargetTrackId(null); }
     };
-    const openWorkflow = async (path: string) => { const saved = await save(); if (saved) router.push(path as never); };
+    const openWorkflow = async (path: string) => { setPlaying(false); const saved = await save(); if (saved) router.push(path as never); };
     const openSimpleEditorTool = (next: SimpleSheetName) => {
         setTargetTrackId(null);
         if (next === 'cut' && selection && (sheet === null || sheet === 'cut')) { setSheet(null); setTrayClosedFor(trayClosedFor === selection ? null : selection); return; }
@@ -577,7 +577,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         }
         catch { setProblem(t('editorManualCommit.connectionFailed')); return null; }
     };
-    const openCloudExport = async () => { const rawFonts = (timeline as unknown as { fonts?: unknown }).fonts, declaredFonts = validCustomFonts(timeline);
+    const openCloudExport = async () => { setPlaying(false); const rawFonts = (timeline as unknown as { fonts?: unknown }).fonts, declaredFonts = validCustomFonts(timeline);
         if (rawFonts !== undefined && (!Array.isArray(rawFonts) || rawFonts.length !== declaredFonts.length)) { setProblem(t('editorEditGate.invalid')); return; }
         if (declaredFonts.length) { setProblem(t('editorFont.exportNote')); return; }
         if (!exportGate.available) { if (await save()) setProblem(t(exportGate.messageKey)); return; } try { requireOnline(); } catch {
@@ -811,7 +811,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 <View style={[styles.canvas, { aspectRatio: previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height }]}>
                     <View style={previewTurned ? styles.previewTurned : styles.previewUpright}>
                     <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing && !previewFullscreen} localMediaUris={localMediaUris} fontReady={fontActions.has}
-                        surfaceActive={!previewFullscreen && !aiEditOpen} onTextPending={inlineTextPending} onTextTimeout={pauseForTextTimeout} staticPreview
+                        surfaceActive={!previewFullscreen && !aiEditOpen} onTextPending={inlineTextPending} onTextTimeout={pauseForTextTimeout} staticPreview preloadSound
                         nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }}
                         compositionFrame={safeGuideFrame === null}
                         motionHandle={(advanced || panelOpen) && tool === 'motion' ? { selection, actions: motionActions } : undefined} />
@@ -905,7 +905,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeFullscreenPreview')} onPress={() => setPreviewFullscreen(false)} style={styles.fullscreenClose}><Icon name="close" size={28} tint={styles.headerButtonIcon.color} /></Pressable>
                 <View style={[styles.fullscreenCanvas, { aspectRatio: safeGuideSize.width / safeGuideSize.height }]}>
                     {previewFullscreen ? <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has}
-                        surfaceActive={previewFullscreen} onTextPending={fullscreenTextPending} onTextTimeout={pauseForTextTimeout} staticPreview
+                        surfaceActive={previewFullscreen} onTextPending={fullscreenTextPending} onTextTimeout={pauseForTextTimeout} staticPreview preloadSound
                         nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }} compositionFrame={safeGuideFrame === null} /> : null}
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                 </View>
