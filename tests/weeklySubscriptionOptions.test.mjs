@@ -49,3 +49,18 @@ test('Credit subscriptions disclose monthly-only billing while Cinema Pass and P
   assert.match(publish, /every \{intervalName\(selectedPlan\.billing_interval\)\}/);
   for (const source of [credits, cinema, publish]) assert.match(source, /cancel/i);
 });
+
+test('weekly store plans return on the App Store only and stay out of the website plan list', () => {
+  const weekly = read('packages/db/schema/supabase/0776_weekly_store_plans.sql');
+  const plans = [['lite', 399, 250, 1000, 1050], ['starter', 699, 460, 1900, 2000], ['plus', 1999, 1430, 5900, 6200]];
+  for (const [family, price, credits, monthlyPrice, monthlyCredits] of plans) {
+    assert.ok(weekly.includes(`('${family}-weekly', ${price}, ${credits})`), family);
+    assert.ok(weekly.includes(`('ios', 'ai.veyrnox.generation.${family}.weekly', '${family}-weekly')`), family);
+    assert.ok(credits * 1796 * 157 <= price * 350 * 1050, `${family} keeps the 50% store floor`);
+    assert.ok(price * monthlyCredits > monthlyPrice * credits, `${family} weekly costs more per credit than monthly`);
+  }
+  assert.doesNotMatch(weekly, /\('android', 'ai\.veyrnox\.generation/);
+  // Eight plans are active in production and the plan reader refuses more than ten.
+  assert.match(weekly, /WHERE p\.active AND p\.billing_interval <> 'week'/);
+  assert.match(weekly, /IF affected <> 3 THEN RAISE EXCEPTION/);
+});

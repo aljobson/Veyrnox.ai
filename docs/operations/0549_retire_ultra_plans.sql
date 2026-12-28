@@ -14,7 +14,8 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.credit_subscription_plans WHERE active AND id LIKE 'ultra-%') THEN
         RAISE EXCEPTION '0549: Ultra remains active';
     END IF;
-    IF (SELECT count(*) FROM public.credit_subscription_plans WHERE active) <> 6
+    -- The weekly App Store plans (0776) are not part of this check.
+    IF (SELECT count(*) FROM public.credit_subscription_plans WHERE active AND billing_interval <> 'week') <> 6
        OR (SELECT count(*) FROM public.credit_subscription_plans p
            JOIN (VALUES
                ('lite-monthly', 'month', 1000, 157), ('lite-yearly', 'year', 9699, 157),
