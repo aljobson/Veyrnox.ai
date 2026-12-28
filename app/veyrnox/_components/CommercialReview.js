@@ -38,9 +38,9 @@ async function readSource(input,signal) {
 async function prepare(brief,project,files,assembled,owned,signal) {
   if(assembled) return {images:assembled.slice(),source:'finishReady'};
   if(!files.length){
-    const reel=await templateVideo(brief.preview || project.template,signal);
+    const reel=await templateVideo(brief.preview || project.template,signal,brief.filmSeconds && brief.steps);
     owned.add(reel);
-    return {images:[],reel,source:'finishSample'};
+    return {images:[],reel,turnSeconds:brief.filmSeconds,source:'finishSample'};
   }
   if(brief.key==='product-orbit' && files.length===1 && files[0].type?.startsWith('video/')){
     if(files[0].size>80000000)throw Error('file');
@@ -100,7 +100,7 @@ function Review({brief,project,initial,assembled,say,close}) {
   const [files,setFiles]=useState(initial);
   const [media,setMedia]=useState(null);
   const [clean,setClean]=useState(brief.shelf==='shop' && brief.kind==='image' && !!(initial.length||assembled));
-  const [notes,setNotes]=useState(true);
+  const [notes,setNotes]=useState(!brief.filmSeconds);
   const [shot,setShot]=useState(0);
   const [error,setError]=useState('');
   const [approved,setApproved]=useState(false);
@@ -187,7 +187,7 @@ function Review({brief,project,initial,assembled,say,close}) {
             aria-label={say('finishView',{count:i+1})} aria-pressed={shot===i} disabled={!!activity}
             onClick={()=>setShot(i)}>{i+1}</button>)}
         </div>
-        {media && <p className="my-2 text-sm text-vx-fg-muted">{say(media.source)}</p>}
+        {media && <p className="my-2 text-sm text-vx-fg-muted">{sample && brief.filmSeconds ? brief.name : say(media.source)}</p>}
       </div>
       <fieldset disabled={!!activity} className="flex min-w-0 flex-col gap-3 text-sm">
         <label>{say('finishSize')}

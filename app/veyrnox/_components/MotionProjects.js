@@ -6,7 +6,7 @@ import { motionQuote } from '../_lib/motionDraft.js';
 import { storySkills, skillProject } from '../_lib/storySkills.mjs';
 import { storyBooks, illustrated } from '../_lib/storyBooks.mjs';
 import { Icon } from './Icon.js';
-import { motionMedia } from '../_lib/motionMedia.mjs';
+import { motionMedia, projectFilmSeconds } from '../_lib/motionMedia.mjs';
 import { TemplatePreview } from './TemplatePreview.js';
 import { StoryPoster } from './StoryPreview.js';
 import { button, field, primary } from './motionControls.js';
@@ -48,10 +48,11 @@ export default function MotionProjects({say,catalog,open,stories}) {
       {matches.slice(0,limit).map(({record,item})=>{
         const book=books.get(record.slug);
         const draft=openProject(record,startMotion(item));
+        const media=motionMedia(projectFilmSeconds(record.slug)?record.slug:item.id);
         const quote=live && !loading?motionQuote(models,draft):null;
         return <li className="flex flex-col gap-3 rounded-xl border border-vx-border bg-vx-base p-4 text-sm" key={record.slug}>
           {!book && <div className="relative aspect-video overflow-hidden rounded-lg">
-            <TemplatePreview src={motionMedia(item.id)+'.mp4'} poster={motionMedia(item.id)+'.jpg'} name={record.subject}/>
+            <TemplatePreview src={media+'.mp4'} poster={media+'.jpg'} name={record.subject}/>
           </div>}
           {book && <button type="button" className="group relative overflow-hidden rounded-lg text-start" onClick={()=>open(draft,record.slug,true)}>
             <StoryPoster book={book} />

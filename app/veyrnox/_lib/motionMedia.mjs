@@ -132,6 +132,21 @@ const published = [
 // Resolve paths from the reviewed catalogue. Caller input only selects an entry.
 const previews = new Map(published.map(id => [id, '/motion-previews/' + id]));
 
+// Reviewed three-shot films, keyed by project rather than the shared base template.
+// Values are the duration of one shot in seconds.
+const films = new Map([
+  ['painted-midnight-train-passes-quiet-valley', 5],
+  ['candlelit-winter-shop-opens-morning-holiday', 4],
+  ['pixel-courier-wakes-floating-workshop-above', 4],
+  ['original-pixel-explorer-restores-power-floating', 4],
+  ['coal-black-horse-steps-snowy-barn', 4],
+]);
+for (const slug of films.keys()) previews.set(slug, '/motion-previews/film-' + slug);
+
+export function projectFilmSeconds(slug) {
+  return films.get(slug) ?? null;
+}
+
 export function motionMedia(id) {
   return previews.get(id) ?? null;
 }
