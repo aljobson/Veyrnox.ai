@@ -5,6 +5,9 @@ import { useI18n } from '../../../components/I18nProvider.jsx';
 import { motionText } from '../_lib/motionText.js';
 import { formats, sceneLengths, outputSize, stillSizes, videoSizes } from '../_lib/motionFormats.mjs';
 import { motionTemplates } from '../_lib/motionTemplates.mjs';
+import { storySkills } from '../_lib/storySkills.mjs';
+import { storyBooks } from '../_lib/storyBooks.mjs';
+import { StoryPlayer, ShotList } from './StoryPreview.js';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 import { clipSummary, motionPricing, withClipTiming } from '../_lib/motionDraft.js';
@@ -89,7 +92,9 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
   const template = motionTemplates.find(item => item.id === initial.template);
-  const [quick, setQuick] = useState(simple && !!motionMedia(template.id));
+  const book=storyBooks.find(entry=>entry.slug===projectSlug);
+  const skill=storySkills.find(entry=>entry.id===projectSlug);
+  const [quick, setQuick] = useState(simple && !!(book || skill || motionMedia(template.id)));
   const preview = useRef(null);
   const restoreFocus = useRef(true);
   const [project, setProject] = useState(initial);
@@ -500,24 +505,32 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
           type="button" onClick={onClose} aria-label={say('close')}>
           <svg aria-hidden="true" className="size-5 fill-none stroke-current" viewBox="0 0 24 24" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
-        <TemplatePreview video={preview} base={base} template={template} say={say} />
+        {book ? <StoryPlayer project={initial} say={say} suspended={!!sequence} /> :
+          skill ? <ShotList project={project} patch={patch} say={say}/> :
+          <TemplatePreview video={preview} base={base} template={template} say={say} />}
         <div className="flex min-w-0 flex-col gap-3 px-5 pt-5 md:gap-5 md:border-s md:border-vx-border md:px-7 md:pt-8 [@media(max-height:670px)]:gap-2">
           <div>
-            <h2 id="motion-title" className="text-balance text-2xl font-bold tracking-tight md:pe-10">{template.name}</h2>
-            {projectSlug ? <>
+            <h2 id="motion-title" className="text-balance text-2xl font-bold tracking-tight md:pe-10">{book?.title || skill?.name || template.name}</h2>
+            {skill ? <label className="mt-3 block text-sm">{say('subject')}
+              <textarea className={field} maxLength={160} rows={3} value={project.subject}
+                onChange={event=>patch({subject:event.target.value})}/>
+            </label> : projectSlug ? <>
               <p className="mt-1 text-sm leading-5">{initial.subject}</p>
-              <p className="mt-1 text-xs text-vx-fg-muted">{say('projectPreviewNote')}</p>
+              <p className="mt-1 text-xs text-vx-fg-muted">{book ? say('starterExample') : say('projectPreviewNote')}</p>
             </> : <p className="mt-2 text-sm leading-5 text-vx-fg-muted [@media(max-height:670px)]:hidden">{template.direction}</p>}
           </div>
           <TemplatePhoto reference={reference} select={setReference} busy={reading} setBusy={setReading} say={say} />
+          {(book || skill) && quote.total>0 && <span className="text-xs text-vx-fg-muted">
+            {say('shotCost',{count:project.scenes.length,price:quote.selected.credits})}
+          </span>}
           <ClipLength {...pricing} say={say} disabled={reading} />
           <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-vx-border text-sm text-vx-fg-muted">
             <span aria-live="polite">{quote.total ? <>{quote.selected.draft.aspect || say('referenceRatio')} · {clipSummary(say, project.scenes.length, quote.selected.length)}</> : pricingLoading ? say('checking') : say('unpriced')}</span>
             <button type="button" disabled={reading} className="min-h-11 text-sm font-semibold text-vx-accent hover:underline" onClick={editTemplate}>{say('editTemplate')}</button>
           </div>
           <div className="sticky bottom-0 mt-auto bg-vx-base pb-5 pt-2 md:pb-7">
-            <button type="button" className={generate} disabled={reading || pricingLoading} onClick={quote.total ? reviewGeneration : reload}>
-              {quote.total ? say('generateTotal', { total: quote.total }) : pricingLoading ? say('checking') : say('priceRetry')}
+            <button type="button" className={generate} disabled={reading || pricingLoading || !!skill && (!project.subject.trim() || project.scenes.some(shot=>!shot.step.trim()))} onClick={quote.total ? reviewGeneration : live && (book || skill) ? editTemplate : reload}>
+              {quote.total ? say('generateTotal', { total: quote.total }) : pricingLoading ? say('checking') : live && (book || skill) ? say('priceSettings') : say('priceRetry')}
             </button>
           </div>
         </div>
@@ -534,8 +547,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
         <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-vx-border bg-vx-base px-5 py-3">
           <div>
             <p className="text-xs font-semibold text-vx-accent">{say('wordmark')} {template.collection}</p>
-            <h2 id="motion-title" className="vx-display text-2xl">{template.name}</h2>
-            {projectSlug && <p className="text-sm text-vx-fg-muted">{initial.subject}</p>}
+            <h2 id="motion-title" className="vx-display text-2xl">{book?.title || skill?.name || template.name}</h2>
+            {projectSlug && <p className="text-sm text-vx-fg-muted">{project.subject}</p>}
           </div>
           <button type="button" className={primary + ' order-last w-full tabular-nums sm:order-none sm:ms-auto sm:w-auto'}
             disabled={discard || locked || pricingLoading} onClick={reviewGeneration}>
@@ -582,7 +595,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
               <button type="button" className={button} disabled={locked} onClick={async () => {
                 const link = new URL('/app/templates', window.location.origin);
                 link.searchParams.set('collection', template.group);
-                if(projectSlug) link.searchParams.set('motionProject',projectSlug);
+                if(skill) link.searchParams.set('storySkill',skill.id);
+                else if(projectSlug) link.searchParams.set('motionProject',projectSlug);
                 else link.searchParams.set('motion', template.id);
                 link.hash = 'motion-templates';
                 try {

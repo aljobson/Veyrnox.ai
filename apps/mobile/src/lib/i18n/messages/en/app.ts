@@ -248,6 +248,8 @@ export default {
     "app.create.error.outcome_unknown": "We lost the reply to this request, so it may have started and been charged. Open Library to check before trying again.",
     "app.create.error.inputs_invalid:topic": "A topic is 3 to 200 characters of plain text on one line. Nothing was charged.",
     "app.create.error.inputs_invalid:prompt": "This prompt does not meet this model's requirements. Check it and try again. Nothing was charged.",
+    "app.create.error.child_safety_refused": "We do not create sexual content about anyone under 18, real or imagined. Nothing was charged.",
+    "app.create.error.child_photo_refused": "A photo cannot go with a child character. Remove the photo or pick an adult age. Nothing was charged.",
     "app.create.error.topic_refused_unsafe": "Shorts can't include sexual content, violence or children. Try a different topic. Credits refunded.",
     "app.create.error.topic_refused_person": "Shorts can't cover private people or unproven claims about a real person. Try a different topic. Credits refunded.",
     "app.create.error.script_failed": "We couldn't write a script for this topic. Try again, or word the topic differently. Credits refunded.",

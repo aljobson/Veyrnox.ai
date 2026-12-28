@@ -1272,6 +1272,12 @@
     "ratio": 2
   },
   {
+    "id": "optionLabels0.option38",
+    "english": "Age",
+    "translation": "العمر",
+    "ratio": 1.67
+  },
+  {
     "id": "optionLabels0.option39",
     "english": "20s",
     "translation": "العشرينات",

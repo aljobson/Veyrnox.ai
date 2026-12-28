@@ -4,7 +4,7 @@ import { displayLabel } from '../../lib/displayLabels';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MIN_TARGET } from '../../lib/a11y';
 import { plural, t } from '../../lib/i18n';
-import { CATEGORIES, groupById, optionLabel, swatchOf, type Category, type Picks } from '../../lib/oddlingsBuilder';
+import { CATEGORIES, groupById, offeredGroup, optionLabel, swatchOf, type Category, type Picks } from '../../lib/oddlingsBuilder';
 import { colors } from '../../theme';
 import { useOptionLists } from '../create/OptionList';
 import { PickList } from './PickList';
@@ -21,11 +21,12 @@ export const pickedIn = (category: Category, picks: Picks): number => category.g
 // Categories along the top (the web's rail), and under them one row per group showing the current pick.
 export function CategoryList({ categoryId, picks, onCategory, onPick }: Props) {
     const lists = useOptionLists<string>();
-    const category = CATEGORIES.find((c) => c.id === categoryId) ?? CATEGORIES[0];
+    const offered = CATEGORIES.filter((c) => c.groupIds.some((id) => { const group = groupById(id); return group && offeredGroup(group, picks); }));
+    const category = offered.find((c) => c.id === categoryId) ?? CATEGORIES[0];
     return (
         <View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
-                {CATEGORIES.map((item) => {
+                {offered.map((item) => {
                     const on = item.id === category.id;
                     const n = pickedIn(item, picks);
                     return (
@@ -37,7 +38,8 @@ export function CategoryList({ categoryId, picks, onCategory, onPick }: Props) {
             </ScrollView>
             <Text style={styles.hint}>{displayLabel(category.hint)}</Text>
             {category.groupIds.map((id) => {
-                const group = groupById(id);
+                const full = groupById(id);
+                const group = full && offeredGroup(full, picks);
                 if (!group) return null;
                 const value = picks[id];
                 const shown = value ? displayLabel(optionLabel(id, value)) : t('oddlings.build.notSet');
