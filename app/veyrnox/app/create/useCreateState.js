@@ -385,10 +385,9 @@ export function useCreateState() {
     if (aspectOptions.length && !aspectOptions.includes(aspect)) setAspect(aspectOptions[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strictVideo, catalogLoading, templateData, model?.id, aspectOptions.join(',')]);
-  // Character traits first, the camera description last, within the model's prompt limit. A child is always drawn: no camera words.
   function finalPrompt() {
     let text = (templateData && prompt === templateData.prompt) || prompt === recoveredPrompt ? prompt : plainPrompt(prompt);
-    const withCharacter = model?.kind === 'image' && characterOn;
+    const withCharacter = model?.kind === 'image' && characterOn; // Traits first, camera last; a child is drawn, so no camera words.
     if (withCharacter) text = buildCharacterPrompt(text, character);
     if (takesCamera && cinemaOn && !(withCharacter && isChildPicks(character))) text = buildCinemaPrompt(text, cinema);
     if (templateData && model?.kind === 'video' && model.media?.image && templateImageCount > 0) {
