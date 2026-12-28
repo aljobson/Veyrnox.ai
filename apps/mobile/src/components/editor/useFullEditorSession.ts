@@ -26,6 +26,8 @@ import type { Tool } from './tools/editorTools';
 
 type Ripple = 'none' | 'lane' | 'all';
 const EDITOR_LOAD_TIMEOUT_MS = 15000;
+// A longer gap means the app was frozen or in the background: carry on from the same place instead of skipping ahead.
+const PLAYBACK_STALL_MS = 1000;
 
 export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = () => {}, onCopy = () => {} }: { projectId: string; jobId?: string; cuts?: readonly Cut[] | null; onOwnerChange?: () => void; onCopy?: (id: string) => void }) {
     const { api, beginSessionTask, generation } = useAuth();
@@ -63,6 +65,8 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const playbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const playbackGenRef = useRef(0);
     const playbackConfigRef = useRef({ total: 0, periodMs: 33 });
+    // Where and when the playhead last started to run. Sound plays in real time, so the playhead must too.
+    const playbackAnchorRef = useRef({ frame: 0, at: 0, tickAt: 0 });
     const [playing, setPlayingRaw] = useState(false);
     const cancelPlaybackTimer = useCallback(() => {
         playbackGenRef.current += 1;
@@ -79,25 +83,29 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
             return resolved;
         });
     }, [cancelPlaybackTimer]);
-    const scheduleNextTick = useCallback(() => {
+    const scheduleNextTick = useCallback((continuing = false) => {
         cancelPlaybackTimer();
         const { total, periodMs } = playbackConfigRef.current;
         if (!playingRef.current || total <= 0 || pendingTextSourcesRef.current.size > 0) return;
         const gen = playbackGenRef.current;
+        if (!continuing) { const at = performance.now(); playbackAnchorRef.current = { frame: frameStore.get(), at, tickAt: at }; }
         playbackTimerRef.current = setTimeout(() => {
             if (gen !== playbackGenRef.current || !playingRef.current || pendingTextSourcesRef.current.size > 0) return;
             playbackTimerRef.current = null;
             const current = frameStore.get();
-            const { total: latestTotal } = playbackConfigRef.current;
+            const { total: latestTotal, periodMs: latestPeriod } = playbackConfigRef.current;
             if (current >= latestTotal - 1) {
                 playingRef.current = false;
                 setPlayingRaw(false);
                 frameStore.set(0);
                 return;
             }
-            frameStore.set(current + 1);
+            const now = performance.now(), stalled = now - playbackAnchorRef.current.tickAt > PLAYBACK_STALL_MS;
+            playbackAnchorRef.current = stalled ? { frame: current + 1, at: now, tickAt: now } : { ...playbackAnchorRef.current, tickAt: now };
+            const { frame, at } = playbackAnchorRef.current;
+            frameStore.set(Math.min(latestTotal - 1, Math.max(current, frame + Math.round((now - at) / latestPeriod))));
             if (gen === playbackGenRef.current && playingRef.current && pendingTextSourcesRef.current.size === 0) {
-                scheduleNextTick();
+                scheduleNextTick(true);
             }
         }, periodMs);
     }, [cancelPlaybackTimer, frameStore]);
@@ -307,7 +315,7 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
     const retryLoad = useCallback(() => { setProblem(null); setAttempt(count => count + 1); }, []);
 
     useLayoutEffect(() => {
-        playbackConfigRef.current = { total: playbackTotal, periodMs: Math.max(16, Math.round(1000 / playbackTimeline.fps)) };
+        playbackConfigRef.current = { total: playbackTotal, periodMs: Math.max(16, 1000 / playbackTimeline.fps) };
         playingRef.current = playing;
         if (!playing || playbackTotal <= 0) {
             cancelPlaybackTimer();

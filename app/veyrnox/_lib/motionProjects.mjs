@@ -1,5 +1,7 @@
 import { projectSubjects, projectOutlines, projectDirection } from '../../../lib/i18n/messages/motion/en.mjs';
 
+import { storyBooks } from './storyBooks.mjs';
+
 // Original project starters. No media, model IDs or prices are bundled.
 const records = [
   ["compact-trail-bike-threads-miniature-red", "drive", 0, "wipe", "right", "film", ""],
@@ -260,6 +262,15 @@ export const projects = records.map(([slug,template,sequence,transition,move,loo
 
 export function openProject(record,base){
   const {subject,sequence,transition,move,look,treatment}=record;
+  const book=storyBooks.find(entry=>entry.slug===record.slug);
+  if(book) return {
+    ...base,subject,transition,footage:false,treatment:treatment || 'drawnFrame',
+    direction:'Keep the same cast, wardrobe and setting in each shot. No written text or logos.',
+    scenes:book.steps.map((step,i)=>({
+      title:'',line:book.lines[i],step,storyFrame:book.key+'-'+i,
+      camera:{look,move:[move,move==='push'?'left':'push','pull'][i]},
+    })),
+  };
   return {
     ...base,subject,transition,footage:false,...(treatment?{treatment}:{}),
     direction:projectDirection,

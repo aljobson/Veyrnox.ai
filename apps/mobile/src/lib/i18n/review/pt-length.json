@@ -2203,9 +2203,9 @@
   },
   {
     "id": "optionLabels0.option27",
-    "english": "Man",
-    "translation": "Homem",
-    "ratio": 1.67
+    "english": "Male",
+    "translation": "Masculino",
+    "ratio": 2.25
   },
   {
     "id": "optionLabels0.option270",
@@ -2272,6 +2272,12 @@
     "english": "East Asian",
     "translation": "Do leste asiático",
     "ratio": 1.7
+  },
+  {
+    "id": "optionLabels0.option38",
+    "english": "Age",
+    "translation": "Idade",
+    "ratio": 1.67
   },
   {
     "id": "optionLabels0.option39",

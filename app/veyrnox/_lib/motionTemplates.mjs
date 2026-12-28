@@ -1,4 +1,5 @@
 import { motionConcepts, packs } from '../../../lib/i18n/messages/motion/en.mjs';
+import { storyFrame } from './storyBooks.mjs';
 import { productLink } from './motionProducts.mjs';
 import { validateSubtitleCues } from './subtitleTranscript.js';
 import { clipRange } from './motionCuts.mjs';
@@ -58,8 +59,9 @@ export function readMotion(value) {
     ...(typeof value.treatment==='string' && Object.hasOwn(renderModes,value.treatment) ? {treatment:value.treatment} : {}),
     ...(Object.keys(elements).length ? {elements} : {}),
     ...(['fade','cut','wipe'].includes(value.transition) ? {transition:value.transition} : {}),
-    scenes: value.scenes.map(({ title, line, step, zoom, horizontal, vertical, position, camera }) => ({
+    scenes: value.scenes.map(({ title, line, step, zoom, horizontal, vertical, position, camera, storyFrame:frame }) => ({
       title, line, step, ...readCamera(camera),
+      ...(storyFrame(frame) ? {storyFrame:frame} : {}),
       ...(Number.isInteger(zoom) && zoom>=100 && zoom<=250 ? {zoom} : {}),
       ...(Number.isInteger(horizontal) && horizontal>=0 && horizontal<=100 ? {horizontal} : {}),
       ...(Number.isInteger(vertical) && vertical>=0 && vertical<=100 ? {vertical} : {}),

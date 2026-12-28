@@ -30,8 +30,8 @@ const allowed: Record<string, { call: string; reason: string }[]> = {
         { call: 'openSettings()', reason: 'Opens this app\'s own page in the phone settings so a denied notification permission can be changed; it is not a web page.' },
     ],
     'app/(app)/notification-primer.tsx': [{ call: 'openSettings()', reason: 'A denied notification permission can only be changed on this app\'s native settings page.' }],
-    'app/(app)/credits.tsx': [{ call: 'openBrowserAsync(billing.managementURLasstring)', reason: 'Apple/Google subscription management belongs to the store.' }],
-    'app/(app)/paywall.tsx': [{ call: 'openBrowserAsync(managementURL)', reason: 'Apple/Google subscription management belongs to the store.' }],
+    'app/(app)/credits.tsx': [{ call: 'openURL(billing.managementURLasstring)', reason: 'Apple/Google subscription management belongs to the store.' }],
+    'app/(app)/paywall.tsx': [{ call: 'openURL(managementURL)', reason: 'Apple/Google subscription management belongs to the store.' }],
     'app/(app)/request-feature.tsx': [{ call: 'openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`)', reason: 'User chooses mail after a failed submission. Fixed support address and scheme, encoded subject and body.' }],
     'app/(app)/help.tsx': [{ call: 'openURL(`mailto:${SUPPORT_EMAIL}`)', reason: 'Contact support in the mail app; the scheme is fixed.' }],
     'app/(app)/privacy-export.tsx': [{ call: 'openURL(`mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent(MAIL_SUBJECT)}`)', reason: 'Ask privacy in the mail app; the scheme is fixed and the subject is constant text.' }],
@@ -49,7 +49,7 @@ const allowed: Record<string, { call: string; reason: string }[]> = {
         { call: 'openBrowserAsync(YOUTUBE_TERMS_URL)', reason: 'The user explicitly opens the fixed HTTPS YouTube terms URL.' },
         { call: 'openBrowserAsync(SOUNDCLOUD_TERMS_URL)', reason: 'The user explicitly opens the fixed HTTPS SoundCloud terms URL.' },
     ],
-    'components/paywall/PaywallSheet.tsx': [{ call: 'openBrowserAsync(billing.managementURLasstring)', reason: 'Apple/Google subscription management belongs to the store.' }],
+    'components/paywall/PaywallSheet.tsx': [{ call: 'openURL(billing.managementURLasstring)', reason: 'Apple/Google subscription management belongs to the store.' }],
     'components/editor/assetPacks/AssetPackLibrarySheet.tsx': [{ call: 'openURL(selected.attribution.url)', reason: 'A validated local asset manifest may carry an optional HTTPS source or licence URL which the user explicitly chooses to inspect.' }],
 };
 function calls(source: string) {

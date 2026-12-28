@@ -332,6 +332,7 @@ const rewordedCopyKnowledge = new Map([
     ["Make a video from a brief", "Create a video from a brief"],
     ["Approve and make it", "Approve and create it"],
     ["This plan expired. Make a new plan to continue. Nothing was charged.", "This plan expired. Create a new plan to continue. Nothing was charged."],
+    ["The prompt always describes an original adult fictional character, never a real person. Save the strongest result to your Library and reuse it as a visual reference for consistency.", "The prompt always describes an original fictional character, never a real person. Save the strongest result to your Library and reuse it as a visual reference for consistency."],
     ["The brief changed after the plan was made. Make a new plan. Nothing was charged.", "The brief changed after the plan was made. Create a new plan. Nothing was charged."],
     ["Idempotency keys make safe retries reuse the same generation. Existing ownership checks, account holds, rate limits, moderation, refunds and provider controls remain in force.", "With idempotency keys, a retry safely reuses the same generation. Existing ownership checks, account holds, rate limits, moderation, refunds and provider controls remain in force."],
     ["Make media from your assistant.", "Create media from your assistant."],
