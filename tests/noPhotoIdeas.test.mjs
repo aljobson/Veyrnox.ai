@@ -58,6 +58,12 @@ test('the studio opens on the idea\'s model with its words filled in', () => {
   }
 });
 
+test('a card opens the studio in this tab, because its words are handed over in this tab', () => {
+  const html = render(live());
+  assert.doesNotMatch(html, /<a\b[^>]*\/app\/create/, 'a link opened in a new tab would lose the words');
+  assert.equal(html.match(/<button[^>]*aria-label="Use this template: [^"]+"/g)?.length, NO_PHOTO_IDEAS.length);
+});
+
 test('the row stays apart from the template gallery', () => {
   for (const { id } of NO_PHOTO_IDEAS) assert.equal(templateById(id), null, id);
 });
@@ -77,6 +83,10 @@ test('no price shows until the live one is known, and a model that is off takes 
   assert.equal(cardsIn(render(live((m) => (m.id === 'veo-3.1-lite-kie' ? null : m)))), muse);
   assert.equal(cardsIn(render(live((m) => ({ ...m, gated: true })))), 0);
   assert.equal(visibleText(render(live((m) => ({ ...m, gated: true })))).trim(), '');
+});
+
+test('the French row says vous, like the rest of the French site', () => {
+  assert.match(read('lib/i18n/messages/fr.mjs').split('\n').find((line) => line.includes('"app.noPhoto.lead"')), /Utilisez .*modifiez-le .*le vôtre/);
 });
 
 test('every language has its own words for the row', async () => {

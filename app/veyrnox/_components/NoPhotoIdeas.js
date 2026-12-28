@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
 import { pluralKey } from '../../../lib/i18n/translate.mjs';
 import { ideaDraft, ideaHref, NO_PHOTO_IDEAS } from '../_lib/noPhotoIdeas';
@@ -11,10 +11,18 @@ import { TemplatePreview } from './TemplatePreview';
 export function NoPhotoIdeas() {
   const { t, locale } = useI18n();
   const { models, live } = useCatalog();
+  const router = useRouter();
   const cards = NO_PHOTO_IDEAS
     .map((idea) => ({ idea, model: models.find((model) => model.id === idea.model) }))
     .filter(({ model }) => model && !model.gated);
   if (!cards.length) return null;
+
+  // A button, not a link: the words are handed over in this tab, so a new tab would open without them.
+  function open(idea) {
+    // With storage off the words are lost, but the studio still opens on the right model.
+    try { writeStudioDraft(window.sessionStorage, ideaDraft(idea)); } catch { /* opens empty */ }
+    router.push(ideaHref(idea));
+  }
 
   return (
     <section aria-labelledby="no-photo-ideas" className="mt-12">
@@ -33,14 +41,14 @@ export function NoPhotoIdeas() {
                 <p className="mt-1 text-xs text-vx-fg-muted">{model.name}</p>
                 <p lang="en" dir="ltr" className="mb-4 mt-3 line-clamp-3 text-sm leading-6 text-vx-fg-body">{idea.prompt}</p>
                 <div className="mt-auto flex items-center justify-between gap-3">
-                  <Link
-                    href={ideaHref(idea)}
-                    onClick={() => writeStudioDraft(window.sessionStorage, ideaDraft(idea))}
+                  <button
+                    type="button"
+                    onClick={() => open(idea)}
                     aria-label={`${t('presets.use.template')}: ${name}`}
                     className="vx-press inline-flex min-h-11 items-center rounded-full bg-vx-accent px-4 text-sm font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover"
                   >
                     {t('presets.use.template')}
-                  </Link>
+                  </button>
                   {live && <span className="text-sm font-bold text-vx-money">{t(pluralKey(t, locale, 'model.credits', model.credits), { n: model.credits })}</span>}
                 </div>
               </div>
