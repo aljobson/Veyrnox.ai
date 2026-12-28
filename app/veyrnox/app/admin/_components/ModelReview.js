@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { checkSettings, reviewGuidance, reviewDefaults, reviewFields, reviewModels, reviewModes } from '../../../../../lib/seedSettings.mjs';
-import { PricingCheck } from './PricingCheck';
+import { ImageListings, PricingCheck } from './PricingCheck';
 const adminControl = 'min-h-11 rounded-xl border border-vx-border bg-vx-panel px-4 py-2 text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-50';
 
 function Choice({ label, value, options, change }) {
@@ -66,5 +66,6 @@ export function ModelReview() {
             <Choice label="Mode" value={mode} options={reviewModes(id)} change={setMode} />
         </div>
         <SettingsDraft key={id + '/' + mode} id={id} mode={mode} />
+        <ImageListings />
     </details>;
 }
