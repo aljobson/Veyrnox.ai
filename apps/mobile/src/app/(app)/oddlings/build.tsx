@@ -13,7 +13,7 @@ import { OddlingFigure } from '../../../components/oddlings/OddlingFigure';
 import { MIN_TARGET } from '../../../lib/a11y';
 import { plural, t } from '../../../lib/i18n';
 import { findOddling } from '../../../lib/oddlings';
-import { CATEGORIES, CATEGORY_FOCUS, GROUPS, MOTIONS, SCENES, buildStudioPrompt, changePick, randomizeAll, randomizeStyle, sanitizePicks, type Picks } from '../../../lib/oddlingsBuilder';
+import { CATEGORIES, CATEGORY_FOCUS, GROUPS, MOTIONS, SCENES, buildStudioPrompt, changePick, childSafePicks, isChildPicks, randomizeAll, randomizeStyle, sanitizePicks, type Picks } from '../../../lib/oddlingsBuilder';
 import { useAuth } from '../../../auth/AuthProvider';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { oddlingsStore } from '../../../lib/oddlingsAccountStore';
@@ -24,6 +24,7 @@ import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollVi
 
 const START: Picks = { character_type: 'Human' };
 const DRAFT_DELAY_MS = 600;
+const NO_REFERENCES: readonly GenerationReference[] = [];
 
 export default function OddlingBuilder() {
     const router = useRouter();
@@ -35,7 +36,10 @@ export default function OddlingBuilder() {
     const initial = useRef('');
     const left = useRef(false);
     const { from, passport } = useLocalSearchParams<{ from?: string; passport?: string }>();
-    const [picks, setPicks] = useState<Picks>(START);
+    const [chosenPicks, setPicks] = useState<Picks>(START);
+    // A child shows, saves and sends only what a child may have; the other choices come back with an adult age.
+    const picks = useMemo(() => childSafePicks(chosenPicks), [chosenPicks]);
+    const child = isChildPicks(picks);
     const [scene, setScene] = useState(SCENES[0]);
     const [motionId, setMotionId] = useState(MOTIONS[0].id);
     const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
@@ -45,8 +49,12 @@ export default function OddlingBuilder() {
     const [ready, setReady] = useState(false);
     const lastSeen = useRef<string>('');
 
-    const [references, setReferences] = useState<readonly GenerationReference[]>([]);
-    const [referenceNote, setReferenceNote] = useState('');
+    const [attached, setReferences] = useState<readonly GenerationReference[]>([]);
+    const [typedNote, setReferenceNote] = useState('');
+    const references = child ? NO_REFERENCES : attached;
+    const referenceNote = child ? '' : typedNote;
+    // No photo goes with a child character. It is removed, not hidden, so an adult age does not bring it back.
+    if (child && (attached.length || typedNote)) { setReferences([]); setReferenceNote(''); }
     const [referenceBusy, setReferenceBusy] = useState(false);
     const [referenceGeneration, setReferenceGeneration] = useState(0);
     const referenceEpoch = useRef(0);
@@ -142,7 +150,7 @@ export default function OddlingBuilder() {
             <KeyboardFormScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
                 <OddlingFigure picks={picks} focus={CATEGORY_FOCUS[categoryId] || 'body'} />
                 <StatusText variant="inherit" style={styles.count} accessibilityLiveRegion="polite">{plural('oddlings.build.chosen', chosen)}</StatusText>
-                <Text style={styles.note}>{t('oddlings.build.adults')}</Text>
+                <Text style={styles.note}>{t(child ? 'oddlings.build.child' : 'oddlings.build.adults')}</Text>
                 <View style={styles.actions}>
                     <Action label={t('oddlings.build.randomize')} onPress={() => { setPicks((c) => randomizeStyle(c)); setNotice(t('oddlings.build.remixed')); }} />
                     <Action label={t('oddlings.build.surprise')} onPress={() => { setPicks((c) => randomizeAll(c)); setNotice(t('oddlings.build.surprised')); }} />
@@ -160,7 +168,7 @@ export default function OddlingBuilder() {
                     <Text style={styles.link}>{showPrompt ? t('oddlings.build.promptHide') : t('oddlings.build.prompt')}</Text>
                 </Pressable>
                 {showPrompt ? <Text style={styles.prompt} selectable>{prompt}</Text> : null}
-                {referenceSlot ? <ReferencePanel key={referenceGeneration} api={api} slot={referenceSlot} references={references} referenceNote={referenceNote}
+                {referenceSlot && !child ? <ReferencePanel key={referenceGeneration} api={api} slot={referenceSlot} references={references} referenceNote={referenceNote}
                     onReferences={next => { if (!referenceMounted.current || referenceGeneration !== referenceEpoch.current) return; setReferences(next); if (!next.length) setReferenceNote(''); }}
                     onBusy={value => { if (referenceMounted.current && referenceGeneration === referenceEpoch.current) setReferenceBusy(value); }}
                     onNote={value => { if (referenceMounted.current && referenceGeneration === referenceEpoch.current) setReferenceNote(value); }} /> : null}

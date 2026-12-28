@@ -18,7 +18,7 @@ import { ERROR_COPY, failedJobCopy } from '../../_lib/createErrors';
 import useVeyErrorMood from '../../_lib/useVeyErrorMood';
 import { pushJobHistory, readJobHistory, jobsToWatch } from '../../_lib/jobHistory';
 import { pickResumable } from '../../_lib/videoAgentResume';
-import { takeAgentBrief } from '../../_lib/motionBrief.js';
+import { takeAgentBrief, agentStories, storyLink } from '../../_lib/motionBrief.js';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
 import { jobStateUi } from '../../_lib/studioStates';
 import { videoAgentBalanceState } from '../../_lib/authenticatedMedia';
@@ -35,6 +35,30 @@ const MAX_BRIEF = 500;
 const BRIEF_TIPS = ['app.videoAgent.tip1', 'app.videoAgent.tip2', 'app.videoAgent.tip3', 'app.videoAgent.tip4'];
 const UNREACHABLE = { code: 'poll_unreachable' };
 const errorFor = (e) => (e instanceof GatewayError ? { code: e.code, retryAfter: e.retryAfter } : { code: 'internal' });
+
+function AgentStories({ brief, apply, locked }) {
+  const { t } = useI18n();
+  const [selected,setSelected] = useState(agentStories.find(item=>item.brief===brief)?.id || agentStories[0].id);
+  const story = agentStories.find(item=>item.id===selected);
+  const canFill = !brief.trim() || agentStories.some(item=>item.brief===brief);
+  return <section className="mb-4 space-y-2 rounded-xl border border-vx-border p-3 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <strong id="agent-storyboard-label">{t('app.chat.skill.storyboard.name')}</strong>
+      <Link href={storyLink()} prefetch={false} target="_blank" rel="noopener" className="text-vx-accent underline">{t('app.templates.title')}</Link>
+    </div>
+    <select className="min-h-11 w-full rounded-lg border border-vx-border bg-vx-base px-3"
+      aria-labelledby="agent-storyboard-label" value={selected} onChange={event=>setSelected(event.target.value)}>
+      {agentStories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+    </select>
+    <p className="text-vx-fg-body">{story.brief}</p>
+    <div className="flex flex-wrap items-center gap-x-4">
+      {canFill && <button type="button" className="min-h-11 font-semibold text-vx-accent disabled:opacity-50"
+        disabled={locked || story.brief===brief} onClick={()=>apply(story.brief)}>{t('app.editor.simple.usePrompt')}</button>}
+      <Link className="inline-flex min-h-11 items-center underline" href={story.href} prefetch={false}
+        target="_blank" rel="noopener">{t('app.music.video.detail.shots')}</Link>
+    </div>
+  </section>;
+}
 
 export default function VideoAgent() {
   const guard = usePaidPress();
@@ -193,6 +217,8 @@ export default function VideoAgent() {
                 <ControlSelect label={t('label.Aspect ratio')} options={ASPECTS} value={aspect} disabled={approving || generating} onChange={a => editDraft(setAspect, a)} />
               </ControlPopover>
               <ControlPopover closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide>
+                <AgentStories brief={brief} locked={busy || approving || generating}
+                  apply={text=>editDraft(setBrief,text)} />
                 <ul className="list-disc space-y-2 ps-4 text-sm text-vx-fg-body">{BRIEF_TIPS.map(key => <li key={key}>{t(key)}</li>)}</ul>
                 <p className="mt-3 text-xs text-vx-fg-muted">{t('app.videoAgent.freePlanning')}</p>
                 <p className="mt-3 text-xs text-vx-fg-muted">{t('app.videoAgent.narrationHelp')}</p>

@@ -302,6 +302,8 @@ const ko = {
     'app.create.error.outcome_unknown': '이 요청의 응답을 받지 못해 작업이 시작되고 요금이 부과되었을 수 있습니다. 다시 시도하기 전에 라이브러리에서 확인하세요.',
     'app.create.error.inputs_invalid:topic': '주제는 한 줄의 일반 텍스트로 3~200자여야 합니다. 요금이 부과되지 않았습니다.',
     'app.create.error.inputs_invalid:prompt': '이 프롬프트는 이 모델의 요구 사항을 충족하지 않습니다. 확인한 후 다시 시도하세요. 요금이 부과되지 않았습니다.',
+    'app.create.error.child_photo_refused': '어린이 캐릭터에는 사진을 함께 사용할 수 없습니다. 사진을 제거하거나 성인 나이를 선택하세요. 요금이 부과되지 않았습니다.',
+    'app.create.error.child_safety_refused': '실제든 가상이든 18세 미만인 사람에 관한 성적 콘텐츠는 만들지 않습니다. 요금이 부과되지 않았습니다.',
     'app.create.error.topic_refused_unsafe': '단편에는 성적인 내용, 폭력, 아동을 포함할 수 없습니다. 다른 주제를 사용해 보세요. 크레딧이 환불되었습니다.',
     'app.create.error.topic_refused_person': '단편에서는 일반 개인이나 실존 인물에 대한 입증되지 않은 주장을 다룰 수 없습니다. 다른 주제를 사용해 보세요. 크레딧이 환불되었습니다.',
     'app.create.error.script_failed': '이 주제의 대본을 작성하지 못했습니다. 다시 시도하거나 주제를 다르게 표현해 보세요. 크레딧이 환불되었습니다.',

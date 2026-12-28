@@ -27,6 +27,27 @@ export const swatchOf = (groupId: string, value: string): string | null => SWATC
 export const PROMPT_MAX = GENERATION_PROMPT_MAX;
 const TEXT_LIMITS: Record<string, number> = { oddling_name: 40, oddling_obsession: 140, oddling_rule: 160 };
 
+// Child characters for stories (ADR-0415), ported from the web's characterChildren.js; the lists themselves are generated.
+const CHILD = builder.child as unknown as { readonly base: string; readonly ages: readonly string[]; readonly finish: string; readonly options: Record<string, true | readonly string[]> };
+export const isChildPicks = (picks: Picks): boolean => CHILD.ages.includes(picks.age);
+const childAllows = (groupId: string, value: string): boolean => {
+    const rule = CHILD.options[groupId];
+    return rule === true || (Array.isArray(rule) && rule.includes(value));
+};
+// The picks as a child may have them: options that are not offered go, and the picture is always drawn.
+export function childSafePicks(picks: Picks): Picks {
+    if (!isChildPicks(picks)) return picks;
+    const safe: Picks = Object.fromEntries(Object.entries(picks).filter(([key, value]) => key.startsWith('oddling_') || childAllows(key, value)));
+    return { ...safe, rendering_style: safe.rendering_style || CHILD.finish };
+}
+// The group with only the options on offer for these picks, or null when none are.
+export function offeredGroup(group: Group, picks: Picks): Group | null {
+    if (!isChildPicks(picks)) return group;
+    const options = group.options.filter(([value]) => childAllows(group.id, value));
+    return options.length ? { ...group, options } : null;
+}
+const childPhrase = (phrase: string): string => phrase.replace(/,? (?:with polished )?adult styling\b/g, '').replace(/\badult /g, '');
+
 export const groupById = (id: string): Group | null => GROUPS.find((g) => g.id === id) ?? null;
 
 // Two picks that cannot both be true: the first side is the everyday choice, the second the surreal one it replaces.
@@ -54,7 +75,7 @@ const conflictTopicPicks = (topic: string, picks: Picks): string => CONFLICT_TOP
 export function resolveExclusive(picks: Picks): Picks {
     const next = { ...picks };
     for (const [keep, drop] of EXCLUSIVE_PAIRS) if (sideMatches(keep, keep.key, picks[keep.key]) && sideMatches(drop, drop.key, next[drop.key])) delete next[drop.key];
-    return next;
+    return childSafePicks(next);
 }
 
 // One hand edit, with every contradiction it causes settled the way the web settles it.
@@ -97,6 +118,7 @@ const optionPhrase = (table: readonly Pair[], value: string | undefined): string
 export function characterTraits(raw: Picks): string[] {
     const picks = resolveExclusive(raw);
     const parts: string[] = [];
+    const child = isChildPicks(picks);
     for (const g of GROUPS) {
         const hit = g.options.find(([label]) => label === picks[g.id]);
         if (!hit) continue;
@@ -105,7 +127,7 @@ export function characterTraits(raw: Picks): string[] {
             const sides = ['left', 'right'].filter((side) => picks[`${side}_${limb}`] !== 'None');
             if (!sides.length) continue;
             parts.push(sides.length === 1 ? hit[1].replaceAll(`${limb}s`, `${sides[0]} ${limb}`) : hit[1]);
-        } else parts.push(hit[1]);
+        } else parts.push(child ? childPhrase(hit[1]) : hit[1]);
     }
     return parts;
 }
@@ -163,23 +185,25 @@ export function oddlingIdentity(picks: Picks): string[] {
     const parts: string[] = [];
     const name = oneLine(picks.oddling_name, 40);
     const obsession = oneLine(picks.oddling_obsession, 140);
-    const rule = inheritedVisualCanon(picks);
+    // A cast preset's look belongs to an adult, so a child keeps only canon the person wrote.
+    const child = isChildPicks(picks);
+    const rule = child && inheritedPreset(picks) ? '' : inheritedVisualCanon(picks);
     const voice = optionPhrase(TONES, picks.oddling_voice);
     const show = optionPhrase(SHOWS, picks.oddling_show);
     if (name) parts.push(`fictional creator named ${name}`);
     if (obsession) parts.push(`interested in ${obsession}`);
     if (voice) parts.push(voice);
     if (show) parts.push(show);
-    const continuity = continuityLock(picks);
+    const continuity = child ? '' : continuityLock(picks);
     if (continuity) parts.push(continuity);
     if (rule) parts.push(`immutable visual canon: ${rule}`);
     return parts;
 }
 
-// The base portrait (always an original adult, not a real person), the traits,
+// The base portrait (always an original character, not a real person), the traits,
 // the premise, then the user's complete text. Create validates the composed length.
 export function buildCharacterPrompt(userText: string, picks: Picks): string {
-    const head = [builder.base, ...characterTraits(picks), ...oddlingIdentity(picks)].join(', ');
+    const head = [isChildPicks(picks) ? CHILD.base : builder.base, ...characterTraits(picks), ...oddlingIdentity(picks)].join(', ');
     const extra = String(userText || '').trim();
     return extra ? `${head}, ${extra}` : head;
 }
@@ -205,16 +229,18 @@ const RANDOM_STYLE_GROUPS = ['hair', 'hair_color', 'head_shape', 'neck', 'eye_sh
 export function randomizeStyle(picks: Picks, random: Random = Math.random): Picks {
     const next: Picks = { ...sanitizePicks(picks), character_type: picks.character_type || 'Human' };
     for (const id of RANDOM_STYLE_GROUPS) {
-        const group = groupById(id);
+        const full = groupById(id);
+        const group = full && offeredGroup(full, next);
         if (!group?.options.length) continue;
         const options = id === 'head_shape' && next.head_size ? group.options.filter(([value]) => !['Tiny Head', 'Oversized Head'].includes(value)) : group.options;
         const index = Math.min(options.length - 1, Math.floor(Math.max(0, random()) * options.length));
         next[id] = options[index][0];
     }
-    return next;
+    return childSafePicks(next);
 }
 
 // Surprise me: a whole new look. Medical or injury-flavoured picks are never rolled and stay as the person set them.
+// A child age is never rolled: a character that is a child stays that age, any other gets an adult one.
 const HUMAN_FIRST_ODDS = 0.5;
 const EXTRA_GROUP_ODDS = 1 / 3;
 const LEFT_ALONE = new Set(['skin_conditions', 'left_arm', 'right_arm', 'left_leg', 'right_leg']);
@@ -226,11 +252,15 @@ export function randomizeAll(picks: Picks, random: Random = Math.random): Picks 
     const current = sanitizePicks(picks);
     const kept = Object.fromEntries(Object.entries(current).filter(([key]) => !groupById(key) || LEFT_ALONE.has(key)));
     let next: Picks = {};
-    for (const group of GROUPS) {
+    const child = isChildPicks(current);
+    for (const full of GROUPS) {
+        const group = offeredGroup(full, current);
+        if (!group) continue;
         if (LEFT_ALONE.has(group.id)) continue;
         if (EXTRA_GROUPS.has(group.id) && random() >= EXTRA_GROUP_ODDS) continue;
         const avoided = AVOIDED[group.id];
-        const options = group.options.filter(([value]) => value !== 'None' && !avoided?.has(value));
+        const options = group.options.filter(([value]) => value !== 'None' && !avoided?.has(value)
+            && (group.id !== 'age' || (child ? value === current.age : !CHILD.ages.includes(value))));
         if (!options.length) continue;
         const human = group.id === 'character_type' && random() < HUMAN_FIRST_ODDS;
         next = changePick(next, group.id, human ? 'Human' : options[roll(options.length)][0]);
