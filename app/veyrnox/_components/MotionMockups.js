@@ -16,8 +16,9 @@ function freeze(source) {
   return plate;
 }
 
-export default function MotionMockups({ frame, readPhoto, say }) {
-  const [options,setOptions] = useState(initial);
+export default function MotionMockups({ frame, readPhoto, say, initialProduct }) {
+  const [options,setOptions] = useState(() => mockups.includes(initialProduct)
+    ? { ...initial, product: initialProduct } : initial);
   const [asset,setAsset] = useState(null);
   const [size,setSize] = useState('mockSquare');
   const [items,setItems] = useState([]);

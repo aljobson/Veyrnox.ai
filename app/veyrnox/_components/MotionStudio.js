@@ -667,7 +667,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
               }}/>}
               {tool==='art' && <MotionArt initialItem={initialItem} project={project} index={index} catalog={catalog} say={say} review={setSequence}/>}
               {tool==='camera' && <MotionCamera key={index} project={project} index={index} patch={patch} edit={edit} available={!!(images[index]||reel)} nextPhoto={!!images[index+1] && !images[index+1].videoWidth} say={say}/>}
-              {tool==='mock' && <MotionMockups frame={canvas} readPhoto={readPhoto} say={say} />}
+              {tool==='mock' && <MotionMockups initialProduct={startTool === 'mock' ? initialItem : undefined} frame={canvas} readPhoto={readPhoto} say={say} />}
               {tool==='text' && <MotionTranscript clip={sceneSource(images[index])} track={track} apply={applyTrack} project={project} patch={patch} seek={setTime} say={say} />}
               {projectsEnabled && <button type="button" className={button} aria-expanded={kitOpen} onClick={() => setKitOpen(!kitOpen)}>{say('kit')}</button>}
               {projectsEnabled && kitOpen && <WorkspaceColors say={say} apply={patch} />}
