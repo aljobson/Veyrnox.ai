@@ -16,6 +16,8 @@ test('active saleable products are exactly the post-0637 catalog in each store',
         const product = id => store === 'android' ? `${id}:${id.split('.').at(-1)}` : id;
         expected.push(...['weekly', 'monthly', 'annual'].map(c => product(`ai.veyrnox.publish.${c}`)));
         expected.push(...['lite', 'starter', 'plus'].flatMap(f => ['monthly', 'annual'].map(c => product(`ai.veyrnox.generation.${f}.${c}`))));
+        // Weekly generation plans are sold on the App Store only (0776).
+        if (store === 'ios') expected.push(...['lite', 'starter', 'plus'].map(f => `ai.veyrnox.generation.${f}.weekly`));
         assert.deepEqual(catalog.filter(p => p.store === store).map(p => p.productId).sort(), expected.sort());
     }
 });
@@ -26,12 +28,13 @@ test('migration prices, 0407 price points and latest credit amendments survive c
     assert.deepEqual(ios.filter(p => p.offering === 'generation').map(p => [p.plan,p.priceUsdCents,p.credits]).sort(), [
         ['lite-monthly',1000,1050],['lite-yearly',9699,1050],['plus-monthly',5900,6200],['plus-yearly',56900,6200],
         ['starter-monthly',1900,2000],['starter-yearly',18299,2000],
+        ['lite-weekly',399,250],['starter-weekly',699,460],['plus-weekly',1999,1430],
     ].sort());
     assert.match(catalogMarkdown(), /\$24\.99/);
 });
 test('every saleable identifier is understood by the adapter for both normal and 3-day trial events', () => {
     const subs = catalog.filter(row => row.kind !== 'consumable');
-    assert.equal(subs.filter(row => row.offering === 'generation').length, 12, '6 iOS + 6 Android generation products');
+    assert.equal(subs.filter(row => row.offering === 'generation').length, 15, '9 iOS + 6 Android generation products');
     assert.equal(subs.filter(row => row.offering === 'publish').length, 6, '3 iOS + 3 Android publish products');
     for (const row of catalog) {
         const normal = parseStoreEvent(event(row.productId, row.store, row.kind !== 'consumable'));
@@ -51,7 +54,7 @@ test('every saleable identifier is understood by the adapter for both normal and
 test('neither store offers Ultra, while settlement still recognizes its identifiers', () => {
     assert.ok(!catalog.some(p => p.plan?.startsWith('ultra-')));
     for (const store of ['ios', 'android']) {
-        assert.equal(catalog.filter(p => p.store === store && p.offering === 'generation').length, 6);
+        assert.equal(catalog.filter(p => p.store === store && p.offering === 'generation').length, store === 'ios' ? 9 : 6);
         const id = 'ai.veyrnox.generation.ultra.monthly' + (store === 'android' ? ':monthly' : '');
         assert.equal(parseStoreEvent(event(id, store, true)).kind, 'subscription');
     }

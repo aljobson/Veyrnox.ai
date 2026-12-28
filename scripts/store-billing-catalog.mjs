@@ -80,6 +80,11 @@ export function storeBillingCatalog() {
         if (!plan || plan.price_usd_cents !== price) throw new Error('0637 plan no longer matches the catalog');
         plan.credits = credits;
     }
+    // 0776 (ADR-0108 amendment 13): weekly plans, App Store only.
+    const weekly = sql('0776_weekly_store_plans');
+    for (const [id, price, credits] of rows(section(weekly, /FROM \(VALUES([\s\S]*?)\) AS v\(id, price, credits\)/, '0776 weekly plans'))) {
+        generation.set(id, { id, billing_interval: 'week', price_usd_cents: price, credits, active: true });
+    }
     const removedIos = new Set([...pricePoints.matchAll(/DELETE FROM public\.credit_subscription_store_products\s*WHERE channel = 'ios' AND store_product_id = '([^']+)'/g)].map(m => m[1]));
     if (removedIos.size !== 1) throw new Error('Catalog iOS removal SQL changed');
     const publish = new Map(['0293_social_publish_plans', '0340_weekly_social_publish_plan', '0341_annual_social_publish_plan']
@@ -118,12 +123,15 @@ export function storeBillingCatalog() {
         const productId = `ai.veyrnox.generation.${family}.${storeInterval}`;
         if (!removedIos.has(productId)) addPlan('ios', productId, `${family}-${planInterval}`, 'generation');
     }
+    for (const [store, product, plan] of rows(section(weekly, /INSERT INTO public\.credit_subscription_store_products \(channel, store_product_id, plan_id\)\s*VALUES([\s\S]*?)ON CONFLICT/, '0776 weekly mapping'))) {
+        addPlan(store, product, plan, 'generation');
+    }
     // 0394's qualified Play identifiers are the saleable products. Unqualified historical
     // mappings remain valid for settlement, but are not additional products to create.
     for (const match of parity.matchAll(/FROM \(VALUES([^;]*?)\) AS mapping\(product_id, plan_id\)/g)) {
         for (const [product, plan] of rows(match[1])) addPlan('android', product, plan, product.includes('.generation.') ? 'generation' : 'publish');
     }
-    if (catalog.length !== 24 || new Set(catalog.map(p => `${p.store}:${p.productId}`)).size !== 24) {
+    if (catalog.length !== 27 || new Set(catalog.map(p => `${p.store}:${p.productId}`)).size !== 27) {
         throw new Error('Catalog mapping shape changed; review the SQL reader');
     }
     return catalog.sort((a, b) => a.store.localeCompare(b.store) || a.productId.localeCompare(b.productId));
@@ -132,7 +140,7 @@ export function storeBillingCatalog() {
 export function catalogMarkdown(catalog = storeBillingCatalog()) {
     return ['| Store | Product ID | Kind | Credits / plan | Period | USD | Offering / package |',
         '| --- | --- | --- | --- | --- | --- | --- |',
-        ...catalog.map(p => `| ${p.store} | ${p.productId} | ${p.kind} | ${p.plan ?? p.credits}${p.plan && p.credits ? ` (${p.credits} credits/month)` : ''} | ${p.period ?? 'one-off'} | $${(p.priceUsdCents / 100).toFixed(2)} | ${p.offering} / ${p.package} |`)].join('\n');
+        ...catalog.map(p => `| ${p.store} | ${p.productId} | ${p.kind} | ${p.plan ?? p.credits}${p.plan && p.credits ? ` (${p.credits} credits/${p.period === 'week' ? 'week' : 'month'})` : ''} | ${p.period ?? 'one-off'} | $${(p.priceUsdCents / 100).toFixed(2)} | ${p.offering} / ${p.package} |`)].join('\n');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     console.log(process.argv.includes('--json') ? JSON.stringify(storeBillingCatalog(), null, 2) : catalogMarkdown());
