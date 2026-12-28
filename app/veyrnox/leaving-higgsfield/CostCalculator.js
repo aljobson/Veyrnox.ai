@@ -15,8 +15,6 @@ function verdictText({ verdict, theirs }) {
     : 'Veyrnox.ai costs less for this much work.';
 }
 
-const periodLabel = (months) => ({ 1: '1 month', 12: '1 year' })[months] || `${months} months`;
-
 function costRows({ ours, theirs }, months) {
   if (!ours) return [{ name: 'Veyrnox.ai', cents: 0, note: 'Nothing to pay' }, { name: 'Higgsfield', cents: 0, note: 'If you have no plan', theirs: true }];
   const { plan } = theirs;
@@ -48,6 +46,7 @@ function CostBar({ row, most }) {
 export function CostCalculator({ credits, packs }) {
   const [amounts, setAmounts] = useState(() => Object.fromEntries(WORK.map((item) => [item.key, item.start])));
   const [months, setMonths] = useState(3);
+  const period = PERIODS.find((choice) => choice.months === months);
   const result = compareCosts(amounts, credits, packs, months);
   const rows = costRows(result, months);
   const most = Math.max(...rows.map((row) => row.cents));
@@ -72,10 +71,10 @@ export function CostCalculator({ credits, packs }) {
         <fieldset>
           <legend className="font-semibold">What it costs over</legend>
           <div className="mt-3 flex flex-wrap gap-2">
-            {PERIODS.map((period) => (
-              <label key={period} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-vx-field px-4 font-semibold has-checked:border-vx-accent has-checked:bg-vx-accent has-checked:text-vx-accent-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-vx-accent">
-                <input type="radio" name="period" value={period} checked={months === period} onChange={() => setMonths(period)} className="sr-only" />
-                {periodLabel(period)}
+            {PERIODS.map((choice) => (
+              <label key={choice.months} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-vx-field px-4 font-semibold has-checked:border-vx-accent has-checked:bg-vx-accent has-checked:text-vx-accent-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-vx-accent">
+                <input type="radio" name="period" value={choice.months} checked={months === choice.months} onChange={() => setMonths(choice.months)} className="sr-only" />
+                {choice.label}
               </label>
             ))}
           </div>
@@ -85,7 +84,7 @@ export function CostCalculator({ credits, packs }) {
         </ul>
         <p aria-live="polite" className="mt-6 min-h-14 text-lg font-semibold">
           {verdictText(result)}
-          {result.ours && <span className="sr-only"> Over {periodLabel(months)}: Veyrnox.ai {formatCents(result.ours.cents)}, Higgsfield {formatCents(result.theirs.cents)}.</span>}
+          {result.ours && <span className="sr-only"> Over {period.label}: Veyrnox.ai {formatCents(result.ours.cents)}, Higgsfield {formatCents(result.theirs.cents)}.</span>}
         </p>
         <a href="#sources" className="mt-2 inline-flex min-h-11 items-center text-sm text-vx-fg-muted underline underline-offset-4 hover:text-vx-fg">How we worked this out</a>
       </div>

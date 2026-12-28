@@ -25,8 +25,13 @@ export const HIGGSFIELD = {
 // Our Publish Plan, monthly. Kept equal to the Publish page by a test.
 export const PUBLISH_MONTHLY_CENTS = 1500;
 
-// How many months the cost chart can cover.
-export const PERIODS = [1, 3, 6, 12];
+// The lengths of time the cost chart can cover.
+export const PERIODS = [
+  { months: 1, label: '1 month' },
+  { months: 3, label: '3 months' },
+  { months: 6, label: '6 months' },
+  { months: 12, label: '1 year' },
+];
 
 // Our own Veo 3.1 Lite results, recorded under "Original example videos" in
 // docs/product/example-media-provenance.md. Template previews never go here.

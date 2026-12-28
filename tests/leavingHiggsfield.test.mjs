@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { CLIPS, HIGGSFIELD, PERIODS, PUBLISH_MONTHLY_CENTS, WORK, cheapestPacks, compareCosts, packLeft } from '../app/veyrnox/_lib/leavingHiggsfield.js';
 import { SEQUENCE_LIMITS } from '../app/veyrnox/_lib/editorSequence.mjs';
+import { readPublicCreditPacks } from '../lib/publicCreditPacks.js';
 import { networkMedia } from '../lib/social/networks.js';
 import { isLocalizedPath } from '../lib/i18n/locales.mjs';
 import { fixture } from './helpers/publicSiteRender.mjs';
@@ -56,7 +57,7 @@ test('packs always cover the credits needed, whichever packs are on sale', () =>
 
 test('the most a visitor can ask for still fits a Higgsfield plan on record', () => {
   const most = Object.fromEntries(WORK.map((item) => [item.key, item.max]));
-  for (const months of PERIODS) assert.ok(compare(most, months).theirs.plan);
+  for (const { months } of PERIODS) assert.ok(compare(most, months).theirs.plan);
 });
 
 test('the first month offer is counted once, however long the period', () => {
@@ -122,6 +123,16 @@ test('with no live prices the calculator is left out and nothing is guessed', as
     assert.match(main, /href="\/pricing"/);
     assert.doesNotMatch(visibleText(main), /NaN|undefined|null/);
   }
+});
+
+test('a failed credit pack read gives an empty list, so the page still renders', async (t) => {
+  const saved = { SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY };
+  t.after(() => { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
+  Object.assign(process.env, { SUPABASE_URL: 'http://127.0.0.1:1', SUPABASE_SERVICE_ROLE_KEY: 'test' });
+  t.mock.method(console, 'error', () => {});
+  const read = t.mock.method(globalThis, 'fetch', async () => { throw new Error('down'); });
+  assert.deepEqual(await readPublicCreditPacks(), []);
+  assert.ok(read.mock.callCount() > 0);
 });
 
 test('the search title says Higgsfield alternative', () => {
