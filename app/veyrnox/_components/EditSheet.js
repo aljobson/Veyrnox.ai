@@ -20,6 +20,7 @@ import { applySmartCutState, commitSmartCutGroupedEditState, endSmartCutEditGrou
 import { gatewayFetch, GatewayError, makeIdempotencyKey } from '../_lib/gateway';
 import { getStoredUserId } from '../../lib/authClient';
 import { removeSmartCutSetupDraft } from '../_lib/smartCutSetupDraft.mjs';
+import { createChargeAttempts, isChargeUnknown, isProviderRefusal } from '../_lib/performanceSubmit';
 
 // Clip Editor sheet (docs/editor/PRD.md §4). The server re-checks every
 // number here against the stored files (lib/clipEditSources.js); this only
@@ -43,6 +44,15 @@ const slowPreview = () => { try { return window.localStorage.getItem('veyrnox_ed
 
 const POINTS = ['in_s', 'out_s'];
 const INTERNAL_ERROR = 'internal';
+// Outside the component and in the tab's storage on purpose: closing the sheet or reloading after a lost reply must
+// not forget the key, or the same video would be made and charged twice (ADR-0374).
+const createAttempts = createChargeAttempts({
+  post: (body) => gatewayFetch('/generations', { method: 'POST', body: JSON.stringify(body) }),
+  lookup: (key) => gatewayFetch(`/jobs?idempotency_key=${encodeURIComponent(key)}`),
+  makeKey: makeIdempotencyKey,
+  owner: getStoredUserId,
+  store: { name: 'veyrnox_edit_attempts', storage: () => window.sessionStorage },
+});
 
 const round = (n) => Math.round(n * 100) / 100;
 
@@ -71,7 +81,7 @@ export function EditSheet({ clips, audios, balance, credits5s: initialCredits5s,
   const [refreshedCredits, setRefreshedCredits] = useState(undefined);
   const credits5s = refreshedCredits === undefined ? initialCredits5s : refreshedCredits;
   const number = n => locale === 'en' ? String(n) : n.toLocaleString(localeTag(locale));
-  const errorCopy = code => code === 'mixed_aspect' ? t('app.editor.sheet.error.server_mixed_aspect') : code === 'rate_limited' ? t('cinema.creatorApplication.tooManyRequestsWaitAMinute') : tOr(t, `app.editor.sheet.error.${code}`, t('app.editor.sheet.fallback'), { limit: number(code === 'too_long' ? MAX_OUTPUT_S : SLOW_MAX_SOURCE_S) });
+  const errorCopy = ({ code, chargeUnknown }) => code === 'mixed_aspect' ? t('app.editor.sheet.error.server_mixed_aspect') : code === 'rate_limited' ? t('cinema.creatorApplication.tooManyRequestsWaitAMinute') : tOr(t, `app.editor.sheet.error.${code}`, t(chargeUnknown ? 'app.editor.sheet.unconfirmed' : 'app.editor.sheet.fallback'), { limit: number(code === 'too_long' ? MAX_OUTPUT_S : SLOW_MAX_SOURCE_S) });
   const [editState, setEditState] = useState(() => ({
     items: clips.map((c, i) => ({ ...c, uid: `${c.job_id}#${i}`, in_s: 0, out_s: null, duration: null, ratio: null })),
     smartCutSnapshot: null,
@@ -199,11 +209,8 @@ export function EditSheet({ clips, audios, balance, credits5s: initialCredits5s,
       ...(captions ? { captions: { preset: style } } : {}),
     };
     try {
-      const r = await gatewayFetch('/generations', {
-        method: 'POST',
-        body: JSON.stringify({ model_id: 'clip-edit', max_charge_credits: cost, idempotency_key: makeIdempotencyKey(), inputs }),
-      });
-      pushJobHistory({ job_id: r.job_id, idempotent: r.idempotent, model_id: 'clip-edit', credits: cost });
+      const r = await createAttempts.send({ model_id: 'clip-edit', max_charge_credits: cost, inputs });
+      pushJobHistory({ job_id: r.job_id, idempotent: r.idempotent, recovering: r.recovering, model_id: 'clip-edit', credits: cost });
       if (smartCut) {
         try { removeSmartCutSetupDraft(window.localStorage, getStoredUserId() || 'guest'); }
         catch { /* A completed paid job must still hand off if browser storage is blocked. */ }
@@ -221,7 +228,7 @@ export function EditSheet({ clips, audios, balance, credits5s: initialCredits5s,
           setRefreshedCredits(data.models?.find(model => model.id === 'clip-edit')?.credits ?? null);
         } catch { setRefreshedCredits(undefined); /* Unread: keep the old price usable; the server refuses it again if stale. */ }
       }
-      setError(e instanceof GatewayError ? e.code : INTERNAL_ERROR);
+      setError({ code: e instanceof GatewayError ? e.code : INTERNAL_ERROR, chargeUnknown: isChargeUnknown(e) && !isProviderRefusal(e) });
       setBusy(false);
     }
   }
@@ -316,12 +323,14 @@ export function EditSheet({ clips, audios, balance, credits5s: initialCredits5s,
             {slowTooLong && <span className="text-vx-danger">{t('app.editor.sheet.error.slow_too_long', { limit: number(SLOW_MAX_SOURCE_S) })}</span>}
             {!slowTooLong && slowNoAudio && <span className="text-vx-danger">{t('app.editor.sheet.error.slow_needs_audio')}</span>}
             {noop && <span className="text-vx-fg-muted">{t('app.editor.sheet.error.nothing_to_do')}</span>}
-            {error && <span className="text-vx-danger">{errorCopy(error)}</span>}
-            {error === 'insufficient_balance' && <Link href="/app/credits" className="ms-2 inline-flex min-h-11 items-center font-bold text-vx-accent underline underline-offset-4" onClick={onClose}>{t("app.create.addCredits")}</Link>}
           </div>
         </div>
 
         <div id={smartCut ? 'clip-create-controls' : undefined} className="shrink-0 border-t border-vx-border bg-vx-base px-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] pt-3 sm:px-6 sm:pb-6">
+          {error && <div role="alert" className="mb-3 text-sm">
+            <span className="text-vx-danger">{errorCopy(error)}</span>
+            {error.code === 'insufficient_balance' && <Link href="/app/credits" className="ms-2 inline-flex min-h-11 items-center font-bold text-vx-accent underline underline-offset-4" onClick={onClose}>{t("app.create.addCredits")}</Link>}
+          </div>}
           <div className="flex items-center justify-between gap-3">
             <span className="font-vx-mono text-xs text-vx-fg-muted vx-num">{t('app.editor.sheet.output', { seconds: locale === 'en' ? output.toFixed(1) : output.toLocaleString(localeTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</span>
             <button onClick={smartCut ? () => setConfirmCreate(true) : guard({ kind: 'editing', balance, price: cost }, submit)} disabled={blocked}
