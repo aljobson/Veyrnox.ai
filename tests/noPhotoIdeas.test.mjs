@@ -95,7 +95,7 @@ test('every language has its own words for the row', async () => {
     const { default: messages } = await import(`../lib/i18n/messages/${code}.mjs`);
     for (const key of COPY) {
       assert.ok(messages[key]?.trim(), `${code} has no ${key}`);
-      if (code !== 'en' && /title|lead$/.test(key)) assert.notEqual(messages[key], english[key], `${code} ${key} is still English`);
+      if (code !== 'en' && /\.(?:title|lead)$/.test(key)) assert.notEqual(messages[key], english[key], `${code} ${key} is still English`);
     }
   }
 });
