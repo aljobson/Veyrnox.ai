@@ -9,6 +9,7 @@ import { rawText } from '../../lib/i18n/translate';
 import type { Timeline } from '../../lib/nativeEditorModel';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { Text } from '../ui/Text';
+import { EditorAudioPreview } from './EditorAudioPreview';
 import { EditorMediaPreview } from './EditorMediaPreview';
 import { EditorNativePreviewSurface, type EditorNativePreviewDisplay } from './EditorNativePreviewSurface';
 import { EditorStaticPreviewSurface, type EditorStaticPreviewDisplay } from './EditorStaticPreviewSurface';
@@ -41,10 +42,10 @@ export function PlaybackTimeline({ frameStore, ...props }: Playback & Omit<Compo
     const frame = useEditorFrame(frameStore);
     return <EditorTimeline {...props} frame={frame} />;
 }
-export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true, showApproximateBadge = true,
+export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true, showApproximateBadge = true, preloadSound = false,
     nativeIdentity, surfaceActive = true, onTextPending, onTextTimeout, prepareCuts, onPreviewError, onPreviewReady }: Playback & {
     motionHandle?: MotionHandleProps; timeline: Timeline; api: Pick<ApiClient, 'request'>; playing: boolean; localMediaUris: Record<string, string>; fontReady?(family: string): boolean;
-    prepareCuts?: boolean; onPreviewReady?: (ready: boolean, clipId?: string) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; showApproximateBadge?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
+    prepareCuts?: boolean; onPreviewReady?: (ready: boolean, clipId?: string) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; showApproximateBadge?: boolean; preloadSound?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
     surfaceActive?: boolean; onTextPending?(pending: boolean): void; onTextTimeout?(): void;
 }) {
     const frame = useEditorFrame(frameStore);
@@ -68,6 +69,13 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     const [textPending, setTextPending] = useState(false);
     const [textUnavailable, setTextUnavailable] = useState(false);
     const [retryKey, setRetryKey] = useState(0);
+    const [failedSounds, setFailedSounds] = useState<readonly string[]>([]);
+    const onSoundFailure = useCallback((clipId: string, failed: boolean) => setFailedSounds(current =>
+        current.includes(clipId) === failed ? current : failed ? [...current, clipId] : current.filter(id => id !== clipId)), []);
+    const [hasPlayed, setHasPlayed] = useState(playing);
+    if (playing && !hasPlayed) setHasPlayed(true);
+    // Still previews never play, so they load no sound. The opening comparison owns its own strict clock.
+    const soundReady = (preloadSound || hasPlayed) && surfaceActive && !onPreviewReady;
     const prevPlayingRef = useRef(playing);
     const surfaceRef = useRef({ active: surfaceActive, pending: false, reportedPending: false, onTextPending, onTextTimeout });
     surfaceRef.current.active = surfaceActive;
@@ -109,7 +117,8 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     }, []);
     const showUnavailable = textUnavailable && !effectiveNative;
     const showWaiting = !showUnavailable && textPending && !effectiveNative && playing;
-    useAnnouncement(surfaceActive && showUnavailable ? t('editor.previewunavailable') : null);
+    const showSoundFailure = soundReady && failedSounds.length > 0;
+    useAnnouncement(surfaceActive && showUnavailable ? t('editor.previewunavailable') : showSoundFailure ? t('editorAudioTools.prepareFailed') : null);
     const approximate = exactDisplay ? !exactDisplay.exact : !plan.capabilities.exact;
     return <View style={StyleSheet.absoluteFill} onLayout={({nativeEvent:{layout:{width,height}}})=>setCanvas({width,height})}>
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
@@ -130,6 +139,8 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
                 </View>;
             }) : active.map(({ clip, media }) => <EditorMediaPreview onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
                 fps={timeline.fps} playing={playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />)}
+            {soundReady ? <EditorAudioPreview api={api} timeline={timeline} frame={frame} localMediaUris={localMediaUris} onFailure={onSoundFailure}
+                playing={playing && !textPending && !textUnavailable} /> : null}
             {staticPreview ? <EditorStaticPreviewSurface enabled={!playing} timeline={timeline} frame={frame} api={api} localMediaUris={localMediaUris}
                 onDisplayed={onStaticDisplayed} /> : null}
             {staticPreview && nativeIdentity ? <EditorNativePreviewSurface enabled={!playing} account={nativeIdentity.account} project={nativeIdentity.project}
@@ -152,6 +163,8 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
             </Pressable>
         </View> : showWaiting ? <View key="waiting" pointerEvents="none" style={previewStyles.waitingBadge}>
             <Text variant="footnote" tone="onMedia" style={previewStyles.statusText}>{t('editor.loadingmediapreview')}</Text>
+        </View> : showSoundFailure ? <View key="sound" pointerEvents="none" style={previewStyles.waitingBadge}>
+            <Text variant="footnote" tone="onMedia" style={previewStyles.statusText}>{t('editorAudioTools.prepareFailed')}</Text>
         </View> : showApproximateBadge && approximate ? <View key="approximate" pointerEvents="none" style={styles.previewApproximateBadge}>
             <Text variant="footnote" tone="onMedia" accessibilityLiveRegion="polite" numberOfLines={1} ellipsizeMode="tail">{t('editor.previewApproximate')}</Text>
         </View> : null}
