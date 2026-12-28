@@ -12,6 +12,7 @@ import { Modal } from './Modal';
 import { PaywallOffer } from './PaywallPrompt';
 import { runPaidPress } from '../_lib/paywallPrompt.mjs';
 import { CreditSubscriptions } from './CreditSubscriptions';
+import { PaywallPacksLine } from './PaywallPacksLine';
 
 import { HardPaywallFlagProvider, PaidAction } from './HardPaywallFlag';
 import { HardPaywallFirstRunNote } from './HardPaywallFirstRunNote';
@@ -162,6 +163,8 @@ function PlanDialog({ saved, attached, planRequired, unknown, kind, account: id,
         {attached && <p>{t('app.b90.reattach')}</p>}
         {unknown ? <p role="alert">{t('app.b90.unknown')} <button className="min-h-12 underline" onClick={onRetry}>{t('app.hardPaywall.retry')}</button></p>
           : <p className="text-[#C9CBD1]">{t(planRequired ? 'app.b90.pro' : 'app.paywall.generation.body')}</p>}
+        {/* Not where a plan is required: a pack does not unlock that. */}
+        {!unknown && !planRequired && <PaywallPacksLine onClose={onClose} />}
         {firstRun && !unknown && <HardPaywallFirstRunNote account={id} />}
       </div>
       {!unknown && <CreditSubscriptions exampleKind={kind} />}
