@@ -38,7 +38,7 @@ async function readSource(input,signal) {
 async function prepare(brief,project,files,assembled,owned,signal) {
   if(assembled) return {images:assembled.slice(),source:'finishReady'};
   if(!files.length){
-    const reel=await templateVideo(project.template,signal);
+    const reel=await templateVideo(brief.preview || project.template,signal);
     owned.add(reel);
     return {images:[],reel,source:'finishSample'};
   }
@@ -100,6 +100,7 @@ function Review({brief,project,initial,assembled,say,close}) {
   const [files,setFiles]=useState(initial);
   const [media,setMedia]=useState(null);
   const [clean,setClean]=useState(brief.shelf==='shop' && brief.kind==='image' && !!(initial.length||assembled));
+  const [notes,setNotes]=useState(true);
   const [shot,setShot]=useState(0);
   const [error,setError]=useState('');
   const [approved,setApproved]=useState(false);
@@ -109,7 +110,9 @@ function Review({brief,project,initial,assembled,say,close}) {
   const task=useRef(null);
   const sample=media?.source==='finishSample';
   const turnSeconds=media?.turnSeconds;
-  const result=useMemo(()=>finishLayout(project,ratio,sample,turnSeconds,brief),[project,ratio,sample,turnSeconds,brief]);
+  const guide=sample && !!brief.guide;
+  const withNotes=guide && notes;
+  const result=useMemo(()=>finishLayout(project,ratio,sample,turnSeconds,brief,withNotes),[project,ratio,sample,turnSeconds,brief,withNotes]);
   const current=useMemo(()=>({result,media,shot,clean,activity}),[result,media,shot,clean,activity]);
   const [width,height]=formats[ratio];
   const allowed=!activity && ready===current && !!media && (approved || sample);
@@ -205,6 +208,11 @@ function Review({brief,project,initial,assembled,say,close}) {
           </label>
           {files!==initial && <button type="button" className={button} onClick={()=>replace(initial)}>{say('finishReset')}</button>}
         </>}
+        {guide && <label className="block">
+          <input type="checkbox" className="me-2" checked={notes} onChange={e=>setNotes(e.target.checked)}/>
+          {say('guideShots')}
+          <small className="mt-1 block text-vx-fg-muted">{say('guideExport')}</small>
+        </label>}
         {media && !sample && <>
           <label className="flex items-center gap-2"><input type="checkbox" checked={clean}
             onChange={e=>setClean(e.target.checked)}/>{say('finishClean')}</label>
