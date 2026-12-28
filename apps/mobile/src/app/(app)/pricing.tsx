@@ -27,7 +27,7 @@ export default function Pricing() {
         const packages = generationPackages(billing.offerings);
         const trials = resolvePaidPlans(packages, catalog).plans.filter(plan => plan.trialDays === 3);
         return toDisplayPackages(packages).filter(p => p.generationPlan).map(plan => ({
-            ...plan, trialDays: trials.some(t => t.productId === plan.productId) ? 3 : null, trialCredits: trials.find(t => t.productId === plan.productId)?.trialCredits,
+            ...plan, id: plan.productId, trialDays: trials.some(t => t.productId === plan.productId) ? 3 : null, trialCredits: trials.find(t => t.productId === plan.productId)?.trialCredits,
         }));
     }, [billing.offerings, catalog]);
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);

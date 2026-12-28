@@ -181,7 +181,8 @@ export function resolvePaidPlans(packages: readonly RcPackage[], catalog: readon
         const grant = grantFor(catalog, generationCatalogId(productId), interval);
         if (grant === null) return [];
         return [{
-            id: pkg.identifier, productId, title: pkg.product.title, priceString: pkg.product.priceString,
+            // Package names repeat between store lists, so the product names the card everywhere: choice, label and purchase.
+            id: productId, productId, title: pkg.product.title, priceString: pkg.product.priceString,
             price: pkg.product.price ?? null, currencyCode: pkg.product.currencyCode, pricePerMonthString: pkg.product.pricePerMonthString,
             credits: null, interval, generationPlan, trialDays: days || null, trialCredits: days ? catalog[0]?.trialCredits ?? 0 : 0, grant, fingerprint: offerFingerprint(pkg.product, grant),
         }];
@@ -189,7 +190,7 @@ export function resolvePaidPlans(packages: readonly RcPackage[], catalog: readon
     return { plans, withheld: candidates.length - plans.length };
 }
 
-/** The store package behind a shown plan. Package names repeat between store lists, so only the product decides. */
+/** The store package behind a shown plan. */
 export const packageForPlan = <T extends RcPackage>(packages: readonly T[], plan: Pick<PaidPlan, 'productId'> | null | undefined): T | undefined =>
     plan ? packages.find(pkg => pkg.product.identifier === plan.productId) : undefined;
 

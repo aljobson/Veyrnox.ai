@@ -53,7 +53,7 @@ let root: Root;
 const textOf = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
 const all = () => textOf(root.container);
 const radios = () => root.container.queryAll(n => n.props.accessibilityRole === 'radio' && n.props.onClick && n.props.testID?.startsWith('plan-'));
-const radio = (id: string) => radios().find(n => n.props.testID === `plan-${id}`)!;
+const radio = (id: string) => radios().find(n => n.props.testID === `plan-ai.veyrnox.generation.${id.replace('-', '.')}`)!;
 const cta = () => root.container.queryAll(n => n.props.testID === 'paywall-cta' && n.props.onClick)[0];
 const press = (node: TestInstance) => act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
 const render = async () => { await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>)); await act(async () => requestOffer('image', { balance: 0, price: 1 })); };
@@ -89,7 +89,7 @@ test('shows the header and all six tools in their three groups, with no icons', 
 
 test('three monthly cards show the store price verbatim and the server grant, with Starter recommended and selected', async () => {
     await render();
-    expect(radios().map(n => n.props.testID)).toEqual(['plan-starter-monthly', 'plan-lite-monthly', 'plan-plus-monthly']);
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-ai.veyrnox.generation.starter.monthly', 'plan-ai.veyrnox.generation.lite.monthly', 'plan-ai.veyrnox.generation.plus.monthly']);
     expect(all()).toContain('£10.00 / month');
     expect(all()).toContain('200 creation credits each month');
     expect(all()).toContain('500 creation credits each month');
@@ -140,7 +140,7 @@ test('switching to yearly keeps the tier and shows yearly terms with the store m
     await render();
     const yearly = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0];
     await press(yearly);
-    expect(radios().map(n => n.props.testID)).toEqual(['plan-starter-annual', 'plan-lite-annual']);
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-ai.veyrnox.generation.starter.annual', 'plan-ai.veyrnox.generation.lite.annual']);
     expect(radio('starter-annual').props.accessibilityState).toMatchObject({ checked: true });
     expect(all()).toContain(t('paywallOffer.billedYearly'));
     expect(all()).toContain(t('paywallOffer.aboutMonthly', { amount: '£8.33' }));
@@ -173,14 +173,14 @@ test.each([
 ])('a plan carrying %s is withheld, never shown as a trial', async (_name, extra) => {
     mockPackages = [pkg('lite', 'monthly', 5), pkg('starter', 'monthly', 10, extra), pkg('plus', 'monthly', 25)];
     await render();
-    expect(radios().map(n => n.props.testID)).toEqual(['plan-lite-monthly', 'plan-plus-monthly']);
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-ai.veyrnox.generation.lite.monthly', 'plan-ai.veyrnox.generation.plus.monthly']);
     expect(all()).not.toMatch(/trial|free for|free week|free month/i);
 });
 
 test('a plan with no server grant is withheld; with none left the paywall says plans could not load', async () => {
     mockApi.request.mockImplementation(async () => ({ trial_days: 0, plans: [{ id: 'plus-monthly', credits: 500, billing_interval: 'month' }] }));
     await render();
-    expect(radios().map(n => n.props.testID)).toEqual(['plan-plus-monthly']);
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-ai.veyrnox.generation.plus.monthly']);
     mockApi.request.mockImplementation(async () => ({ trial_days: 0, plans: [{ id: 'other', credits: 1, billing_interval: 'month' }] }));
     await act(async () => root.unmount());
     root = createRoot();
