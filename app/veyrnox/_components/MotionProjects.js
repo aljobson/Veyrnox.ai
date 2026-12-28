@@ -4,7 +4,7 @@ import { projects, openProject } from '../_lib/motionProjects.mjs';
 import { collections, motionTemplates, startMotion } from '../_lib/motionTemplates.mjs';
 import { motionQuote } from '../_lib/motionDraft.js';
 import { storySkills, skillProject } from '../_lib/storySkills.mjs';
-import { storyBooks } from '../_lib/storyBooks.mjs';
+import { storyBooks, illustrated } from '../_lib/storyBooks.mjs';
 import { Icon } from './Icon.js';
 import { StoryPoster } from './StoryPreview.js';
 import { button, field, primary } from './motionControls.js';
@@ -12,7 +12,7 @@ import { button, field, primary } from './motionControls.js';
 const catalogItems=projects.map(record=>({
   record,item:motionTemplates.find(t=>t.id===record.template),
 }));
-const books = new Map(storyBooks.map(book=>[book.slug,book]));
+const books = new Map(illustrated.map(book=>[book.slug,book]));
 const groups=collections.filter(group=>catalogItems.some(row=>row.item.group===group.id));
 
 export default function MotionProjects({say,catalog,open,stories}) {
@@ -22,7 +22,7 @@ export default function MotionProjects({say,catalog,open,stories}) {
   const [group,setGroup]=useState('');
   const [limit,setLimit]=useState(8);
   const {live,models,loading,reload}=catalog;
-  const rows=stories?catalogItems.filter(({record})=>books.has(record.slug)):catalogItems;
+  const rows=stories?catalogItems.filter(({record})=>storyBooks.includes(books.get(record.slug))):catalogItems;
   const matches=rows.map(({item,record})=>({item,record:{...record,subject:say('project.'+record.slug)}})).filter(({record,item})=>(!group || item.group===group)
     && [record.subject,item.name,item.collection,books.get(record.slug)?.title].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   return <section className="my-4 rounded-2xl border border-vx-border p-4" aria-label={say('draftLibrary')}>
