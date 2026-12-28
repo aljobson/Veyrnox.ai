@@ -2,6 +2,8 @@
 
 import { projects, openProject } from '../_lib/motionProjects.mjs';
 import { storySkills, skillProject } from '../_lib/storySkills.mjs';
+import { findBrief, commercialProject, shelfNames } from '../_lib/commercialProjects.mjs';
+import { StudioShelf } from './StudioShelf.js';
 import MotionProjects from './MotionProjects.js';
 import { Icon } from './Icon.js';
 import dynamic from 'next/dynamic';
@@ -150,7 +152,9 @@ export function MotionCollection() {
     function restore() {
       const params = new URLSearchParams(location.search);
       const filters = filterState(params,collections);
-      setLibrary(params.get('stories')==='1' || params.has('storySkill') ? 'stories' : false);
+      const shelf=findBrief(params.get('brief'))?.shelf || params.get('showcase');
+      setLibrary(shelfNames.includes(shelf) ? shelf :
+        params.get('stories')==='1' || params.has('storySkill') ? 'stories' : false);
       setWorkflows(params.get('tools') === 'motion');
       setArtboard(params.get('artboard'));
       setStudioCard(params.get('studioCard'));
@@ -169,8 +173,13 @@ export function MotionCollection() {
     const requested=new URLSearchParams(location.search).get('motionProject');
     const record=projects.find(entry=>entry.slug===requested);
     const skill=storySkills.find(entry=>entry.id===new URLSearchParams(location.search).get('storySkill'));
-    const frame = (record || item || skill) && requestAnimationFrame(() => {
-      if(skill && !record && !item) {
+    const brief=findBrief(new URLSearchParams(location.search).get('brief'));
+    const frame = (record || item || skill || brief) && requestAnimationFrame(() => {
+      if(brief && !record && !item) {
+        setSimple(true);
+        setSlug(brief.key);
+        setProject(commercialProject(brief));
+      } else if(skill && !record && !item) {
         setSimple(true);
         setSlug(skill.id);
         setProject(skillProject(skill));
@@ -195,6 +204,9 @@ export function MotionCollection() {
 
   function changeLibrary(next) {
     const url=new URL(window.location.href);
+    url.searchParams.delete('brief');
+    if(shelfNames.includes(next)) url.searchParams.set('showcase',next);
+    else url.searchParams.delete('showcase');
     if(next==='stories') url.searchParams.set('stories','1');
     else url.searchParams.delete('stories');
     url.searchParams.delete('storySkill');
@@ -221,6 +233,7 @@ export function MotionCollection() {
     window.history.replaceState(window.history.state,'',url);
   }
   function show(next,goal='') {
+    if (shelfNames.includes(library)) changeLibrary(false);
     setIntent(goal);
     setWorkflows(false);
     setOnlyPins(false);
@@ -259,6 +272,9 @@ export function MotionCollection() {
           <p className="mt-2 text-sm text-vx-fg-muted">{say('intro')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {shelfNames.map(id=><button key={id} type="button" aria-expanded={library===id}
+            className={button+' aria-expanded:border-vx-accent aria-expanded:text-vx-accent'}
+            onClick={()=>changeLibrary(library===id?false:id)}>{say('goal'+id)}</button>)}
           <button type="button" className={button+' text-vx-accent'} aria-expanded={library==='stories'}
             onClick={()=>changeLibrary(library==='stories'?false:'stories')}>{say('goalstory')}</button>
           <button className={button} type="button" aria-expanded={library===true} onClick={()=>changeLibrary(library!==true)}>
@@ -297,7 +313,11 @@ export function MotionCollection() {
         open(value);
       }}/>}
       {artboard!==null && <DesignWorkshop initial={artboard} catalog={catalog} say={say} />}
-      {library && <MotionProjects key={String(library)} stories={library==='stories'} say={say} catalog={catalog} open={(value,key,offer)=>{
+      {shelfNames.includes(library) && <StudioShelf key={library} shelf={library} catalog={catalog} open={(value,key)=>{
+        setSlug(key); setResume(null); setCardOptions(null); setSimple(true);
+        open(value);
+      }}/>}
+      {library && !shelfNames.includes(library) && <MotionProjects key={String(library)} stories={library==='stories'} say={say} catalog={catalog} open={(value,key,offer)=>{
         setSlug(key);
         setResume(null);
         setCardOptions(null);
@@ -356,6 +376,7 @@ export function MotionCollection() {
           const url=new URL(window.location.href);
           url.searchParams.delete('motionProject');
           url.searchParams.delete('storySkill');
+          url.searchParams.delete('brief');
           window.history.replaceState(window.history.state,'',url);
           setSlug('');
         }
