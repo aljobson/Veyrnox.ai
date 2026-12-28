@@ -26,7 +26,7 @@ function webCatalog(locale: string): Record<string, string> {
     }));
 }
 const refundCodes = ['provider_moderation', 'moderation', 'provider_input_rejected',
-    'provider_submit_failed', 'provider_timeout', 'provider_error', 'internal', 'topic_refused', 'reference_rejected_likeness',
+    'provider_submit_failed', 'provider_busy', 'provider_timeout', 'provider_error', 'internal', 'topic_refused', 'reference_rejected_likeness',
     'topic_refused_unsafe', 'topic_refused_person', 'topic_refused_not_factual', 'script_failed'];
 const requiredCodes = [
     'model_gated', 'model_region_unavailable', 'account_frozen', 'account_on_hold',
@@ -37,6 +37,8 @@ const requiredCodes = [
     'source_length_unknown', 'lipsync_video_length_unknown', 'lipsync_audio_exceeds_video',
     'dialogue_invalid', 'dispatch_acceptance_unknown', 'outcome_unknown',
     'inputs_invalid:topic', 'inputs_invalid:prompt', 'child_safety_refused', 'child_photo_refused', 'inputs_invalid:voice_description', 'rate_limited', 'story_unavailable',
+    'supplier_capacity_unavailable', 'supplier_spend_limit', 'provider_admission_paused',
+    'rate_check_unavailable', 'user_lookup_failed', 'catalog_lookup_failed', 'debit_failed', 'model_not_found',
 ];
 const sharedExisting = ['price_changed', 'admission_unknown', 'admission_unavailable', 'source_too_short',
     'source_resolution_out_of_range', 'source_count_exceeded', 'sources_too_large', 'source_size_unknown',
