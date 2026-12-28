@@ -196,7 +196,7 @@ function Review({brief,project,initial,assembled,say,close}) {
           </select>
         </label>
         {!assembled && <>
-          <p>{say(inputHint(brief),{count})}</p>
+          <p>{say(count===1?'finishSingle':inputHint(brief),{count})}</p>
           <label className={button+' cursor-pointer text-center focus-within:border-vx-accent'}>{say('finishPick')}
             <input type="file" multiple className="sr-only"
               accept={brief.key==='product-orbit'?'image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime':'image/jpeg,image/png,image/webp'}

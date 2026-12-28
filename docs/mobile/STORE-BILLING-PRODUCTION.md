@@ -142,7 +142,7 @@ Only that account's sandbox purchases credit. After review, set the production w
 
 ## 6. Open production sales — owner and release engineer
 
-First check that migration 0772 is applied in production. It makes a refund or renewal for a subscription restored under a second account reach the right account (ADR-0108 amendment 10).
+First check that migrations 0772, 0773 and 0774 are applied in production. 0772 makes a refund or renewal for a subscription restored under a second account reach the right account (ADR-0108 amendment 10). 0773 makes a refund of a yearly plan take back the month that is running (amendment 11). 0774 keeps the paid plan until a plan change is paid for (amendment 12). In the sandbox, change a plan once and check that the `RENEWAL` that follows names the new product.
 
 Set `storeSales` to `true` in the production `APP_RUNTIME_FLAGS` and in `tests/storeBillingSwitches.test.mjs`, merge the pull request and wait for deploy-production to succeed.
 

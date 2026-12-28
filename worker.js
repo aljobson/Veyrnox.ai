@@ -29,7 +29,7 @@ import { POST as metaInboxPost } from './app/api/webhook/social/meta/route.js';
 import { adminEdgeRateLimit } from './lib/adminEdgeRateLimit.js';
 import { apiEdgeRateLimit } from './lib/apiEdgeRateLimit.js';
 import { turnstileReportRateLimit } from './lib/turnstileFailureReport.js';
-import { refuseNextData } from './lib/nextDataGuard.js';
+import { notFound, refuseNextData } from './lib/nextDataGuard.js';
 import { refuseCdnCgi } from './lib/cdnCgiGuard.js';
 import { photoStudioRouteDisabled } from './lib/photoStudioGate.mjs';
 import { serveEditorVision } from './lib/editorVisionAdmission.mjs';
@@ -93,7 +93,11 @@ export default {
         if (redirect) return redirect;
         const refused = refuseNextData(request) || refuseCdnCgi(request);
         if (refused) return refused;
-        if (photoStudioRouteDisabled(new URL(request.url).pathname, env)) return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+        const pathname = new URL(request.url).pathname;
+        // OpenNext decodes route parameters before the catch-all sees the URL.
+        // Music video addresses use literal verbs and UUIDs only (ADR-0381).
+        if (pathname.startsWith('/api/v1/music/videos/') && pathname.includes('%')) return notFound();
+        if (photoStudioRouteDisabled(pathname, env)) return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
         const vision = await serveEditorVision(request, env);
         if (vision) return stripTechnologyHeaders(vision);
         const showcase = await serveShowcase(request, env);

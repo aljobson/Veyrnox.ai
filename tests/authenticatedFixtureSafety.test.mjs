@@ -249,7 +249,9 @@ test('actual fixture fulfills only synthetic analytics config and versioned scri
   const scriptPaths = ['/ingest/array/phc_synthetic_privacy_qa/config.js',
     '/ingest/static/1.444.4/exception-autocapture.js',
     '/ingest/static/1.445.1/exception-autocapture.js',
-    '/ingest/static/exception-autocapture.js'];
+    '/ingest/static/exception-autocapture.js',
+     '/ingest/static/1.467.8/web-vitals-with-attribution.js',
+     '/ingest/static/web-vitals-with-attribution.js'];
   for (const path of [...scriptPaths, '/ingest/array/phc_synthetic_privacy_qa/config']) {
     assert.equal(await request(`http://localhost:3100${path}`, 'GET', 200, null, {
       fetch() { assert.fail('SDK fixtures must never call the ingest proxy or network'); },
@@ -261,7 +263,7 @@ test('actual fixture fulfills only synthetic analytics config and versioned scri
   }
   assert.equal(fixture.unhandled.length, 0);
   assert.equal(fixture.requests.length, 0, 'analytics fixtures are not product API writes');
-  assert.equal(fixture.analyticsRequests.length, 5, 'synthetic analytics handling remains separately observable');
+  assert.equal(fixture.analyticsRequests.length, scriptPaths.length + 1, 'synthetic analytics handling remains separately observable');
 });
 
 test('actual fixture captures known analytics transport locally while preserving unknown-path/method and origin refusals', async () => {
@@ -276,6 +278,8 @@ test('actual fixture captures known analytics transport locally while preserving
   for (const [url, method] of [
     ['http://localhost:3100/ingest/array/phc_real_project/config', 'GET'],
     ['http://localhost:3100/ingest/static/unknown.js', 'GET'],
+     ['http://localhost:3100/ingest/static/latest/web-vitals-with-attribution.js', 'GET'],
+     ['http://localhost:3100/ingest/static/web-vitals-with-attribution.js', 'POST'],
     ['http://localhost:3100/ingest/static/latest/exception-autocapture.js', 'GET'],
     ['http://localhost:3100/ingest/static/1.445.1/other.js', 'GET'],
     ['http://localhost:3100/ingest/array/phc_synthetic_privacy_qa/config', 'POST'],
@@ -286,7 +290,7 @@ test('actual fixture captures known analytics transport locally while preserving
     ['http://localhost:3100/api/v1/generations', 'POST'],
     ['http://localhost:3100/api/auth/session', 'POST'],
   ]) assert.equal(await request(url, method), 'abort');
-  assert.equal(fixture.unhandled.length, 11);
+  assert.equal(fixture.unhandled.length, 13);
   assert.equal(fixture.blocked.length, 1, 'even known analytics endpoints on a vendor origin are refused');
   assert.equal(fixture.analyticsRequests.length, 3, 'refused transports do not enter the synthetic analytics acceptance list');
 });

@@ -29,3 +29,11 @@ export function formatUsdRange(range) {
   const maximum = usd.format(range.maxCents / 100);
   return range.minCents === range.maxCents ? minimum : `${minimum}–${maximum}`;
 }
+
+/** The "from" price of the cheapest pack, or null when no price could be read. */
+export function cheapestPackPrice(packs) {
+  const cents = (Array.isArray(packs) ? packs : [])
+    .map((pack) => pack?.price_usd_cents)
+    .filter((value) => Number.isFinite(value) && value > 0);
+  return cents.length ? usd.format(Math.min(...cents) / 100) : null;
+}
