@@ -1,5 +1,11 @@
-import { artDirections } from './motionArt.mjs';
-import { mockups } from './motionMockups.mjs';
+// Keep published identifiers independent of the rendering code and full prompt text.
+export const mockups = ["sticker","paper","magazine","notebook","stationery","poster","tablet","candle","phone","cup","tote","banner","invite","billboard","box","business","bag","postcard","brand","brochure","mug"];
+export const looks = [
+  'packshot','floating','listing-set','shelf','flat-lay','ghost-form','precision','side-by-side','skin','splash','staging','billboard',
+  'field','on-body','interior','eyewear','night','architecture','graduation','orbit','get-ready','pet-school','accessory',
+  'pet-dance','poster','pixel-world','guest','kite','miniature','profile','fabric','river','birthday','sticker','mark','lost-map','smoke',
+  'wedding','runway','founder','mirror','cafe','home','midnight','invite','wildlife','quest','weekend','pet-school','flyer','interior',
+];
 
 // Links only open a fresh draft. No source file or prompt leaves Create.
 export const studioShortcuts = [
@@ -23,7 +29,7 @@ export function studioShortcut(params) {
   }
   if (desk === 'art' && /^(0|[1-9][0-9]?)$/.test(params.get('look'))) {
     const treatment = Number(params.get('look'));
-    if (artDirections[treatment]) return { tool: 'art', treatment };
+    if (looks[treatment] === motion && motion) return { tool: 'art', treatment };
   }
   return studioShortcuts.find(entry => entry.motion && entry.motion === params.get('motion')
     && entry.key === params.get('desk'));

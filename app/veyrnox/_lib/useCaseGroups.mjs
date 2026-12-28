@@ -1,6 +1,6 @@
-import { caseText, imageTools, videoTools, looks, storyMedia } from '../../../lib/i18n/messages/motion/useCases.mjs';
+import { caseText, imageTools, videoTools, storyMedia } from '../../../lib/i18n/messages/motion/useCases.mjs';
 import { storySkills, skillProject } from './storySkills.mjs';
-import { storyLink } from './studioShortcuts.mjs';
+import { looks, storyLink } from './studioShortcuts.mjs';
 import { directoryEntries, seriesList } from './projectKits.mjs';
 import { projectPrice } from './commercialProjects.mjs';
 import { motionMedia, remixMedia } from './motionMedia.mjs';

@@ -2,6 +2,8 @@ import { faqCopyKey, faqQuestionCopyKey } from '../../lib/i18n/serverPriceWordin
 import LegalLink from '../../components/LegalLink';
 import { FAQ, MODELS as MODELS_FALLBACK, kindOf, isShelfModel } from './_lib/tokens';
 import { readPublicCatalog } from '../../lib/publicCatalog.js';
+import { readPublicCreditPacks } from '../../lib/publicCreditPacks.js';
+import { cheapestPackPrice } from './_lib/creditValue.js';
 import { fallbackCapabilitiesFor } from '../../lib/fallbackModelCapabilities.js';
 import { SITE_URL, JsonLd } from '../seo';
 import { Hero, FeaturedHeroCards } from './_sections/hero';
@@ -101,13 +103,13 @@ async function loadCatalog() {
 }
 
 export default async function VeyrnoxLanding() {
-  const catalog = await loadCatalog();
+  const [catalog, packs] = await Promise.all([loadCatalog(), readPublicCreditPacks()]);
   const { locale, t } = await getT();
   return (
     <div className="min-h-dvh">
       <MarketingNav hideAnnouncementOnMobile />
       <Main>
-      <Hero models={catalog} />
+      <Hero models={catalog} packPrice={cheapestPackPrice(packs)} />
       {/* Output first: these clips play directly under the prompt box, so they
           are the first pictures a visitor sees. The film follows. */}
       <FeaturedHeroCards catalog={catalog} />
