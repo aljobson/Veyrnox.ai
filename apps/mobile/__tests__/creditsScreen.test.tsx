@@ -332,6 +332,18 @@ test('an active Generation subscriber with an empty store sees only the relevant
     expect(text()).toContain(t('credits.unavailable'));
     expect(text()).not.toContain(t('credits.subscriptions.unavailable'));
 });
+test('Manage subscription opens the phone\'s own subscriptions screen, never a web page that asks for a sign-in', async () => {
+    const url = 'https://apps.apple.com/account/subscriptions';
+    const openURL = jest.spyOn(RN.Linking, 'openURL').mockResolvedValue(undefined);
+    Object.assign(mockBilling, { generationActive: true, generationSource: 'store', managementURL: url });
+    try {
+        await mount();
+        const manage = root.container.queryAll(n => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel === t('credits.manage'));
+        expect(manage).toHaveLength(1);
+        await click(manage[0]);
+        expect(openURL).toHaveBeenCalledWith(url);
+    } finally { Object.assign(mockBilling, { generationSource: undefined, managementURL: null }); }
+});
 test('a failed plan-credits load shows an error with a retry beside the plan cards; retrying loads the amounts', async () => {
     mockPlans = async () => { throw new Error('offline'); };
     await mount();

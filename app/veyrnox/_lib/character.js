@@ -121,7 +121,7 @@ const ALL_ODDLING_ARCHETYPES = [
     name: 'Pocket Atlas',
     hook: 'A compact colossus explaining tiny objects with globe-sized confidence.',
     accent: 'Small world strongman',
-    picks: { character_type: 'Human', gender: 'Non-binary', ethnicity_origin_base: 'Mixed', age: '30s', skin_tone: 'Rich Brown', body_type: 'Hyper-Muscular', height: 'Short', proportions: 'Huge Hands', hair: 'Short Hair', hair_color: 'Black', wardrobe_style: 'Ceremonial Sportswear', accessories: 'Object Jewellery', distinctive_features: 'Miniature Chair', rendering_style: 'Hyper-Realistic', oddling_name: 'Pocket Atlas', oddling_obsession: 'pocket globes, tiny furniture, and feats of strength too small for anyone else to notice', oddling_voice: 'Grand ceremony', oddling_show: 'Tiny field reports', oddling_rule: 'short hyper-muscular body, deliberately tiny head, cobalt suit with globe buttons, enormous hands holding a miniature chair' },
+    picks: { character_type: 'Human', gender: 'Male', ethnicity_origin_base: 'Mixed', age: '30s', skin_tone: 'Rich Brown', body_type: 'Hyper-Muscular', height: 'Short', proportions: 'Huge Hands', hair: 'Short Hair', hair_color: 'Black', wardrobe_style: 'Ceremonial Sportswear', accessories: 'Object Jewellery', distinctive_features: 'Miniature Chair', rendering_style: 'Hyper-Realistic', oddling_name: 'Pocket Atlas', oddling_obsession: 'pocket globes, tiny furniture, and feats of strength too small for anyone else to notice', oddling_voice: 'Grand ceremony', oddling_show: 'Tiny field reports', oddling_rule: 'short hyper-muscular body, deliberately tiny head, cobalt suit with globe buttons, enormous hands holding a miniature chair' },
   },
   {
     id: 'noodle-duke',
@@ -177,7 +177,7 @@ const ALL_ODDLING_ARCHETYPES = [
     name: 'Ziggy Receipt',
     hook: 'A lightning-haired auditor exposing the emotional cost of every purchase.',
     accent: 'Total: too much',
-    picks: { character_type: 'Human', gender: 'Non-binary', ethnicity_origin_base: 'Mixed', age: '20s', skin_tone: 'Olive', body_type: 'Slim', height: 'Tall', proportions: 'Long Torso', hair: 'Zigzag Cut', hair_color: 'Copper', wardrobe_style: 'Office Surrealist', accessories: 'Receipt Ribbons', distinctive_features: 'Receipt Train', rendering_style: 'Hyper-Realistic', oddling_name: 'Ziggy Receipt', oddling_obsession: 'hidden costs, loyalty-card confessions, and purchases that arrive with emotional paperwork', oddling_voice: 'Dry oracle', oddling_show: 'Five-second verdicts', oddling_rule: 'tall slim silhouette, copper lightning-bolt hair, ivory-and-red receipt couture, very long printed paper train' },
+    picks: { character_type: 'Human', gender: 'Male', ethnicity_origin_base: 'Mixed', age: '20s', skin_tone: 'Olive', body_type: 'Slim', height: 'Tall', proportions: 'Long Torso', hair: 'Zigzag Cut', hair_color: 'Copper', wardrobe_style: 'Office Surrealist', accessories: 'Receipt Ribbons', distinctive_features: 'Receipt Train', rendering_style: 'Hyper-Realistic', oddling_name: 'Ziggy Receipt', oddling_obsession: 'hidden costs, loyalty-card confessions, and purchases that arrive with emotional paperwork', oddling_voice: 'Dry oracle', oddling_show: 'Five-second verdicts', oddling_rule: 'tall slim silhouette, copper lightning-bolt hair, ivory-and-red receipt couture, very long printed paper train' },
   },
   {
     id: 'baron-boucle',
@@ -217,7 +217,7 @@ const ALL_ODDLING_ARCHETYPES = [
     name: 'Shelf Life',
     hook: 'A compact street-style archivist with a haircut wider than the trend cycle.',
     accent: 'Basics on display',
-    picks: { character_type: 'Human', gender: 'Non-binary', ethnicity_origin_base: 'Indian', age: '30s', skin_tone: 'Warm Brown', body_type: 'Pear', height: 'Very Short', proportions: 'Narrow Shoulders', hair: 'Shelf Cut', hair_color: 'Black', wardrobe_style: 'Modern Basics', rendering_style: 'Hyper-Realistic', oddling_name: 'Shelf Life', oddling_obsession: 'perfectly plain tees, red sneakers, and storing unpopular opinions in a very wide haircut', oddling_voice: 'Tender menace', oddling_show: 'Tiny field reports', oddling_rule: 'very short pear-shaped body with wide hips and sturdy legs, enormous flat black shelf hair, fitted lilac T-shirt, dark tight jeans, red sneakers' },
+    picks: { character_type: 'Human', gender: 'Female', ethnicity_origin_base: 'Indian', age: '30s', skin_tone: 'Warm Brown', body_type: 'Pear', height: 'Very Short', proportions: 'Narrow Shoulders', hair: 'Shelf Cut', hair_color: 'Black', wardrobe_style: 'Modern Basics', rendering_style: 'Hyper-Realistic', oddling_name: 'Shelf Life', oddling_obsession: 'perfectly plain tees, red sneakers, and storing unpopular opinions in a very wide haircut', oddling_voice: 'Tender menace', oddling_show: 'Tiny field reports', oddling_rule: 'very short pear-shaped body with wide hips and sturdy legs, enormous flat black shelf hair, fitted lilac T-shirt, dark tight jeans, red sneakers' },
   },
   {
     id: 'pip-parcel',
@@ -325,9 +325,6 @@ const CORE_CHARACTER_GROUPS = [
   { id: 'gender', tab: 'Face', label: 'Gender', options: [
       ['Female', 'female'],
       ['Male', 'male'],
-      ['Non-binary', 'non-binary character'],
-      ['Trans Man', 'transgender man'],
-      ['Trans Woman', 'transgender woman'],
   ] },
   { id: 'ethnicity_origin_base', tab: 'Face', label: 'Heritage', options: [
       ['African', 'african heritage'],
@@ -703,7 +700,9 @@ function continuityLock(picks) {
   const current = resolveExclusivePicks(picks);
   const original = resolveExclusivePicks(preset.picks);
   const changed = CHARACTER_GROUPS
-    .filter(({ id }) => (current[id] || '') !== (original[id] || ''))
+    .filter(({ id }) => (current[id] || '') !== (original[id] || '')
+      // A saved character whose gender option was removed has none now; that is not a change the person made.
+      && !(id === 'gender' && !current[id]))
     .map(({ label }) => label.toLowerCase());
   const name = oneLine(current.oddling_name, 40) || preset.name;
   const anchor = `character continuity lock: ${name} remains the exact same established fictional person; preserve all unchanged facial identity, age, heritage, skin tone, body proportions and distinctive details`;

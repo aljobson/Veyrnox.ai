@@ -1,6 +1,7 @@
 import { getCacheUser, userDocStorage } from './appCache';
 import type { CacheStorage } from './cache';
 import { validDocument, type ProjectDocument } from './editorBridge';
+import { repairPresetBrightness } from './editorFilterPresets';
 
 export interface EditorDraft {
     owner: string;
@@ -16,7 +17,8 @@ export async function readDraft(id: string, storage: CacheStorage = userDocStora
     if (raw === null) return null;
     try {
         const draft = JSON.parse(raw) as EditorDraft;
-        if (draft.owner && draft.owner === getCacheUser() && draft.projectId === id && Number.isSafeInteger(draft.baseRevision) && draft.baseRevision >= 0 && Number.isFinite(draft.updatedAt) && validDocument(draft.document, id)) return draft;
+        if (draft.owner && draft.owner === getCacheUser() && draft.projectId === id && Number.isSafeInteger(draft.baseRevision) && draft.baseRevision >= 0 && Number.isFinite(draft.updatedAt) && validDocument(draft.document, id))
+            return { ...draft, document: repairPresetBrightness(draft.document) };
     } catch { /* Invalid records are removed without logging their contents. */ }
     await removeDraft(id, storage);
     return null;

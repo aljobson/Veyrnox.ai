@@ -57,6 +57,15 @@ test.each(Object.keys(sheets))('every slider in the %s sheet takes the touch whe
     for (const node of sliders()) expect(node.props.onStartShouldSetResponder(at(100, 20))).toBe(true);
 });
 
+test('choosing a filter saves a visible picture and says the phone preview does not show it', async () => {
+    const onPatch = jest.fn();
+    await act(async () => root.render(<EditorFiltersSheet visible clip={clip} onClose={jest.fn()} onPatch={onPatch} />));
+    const mono = root.container.queryAll(node => typeof node.props.onClick === 'function' && /mono/i.test(node.props.accessibilityLabel ?? ''))[0];
+    await act(async () => mono.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(onPatch).toHaveBeenCalledWith({ filter: { brightness: 1, contrast: 1.16, saturate: 0, hue: 0, blur: 0 } });
+    expect(root.container.queryAll(node => node.children.includes(t('editorLook.preview')))).toHaveLength(1);
+});
+
 test.each([['Volume', { volume: .5 }], ['Fade in', { fadeIn: 23 }], ['Fade out', { fadeOut: 23 }]] as const)(
     'dragging %s changes the clip once, when the finger lifts', async (label, patch) => {
         const onPatch = jest.fn();

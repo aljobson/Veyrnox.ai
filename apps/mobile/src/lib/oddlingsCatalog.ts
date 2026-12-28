@@ -56,8 +56,8 @@ export const BODY_TYPE_TILE_STYLES = Object.freeze(['Curvy', 'Heavy', 'Fat', 'At
 export const PROPORTIONS_TILE_STYLES = Object.freeze(['Natural', 'Tiny Torso', 'Huge Hands', 'No Visible Neck', 'Long Neck', 'Wide Shoulders', 'Narrow Shoulders', 'Long Torso', 'Tiny Hands']);
 export const EXAGGERATION_TILE_STYLES = Object.freeze(['Natural', 'Bold', 'Extreme']);
 // Heritage: stylised 3D busts. Every option has a picture.
-// Gender: grey mannequin busts; Trans Man and Trans Woman carry a small trans-flag pin so they differ from Male and Female.
-export const GENDER_TILE_STYLES = Object.freeze(['Female', 'Male', 'Non-binary', 'Trans Man', 'Trans Woman']);
+// Gender: grey mannequin busts. Every option has a picture.
+export const GENDER_TILE_STYLES = Object.freeze(['Female', 'Male']);
 export const ETHNICITY_TILE_STYLES = Object.freeze(['African', 'Asian', 'European', 'Indian', 'Middle Eastern', 'Mixed']);
 export const MOUTH_TILE_STYLES = Object.freeze(['Large Mouth', 'No Teeth', 'Unique Teeth', 'Gap Teeth', 'Gold Tooth', 'Bright Smile', 'Sharp Teeth', 'Forked Tongue', 'Two Tongues', 'Crooked Teeth', 'Small Mouth']);
 
