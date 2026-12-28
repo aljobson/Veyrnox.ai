@@ -168,3 +168,19 @@ A yearly plan is paid once and credited month by month (0383). A store refund re
 - A refund counts however late it arrives. It used to be ignored once the plan had expired, or after any later event, and the expiry a refund causes can arrive first. Now it is out of date only when a newer payment has been credited, and then it takes nothing.
 
 The known limit in amendment 10 still holds: a refund with no newer credited payment reverses the latest payment, whichever payment the store refunded. So a yearly payment refunded after a change to a monthly plan takes the monthly plan's current credits, and one refunded after the next year was paid ends that year. A flagged plan is still left for an operator.
+
+## Amendment 12 (2026-12-28): a plan change takes effect when it is paid for
+
+RevenueCat sends `PRODUCT_CHANGE` when a change is made or scheduled, [not when it takes effect](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields). A `RENEWAL` (Apple) or `INITIAL_PURCHASE` (Google) follows when it does. We used to count the notice as that payment and replace the plan, its credits and its period. So a lower plan scheduled for next year cut the monthly credits of the year already paid for, a higher one raised them unpaid, a Publish year just paid for could take the end date of the weekly plan before it, and a notice stamped after its own payment made that payment out of date, so it credited nobody.
+
+Migration 0774, for Generation and Publish plans:
+
+- The notice is recorded and turns renewal back on for a live plan. It never creates, revives, replaces or extends a plan. Price, credits, period and event order stay as the last payment left them, and an unpaid plan stays unpaid. The payment that follows brings the new plan.
+- A notice for a plan we have not seen is answered with an error, so RevenueCat sends it again once the purchase is in.
+- A "renewal off" event older than the notice is out of date, as it was before.
+
+This also settles the deviation disclosed in ADR-0346.
+
+**To confirm in the sandbox before sales open:** RevenueCat's docs do not say that the `RENEWAL` after a change carries the new product in `product_id`. The code relies on it, as it did before.
+
+**To check before Android sales open:** a change made in Google Play can arrive as a purchase with a new original transaction while the old plan is still live. That purchase is flagged for an operator and credits nobody, as before.

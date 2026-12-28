@@ -67,11 +67,14 @@ export async function testUltraRetirement(c) {
     assert.equal((await event(delayed, { type: 'uncancellation' })).ok, true);
     assert.equal((await subscription(delayed)).credits, 2411);
     assert.equal((await event(delayed, { plan: 'unmapped.monthly', type: 'renewal' })).code, 'PLAN_NOT_FOUND');
-    // Switching away takes the target snapshot; active tier and interval changes keep working.
+    // A plan change is only a notice (0774): Ultra keeps its snapshot until the payment for the new plan, which takes the
+    // target's. test-yearly-store-refund.mjs covers a change of interval.
     assert.equal((await event(delayed, { plan: 'starter.monthly', type: 'product_change' })).ok, true);
+    assert.deepEqual(await subscription(delayed), { plan_id: 'ultra-monthly', price_usd_cents: 12800, credits: 2411, status: 'active' });
+    assert.equal((await event(delayed, { plan: 'starter.monthly', type: 'renewal' })).granted, 2000);
     assert.deepEqual(await subscription(delayed), { plan_id: 'starter-monthly', price_usd_cents: 1900, credits: 2000, status: 'active' });
-    assert.equal((await event(delayed, { plan: 'plus.annual', type: 'product_change' })).ok, true);
-    assert.deepEqual(await subscription(delayed), { plan_id: 'plus-yearly', price_usd_cents: 56900, credits: 6200, status: 'active' });
+    assert.equal((await event(delayed, { plan: 'plus.monthly', type: 'renewal' })).granted, 6200);
+    assert.equal((await subscription(delayed)).plan_id, 'plus-monthly');
     for (const purchased of [null, cutoff, after]) assert.equal((await event(delayed, { type: 'renewal', purchased })).code, 'PLAN_NOT_FOUND');
     assert.equal((await event(delayed, { type: 'product_change', purchased: before })).code, 'PLAN_NOT_FOUND', 'scheduled changes never prove payment');
     // Effective Starter -> Ultra transitions bought before retirement and delivered later.

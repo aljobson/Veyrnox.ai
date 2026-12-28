@@ -107,6 +107,7 @@ on:
       - "scripts/test-store-trial-credits.mjs"
       - "scripts/test-moved-store-subscriptions.mjs"
       - "scripts/test-yearly-store-refund.mjs"
+      - "scripts/test-scheduled-plan-change.mjs"
       - "scripts/test-subscription-renewal.mjs"
       - "scripts/test-chat-turns.mjs"
       - "scripts/test-chat-long-text.mjs"
@@ -418,6 +419,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-store-trial-credits.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-moved-store-subscriptions.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-yearly-store-refund.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-scheduled-plan-change.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-subscription-renewal.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-subscription-webhook-ordering.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-chat-turns.mjs
