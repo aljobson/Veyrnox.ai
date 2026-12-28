@@ -43,12 +43,12 @@ test('every sample selects only the exact reviewed model and Veyrnox.ai examples
     assert.equal(transparent.input.output_format, 'png');
     for (const id of ['seedance-2.5','seedance-2.6']) {
         const audio = sampleRequest(plan(id, 'reference', { images: 0, audios: 1 }));
-        assert.deepEqual(audio.input.reference_audios, ['https://veyrnox.ai/review-samples/ambience.wav?slot=1']);
+        assert.deepEqual(audio.input.reference_audios, ['https://veyrnox.ai/examples/review-ambience.wav?slot=1']);
         assert.equal(audio.input.reference_images, undefined);
         const max = sampleRequest(plan(id, 'reference', { images: 30, videos: 10, audios: 10 }));
         assert.equal(new Set(max.input.reference_audios).size, 10);
         assert.equal(new Set(max.input.reference_videos).size, 10);
-        assert.ok(max.input.reference_videos.every(url => url.startsWith('https://veyrnox.ai/review-samples/ornament.mp4?slot=')));
+        assert.ok(max.input.reference_videos.every(url => url.startsWith('https://veyrnox.ai/examples/review-ornament.mp4?slot=')));
         for (const mode of Object.keys(reviewModes(id))) {
             const sample = plan(id, mode);
             const direct = sampleRequest(sample, true);
