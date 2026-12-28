@@ -1,5 +1,6 @@
 import { acceptOffer, confirmAccepted, matchesAccepted } from '../src/billing/acceptedOffer';
-import { verifiedProduct, subscriptionDays, chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, paidPublishPackages, planEntitled, resolvePaidPlans, restoreVerdict, stayTermsOk } from '../src/billing/paidOffer';
+import { generationPackages, parseGenerationCatalog } from '../src/lib/billing';
+import { verifiedProduct, subscriptionDays, chooseOnCadence, initialSelection, offerFingerprint, packageForPlan, paidOnlyTerms, paidPublishPackages, planEntitled, resolvePaidPlans, restoreVerdict, stayTermsOk } from '../src/billing/paidOffer';
 
 const product = (identifier: string, extra: Record<string, unknown> = {}) => ({ identifier, title: identifier, price: 9.99, priceString: '£9.99', currencyCode: 'GBP', ...extra });
 const pkg = (id: string, productId: string, extra: Record<string, unknown> = {}) => ({ identifier: id, product: product(productId, extra) });
@@ -83,7 +84,7 @@ describe('resolvePaidPlans', () => {
     test('keeps only paid generation plans with an exact server grant, in tier then cadence order', () => {
         const { plans, withheld } = resolvePaidPlans(all, catalog);
         expect(plans.map(p => [p.id, p.grant])).toEqual([
-            ['lite-m', 1050], ['lite-y', 1050], ['starter-m', 2000], ['starter-y', 2000], ['plus-m', 6200],
+            ['ai.veyrnox.generation.lite.monthly', 1050], ['ai.veyrnox.generation.lite.annual', 1050], ['ai.veyrnox.generation.starter.monthly', 2000], ['ai.veyrnox.generation.starter.annual', 2000], ['ai.veyrnox.generation.plus.monthly', 6200],
         ]);
         expect(withheld).toBe(0);
     });
@@ -94,7 +95,7 @@ describe('resolvePaidPlans', () => {
     });
     test('an ambiguous grant (two catalog rows disagree) is withheld', () => {
         const { plans } = resolvePaidPlans(all, [...catalog, row('starter-monthly', 9999)]);
-        expect(plans.some(p => p.id === 'starter-m')).toBe(false);
+        expect(plans.some(p => p.id === 'ai.veyrnox.generation.starter.monthly')).toBe(false);
     });
     test('intro offers, Publish, packs, retired and duplicate products never reach the generation cards', () => {
         const { plans, withheld } = resolvePaidPlans([
@@ -104,15 +105,15 @@ describe('resolvePaidPlans', () => {
             pkg('starter-m', 'ai.veyrnox.generation.starter.monthly'), pkg('starter-m2', 'ai.veyrnox.generation.starter.monthly'),
             pkg('plus-m', 'ai.veyrnox.generation.plus.monthly'),
         ], catalog);
-        expect(plans.map(p => p.id)).toEqual(['plus-m']);
+        expect(plans.map(p => p.id)).toEqual(['ai.veyrnox.generation.plus.monthly']);
         expect(withheld).toBe(4);
     });
     test.each([
         ['missing', { trialDays: null }], ['a trial', { trialDays: 7 }], ['the wrong period', { interval: 'year' }], ['no period', { interval: null }],
     ])('a plan whose server row has %s is withheld (numeric zero trial and matching period required)', (_name, extra) => {
         const { plans } = resolvePaidPlans(all, catalog.map(item => item.id === 'starter-monthly' ? row(item.id, item.credits, extra) : item));
-        expect(plans.some(p => p.id === 'starter-m')).toBe(false);
-        expect(plans.some(p => p.id === 'starter-y')).toBe(true);
+        expect(plans.some(p => p.id === 'ai.veyrnox.generation.starter.monthly')).toBe(false);
+        expect(plans.some(p => p.id === 'ai.veyrnox.generation.starter.annual')).toBe(true);
     });
     test('a Google Play plan whose default option is a free trial never becomes a card', () => {
         const { plans } = resolvePaidPlans([pkg('starter-m', 'ai.veyrnox.generation.starter.monthly:monthly', { defaultOption: option({ freePhase: phase(0) }) })], catalog);
@@ -135,16 +136,16 @@ describe('resolvePaidPlans', () => {
 describe('selection', () => {
     const { plans } = resolvePaidPlans(all, catalog);
     test('opens on monthly Starter', () => {
-        expect(initialSelection(plans)).toEqual({ cadence: 'month', chosenId: 'starter-m' });
+        expect(initialSelection(plans)).toEqual({ cadence: 'month', chosenId: 'ai.veyrnox.generation.starter.monthly' });
     });
     test('falls back to yearly, then the first eligible plan', () => {
-        expect(initialSelection(plans.filter(p => p.interval === 'year'))).toEqual({ cadence: 'year', chosenId: 'starter-y' });
-        expect(initialSelection(plans.filter(p => p.generationPlan === 'plus'))).toEqual({ cadence: 'month', chosenId: 'plus-m' });
+        expect(initialSelection(plans.filter(p => p.interval === 'year'))).toEqual({ cadence: 'year', chosenId: 'ai.veyrnox.generation.starter.annual' });
+        expect(initialSelection(plans.filter(p => p.generationPlan === 'plus'))).toEqual({ cadence: 'month', chosenId: 'ai.veyrnox.generation.plus.monthly' });
         expect(initialSelection([])).toEqual({ cadence: 'month', chosenId: null });
     });
     test('a cadence change keeps the tier when it exists, otherwise clears the choice', () => {
-        expect(chooseOnCadence(plans, 'starter-m', 'year')).toBe('starter-y');
-        expect(chooseOnCadence(plans, 'plus-m', 'year')).toBeNull();
+        expect(chooseOnCadence(plans, 'ai.veyrnox.generation.starter.monthly', 'year')).toBe('ai.veyrnox.generation.starter.annual');
+        expect(chooseOnCadence(plans, 'ai.veyrnox.generation.plus.monthly', 'year')).toBeNull();
         expect(chooseOnCadence(plans, null, 'year')).toBeNull();
     });
 });
@@ -253,5 +254,49 @@ describe('three-day store terms', () => {
         }) });
         expect(subscriptionDays(play(9990000), 'android')).toBe(3);
         expect(subscriptionDays(play(1000000), 'android')).toBeNull();
+    });
+});
+
+describe('weekly Generation plans', () => {
+    const weeklyPkg = pkg('$rc_weekly', 'ai.veyrnox.generation.starter.weekly', { price: 6.99, priceString: '£6.99' });
+    const server = { trial_days: 0, plans: [{ id: 'starter-monthly', billing_interval: 'month', credits: 2000 }],
+        store_plans: [{ id: 'starter-weekly', billing_interval: 'week', credits: 460 }] };
+    const offerings = { all: { generation: { availablePackages: [all[2]] }, generation_weekly: { availablePackages: [weeklyPkg] } } };
+
+    test('both store lists are sold together, weekly first, and monthly stays the opening choice', () => {
+        const { plans } = resolvePaidPlans(generationPackages(offerings), parseGenerationCatalog(server));
+        expect(plans.map(p => [p.productId, p.interval, p.grant])).toEqual([
+            ['ai.veyrnox.generation.starter.weekly', 'week', 460], ['ai.veyrnox.generation.starter.monthly', 'month', 2000]]);
+        expect(initialSelection(plans)).toEqual({ cadence: 'month', chosenId: 'ai.veyrnox.generation.starter.monthly' });
+        expect(chooseOnCadence(plans, 'ai.veyrnox.generation.starter.monthly', 'week')).toBe('ai.veyrnox.generation.starter.weekly');
+    });
+    test('without the server\'s weekly grant the weekly plan is withheld and monthly still sells', () => {
+        const { plans, withheld } = resolvePaidPlans(generationPackages(offerings), parseGenerationCatalog({ ...server, store_plans: undefined }));
+        expect(plans.map(p => p.interval)).toEqual(['month']);
+        expect(withheld).toBe(1);
+    });
+    test('a package name used in both store lists still buys the plan that was chosen', () => {
+        const sameName = { ...weeklyPkg, identifier: all[2].identifier };
+        const packages = generationPackages({ all: { ...offerings.all, generation_weekly: { availablePackages: [sameName] } } });
+        const { plans } = resolvePaidPlans(packages, parseGenerationCatalog(server));
+        expect(plans.map(p => packageForPlan(packages, p)?.product.identifier)).toEqual(plans.map(p => p.productId));
+        expect(new Set(plans.map(p => p.productId)).size).toBe(2);
+        expect(new Set(plans.map(p => p.id)).size).toBe(2);
+        const [weekly, monthly] = plans;
+        expect(chooseOnCadence(plans, monthly.id, 'week')).toBe(weekly.id);
+        expect(chooseOnCadence(plans, weekly.id, 'month')).toBe(monthly.id);
+        expect(plans.find(p => p.id === initialSelection(plans).chosenId)?.interval).toBe('month');
+        expect(packageForPlan(packages, null)).toBeUndefined();
+    });
+    test('without a weekly store list nothing changes', () => {
+        expect(generationPackages({ all: { generation: offerings.all.generation } })).toEqual([all[2]]);
+        expect(generationPackages(null)).toEqual([]);
+    });
+    test('the store handoff rechecks the weekly grant against a fresh server list', async () => {
+        const accepted = acceptOffer(weeklyPkg, 'generation', 460)!;
+        const api = (value: unknown) => ({ request: async <T,>() => value as T });
+        expect(await confirmAccepted(weeklyPkg, accepted, api(server))).toBe(true);
+        expect(await confirmAccepted(weeklyPkg, accepted, api({ ...server, store_plans: [{ id: 'starter-weekly', billing_interval: 'week', credits: 400 }] }))).toBe(false);
+        expect(await confirmAccepted(weeklyPkg, accepted, api({ ...server, store_plans: [] }))).toBe(false);
     });
 });
