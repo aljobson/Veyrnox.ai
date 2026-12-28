@@ -4,16 +4,15 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View
 
 import type { ApiClient } from '../lib/api';
 import { formatLocale, t } from '../lib/i18n';
-import { libraryChoices, type LibraryChoice } from '../lib/librarySource';
+import { libraryChoices, type LibraryChoice, type LibraryKind } from '../lib/librarySource';
 import { fetchCatalogCached, mediaApi, type CatalogModel, type Job, type JobPage } from '../lib/media';
-import type { SlotKind } from '../lib/sources';
 import { colors } from '../theme';
 import { JobThumb, useAssetLinks } from './JobThumb';
 
 interface Props {
     readonly editorSheet?: boolean;
     readonly api: ApiClient;
-    readonly kind: SlotKind;
+    readonly kind: LibraryKind;
     readonly onPick: (choice: LibraryChoice) => void;
     readonly onClose: () => void;
 }
@@ -54,7 +53,7 @@ export function LibraryChooser({ api, kind, onPick, onClose, editorSheet }: Prop
     const content = (
             <View style={[styles.sheet, editorSheet && { flex: 1 }]} onAccessibilityEscape={onClose}>
                 <View style={styles.bar}>
-                    <Text style={styles.title} accessibilityRole="header">{t('libsrc.title')}</Text>
+                    <Text style={styles.title} accessibilityRole="header">{t(kind === 'music' || kind === 'sound' ? `libsrc.title.${kind}` : 'libsrc.title')}</Text>
                     <Pressable accessibilityRole="button" accessibilityLabel={t('oddlings.build.done')} style={styles.done} onPress={onClose}>
                         <Text style={styles.doneText}>{t('oddlings.build.done')}</Text>
                     </Pressable>
