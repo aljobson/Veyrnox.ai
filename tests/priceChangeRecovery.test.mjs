@@ -7,6 +7,7 @@ import * as attach from '../lib/createAttach.mjs';
 import * as settings from '../app/veyrnox/_lib/generationSettings.js';
 import * as batch from '../app/veyrnox/_lib/imageBatch.js';
 import * as free from '../app/veyrnox/_lib/freeAllowance.js';
+import * as performanceSubmit from '../app/veyrnox/_lib/performanceSubmit.js';
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 test('explicit catalog reload bypasses HTTP cache and replaces the shown price', async t => {
@@ -67,7 +68,7 @@ test('EditSheet refreshes a refused price and shows the new cost before retry', 
     const shapes = await import('../lib/videoShape.mjs');
     const h = hookHarness();
     const calls = [], reads = [], submitted = [];
-    class GatewayError extends Error { constructor() { super('price_changed'); this.code = 'price_changed'; } }
+    class GatewayError extends Error { constructor() { super('price_changed'); this.code = 'price_changed'; this.status = 409; } }
     t.mock.method(globalThis, 'fetch', async (url, options) => {
         reads.push({url, options});
         return {ok:true, json:async () => ({models:[{id:'clip-edit',credits:5}]})};
@@ -78,6 +79,7 @@ test('EditSheet refreshes a refused price and shows the new cost before retry', 
         '../../../lib/videoShape.mjs':shapes,
         '../../../lib/i18n/translate.mjs':{pluralKey:(_t,_locale,key) => key,tOr:(_t,key) => key},
         '../_lib/smartCut':smartCut, '../_lib/jobHistory':{pushJobHistory() {}},
+        '../_lib/performanceSubmit':performanceSubmit,
         './Modal':{Modal:'modal'},
         '../_lib/gateway':{GatewayError,makeIdempotencyKey:() => `key-${calls.length}`,
             gatewayFetch:async (path, options) => {
