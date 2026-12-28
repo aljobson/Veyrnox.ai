@@ -131,6 +131,8 @@ async function applySubscription(cfg, p) {
         }, cfg);
         if (res && res.ok === true) {
             await markProcessed(cfg, SOURCE, p.eventId);
+            // Restored on another account and paid again there (0772): kept in the log for support.
+            if (res.moved) console.warn(LOG, 'subscription moved to another account:', p.eventId, res.subscription_id);
             if (res.flagged) {
                 // Paid in the store while another plan was live: not entitled, needs an operator refund.
                 console.error(LOG, 'subscription flagged, needs refund:', p.eventId, p.channel, p.productId);
