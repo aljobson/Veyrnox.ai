@@ -166,6 +166,18 @@ const cases = {
         await event(u, otx, 'activate', 'product_change', 3.5, { plan: 'starter' });
         assert.equal((await sub(otx)).cancel_at_period_end, true, 'an older notice does not turn it back on');
     },
+    async 'another customer changing plan does not touch this one turning renewal off'() {
+        const { u, otx } = await yearly('plus'); const other = await yearly('plus');
+        await event(other.u, other.otx, 'activate', 'product_change', 3, { plan: 'starter' });
+        assert.equal((await event(u, otx, 'cancel_at_period_end', 'cancellation', 2)).stale, false);
+        assert.equal((await sub(otx)).cancel_at_period_end, true);
+        const [a, b] = [await user(), await user()]; const [mine, theirs] = [`otx_${hex()}`, `otx_${hex()}`];
+        await publish(a, mine, 'activate', 'initial_purchase', 1);
+        await publish(b, theirs, 'activate', 'initial_purchase', 1);
+        await publish(b, theirs, 'activate', 'product_change', 3, { period: 'annual' });
+        assert.equal((await publish(a, mine, 'cancel_at_period_end', 'cancellation', 2)).stale, false);
+        assert.equal((await publishSub(mine)).cancel_at_period_end, true);
+    },
     async 'a notice naming a second account leaves the plan where it is'() {
         const { u, otx } = await yearly('starter'); const other = await user();
         const change = await event(other, otx, 'activate', 'product_change', 2, { plan: 'plus' });
