@@ -345,7 +345,7 @@ function ActiveSubscription({ offering, source, periodEnd, managementURL, canMan
             {period ? <Text variant="body" tone="secondary">{period}</Text> : null}
             <View style={styles.actions}>
                 {storeActive && managementURL ? <Button variant="primary" accessibilityRole="link" label={t('billing.paywall.manageStore')}
-                    disabled={!canManage} onPress={() => { void Linking.openURL(managementURL); }} /> : null}
+                    disabled={!canManage} onPress={() => { void Linking.openURL(managementURL).catch(() => undefined); }} /> : null}
                 {webActive ? <Button variant={storeActive ? 'secondary' : 'primary'} label={t('billing.paywall.manageWeb')} disabled={!canManage} onPress={onManageWeb} /> : null}
                 <Button variant="secondary" label={t('common.close')} onPress={onClose} />
             </View>

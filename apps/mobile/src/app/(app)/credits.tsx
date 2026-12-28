@@ -301,7 +301,7 @@ export default function Credits() {
             {busyId === 'restore' ? <PurchaseState kind="restoring" text={t('projectDocument.restoring')} /> : null}
             <Button variant="tertiary" accessibilityRole="button" disabled={!purchase.actions.restore || busyId !== null || !billing.canRestore} onPress={() => void restore()} textStyle={styles.accentInk} label={t('credits.restore')} loading={busyId === 'restore'} />
             {purchase.actions.manage && ([billing.generationSource, billing.publishSource].some(source => source === 'store' || source === 'both')) && billing.managementURL ? (
-                <Button variant="tertiary" accessibilityRole="link" onPress={() => void Linking.openURL(billing.managementURL as string)} textStyle={styles.accentInk} label={t('credits.manage')} />
+                <Button variant="tertiary" accessibilityRole="link" onPress={() => void Linking.openURL(billing.managementURL as string).catch(() => undefined)} textStyle={styles.accentInk} label={t('credits.manage')} />
             ) : null}
             <View style={styles.legal}>
                 {LEGAL_LINKS.slice(0, 2).map((item) => (
