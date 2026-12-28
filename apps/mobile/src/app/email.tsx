@@ -289,7 +289,7 @@ export default function EmailAuth() {
                     keyboardType="email-address"
                     textContentType="emailAddress"
                     returnKeyType="next"
-                    blurOnSubmit={false}
+                    submitBehavior="submit"
                     onSubmitEditing={() => passwordRef.current?.focus()}
                 />
                 {!pendingEmail && <TextField
