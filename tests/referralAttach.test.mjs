@@ -57,7 +57,7 @@ test('summary: returns the code, a count, Credit totals and the live terms, noth
     const net = network({ referral_code_for: { ok: true, code: CODE }, referral_summary: { ok: true, referred: 3, pending_credits: 157, earned_credits: 393, program: { percent: 15, months: 12, period_id: 'x' }, referee: 'x' } });
     try {
         const body = await (await get()).json();
-        assert.deepEqual(body, { enabled: true, code: CODE, referred: 3, pending: 157, earned: 393, program: { percent: 15, months: 12 } });
+        assert.deepEqual(body, { enabled: true, code: CODE, referred: 3, pending: 157, earned: 393, program: { percent: 15, months: 12 }, guide: false });
         assert.deepEqual(net.calls.map((c) => c.name), ['referral_code_for', 'referral_summary']);
         assert.deepEqual(net.calls[0].body, { p_auth_id: AUTH });
     } finally { net.restore(); }
@@ -66,8 +66,19 @@ test('summary: returns the code, a count, Credit totals and the live terms, noth
 test('summary: a database without the programme, or with it off, shows zero totals and no terms', () => withFlag('true', async () => {
     for (const summary of [{ ok: true, referred: 3 }, { ok: true, referred: 3, pending_credits: 0, earned_credits: 0, program: null }, { ok: true, referred: 3, pending_credits: -1, earned_credits: '5', program: { percent: '15' } }]) {
         const net = network({ referral_code_for: { ok: true, code: CODE }, referral_summary: summary });
-        try { assert.deepEqual(await (await get()).json(), { enabled: true, code: CODE, referred: 3, pending: 0, earned: 0, program: null }); } finally { net.restore(); }
+        try { assert.deepEqual(await (await get()).json(), { enabled: true, code: CODE, referred: 3, pending: 0, earned: 0, program: null, guide: false }); } finally { net.restore(); }
     }
+}));
+
+test('summary: says the public page is open only when its own switch is on', () => withFlag('true', async () => {
+    const before = process.env.APP_RUNTIME_FLAGS;
+    try {
+        for (const [flags, guide] of [['{"referralProgram":true}', true], ['{"referralProgram":false}', false], ['{}', false]]) {
+            process.env.APP_RUNTIME_FLAGS = flags;
+            const net = network({ referral_code_for: { ok: true, code: CODE }, referral_summary: { ok: true, referred: 0, program: { percent: 15, months: 12 } } });
+            try { assert.equal((await (await get()).json()).guide, guide, flags); } finally { net.restore(); }
+        }
+    } finally { if (before === undefined) delete process.env.APP_RUNTIME_FLAGS; else process.env.APP_RUNTIME_FLAGS = before; }
 }));
 
 test('summary: an unprovisioned account and a database failure answer with typed errors', () => withFlag('true', async () => {
