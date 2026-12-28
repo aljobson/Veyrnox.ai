@@ -91,6 +91,8 @@ export function StudioComposer(props) {
         aria-pressed={kindNow === kind} onClick={() => chooseKind(kind)}>{t('home.models.' + kind)}</button>)}
       {!refs.attached && CREATE_KINDS.filter(([kind]) => HANDED_OVER[kind]).map(([kind, key]) =>
         <button type="button" key={kind} onClick={() => chooseKind(kind)} aria-pressed={kindNow === kind}>{t(key)}</button>)}
+      {video && !refs.attached && <Link href={'/app/templates?collection=stories&stories=1#motion-templates'}
+        prefetch={false} target={prompt.trim() ? '_blank' : undefined} rel="noopener">{t('app.chat.skill.storyboard.name')}</Link>}
       <Link href="/app/chat">{say('assistant')}</Link>
     </div>}
     <form onSubmit={submit} {...refs.handlers} data-testid="home-prompt" className={styles.composer} aria-label={t('slip.aria')}>

@@ -4,6 +4,7 @@ import { openProject, projects } from '../app/veyrnox/_lib/motionProjects.mjs';
 import { motionTemplates, readMotion, shotPrompt, startMotion } from '../app/veyrnox/_lib/motionTemplates.mjs';
 import { storyBooks, storyFrame } from '../app/veyrnox/_lib/storyBooks.mjs';
 import { skillProject, storySkills } from '../app/veyrnox/_lib/storySkills.mjs';
+import { agentStories } from '../app/veyrnox/_lib/storyPresets.mjs';
 import { motionPricing } from '../app/veyrnox/_lib/motionDraft.js';
 
 function projectFor(book) {
@@ -61,5 +62,15 @@ test('story prices use whole-sequence eligibility and switch models when a photo
     project.scenes.at(-1).step='a'.repeat(200);
     const limit=shotPrompt(project,project.scenes.length-1).length-1;
     assert.equal(motionPricing([{...plain,promptMax:limit}],project,0,'video',false,'',5).total,null);
+  }
+});
+
+test('agent briefs fit the planner limit and open the same editable skill',()=>{
+  assert.equal(agentStories.length,12);
+  for(const starter of agentStories){
+    const skill=storySkills.find(item=>item.id===starter.id);
+    assert.ok(starter.brief.includes(skill.sample) && starter.brief.includes(skill.treatment));
+    assert.ok(starter.brief.length<=500);
+    assert.equal(new URL(starter.href,'https://veyrnox.ai').searchParams.get('storySkill'),skill.id);
   }
 });

@@ -5,6 +5,7 @@ import { collections, motionTemplates, startMotion } from '../_lib/motionTemplat
 import { motionQuote } from '../_lib/motionDraft.js';
 import { storySkills, skillProject } from '../_lib/storySkills.mjs';
 import { storyBooks } from '../_lib/storyBooks.mjs';
+import { Icon } from './Icon.js';
 import { StoryPoster } from './StoryPreview.js';
 import { button, field, primary } from './motionControls.js';
 
@@ -49,7 +50,7 @@ export default function MotionProjects({say,catalog,open,stories}) {
         return <li className="flex flex-col gap-3 rounded-xl border border-vx-border bg-vx-base p-4 text-sm" key={record.slug}>
           {book && <button type="button" className="group relative overflow-hidden rounded-lg text-start" onClick={()=>open(draft,record.slug,true)}>
             <StoryPoster book={book} />
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 to-transparent px-3 pb-3 pt-8 font-bold text-white">▶ {book.title}</span>
+            <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/95 to-transparent px-3 pb-3 pt-8 font-bold text-white"><Icon name="play" />{book.title}</span>
           </button>}
           <span className="text-xs text-vx-fg-muted">{item.collection} · {draft.ratio}</span>
           <strong className="flex-1">{record.subject}</strong>
