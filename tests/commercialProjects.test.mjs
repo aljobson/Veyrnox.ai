@@ -45,7 +45,7 @@ test('every commerce card has a unique destination, editable angles and a review
     const prompt=shotPrompt(picked,1,brief.kind);
     assert.ok(prompt.includes(picked.subject) && prompt.includes(brief.steps[2]));
     assert.ok(!prompt.includes('SKU-314') && !prompt.includes(brief.subject));
-    assert.equal(selectedAngles(project,[0,1,2,3]),null);
+    assert.equal(selectedAngles(project,project.scenes.map((_,index)=>index)),null);
   }
 });
 

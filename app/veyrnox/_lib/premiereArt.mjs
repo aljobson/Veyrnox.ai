@@ -298,9 +298,13 @@ export function paintPremiere(c, key, shot, phase) {
       });break;
     case 'midnight':
       tree(-100,132,2.45,true);
-      oval(87,115,66,35,'#df8349');oval(134,96,34,33,'#f79a58');
-      path([102,85,111,48,130,75,154,47,165,93],'#f79a58');
-      for(const j of [-1,1])path([135+j*11-6,96,135+j*11,99,135+j*11+6,96],ink,3);
+      oval(87,115,66,35,'#df8349');
+      place(134,96,1,0,()=>{
+        oval(0,0,34,33,'#f79a58');
+        // Ear tips and closed eyes relative to the centre of the cat's face.
+        path([-32,-11,-23,-48,-4,-21,20,-49,31,-3],'#f79a58');
+        for(const j of [-1,1])path([j*11-5,0,j*11+1,3,j*11+7,0],ink,3);
+      });
       gift(-36,125,.87,green);gift(-6,-98+189*progress,1.02);break;
     case 'window':
       for(let i=-2;i<=2;i++)house(i*112,93,.83);
