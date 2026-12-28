@@ -71,7 +71,7 @@ All server values below were read from **`wrangler.jsonc` at the pinned checkout
 
 | Worker setting | Production `vars` | Staging `env.staging.vars` |
 |----------------|-------------------|----------------------------|
-| Store recording: `storeBilling` in `APP_RUNTIME_FLAGS` (production) or `STORE_BILLING_ENABLED` (staging) | `false` | `true` |
+| Store recording: `storeBilling` in `APP_RUNTIME_FLAGS` (production) or `STORE_BILLING_ENABLED` (staging) | `true` (sales, `storeSales`, still `false`) | `true` |
 | `STORE_BILLING_ALLOW_SANDBOX` | Absent; never set | `true` |
 | `PUSH_NOTIFICATIONS_ENABLED` | Absent/off | `true` |
 | `ACCOUNT_DELETION_ENABLED` | Absent/off | Absent/off |

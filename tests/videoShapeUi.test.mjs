@@ -8,6 +8,7 @@ import * as shapes from '../lib/videoShape.mjs';
 import * as queries from '../lib/videoShapeQueries.mjs';
 import { serverRow } from '../app/veyrnox/_lib/libraryRows.js';
 import * as smartCut from '../app/veyrnox/_lib/smartCut.js';
+import * as performanceSubmit from '../app/veyrnox/_lib/performanceSubmit.js';
 import * as libraryFilter from '../app/veyrnox/_lib/libraryFilter.js';
 import { translator, pluralKey } from '../lib/i18n/translate.mjs';
 import english from '../lib/i18n/messages/app/en.mjs';
@@ -147,7 +148,7 @@ test('web finished warning names Landscape 1280x768 when 16:9 was requested', as
 test('applying a plan can change the shape anchor; planning blocks but Undo restores the snapshot', async () => {
     const sheet = hooks(), planner = hooks();
     const common = { '../../../components/I18nProvider': { useI18n: () => ({ t: key => key, locale: 'en' }) },
-        '../../../lib/i18n/locales.mjs': { localeTag: () => 'en' }, '../_lib/useAssetUrl': {}, '../_lib/smartCut': smartCut,
+        '../../../lib/i18n/locales.mjs': { localeTag: () => 'en' }, '../_lib/useAssetUrl': {}, '../_lib/smartCut': smartCut, '../_lib/performanceSubmit': performanceSubmit,
         '../../lib/authClient': { getStoredUserId: () => 'owner', onSessionChange: () => () => {} },
         '../_lib/smartCutSetupDraft.mjs': { readSmartCutSetupDraft: () => null, removeSmartCutSetupDraft() {}, smartCutSetupHasWork: () => false, writeSmartCutSetupDraft() {} },
         './SmartCutFeedback': { SmartCutFeedback: 'feedback' } };
@@ -269,7 +270,7 @@ test('no paid Smart Cut step is open while the clips\' sound is still being read
     const build = (audioFor) => {
         const sheet = hooks(), planner = hooks();
         const common = { '../../../components/I18nProvider': { useI18n: () => ({ t: key => key, locale: 'en' }) },
-            '../../../lib/i18n/locales.mjs': { localeTag: () => 'en' }, '../_lib/useAssetUrl': {}, '../_lib/smartCut': smartCut,
+            '../../../lib/i18n/locales.mjs': { localeTag: () => 'en' }, '../_lib/useAssetUrl': {}, '../_lib/smartCut': smartCut, '../_lib/performanceSubmit': performanceSubmit,
             '../../lib/authClient': { getStoredUserId: () => 'owner', onSessionChange: () => () => {} },
             '../_lib/smartCutSetupDraft.mjs': { readSmartCutSetupDraft: () => null, removeSmartCutSetupDraft() {}, smartCutSetupHasWork: () => false, writeSmartCutSetupDraft() {} },
             './SmartCutFeedback': { SmartCutFeedback: 'feedback' } };
