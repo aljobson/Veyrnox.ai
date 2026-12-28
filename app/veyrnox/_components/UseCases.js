@@ -8,17 +8,26 @@ import { useCatalog } from '../_lib/useCatalog.js';
 import { buildUseCases } from '../_lib/useCaseGroups.mjs';
 import { searchUseCases } from '../_lib/searchUseCases.mjs';
 import { motionText } from '../_lib/motionText.js';
+import { paintCard } from '../_lib/cardArt.mjs';
+import { studioCards } from '../_lib/studioCards.mjs';
 import { designs, paintDesign } from '../_lib/designFormats.mjs';
 import { renderMockup } from '../_lib/motionMockups.mjs';
 import { TemplatePreview } from './TemplatePreview.js';
 import s from './UseCases.module.css';
 
-function LayoutSample({product, design}) {
+function LayoutSample({product, design, artwork}) {
   const canvas=useRef(null);
   useEffect(()=>{
     const node=canvas.current;
     const c=node.getContext('2d');
     if (!c) return;
+    if (artwork) {
+      const card=studioCards.find(c=>c.id===artwork);
+      node.width=320;
+      node.height=card.group==='marks' ? 320 : 180;
+      paintCard(node,card,card.title,card.detail,card.accent || '#71f2cd');
+      return;
+    }
     const sample=designs.find(d=>d.id===design);
     const palette={accent:'#aa2936',ink:'#12231d',background:'#e1f3e6',photos:[],zoom:100,light:100,x:50,y:50};
     if (sample) {
@@ -33,15 +42,15 @@ function LayoutSample({product, design}) {
       paintDesign(art.getContext('2d'),{id:'print',w:400,h:400},{...palette,title:'Veyrnox.ai',detail:''});
       renderMockup(c,art,{product,background:'#b8cdc4',surface:'#fffcf6',contain:true,scale:98,rotation:0});
     }
-  },[product,design]);
-  return <canvas ref={canvas} className={s.layout} width={400} height={270} aria-hidden="true" />;
+  },[product,design,artwork]);
+  return <canvas ref={canvas} data-artwork={artwork ? "yes" : undefined} className={s.layout} width={400} height={270} aria-hidden="true" />;
 }
 
 function CaseCard({item,labels}) {
   const {href,poster,video,name,product,design,price}=item;
   return <li className={s.card}>
     <div className={s.visual}>
-      {product || design ? <LayoutSample product={product} design={design}/> :
+      {item.artwork || product || design ? <LayoutSample artwork={item.artwork} product={product} design={design}/> :
         video ? <TemplatePreview src={video} poster={poster} name={name}/> :
           <img className={s.image} loading="lazy" src={poster} alt="" />}
       {item.sample && <span className={s.badge}>{labels.sample}</span>}
@@ -83,7 +92,7 @@ export function UseCases({section,presets,workspace=false}) {
   const [selected,setSelected]=useState('');
   const current=results.find(g=>g.id===selected)?.id || results[0]?.id;
   return <div className={s.page}>
-    <h1 className="sr-only">{labels.title}</h1>
+    <h1 className="sr-only">{t('app.useCases.title')}</h1>
     <div className={s.top}>
       <nav className={s.tabs} aria-label={labels.sections}>
         {caseTabs.map(([id,label])=><Link key={id} prefetch={false} aria-current={id===section ? 'page' : undefined}

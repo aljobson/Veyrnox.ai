@@ -63,7 +63,7 @@ export function buildUseCases(section, presets, models, say, labels = caseText) 
       if (!(clips ? card.group==='remixes' : ['marks','panels'].includes(card.group))) continue;
       const preview=remixMedia(card.id);
       add(card.group,labels[card.group],{name:card.name,poster:preview?.poster || studioPhotoPoster(card),
-        video:preview?.src || null, sample:!preview, href:editor({studioCard:card.id})});
+        video:preview?.src || null, artwork:photos ? card.id : null, sample:!photos && !preview, href:editor({studioCard:card.id})});
     }
   }
   if (clips || section==='photo-effects') {
@@ -98,6 +98,10 @@ export function buildUseCases(section, presets, models, say, labels = caseText) 
         keywords:shelves.map(s=>s.name || say(s.title)).join(' '),
         poster:poster || preview.poster,video:image ? null : preview.video,sample:true});
     }
+  }
+  if (video) {
+    const top=['videoTools','placements','commercial','product-showcase','social','skills','illustrated-shorts','close-detail'];
+    return [...top.map(id=>groups.get(id)).filter(Boolean), ...[...groups.values()].filter(group=>!top.includes(group.id))];
   }
   return [...groups.values()];
 }
