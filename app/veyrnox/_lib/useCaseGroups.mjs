@@ -96,7 +96,7 @@ export function buildUseCases(section, presets, models, say, labels = caseText) 
       const price=projectPrice(models,project,brief).total;
       add(id,labels[id] || group.name || say(group.title),{name,href,price,
         keywords:shelves.map(s=>s.name || say(s.title)).join(' '),
-        poster:poster || preview.poster,video:image ? null : preview.video,sample:true});
+        poster:poster || preview.poster,video:image ? null : preview.video,sample:!brief?.filmSeconds});
     }
   }
   if (video) {

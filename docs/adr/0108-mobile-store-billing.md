@@ -184,3 +184,16 @@ This also settles the deviation disclosed in ADR-0346.
 **To confirm in the sandbox before sales open:** RevenueCat's docs do not say that the `RENEWAL` after a change carries the new product in `product_id`. The code relies on it, as it did before.
 
 **To check before Android sales open:** a change made in Google Play can arrive as a purchase with a new original transaction while the old plan is still live. That purchase is flagged for an operator and credits nobody, as before.
+
+## Amendment 13 (2026-12-28): weekly plans on the App Store
+
+The owner brings weekly AI Generation plans back for the app paywall. Migration 0776 adds `lite-weekly` ($3.99, 250 credits a week), and reprices `starter-weekly` ($6.99, 460) and `plus-weekly` ($19.99, 1,430), which 0371 had withdrawn. The products are `ai.veyrnox.generation.{lite,starter,plus}.weekly`, with the same 3-day trial as the other plans.
+
+- Every plan keeps the 50% worst-case store margin of ADR-0343, and costs more per credit than its monthly plan, so a longer plan stays the better value. The migration refuses to apply otherwise.
+- A paid week grants its credits once and they end with the week. A yearly plan is still the only one credited by the sweep.
+- An upgrade is paid for and applied at once, and its week can end before the credits of the month it replaces. The grant refuses a period that is not newer, so that customer would have paid and received nothing. The replaced plan's remaining credits now go first, as they already do in every other plan change.
+- The app does not offer weekly yet: its product filter and its plan list know monthly and yearly only. That is a separate change, and it needs a plan list for the app that includes weekly.
+- The known limit in amendment 10 matters more here: a refund of an earlier week that arrives after the next one was paid still takes the current week.
+- App Store only. No Google Play product is mapped, and the website does not sell weekly. `list_credit_subscription_plans` leaves weekly out: the website's reader refuses more than ten plans, eight are active, and three more would have closed its plans page.
+- A weekly subscriber gets the standard 7 Audio downloads in each paid week (0506's default), about 30 a month. Starter monthly has 20.
+- Nothing is on sale until the products are approved in App Store Connect and the store sales switch is on.

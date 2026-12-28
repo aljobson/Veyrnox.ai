@@ -15,7 +15,7 @@ test('support is inert until the separately staged retirement migration', () => 
   assert.doesNotMatch(code(support), /UPDATE public\.credit_subscription_plans|SET active\s*=\s*false/);
   assert.match(retirement, /SET active = false, retired_at = COALESCE\(retired_at, now\(\)\)/);
   assert.match(retirement, /WHERE id IN \('ultra-monthly', 'ultra-yearly'\);\s*GET DIAGNOSTICS affected = ROW_COUNT;\s*IF affected <> 2 THEN/);
-  assert.match(retirement, /WHERE active\) <> 6/);
+  assert.match(retirement, /WHERE active AND billing_interval <> 'week'\) <> 6/);
   for (const sql of [support, retirement]) {
     assert.match(code(sql), /BEGIN;[\s\S]*COMMIT;/);
     assert.doesNotMatch(code(sql), /DELETE FROM public\.(credit_subscription_plans|credit_subscription_store_products)/);

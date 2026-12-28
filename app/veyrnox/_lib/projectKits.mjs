@@ -3,6 +3,7 @@ import { specialistPlans, specialistTreatment, storyCollections } from '../../..
 import { productRoutes } from '../../../lib/i18n/messages/motion/productRoutes.mjs';
 import { placementBriefs } from '../../../lib/i18n/messages/motion/placementBriefs.mjs';
 import { collectionGuide, guideTitleKeys } from '../../../lib/i18n/messages/motion/collectionGuide.mjs';
+import { projectFilmSeconds } from './motionMedia.mjs';
 import { projects, openProject } from './motionProjects.mjs';
 import { motionTemplates, startMotion } from './motionTemplates.mjs';
 import { studioCards, studioPhotoPoster, studioProject } from './studioCards.mjs';
@@ -14,11 +15,14 @@ const photos=studioCards.filter(c=>['editorial','sets','products'].includes(c.gr
 const kits=new Map();
 for(const [key,[name,group,steps]] of projectShots){
   const record=projectsById.get(key);
+  const filmSeconds=projectFilmSeconds(key);
   kits.set(key,{key,name,group,steps,subject:record.subject,template:record.template,
+    ...(filmSeconds?{preview:key,filmSeconds}:{}),
     creative:true,guide:true,route:'motionProject',kind:'video'});
 }
 for(const plan of specialistPlans){
-  kits.set(plan.slug,{...plan,key:plan.slug,creative:true,guide:true,route:'kit',kind:'video'});
+  const filmSeconds=projectFilmSeconds(plan.slug);
+  kits.set(plan.slug,{...plan,...(filmSeconds?{preview:plan.slug,filmSeconds}:{}),key:plan.slug,creative:true,guide:true,route:'kit',kind:'video'});
 }
 for(const card of photos){
   const preview=studioPhotoPoster(card)?.match(/^\/motion-previews\/([a-z0-9-]+)\.jpg$/)?.[1];

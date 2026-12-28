@@ -70,7 +70,7 @@ function WorkspaceColors({ say, apply }) {
   );
 }
 
-function TemplatePreview({ base, template, say, video }) {
+function TemplatePreview({ base, name, say, video }) {
   const [status, setStatus] = useState('idle');
   function play() {
     const player = video.current;
@@ -81,7 +81,7 @@ function TemplatePreview({ base, template, say, video }) {
   return (
     <div className="relative flex min-w-0 items-center justify-center bg-vx-panel/50 p-3 md:p-6">
       <video ref={video} src={base + '.mp4'} poster={base + '.jpg'} preload="none" muted playsInline
-        controls={status === 'playing'} aria-label={template.name} onError={() => setStatus('error')}
+        controls={status === 'playing'} aria-label={name} onError={() => setStatus('error')}
         className="h-[clamp(10rem,38dvh,28rem)] w-full object-contain md:h-[min(76dvh,50rem)]" />
       {status !== 'playing' && <button type="button" onClick={play} aria-label={say(status === 'error' ? 'retryPreview' : 'play')}
         className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-black/55 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-vx-accent">
@@ -164,7 +164,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   }, [playing]);
   const [background, setBackground] = useState(null);
   const [reelError, setReelError] = useState(false);
-  const base = motionMedia(brief?.preview || template.id);
+  const previewId = brief?.preview || template.id;
+  const base = motionMedia(previewId);
   const reel = project.footage ? background : null;
   const [loading, setLoading] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -250,13 +251,13 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
     if (!editing || !base) return;
     const controller = new AbortController();
     let clip;
-    templateVideo(template.id, controller.signal).then(video => {
+    templateVideo(previewId, controller.signal, brief?.filmSeconds && brief.steps).then(video => {
       if (controller.signal.aborted) return video.close();
       clip = video;
       setBackground(video);
     }).catch(() => { if (!controller.signal.aborted) setReelError(true); });
     return () => { controller.abort(); clip?.close(); };
-  }, [base, template.id, editing]);
+  }, [base, previewId, brief, editing]);
   useEffect(() => () => pauseMotion(images, reel), [images, reel]);
   useEffect(() => {
     if (!editing || recording || loading) return;
@@ -513,11 +514,12 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
         </button>
         {book ? <StoryPlayer project={initial} say={say} suspended={!!sequence} /> :
           skill ? <ShotList project={project} patch={patch} say={say}/> :
-          <TemplatePreview video={preview} base={base} template={template} say={say} />}
+          <TemplatePreview video={preview} base={base} name={brief?.name || template.name} say={say} />}
         {brief ? <CommercialSetup pause={()=>preview.current?.pause()} brief={brief} project={project} patch={patch} catalog={catalog} pricing={pricing} say={say}
           review={plan=>{preview.current?.pause();setSequence(plan);}}
           edit={(chosen,offer)=>{
-            setProject(kind==='video'?withClipTiming(chosen,offer?.length):chosen);
+            const draft=kind==='video'?withClipTiming(chosen,offer?.length):chosen;
+            setProject(brief.filmSeconds ? {...draft,footage:true,transition:'cut'} : draft);
             setQuick(false);
           }}/> :
         <div className="flex min-w-0 flex-col gap-3 px-5 pt-5 md:gap-5 md:border-s md:border-vx-border md:px-7 md:pt-8 [@media(max-height:670px)]:gap-2">
