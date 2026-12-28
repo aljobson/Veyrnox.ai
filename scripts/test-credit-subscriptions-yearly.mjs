@@ -66,10 +66,10 @@ async function yearly(plan = 'starter-yearly') {
 try {
     await c.query('BEGIN');
 
-    // ── The four yearly plans exist and are active (0385), on App Store price points (0407). ──
+    // ── Lite, Starter and Plus yearly are active (0385) on App Store price points (0407); Ultra is retired (0777). ──
     const plans = await q(`SELECT id, price_usd_cents, credits, active FROM public.credit_subscription_plans WHERE billing_interval = 'year' ORDER BY price_usd_cents`);
     assert.deepEqual(plans.map((p) => [p.id, p.price_usd_cents, p.credits, p.active]),
-        [['lite-yearly', 9699, 1050, true], ['starter-yearly', 18299, 2000, true], ['plus-yearly', 56900, 6200, true], ['ultra-yearly', 123840, 13450, true]]);
+        [['lite-yearly', 9699, 1050, true], ['starter-yearly', 18299, 2000, true], ['plus-yearly', 56900, 6200, true], ['ultra-yearly', 123840, 13450, false]]);
 
     // ── Month 1 comes with the invoice and ends in a month, not a year. ──
     const a = await yearly();
