@@ -38,8 +38,27 @@ test('every sample selects only the exact reviewed model and Veyrnox.ai examples
         if (mode === 'edit') assert.equal(result.input.duration, -1);
     }
     assert.equal(sampleRequest(plan('seedance-2.6', 'reference', { images: 30 })).input.reference_images.length, 30);
-    assert.equal(sampleRequest(plan('seedance-2.5', 'reference', { audios: 1 })), null);
-    assert.equal(sampleRequest(plan('seedream-5-pro', 'image', { background: 'transparent' })), null);
+    const transparent = sampleRequest(plan('seedream-5-pro', 'image', { background: 'transparent' }));
+    assert.deepEqual(transparent.input.img_urls, ['https://veyrnox.ai/assistant/veyrnox-helper.png']);
+    assert.equal(transparent.input.output_format, 'png');
+    for (const id of ['seedance-2.5','seedance-2.6']) {
+        const audio = sampleRequest(plan(id, 'reference', { images: 0, audios: 1 }));
+        assert.deepEqual(audio.input.reference_audios, ['https://veyrnox.ai/review-samples/ambience.wav?slot=1']);
+        assert.equal(audio.input.reference_images, undefined);
+        const max = sampleRequest(plan(id, 'reference', { images: 30, videos: 10, audios: 10 }));
+        assert.equal(new Set(max.input.reference_audios).size, 10);
+        assert.equal(new Set(max.input.reference_videos).size, 10);
+        assert.ok(max.input.reference_videos.every(url => url.startsWith('https://veyrnox.ai/review-samples/ornament.mp4?slot=')));
+        for (const mode of Object.keys(reviewModes(id))) {
+            const sample = plan(id, mode);
+            const direct = sampleRequest(sample, true);
+            if (mode === 'upscale') { assert.equal(direct, null); continue; }
+            assert.deepEqual(direct.input, { ...sampleRequest(sample).input, direct_byteplus: true });
+            assert.equal(sampleRequest({ ...sample, values: { ...sample.values, direct_byteplus: true } }), null);
+        }
+    }
+    assert.equal(sampleRequest(plan('seedream-5.5'), true), null);
+    assert.equal(sampleRequest(plan('seedream-5-pro'), true), null);
     for (const invalid of [null, {}, { ...video, prompt: 'private' }, { ...video, id: ['seedance-2.6'] },
         { ...video, values: { ...video.values, img_urls: ['https://example.test/'] } },
         { ...video, values: { ...video.values, duration: 31 } }, { ...video, mode: 'constructor' }]) {
