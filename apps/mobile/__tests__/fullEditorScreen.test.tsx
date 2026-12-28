@@ -69,7 +69,7 @@ jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-router', () => ({ Stack: { Screen: ({ options }: any) => { mockStackOptions(options); return options?.headerRight?.() ?? null; } }, usePreventRemove: () => () => {}, useRouter: () => mockRouter }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => { mockScreenRender(); return { api: mockApi, beginSessionTask: mockBeginSessionTask }; } }));
 jest.mock('../src/components/editor/EditorMediaPreview', () => ({ EditorMediaPreview: ({ media, localUri }: any) => require('react').createElement(require('react-native').View, { accessibilityLabel: `Real preview ${media.name}`, testID: localUri }) }));
-jest.mock('../src/components/LibraryChooser', () => ({ LibraryChooser: ({ onPick }: any) => require('react').createElement(require('react-native').Pressable, { accessibilityRole: 'button', accessibilityLabel: 'Choose Library item', onPress: () => onPick({ jobId: '22222222-2222-2222-2222-222222222222', name: 'Library shot', createdAt: '2026-10-23T00:00:00Z' }) }) }));
+jest.mock('../src/components/LibraryChooser', () => ({ LibraryChooser: ({ onPick, kind }: any) => require('react').createElement(require('react-native').Pressable, { testID: `library-${kind}`, accessibilityRole: 'button', accessibilityLabel: 'Choose Library item', onPress: () => onPick({ jobId: '22222222-2222-2222-2222-222222222222', name: 'Library shot', createdAt: '2026-10-23T00:00:00Z' }) }) }));
 
 let root: Root;
 const visible = (text: string) => root.container.queryAll((node) => node.children.includes(text)).length > 0;
@@ -208,6 +208,19 @@ test('AI Edit opens the project Best Cut sheet while Cut, Sound, Text and Layers
     for (const label of ['Photo', 'Video', 'All layers']) expect(labelled(label)).toHaveLength(1);
     await press('Cut');
     expect(labelled('Add')).toHaveLength(1);
+});
+
+test.each([['Add sound', 'sound'], ['Music', 'music']])('%s opens its own Library list and adds the pick as audio', async (button, kind) => {
+    const previous = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, init) => path.endsWith('/asset') ? Promise.resolve({ url: 'https://example.com/song.wav', mime_type: 'audio/wav' }) : previous(path, init));
+    await renderSimple();
+    await press('Sound');
+    await press(button);
+    expect(labelled('Choose Library item').map(node => node.props.testID)).toEqual([`library-${kind}`]);
+    await press('Choose Library item');
+    await act(async () => jest.advanceTimersByTimeAsync(900));
+    const saved = JSON.parse(puts().at(-1)![1].body).document.timeline;
+    expect(saved.media['j-22222222-2222-2222-2222-222222222222']).toMatchObject({ name: 'Library shot', kind: 'audio' });
 });
 
 test('Back leaves a directly opened editor by returning to the Editor library', async () => {

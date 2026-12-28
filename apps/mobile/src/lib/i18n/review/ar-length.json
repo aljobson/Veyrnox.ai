@@ -1122,6 +1122,18 @@
     "ratio": 1.67
   },
   {
+    "id": "libsrc.kind.music",
+    "english": "music",
+    "translation": "محتوى موسيقي",
+    "ratio": 2.4
+  },
+  {
+    "id": "libsrc.kind.sound",
+    "english": "sounds",
+    "translation": "محتوى صوتي",
+    "ratio": 1.67
+  },
+  {
     "id": "menu.brandKit",
     "english": "Brand kit",
     "translation": "حزمة العلامة التجارية",
