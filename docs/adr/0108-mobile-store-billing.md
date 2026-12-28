@@ -122,6 +122,23 @@ Production still ignores sandbox events, so TestFlight purchases credit nobody. 
 
 **Open before sales (settled by amendment 10).** If one Apple account pays for a subscription under one Veyrnox account and then restores under another, RevenueCat can move the purchase, and its later events name the second account. `apply_store_generation_event` and `apply_store_publish_event` answer `SUBSCRIPTION_OWNED_BY_OTHER`, which the webhook treats as final: a refund then takes nothing back, and a paid renewal credits nobody. It needs a real store subscription, so it cannot happen while sales are closed. Packs are not affected, because a pack refund is found by its store transaction.
 
+## Amendment 9 (2026-12-28): Superwall also holds the store customer id
+
+RevenueCat now sends its events to a second company. On 2026-12-28 the owner created a Superwall account and had a RevenueCat webhook named "Superwall" added for every app in the project, production and sandbox. Told that the events carry the store customer id, and offered a pause, the owner chose to keep it running.
+
+**What this changes.** Decision 3 says the id is returned only to its signed-in owner. RevenueCat always held it as well; Superwall now does too. Each event carries the id (`app_user_id`, `original_app_user_id`, `aliases`), the product, price, currency, country, dates and store transaction ids. The app sets no RevenueCat customer attributes, so no name or email address is in them. Setting one later would send it to Superwall too.
+
+**The risk accepted.** Whoever has an account's id can make a store purchase under it and then refund it. For a pack, the clawback takes back Pack credits that account still holds, and Freezes the account if they fall short or if it has generated anything since that purchase that was not refunded. So an active account can be Frozen even when every credit is recovered. Someone inside Superwall, or with access to our Superwall account, could now do that. It needs open sales, a real payment and a refund the store grants, and it cannot move credits to anyone else.
+
+**What does not change.** Superwall decides nothing here. Credits still come only from RevenueCat's signed webhook to our server, and a Superwall outage affects no purchase. Its SDK is not in the app.
+
+**To stop it.** Pause or delete the "Superwall" webhook in RevenueCat. Ids already sent stay with Superwall until it deletes them, and `store_customers` has no way to replace an id.
+
+**Open before sales.** The [vendor register](../compliance/sub-processors.md) and the Privacy Policy (b078, b093, b094) now cover this; the policy names no supplier, as decided on 17 November. Still for the owner or counsel:
+- Superwall's data agreement, processing region, retention and deletion on request.
+- Whether legitimate interests is the right basis. The records are sent whatever a person chose under optional analytics.
+- The App Store privacy answers and `NSPrivacyCollectedDataTypePurchaseHistory` in `apps/mobile/app.json`, which give app functionality as the only purpose (ADR-0127).
+
 ## Amendment 10 (2026-12-28): a subscription restored on a second account
 
 RevenueCat's default is to transfer a purchase to the account that restores it, and later events can then name that account. Migration 0772 finds the plan by the store's original transaction instead of refusing the event:
