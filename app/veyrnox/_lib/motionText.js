@@ -2,6 +2,11 @@ import { tOr } from '../../../lib/i18n/translate.mjs';
 import { projectSubjects } from '../../../lib/i18n/messages/motion/en.mjs';
 
 const english = {
+  "graphicRefresh": "Refresh from file",
+  "graphicUnlink": "Unlink and edit",
+  "graphicLink": "Link a local CSV or TSV",
+  "graphicLinked": "This file stays on your device. Veyrnox.ai checks it again before saving. Closing the editor ends the link.",
+  "graphicChanged": "Your data changed. Review the new chart before saving again.",
   "graphicType": "Animate letters",
   "graphicChart": "Plot your data",
   "graphicExample": "Sample data",
