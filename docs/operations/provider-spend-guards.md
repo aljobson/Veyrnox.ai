@@ -4,21 +4,25 @@ The database reserves the catalog's worst-case wholesale cost before a paid or
 free job can be created. Reservations are never released by customer refunds,
 because a supplier may still bill an accepted request after Veyrnox refunds it.
 
-Provider ceilings added by migration `0329_provider_spend_and_submit_guards.sql`:
+Provider ceilings (migrations `0329`, `0434` and
+`0779_multi_customer_spend_limits.sql`):
 
 | Provider key | Rolling hour | UTC day |
 | --- | ---: | ---: |
+| Crun | $50 | $150 |
+| fal | $30 | $75 |
+| BytePlus | $10 | $25 |
 | GrsAI | $1 | $5 |
-| fal | $10 | $25 |
 | KIE | $10 | $25 |
 | OpenRouter video | $10 | $25 |
 | OpenRouter Chat | $10 | $25 |
 | OpenRouter Help | $1 | $5 |
 
-Migration `0434_abuse_cost_guards.sql` adds Crun and BytePlus to the same
-protected provider policy.
+These sit below the shared $75/hour and $250/day circuit breaker. One account may
+use $15/hour and $50/day across all suppliers. Every job counts, the owner's own
+test jobs included, so a large test batch uses the same room as customers.
 
-These sit below the shared $50/hour and $250/day circuit breaker. The policy
+The policy
 tables are not readable or writable by browser roles or by the Worker service
 role; an operator changes them through the protected database control plane.
 
