@@ -5,12 +5,11 @@ import { subscriptionHandler, subscriptionProjection, SUBSCRIPTION_CONSENT_VERSI
 
 const read = name => readFileSync(`packages/db/schema/supabase/${name}.sql`, 'utf8');
 const support = read('0548_store_retirement_support');
-// 0549 is held outside the migrations folder so apply-migrations cannot apply it with 0545 (ADR-0346).
-const retirement = readFileSync('docs/operations/0549_retire_ultra_plans.sql', 'utf8');
+const retirement = read('0777_retire_ultra_plans');
 const code = sql => sql.replace(/--[^\n]*/g, '');
 const sig = 'TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ';
 
-test('support is inert until the separately staged retirement migration', () => {
+test('support is inert and the retirement is its own migration', () => {
   assert.match(support, /ADD COLUMN IF NOT EXISTS retired_at TIMESTAMPTZ/);
   assert.doesNotMatch(code(support), /UPDATE public\.credit_subscription_plans|SET active\s*=\s*false/);
   assert.match(retirement, /SET active = false, retired_at = COALESCE\(retired_at, now\(\)\)/);

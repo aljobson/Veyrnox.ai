@@ -288,8 +288,8 @@ Apply at a quiet time. The migration locks first and aborts cleanly after five s
 that collides with it can fail and be retried. For up to five minutes after the apply the public price list can still
 show old prices (server cache); a send priced from it is refused as `price_changed` and charges nothing.
 
-The held statement `docs/operations/0549_retire_ultra_plans.sql` still expects the old plan credits
-(157/297/924). It must be updated to 1050/2000/6200 before it is ever promoted; as written it refuses to run.
+The held Ultra retirement expected the old plan credits (157/297/924). Migration 0777 carries it with
+1050/2000/6200 (ADR-0346 amendment 1).
 
 ## Accepted risks and rollback
 
