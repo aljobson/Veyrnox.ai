@@ -2274,6 +2274,12 @@
     "ratio": 1.7
   },
   {
+    "id": "optionLabels0.option38",
+    "english": "Age",
+    "translation": "Idade",
+    "ratio": 1.67
+  },
+  {
     "id": "optionLabels0.option39",
     "english": "20s",
     "translation": "20 a 29 anos",

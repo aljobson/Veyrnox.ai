@@ -62,7 +62,7 @@ import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, imageC
 import { loadVibe } from '../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../lib/creatorTaste';
 import { TemplatePromptReady } from '../templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../lib/privateTemplate'; import { hostOf, nearestAspect, parseRatio, activeTemplate, normalizeTemplateCarry, templateOnOriginalModel } from '../../lib/templateHandoff';
-import { buildCharacterPrompt, sanitizePicks, type Picks } from '../../lib/oddlingsBuilder';
+import { buildCharacterPrompt, isChildPicks, sanitizePicks, type Picks } from '../../lib/oddlingsBuilder';
 import { useBalance } from '../../lib/useBalance'; import { noteLocalSubmission, resizeLocalSubmissionBatch } from '../../lib/celebrate';
 import { shortfall } from '../../lib/lowBalance'; import { useFreeLeftState } from '../../lib/useFreeLeft';
 import { isAudioDriven, isSoundPass, isSpeechModel, missingNeedKey, missingRequiredSlots } from '../../lib/createModelKind';
@@ -308,7 +308,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const takesCamera = (kindOf(model.modality) === 'image' || isVideo) && textInput(model)?.key === 'prompt' && !isAudioDriven(model) && !isSoundPass(model), speech = isSpeechModel(model);
     // Character first, then the camera, as on the web. Both only rewrite the prompt.
     const withCharacter = takesCharacter && characterOn ? buildCharacterPrompt(prompt, character) : prompt === presetPrompt || prompt === recoveredPrompt ? prompt : prompt.trim();
-    const text = takesCamera && cameraOn ? buildCinemaPrompt(withCharacter, cinema) : withCharacter;
+    const text = takesCamera && cameraOn && !(takesCharacter && characterOn && isChildPicks(character)) ? buildCinemaPrompt(withCharacter, cinema) : withCharacter; // a child is drawn: no camera words
     const text_ = textInput(model);
     const promptTooLong = !!text_ && text.length > text_.max;
     const contract = swapScene ? null : loadedContract; const contractMissing = !swapScene && !!templateRouteContract(template?.id) && !contract;

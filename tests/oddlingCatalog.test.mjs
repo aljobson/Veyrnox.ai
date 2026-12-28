@@ -42,7 +42,7 @@ test('slider scales use exactly the group\'s own options, ordered smallest first
     assert.deepEqual([...scale].sort(), optionsOf(group).sort(), `${group}: scale does not match the group's options`);
   }
   assert.deepEqual(SLIDER_SCALES.height, ['Very Short', 'Short', 'Average', 'Tall', 'Very Tall']);
-  assert.deepEqual(SLIDER_SCALES.age, ['20s', '30s', '40s', '50s', '60s', '70+']);
+  assert.deepEqual(SLIDER_SCALES.age, ['Child 4-6', 'Child 7-9', 'Child 10-12', '20s', '30s', '40s', '50s', '60s', '70+']);
   for (const group of ['head_size', 'eye_size', 'foot_size']) assert.deepEqual(SLIDER_SCALES[group], ['Small', 'Medium', 'Large', 'Extra Large']);
 });
 

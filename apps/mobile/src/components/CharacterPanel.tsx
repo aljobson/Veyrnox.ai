@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { MIN_TARGET } from '../lib/a11y';
 import { plural, t } from '../lib/i18n';
-import { CATEGORIES, GROUPS, changePick, randomizeStyle, type Picks } from '../lib/oddlingsBuilder';
+import { CATEGORIES, GROUPS, changePick, childSafePicks, isChildPicks, randomizeStyle, type Picks } from '../lib/oddlingsBuilder';
 import { ds } from '../theme';
 import { CategoryList } from './oddlings/CategoryList';
 
@@ -14,10 +14,12 @@ interface Props {
     readonly onChange: (next: Picks) => void;
 }
 
-// The web's Character panel for image models (ADR-0176): traits become words in the prompt, so the same original adult
+// The web's Character panel for image models (ADR-0176): traits become words in the prompt, so the same original character
 // can be made again. It reuses the Oddlings builder's data, picker and rules (ADR-0158) and adds nothing of its own to
 // them. It changes the prompt only, never the model or the price.
-export function CharacterPanel({ on, picks, onToggle, onChange }: Props) {
+export function CharacterPanel({ on, picks: chosenPicks, onToggle, onChange }: Props) {
+    // A child shows only what a child may have; the other choices come back with an adult age.
+    const picks = childSafePicks(chosenPicks);
     const styles = useThemedStyles(sheets);
     const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
     const chosen = GROUPS.filter((g) => picks[g.id]).length;
@@ -37,8 +39,8 @@ export function CharacterPanel({ on, picks, onToggle, onChange }: Props) {
                         <Action label={t('oddlings.build.randomize')} onPress={() => onChange(randomizeStyle(picks))} />
                         <Action label={t('oddlings.build.clear')} disabled={chosen === 0} onPress={() => onChange({})} />
                     </View>
-                    <CategoryList categoryId={categoryId} picks={picks} onCategory={setCategoryId} onPick={(id, value) => onChange(changePick(picks, id, value))} />
-                    <Text variant="caption" tone="tertiary" style={styles.muted}>{t('oddlings.build.adults')}</Text>
+                    <CategoryList categoryId={categoryId} picks={picks} onCategory={setCategoryId} onPick={(id, value) => onChange(changePick(chosenPicks, id, value))} />
+                    <Text variant="caption" tone="tertiary" style={styles.muted}>{t(isChildPicks(picks) ? 'oddlings.build.child' : 'oddlings.build.adults')}</Text>
                 </>
             ) : null}
         </Card>

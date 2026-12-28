@@ -35,7 +35,7 @@ export default {
     "optionLabels0.option35": "Indian",
     "optionLabels0.option36": "Middle Eastern",
     "optionLabels0.option37": "Multiracial",
-    "optionLabels0.option38": "Adult Age",
+    "optionLabels0.option38": "Age",
     "optionLabels0.option39": "20s",
     "optionLabels0.option40": "30s",
     "optionLabels0.option41": "40s",
