@@ -120,4 +120,41 @@ This followed the runbook's order. The TestFlight builds that ignore the sales s
 
 Production still ignores sandbox events, so TestFlight purchases credit nobody. The one exception is the App Review account of amendment 5, and `STORE_REVIEW_USER_ID` is not set today. Opening sales is a separate decision and pull request. Once a store purchase exists, recording must not be turned off: renewals and refunds would be missed. To stop new purchases, close sales.
 
-**Open before sales.** If one Apple account pays for a subscription under one Veyrnox account and then restores under another, RevenueCat can move the purchase, and its later events name the second account. `apply_store_generation_event` and `apply_store_publish_event` answer `SUBSCRIPTION_OWNED_BY_OTHER`, which the webhook treats as final: a refund then takes nothing back, and a paid renewal credits nobody. It needs a real store subscription, so it cannot happen while sales are closed. Packs are not affected, because a pack refund is found by its store transaction.
+**Open before sales (settled by amendment 10).** If one Apple account pays for a subscription under one Veyrnox account and then restores under another, RevenueCat can move the purchase, and its later events name the second account. `apply_store_generation_event` and `apply_store_publish_event` answer `SUBSCRIPTION_OWNED_BY_OTHER`, which the webhook treats as final: a refund then takes nothing back, and a paid renewal credits nobody. It needs a real store subscription, so it cannot happen while sales are closed. Packs are not affected, because a pack refund is found by its store transaction.
+
+## Amendment 9 (2026-12-28): Superwall also holds the store customer id
+
+RevenueCat now sends its events to a second company. On 2026-12-28 the owner created a Superwall account and had a RevenueCat webhook named "Superwall" added for every app in the project, production and sandbox. Told that the events carry the store customer id, and offered a pause, the owner chose to keep it running.
+
+**What this changes.** Decision 3 says the id is returned only to its signed-in owner. RevenueCat always held it as well; Superwall now does too. Each event carries the id (`app_user_id`, `original_app_user_id`, `aliases`), the product, price, currency, country, dates and store transaction ids. The app sets no RevenueCat customer attributes, so no name or email address is in them. Setting one later would send it to Superwall too.
+
+**The risk accepted.** Whoever has an account's id can make a store purchase under it and then refund it. For a pack, the clawback takes back Pack credits that account still holds, and Freezes the account if they fall short or if it has generated anything since that purchase that was not refunded. So an active account can be Frozen even when every credit is recovered. Someone inside Superwall, or with access to our Superwall account, could now do that. It needs open sales, a real payment and a refund the store grants, and it cannot move credits to anyone else.
+
+**What does not change.** Superwall decides nothing here. Credits still come only from RevenueCat's signed webhook to our server, and a Superwall outage affects no purchase. Its SDK is not in the app.
+
+**To stop it.** Pause or delete the "Superwall" webhook in RevenueCat. Ids already sent stay with Superwall until it deletes them, and `store_customers` has no way to replace an id.
+
+**Open before sales.** The [vendor register](../compliance/sub-processors.md) and the Privacy Policy (b078, b093, b094) now cover this; the policy names no supplier, as decided on 17 November. Still for the owner or counsel:
+- Superwall's data agreement, processing region, retention and deletion on request.
+- Whether legitimate interests is the right basis. The records are sent whatever a person chose under optional analytics.
+- The App Store privacy answers and `NSPrivacyCollectedDataTypePurchaseHistory` in `apps/mobile/app.json`, which give app functionality as the only purpose (ADR-0127).
+
+## Amendment 10 (2026-12-28): a subscription restored on a second account
+
+RevenueCat's default is to transfer a purchase to the account that restores it, and later events can then name that account. Migration 0772 finds the plan by the store's original transaction instead of refusing the event:
+
+- A refund, an expiry, a billing issue, or renewal turned off or on settles on the account that holds the plan here.
+- A paid purchase or renewal moves the plan to the named account and credits it there, once. Until then the first account keeps the plan.
+- A move ends the period it replaces. What is left of that period's credits goes from the first account, as a renewal already does on one account (no rollover, ADR-0064). Otherwise an upgrade paid on a second account would leave both periods' credits to spend. Its Pack and Free Credits, and credits from another plan it bought since, are not touched. The ledger row is `reverse:subscription_refund`, the same reversal a refund uses, although nothing was refunded.
+- The plan stays put, and its holder is credited, when the named account is erased or has another live plan of the same kind. If the holder is erased and the named account has another live plan, the payment is flagged for an operator refund and credits nobody.
+- A Generation trial is still refused on a second account (ADR-0313).
+
+The webhook logs each move with its event id. The ledger shows which account each payment credited.
+
+**Known limits.** The first three also exist on a single account.
+
+- A store refund names a payment, but the reversal is of the latest one. If a payment made under the first account is refunded after the plan has moved and renewed, the plan ends and the second account loses the current period's credits. If a refund arrives before the renewal it refunds, it takes the first account's current period.
+- Events apply in time order. If a renewal is delivered late, after a newer event for the same plan, it is recorded and credits nobody.
+- A flagged plan stays flagged. Later renewals credit nobody and are logged as needing a refund.
+- A Frozen account's plan can renew on another account, which is credited, because it is a new payment.
+- A referral earning for a payment is found through the plan's account. If the plan moves within the hour before the referral sweep has seen that payment, the referrer earns nothing for it.
