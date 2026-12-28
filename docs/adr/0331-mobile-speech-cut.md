@@ -218,7 +218,7 @@ The sections above were written before activation and describe the feature as of
 
 The owner's 20.5 MB, 10 second clip was refused by Best Cut for being over 2 MiB per second. That bound also refuses
 ordinary iPhone 4K, which records about 3 to 7 MB a second. The bound is now **8 MiB per second**, in
-`speechSourceSizeAllowed`, `speech_source_probe_store` and `speech_analysis_request_v3` (migration 0777).
+`speechSourceSizeAllowed`, `speech_source_probe_store` and `speech_analysis_request_v3` (migration 0778).
 
 - Unchanged: the 100 MiB file cap, the length caps, prices, idempotency, settlement and refunds.
 - What the bound still does: it limits the bytes a container can carry for the length it claims. The charge is per started
