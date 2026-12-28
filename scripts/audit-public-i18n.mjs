@@ -54,6 +54,7 @@ const exceptions = [
   { file: /^lib\/retiredModels\.js$/, pattern: /./, reason: 'model names of retired models, unchanged as the live catalog names are' },
   { file: /\/_lib\/templateSwapOffer\.js$/, pattern: /^Kling O1 · Reference$/, reason: 'model brand name, the same label as MODELS in tokens.js (pinned by tests/templateCardSwapOffer.test.mjs)' },
   { file: /\/_components\/editor\/(?:OriginalAudioPanel|PersonProcessingControls|MotionProcessingControls)\.js$/, pattern: /^(?:Processed video|Original audio\/|Veyrnox procedural synthesizer|Generated locally; version 1 preset\.)$/, reason: 'canonical persisted folder/attribution metadata; display translation is separate' },
+  { file: /^app\/veyrnox\/(?:leaving-higgsfield\/|_lib\/leavingHiggsfield\.js$)/, pattern: /./, reason: 'dated claims about another company, checked in English only; the page takes no language prefix' },
   { file: /^lib\/featureTours\.js$/, pattern: /./, reason: 'first-run tour step copy is English-only for now; the tour chrome uses app.tours.* keys' },
   { file: /\/publish\/ads\/page\.js$/, pattern: /^United Kingdom$/, reason: 'canonical stored campaign targeting value, not a translated display label' },
 

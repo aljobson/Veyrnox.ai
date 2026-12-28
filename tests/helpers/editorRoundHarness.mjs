@@ -65,5 +65,7 @@ export function hookHarness({ browser, hydrate = false } = {}) {
             for (const slot of mounted) slot.cleanup = slot.effect();
         },
         dispose() { for (const slot of slots) slot?.cleanup?.(); },
+        // Close and open again: fresh component state, same module.
+        remount() { this.dispose(); slots.length = 0; },
     };
 }
