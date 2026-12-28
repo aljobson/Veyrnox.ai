@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { createTelemetry,telemetryDimensions,telemetryPattern,refreshTelemetryControl } from '../lib/telemetry.js';
+import { beginTelemetry,createTelemetry,finishTelemetry,telemetryDimensions,telemetryPattern,refreshTelemetryControl } from '../lib/telemetry.js';
 import { createRuntimeSwitchCache } from '../lib/runtimeSwitchCache.js';
 import { prepareRuntimeAdmission } from '../lib/runtimeAdmission.js';
 const request=(path='/',headers={})=>new Request('https://veyrnox.ai'+path,{headers});
 const response=()=>new Response('',{headers:{'content-type':'text/html'}});
+// A clock the test moves by hand: wait() resolves only when release() is called.
+const heldWait=()=>{let open=[];return {wait:ms=>new Promise(r=>open.push({ms,r})),delays:()=>open.map(o=>o.ms),release:()=>{const due=open;open=[];due.forEach(o=>o.r());}};};
+const noWait=()=>Promise.resolve();
+// Bounded, so code that never sends fails the test instead of hanging it.
+const until=async(done)=>{for(let i=0;i<50&&!done();i++)await new Promise(r=>setImmediate(r));assert.ok(done(),'expected send never happened');};
+const viewsOf=batch=>batch.filter(r=>r.kind==='traffic').reduce((n,r)=>n+r.views,0);
 test('disabled telemetry is one cached read with no clock, parsing, network or waitUntil',()=>{
  let reads=0;const fail=()=>assert.fail('disabled collector did work');
  const c=createTelemetry({enabled:()=>{reads++;return false;},send:fail,now:fail});
@@ -60,19 +66,90 @@ test('normalization discards user IDs, queries, arbitrary referrers, IP and raw 
  const d=telemetryDimensions(request('/unknown/private?email=secret@example.test',{'referer':'https://alice.private.test/path?secret=1','cf-ipcountry':'GB','user-agent':'iphone alice','x-forwarded-for':'1.2.3.4'}));
  assert.deepEqual(d,{path:'other',country:'GB',device:'mobile',referrer_host:'other'});
 });
-test('flush uses waitUntil, at most once per minute, caps keys, aggregates and swallows one failed batch',async()=>{
- let now=1800000000000,enabled=true,logs=0,sends=[];const waits=[];
- const c=createTelemetry({enabled:()=>enabled,now:()=>now,send:async b=>{sends.push(b);},log:()=>logs++});const ctx={waitUntil:p=>waits.push(p)};
- c.finish(request(),response(),c.start(),ctx);assert.equal(sends.length,0,'send is deferred');await Promise.all(waits);assert.equal(sends.length,1);
- for(let i=0;i<700;i++){now++;const country=String.fromCharCode(65+Math.floor(i/26)%26)+String.fromCharCode(65+i%26);c.finish(request('/',{'cf-ipcountry':country}),response(),c.start(),ctx);}
- assert.equal(waits.length,1);now+=60000;c.finish(request(),response(),c.start(),ctx);await Promise.all(waits);assert.ok(sends[1].length<=500);
- assert.ok(sends[1].some(r=>r.path_pattern==='other'));assert.equal(sends[1].filter(r=>r.kind==='traffic').reduce((n,r)=>n+r.views,0),701);
- enabled=false;const count=sends.length;c.finish(request(),response(),c.start(),ctx);assert.equal(sends.length,count);assert.equal(logs,0);
- const failing=createTelemetry({enabled:()=>true,send:async()=>{throw Error('secret');},now:()=>now,log:()=>logs++});failing.finish(request(),response(),failing.start(),ctx);await Promise.all(waits);assert.equal(logs,1);
+test('visits followed by silence are still sent, in one batch, with no later visitor',async()=>{
+ const held=heldWait(),sends=[],waits=[];
+ const c=createTelemetry({enabled:()=>true,send:async b=>{sends.push(b);},wait:held.wait}),ctx={waitUntil:p=>waits.push(p)};
+ for(let i=0;i<6;i++)c.finish(request('/leaving-higgsfield'),response(),c.start(),ctx);
+ assert.equal(sends.length,0,'send is deferred');assert.equal(waits.length,1,'one request carries the whole batch');
+ held.release();await Promise.all(waits);
+ assert.equal(sends.length,1);assert.equal(viewsOf(sends[0]),6);
+ c.finish(request('/about'),response(),c.start(),ctx);assert.equal(waits.length,2,'the next visit schedules its own batch');
+ held.release();await Promise.all(waits);assert.equal(viewsOf(sends[1]),1);
+});
+test('a visit that lands while a batch is being sent is kept for the next one',async()=>{
+ const sends=[],waits=[];let finishSend;
+ const c=createTelemetry({enabled:()=>true,wait:noWait,send:b=>{sends.push(b);return new Promise(r=>finishSend=r);}}),ctx={waitUntil:p=>waits.push(p)};
+ c.finish(request('/about'),response(),c.start(),ctx);await until(()=>sends.length===1);
+ c.finish(request('/pricing'),response(),c.start(),ctx);finishSend();await until(()=>sends.length===2);finishSend();await Promise.all(waits);
+ assert.deepEqual(sends.map(viewsOf),[1,1]);
+});
+test('a cancelled flush does not stop later visits from being sent',async()=>{
+ let time=0,cancelled=true;const sends=[],waits=[];
+ const c=createTelemetry({enabled:()=>true,now:()=>time,wait:()=>cancelled?new Promise(()=>{}):Promise.resolve(),send:async b=>{sends.push(b);}});
+ c.finish(request('/about'),response(),c.start(),{waitUntil:()=>{}});
+ cancelled=false;time=30000;c.finish(request('/about'),response(),c.start(),{waitUntil:p=>waits.push(p)});await Promise.all(waits);
+ assert.equal(waits.length,1);assert.equal(viewsOf(sends[0]),2);
+});
+test('a late abandoned flush does not let a third one start beside the second',async()=>{
+ let time=0;const timers=[],waits=[];
+ const c=createTelemetry({enabled:()=>true,now:()=>time,wait:()=>new Promise(r=>timers.push(r)),send:async()=>{}}),ctx={waitUntil:p=>waits.push(p)};
+ const visit=()=>c.finish(request('/about'),response(),c.start(),ctx);
+ visit();time=30000;visit();assert.equal(timers.length,2);
+ timers[0]();await waits[0];visit();assert.equal(timers.length,2,'the second flush still owns the batch');
+ timers[1]();await waits[1];visit();assert.equal(timers.length,3);
+});
+test('the wait and the send together fit inside the 30 seconds Cloudflare allows after a response',async()=>{
+ const held=heldWait();const c=createTelemetry({enabled:()=>true,send:async()=>{},wait:held.wait});
+ c.finish(request(),response(),c.start(),{waitUntil:()=>{}});
+ const source=await readFile(new URL('../packages/db/supabase-client.js',import.meta.url),'utf8');
+ const rpcTimeout=Number(source.match(/timeoutMs = (\d+)/)[1]);
+ assert.equal(held.delays().length,1);assert.ok(held.delays()[0]+rpcTimeout+400<=25000);held.release();
+});
+test('a batch caps keys, aggregates, and swallows one failed send',async()=>{
+ const held=heldWait(),sends=[],waits=[];let logs=0;const ctx={waitUntil:p=>waits.push(p)};
+ const c=createTelemetry({enabled:()=>true,send:async b=>{sends.push(b);},wait:held.wait});
+ for(let i=0;i<701;i++){const country=String.fromCharCode(65+Math.floor(i/26)%26)+String.fromCharCode(65+i%26);c.finish(request('/',{'cf-ipcountry':country}),response(),c.start(),ctx);}
+ assert.equal(waits.length,1);held.release();await Promise.all(waits);
+ assert.ok(sends[0].length<=500);assert.ok(sends[0].some(r=>r.path_pattern==='other'));assert.equal(viewsOf(sends[0]),701);
+ const failing=createTelemetry({enabled:()=>true,send:async()=>{throw Error('secret');},wait:noWait,log:()=>logs++});failing.finish(request(),response(),failing.start(),ctx);await Promise.all(waits);assert.equal(logs,1);
+});
+test('a cold server counts its first visit once it learns the switch is on',async()=>{
+ let state='unknown';const sends=[],waits=[];
+ const c=createTelemetry({enabled:()=>state==='on',known:()=>state!=='unknown',wait:noWait,send:async b=>{sends.push(b);}});
+ const cold=path=>{c.finish(request(path),response(),c.start(),{waitUntil:p=>waits.push(p)},undefined,()=>Promise.resolve().then(()=>{state='on';}));};
+ cold('/leaving-higgsfield');cold('/leaving-higgsfield');
+ while(waits.length)await waits.shift();
+ assert.equal(sends.reduce((n,b)=>n+viewsOf(b),0),2);
+});
+test('the live collector counts the first visit to a new server',async t=>{
+ // The only test here that touches the shared switch cache, so it starts unread.
+ t.mock.timers.enable({apis:['setTimeout']});const batches=[],waits=[];
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  if(!String(url).includes('telemetry_ingest'))return Response.json([{key:'telemetry',state:'on'}]);
+  batches.push(JSON.parse(init.body).p_batch);return Response.json({ok:true});
+ });
+ finishTelemetry(request('/leaving-higgsfield'),response(),beginTelemetry(),{waitUntil:p=>waits.push(p)},{SUPABASE_URL:'https://db.test',SUPABASE_SERVICE_ROLE_KEY:'test'});
+ for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));
+ assert.equal(batches.length,0,'the batch waits');t.mock.timers.tick(10000);await Promise.all(waits);
+ assert.equal(batches.length,1);assert.equal(viewsOf(batches[0]),1);
+});
+test('a cold server that learns the switch is off, or cannot read it, never looks at the visit',async()=>{
+ for(const learned of ['off','unknown']) {
+  let state='unknown',touched=0,sent=0,logs=0;const waits=[],unread=new Proxy({},{get:()=>{touched++;}});
+  const c=createTelemetry({enabled:()=>false,known:()=>state!=='unknown',wait:noWait,send:async()=>{sent++;},log:()=>logs++});
+  c.finish(unread,unread,c.start(),{waitUntil:p=>waits.push(p)},undefined,async()=>{state=learned;});await Promise.all(waits);
+  assert.equal(waits.length,1);assert.deepEqual({touched,sent,logs},{touched:0,sent:0,logs:0},learned);
+ }
+});
+test('the switch cache reports unknown until its first good read, and stays known after a later failure',async()=>{
+ let time=0,fail=true;const cache=createRuntimeSwitchCache({now:()=>time,log:()=>{},read:async()=>{if(fail)throw Error('down');return [];}});
+ assert.equal(cache.known(),false);await cache.refresh();assert.equal(cache.known(),false);
+ fail=false;time=5000;await cache.refresh();assert.equal(cache.known(),true);
+ fail=true;time=20000;await cache.refresh();assert.equal(cache.known(),true);
 });
 test('prefetch, RSC and failed page responses do not become page views',async()=>{
  for(const headers of [{'rsc':'1'},{'next-router-prefetch':'1'}]) {
-  const batches=[],waits=[];const c=createTelemetry({enabled:()=>true,send:async b=>batches.push(b)});c.finish(request('/',headers),response(),c.start(),{waitUntil:p=>waits.push(p)});await Promise.all(waits);assert.ok(batches[0].every(r=>r.kind==='route'));
+  const batches=[],waits=[];const c=createTelemetry({enabled:()=>true,wait:noWait,send:async b=>batches.push(b)});c.finish(request('/',headers),response(),c.start(),{waitUntil:p=>waits.push(p)});await Promise.all(waits);assert.ok(batches[0].every(r=>r.kind==='route'));
  }
 });
 test('SQL and code allowlists agree for all inventory patterns; telemetry has no user FK',async()=>{
@@ -106,30 +183,32 @@ test('Traffic and Endpoints label sums of retained cells without weakening suppr
 });
 
 test('unknown HTML page responses collapse to other without retaining the path',async()=>{
- const batches=[],waits=[];const c=createTelemetry({enabled:()=>true,send:async b=>batches.push(b)});
+ const batches=[],waits=[];const c=createTelemetry({enabled:()=>true,wait:noWait,send:async b=>batches.push(b)});
  c.finish(request('/unknown/alice?email=private'),response(),c.start(),{waitUntil:p=>waits.push(p)});await Promise.all(waits);
  assert.ok(batches[0].some(r=>r.kind==='traffic'&&r.path_pattern==='other'));assert.ok(!JSON.stringify(batches).includes('alice'));
 });
 
 test('observing telemetry off drops buffered counts before a later re-enable',async()=>{
- let enabled=true,time=1800000000000;const batches=[],waits=[];
- const c=createTelemetry({enabled:()=>enabled,now:()=>time,send:async b=>batches.push(b)}),ctx={waitUntil:p=>waits.push(p)};
- c.finish(request('/about'),response(),c.start(),ctx);await Promise.all(waits);
- time++;c.finish(request('/pricing'),response(),c.start(),ctx); // Buffered inside the minute.
+ let enabled=true;const held=heldWait(),batches=[],waits=[];
+ const c=createTelemetry({enabled:()=>enabled,wait:held.wait,send:async b=>batches.push(b)}),ctx={waitUntil:p=>waits.push(p)};
+ const only=(batch,path)=>assert.ok(batch.every(r=>(r.path_pattern||r.route_pattern)===path));
+ c.finish(request('/pricing'),response(),c.start(),ctx);
  enabled=false;assert.equal(c.start(),null);
- enabled=true;time+=60000;c.finish(request('/models'),response(),c.start(),ctx);await Promise.all(waits);
- assert.equal(batches.length,2);assert.ok(batches[1].every(r=>(r.path_pattern||r.route_pattern)==='/models'));
+ enabled=true;c.finish(request('/models'),response(),c.start(),ctx);held.release();await Promise.all(waits);
+ assert.equal(batches.length,1);only(batches[0],'/models');
  // A change while a handler is running also discards the older buffer.
- time++;c.finish(request('/pricing'),response(),c.start(),ctx);const started=c.start();enabled=false;
+ c.finish(request('/pricing'),response(),c.start(),ctx);const started=c.start();enabled=false;
  c.finish(null,null,started,ctx);
- enabled=true;time+=60000;c.finish(request('/about'),response(),c.start(),ctx);await Promise.all(waits);
- assert.ok(batches[2].every(r=>(r.path_pattern||r.route_pattern)==='/about'));
+ enabled=true;c.finish(request('/about'),response(),c.start(),ctx);held.release();await Promise.all(waits);
+ assert.equal(batches.length,2);only(batches[1],'/about');
 });
 
-test('off invalidates a queued batch even if re-enabled before its microtask runs',async()=>{
- let enabled=true;const waits=[];
- const c=createTelemetry({enabled:()=>enabled,send:()=>assert.fail('pre-disable batch must be discarded')});
+test('a batch waiting to be sent is discarded if telemetry is off when its time comes',async()=>{
+ let enabled=true,sent=0,logs=0;const held=heldWait(),waits=[];
+ const c=createTelemetry({enabled:()=>enabled,wait:held.wait,send:async()=>{sent++;},log:()=>logs++});
  c.finish(request(),response(),c.start(),{waitUntil:p=>waits.push(p)});
- enabled=false;assert.equal(c.start(),null);enabled=true;
- await Promise.all(waits);
+ enabled=false;held.release();await Promise.all(waits);
+ enabled=true;c.finish(request(),response(),c.start(),{waitUntil:p=>waits.push(p)});
+ enabled=false;assert.equal(c.start(),null);enabled=true;held.release();await Promise.all(waits);
+ assert.deepEqual({batches:waits.length,sent,logs},{batches:2,sent:0,logs:0});
 });
