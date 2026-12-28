@@ -5,6 +5,7 @@ import { pluralKey, tOr } from '../../../lib/i18n/translate.mjs';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { childSafePicks, offeredGroup } from '../_lib/characterChildren';
 import { characterOptionLabel, changeCharacterPick } from '../_lib/characterOptions';
 import {
   CHARACTER_TABS,
@@ -32,11 +33,13 @@ function readableTime(timestamp, locale, fallback) {
 
 // Oddlings are fictional creators with a repeatable visual canon and show format.
 // This still only composes the prompt; Create owns pricing, consent and generation.
-export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPicks = null }) {
+export function CharacterPanel({ enabled, onToggle, picks: chosenPicks, onChange, handoffPicks = null }) {
   const { t, locale } = useI18n();
   const [tab, setTab] = useState(CHARACTER_TABS[0]);
   const [saved, setSaved] = useState(null);
   const [notice, setNotice] = useState('');
+  // A child shows and saves only what a child may have; the other choices come back with an adult age.
+  const picks = childSafePicks(chosenPicks);
   const [starterKind, setStarterKind] = useState('human');
 
   useEffect(() => {
@@ -57,12 +60,12 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
   }, [onChange, onToggle, handoffPicks, t]);
 
   function setPick(key, value) {
-    onChange(changeCharacterPick(picks, key, value));
+    onChange(changeCharacterPick(chosenPicks, key, value));
     setNotice('');
   }
 
   function mutateOne() {
-    const groups = CHARACTER_GROUPS.filter((group) => MUTABLE_GROUPS.has(group.id));
+    const groups = CHARACTER_GROUPS.filter((group) => MUTABLE_GROUPS.has(group.id)).map((group) => offeredGroup(group, picks)).filter(Boolean);
     const group = groups[Math.floor(Math.random() * groups.length)];
     const options = group.options.filter(([label]) => label !== picks[group.id]);
     setPick(group.id, options[Math.floor(Math.random() * options.length)][0]);
@@ -185,7 +188,7 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
                 <button onClick={() => { onChange({}); setNotice(t("app.create.character.clean")); }} className={pill(false)}>{t('app.create.character.clear')}</button>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                {CHARACTER_GROUPS.filter((group) => group.tab === tab).map((group) => (
+                {CHARACTER_GROUPS.filter((group) => group.tab === tab).map((group) => offeredGroup(group, picks)).filter(Boolean).map((group) => (
                   <label key={group.id} className="flex flex-col gap-1">
                     <span className="text-xs font-semibold text-vx-fg-faint">{tOr(t, `app.data.character.${group.id}`, group.label)}</span>
                     <select

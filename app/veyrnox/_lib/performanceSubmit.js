@@ -26,6 +26,37 @@ export function isProviderRefusal(error) {
   return REFUSED_AFTER_DEBIT.has(error?.code);
 }
 
+// The price is not part of what was asked for: a request must still be found after its price changed.
+const PRICE_FIELDS = new Set(['confirmed_credits', 'max_charge_credits']);
+const requestIdentity = (request) => JSON.stringify(request, (name, value) => (PRICE_FIELDS.has(name) ? undefined : value));
+
+/** The open attempts, kept in the given browser storage as well when there is one, so a reload does not lose a key. */
+function openAttempts(store) {
+  let open = null;
+  const load = () => {
+    if (open) return open;
+    open = new Map();
+    if (!store) return open;
+    try {
+      const saved = JSON.parse(store.storage().getItem(store.name) || '[]');
+      open = new Map(saved.filter((entry) => typeof entry?.[0] === 'string' && typeof entry[1] === 'string'));
+    } catch { /* Blocked or unreadable storage: this page still remembers. */ }
+    return open;
+  };
+  const save = () => {
+    if (!store) return;
+    try {
+      if (open.size) store.storage().setItem(store.name, JSON.stringify([...open]));
+      else store.storage().removeItem(store.name);
+    } catch { /* As above. */ }
+  };
+  return {
+    get: (id) => load().get(id),
+    set(id, key) { load().set(id, key); save(); },
+    delete(id) { load().delete(id); save(); },
+  };
+}
+
 function markUnresolved(error) {
   if (error && typeof error === 'object') unresolved.add(error);
   return error;
@@ -35,39 +66,60 @@ function markUnresolved(error) {
  * One idempotency key per paid request until its outcome is known. A retry of
  * an unresolved request looks the key up first: a found job is adopted, a
  * refunded one starts afresh, and anything else replays the identical body,
- * because ledger_debit refuses a known key with different inputs.
+ * because ledger_debit refuses a known key with different inputs. `store`
+ * ({ name, storage() }) keeps open attempts across a reload of the tab.
  */
-export function createChargeAttempts({ post, lookup, makeKey, owner = () => '' }) {
-  const open = new Map();
+export function createChargeAttempts({ post, lookup, makeKey, owner = () => '', store }) {
+  const open = openAttempts(store);
+
+  /** The first request's job, or null once the server has said there is none. No clear answer keeps the key. */
+  async function findJob(key) {
+    let found;
+    try {
+      found = await lookup(key);
+    } catch (error) {
+      throw markUnresolved(error);
+    }
+    if (found?.job === undefined) throw markUnresolved(Object.assign(new Error('reply_incomplete'), { code: 'reply_incomplete' }));
+    return found.job;
+  }
+
+  function adopt(id, job) {
+    open.delete(id);
+    return { job_id: job.id, idempotent: true, recovering: true };
+  }
 
   async function send(request) {
-    const id = `${owner() || ''}\n${JSON.stringify(request)}`;
-    let attempt = open.get(id);
-    if (attempt) {
-      let found;
-      try {
-        found = await lookup(attempt.key);
-      } catch (error) {
-        throw markUnresolved(error);
-      }
-      if (found?.job?.refunded) {
+    const id = `${owner() || ''}\n${requestIdentity(request)}`;
+    let key = open.get(id);
+    if (key) {
+      const job = await findJob(key);
+      if (job && !job.refunded) return adopt(id, job);
+      if (job) {
         open.delete(id);
-        attempt = null;
-      } else if (found?.job?.id) {
-        open.delete(id);
-        return { job_id: found.job.id, idempotent: true, recovering: true };
+        key = null;
       }
     }
-    const replay = Boolean(attempt);
-    if (!attempt) {
-      attempt = { key: makeKey() };
-      open.set(id, attempt);
+    const replay = Boolean(key);
+    if (!key) {
+      key = makeKey();
+      open.set(id, key);
     }
     try {
-      const result = await post({ ...request, idempotency_key: attempt.key });
+      const result = await post({ ...request, idempotency_key: key });
+      // A reply cut off after its headers reads as an empty success: the job may exist.
+      if (typeof result?.job_id !== 'string') throw Object.assign(new Error('reply_incomplete'), { code: 'reply_incomplete' });
       open.delete(id);
       return replay ? { ...result, recovering: true } : result;
     } catch (error) {
+      if (replay && error?.code === 'idempotency_conflict') {
+        // The key is used. The first request may have landed after the lookup above, so ask again:
+        // only a job the server still does not show was deleted, and then this press asks for a new one.
+        const job = await findJob(key);
+        if (job && !job.refunded) return adopt(id, job);
+        open.delete(id);
+        return send(request);
+      }
       if (replay || mayHaveCharged(error)) throw markUnresolved(error);
       open.delete(id);
       throw error;
