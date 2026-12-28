@@ -26,7 +26,7 @@ export type LibraryKind = SlotKind | 'music' | 'sound';
 export const libraryFileKind = (kind: LibraryKind): SlotKind => (kind === 'music' || kind === 'sound' ? 'audio' : kind);
 
 // The server sends no finer type than "audio", so the model tells songs from sounds. The id still works after a model is retired.
-const SOUND_MODEL_ID = /sfx|sounds|mmaudio|tts|speech|voice|dialogue/;
+const SOUND_MODEL_ID = /(^|[-_.])(sfx|sounds|mmaudio|tts|speech|voice|dialogue)([-_.]|$)/;
 const audioHalf = (job: Job, models: readonly CatalogModel[]): 'music' | 'sound' =>
     SOUND_MODEL_ID.test(job.model_id) || models.some(m => m.id === job.model_id && isSpeechModel(m)) ? 'sound' : 'music';
 

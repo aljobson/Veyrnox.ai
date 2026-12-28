@@ -53,6 +53,11 @@ describe('Library creations offered as a file', () => {
         expect(libraryChoices([spoken], models, 'sound', NOW)).toHaveLength(1);
         expect(libraryChoices([spoken], models, 'music', NOW)).toEqual([]);
     });
+    test('a song model stays in music when a sound word is only part of a longer word in its id', () => {
+        const songs = ['multivoices-choir', 'nuttsong-v1'].map(id => job({ job_id: id, model_id: id, output_kind: 'audio' }));
+        expect(libraryChoices(songs, [], 'music', NOW)).toHaveLength(songs.length);
+        expect(libraryChoices(songs, [], 'sound', NOW)).toEqual([]);
+    });
     test('music and sound never offer an image or a video', () => {
         const others = [job(), job({ job_id: 'v', model_id: 'vid' })];
         expect(libraryChoices(others, models, 'music', NOW)).toEqual([]);
