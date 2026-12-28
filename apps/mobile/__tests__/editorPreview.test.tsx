@@ -57,6 +57,16 @@ test('resolves owned project and Library media without persisting the signed URL
     ]);
 });
 
+test('resolves Library music and one separated part of a song as sound', async () => {
+    const request = jest.fn().mockResolvedValue({ url: 'https://assets.example/song.mp3', mime_type: 'audio/mpeg' });
+    const sound = { uri: 'https://assets.example/song.mp3', kind: 'audio' };
+    await expect(resolveEditorMediaSource({ request }, { id: `j-${jobId}`, kind: 'audio' })).resolves.toEqual(sound);
+    await expect(resolveEditorMediaSource({ request }, { id: `j-${jobId}--vocals`, kind: 'audio' })).resolves.toEqual(sound);
+    await expect(resolveEditorMediaSource({ request }, { id: `j-${jobId}--vocals`, kind: 'video' })).resolves.toBeNull();
+    await expect(resolveEditorMediaSource({ request }, { id: `j-${jobId}`, kind: 'video' })).resolves.toBeNull();
+    expect(request.mock.calls.map(([path]) => path)).toEqual([`/api/v1/jobs/${jobId}/asset`, `/api/v1/jobs/${jobId}/asset?stem=vocals`, `/api/v1/jobs/${jobId}/asset`]);
+});
+
 test('allows only the exact configured loopback HTTP origin for development preview media', () => {
     const local = 'http://localhost:8799';
     expect(safeEditorMediaUrl(`${local}/clip.mp4`, local)).toBe(`${local}/clip.mp4`);
