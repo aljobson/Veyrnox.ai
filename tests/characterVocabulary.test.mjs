@@ -36,9 +36,9 @@ const added = [
     ...Object.entries(CHARACTER_OPTION_ADDITIONS).flatMap(([id, blocks]) => blocks.flatMap((block) => block.options.map(([label, text]) => [id, label, text]))),
 ];
 
-test('the builder totals describe the whole vocabulary: 51 groups, 390 options, 27 Face / 16 Body / 8 Style', () => {
+test('the builder totals describe the whole vocabulary: 51 groups, 387 options, 27 Face / 16 Body / 8 Style', () => {
     assert.equal(CHARACTER_GROUPS.length, 51);
-    assert.equal(countOptions(CHARACTER_GROUPS), 390);
+    assert.equal(countOptions(CHARACTER_GROUPS), 387);
     assert.deepEqual(CHARACTER_TABS, ['Face', 'Body', 'Style']);
     for (const [tab, total] of [['Face', 27], ['Body', 16], ['Style', 8]]) {
         assert.equal(CHARACTER_GROUPS.filter((item) => item.tab === tab).length, total, `${tab} group count`);
@@ -52,12 +52,12 @@ test('the builder totals describe the whole vocabulary: 51 groups, 390 options, 
     }
 });
 
-test('what this change added is exactly 8 new groups and 84 options on top of the previous 43 groups and 306 options', () => {
+test('what this change added is exactly 8 new groups and 84 options on top of the previous 43 groups and 303 options', () => {
     assert.equal(CHARACTER_NEW_GROUPS.length, 8);
     assert.equal(countOptions(CHARACTER_NEW_GROUPS), 42);
     assert.equal(added.length, 84);
     assert.equal(CHARACTER_GROUPS.length - CHARACTER_NEW_GROUPS.length, 43);
-    assert.equal(countOptions(CHARACTER_GROUPS) - added.length, 306);
+    assert.equal(countOptions(CHARACTER_GROUPS) - added.length, 303);
     assert.deepEqual(CHARACTER_NEW_GROUPS.map(({ id }) => id),
         ['exaggeration', 'brows', 'nose_shape', 'cheeks', 'lips', 'chin_jaw', 'headwear', 'everyday_accessories']);
 });
@@ -241,7 +241,7 @@ test('new vocabulary stays adult, original and short enough to leave room for th
 
 test('a fully styled Oddling with the new traits keeps its identity inside the 2000 character gateway limit', () => {
     const picks = {
-        character_type: 'Cat', exaggeration: 'Extreme', gender: 'Non-binary', ethnicity_origin_base: 'Mixed', age: '30s', skin_tone: 'Light',
+        character_type: 'Cat', exaggeration: 'Extreme', gender: 'Female', ethnicity_origin_base: 'Mixed', age: '30s', skin_tone: 'Light',
         eye_color: 'Hazel', eye_shape: 'Hooded', mouth: 'Gap Teeth', head_shape: 'Heart', brows: 'Bushy', nose_shape: 'Aquiline',
         cheeks: 'High Cheekbones', lips: 'Matte Dark', chin_jaw: 'Prominent Chin', facial_hair: 'Full Beard',
         body_type: 'Athletic', height: 'Tall', hair: 'Bowl Cut', hair_color: 'Platinum', wardrobe_style: 'Streetwear', headwear: 'Wide-Brim Hat',
@@ -254,6 +254,22 @@ test('a fully styled Oddling with the new traits keeps its identity inside the 2
     assert.ok(prompt.includes('fictional creator named Marlow Quill'));
     assert.ok(prompt.endsWith('Full-body studio introduction, neutral backdrop'));
     assert.deepEqual(sanitizeOddlingPicks(picks), picks);
+});
+
+test('Gender offers Female and Male only, every cast pick is an offered option, and a saved retired pick is dropped', () => {
+    const options = CHARACTER_GROUPS.find(({ id }) => id === 'gender').options.map(([label]) => label);
+    assert.deepEqual(options, ['Female', 'Male']);
+    for (const { id, picks } of ODDLING_ARCHETYPES) if (picks.gender) assert.ok(options.includes(picks.gender), `${id}: ${picks.gender}`);
+    for (const gender of ['Non-binary', 'Trans Man', 'Trans Woman']) {
+        assert.deepEqual(sanitizeOddlingPicks({ character_type: 'Human', gender }), { character_type: 'Human' });
+    }
+});
+
+test('a saved cast character whose gender option was removed is not told its gender changed', () => {
+    const atlas = ODDLING_ARCHETYPES.find((item) => item.id === 'pocket-atlas').picks;
+    const saved = sanitizeOddlingPicks({ ...atlas, gender: 'Non-binary' });
+    assert.equal(saved.gender, undefined);
+    assert.doesNotMatch(buildCharacterPrompt('', saved), /change only these selected attributes/);
 });
 
 test('picks made with every new option survive sanitising, passport saving and History, and bad values are dropped', () => {
