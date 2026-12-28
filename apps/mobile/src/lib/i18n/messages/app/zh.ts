@@ -6604,7 +6604,7 @@ export default {
     "editorSpeech.unsupported": "此片段暂不支持此功能",
     "editorSpeech.sourceRejected": "此片段无法按原样用于 Best Cut。请换一个片段。未扣除任何积分。",
     "editorSpeech.sourceTooLarge": "此片段大小为 {size} MB，超过 {max} MB 的上限。请选择更小或更短的片段。未扣除任何积分。",
-    "editorSpeech.sourceDense": "此片段在 {seconds} 秒内达到 {size} MB，超过每秒约 2 MB 的上限。请选择更短或压缩率更高的片段。未扣除任何积分。",
+    "editorSpeech.sourceDense": "此片段在 {seconds} 秒内达到 {size} MB，超过每秒约 8 MB 的上限。请选择更短或压缩率更高的片段。未扣除任何积分。",
     "editorSpeech.sourceUnreadable": "语音工具无法读取此片段的文件。请换一个片段。未扣除任何积分。",
     "editorSpeech.sourceFragmented": "此片段是流媒体式 MP4，无法测量时长，因此语音工具无法使用。请选择其他片段，或从相机胶卷添加。未扣除任何积分。",
     "editorSpeech.sourceNoHash": "此片段保存时没有语音工具验证所需的指纹。请改为从相机胶卷添加。未扣除任何积分。",

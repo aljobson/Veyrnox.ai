@@ -3,14 +3,14 @@ import { slicedAnimation } from '../../../../app/veyrnox/_lib/editorAnimation.mj
 import { sliceMaskKeyframes as webSliceMaskKeyframes } from '../../../../app/veyrnox/_lib/editorMask.mjs';
 import { sourceFrame, shiftedSpeedKeys } from '../../../../app/veyrnox/_lib/editorSpeed.mjs';
 import { isMovingClip, speedRate, speedSourceBounds } from './editorSpeedEdit';
-import { clipAt, updateClip, type Clip, type Media, type Selection, type TextClip, type Timeline } from './nativeEditorModel';
+import { SEQUENCE_MAX, clipAt, updateClip, type Clip, type Media, type Selection, type TextClip, type Timeline } from './nativeEditorModel';
 // The web caller supplies the retained length; today's helper preserves keys beyond that boundary.
 const sliceMaskKeyframes = webSliceMaskKeyframes as (clip: Clip | TextClip, from: number, len: number) => ReturnType<typeof webSliceMaskKeyframes>;
 
 export const PPF_MIN = 0.25;
 export const PPF_MAX = 8;
 export const PPF_DEFAULT = 2;
-export const SEQUENCE_MAX = 18_000;
+export { SEQUENCE_MAX };
 export const SNAP_FRAMES = 6;
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 

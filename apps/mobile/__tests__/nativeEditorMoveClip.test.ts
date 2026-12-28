@@ -52,6 +52,22 @@ describe('moveClip', () => {
         expect(starts(moveClip(moved, { track: 'video', id: 'a' }, -1)!)).toEqual(starts(timeline));
     });
 
+    it('steps a clip that is alone on its lane by one second, since there is nothing to swap with', () => {
+        const timeline = make(clip('main', 0, 300), clip('added', 0, 150, 'video-1'));
+        const added = { track: 'video', id: 'added' } as const;
+        expect(moveClip(timeline, added, -1)).toBeNull();
+        const later = moveClip(timeline, added, 1)!;
+        expect(starts(later)).toEqual({ main: 0, added: 30 });
+        expect(starts(moveClip(later, added, -1)!)).toEqual({ main: 0, added: 0 });
+        expect(starts(moveClip(make(clip('added', 12, 150)), added, -1)!)).toEqual({ added: 0 });
+    });
+
+    it('stops a lone clip at the end of the longest allowed timeline', () => {
+        const added = { track: 'video', id: 'added' } as const;
+        expect(starts(moveClip(make(clip('added', 17_840, 150)), added, 1)!)).toEqual({ added: 17_850 });
+        expect(moveClip(make(clip('added', 17_850, 150)), added, 1)).toBeNull();
+    });
+
     it('works for text clips', () => {
         const text = (id: string, start: number, len: number): TextClip => ({ id, text: id, start, len, trackId: 'text-0', x: .5, y: .5, size: 6 });
         const next = moveClip({ ...emptyTimeline(), text: [text('t1', 0, 10), text('t2', 10, 20)] }, { track: 'text', id: 't2' }, -1)!;

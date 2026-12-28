@@ -6689,7 +6689,7 @@ export default {
     "editorSpeech.unsupported": "Für diesen Clip noch nicht verfügbar",
     "editorSpeech.sourceRejected": "Dieser Clip kann so nicht für Best Cut verwendet werden. Probiere einen anderen Clip. Es wurden keine Credits verbraucht.",
     "editorSpeech.sourceTooLarge": "Dieser Clip ist {size} MB groß und überschreitet das Limit von {max} MB. Wähle einen kleineren oder kürzeren Clip. Es wurden keine Credits verbraucht.",
-    "editorSpeech.sourceDense": "Dieser Clip hat {size} MB für {seconds} Sekunden und überschreitet das Limit von etwa 2 MB pro Sekunde. Wähle einen kürzeren oder stärker komprimierten Clip. Es wurden keine Credits verbraucht.",
+    "editorSpeech.sourceDense": "Dieser Clip hat {size} MB für {seconds} Sekunden und überschreitet das Limit von etwa 8 MB pro Sekunde. Wähle einen kürzeren oder stärker komprimierten Clip. Es wurden keine Credits verbraucht.",
     "editorSpeech.sourceUnreadable": "Die Sprachwerkzeuge konnten die Datei dieses Clips nicht lesen. Probiere einen anderen Clip. Es wurden keine Credits verbraucht.",
     "editorSpeech.sourceFragmented": "Dieser Clip ist ein MP4 im Streaming-Stil, dessen Länge sich nicht messen lässt, daher können die Sprachwerkzeuge ihn nicht verwenden. Wähle einen anderen Clip oder füge ihn aus deiner Fotomediathek hinzu. Es wurden keine Credits verbraucht.",
     "editorSpeech.sourceNoHash": "Dieser Clip wurde ohne den Fingerabdruck gespeichert, den die Sprachwerkzeuge zur Prüfung brauchen. Füge ihn stattdessen aus deiner Fotomediathek hinzu. Es wurden keine Credits verbraucht.",

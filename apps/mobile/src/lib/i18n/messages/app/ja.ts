@@ -6604,7 +6604,7 @@ export default {
     "editorSpeech.unsupported": "このクリップではまだ利用できません",
     "editorSpeech.sourceRejected": "このクリップはそのままではBest Cutに使えません。別のクリップをお試しください。クレジットは消費されていません。",
     "editorSpeech.sourceTooLarge": "このクリップは{size} MBで、上限の{max} MBを超えています。より小さい、または短いクリップを選んでください。クレジットは消費されていません。",
-    "editorSpeech.sourceDense": "このクリップは{seconds}秒で{size} MBあり、1秒あたり約2 MBの上限を超えています。より短い、またはより圧縮されたクリップを選んでください。クレジットは消費されていません。",
+    "editorSpeech.sourceDense": "このクリップは{seconds}秒で{size} MBあり、1秒あたり約8 MBの上限を超えています。より短い、またはより圧縮されたクリップを選んでください。クレジットは消費されていません。",
     "editorSpeech.sourceUnreadable": "音声ツールはこのクリップのファイルを読み取れませんでした。別のクリップをお試しください。クレジットは消費されていません。",
     "editorSpeech.sourceFragmented": "このクリップはストリーミング形式のMP4で長さを測定できないため、音声ツールでは使えません。別のクリップを選ぶか、カメラロールから追加してください。クレジットは消費されていません。",
     "editorSpeech.sourceNoHash": "このクリップは、音声ツールが検証に必要とするフィンガープリントなしで保存されています。代わりにカメラロールから追加してください。クレジットは消費されていません。",
