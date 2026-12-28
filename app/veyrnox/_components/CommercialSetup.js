@@ -114,7 +114,7 @@ export default function CommercialSetup({brief, project, patch, catalog, pricing
   }
   return <div className="flex min-w-0 flex-col gap-3 px-5 pt-6 text-sm md:border-s md:border-vx-border md:px-6 md:pt-8">
     <h2 id="motion-title" className="pe-10 text-balance text-2xl font-bold">{brief.name}</h2>
-    <p className="text-xs text-vx-fg-muted">{say(brief.creative?'guideSample':'campaignSample')}</p>
+    {!brief.filmSeconds && <p className="text-xs text-vx-fg-muted">{say(brief.creative?'guideSample':'campaignSample')}</p>}
     {!fitting && !paired && <>
       <TemplatePhoto reference={reference} select={value=>{
         setReference(value); setChoice(''); setClipLength(null); setChecked(false);

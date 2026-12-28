@@ -279,7 +279,9 @@ export function openProject(record,base){
   return {
     ...base,subject,transition,footage:false,...(treatment?{treatment}:{}),
     ...(recipe?{accent:accents[recipe[3]]}:{}),
-    direction:projectDirection,
+    direction:recipe?.[4]
+      ? `${projectDirection} Follow supplied references and user details first. For unspecified details, use this setting throughout: ${recipe[4]}`
+      : projectDirection,
     scenes:(recipe?.[2] || projectOutlines[sequence]).map((step,i)=>({
       title:!recipe && i===2?base.brand:'',line:'',step,
       camera:{look,move:[move,move==='push'?'left':'push','pull'][i]},
