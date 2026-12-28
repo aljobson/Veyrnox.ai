@@ -111,3 +111,11 @@ The owner decided that on iOS a pack whose purchase ended in `STORE_PROBLEM` unl
 **Accepted risk.** If Apple completes the first payment after the pack has unlocked and the person has bought it again, they pay twice and receive both packs' credits, because each transaction is credited once.
 
 The native module needs a new store build. On an older build the check cannot run and the pack stays locked.
+
+## Amendment 8 (2026-12-28): production records store purchases, sales still closed
+
+The owner turned production recording on: `storeBilling` is `true` and `storeSales` stays `false`. The server now accepts signed RevenueCat events for purchases, renewals, refunds and expiries, and gives a signed-in app its store customer id, so Restore works. The app still refuses every new purchase, because it reads `sales_open: false`.
+
+This followed the runbook's order. The TestFlight builds that ignore the sales switch (19 and earlier) are expired. On staging, sandbox purchases granted once, refunds came back off once, and a subscription started, renewed, was cancelled and expired correctly. App Store Connect now sends RevenueCat its server notifications for both environments; without them, a pack refund was noticed only at the customer's next purchase.
+
+Production still ignores sandbox events, so TestFlight purchases cannot credit anyone. Opening sales is a separate decision and pull request. Once a store purchase exists, recording must not be turned off: renewals and refunds would be missed. To stop new purchases, close sales.
