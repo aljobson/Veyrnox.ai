@@ -67,21 +67,21 @@ export function motionFormat(withAudio = false) {
 
 // Record the same full-resolution canvas the creator sees. A hidden tab
 // throttles animation frames, so cancel instead of returning a frozen movie.
-export async function recordMotion(canvas, template, project, pictures, signal, onTime, reel) {
+export async function recordMotion(canvas, template, project, pictures, signal, onTime, reel, draw = drawMotion) {
   const {from,to} = clipRange(project);
   const original=[canvas.width,canvas.height];
   const voice = startVoice(pictures.voice, from, to, true);
   try {
     await Promise.all([voice?.ready, seekMotion(project, pictures, reel, from, signal)]);
     if(project.movieSize) [canvas.width,canvas.height]=outputSize(project.ratio,project.movieSize,videoSizes);
-    return await capture(canvas, template, project, pictures, signal, onTime, reel, voice);
+    return await capture(canvas, template, project, pictures, signal, onTime, reel, voice, draw);
   } finally {
     if(project.movieSize) [canvas.width,canvas.height]=original;
     voice?.close();
   }
 }
 
-function capture(canvas, template, project, pictures, signal, onTime, reel, voice) {
+function capture(canvas, template, project, pictures, signal, onTime, reel, voice, draw) {
   return new Promise((resolve, reject) => {
     const mimeType = motionFormat(!!voice);
     if (!mimeType || signal.aborted || document.hidden) return reject(new Error('unsupported'));
@@ -134,7 +134,7 @@ function capture(canvas, template, project, pictures, signal, onTime, reel, voic
             stop();
             return;
           }
-          drawMotion(ctx, template, project, time, motionFrame(project, pictures, reel, time, true, fail));
+          draw(ctx, template, project, time, motionFrame(project, pictures, reel, time, true, fail));
           onTime(time);
           frame = requestAnimationFrame(paint);
         } catch (error) { fail(error); }
