@@ -80,3 +80,15 @@ test('continuous product spin keeps the same footage across cuts and removes ext
   assert.deepEqual(readMotion(layout),layout);
   assert.notEqual(original.scenes[0].camera.move,'still');
 });
+
+test('footage-specific sample captions stay separate from edits and finished media',()=>{
+  const brief=findBrief('facebook-ad');
+  const p=commercialProject(brief);
+  const lines=(project,stock)=>finishLayout(project,'1:1',stock,0,brief).scenes.map(s=>s.line);
+  const example=lines(p,true);
+  assert.equal(example[0],'Made for the journey');
+  assert.deepEqual(lines(selectedAngles(p,[0]),true),example.slice(1));
+  assert.deepEqual(lines(p,false),brief.lines);
+  p.scenes[0].line='Approved customer copy';
+  assert.deepEqual(lines(p,true),['Approved customer copy',...brief.lines.slice(1)]);
+});

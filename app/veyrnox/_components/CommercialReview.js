@@ -16,8 +16,22 @@ async function readSource(input,signal) {
   if(input.file) return readPhoto(input.file);
   if(!input.id || !input.url?.startsWith('https://')) throw Error('reference');
   const r=await fetch(input.url,{credentials:'omit',referrerPolicy:'no-referrer',signal});
-  if(!r.ok || Number(r.headers.get('content-length'))>12582912) throw Error('photo');
-  return readPhoto(await r.blob());
+  const limit=12*1024*1024;
+  if(!r.ok || !r.body || Number(r.headers.get('content-length'))>limit) throw Error('photo');
+  const reader=r.body.getReader();
+  const chunks=[];
+  let size=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    size+=value.byteLength;
+    if(size>limit){
+      await reader.cancel();
+      throw Error('photo');
+    }
+    chunks.push(value);
+  }
+  return readPhoto(new Blob(chunks,{type:r.headers.get('content-type')?.split(';')[0]||''}));
 }
 
 // Read each selected source once. The editor retains ownership of any assembled shots.
@@ -95,7 +109,7 @@ function Review({brief,project,initial,assembled,say,close}) {
   const task=useRef(null);
   const sample=media?.source==='finishSample';
   const turnSeconds=media?.turnSeconds;
-  const result=useMemo(()=>finishLayout(project,ratio,sample,turnSeconds),[project,ratio,sample,turnSeconds]);
+  const result=useMemo(()=>finishLayout(project,ratio,sample,turnSeconds,brief),[project,ratio,sample,turnSeconds,brief]);
   const current=useMemo(()=>({result,media,shot,clean,activity}),[result,media,shot,clean,activity]);
   const [width,height]=formats[ratio];
   const allowed=!activity && ready===current && !!media && (approved || sample);
@@ -140,7 +154,7 @@ function Review({brief,project,initial,assembled,say,close}) {
         ? await recordMotion(canvas.current,null,result,media.images,ctrl.signal,()=>{},media.reel)
         : await exportImages(result,media,clean,ctrl.signal);
       ctrl.signal.throwIfAborted();
-      const ext=type==='images'?'zip':blob.type==='video/mp4'?'mp4':'webm';
+      const ext=type==='images'?'zip':blob.type.startsWith('video/mp4')?'mp4':'webm';
       downloadMotion(blob,brief.key+'-'+ratio.replace(':','x')+(sample?'-sample':'')+'.'+ext);
     }catch{
       if(!ctrl.signal.aborted)setError('finishMovieError');
@@ -210,10 +224,11 @@ function Review({brief,project,initial,assembled,say,close}) {
 }
 
 export function CommercialReview({brief,project,files,assembled,say,disabled,pause}) {
+  // Keep a stable snapshot for the lifetime of the modal, including during recording.
   const [input,setInput]=useState(null);
   return <>
     <button type="button" className={button+' min-h-11'} disabled={disabled}
-      onClick={()=>{pause?.();setInput(files||[]);}}>{say('finishReview')}</button>
-    {input && <Review brief={brief} project={project} initial={input} assembled={assembled} say={say} close={()=>setInput(null)}/>}
+      onClick={()=>{pause?.();setInput({brief,project,initial:files||[],assembled});}}>{say('finishReview')}</button>
+    {input && <Review {...input} say={say} close={()=>setInput(null)}/>}
   </>;
 }

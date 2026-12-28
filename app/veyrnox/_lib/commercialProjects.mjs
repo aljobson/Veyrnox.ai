@@ -1,4 +1,4 @@
-import { commercialBriefs, commercialLooks } from '../../../lib/i18n/messages/motion/commercialBriefs.mjs';
+import { commercialBriefs, commercialLooks, sampleCaptions } from '../../../lib/i18n/messages/motion/commercialBriefs.mjs';
 import { motionTemplates, startMotion } from './motionTemplates.mjs';
 import { motionQuote, motionOffers } from './motionDraft.js';
 
@@ -22,7 +22,14 @@ export function finishRatios(brief,ratio) {
   return [...new Set([brief.key==='pins-ad'?'2:3':ratio,ratio,...supported])];
 }
 
-export function finishLayout(project,ratio,stock,turnSeconds=0) {
+export function finishLayout(project,ratio,stock,turnSeconds=0,brief) {
+  // Only adapt untouched example scripts for the stock reel. Never mix example
+  // copy into an edited script or apply it to a customer's photos or renders.
+  const captions=stock && sampleCaptions.get(brief?.key);
+  const original=captions && project.scenes.every(s=>{
+    const index=brief.steps.indexOf(s.step);
+    return index>=0 && s.line===brief.lines[index];
+  });
   // Recompose captions on the destination canvas instead of cropping the output.
   const vertical=ratio==='9:16';
   return {
@@ -31,6 +38,7 @@ export function finishLayout(project,ratio,stock,turnSeconds=0) {
     ...(turnSeconds ? {seconds:turnSeconds,transition:'cut'} : {}),
     scenes:project.scenes.map(scene=>({
       ...scene,
+      ...(original ? {line:captions[brief.steps.indexOf(scene.step)]} : {}),
       ...(vertical && !scene.position ? {position:'middle'} : {}),
       ...(turnSeconds ? {camera:{move:'still'}} : {}),
     })),
