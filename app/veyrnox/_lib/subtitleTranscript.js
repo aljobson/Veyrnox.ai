@@ -73,10 +73,14 @@ function timestamp(seconds, decimalMark) {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}${decimalMark}${String(millis).padStart(3, '0')}`;
 }
 
+export function srtCueBlock(cue, index) {
+  return `${index + 1}\n${timestamp(cue.start, ',')} --> ${timestamp(cue.end, ',')}\n${String(cue.text).trim()}`;
+}
+
 export function subtitlesSrt(cues, maxSeconds = 40) {
   const validation = validateSubtitleCues(cues, maxSeconds);
   if (!validation.ok) throw new Error(validation.errors[0]);
-  return `${cues.map((cue, index) => `${index + 1}\n${timestamp(cue.start, ',')} --> ${timestamp(cue.end, ',')}\n${String(cue.text).trim()}`).join('\n\n')}\n`;
+  return `${cues.map(srtCueBlock).join('\n\n')}\n`;
 }
 
 // The WebVTT signature is part of the file format in all languages.

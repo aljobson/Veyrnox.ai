@@ -18,11 +18,14 @@ export const CREATE_ERROR_CODES: ReadonlySet<string> = new Set([
     'outcome_unknown', 'reference_rejected_likeness', 'inputs_invalid:topic', 'inputs_invalid:prompt', 'child_safety_refused', 'child_photo_refused',
     'inputs_invalid:voice_description', 'rate_limited', 'topic_refused', 'story_unavailable',
     'topic_refused_unsafe', 'topic_refused_person', 'topic_refused_not_factual', 'script_failed',
+    // Refused before a job runs: supplier limits, a paused or retired model, and lookups that failed.
+    'supplier_capacity_unavailable', 'supplier_spend_limit', 'provider_busy', 'provider_admission_paused',
+    'rate_check_unavailable', 'user_lookup_failed', 'catalog_lookup_failed', 'debit_failed', 'model_not_found',
 ]);
 
 const REFUND_COPY_CODES = new Set([
     'provider_moderation', 'moderation', 'provider_input_rejected',
-    'provider_submit_failed', 'provider_timeout', 'provider_error', 'internal', 'topic_refused', 'reference_rejected_likeness',
+    'provider_submit_failed', 'provider_busy', 'provider_timeout', 'provider_error', 'internal', 'topic_refused', 'reference_rejected_likeness',
     'topic_refused_unsafe', 'topic_refused_person', 'topic_refused_not_factual', 'script_failed',
 ]);
 
