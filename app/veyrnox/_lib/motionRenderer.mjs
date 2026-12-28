@@ -1,4 +1,6 @@
 import { drawSource } from './motionCamera.mjs';
+import { storyFrame } from './storyBooks.mjs';
+import { paintStory } from './storyIllustration.mjs';
 // One drawing path for the card, timeline, PNG and video. All motion is
 // parametric. The source photo, when supplied, is cropped at its native ratio.
 const TAU = Math.PI * 2;
@@ -145,6 +147,7 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
   const phase = raw - Math.floor(raw);
   const scene = project.scenes[index];
   const image = pictures[index];
+  const frame = storyFrame(scene.storyFrame);
   const next=pictures[index+1];
   const blending=image && scene.camera?.blend && next && !next.videoWidth && project.scenes[index+1];
   const accent = project.accent;
@@ -161,6 +164,8 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
       drawSource(ctx,project.scenes[index+1],index+1,0,pictures);
       ctx.restore();
     }
+  } else if (frame) {
+    paintStory(ctx,frame,phase);
   } else {
     ctx.save();
     const wide = w > h * 1.2;
@@ -192,7 +197,8 @@ export function drawMotion(ctx, template, project, time, pictures = [], artwork 
     const shade = ctx.createLinearGradient(0, 0, 0, h);
     shade.addColorStop(0, '#04060bbd');
     shade.addColorStop(0.24, '#04060b00');
-    shade.addColorStop(0.57, '#04060b55');
+    shade.addColorStop(0.57, frame && !image ? '#04060b00' : '#04060b55');
+    if (frame && !image) shade.addColorStop(0.72, '#04060b25');
     shade.addColorStop(1, '#04060bf5');
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, w, h);
