@@ -5,6 +5,7 @@ import { FooterForest } from '../_sections/footer';
 import { HIGGSFIELD, WORK, formatCents, formatNumber } from '../_lib/leavingHiggsfield';
 import { ClipPicker } from './ClipPicker';
 import { CostCalculator } from './CostCalculator';
+import { EditAndPost } from './EditAndPost';
 import { PackExpiry } from './PackExpiry';
 import { OPEN_GRAPH_BASE } from '../../seo';
 import { readPublicCatalog } from '../../../lib/publicCatalog.js';
@@ -16,7 +17,7 @@ import { getT } from '../../../lib/i18n/server';
 export const dynamic = 'force-dynamic';
 
 const title = 'Higgsfield alternative: credit packs that never expire';
-const description = 'Compare what Higgsfield and Veyrnox.ai cost for the work you do, what happens to unused credits, and when you should stay.';
+const description = 'Compare what Higgsfield and Veyrnox.ai cost, what happens to unused credits, how you edit and schedule posts, and when to stay.';
 
 export const metadata = {
   title,
@@ -60,7 +61,7 @@ const questions = [
   { question: 'Can I bring my Higgsfield credits with me?', answer: 'No. Credits cannot move between the two services.' },
   { question: 'Can I get my money back?', answer: 'Yes, within 14 days, if you have not made anything since you bought the pack. Once you make anything after buying, that purchase cannot be refunded. Your legal rights are not affected.' },
   { question: 'What if a generation fails?', answer: 'The credits come back to your balance automatically, and the refund shows as its own line in your history.' },
-  { question: 'Does a pack cover everything?', answer: 'It covers image and video models and new songs. AI beat loops and AI song edits need a paid plan.' },
+  { question: 'Does a pack cover everything?', answer: 'It covers image and video models and new songs. AI beat loops and AI song edits need a paid plan. Scheduling posts needs the Publish Plan, which is separate.' },
 ];
 
 // Our live prices, or null: with a price missing the page leaves the
@@ -115,6 +116,13 @@ export default async function LeavingHiggsfield() {
             </div>
           </section>
         )}
+
+        <section aria-labelledby="edit-and-post" className="border-t border-vx-border py-14 sm:py-20">
+          <div className={WIDTH}>
+            <h2 id="edit-and-post" className={HEADING}>Made the clip? Finish it here.</h2>
+            <EditAndPost linkClass={LINK} />
+          </div>
+        </section>
 
         <section aria-labelledby="expiry" className="border-t border-vx-border py-14 sm:py-20">
           <div className={WIDTH}>
@@ -204,7 +212,7 @@ export default async function LeavingHiggsfield() {
           <div className={`${WIDTH} text-sm text-vx-fg-muted`}>
             <h2 id="sources-title" className="font-bold text-vx-fg">How we worked this out</h2>
             <p className="mt-2 max-w-[90ch] leading-relaxed">
-              Higgsfield’s prices and rules were checked on <time dateTime={HIGGSFIELD.checked}>{checked}</time> and may have changed since. They come from its <a href={HIGGSFIELD.sources.prices} className={LINK}>price list</a>, <a href={HIGGSFIELD.sources.plans} className={LINK}>plan guide</a> and <a href={HIGGSFIELD.sources.terms} className={LINK}>terms</a>, with credit costs quoted by its own service that day. Our prices are read from our own price list. Our Veo price is for 720p, and 1080p costs more here. Higgsfield does not list a size for that model. The cold drink clip is trimmed to 6 seconds. All prices are in US dollars before tax. The calculator uses the smallest Higgsfield plan that covers the work, and leaves out its free and unlimited offers. For us it favours fewer, larger packs, which can cost a few dollars more than the cheapest mix. Veyrnox.ai is not connected with Higgsfield, and Higgsfield is its owner’s trade mark.
+              Higgsfield’s prices and rules were checked on <time dateTime={HIGGSFIELD.checked}>{checked}</time> and may have changed since. They come from its <a href={HIGGSFIELD.sources.prices} className={LINK}>price list</a>, <a href={HIGGSFIELD.sources.plans} className={LINK}>plan guide</a>, <a href={HIGGSFIELD.sources.editing} className={LINK}>release notes</a>, <a href={HIGGSFIELD.sources.posting} className={LINK}>posting guide</a> and <a href={HIGGSFIELD.sources.terms} className={LINK}>terms</a>, with credit costs quoted by its own service that day. Our prices are read from our own price list. Our Veo price is for 720p, and 1080p costs more here. Higgsfield does not list a size for that model. The cold drink clip is trimmed to 6 seconds. All prices are in US dollars before tax. The calculator uses the smallest Higgsfield plan that covers the work, and leaves out its free and unlimited offers. For us it favours fewer, larger packs, which can cost a few dollars more than the cheapest mix. Veyrnox.ai is not connected with Higgsfield, and Higgsfield is its owner’s trade mark.
             </p>
           </div>
         </section>

@@ -9,6 +9,8 @@ export const HIGGSFIELD = {
     prices: 'https://higgsfield.ai/pricing.md',
     plans: 'https://higgsfield.ai/blog/higgsfield-pricing-explained',
     terms: 'https://higgsfield.ai/terms-of-use-agreement',
+    editing: 'https://higgsfield.ai/creator-hub/changelog/2026-11',
+    posting: 'https://higgsfield.ai/blog/best-automated-content-creation-tools',
   },
   // US dollars. `video` is whether the plan includes the video models in WORK.
   plans: [
@@ -19,6 +21,9 @@ export const HIGGSFIELD = {
   // Days before what is left of an extra credit pack ends.
   packDays: 90,
 };
+
+// Our Publish Plan, monthly. Kept equal to the Publish page by a test.
+export const PUBLISH_MONTHLY_CENTS = 1500;
 
 // How many months the cost chart can cover.
 export const PERIODS = [1, 3, 6, 12];

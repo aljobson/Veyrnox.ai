@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { CLIPS, HIGGSFIELD, PERIODS, WORK, cheapestPacks, compareCosts, packLeft } from '../app/veyrnox/_lib/leavingHiggsfield.js';
+import { CLIPS, HIGGSFIELD, PERIODS, PUBLISH_MONTHLY_CENTS, WORK, cheapestPacks, compareCosts, packLeft } from '../app/veyrnox/_lib/leavingHiggsfield.js';
+import { SEQUENCE_LIMITS } from '../app/veyrnox/_lib/editorSequence.mjs';
+import { networkMedia } from '../lib/social/networks.js';
 import { isLocalizedPath } from '../lib/i18n/locales.mjs';
 import { fixture } from './helpers/publicSiteRender.mjs';
 import { visibleText } from './helpers/visibleText.mjs';
@@ -150,6 +152,36 @@ test('the page dates its Higgsfield figures, links the sources and denies any co
   for (const url of Object.values(HIGGSFIELD.sources)) assert.ok(main.includes(`href="${url}"`), url);
   assert.match(text, /When you should stay/);
   assert.match(text, /Our Veo price is for 720p, and 1080p costs more here/);
+});
+
+test('the page shows the editors and Publish, and credits Higgsfield with its own', async () => {
+  const main = await render();
+  const text = visibleText(main);
+  for (const href of ['/editors', '/publish']) assert.ok(main.includes(`href="${href}"`), href);
+  assert.match(text, /Editing and exporting use no credits/);
+  assert.match(text, /Higgsfield can edit and post too/);
+});
+
+test('the editor limits on the page are the editor\u2019s own', async () => {
+  const text = visibleText(await render());
+  assert.ok(text.includes(`Up to ${SEQUENCE_LIMITS.maxTracks} tracks and ${SEQUENCE_LIMITS.maxSeconds / 60} minutes`));
+});
+
+test('the Publish price matches the Publish page', async () => {
+  assert.match(read('app/veyrnox/publish/page.js'), new RegExp(`id: 'publish', billingInterval: 'month', priceUsdCents: ${PUBLISH_MONTHLY_CENTS}\\b`));
+  assert.match(visibleText(await render()), /Scheduling needs the Publish Plan, \$15 a month/);
+});
+
+test('the page promises video posting only where production allows it', async () => {
+  const flags = read('wrangler.jsonc').match(/"PUBLISH_RUNTIME_FLAGS": ("(?:[^"\\]|\\.)*")/)[1];
+  // The media proxy key is a Worker secret, so the test supplies one.
+  const env = { PUBLISH_RUNTIME_FLAGS: JSON.parse(flags), PUBLIC_HOST: 'https://veyrnox.ai', SOCIAL_MEDIA_PROXY_SECRET: 'test' };
+  for (const network of ['youtube', 'tiktok']) assert.ok(networkMedia(network, env).includes('video'), network);
+  for (const network of ['linkedin', 'twitter']) assert.deepEqual(networkMedia(network, env), ['image'], network);
+  assert.ok(!networkMedia('instagram', env).includes('video'));
+  const text = visibleText(await render());
+  assert.match(text, /Video to YouTube and TikTok\. Pictures to LinkedIn and X\./);
+  assert.match(text, /We do not post video to Instagram yet/);
 });
 
 test('the route is public, in the sitemap, and English only', () => {
