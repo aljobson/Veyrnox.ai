@@ -18,7 +18,7 @@ import { ERROR_COPY, failedJobCopy } from '../../_lib/createErrors';
 import useVeyErrorMood from '../../_lib/useVeyErrorMood';
 import { pushJobHistory, readJobHistory, jobsToWatch } from '../../_lib/jobHistory';
 import { pickResumable } from '../../_lib/videoAgentResume';
-import { takeAgentBrief, agentStories } from '../../_lib/motionBrief.js';
+import { takeAgentBrief, agentStories, storyLink } from '../../_lib/motionBrief.js';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
 import { jobStateUi } from '../../_lib/studioStates';
 import { videoAgentBalanceState } from '../../_lib/authenticatedMedia';
@@ -41,11 +41,10 @@ function AgentStories({ brief, apply, locked }) {
   const [selected,setSelected] = useState(agentStories.find(item=>item.brief===brief)?.id || agentStories[0].id);
   const story = agentStories.find(item=>item.id===selected);
   const canFill = !brief.trim() || agentStories.some(item=>item.brief===brief);
-  const storyLink = '/app/templates?collection=stories&stories=1#motion-templates';
   return <section className="mb-4 space-y-2 rounded-xl border border-vx-border p-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <strong>{t('app.chat.skill.storyboard.name')}</strong>
-      <Link href={storyLink} prefetch={false} target="_blank" rel="noopener" className="text-vx-accent underline">{t('app.templates.title')}</Link>
+      <Link href={storyLink()} prefetch={false} target="_blank" rel="noopener" className="text-vx-accent underline">{t('app.templates.title')}</Link>
     </div>
     <select className="min-h-11 w-full rounded-lg border border-vx-border bg-vx-base px-3"
       aria-label={t('app.editor.sheet.style')} value={selected} onChange={event=>setSelected(event.target.value)}>
