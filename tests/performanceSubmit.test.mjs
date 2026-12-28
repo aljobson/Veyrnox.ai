@@ -314,6 +314,80 @@ test('a refusal made before the debit is not reported as a possible charge', asy
   }
 });
 
+test('a reply cut off before the job id is unresolved, so Retry adopts the job', async () => {
+  const server = ledgerServer();
+  let cut = true;
+  const post = async (body) => {
+    const job = server.charge(body.idempotency_key);
+    if (cut) { cut = false; return null; }
+    return { job_id: job.id };
+  };
+  const attempts = createChargeAttempts({ post, lookup: server.lookup, makeKey: keyMaker() });
+  await assert.rejects(attempts.send({ model_id: 'tts' }), (error) => isChargeUnknown(error));
+  assert.equal((await attempts.send({ model_id: 'tts' })).job_id, 'job-1');
+  assert.equal(server.charges, 1);
+});
+
+test('a price that changed after a lost reply still finds the first request', async () => {
+  for (const field of ['confirmed_credits', 'max_charge_credits']) {
+    const server = ledgerServer();
+    const post = async (body) => { server.charge(body.idempotency_key); throw gatewayFailure(undefined, 'network_error'); };
+    const attempts = createChargeAttempts({ post, lookup: server.lookup, makeKey: keyMaker() });
+    await assert.rejects(attempts.send({ model_id: 'tts', [field]: 6 }));
+    assert.equal((await attempts.send({ model_id: 'tts', [field]: 7 })).job_id, 'job-1', field);
+    assert.equal(server.charges, 1);
+  }
+});
+
+test('a first job that was deleted since does not block the same request forever', async () => {
+  const server = ledgerServer();
+  const deleted = new Set();
+  let lose = true;
+  const post = async (body) => {
+    if (deleted.has(body.idempotency_key)) throw gatewayFailure(409, 'idempotency_conflict');
+    const job = server.charge(body.idempotency_key);
+    if (lose) { lose = false; throw gatewayFailure(undefined, 'network_error'); }
+    return { job_id: job.id };
+  };
+  const lookup = async (key) => (deleted.has(key) ? { job: null } : server.lookup(key));
+  const attempts = createChargeAttempts({ post, lookup, makeKey: keyMaker() });
+  await assert.rejects(attempts.send({ model_id: 'tts' }));
+  deleted.add('vx-key-1');
+  assert.equal((await attempts.send({ model_id: 'tts' })).job_id, 'job-2');
+});
+
+test('open attempts survive a reload when a store is given, and leave it once settled', async () => {
+  const server = ledgerServer();
+  const saved = new Map();
+  const storage = { getItem: (name) => saved.get(name) ?? null, setItem: (name, value) => saved.set(name, value), removeItem: (name) => saved.delete(name) };
+  const makeKey = keyMaker();
+  let lose = true;
+  const post = async (body) => {
+    assert.match(saved.get('open') || '', new RegExp(body.idempotency_key), 'the key is stored before the request leaves');
+    const job = server.charge(body.idempotency_key);
+    if (lose) { lose = false; throw gatewayFailure(undefined, 'network_error'); }
+    return { job_id: job.id };
+  };
+  const page = () => createChargeAttempts({ post, lookup: server.lookup, makeKey, store: { name: 'open', storage: () => storage } });
+  await assert.rejects(page().send({ model_id: 'clip-edit' }));
+  assert.equal((await page().send({ model_id: 'clip-edit' })).job_id, 'job-1');
+  assert.equal(server.charges, 1);
+  assert.equal(saved.size, 0);
+});
+
+test('a browser that refuses storage still sends and remembers in memory', async () => {
+  const server = ledgerServer();
+  let lose = true;
+  const post = async (body) => {
+    server.charge(body.idempotency_key);
+    if (lose) { lose = false; throw gatewayFailure(undefined, 'network_error'); }
+    return assert.fail('the first job is found');
+  };
+  const attempts = createChargeAttempts({ post, lookup: server.lookup, makeKey: keyMaker(), store: { name: 'open', storage: () => { throw new Error('blocked'); } } });
+  await assert.rejects(attempts.send({ model_id: 'clip-edit' }), (error) => isChargeUnknown(error));
+  assert.equal((await attempts.send({ model_id: 'clip-edit' })).job_id, 'job-1');
+});
+
 test('a finished attempt does not capture the next deliberate generation', async () => {
   const server = ledgerServer();
   const post = async (body) => ({ job_id: server.charge(body.idempotency_key).id });

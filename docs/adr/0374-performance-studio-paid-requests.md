@@ -34,3 +34,17 @@ Customers see "up to" on the subtitle price and may be charged less than that fi
 Open attempts live in the page's memory. Reloading the page during an unresolved request loses the key, so a later attempt could still charge again.
 
 The engines `sync-lipsync-v3` and `sync-lipsync-1.9-long` still have no catalog row or capability record. This decision does not change them.
+
+## Amendment 1 (2026-12-28): the clip editor and Smart Cut
+
+Create in the web clip editor (`EditSheet.js`, also used by Smart Cut) had the same defect as item 5: every press made a new key, and after a lost reply the sheet said the credits were not taken. It now sends through the same attempt path. The open attempts live outside the sheet and in the tab's `sessionStorage`, so closing the sheet or reloading the page keeps the key. A new tab does not have it. The Performance studio still keeps its attempts in memory only.
+
+The shared attempt path also changed, for both:
+
+- A success reply without a job id (a connection cut after the headers) counts as unresolved, not as finished.
+- The price is not part of a request's identity, so a price change does not lose the key.
+- When the lookup finds no job but the server says the key is used, the person deleted the first job, so the press starts a new one.
+
+When the outcome is unknown the sheet says so, and says that trying again will not charge twice. The Create error is shown next to the button; it was below the visible area.
+
+No ledger, catalog or server route changes.
