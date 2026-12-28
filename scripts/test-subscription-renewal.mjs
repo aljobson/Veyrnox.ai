@@ -24,17 +24,25 @@ try {
   await c.query('BEGIN');
   // Yearly plans renew once a year and are covered by test-credit-subscriptions-yearly.mjs.
   const plans = (await rpc('public.list_credit_subscription_plans()')).filter((plan) => plan.billing_interval === 'month');
-  assert.deepEqual(plans.map((plan) => plan.id), ['lite-monthly', 'starter-monthly', 'plus-monthly', 'ultra-monthly']);
-  for (const plan of plans) {
+  assert.deepEqual(plans.map((plan) => plan.id), ['lite-monthly', 'starter-monthly', 'plus-monthly']);
+  // Someone who subscribed to Ultra before it was retired (0777) still renews, fails and recovers like anyone else.
+  const ultra = await one("SELECT id, price_usd_cents, credits, active FROM public.credit_subscription_plans WHERE id = 'ultra-monthly'");
+  assert.equal(ultra.active, false);
+  for (const plan of [...plans, ultra]) {
     await c.query('SAVEPOINT tier');
     const auth = randomUUID();
     await c.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',
       [auth, `${auth}@example.invalid`]);
     const u = (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id;
     assert.equal((await rpc("public.ledger_grant($1,28,'grant:renewal_test')", [u])).ok, true);
-    const start = await rpc('public.start_credit_subscription($1,$2,$3,$4,5,600)',
-      [auth, plan.id, key('start'), 'renewal-test']);
+    const begin = () => rpc('public.start_credit_subscription($1,$2,$3,$4,5,600)', [auth, plan.id, key('start'), 'renewal-test']);
+    if (plan === ultra) {
+      assert.equal((await begin()).ok, false, 'a retired plan cannot be started');
+      await c.query('UPDATE public.credit_subscription_plans SET active = true WHERE id = $1', [ultra.id]);
+    }
+    const start = await begin();
     assert.equal(start.ok, true);
+    if (plan === ultra) await c.query('UPDATE public.credit_subscription_plans SET active = false WHERE id = $1', [ultra.id]);
     const sub = key('sub'), customer = key('cus');
     const state = (status, type = 'customer.subscription.updated') =>
       rpc('public.apply_credit_subscription_event($1,$2,$3,$4,$5,$6,$7,false,now())',
