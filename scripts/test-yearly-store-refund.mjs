@@ -16,7 +16,8 @@ const q = async (sql, args = []) => (await c.query(sql, args)).rows;
 const one = async (sql, args = []) => (await q(sql, args))[0];
 const rpc = async (sql, args = []) => (await one(`SELECT ${sql} AS r`, args)).r;
 const hex = () => randomUUID().replaceAll('-', '');
-const at = (days) => new Date(Date.now() + days * 86400000).toISOString();
+const NOW = Date.now();
+const at = (days) => new Date(NOW + days * 86400000).toISOString();
 
 async function user() {
     const auth = randomUUID();
@@ -31,7 +32,7 @@ async function user() {
 const event = (u, otx, action, type, day, { id = `evt_${hex()}`, period = 'annual', plan = 'starter' } = {}) => rpc(
     'public.apply_store_generation_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
     [u.customer, 'ios', `ai.veyrnox.generation.${plan}.${period}`, otx, id, action, type,
-        at(day - 20 + (period === 'annual' ? 365 : 30)), at(day - 20), null]);
+        at(day - 20 + (period === 'annual' ? 365 : 31)), at(day - 20), null]);
 const sub = (otx) => one(
     'SELECT user_id, status, cycles_granted, cycle_anchor, cycle_key_base FROM public.credit_subscriptions WHERE store_original_transaction_id=$1', [otx]);
 const credits = async (u) => (await one('SELECT balance FROM public.credit_balances WHERE user_id=$1', [u.id])).balance - u.start;
@@ -184,6 +185,29 @@ const cases = {
         await later(u, otx, 1);
         await sweep();
         assert.equal((await sub(otx)).cycles_granted, 2, 'the newer year goes on');
+        await reconcile(u);
+    },
+    async 'a refund stamped at the same moment as its payment still counts'() {
+        const { u, otx } = await yearly();
+        await event(u, otx, 'cancel_at_period_end', 'cancellation', 2);
+        assert.equal((await event(u, otx, 'refund', 'cancellation', 1)).status, 'ended');
+        assert.equal(await credits(u), 0);
+        await reconcile(u);
+    },
+    async 'a refund older than a failed payment still ends the plan'() {
+        const { u, otx } = await yearly();
+        assert.equal((await event(u, otx, 'past_due', 'billing_issue', 3)).status, 'past_due');
+        const refund = await event(u, otx, 'refund', 'cancellation', 2);
+        assert.deepEqual([refund.stale, refund.status], [false, 'ended']);
+        assert.equal(await credits(u), 0);
+        await reconcile(u);
+    },
+    async 'a refund leaves a flagged plan for an operator'() {
+        const { u, otx } = await yearly();
+        await q("UPDATE public.credit_subscriptions SET status='flagged' WHERE store_original_transaction_id=$1", [otx]);
+        const refund = await event(u, otx, 'refund', 'cancellation', 2);
+        assert.deepEqual([refund.stale, refund.status, refund.flagged], [true, 'flagged', true]);
+        assert.equal(await credits(u), STARTER);
         await reconcile(u);
     },
     async 'a move from yearly to monthly ends the yearly schedule'() {
