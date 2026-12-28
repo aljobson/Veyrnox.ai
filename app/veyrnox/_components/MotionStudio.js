@@ -6,7 +6,11 @@ import { motionText } from '../_lib/motionText.js';
 import { formats, sceneLengths, outputSize, stillSizes, videoSizes } from '../_lib/motionFormats.mjs';
 import { motionTemplates } from '../_lib/motionTemplates.mjs';
 import { storySkills } from '../_lib/storySkills.mjs';
-import { storyBooks } from '../_lib/storyBooks.mjs';
+import { illustrated } from '../_lib/storyBooks.mjs';
+import { findKit } from '../_lib/projectKits.mjs';
+import { findBrief } from '../_lib/commercialProjects.mjs';
+import { CommercialReview } from './CommercialReview.js';
+import CommercialSetup from './CommercialSetup.js';
 import { StoryPlayer, ShotList } from './StoryPreview.js';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
@@ -92,9 +96,10 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
   const template = motionTemplates.find(item => item.id === initial.template);
-  const book=storyBooks.find(entry=>entry.slug===projectSlug);
+  const brief=findBrief(projectSlug) || findKit(projectSlug);
+  const book=illustrated.find(entry=>entry.slug===projectSlug);
   const skill=storySkills.find(entry=>entry.id===projectSlug);
-  const [quick, setQuick] = useState(simple && !!(book || skill || motionMedia(template.id)));
+  const [quick, setQuick] = useState(simple && !!(brief || book || skill || motionMedia(template.id)));
   const preview = useRef(null);
   const restoreFocus = useRef(true);
   const [project, setProject] = useState(initial);
@@ -159,7 +164,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   }, [playing]);
   const [background, setBackground] = useState(null);
   const [reelError, setReelError] = useState(false);
-  const base = motionMedia(template.id);
+  const base = motionMedia(brief?.preview || template.id);
   const reel = project.footage ? background : null;
   const [loading, setLoading] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -178,7 +183,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const {from,to}=clipRange(project);
   const index = Math.min(project.scenes.length - 1, Math.floor(time / project.seconds));
   const scene = project.scenes[index];
-  const [kind,setKind] = useState(initialPricing?.kind || 'video');
+  const [kind,setKind] = useState(initialPricing?.kind || brief?.kind || 'video');
   const [choice,setChoice] = useState(initialPricing?.choice || '');
   const [reference,setReference] = useState(initialPricing?.reference || null);
   const [reading, setReading] = useState(false);
@@ -191,7 +196,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const priced = live && !pricingLoading;
   const quote = useMemo(()=>motionPricing(priced ? models : [],generation,index,kind,!!reference,choice,clipLength),
     [priced,models,generation,index,kind,reference,choice,clipLength]);
-  const pricing = { ...quote, setClipLength, kind, setKind, setChoice, reference, setReference, loading:pricingLoading, reload };
+  const pricing = { ...quote, clipLength, setClipLength, kind, setKind, setChoice, reference, setReference, loading:pricingLoading, reload };
   function showOptions() {
     setDraft(true);
     requestAnimationFrame(() => shotPanel.current?.scrollIntoView({ block: 'start' }));
@@ -372,7 +377,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
       } else {
         images.forEach(release);
         setImages(staged);
-        if (quick && plan.project.seconds !== project.seconds) patch({seconds:plan.project.seconds});
+        if (quick && brief) setProject(plan.project);
+        else if (quick && plan.project.seconds !== project.seconds) patch({seconds:plan.project.seconds});
         setTime(0);
       }
       setDraft(false);
@@ -508,6 +514,12 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
         {book ? <StoryPlayer project={initial} say={say} suspended={!!sequence} /> :
           skill ? <ShotList project={project} patch={patch} say={say}/> :
           <TemplatePreview video={preview} base={base} template={template} say={say} />}
+        {brief ? <CommercialSetup pause={()=>preview.current?.pause()} brief={brief} project={project} patch={patch} catalog={catalog} pricing={pricing} say={say}
+          review={plan=>{preview.current?.pause();setSequence(plan);}}
+          edit={(chosen,offer)=>{
+            setProject(kind==='video'?withClipTiming(chosen,offer?.length):chosen);
+            setQuick(false);
+          }}/> :
         <div className="flex min-w-0 flex-col gap-3 px-5 pt-5 md:gap-5 md:border-s md:border-vx-border md:px-7 md:pt-8 [@media(max-height:670px)]:gap-2">
           <div>
             <h2 id="motion-title" className="text-balance text-2xl font-bold tracking-tight md:pe-10">{book?.title || skill?.name || template.name}</h2>
@@ -533,7 +545,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
               {quote.total ? say('generateTotal', { total: quote.total }) : pricingLoading ? say('checking') : live && (book || skill) ? say('priceSettings') : say('priceRetry')}
             </button>
           </div>
-        </div>
+        </div>}
       </div>
       {sequence && <MotionSequence simple key={sequence.id} initial={sequence} say={say} close={() => setSequence(null)} apply={assemble} next={setSequence} />}
     </Modal>
@@ -577,6 +589,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
                 <p className="text-xs text-vx-fg-muted">{say('fileSizeHelp')}</p>
               </fieldset>
             </details>
+            {brief && !images.voice && !project.trim && project.scenes.every((_,i)=>images[i]) &&
+              <CommercialReview brief={brief} project={project} say={say} assembled={images} disabled={locked}/>}
             <MotionCuts project={project} patch={patch} locked={locked} invalidCues={invalidCues} seek={setTime} say={say}/>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className={primary} disabled={locked || !format || invalidCues} onClick={record}>
@@ -595,7 +609,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
               <button type="button" className={button} disabled={locked} onClick={async () => {
                 const link = new URL('/app/templates', window.location.origin);
                 link.searchParams.set('collection', template.group);
-                if(skill) link.searchParams.set('storySkill',skill.id);
+                if(brief) link.searchParams.set(brief.route || 'brief',brief.key);
+                else if(skill) link.searchParams.set('storySkill',skill.id);
                 else if(projectSlug) link.searchParams.set('motionProject',projectSlug);
                 else link.searchParams.set('motion', template.id);
                 link.hash = 'motion-templates';
@@ -637,7 +652,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
               <div ref={toolPanel} className="flex scroll-mt-44 flex-wrap gap-2">
                 {Object.entries({ shop: say('store'), fit: say('transfer'), text: say('transcript'), story:say('guide'), layout:say('designPanel'), mock:say('mockOpen'), camera:say('cameraPanel'), art:say('pictureDesk'), campaign:say('adPanel') }).map(([key,title])=><button key={key} type="button" className={button+' aria-expanded:border-vx-accent'} aria-expanded={tool===key} onClick={()=>setTool(tool===key?'':key)}>{title}</button>)}
               </div>
-              {tool==='story' && <StoryPlanner project={project} images={images} patch={update=>{
+              {tool==='story' && <StoryPlanner pricing={pricing} project={project} images={images} patch={update=>{
                 if (update.scenes) setImages(current => current.slice(0,update.scenes.length));
                 patch(update);
               }} seek={setTime} say={say}/>}

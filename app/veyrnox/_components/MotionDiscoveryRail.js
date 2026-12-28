@@ -1,4 +1,5 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { useCinemaPreview } from '../social-cinema/preview.js';
 import { useId, useState } from 'react';
 import Link from 'next/link';
@@ -14,6 +15,7 @@ import { HomeCollections } from './HomeCollections';
 import { StudioHomeLinks } from './StudioHomeLinks';
 
 // Goal collections the Templates page already understands (motionDiscovery.mjs `goals`).
+const HomeShowcase = dynamic(()=>import('./StudioShelf.js'),{ssr:false});
 const GOALS = ['viral', 'marketing', 'presenter', 'shop', 'design', 'business', 'season'];
 // Each occasion opens the goal whose templates fit it best.
 const OCCASIONS = [
@@ -173,6 +175,7 @@ export function MotionDiscoveryRail({ models = [], live = false }) {
       <h2 id="motion-rail-title" className="vx-display text-balance text-[24px] sm:text-[28px]">{say('title')}</h2>
       <StudioHomeLinks />
       <div className="mt-3"><GoalLinks say={say} /></div>
+      <HomeShowcase models={models} live={live} />
       <CampaignRow />
       <HomeCollections />
       <details className="group mt-3">
