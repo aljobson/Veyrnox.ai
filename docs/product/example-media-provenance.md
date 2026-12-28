@@ -48,6 +48,8 @@ Six former WebM exceptions (`talking-avatar`, `singing-photo`, `avatar-dialogue`
 
 Made with the owner's approval to spend credits: text-to-video on Veo 3.1 Lite (`veo-3.1-lite-a1`, 23 credits each), original prompts, fictional adults and a fictional cat, unbranded products, no source media and no third-party media. 11 generations in total, 253 credits: a trial product clip, one clip per example, retries for dialogue, talking animals and singing, and a third singing take. Only the best of each is shipped. Re-encoded locally with ffmpeg (H.264, AAC, `+faststart`, 1280x720); the product clip is trimmed to 6 s. Each clip was checked frame by frame and for audio. These are illustrative results, not output of the live Kling avatar workflow. Web URLs are `/examples/<slug>.mp4`; mobile URLs are `https://veyrnox.ai/examples/<slug>.mp4`. **Deploy the web assets before shipping a mobile build that uses these URLs.**
 
+The five clips with speech or singing have English captions beside them (`<slug>.vtt`), transcribed on-device from the shipped audio on 2026-12-28. The product clip has no speech. `/leaving-higgsfield` shows all six; replace the caption file whenever its clip changes.
+
 ## Ellis dance trio
 
 The fictional Ellis photo was edited with Nano Banana Pro Edit (12 credits) to add two fictional adults. Kling 3.0 image to video cost 135 credits (147 total at creation). A free local trim removed 3.79 to 4.56 seconds. No template media, song or copied routine. Scaled to 1080 × 600 without cropping. Silent, 102 frames. The final pose is the poster. Hair meets the top edge near three seconds.

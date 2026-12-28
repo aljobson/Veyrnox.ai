@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { WORK, compareCosts, formatCents, formatNumber } from '../_lib/leavingHiggsfield';
+import { PERIODS, WORK, compareCosts, formatCents, formatNumber } from '../_lib/leavingHiggsfield';
+import { Slider } from './Slider';
 
 function verdictText({ verdict, theirs }) {
   if (verdict === 'nothing') return 'Move a slider to compare.';
@@ -14,67 +15,80 @@ function verdictText({ verdict, theirs }) {
     : 'Veyrnox.ai costs less for this much work.';
 }
 
-function Total({ label, cents, note, className = '' }) {
+const periodLabel = (months) => ({ 1: '1 month', 12: '1 year' })[months] || `${months} months`;
+
+function costRows({ ours, theirs }, months) {
+  if (!ours) return [{ name: 'Veyrnox.ai', cents: 0, note: 'Nothing to pay' }, { name: 'Higgsfield', cents: 0, note: 'If you have no plan', theirs: true }];
+  const { plan } = theirs;
+  const rows = [
+    { name: 'Veyrnox.ai', cents: ours.cents, note: `${ours.packs === 1 ? 'One pack' : `${ours.packs} packs`}, with ${formatNumber(ours.left)} credits left over` },
+    { name: 'Higgsfield', cents: theirs.cents, note: `${plan.name}, paid monthly`, theirs: true },
+  ];
+  // A yearly plan is paid in full up front, so it is only a fair bar over a year.
+  if (months === 12 && plan.yearlyPerMonth < plan.monthly) rows.push({ name: 'Higgsfield', cents: theirs.yearlyCents, note: `${plan.name}, paid yearly up front`, theirs: true });
+  return rows;
+}
+
+function CostBar({ row, most }) {
   return (
-    <div className={`py-4 ${className}`}>
-      <p className="text-sm text-vx-fg-muted">{label}</p>
-      <p className="mt-1 font-vx-mono vx-num text-3xl font-bold text-vx-money sm:text-4xl">{formatCents(cents)}</p>
-      <p className="mt-1 text-sm text-vx-fg-muted">{note}</p>
-    </div>
+    <li>
+      <p><span className="font-bold">{row.name}</span> <span className="text-sm text-vx-fg-muted">{row.note}</span></p>
+      <div className="mt-2 flex items-center gap-3">
+        {/* The bar shares its row with the amount, so the longest one still leaves the amount room. */}
+        <div className="flex-1 border-s border-vx-field">
+          <div className={`h-6 rounded-e-sm motion-safe:transition-[width] motion-safe:duration-300 ${row.theirs ? 'bg-vx-chart-sky' : 'bg-vx-chart-mint'}`} style={{ width: `${most ? (row.cents / most) * 100 : 0}%` }} />
+        </div>
+        <p className="w-28 shrink-0 text-end font-vx-mono vx-num text-xl font-bold text-vx-money sm:w-36 sm:text-2xl">{formatCents(row.cents)}</p>
+      </div>
+    </li>
   );
 }
 
 /** `credits` (by WORK key) and `packs` are our live prices, read by the page. */
 export function CostCalculator({ credits, packs }) {
   const [amounts, setAmounts] = useState(() => Object.fromEntries(WORK.map((item) => [item.key, item.start])));
-  const result = compareCosts(amounts, credits, packs);
-  const { ours, theirs } = result;
+  const [months, setMonths] = useState(3);
+  const result = compareCosts(amounts, credits, packs, months);
+  const rows = costRows(result, months);
+  const most = Math.max(...rows.map((row) => row.cents));
 
   return (
-    <section aria-labelledby="calculator" className="rounded-2xl border border-vx-border bg-vx-panel p-5 sm:p-7">
-      <h2 id="calculator" className="text-2xl font-black">What do you make in a month?</h2>
-      <div className="mt-5 space-y-3">
+    <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-16">
+      <div className="space-y-4">
         {WORK.map((item) => (
-          <div key={item.key}>
-            <div className="flex items-start justify-between gap-4">
-              <label htmlFor={`work-${item.key}`} className="font-semibold">
-                {item.label}
-                <span className="block text-sm font-normal text-vx-fg-muted">{item.detail}</span>
-              </label>
-              <output htmlFor={`work-${item.key}`} aria-live="off" className="font-vx-mono vx-num text-xl font-bold">{amounts[item.key]}</output>
-            </div>
-            <input
-              id={`work-${item.key}`}
-              type="range"
-              min={0}
-              max={item.max}
-              step={item.step}
-              value={amounts[item.key]}
-              onChange={(event) => setAmounts({ ...amounts, [item.key]: Number(event.target.value) })}
-              className="mt-1 block min-h-11 w-full cursor-pointer accent-vx-accent"
-            />
-          </div>
+          <Slider
+            key={item.key}
+            id={`work-${item.key}`}
+            label={item.label}
+            detail={item.detail}
+            value={amounts[item.key]}
+            max={item.max}
+            step={item.step}
+            onChange={(value) => setAmounts({ ...amounts, [item.key]: value })}
+          />
         ))}
       </div>
-      <div className="mt-2 grid grid-cols-2 border-y border-vx-border">
-        <Total
-          label="Veyrnox.ai, three months"
-          cents={ours?.cents ?? 0}
-          note={ours ? `${ours.packs === 1 ? 'One pack' : `${ours.packs} packs`}, with ${formatNumber(ours.left)} credits left over` : 'Nothing to pay'}
-          className="pe-4"
-        />
-        <Total
-          label="Higgsfield, three months"
-          cents={theirs?.cents ?? 0}
-          note={theirs ? `${theirs.plan.name}, paid monthly` : 'If you have no plan'}
-          className="border-s border-vx-border ps-4 sm:ps-6"
-        />
+      <div>
+        <fieldset>
+          <legend className="font-semibold">What it costs over</legend>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {PERIODS.map((period) => (
+              <label key={period} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-vx-field px-4 font-semibold has-checked:border-vx-accent has-checked:bg-vx-accent has-checked:text-vx-accent-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-vx-accent">
+                <input type="radio" name="period" value={period} checked={months === period} onChange={() => setMonths(period)} className="sr-only" />
+                {periodLabel(period)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <ul className="mt-7 space-y-5">
+          {rows.map((row) => <CostBar key={row.note} row={row} most={most} />)}
+        </ul>
+        <p aria-live="polite" className="mt-6 min-h-14 text-lg font-semibold">
+          {verdictText(result)}
+          {result.ours && <span className="sr-only"> Over {periodLabel(months)}: Veyrnox.ai {formatCents(result.ours.cents)}, Higgsfield {formatCents(result.theirs.cents)}.</span>}
+        </p>
+        <a href="#sources" className="mt-2 inline-flex min-h-11 items-center text-sm text-vx-fg-muted underline underline-offset-4 hover:text-vx-fg">How we worked this out</a>
       </div>
-      <p aria-live="polite" className="mt-4 min-h-12 font-semibold">
-        {verdictText(result)}
-        {ours && <span className="sr-only"> Veyrnox.ai {formatCents(ours.cents)}, Higgsfield {formatCents(theirs.cents)}.</span>}
-      </p>
-      <a href="#sources" className="mt-2 inline-flex min-h-11 items-center text-sm text-vx-fg-muted underline underline-offset-4 hover:text-vx-fg">How we worked this out</a>
-    </section>
+    </div>
   );
 }

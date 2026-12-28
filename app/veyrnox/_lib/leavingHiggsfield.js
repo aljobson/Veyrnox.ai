@@ -16,9 +16,23 @@ export const HIGGSFIELD = {
     { name: 'Plus', credits: 1200, firstMonth: 47, monthly: 59, yearlyPerMonth: 30, video: true },
     { name: 'Ultra', credits: 3000, firstMonth: 79, monthly: 129, yearlyPerMonth: 45, video: true },
   ],
+  // Days before what is left of an extra credit pack ends.
+  packDays: 90,
 };
 
-export const MONTHS = 3;
+// How many months the cost chart can cover.
+export const PERIODS = [1, 3, 6, 12];
+
+// Our own Veo 3.1 Lite results, recorded under "Original example videos" in
+// docs/product/example-media-provenance.md. Template previews never go here.
+export const CLIPS = [
+  { id: 'product-video-generator', name: 'Cold drink' },
+  { id: 'talking-animals', name: 'Talking cat', captions: true },
+  { id: 'avatar-dialogue', name: 'Café chat', captions: true },
+  { id: 'talking-avatar', name: 'Teacher', captions: true },
+  { id: 'ai-ad-clone', name: 'Product ad', captions: true },
+  { id: 'singing-photo', name: 'Singer', captions: true },
+];
 
 // The same job on both services. `model` is our public model id; `theirCredits`
 // is what Higgsfield's own service quoted for that job on the checked date.
@@ -51,12 +65,12 @@ function verdictFor(ours, theirs) {
 }
 
 /**
- * What MONTHS months of `amounts` (monthly counts by WORK key) cost.
+ * What `months` months of `amounts` (monthly counts by WORK key) cost.
  * `credits` is our live price for each key, `packs` our live packs.
  */
-export function compareCosts(amounts, credits, packs) {
+export function compareCosts(amounts, credits, packs, months) {
   const total = (price) => WORK.reduce((sum, item) => sum + amounts[item.key] * price(item), 0);
-  const need = total((item) => credits[item.key]) * MONTHS;
+  const need = total((item) => credits[item.key]) * months;
   if (!need) return { verdict: 'nothing' };
 
   const theirCredits = total((item) => item.theirCredits);
@@ -64,11 +78,26 @@ export function compareCosts(amounts, credits, packs) {
   const plan = HIGGSFIELD.plans.find((p) => p.credits >= theirCredits && (p.video || !wantsVideo));
   const theirs = {
     plan,
-    cents: (plan.firstMonth + plan.monthly * (MONTHS - 1)) * 100,
-    yearlyCents: plan.yearlyPerMonth * MONTHS * 100,
+    cents: (plan.firstMonth + plan.monthly * (months - 1)) * 100,
+    yearlyCents: plan.yearlyPerMonth * months * 100,
   };
   const ours = cheapestPacks(need, packs);
   return { ours, theirs, verdict: verdictFor(ours, theirs) };
+}
+
+/**
+ * One pack bought on day 0, in percent, when `perMonth` percent of it is used
+ * every 30 days: what is used, left and (on Higgsfield) ended by `day`.
+ */
+export function packLeft(day, perMonth) {
+  const usedBy = (days) => Math.min(100, Math.floor((perMonth * days) / 30));
+  const used = usedBy(day);
+  const ended = day > HIGGSFIELD.packDays;
+  const theirUsed = usedBy(Math.min(day, HIGGSFIELD.packDays));
+  return {
+    ours: { used, left: 100 - used },
+    theirs: { used: theirUsed, left: ended ? 0 : 100 - theirUsed, ended: ended ? 100 - theirUsed : 0 },
+  };
 }
 
 const number = new Intl.NumberFormat('en-US');

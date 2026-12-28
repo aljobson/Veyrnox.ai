@@ -1,8 +1,8 @@
 // /leaving-higgsfield: our side is priced from the live catalog and packs, their side from a dated record.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { compareCosts, cheapestPacks, HIGGSFIELD, WORK } from '../app/veyrnox/_lib/leavingHiggsfield.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { CLIPS, HIGGSFIELD, PERIODS, WORK, cheapestPacks, compareCosts, packLeft } from '../app/veyrnox/_lib/leavingHiggsfield.js';
 import { isLocalizedPath } from '../lib/i18n/locales.mjs';
 import { fixture } from './helpers/publicSiteRender.mjs';
 import { visibleText } from './helpers/visibleText.mjs';
@@ -14,7 +14,7 @@ const packs = [
   { id: 'web-7870', credits: 7870, price_usd_cents: 7499 },
 ];
 const credits = { veo: 23, image: 3, kling: 135 };
-const compare = (amounts) => compareCosts({ veo: 0, image: 0, kling: 0, ...amounts }, credits, packs);
+const compare = (amounts, months = 3) => compareCosts({ veo: 0, image: 0, kling: 0, ...amounts }, credits, packs, months);
 
 test('light Veo use costs one pack for three months, against Plus on Higgsfield', () => {
   const result = compare({ veo: 10, image: 30 });
@@ -54,7 +54,36 @@ test('packs always cover the credits needed, whichever packs are on sale', () =>
 
 test('the most a visitor can ask for still fits a Higgsfield plan on record', () => {
   const most = Object.fromEntries(WORK.map((item) => [item.key, item.max]));
-  assert.ok(compare(most).theirs.plan);
+  for (const months of PERIODS) assert.ok(compare(most, months).theirs.plan);
+});
+
+test('the first month offer is counted once, however long the period', () => {
+  const plus = (months) => compare({ veo: 10 }, months).theirs;
+  assert.equal(plus(1).cents, 4700);
+  assert.equal(plus(12).cents, (47 + 59 * 11) * 100);
+  assert.equal(plus(12).yearlyCents, 360 * 100);
+});
+
+test('an unused pack ends on Higgsfield after its last day and stays with us', () => {
+  assert.equal(HIGGSFIELD.packDays, 90);
+  assert.deepEqual(packLeft(90, 10), { ours: { used: 30, left: 70 }, theirs: { used: 30, left: 70, ended: 0 } });
+  assert.deepEqual(packLeft(91, 10), { ours: { used: 30, left: 70 }, theirs: { used: 30, left: 0, ended: 70 } });
+  assert.deepEqual(packLeft(180, 10), { ours: { used: 60, left: 40 }, theirs: { used: 30, left: 0, ended: 70 } });
+});
+
+test('a pack used up in time costs nobody anything', () => {
+  assert.deepEqual(packLeft(180, 50), { ours: { used: 100, left: 0 }, theirs: { used: 100, left: 0, ended: 0 } });
+});
+
+test('every clip is our own Veo 3.1 Lite example, never a template preview', () => {
+  const record = read('docs/product/example-media-provenance.md');
+  const original = record.slice(record.indexOf('## Original example videos'), record.indexOf('## Ellis dance trio'));
+  assert.match(original, /veo-3\.1-lite-a1/);
+  assert.equal(CLIPS.length, 6);
+  for (const clip of CLIPS) {
+    assert.ok(original.includes(`\`${clip.id}\``), clip.id);
+    for (const type of ['mp4', 'jpg']) assert.ok(existsSync(new URL(`../public/examples/${clip.id}.${type}`, import.meta.url)), clip.id);
+  }
 });
 
 const catalog = [
@@ -76,7 +105,7 @@ test('the page quotes the live pack, not a typed price', async () => {
   const text = visibleText(main);
   assert.match(text, /\$12\.34 buys 900 credits/);
   assert.doesNotMatch(text, /\$9\.99|1,050/);
-  assert.equal((main.match(/type="range"/g) || []).length, 3);
+  assert.equal((main.match(/id="work-/g) || []).length, 3);
 });
 
 test('with no live prices the calculator is left out and nothing is guessed', async (t) => {
@@ -87,10 +116,30 @@ test('with no live prices the calculator is left out and nothing is guessed', as
     { livePacks: [] },
   ]) {
     const main = await render(options);
-    assert.doesNotMatch(main, /type="range"/);
+    assert.doesNotMatch(main, /id="work-/);
     assert.match(main, /href="\/pricing"/);
     assert.doesNotMatch(visibleText(main), /NaN|undefined|null/);
   }
+});
+
+test('the search title says Higgsfield alternative', () => {
+  const { metadata } = fixture('en', '/leaving-higgsfield').load('app/veyrnox/leaving-higgsfield/page.js');
+  assert.match(metadata.title, /^Higgsfield alternative/);
+  assert.equal(metadata.openGraph.title, metadata.title);
+});
+
+test('the clips show without live prices, and quote the live price when there is one', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const live = await render({ readCatalog: async () => catalog, livePacks: [{ id: 'web-900', credits: 900, price_usd_cents: 1234 }] });
+  assert.match(visibleText(live), /24 credits/);
+  assert.match(visibleText(live), /makes 37 clips/);
+  const down = await render({ readCatalog: async () => { throw new Error('down'); } });
+  assert.match(down, /\/examples\/product-video-generator\.mp4/);
+  assert.doesNotMatch(visibleText(down), /makes \d+ clips/);
+});
+
+test('nothing on the page plays by itself', async () => {
+  assert.doesNotMatch(await render(), /autoplay/i);
 });
 
 test('the page dates its Higgsfield figures, links the sources and denies any connection', async () => {

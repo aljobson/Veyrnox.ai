@@ -3,7 +3,9 @@ import { MarketingNav } from '../_components/NavBar';
 import { Main } from '../_components/Main';
 import { FooterForest } from '../_sections/footer';
 import { HIGGSFIELD, WORK, formatCents, formatNumber } from '../_lib/leavingHiggsfield';
+import { ClipPicker } from './ClipPicker';
 import { CostCalculator } from './CostCalculator';
+import { PackExpiry } from './PackExpiry';
 import { OPEN_GRAPH_BASE } from '../../seo';
 import { readPublicCatalog } from '../../../lib/publicCatalog.js';
 import { readPublicCreditPacks } from '../../../lib/publicCreditPacks.js';
@@ -13,7 +15,7 @@ import { getT } from '../../../lib/i18n/server';
 // Per request: our prices come from the live catalog and packs.
 export const dynamic = 'force-dynamic';
 
-const title = 'Leaving Higgsfield?';
+const title = 'Higgsfield alternative: credit packs that never expire';
 const description = 'Compare what Higgsfield and Veyrnox.ai cost for the work you do, what happens to unused credits, and when you should stay.';
 
 export const metadata = {
@@ -32,7 +34,7 @@ const plus = HIGGSFIELD.plans.find((plan) => plan.name === 'Plus');
 
 const rules = (pack) => [
   { question: 'Can I buy credits without a subscription?', theirs: 'No. Packs need an active plan.', ours: pack ? `Yes. Packs start at ${formatCents(pack.price_usd_cents)}.` : 'Yes.' },
-  { question: 'How long do packs last?', theirs: '90 days.', ours: 'They never expire.' },
+  { question: 'How long do packs last?', theirs: `${HIGGSFIELD.packDays} days.`, ours: 'They never expire.' },
   { question: 'Do monthly plan credits roll over?', theirs: 'No.', ours: 'No.' },
   { question: 'Can I get a refund if I have used nothing?', theirs: 'Within 7 days, on a first plan payment or a pack. A fee of up to 6% can apply. UK and EU buyers have separate rights.', ours: 'Within 14 days, in full, on a pack or a first plan payment.' },
   { question: 'What if a generation fails?', theirs: 'Credits are usually returned automatically.', ours: 'Credits are returned automatically.' },
@@ -90,7 +92,7 @@ export default async function LeavingHiggsfield() {
       <Main>
         <div className={`${WIDTH} grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-2 lg:gap-16`}>
           <div>
-            <h1 className="vx-display vx-title-index">{title}</h1>
+            <h1 className="vx-display vx-title-index">Leaving Higgsfield?</h1>
             <p className="mt-6 max-w-[38ch] text-lg leading-relaxed text-vx-fg-body sm:text-xl">
               Pay when you make something, not every month. {offer ? `${offer.price} buys ${offer.credits} credits that never expire.` : 'Credit packs never expire.'} No subscription.
             </p>
@@ -99,13 +101,32 @@ export default async function LeavingHiggsfield() {
               <p className="max-w-[34ch] text-sm text-vx-fg-muted">There is no free trial. You buy a pack or a plan before you make anything.</p>
             </div>
           </div>
-          {credits && <CostCalculator credits={credits} packs={packs} />}
+          <ClipPicker>
+            Made on Veyrnox.ai with Veo 3.1 Lite, from written descriptions. We made 11 clips and kept these six.
+            {credits && ` Each 8-second clip is ${formatNumber(credits.veo)} credits, so our smallest pack makes ${formatNumber(Math.floor(pack.credits / credits.veo))} clips.`}
+          </ClipPicker>
         </div>
+
+        {credits && (
+          <section aria-labelledby="calculator" className="border-t border-vx-border bg-vx-panel py-14 sm:py-20">
+            <div className={WIDTH}>
+              <h2 id="calculator" className={HEADING}>What do you make in a month?</h2>
+              <CostCalculator credits={credits} packs={packs} />
+            </div>
+          </section>
+        )}
+
+        <section aria-labelledby="expiry" className="border-t border-vx-border py-14 sm:py-20">
+          <div className={WIDTH}>
+            <h2 id="expiry" className={HEADING}>Buy a pack. Take a break.</h2>
+            <p className="mt-5 max-w-[58ch] text-lg text-vx-fg-body">Move the days along and see what happens to the credits you have not used.</p>
+            <PackExpiry />
+          </div>
+        </section>
 
         <section aria-labelledby="rules" className="border-t border-vx-border py-14 sm:py-20">
           <div className={WIDTH}>
             <h2 id="rules" className={HEADING}>The rules, side by side.</h2>
-            <p className="mt-5 max-w-[58ch] text-lg text-vx-fg-body">Both of us sell credits. The difference is what happens to the ones you have not used.</p>
             <table className="mt-8 w-full border-collapse text-start max-sm:block">
               <thead className="max-sm:hidden">
                 <tr className="text-vx-fg-muted">
@@ -183,7 +204,7 @@ export default async function LeavingHiggsfield() {
           <div className={`${WIDTH} text-sm text-vx-fg-muted`}>
             <h2 id="sources-title" className="font-bold text-vx-fg">How we worked this out</h2>
             <p className="mt-2 max-w-[90ch] leading-relaxed">
-              Higgsfield’s prices and rules were checked on <time dateTime={HIGGSFIELD.checked}>{checked}</time> and may have changed since. They come from its <a href={HIGGSFIELD.sources.prices} className={LINK}>price list</a>, <a href={HIGGSFIELD.sources.plans} className={LINK}>plan guide</a> and <a href={HIGGSFIELD.sources.terms} className={LINK}>terms</a>, with credit costs quoted by its own service that day. Our prices are read from our own price list. Our Veo price is for 720p, and 1080p costs more here. Higgsfield does not list a size for that model. All prices are in US dollars before tax. The calculator uses the smallest Higgsfield plan that covers the work, and leaves out its free and unlimited offers. For us it favours fewer, larger packs, which can cost a few dollars more than the cheapest mix. Veyrnox.ai is not connected with Higgsfield, and Higgsfield is its owner’s trade mark.
+              Higgsfield’s prices and rules were checked on <time dateTime={HIGGSFIELD.checked}>{checked}</time> and may have changed since. They come from its <a href={HIGGSFIELD.sources.prices} className={LINK}>price list</a>, <a href={HIGGSFIELD.sources.plans} className={LINK}>plan guide</a> and <a href={HIGGSFIELD.sources.terms} className={LINK}>terms</a>, with credit costs quoted by its own service that day. Our prices are read from our own price list. Our Veo price is for 720p, and 1080p costs more here. Higgsfield does not list a size for that model. The cold drink clip is trimmed to 6 seconds. All prices are in US dollars before tax. The calculator uses the smallest Higgsfield plan that covers the work, and leaves out its free and unlimited offers. For us it favours fewer, larger packs, which can cost a few dollars more than the cheapest mix. Veyrnox.ai is not connected with Higgsfield, and Higgsfield is its owner’s trade mark.
             </p>
           </div>
         </section>
