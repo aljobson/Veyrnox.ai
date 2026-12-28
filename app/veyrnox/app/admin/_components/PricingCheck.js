@@ -26,8 +26,10 @@ export function PricingCheck({ plan }) {
 
     return <div className="mt-4 space-y-3 rounded-xl border border-vx-border p-4">
         <p className="font-semibold">Private price check</p>
-        {needsAsset ? <p>This setting needs a completed draft, an audio file or a transparent source. Save the draft for review.</p> : <>
-            <p>Uses Veyrnox.ai samples only. Checking the cost won’t generate media or change the catalogue.</p>
+        <p>{needsAsset
+            ? 'This setting needs a completed draft, an audio file or a transparent source. Save the draft for review.'
+            : 'Uses Veyrnox.ai samples only. Checking the cost won’t generate media or change the catalogue.'}</p>
+        {!needsAsset && <>
             <button type="button" onClick={check} disabled={result?.status === 'busy'}
                 className="min-h-11 rounded-full border border-vx-border px-4 text-vx-accent disabled:opacity-50">
                 {result?.status === 'busy' ? 'Checking…' : 'Check sample cost'}
