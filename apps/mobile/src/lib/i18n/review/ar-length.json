@@ -1254,12 +1254,6 @@
     "ratio": 2.5
   },
   {
-    "id": "optionLabels0.option29",
-    "english": "Trans Man",
-    "translation": "رجل عابر جندريًا",
-    "ratio": 1.78
-  },
-  {
     "id": "optionLabels0.option297",
     "english": "Ginger",
     "translation": "أحمر نحاسي",
@@ -1276,12 +1270,6 @@
     "english": "Alien",
     "translation": "كائن فضائي",
     "ratio": 2
-  },
-  {
-    "id": "optionLabels0.option30",
-    "english": "Trans Woman",
-    "translation": "امرأة عابرة جندريًا",
-    "ratio": 1.73
   },
   {
     "id": "optionLabels0.option39",

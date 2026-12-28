@@ -1,6 +1,5 @@
 // Saved passports retain their original option keys; only the displayed wording changes.
 const LABELS = {
-  gender: { Female: 'Woman', Male: 'Man' },
   ethnicity_origin_base: { Asian: 'East Asian', Mixed: 'Multiracial' },
   body_type: { 'Very Skinny': 'Very slender', Skinny: 'Slender', Lanky: 'Long-limbed', Compact: 'Compact build',
     'Hyper-Muscular': 'Very muscular', Pear: 'Wider hips', 'Inverted Triangle': 'Broader shoulders', Barrel: 'Rounded torso',

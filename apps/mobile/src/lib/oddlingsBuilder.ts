@@ -140,7 +140,9 @@ function continuityLock(raw: Picks): string {
     const current = resolveExclusive(raw);
     const original = resolveExclusive(preset.picks);
     const changed = GROUPS
-        .filter(({ id }) => (current[id] || '') !== (original[id] || ''))
+        .filter(({ id }) => (current[id] || '') !== (original[id] || '')
+          // A saved character whose gender option was removed has none now; that is not a change the person made.
+          && !(id === 'gender' && !current[id]))
         .map(({ label }) => label.toLowerCase());
     const name = oneLine(current.oddling_name, 40) || preset.name;
     const anchor = `character continuity lock: ${name} remains the exact same established fictional person; preserve all unchanged facial identity, age, heritage, skin tone, body proportions and distinctive details`;
