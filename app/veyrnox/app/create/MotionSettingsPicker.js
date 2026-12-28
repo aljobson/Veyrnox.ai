@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { studioShortcuts } from '../../_lib/studioShortcuts.mjs';
+import { studioShortcuts, storyLink } from '../../_lib/studioShortcuts.mjs';
 import { modelAspectRatios } from '../../_lib/tokens.js';
 import { IMAGE_COUNTS, imageCount, takesImageCount } from '../../_lib/imageBatch.js';
 import { payableAfterSwitch, sizeForDraft, takesVideoCount, videoOutputs } from '../../_lib/createSwitchPrice.js';
@@ -380,6 +380,7 @@ function WorkflowRoute({ setMode, setFilmTool, setOpen, setLocal, setApplied, se
 export function MotionSettingsPicker({ state, onExample }) {
   const panelId = useId();
   const tools = state.t('label.Tools');
+  const storyboardLabel = state.t('app.chat.skill.storyboard.name');
   const trigger = useRef(null);
   const [mode, setMode] = useState('video');
   const [open, setOpen] = useState(false);
@@ -473,6 +474,8 @@ export function MotionSettingsPicker({ state, onExample }) {
         <summary className="cursor-pointer py-2 font-semibold">{tr(finish === 'photo' ? 'productTools' : 'moreShots')}</summary>
         <p className="text-xs text-vx-fg-muted">{tr('newDraft')}</p>
         <div className="flex flex-wrap gap-2">
+          {finish !== 'photo' && <Link className={button + ' inline-flex items-center'} target="_blank" rel="noopener noreferrer"
+            prefetch={false} href={storyLink()}>{storyboardLabel}</Link>}
           {studioShortcuts.filter(entry => (entry.tool !== 'versions') === (finish === 'photo')).map(entry =>
             <Link key={entry.key} className={button + ' inline-flex items-center'} target="_blank" rel="noopener noreferrer"
               prefetch={false} href={entry.href}>{tr(entry.key)}</Link>)}

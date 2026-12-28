@@ -177,5 +177,8 @@ export default {
     "optionLabels1.option474": "Camera follows the card",
     "optionLabels1.option475": "Performance and lip-sync hold",
     "optionLabels1.option476": "Continuity matches adjacent shots",
-    "optionLabels1.option477": "Palette matches"
+    "optionLabels1.option477": "Palette matches",
+    "optionLabels1.option478": "Child 4-6",
+    "optionLabels1.option479": "Child 7-9",
+    "optionLabels1.option480": "Child 10-12"
 } as const;
