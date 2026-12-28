@@ -14,7 +14,7 @@ const seeded = (seed: number) => () => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-interface Ref { cases: { id: string; sanitized: Picks; portrait: string; motion: string; edited: Picks; editedPrompt: string; style: Picks[]; all: Picks[] }[]; messy: Picks[]; empty: string }
+interface Ref { cases: { id: string; sanitized: Picks; portrait: string; motion: string; edited: Picks; editedPrompt: string; style: Picks[]; all: Picks[] }[]; messy: Picks[]; empty: string; children: { picks: Picks; sanitized: Picks; prompt: string; style: Picks; all: Picks }[] }
 
 describe('drift: the app builder matches the web builder', () => {
     const run = spawnSync(process.execPath, [join(__dirname, '..', 'scripts', 'oddlings-web-reference.mjs')], { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' }, maxBuffer: 64 * 1024 * 1024 });
@@ -54,6 +54,16 @@ describe('drift: the app builder matches the web builder', () => {
                 expect(randomizeStyle(picks, seeded(i * 10 + s))).toEqual(c.style[n]);
                 expect(randomizeAll(picks, seeded(i * 10 + s))).toEqual(c.all[n]);
             });
+        });
+    });
+
+    test('a child character is cut, worded and rolled exactly as on the web', () => {
+        expect(ref!.children.length).toBeGreaterThan(300);
+        ref!.children.forEach((c, i) => {
+            expect(sanitizePicks(c.picks)).toEqual(c.sanitized);
+            expect(buildStudioPrompt({ picks: c.picks })).toBe(c.prompt);
+            expect(randomizeStyle(c.picks, seeded(i))).toEqual(c.style);
+            expect(randomizeAll(c.picks, seeded(i))).toEqual(c.all);
         });
     });
 

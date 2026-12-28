@@ -1,5 +1,5 @@
 {
-  "note": "Gender: grey mannequin busts from one sheet (first five panels); Trans Man and Trans Woman carry a small trans-flag pin.",
+  "note": "Gender: grey mannequin busts from one sheet (first two panels).",
   "sources": [
     {
       "file": "gender.png",
@@ -10,9 +10,9 @@
       "styles": [
         "Female",
         "Male",
-        "Non-binary",
-        "Trans Man",
-        "Trans Woman",
+        null,
+        null,
+        null,
         null
       ],
       "inset": 14

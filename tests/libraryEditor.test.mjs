@@ -27,11 +27,14 @@ test('the editor is off unless localStorage.veyrnox_editor is "1"', () => {
 });
 
 test('the sheet sends Library job ids and cut points only, as a clip-edit generation', () => {
-    assert.match(sheet, /model_id: 'clip-edit', max_charge_credits: cost, idempotency_key: makeIdempotencyKey\(\), inputs/);
+    // The attempt path owns the key: a new one on every press charged twice after a lost reply (ADR-0374).
+    assert.match(sheet, /createAttempts\.send\(\{ model_id: 'clip-edit', max_charge_credits: cost, inputs \}\)/);
+    assert.equal(sheet.match(/gatewayFetch\('\/generations'/g).length, 1, 'one poster, used by the attempt path');
+    assert.doesNotMatch(sheet, /makeIdempotencyKey\(\)/);
     // Ids and cut points, plus a slow factor only for a clip that is slowed (never a price, key or length).
     assert.match(sheet, /clips: items\.map\(\(x\) => \(\{ asset_id: x\.job_id, in_s: round\(x\.in_s\), out_s: round\(x\.out_s\), \.\.\.\(slowOf\(x\) > 1 \? \{ slow: slowOf\(x\) \} : \{\}\) \}\)\)/);
     // A ceiling is consent, not a client-selected charge: the gateway measures and prices.
-    assert.doesNotMatch(sheet, /credits:\s*cost[^,]*,\s*\n?\s*inputs/);
+    assert.doesNotMatch(sheet, /(?<!max_charge_)credits:\s*cost[^,]*,\s*\n?\s*inputs/);
     assert.doesNotMatch(sheet, /r2_key|duration_s/);
 });
 

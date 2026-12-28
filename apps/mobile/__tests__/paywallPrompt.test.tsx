@@ -152,7 +152,13 @@ test('an existing subscriber with no packs sees active status and the provider m
     expect(text()).toContain(t('creditsPage.periodEnd', { date: 'Nov 27, 2026' }));
     expect(button(t('credits.hardPaywall.retry'))).toBeUndefined();
     expect(root.container.queryAll(n => n.props.testID === 'purchase-state-unavailable')).toHaveLength(0);
-    expect(root.container.queryAll(n => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel === t('billing.paywall.manageStore'))).toHaveLength(1);
+    const manage = root.container.queryAll(n => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel === t('billing.paywall.manageStore'));
+    expect(manage).toHaveLength(1);
+    // The phone's own subscriptions screen, never a web page that asks for an Apple sign-in.
+    const openURL = jest.spyOn(RN.Linking, 'openURL').mockResolvedValue(undefined);
+    await click(manage[0]);
+    expect(openURL).toHaveBeenCalledWith('https://apps.apple.com/account/subscriptions');
+    openURL.mockRestore();
 });
 test('Publish-only access does not masquerade as an AI Generation subscription', async () => {
     mockBilling.paidAccess = true; mockBilling.generationActive = false; mockBilling.offerings.all.credits.availablePackages = [];
