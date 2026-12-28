@@ -34,7 +34,6 @@ export function OddlingsBanner({ href, accessibilityLabel, accessibilityHint, im
                             alt=""
                             accessibilityIgnoresInvertColors
                         />
-                        <View style={styles.heroShade} />
                         <View style={styles.heroLabel}>
                             <Text variant="micro" style={styles.heroLabelText}>
                                 {t('appearance.fictionalCast')}
@@ -60,7 +59,6 @@ export function OddlingsBanner({ href, accessibilityLabel, accessibilityHint, im
 const sheets = themedStyles((p) => ({
     mediaCard: { padding: 0, overflow: 'hidden' },
     heroMedia: { height: 205, backgroundColor: p.borderSubtle },
-    heroShade: { position: 'absolute', inset: 0, backgroundColor: p.mediaShade },
     heroLabel: {
         position: 'absolute',
         start: ds.space.md,
