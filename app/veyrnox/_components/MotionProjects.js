@@ -6,6 +6,8 @@ import { motionQuote } from '../_lib/motionDraft.js';
 import { storySkills, skillProject } from '../_lib/storySkills.mjs';
 import { storyBooks, illustrated } from '../_lib/storyBooks.mjs';
 import { Icon } from './Icon.js';
+import { motionMedia } from '../_lib/motionMedia.mjs';
+import { TemplatePreview } from './TemplatePreview.js';
 import { StoryPoster } from './StoryPreview.js';
 import { button, field, primary } from './motionControls.js';
 
@@ -48,6 +50,9 @@ export default function MotionProjects({say,catalog,open,stories}) {
         const draft=openProject(record,startMotion(item));
         const quote=live && !loading?motionQuote(models,draft):null;
         return <li className="flex flex-col gap-3 rounded-xl border border-vx-border bg-vx-base p-4 text-sm" key={record.slug}>
+          {!book && <div className="relative aspect-video overflow-hidden rounded-lg">
+            <TemplatePreview src={motionMedia(item.id)+'.mp4'} poster={motionMedia(item.id)+'.jpg'} name={record.subject}/>
+          </div>}
           {book && <button type="button" className="group relative overflow-hidden rounded-lg text-start" onClick={()=>open(draft,record.slug,true)}>
             <StoryPoster book={book} />
             <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/95 to-transparent px-3 pb-3 pt-8 font-bold text-white"><Icon name="play" />{book.title}</span>

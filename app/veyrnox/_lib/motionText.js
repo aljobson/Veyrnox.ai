@@ -2,6 +2,18 @@ import { tOr } from '../../../lib/i18n/translate.mjs';
 import { projectSubjects } from '../../../lib/i18n/messages/motion/en.mjs';
 
 const english = {
+  "browseSeries": "Collections",
+  "guideSearch": "Find a template",
+  "guideCategory": "Choose a collection",
+  "guideAll": "All templates",
+  "guideEmpty": "No templates match those filters.",
+  "guidePlans": "Story and motion plans",
+  "guidePlacements": "Ads by placement",
+  "guideShots": "Shot notes",
+  "guideCopy": "Captions",
+  "guideSample": "Example footage shows timing and layout. Your subject and shot directions guide generation.",
+  "guideSubject": "Subject or idea",
+  "guideExport": "Shot notes appear only on this export. Turn them off for the finished copy.",
   "studioLook": "Lighting and setting",
   "studioOriginal": "Original",
   "lookInfo": "Applies to every generated shot. Your references stay attached.",

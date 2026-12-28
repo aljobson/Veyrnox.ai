@@ -1,5 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../../../components/I18nProvider.jsx';
+import { tOr } from '../../../lib/i18n/translate.mjs';
+import { highlightLabels } from '../../../lib/i18n/messages/motion/highlightLabels.mjs';
+import { recordingRange, visualPicks, scanRecording, exportHighlight } from '../_lib/recordingHighlights.mjs';
+import { importCaptions } from '../_lib/motionCaptions.mjs';
 import { clipRange, clippedCues, highlights } from '../_lib/motionCuts.mjs';
 import { subtitlesSrt } from '../_lib/subtitleTranscript.js';
 import { downloadMotion } from '../_lib/motionExport.mjs';
@@ -46,6 +51,171 @@ export default function MotionCuts({project,locked,invalidCues,patch,seek,say}) 
         </button>)}
         {!options.length && <p role="status">{say('noCuts')}</p>}
       </>}
+      <RecordingHighlights say={say}/>
     </fieldset>
   </details>;
+}
+
+function RecordingHighlights({say}) {
+  const {t} = useI18n();
+  const label = key => tOr(t, 'app.motion.recording.' + key, highlightLabels[key]);
+  const [recording, setRecording] = useState(null);
+  const [length, setLength] = useState(15);
+  const [start, setStart] = useState(0);
+  const [portrait, setPortrait] = useState(false);
+  const [activity, setActivity] = useState('');
+  const [percent, setPercent] = useState(0);
+  const [error, setError] = useState('');
+  const [cues, setCues] = useState([]);
+  const [query, setQuery] = useState('');
+  const preview = useRef(null);
+  const task = useRef(null);
+  const trim = recording && recordingRange(recording.duration, length, start);
+  const choices = useMemo(() => recording ? visualPicks(recording, length) : [], [recording, length]);
+
+  useEffect(() => () => task.current?.abort(), []);
+  useEffect(() => {
+    if (!recording) return;
+    const video = preview.current;
+    const url = URL.createObjectURL(recording.file);
+    video.src = url;
+    return () => {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      URL.revokeObjectURL(url);
+    };
+  }, [recording]);
+
+  function stop() {
+    task.current?.abort();
+    task.current = null;
+    setActivity('');
+  }
+  function choose(value) {
+    setStart(value);
+    preview.current.pause();
+    preview.current.currentTime = value;
+  }
+  async function run(kind, file) {
+    if (task.current) return;
+    const ctrl = new AbortController();
+    task.current = ctrl;
+    const { signal } = ctrl;
+    setActivity(kind);
+    setPercent(0);
+    setError('');
+    const progress = n => { if (!signal.aborted) setPercent(Math.round(n * 100)); };
+    try {
+      if (kind === 'scanning') {
+        const source = await scanRecording(file, signal, progress);
+        signal.throwIfAborted();
+        setRecording(source);
+        setStart(0);
+        setCues([]);
+        setQuery('');
+      } else if (kind === 'captions') {
+        if (file.size > 200000) throw Error('size');
+        const raw = await file.text();
+        signal.throwIfAborted();
+        if (!raw.includes('-->')) throw Error('timing');
+        setCues(importCaptions(raw, recording.duration));
+        setQuery('');
+      } else {
+        const blob = await exportHighlight(recording, trim, portrait, signal, progress);
+        signal.throwIfAborted();
+        downloadMotion(blob, 'highlight-' + trim.from.toFixed(2) + '.mp4');
+      }
+    } catch {
+      if (!signal.aborted) setError(kind === 'captions' ? 'captionError' : kind === 'saving' ? 'exportError' : 'error');
+    } finally {
+      if (task.current === ctrl) {
+        task.current = null;
+        setActivity('');
+      }
+    }
+  }
+  function pick(kind, accept, title) {
+    return <label className={button+' inline-flex cursor-pointer items-center focus-within:border-vx-accent'}>
+      {label(title)}
+      <input className="sr-only" type="file" accept={accept} onChange={e => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (file) run(kind, file);
+      }}/>
+    </label>;
+  }
+  return <section className="space-y-3 border-t border-vx-border pt-3" aria-label={label('title')}>
+    <strong>{label('title')}</strong>
+    <p className="text-xs text-vx-fg-muted">{label('help')}</p>
+    {activity && <div className="flex items-center justify-between gap-2">
+      <span role="status">{label(activity)} · {percent}%</span>
+      <button type="button" className={button} onClick={stop}>{label('stop')}</button>
+    </div>}
+    {error && <p role="alert">{label(error)}</p>}
+    <fieldset disabled={!!activity} className="min-w-0 space-y-3">
+      {!recording ? <>
+        {pick('scanning','video/mp4,video/webm,video/quicktime','choose')}
+        <p className="text-xs text-vx-fg-muted">{label('types')}</p>
+      </> : <>
+        <video ref={preview} controls playsInline muted aria-label={label('source')}
+          className="max-h-60 w-full rounded-lg bg-black object-contain"
+          onLoadedMetadata={e => {e.currentTarget.currentTime = trim.from;}}
+          onTimeUpdate={e => {
+            const video = e.currentTarget;
+            if (video.currentTime >= trim.to && !video.paused) video.pause();
+          }}/>
+        <label className="block">{label('length')}
+          <select className={field} value={length} onChange={e => {
+            const seconds = Number(e.target.value);
+            setLength(seconds);
+            choose(recordingRange(recording.duration, seconds, trim.from).from);
+          }}>
+            {clipLengths.map(n => <option key={n} value={n}>{n} s</option>)}
+          </select>
+        </label>
+        <p className="font-semibold">{label('visual')}</p>
+        {choices.map(item => <button type="button" className={button+' w-full tabular-nums'}
+          key={item.from} aria-pressed={trim.from === item.from} onClick={() => choose(item.from)}>
+          {item.from.toFixed(2)} – {item.to.toFixed(2)} s
+        </button>)}
+        {!choices.length && <p>{label('none')}</p>}
+        {cues.length ? <>
+          <label className="block">{label('words')}
+            <input type="search" className={field} value={query} placeholder={say('cutFind')}
+              maxLength={80} onChange={e => setQuery(e.target.value)}/>
+          </label>
+          {highlights(cues, length, query).map(item => <button type="button" key={item.from}
+            className={button+' w-full break-words text-left'}
+            onClick={() => choose(recordingRange(recording.duration, length, item.from).from)}>
+            {item.from.toFixed(2)} s · {item.text}
+          </button>)}
+          <button type="button" className={button} onClick={() => setCues([])}>{label('removeCaptions')}</button>
+        </> : <>
+          {pick('captions','.vtt,.srt','captions')}
+          <p className="text-xs text-vx-fg-muted">{label('captionsHelp')}</p>
+        </>}
+        <label className="block">{label('start')} · {trim.from.toFixed(2)} – {trim.to.toFixed(2)} s
+          <input className="block w-full accent-vx-accent" type="range" step="0.01"
+            min={0} max={Math.max(0,recording.duration-length)} value={trim.from}
+            onChange={e => choose(Number(e.target.value))}/>
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={portrait} onChange={e => setPortrait(e.target.checked)}/>
+          {label('portrait')}
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button} onClick={() => {
+            choose(trim.from);
+            preview.current.play().catch(() => setError('error'));
+          }}>{label('watch')}</button>
+          <button type="button" className={button} onClick={() => run('saving')}>{label('save')}</button>
+          {!!clippedCues(cues,trim).length && <button type="button" className={button} onClick={() =>
+            downloadMotion(new Blob([subtitlesSrt(clippedCues(cues,trim),trim.to-trim.from)],{type:'text/plain'}),'highlight.srt')
+          }>{say('cutSubs')}</button>}
+          <button type="button" className={button} onClick={() => {setError('');setCues([]);setRecording(null);}}>{label('clear')}</button>
+        </div>
+      </>}
+    </fieldset>
+  </section>;
 }
