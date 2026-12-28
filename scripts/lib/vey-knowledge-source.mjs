@@ -120,10 +120,11 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
   // Home also loads modelVariants and searchStudioModels before TemplateRunResult.
   // The whole-clip prompt adds Seedance25Actions and useOwnerProofModels on Home.
   // The clip editor's one-charge retry adds performanceSubmit before Library's SmartCutFeedback.
+  // Home and Templates also load the commercial brief cards and illustrated shorts.
   const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 270
-    : pageFile.endsWith('/app/templates/page.js') ? 137
+    : pageFile.endsWith('/app/templates/page.js') ? 144
     : pageFile.endsWith('/app/library/page.js') ? 129
-    : pageFile.endsWith('/app/page.js') ? 145 : 128;
+    : pageFile.endsWith('/app/page.js') ? 154 : 128;
   while (queue.length && visited.size < moduleLimit) {
     const file = queue.shift();
     if (visited.has(file)) continue;
