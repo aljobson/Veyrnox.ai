@@ -8,6 +8,7 @@ import { motionTemplates } from '../_lib/motionTemplates.mjs';
 import { storySkills } from '../_lib/storySkills.mjs';
 import { illustrated } from '../_lib/storyBooks.mjs';
 import { findBrief } from '../_lib/commercialProjects.mjs';
+import { CommercialReview } from './CommercialReview.js';
 import CommercialSetup from './CommercialSetup.js';
 import { StoryPlayer, ShotList } from './StoryPreview.js';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
@@ -512,7 +513,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
         {book ? <StoryPlayer project={initial} say={say} suspended={!!sequence} /> :
           skill ? <ShotList project={project} patch={patch} say={say}/> :
           <TemplatePreview video={preview} base={base} template={template} say={say} />}
-        {brief ? <CommercialSetup brief={brief} project={project} patch={patch} catalog={catalog} pricing={pricing} say={say}
+        {brief ? <CommercialSetup pause={()=>preview.current?.pause()} brief={brief} project={project} patch={patch} catalog={catalog} pricing={pricing} say={say}
           review={plan=>{preview.current?.pause();setSequence(plan);}}
           edit={(chosen,offer)=>{
             setProject(kind==='video'?withClipTiming(chosen,offer?.length):chosen);
@@ -587,6 +588,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
                 <p className="text-xs text-vx-fg-muted">{say('fileSizeHelp')}</p>
               </fieldset>
             </details>
+            {brief && !images.voice && !project.trim && project.scenes.every((_,i)=>images[i]) &&
+              <CommercialReview brief={brief} project={project} say={say} assembled={images} disabled={locked}/>}
             <MotionCuts project={project} patch={patch} locked={locked} invalidCues={invalidCues} seek={setTime} say={say}/>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className={primary} disabled={locked || !format || invalidCues} onClick={record}>
