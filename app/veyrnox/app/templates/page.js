@@ -8,6 +8,7 @@ import styles from '../../_components/StudioFrame.module.css';
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
 import { SoundcloudTemplatePreview } from '../../_components/SoundcloudTemplatePreview';
+import { NoPhotoIdeas } from '../../_components/NoPhotoIdeas';
 import { TemplateCatalog } from '../../_components/TemplateCatalog';
 import { readyTemplateCatalog } from '../../_lib/templateCatalogReady.js';
 import { getT } from '../../../../lib/i18n/server';
@@ -41,6 +42,7 @@ export default async function TemplatesPage({ searchParams }) {
             {t('app.templates.intro')}
           </p>
         </header>}
+        {discovery && <NoPhotoIdeas />}
         <Fragment key={discovery ? 'browse' : selection + '/' + params[selection]}>
           <TemplateCatalog {...catalog} />
         </Fragment>
