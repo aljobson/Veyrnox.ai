@@ -66,6 +66,8 @@ describe('moveClip', () => {
         const added = { track: 'video', id: 'added' } as const;
         expect(starts(moveClip(make(clip('added', 17_840, 150)), added, 1)!)).toEqual({ added: 17_850 });
         expect(moveClip(make(clip('added', 17_850, 150)), added, 1)).toBeNull();
+        // Already past the end: Move right must not pull it back.
+        expect(moveClip(make(clip('added', 17_900, 150)), added, 1)).toBeNull();
     });
 
     it('works for text clips', () => {

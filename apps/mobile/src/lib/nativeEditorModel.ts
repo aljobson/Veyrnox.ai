@@ -292,7 +292,7 @@ export function moveClip(timeline: Timeline, selection: Selection, direction: -1
     // A clip alone on its lane (an added clip gets a lane of its own) has nothing to swap with: step it one second instead.
     if (lane.length === 1) {
         const start = Math.max(0, Math.min(SEQUENCE_MAX - item.len, item.start + direction * timeline.fps));
-        return start === item.start ? null : updateClip(timeline, selection, { start });
+        return (start - item.start) * direction > 0 ? updateClip(timeline, selection, { start }) : null;
     }
     const at = lane.findIndex(({ candidate }) => candidate.id === item.id);
     const other = lane[at + direction]?.candidate;
