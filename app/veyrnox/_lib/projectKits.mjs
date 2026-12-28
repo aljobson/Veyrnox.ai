@@ -2,7 +2,7 @@ import { projectShots } from '../../../lib/i18n/messages/motion/projectShots.mjs
 import { specialistPlans, specialistTreatment, storyCollections } from '../../../lib/i18n/messages/motion/specialistPlans.mjs';
 import { productRoutes } from '../../../lib/i18n/messages/motion/productRoutes.mjs';
 import { placementBriefs } from '../../../lib/i18n/messages/motion/placementBriefs.mjs';
-import { collectionGuide } from '../../../lib/i18n/messages/motion/collectionGuide.mjs';
+import { collectionGuide, guideTitleKeys } from '../../../lib/i18n/messages/motion/collectionGuide.mjs';
 import { projects, openProject } from './motionProjects.mjs';
 import { motionTemplates, startMotion } from './motionTemplates.mjs';
 import { studioCards, studioPhotoPoster, studioProject } from './studioCards.mjs';
@@ -50,8 +50,8 @@ const extra={
 const code=card=>'kit:'+card.id;
 const distinct=values=>[...new Set(values)];
 export const seriesList=[
-  {id:'placements',title:'guidePlacements',items:placementBriefs.map(b=>'brief:'+b.key)},
-  {id:'plans',title:'guidePlans',items:specialistPlans.map(b=>'kit:'+b.slug)},
+  {id:'placements',title:guideTitleKeys.placements,items:placementBriefs.map(b=>'brief:'+b.key)},
+  {id:'plans',title:guideTitleKeys.plans,items:specialistPlans.map(b=>'kit:'+b.slug)},
   ...storyCollections,
   ...collectionGuide.map(s=>({...s,items:distinct([...(extra[s.id] || []).map(code),...(s.id==='photography'?productRoutes.map(b=>'brief:'+b.key):[]),...s.items])})),
 ];

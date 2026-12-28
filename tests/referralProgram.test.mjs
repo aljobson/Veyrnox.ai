@@ -5,6 +5,7 @@ import ts from 'typescript';
 import React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { parseJsonc } from '../scripts/check-migration-ledger.mjs';
 import * as lib from '../lib/referralProgram.js';
 import { isUnknownStaticPage } from '../lib/unknownStaticPage.js';
 import { publicProductInventory } from '../lib/productKnowledge.js';
@@ -22,8 +23,10 @@ test('the page opens only with both switches on', () => {
   }
 });
 
-test('it ships off, in production and on staging', () => {
-  assert.doesNotMatch(read('wrangler.jsonc'), /referralProgram/);
+test('the page is open in production and closed on staging', () => {
+  const config = parseJsonc(read('wrangler.jsonc'));
+  assert.equal(lib.referralProgramOpen(config.vars), true);
+  assert.equal(lib.referralProgramOpen({ ...config.env.staging.vars, REFERRALS_ENABLED: 'true' }), false);
 });
 
 test('while off, the page is a real 404 and the help assistant does not know it', () => {

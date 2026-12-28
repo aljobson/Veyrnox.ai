@@ -1,6 +1,7 @@
 'use client';
 import { pluralKey } from '../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../components/I18nProvider';
+import Link from 'next/link';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 
 import { useEffect, useRef, useState } from 'react';
@@ -18,7 +19,7 @@ export function ReferralPanel() {
   useEffect(() => {
     let live = true;
     gatewayFetch('/referrals')
-      .then((r) => { if (live && r && r.enabled && typeof r.code === 'string') setInfo({ code: r.code, referred: whole(r.referred), pending: whole(r.pending), earned: whole(r.earned), program: r.program || null }); })
+      .then((r) => { if (live && r && r.enabled && typeof r.code === 'string') setInfo({ code: r.code, referred: whole(r.referred), pending: whole(r.pending), earned: whole(r.earned), program: r.program || null, guide: r.guide === true }); })
       .catch(() => {}); // no panel is the safe answer
     return () => { live = false; };
   }, []);
@@ -29,14 +30,15 @@ export function ReferralPanel() {
   }, [info]);
   if (!info) return null;
   const link = `${window.location.origin}/?ref=${info.code}`;
-  const { program, pending, earned } = info;
+  const { program, guide, pending, earned } = info;
   const number = (value) => value.toLocaleString(localeTag(locale));
   return (
     <section ref={section} id="refer" className="scroll-mt-24 rounded-2xl border border-vx-border p-5" aria-labelledby="refer-heading">
       <h2 id="refer-heading" className="mb-2 flex items-center gap-3 font-bold"><IconTile name="heart" />{t("app.account.referral.title")}</h2>
       {program ? (
         <p className="text-sm text-vx-fg-muted mb-4">
-          {t("app.account.referral.program", { percent: program.percent, months: program.months })} {t("app.account.referral.friend")}</p>
+          {t("app.account.referral.program", { percent: program.percent, months: program.months })} {t("app.account.referral.friend")}
+          {guide ? <> <Link href="/referral-program" className="font-semibold text-vx-accent underline underline-offset-2">{t("app.account.referral.guide")}</Link></> : null}</p>
       ) : (
         <p className="text-sm text-vx-fg-muted mb-4">
           {t("app.account.referral.policy")} {t("app.account.referral.friend")}</p>
