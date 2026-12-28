@@ -160,9 +160,11 @@ test('unused token card prices are pinned to numbers extracted from the English 
   const { FEATURE_CARDS } = await import('../app/veyrnox/_lib/tokens.js');
   const numbers = text => text.match(/\d+(?:[.,]\d+)*/g) || [];
   assert.equal(snapshot.tokenCards.length, 5);
-  for (const { key, body } of snapshot.tokenCards) {
+  // Muse and Veo 3.1 Lite replaced the Wan and Kling cards; tests/homeFeaturedVideo.test.mjs pins their prices.
+  const replaced = ['wan-2.5-kie', 'kling-26'];
+  for (const { key, body } of snapshot.tokenCards.filter(card => !replaced.includes(card.key))) {
     const current = FEATURE_CARDS.find(card => card.key === key);
-    const change = { 'nano-banana-kie': ['at 2 credits each', 'at 5 credits each'], 'wan-2.5-kie': ['for 19 credits', 'for 180 credits'], 'kling-26': ['17 credits per', '83 credits per'] }[key];
+    const change = { 'nano-banana-kie': ['at 2 credits each', 'at 5 credits each'] }[key];
     const expected = change ? body.replace(...change) : body;
     assert.equal(current.body, expected, key);
     assert.deepEqual(numbers(current.body), numbers(expected), key);
