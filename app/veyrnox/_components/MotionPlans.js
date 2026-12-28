@@ -7,7 +7,7 @@ import { downloadMotion } from '../_lib/motionExport.mjs';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { motionFrame } from '../_lib/motionPlayback.mjs';
 
-export function StoryPlanner({ project, images, patch, seek, say }) {
+export function StoryPlanner({ pricing, project, images, patch, seek, say }) {
   const [plan,setPlan] = useState(plans[0]);
   const [script,setScript] = useState('');
   const [failed,setFailed] = useState(false);
@@ -76,7 +76,7 @@ export function StoryPlanner({ project, images, patch, seek, say }) {
       {conflict && <p role="alert">{say('planHint')}</p>}
       <button className={primary} type="button" disabled={conflict} onClick={apply}>{say('scenePlan')}</button>
     </>}
-    <MotionDetails project={project} patch={patch} say={say}/>
+    <MotionDetails pricing={pricing} project={project} patch={patch} say={say}/>
   </section>;
 }
 
