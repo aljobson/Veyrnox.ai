@@ -31,6 +31,26 @@ import { isPublishableSourcePromptTemplate } from './sourcePromptAudit.js';
 import { BROKEN_TEMPLATE_IDS } from './brokenTemplateIds.js';
 import { publicTemplateId } from './templateIds.js';
 
+// Clips made here by the model each home page card opens. They are not template
+// media, so they stay out of the audited source-clip manifest below. Record:
+// docs/product/example-media-provenance.md
+const OWN_MODEL_CLIPS = {
+  'muse-video-2': {
+    video: '/showcase/veyrnox-muse-lantern-boat.mp4',
+    aspectRatio: '16 / 9',
+    poster: '/showcase/veyrnox-muse-lantern-boat.jpg',
+    title: 'Lantern boat',
+    generatedOnVeyrnox: true,
+  },
+  'veo-3.1-lite': {
+    video: '/showcase/veyrnox-veo-lite-product.mp4',
+    aspectRatio: '16 / 9',
+    poster: '/showcase/veyrnox-veo-lite-product.jpg',
+    title: 'Product clip',
+    generatedOnVeyrnox: true,
+  },
+};
+
 export const AUDIT_SHOWCASE_CLIPS = {
   'product-hero-360': {
     video: '/showcase/viral-product-hero-360.mp4',
@@ -485,7 +505,7 @@ export const AUDIT_SHOWCASE_CLIPS = {
 // The ACE Step clip is also a landing feature preview, so it remains public
 // after the unrelated Keyboard Duo template is removed. All other clips owned
 // only by prompt-gap templates stay in the audit manifest above.
-const INDEPENDENT_LANDING_CLIP_KEYS = new Set(['nano-banana-kie', 'ace-step', 'wan-2.5-kie', 'kling-26', 'presets', 'model-video', 'model-image', 'model-audio']);
+const INDEPENDENT_LANDING_CLIP_KEYS = new Set(['nano-banana-kie', 'ace-step', 'presets', 'model-video', 'model-image', 'model-audio']);
 const BROKEN_TEMPLATE_ID_SET = new Set(BROKEN_TEMPLATE_IDS);
 const isWithdrawnTemplate = template => !isPublishableSourcePromptTemplate(template.id)
   || BROKEN_TEMPLATE_ID_SET.has(publicTemplateId(template.id));
@@ -496,15 +516,19 @@ const REMOVED_TEMPLATE_ONLY_CLIP_KEYS = new Set(SOURCE_TEMPLATES
     && !SOURCE_TEMPLATES.some(template => template.clipKey === key && !isWithdrawnTemplate(template))));
 const REPLACED_HIGGSFIELD_CLIP_KEY_SET = new Set(REPLACED_HIGGSFIELD_CLIP_KEYS);
 const PRESERVED_REPLACED_LANDING_CLIP_KEYS = new Set([
-  'wan-2.5-kie', 'kling-26', 'presets',
+  'presets',
   'model-video', 'model-image', 'model-audio',
 ]);
+
+// Former home page cards: kept in the audit manifest, no longer shown.
+const RETIRED_LANDING_CLIP_KEYS = new Set(['wan-2.5-kie', 'kling-26']);
 
 // Published file names carry no source-platform name (public/showcase was
 // renamed to match); the clip records keep their original paths.
 const publicMediaPath = (path) => (typeof path === 'string' ? path.replace(/-(?:higgs|syntx)-/, '-') : path);
 export const SHOWCASE_CLIPS = Object.freeze(Object.fromEntries(
-  Object.entries(AUDIT_SHOWCASE_CLIPS)
+  Object.entries({ ...OWN_MODEL_CLIPS, ...AUDIT_SHOWCASE_CLIPS })
+    .filter(([clipKey]) => !RETIRED_LANDING_CLIP_KEYS.has(clipKey))
     .filter(([clipKey]) => !REMOVED_TEMPLATE_ONLY_CLIP_KEYS.has(clipKey))
     .filter(([clipKey]) => !REPLACED_HIGGSFIELD_CLIP_KEY_SET.has(clipKey)
       || PRESERVED_REPLACED_LANDING_CLIP_KEYS.has(clipKey))
