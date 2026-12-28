@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { clipSummary, motionPricing, withClipTiming } from '../_lib/motionDraft.js';
-import { compareProducts, matchedReferences, selectedAngles, splitScript } from '../_lib/commercialProjects.mjs';
+import { compareProducts, usesPresenter, requiresPhoto, matchedReferences, selectedAngles, splitScript } from '../_lib/commercialProjects.mjs';
 import { planSequence } from '../_lib/motionSequence.js';
 import { ClipLength, TemplatePhoto, ReferenceImage } from './MotionPromptDraft.js';
 import { LibraryPicker } from './LibraryPicker.js';
@@ -11,18 +11,18 @@ import { button, field, generate } from './motionControls.js';
 
 const captions=['hookText','briefBenefit','briefProof','briefCta'];
 
-function ComparePhotos({say, photos, setPhotos}) {
+function PairPhotos({say, photos, setPhotos, presenter}) {
   const [picker,setPicker]=useState(null);
   return <div className="space-y-2">
-    <p>{say('compareGuide')}</p>
+    <p>{say(presenter?'presenterGuide':'compareGuide')}</p>
     <div className="grid grid-cols-2 gap-2">
-      {['evidenceA','evidenceB'].map((key,i)=>
+      {(presenter?['presenterPair','productPair']:['evidenceA','evidenceB']).map((key,i)=>
         <button type="button" key={key} className={button+' rounded-xl p-2'} onClick={()=>setPicker(i)}>
           {photos[i] && <ReferenceImage reference={photos[i]} className="mb-2 h-24 w-full object-contain"/>}
           {say(key)}
         </button>)}
     </div>
-    {photos[0] && photos[1] && !matchedReferences(...photos) && <p role="alert">{say('compareGuide')}</p>}
+    {photos[0] && photos[1] && !matchedReferences(...photos) && <p role="alert">{say(presenter?'presenterGuide':'compareGuide')}</p>}
     {picker!==null && <LibraryPicker kind="image" mimeTypes={['image/jpeg','image/png','image/webp']}
       onClose={()=>setPicker(null)} onPick={asset=>{
         setPhotos(photos.map((photo,i)=>i===picker?asset:photo));
@@ -36,7 +36,7 @@ function CopyEditor({brief,project,update,say}) {
   const lines=splitScript(script);
   const replace=values=>update({scenes:project.scenes.map((s,i)=>({...s,line:values[i]}))});
   const scripted=brief.key==='script-ad';
-  return <details className="min-w-0" open={scripted || undefined}>
+  return <details className="min-w-0" open={scripted || usesPresenter(brief) || undefined}>
     <summary className="cursor-pointer py-2 font-bold">{say('adCopy')}</summary>
     <p className="mb-2 text-xs text-vx-fg-muted">{say('copyScope')}</p>
     {scripted && <label className="block">
@@ -60,7 +60,7 @@ function ChooseAngles({say, project, excluded, select, update, compare}) {
       const name=say('scene',{count:i+1});
       return <div key={i} className="mt-2">
         <label className="flex min-h-10 items-center gap-2">
-          {!compare && <input type="checkbox" className="size-4 accent-vx-accent" checked={active}
+          {!paired && <input type="checkbox" className="size-4 accent-vx-accent" checked={active}
             disabled={active && excluded.length===project.scenes.length-1}
             onChange={()=>select(active?[...excluded,i]:excluded.filter(n=>n!==i))}/>}
           {name}
@@ -81,17 +81,20 @@ export default function CommercialSetup({brief, project, patch, catalog, pricing
   const [photos,setPhotos]=useState([null,null]);
   const [checked,setChecked]=useState(false);
   const fitting=brief.key==='fitting';
-  const compare=compareProducts(brief);
-  const pair=matchedReferences(...photos);
+  const presenter=usesPresenter(brief);
+  const paired=presenter || compareProducts(brief);
+  const pair=matchedReferences(photos[0],photos[1],presenter);
   const {kind}=brief;
   const chosen=useMemo(()=>selectedAngles(project,excluded),[project,excluded]);
   const count=chosen.scenes.length;
-  const guided=compare || !!reference;
+  const guided=requiresPhoto(brief) || !!reference;
   const quote=useMemo(()=>motionPricing(live && !loading && !fitting?models:[],chosen,0,kind,guided,choice,pricing.clipLength),
     [models,live,loading,chosen,kind,guided,choice,pricing.clipLength,fitting]);
   const {total,offers,selected}=quote;
-  const approveCopy=compare || ['customer-story','coupon-ad','supplement-spot','friday-ad'].includes(brief.key);
-  const valid=chosen.subject.trim() && chosen.scenes.every(s=>s.step.trim()) && (!compare || pair) && (!approveCopy || checked);
+  const approveCopy=paired || ['coupon-ad','supplement-spot','friday-ad'].includes(brief.key);
+  const valid=chosen.subject.trim() && chosen.scenes.every(s=>s.step.trim()) && (!paired || pair)
+    && (brief.key!=='photo-ad' || reference) && (!approveCopy || checked)
+    && (!presenter || chosen.scenes.every(s=>s.line.trim()));
   function update(changes){
     setChecked(false);
     patch(changes);
@@ -104,18 +107,18 @@ export default function CommercialSetup({brief, project, patch, catalog, pricing
     if(!live || !total) return reload();
     if(!valid || loading || busy) return;
     const output=kind==='video' ? withClipTiming(chosen,selected.length) : chosen;
-    const ids=compare ? pair : reference?.id ? output.scenes.map(()=>reference.id) : null;
-    review(planSequence(output,kind,selected,ids,compare?null:reference?.file));
+    const ids=paired ? pair : reference?.id ? output.scenes.map(()=>reference.id) : null;
+    review(planSequence(output,kind,selected,ids,paired?null:reference?.file));
   }
   return <div className="flex min-w-0 flex-col gap-3 px-5 pt-6 text-sm md:border-s md:border-vx-border md:px-6 md:pt-8">
     <h2 id="motion-title" className="pe-10 text-balance text-2xl font-bold">{brief.name}</h2>
     <p className="text-xs text-vx-fg-muted">{say('campaignSample')}</p>
-    {!fitting && !compare && <>
+    {!fitting && !paired && <>
       <TemplatePhoto reference={reference} select={value=>{
         setReference(value); setChoice(''); setClipLength(null); setChecked(false);
         if(value && project.subject===brief.subject) changeSubject(say('appearanceGuide'));
         if(!value && project.subject===say('appearanceGuide')) changeSubject(brief.subject);
-      }} busy={busy} setBusy={setBusy} say={say}/>
+      }} busy={busy} setBusy={setBusy} say={brief.key==='photo-ad' ? (key,vars)=>say(key==='optionalPhoto'?'photoRequired':key,vars) : say}/>
       <label>{say('variant')}
         <textarea value={project.subject} maxLength={160} rows={2} className={field} onChange={e=>changeSubject(e.target.value)}/>
       </label>
@@ -127,13 +130,13 @@ export default function CommercialSetup({brief, project, patch, catalog, pricing
         })}/>
       </details>
     </>}
-    {compare && <ComparePhotos photos={photos} setPhotos={items=>{setPhotos(items);setChecked(false);}} say={say}/>}
-    {!compare && <label>{say('briefSku')}
+    {paired && <PairPhotos presenter={presenter} photos={photos} setPhotos={items=>{setPhotos(items);setChecked(false);}} say={say}/>}
+    {!paired && <label>{say('briefSku')}
       <input className={field} maxLength={80} value={project.product?.sku||''}
         onChange={e=>update({product:{url:project.product?.url||'',sku:e.target.value}})}/>
     </label>}
     {brief.lines && <CopyEditor brief={brief} project={project} update={update} say={say}/>}
-    <ChooseAngles say={say} project={project} excluded={excluded} compare={compare}
+    <ChooseAngles say={say} project={project} excluded={excluded} compare={paired}
       select={items=>{setExcluded(items);setChecked(false);}} update={update}/>
     {fitting ? <GarmentTransfer project={chosen} review={review} say={say} compact/> : <>
       {kind==='video' ? <ClipLength {...quote} choice={choice} setChoice={setChoice} setClipLength={setClipLength} say={say} disabled={busy}/> :
@@ -151,7 +154,7 @@ export default function CommercialSetup({brief, project, patch, catalog, pricing
         <input type="checkbox" className="mt-1 size-4 shrink-0 accent-vx-accent" checked={checked}
           onChange={e=>setChecked(e.target.checked)}/>{say('approvedFacts')}
       </label>}
-      {!compare && <button type="button" className="min-h-10 text-start text-vx-accent" disabled={busy}
+      {!paired && <button type="button" className="min-h-10 text-start text-vx-accent" disabled={busy}
         onClick={()=>edit(chosen,selected)}>{say('editTemplate')}</button>}
       <div className="sticky bottom-0 mt-auto bg-vx-base pb-5 pt-2">
         <button type="button" className={generate} disabled={busy || loading || (!!total && !valid)} onClick={submit}>{total?say('generateTotal',{total}):say(loading?'checking':'priceRetry')}</button>

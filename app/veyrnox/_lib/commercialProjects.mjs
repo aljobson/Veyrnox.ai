@@ -8,10 +8,15 @@ export const findBrief = key => byKey.get(key);
 export const shelfNames = ['featured', 'marketing', 'shop'];
 export const compareProducts = brief => ['creator-compare', 'compare-ad'].includes(brief?.key);
 
+export const usesPresenter = brief => ['creator-use','creator-ad','customer-story','story-ad'].includes(brief?.key);
+export const requiresPhoto = brief => usesPresenter(brief) || compareProducts(brief) || brief?.key==='photo-ad';
+
 export function commercialProject(brief) {
   const item = motionTemplates.find(t => t.id === brief.template);
   const { ratio, subject, steps, lines } = brief;
-  const direction = [
+  const direction = usesPresenter(brief)
+    ? 'Use only the subject of the assigned photo. Match the original lighting and appearance. Do not invent statements, results or endorsements.'
+    : [
     'Match the supplied reference exactly. Keep materials, dimensions and colour consistent. Leave room for separately edited copy. Do not invent claims.',
     compareProducts(brief) ? 'Use identical framing, light, lens and scale for both items. Show the assigned reference alone in each shot.' : '',
     brief.key === 'supplement-spot' ? 'Packaging only. No consumption, health or performance claims.' : '',
@@ -34,7 +39,7 @@ export function fittingOffers(models, project) {
 }
 
 export function projectPrice(models, project, brief) {
-  if (brief?.key !== 'fitting') return motionQuote(models,project,0,brief?.kind || 'video', compareProducts(brief));
+  if (brief?.key !== 'fitting') return motionQuote(models,project,0,brief?.kind || 'video', requiresPhoto(brief));
   const selected=fittingOffers(models,project)[0];
   return {selected,total:selected ? selected.credits*project.scenes.length : null};
 }
@@ -44,9 +49,9 @@ export function selectedAngles(project, excluded) {
   return scenes.length ? {...project,scenes} : null;
 }
 
-export function matchedReferences(first, second) {
+export function matchedReferences(first, second, presenter=false) {
   if (!first?.id || !second?.id || first.id===second.id) return null;
-  return [first.id,second.id,first.id,second.id];
+  return presenter ? [first.id,second.id,second.id,first.id] : [first.id,second.id,first.id,second.id];
 }
 
 export function splitScript(text) {

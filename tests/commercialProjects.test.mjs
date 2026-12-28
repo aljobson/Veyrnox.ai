@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commercialBriefs, commercialProject, findBrief, matchedReferences, selectedAngles,
-  projectPrice, splitScript, compareProducts } from '../app/veyrnox/_lib/commercialProjects.mjs';
+  projectPrice, splitScript, compareProducts, usesPresenter, requiresPhoto } from '../app/veyrnox/_lib/commercialProjects.mjs';
 import { premieres, illustrated, storyFrame } from '../app/veyrnox/_lib/storyBooks.mjs';
 import { motionMedia } from '../app/veyrnox/_lib/motionMedia.mjs';
 import { projects, openProject } from '../app/veyrnox/_lib/motionProjects.mjs';
@@ -75,6 +75,9 @@ test('one reference per selected shot and the current price must agree before su
 });
 test('paired comparisons retain A/B order and caption import rejects truncation',()=>{
   assert.equal(commercialBriefs.filter(compareProducts).length,2);
+  assert.equal(commercialBriefs.filter(usesPresenter).length,4);
+  assert.equal(commercialBriefs.filter(requiresPhoto).length,7);
+  assert.deepEqual(matchedReferences({id:'person'},{id:'item'},true),['person','item','item','person']);
   assert.equal(matchedReferences({id:'a'},null),null);
   assert.equal(matchedReferences({id:'a'},{id:'a'}),null);
   assert.deepEqual(matchedReferences({id:'a'},{id:'b'}),['a','b','a','b']);
