@@ -46,6 +46,10 @@ export const ERROR_COPY = {
   catalog_lookup_failed: 'We could not load the model list just now. Nothing was charged — try again in a moment.',
   debit_failed:          'We could not confirm whether the credits were taken for this generation, so it may not have started. Check your credit history before you retry.',
   provider_admission_paused:'This model is paused for a short while. Nothing was charged — try again later or choose another model.',
+  // Our own supplier spend caps and submit limiter (lib/providerSpend.js, lib/crunSubmitBoundary.js).
+  supplier_capacity_unavailable: 'We are at full capacity right now. Nothing was charged. Try again later.',
+  provider_busy: 'The model would not take this job. Credits refunded — try again.',
+  supplier_spend_limit: 'You have reached your generation limit for now. Nothing was charged. Try again later.',
   model_not_found:       'This model is no longer available. Nothing was charged — choose another model.',
   credit_confirmation_mismatch:'The price you confirmed no longer matches. Nothing was charged — review the price and confirm again.',
   max_charge_credits_invalid:'The price limit on this request was not valid. Nothing was charged — reload the page and try again.',
