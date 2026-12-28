@@ -111,3 +111,30 @@ The owner decided that on iOS a pack whose purchase ended in `STORE_PROBLEM` unl
 **Accepted risk.** If Apple completes the first payment after the pack has unlocked and the person has bought it again, they pay twice and receive both packs' credits, because each transaction is credited once.
 
 The native module needs a new store build. On an older build the check cannot run and the pack stays locked.
+
+## Amendment 8 (2026-12-28): production records store purchases, sales still closed
+
+The owner turned production recording on: `storeBilling` is `true` and `storeSales` stays `false`. The server now accepts signed RevenueCat events for purchases, renewals, refunds and expiries, and gives a signed-in app its store customer id, so Restore works. The app still refuses every new purchase, because it reads `sales_open: false`.
+
+This followed the runbook's order. The TestFlight builds that ignore the sales switch (19 and earlier) are expired. On staging, sandbox purchases granted once, refunds came back off once, and a subscription started, renewed, was cancelled and expired correctly. App Store Connect now sends RevenueCat its server notifications for both environments; without them, a pack refund was noticed only at the customer's next purchase.
+
+Production still ignores sandbox events, so TestFlight purchases credit nobody. The one exception is the App Review account of amendment 5, and `STORE_REVIEW_USER_ID` is not set today. Opening sales is a separate decision and pull request. Once a store purchase exists, recording must not be turned off: renewals and refunds would be missed. To stop new purchases, close sales.
+
+**Open before sales.** If one Apple account pays for a subscription under one Veyrnox account and then restores under another, RevenueCat can move the purchase, and its later events name the second account. `apply_store_generation_event` and `apply_store_publish_event` answer `SUBSCRIPTION_OWNED_BY_OTHER`, which the webhook treats as final: a refund then takes nothing back, and a paid renewal credits nobody. It needs a real store subscription, so it cannot happen while sales are closed. Packs are not affected, because a pack refund is found by its store transaction.
+
+## Amendment 9 (2026-12-28): Superwall also holds the store customer id
+
+RevenueCat now sends its events to a second company. On 2026-12-28 the owner created a Superwall account and had a RevenueCat webhook named "Superwall" added for every app in the project, production and sandbox. Told that the events carry the store customer id, and offered a pause, the owner chose to keep it running.
+
+**What this changes.** Decision 3 says the id is returned only to its signed-in owner. RevenueCat always held it as well; Superwall now does too. Each event carries the id (`app_user_id`, `original_app_user_id`, `aliases`), the product, price, currency, country, dates and store transaction ids. The app sets no RevenueCat customer attributes, so no name or email address is in them. Setting one later would send it to Superwall too.
+
+**The risk accepted.** Whoever has an account's id can make a store purchase under it and then refund it. For a pack, the clawback takes back Pack credits that account still holds, and Freezes the account if they fall short or if it has generated anything since that purchase that was not refunded. So an active account can be Frozen even when every credit is recovered. Someone inside Superwall, or with access to our Superwall account, could now do that. It needs open sales, a real payment and a refund the store grants, and it cannot move credits to anyone else.
+
+**What does not change.** Superwall decides nothing here. Credits still come only from RevenueCat's signed webhook to our server, and a Superwall outage affects no purchase. Its SDK is not in the app.
+
+**To stop it.** Pause or delete the "Superwall" webhook in RevenueCat. Ids already sent stay with Superwall until it deletes them, and `store_customers` has no way to replace an id.
+
+**Open before sales.** The [vendor register](../compliance/sub-processors.md) and the Privacy Policy (b078, b093, b094) now cover this; the policy names no supplier, as decided on 17 November. Still for the owner or counsel:
+- Superwall's data agreement, processing region, retention and deletion on request.
+- Whether legitimate interests is the right basis. The records are sent whatever a person chose under optional analytics.
+- The App Store privacy answers and `NSPrivacyCollectedDataTypePurchaseHistory` in `apps/mobile/app.json`, which give app functionality as the only purpose (ADR-0127).
