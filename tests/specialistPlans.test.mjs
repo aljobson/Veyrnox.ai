@@ -5,7 +5,7 @@ import { motionMedia } from '../app/veyrnox/_lib/motionMedia.mjs';
 import { motionTemplates, readMotion, shotPrompt, startMotion } from '../app/veyrnox/_lib/motionTemplates.mjs';
 
 test('specialist plans use distinct reviewed media and three captioned scenes', () => {
-  assert.equal(specialistPlans.length, 61);
+  assert.equal(specialistPlans.length, 66);
   for (const field of ['slug', 'template', 'name']) {
     assert.equal(new Set(specialistPlans.map(p => p[field])).size, specialistPlans.length);
   }
