@@ -117,7 +117,7 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         }
         assert.equal((await one('SELECT count(*)::int AS n FROM public.ledger_entries WHERE user_id=$1 AND delta<0', [user])).n, 0);
     });
-    it('0778: ordinary phone footage up to 8 MiB a second is stored and admitted', async () => {
+    it('0781: ordinary phone footage up to 8 MiB a second is stored and admitted', async () => {
         await client.query('UPDATE public.assets SET size_bytes=$2 WHERE id=$1', [asset, 12 * 8388608]);
         assert.equal((await rpc('speech_source_probe_store', [auth, source, fingerprint, 12, 'video/mp4'])).ok, true);
         assert.equal((await request()).fresh, true);
