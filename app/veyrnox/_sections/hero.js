@@ -11,7 +11,7 @@ import { localizedHref } from '../../../lib/i18n/locales.mjs';
 
 /* ─── Hero: say what to make; the clips below it are the first pictures ─── */
 
-export async function Hero({ models }) {
+export async function Hero({ models, packPrice }) {
   const { locale, t } = await getT();
   return (
     <section className="vx-hero-stage relative overflow-hidden">
@@ -22,7 +22,13 @@ export async function Hero({ models }) {
         <p className="mx-auto mt-2 max-w-[72ch] text-base sm:mt-3 sm:text-lg leading-normal text-vx-fg-body text-pretty">
           {t('home.hero.lead')}
         </p>
-        <div className="vx-prompt-ring mx-auto mt-5 max-w-3xl sm:mt-6">
+        {/* Packs only: plan credits do expire. No readable price, no price quoted. */}
+        <p className="mx-auto mt-1 max-w-[72ch] text-balance">
+          <Link href={localizedHref(locale, '/pricing#credit-packs')} className="inline-flex min-h-11 items-center text-base font-bold leading-snug text-vx-fg underline decoration-vx-accent decoration-2 underline-offset-[6px] hover:decoration-vx-fg sm:text-lg">
+            {packPrice ? t('home.hero.packs', { price: packPrice }) : t('pricing.packs.lead')}
+          </Link>
+        </p>
+        <div className="vx-prompt-ring mx-auto mt-4 max-w-3xl sm:mt-3">
           <PriceSlip models={models} />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 sm:mt-4 sm:gap-2">
@@ -30,7 +36,6 @@ export async function Hero({ models }) {
           <WorkspaceLink href={localizedHref(locale, '/app/text-to-speech')}>{t('label.Text to Speech')}</WorkspaceLink>
           <WorkspaceLink href={localizedHref(locale, '/pricing')}>{t('home.hero.prices')}</WorkspaceLink>
         </div>
-        <p className="mt-2 text-xs text-vx-fg-muted sm:mt-3 sm:text-sm">{t('home.cta.paidNote')}</p>
       </div>
     </section>
   );
