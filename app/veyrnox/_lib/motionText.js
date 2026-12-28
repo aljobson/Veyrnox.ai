@@ -27,6 +27,7 @@ const english = {
   "finishReset": "Reset files",
   "finishSet": "Download images",
   "finishMovie": "Save video",
+  "finishSingle": "Choose one photo.",
   "finishFrames": "Choose one photo or {count} files in shot order.",
   "finishFit": "Choose {count} finished fitting photos. Use Generate for garment transfer.",
   "finishPair": "Choose product A and product B in order. Check scale and lighting across all four shots.",

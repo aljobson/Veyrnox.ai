@@ -333,6 +333,14 @@ test('warns on a flagged subscription and on final verdicts, and retries on a da
     assert.equal((await send(sub('RENEWAL', { id: 'evt-sub-renewal-3' }))).status, 500);
 });
 
+test('logs a subscription that moved to another account and tells RevenueCat nothing about it', async (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    handlers.apply_store_publish_event = json({ ok: true, status: 'active', moved: true, subscription_id: 'sub-1' });
+    const res = await send(sub('RENEWAL'));
+    assert.deepEqual([res.status, await res.json()], [200, { ok: true }]);
+    assert.deepEqual(warn.mock.calls.map((c) => c.arguments.slice(1)), [['subscription moved to another account:', 'evt-sub-renewal-1', 'sub-1']]);
+});
+
 test('tries the original customer id when the current one is unknown, for subscriptions too', async () => {
     const other = '9c1d2e3f-0000-4000-8000-000000000002';
     let n = 0;
