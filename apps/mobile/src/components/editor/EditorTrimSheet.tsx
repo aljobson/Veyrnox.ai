@@ -4,6 +4,7 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { clipAt, splitClip, updateClip, type Clip, type Selection, type Timeline } from '../../lib/nativeEditorModel';
 import { studioColors as colors, fonts } from '../../theme';
 import { t } from '../../lib/i18n';
+import { useAnnouncement } from '../../lib/useAnnouncement';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
 
@@ -23,11 +24,13 @@ export function EditorTrimSheet({ visible, timeline, selection, playhead, onClos
     const media = clip?.mediaId ? timeline.media[clip.mediaId] : undefined;
     const [from, setFrom] = useState(clip?.in ?? 0), [length, setLength] = useState(clip?.len ?? 1);
     useEffect(() => { setFrom(clip?.in ?? 0); setLength(clip?.len ?? 1); }, [clip?.id, clip?.in, clip?.len, visible]);
+    const fps = Math.max(1, timeline.fps);
+    const display = (frames: number) => `${(frames / fps).toFixed(2)}s`;
+    const positionText = clip && canMove && onMove ? t('editorCore.startSeconds', { value1: display(clip.start) }) : null;
+    useAnnouncement(visible ? positionText : null, { everywhere: true });
     if (!clip || !selection) return null;
     const sourceFrames = Math.max(from + length, media?.frames ?? from + length);
     const maxLength = Math.max(1, sourceFrames - from);
-    const fps = Math.max(1, timeline.fps);
-    const display = (frames: number) => `${(frames / fps).toFixed(2)}s`;
     const adjustIn = (delta: number) => {
         const next = Math.max(0, Math.min(from + delta, sourceFrames - 1));
         setFrom(next); setLength(current => Math.min(current, sourceFrames - next));
@@ -48,6 +51,8 @@ export function EditorTrimSheet({ visible, timeline, selection, playhead, onClos
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.moveRight')} accessibilityState={{ disabled: !canMove(1) }} disabled={!canMove(1)}
                     onPress={() => onMove(1)} style={({ pressed }) => [styles.moveButton, !canMove(1) && styles.disabled, pressed && styles.pressed]}><Text style={styles.moveText}>{t('editorParity.moveRight')}</Text></Pressable>
             </View> : null}
+            {/* The sheet covers the timeline, so this line is what shows that a move happened. */}
+            {positionText ? <Text style={styles.position}>{positionText}</Text> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.splitAtPlayhead')} onPress={() => { const next = splitClip(timeline, selection, playhead); if (next) { onApply(next); onClose(); } }} style={styles.split}><Text style={styles.splitText}>{t('editorParity.splitAtPlayhead')}</Text></Pressable>
             <Stepper label={t('editorParity.inPoint')} value={display(from)} onMinus={() => adjustIn(-1)} onPlus={() => adjustIn(1)} />
             <Stepper label={t('editorParity.outPoint')} value={display(from + length)} onMinus={() => adjustOut(-1)} onPlus={() => adjustOut(1)} />
@@ -74,6 +79,7 @@ const styles = StyleSheet.create({
     moveRow: { flexDirection: 'row', gap: 10 },
     moveButton: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23, backgroundColor: '#303034' },
     moveText: { color: colors.text, fontSize: 15, fontWeight: '800' },
+    position: { color: colors.body, fontSize: 15, fontVariant: ['tabular-nums'], textAlign: 'center' },
     disabled: { opacity: 0.4 },
     pressed: { opacity: 0.65 },
     stepper: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#222225' },

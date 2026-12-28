@@ -442,6 +442,25 @@ test('Clip Finder rejects an old Apply handler when the live edit revision chang
 
 const twoClips = () => ({ ...document, schema_version: 3, timeline: { schemaVersion: 3, fps: 30, seq: 2, aspect: '16:9', background: '#000000', media: { media1: { id: 'media1', kind: 'video', name: 'Scene one', frames: 60 } }, video: [{ id: 'v1', mediaId: 'media1', start: 0, in: 0, len: 60, trackId: 'video-0' }, { id: 'v2', mediaId: 'media1', start: 60, in: 0, len: 30, trackId: 'video-0' }], audio: [], text: [], tracks: [{ id: 'video-0', kind: 'video', name: 'Video 1', locked: false, muted: false, hidden: false }, { id: 'audio-0', kind: 'audio', name: 'Audio 1', locked: false, muted: false, hidden: false }, { id: 'text-0', kind: 'text', name: 'Text 1', locked: false, muted: false, hidden: false }], markers: [] } });
 
+test('an added clip alone on its own track moves by a second and the Trim sheet shows where it starts', async () => {
+    const twoTracks = twoClips() as any;
+    twoTracks.timeline.tracks = [{ id: 'video-0', kind: 'video' }, { id: 'video-1', kind: 'video' }, { id: 'audio-0', kind: 'audio' }, { id: 'text-0', kind: 'text' }]
+        .map(track => ({ ...track, name: track.id, locked: false, muted: false, hidden: false }));
+    twoTracks.timeline.video = [{ ...twoTracks.timeline.video[0], start: 0, trackId: 'video-0' }, { ...twoTracks.timeline.video[1], start: 0, trackId: 'video-1' }];
+    serverDocument = twoTracks;
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v2')[0].props.onAccessibilityTap());
+    await press('Trim');
+    expect(visible('Start: 0.00s')).toBe(true);
+    await press('Move right');
+    expect(visible('Start: 1.00s')).toBe(true);
+    await act(async () => jest.advanceTimersByTimeAsync(900));
+    expect(JSON.parse(puts().at(-1)![1].body).document.timeline.video.map((clip: any) => [clip.id, clip.start])).toEqual([['v1', 0], ['v2', 30]]);
+    await press('Move left');
+    expect(visible('Start: 0.00s')).toBe(true);
+    expect(labelled('Move left')[0].props.accessibilityState.disabled).toBe(true);
+});
+
 test('simple view moves a selected clip later, disables it at the end, and Undo restores the order', async () => {
     serverDocument = twoClips();
     await renderSimple();

@@ -6616,7 +6616,7 @@ export default {
     "editorSpeech.unsupported": "이 클립에서는 아직 사용할 수 없습니다",
     "editorSpeech.sourceRejected": "이 클립은 그대로는 Best Cut에 사용할 수 없습니다. 다른 클립을 시도해 보세요. 크레딧은 사용되지 않았습니다.",
     "editorSpeech.sourceTooLarge": "이 클립은 {size} MB로 {max} MB 한도를 초과합니다. 더 작거나 짧은 클립을 선택하세요. 크레딧은 사용되지 않았습니다.",
-    "editorSpeech.sourceDense": "이 클립은 {seconds}초에 {size} MB로, 초당 약 2 MB 한도를 초과합니다. 더 짧거나 더 압축된 클립을 선택하세요. 크레딧은 사용되지 않았습니다.",
+    "editorSpeech.sourceDense": "이 클립은 {seconds}초에 {size} MB로, 초당 약 8 MB 한도를 초과합니다. 더 짧거나 더 압축된 클립을 선택하세요. 크레딧은 사용되지 않았습니다.",
     "editorSpeech.sourceUnreadable": "음성 도구가 이 클립의 파일을 읽을 수 없었습니다. 다른 클립을 시도해 보세요. 크레딧은 사용되지 않았습니다.",
     "editorSpeech.sourceFragmented": "이 클립은 길이를 측정할 수 없는 스트리밍 방식의 MP4라서 음성 도구가 사용할 수 없습니다. 다른 클립을 선택하거나 카메라 롤에서 추가하세요. 크레딧은 사용되지 않았습니다.",
     "editorSpeech.sourceNoHash": "이 클립은 음성 도구가 확인에 필요한 지문 없이 저장되었습니다. 대신 카메라 롤에서 추가하세요. 크레딧은 사용되지 않았습니다.",

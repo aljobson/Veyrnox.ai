@@ -69,7 +69,7 @@ This is a proposed deviation from a header-only MP3 probe: the existing parser
 explicitly rejects a partial MP3 and does not trust Xing/VBRI duration hints.
 Unsupported/unreadable sources and sources longer than 60 seconds fail before debit.
 The object must also be at most **100 MiB**, and its total size divided by measured
-duration must be at most **2 MiB/second** (including video and container overhead).
+duration must be at most **2 MiB/second** (including video and container overhead); 8 MiB/second since Amendment 2.
 The probe/storage path and admission RPC both reject violations with
 `source_unsupported` before debit, including admissions using a stored probe.
 These conservative sanity bounds exclude some high-bitrate video. They limit bytes
@@ -213,3 +213,16 @@ The sections above were written before activation and describe the feature as of
 - Checked in production on 2026-11-19 (read-only): the `speech_analyses` table exists, the fal capacity policy is off (`enabled = false`) and admission is not paused, so the quote is not hidden and `ledger_debit` does not refuse with `provider_admission_paused`.
 - Not confirmed from the repo: whether the phone store builds set `EXPO_PUBLIC_EDITOR_SPEECH_CUT_ENABLED`, and the live probes listed under "Outstanding evidence" (15/60 s latency, signed failure webhooks, other languages and codecs).
 - Pacing presets and the `timingQuality` flag (PR #2454) are part of the planner and so are live wherever Speech Cut is.
+
+## Amendment 2 (2026-12-28): 8 MiB per second
+
+The owner's 20.5 MB, 10 second clip was refused by Best Cut for being over 2 MiB per second. That bound also refuses
+ordinary iPhone 4K, which records about 3 to 7 MB a second. The bound is now **8 MiB per second**, in
+`speechSourceSizeAllowed`, `speech_source_probe_store` and `speech_analysis_request_v3` (migration 0781).
+
+- Unchanged: the 100 MiB file cap, the length caps, prices, idempotency, settlement and refunds.
+- What the bound still does: it limits the bytes a container can carry for the length it claims. The charge is per started
+  minute and the file cap still applies, so the most one charged minute can carry stays 100 MiB. A file can now reach
+  that by claiming 12.5 seconds instead of 50.
+- Rollout: either order is safe. The Worker and both functions each refuse before debit, so until all are updated a
+  clip between the two bounds is still refused and nothing is charged. Installed apps need no update to benefit.

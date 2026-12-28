@@ -12,7 +12,7 @@ export type BestCutClip = { media: Media; duration: number; file?: DeviceFile; s
 export type BestCutPhase = 'ready' | 'uploading' | 'preflight' | 'transcribing' | 'no-speech' | 'complete';
 export type BestCutPrice = { cached: boolean; credits: number; free?: boolean; paidCredits?: number };
 export const BEST_CUT_MAX_SECONDS = BEST_CUT_SOURCE_MAX_SECONDS;
-const SPEECH_SOURCE_MAX_BYTES_PER_SECOND = 2 * 1024 * 1024;
+const SPEECH_SOURCE_MAX_BYTES_PER_SECOND = 8 * 1024 * 1024;
 type SpeechStage = 'queued' | 'transcribing' | 'retrying';
 export type BestCutProgress = { stage?: SpeechStage; checkStatus?: () => void; phase: BestCutPhase; index: number; fraction: number; refunded: number; prices?: BestCutPrice[] };
 

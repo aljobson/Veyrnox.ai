@@ -42,12 +42,15 @@ test('source size is capped before signing and measured bytes/second rejects an 
     assert.equal(speechSourceSizeAllowed({ size_bytes: SPEECH_SOURCE_MAX_BYTES + 1 }, 60), false);
     assert.equal(speechSourceSizeAllowed({ size_bytes: SPEECH_SOURCE_MAX_BYTES_PER_SECOND }, 1), true);
     assert.equal(speechSourceSizeAllowed({ size_bytes: SPEECH_SOURCE_MAX_BYTES_PER_SECOND + 1 }, 1), false);
+    // Phone footage: a 20.5 MB, 10 second clip (refused in the app on 2026-12-28) and 4K at 60 frames a second.
+    assert.equal(speechSourceSizeAllowed({ size_bytes: Math.round(20.5 * 1024 * 1024) }, 10), true);
+    assert.equal(speechSourceSizeAllowed({ size_bytes: 75 * 1024 * 1024 }, 10), true);
     const box = (type, content) => { const b = Buffer.alloc(8 + content.length); b.writeUInt32BE(b.length); b.write(type, 4); content.copy(b, 8); return b; };
     const mvhd = Buffer.alloc(100); mvhd.writeUInt32BE(1000, 12);
     // The same media payload is accepted with a sane duration, refused with a 1s claim.
     for (const seconds of [2, 1]) {
         mvhd.writeUInt32BE(seconds * 1000, 16);
-        const bytes = Buffer.concat([box('ftyp', Buffer.from('isom0000')), box('moov', box('mvhd', mvhd)), box('mdat', Buffer.alloc(3 * 1024 * 1024))]);
+        const bytes = Buffer.concat([box('ftyp', Buffer.from('isom0000')), box('moov', box('mvhd', mvhd)), box('mdat', Buffer.alloc(1.5 * SPEECH_SOURCE_MAX_BYTES_PER_SECOND))]);
         const result = await probeSpeechSource({ ...asset, size_bytes: bytes.length }, r2, {
             sign: async () => ({ url: 'https://r2.test/owned' }), fetcher: async (_url, init) => {
                 const [, start, end] = init.headers.Range.match(/^bytes=(\d+)-(\d+)$/);

@@ -9,6 +9,8 @@ const sliceMaskKeyframes = webSliceMaskKeyframes as (clip: Clip | TextClip, from
 import { sourceFrame, shiftedSpeedKeys } from '../../../../app/veyrnox/_lib/editorSpeed.mjs';
 import { rawText, t } from './i18n';
 export const DEFAULT_TEXT_STYLE = { font: 'sans-serif', weight: 'bold', align: 'center', color: '#ffffff', stroke: '#000000', strokeWidth: 0, background: '#000000', backgroundOpacity: 0 } as const;
+/** The longest timeline the editor allows, in frames. */
+export const SEQUENCE_MAX = 18_000;
 export type TrackKind = 'video' | 'audio' | 'text';
 export type Selection = { track: TrackKind; id: string };
 export type CanvasAspect = '16:9' | '9:16' | '1:1' | '4:5' | `custom:${number}x${number}`;
@@ -287,6 +289,11 @@ export function moveClip(timeline: Timeline, selection: Selection, direction: -1
     const lane = (timeline[selection.track] as (Clip | TextClip)[]).map((candidate, index) => ({ candidate, index }))
         .filter(({ candidate }) => candidate.trackId === item.trackId)
         .sort((a, b) => a.candidate.start - b.candidate.start || a.index - b.index);
+    // A clip alone on its lane (an added clip gets a lane of its own) has nothing to swap with: step it one second instead.
+    if (lane.length === 1) {
+        const start = Math.max(0, Math.min(SEQUENCE_MAX - item.len, item.start + direction * timeline.fps));
+        return (start - item.start) * direction > 0 ? updateClip(timeline, selection, { start }) : null;
+    }
     const at = lane.findIndex(({ candidate }) => candidate.id === item.id);
     const other = lane[at + direction]?.candidate;
     if (!other) return null;

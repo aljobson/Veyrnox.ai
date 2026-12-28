@@ -6785,7 +6785,7 @@ export default {
     "editorSpeech.unsupported": "Aún no está disponible para este clip",
     "editorSpeech.sourceRejected": "Este clip no se puede usar tal cual en Best Cut. Prueba con otro clip. No se gastaron créditos.",
     "editorSpeech.sourceTooLarge": "Este clip pesa {size} MB y supera el límite de {max} MB. Elige un clip más pequeño o más corto. No se gastaron créditos.",
-    "editorSpeech.sourceDense": "Este clip pesa {size} MB para {seconds} segundos y supera el límite de unos 2 MB por segundo. Elige un clip más corto o más comprimido. No se gastaron créditos.",
+    "editorSpeech.sourceDense": "Este clip pesa {size} MB para {seconds} segundos y supera el límite de unos 8 MB por segundo. Elige un clip más corto o más comprimido. No se gastaron créditos.",
     "editorSpeech.sourceUnreadable": "Las herramientas de voz no pudieron leer el archivo de este clip. Prueba con otro clip. No se gastaron créditos.",
     "editorSpeech.sourceFragmented": "Este clip es un MP4 de tipo streaming cuya duración no se puede medir, así que las herramientas de voz no pueden usarlo. Elige otro clip o añádelo desde tu carrete. No se gastaron créditos.",
     "editorSpeech.sourceNoHash": "Este clip se guardó sin la huella que las herramientas de voz necesitan para verificarlo. Añádelo desde tu carrete. No se gastaron créditos.",

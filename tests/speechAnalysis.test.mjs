@@ -175,8 +175,8 @@ test('oversized or implausible bytes/second sources name the reason before debit
     const MB = 1024 * 1024;
     for (const [size, cached, expected] of [
         [100 * MB + 1, false, { error: 'source_too_large', size_mb: 100, max_mb: 100 }],
-        [25 * MB, false, { error: 'source_bitrate_too_high', size_mb: 25, seconds: 12 }],
-        [25 * MB, true, { error: 'source_bitrate_too_high', size_mb: 25, seconds: 12 }]]) {
+        [97 * MB, false, { error: 'source_bitrate_too_high', size_mb: 97, seconds: 12 }],
+        [97 * MB, true, { error: 'source_bitrate_too_high', size_mb: 97, seconds: 12 }]]) {
         let probes = 0;
         const measured = { duration: 12, mime: 'video/mp4', fingerprint: 'a'.repeat(64) };
         const f = fixture({ asset: { size_bytes: size, ...(cached ? { probe: measured } : {}) }, probe: async () => { probes++; return measured; } });
@@ -198,9 +198,9 @@ test('the probe reason reaches the response: a fragmented MP4 is source_unreadab
     assert.equal(f.debit(), 0); assert.equal(f.submissions.length, 0);
 });
 test('a probe that reports too_dense with its length is answered as bytes per second, not unreadable', async () => {
-    const f = fixture({ asset: { size_bytes: 25 * 1024 * 1024 }, probe: async (_a, _c, deps) => { deps.onRefusal('too_dense', { duration: 12 }); return null; } });
+    const f = fixture({ asset: { size_bytes: 25 * 1024 * 1024 }, probe: async (_a, _c, deps) => { deps.onRefusal('too_dense', { duration: 2 }); return null; } });
     const res = await f.run(request()); assert.equal(res.status, 400);
-    assert.deepEqual(await res.json(), { error: 'source_bitrate_too_high', size_mb: 25, seconds: 12 });
+    assert.deepEqual(await res.json(), { error: 'source_bitrate_too_high', size_mb: 25, seconds: 2 });
 });
 test('a source with no stored size or no hash is reported unreadable with its reason, before debit', async () => {
     for (const [asset, reason] of [[{ size_bytes: 0 }, 'no_size'], [{ sha256: null }, 'no_hash']]) {

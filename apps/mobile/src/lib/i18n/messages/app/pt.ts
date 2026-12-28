@@ -6783,7 +6783,7 @@ export default {
     "editorSpeech.unsupported": "Ainda não disponível para este clipe",
     "editorSpeech.sourceRejected": "Este clipe não pode ser usado como está no Best Cut. Tente outro clipe. Nenhum crédito foi gasto.",
     "editorSpeech.sourceTooLarge": "Este clipe tem {size} MB, acima do limite de {max} MB. Escolha um clipe menor ou mais curto. Nenhum crédito foi gasto.",
-    "editorSpeech.sourceDense": "Este clipe tem {size} MB para {seconds} segundos, acima do limite de cerca de 2 MB por segundo. Escolha um clipe mais curto ou mais comprimido. Nenhum crédito foi gasto.",
+    "editorSpeech.sourceDense": "Este clipe tem {size} MB para {seconds} segundos, acima do limite de cerca de 8 MB por segundo. Escolha um clipe mais curto ou mais comprimido. Nenhum crédito foi gasto.",
     "editorSpeech.sourceUnreadable": "As ferramentas de fala não conseguiram ler o arquivo deste clipe. Tente outro clipe. Nenhum crédito foi gasto.",
     "editorSpeech.sourceFragmented": "Este clipe é um MP4 em estilo de streaming cuja duração não pode ser medida, então as ferramentas de fala não podem usá-lo. Escolha outro clipe ou adicione-o do rolo da câmera. Nenhum crédito foi gasto.",
     "editorSpeech.sourceNoHash": "Este clipe foi salvo sem a impressão digital de que as ferramentas de fala precisam para verificá-lo. Adicione-o do rolo da câmera. Nenhum crédito foi gasto.",

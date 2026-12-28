@@ -109,13 +109,21 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         assert.equal((await one('SELECT count(*)::int AS n FROM public.speech_analyses WHERE user_id=$1', [user])).n, 0);
     });
     it('probe storage and admission both refuse oversized/implausible sources before debit', async () => {
-        for (const size of [104857601, 12 * 2097152 + 1]) {
+        for (const size of [104857601, 12 * 8388608 + 1]) {
             await client.query('UPDATE public.assets SET size_bytes=$2 WHERE id=$1', [asset, size]);
             assert.equal((await rpc('speech_source_probe_store', [auth, source, fingerprint, 12, 'video/mp4'])).code, 'SOURCE_UNSUPPORTED');
             // The original persisted probe is still present: admission must independently recheck size.
             assert.equal((await request()).code, 'SOURCE_UNSUPPORTED');
         }
         assert.equal((await one('SELECT count(*)::int AS n FROM public.ledger_entries WHERE user_id=$1 AND delta<0', [user])).n, 0);
+    });
+    it('0781: ordinary phone footage up to 8 MiB a second is stored and admitted', async () => {
+        await client.query('UPDATE public.assets SET size_bytes=$2 WHERE id=$1', [asset, 12 * 8388608]);
+        assert.equal((await rpc('speech_source_probe_store', [auth, source, fingerprint, 12, 'video/mp4'])).ok, true);
+        assert.equal((await request()).fresh, true);
+        const long = await makeSource(12.5);
+        await client.query('UPDATE public.assets SET size_bytes=104857600 WHERE id=$1', [long.asset]);
+        assert.equal((await request(randomUUID(), long.source, 12.5)).fresh, true);
     });
     it('source resolver reuses only an unexpired probe for the exact fingerprint', async () => {
         const get = () => rpc('speech_source', [auth, source]);
