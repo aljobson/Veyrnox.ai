@@ -16,6 +16,7 @@ export function MotionGraphic({brief,project,say,pause}) {
   const [playing,setPlaying]=useState(false);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
+  const [linked,setLinked]=useState(null);
   const [reading,setReading]=useState(false);
   const recording=useRef(null);
   const canvas=useRef(null);
@@ -43,32 +44,55 @@ export function MotionGraphic({brief,project,say,pause}) {
   function close(){
     recording.current?.abort();
     readingFile.current=null;
+    setLinked(null);
     setReading(false);
     setSaving(false);
     setPlaying(false);
     setOpen(false);
     setError('');
   }
-  async function upload(file){
-    if(!file || recording.current)return;
+  // A link is read-only and lasts until the editor closes. Keep the handle
+  // out of drafts, browser storage, catalogue quotes and generation requests.
+  async function loadData({file,link,pick=false,checking=false}){
+    if(recording.current || readingFile.current || (!file && !link && !pick))return false;
     setPlaying(false);
     setReading(true);
     setError('');
-    readingFile.current=file;
+    const read={};
+    readingFile.current=read;
     try{
-      if(file.size>maxDataBytes)throw Error('size');
-      const text=await file.text();
-      if(readingFile.current!==file)return;
+      if(pick){
+        [link]=await window.showOpenFilePicker({
+          multiple:false,
+          types:[{description:'CSV / TSV',accept:{'text/csv':['.csv'],'text/tab-separated-values':['.tsv']}}],
+        });
+        if(readingFile.current!==read || !link)return false;
+        setLinked(link);
+      }
+      const data=link?await link.getFile():file;
+      if(data.size>maxDataBytes)throw Error('size');
+      const text=await data.text();
+      if(readingFile.current!==read)return false;
       setSource(text);
-      if(!parseSeries(text))setError('graphicInvalid');
-    }catch{
-      if(readingFile.current===file){setSource('');setError('graphicFileError');}
+      if(!parseSeries(text)){setError('graphicInvalid');return false;}
+      if(checking && text!==source){
+        setError('graphicChanged');
+        return false;
+      }
+      return true;
+    }catch(err){
+      if(readingFile.current===read && !(pick && !link && err?.name==='AbortError')){
+        setSource('');
+        setError('graphicFileError');
+      }
+      return false;
     }finally{
-      if(readingFile.current===file){setReading(false);readingFile.current=null;}
+      if(readingFile.current===read){setReading(false);readingFile.current=null;}
     }
   }
   async function save(){
     if(!rows || reading || recording.current)return;
+    if(linked && !await loadData({link:linked,checking:true}))return;
     setPlaying(false);
     setError('');
     const ctrl=new AbortController();
@@ -101,11 +125,19 @@ export function MotionGraphic({brief,project,say,pause}) {
             {!letters && <>
               <label>{say('graphicTitle')}<input className={field} value={title} maxLength={55}
                 onChange={e=>{setPlaying(false);setTitle(e.target.value);}}/></label>
-              <label>{say('graphicImport')}<input type="file" className="mt-1 block w-full text-sm" accept=".csv,.tsv,text/csv,text/tab-separated-values"
-                onChange={e=>{const file=e.target.files?.[0];e.target.value='';upload(file);}}/></label>
+              {linked ? <div className="flex flex-wrap gap-2">
+                <button type="button" className={button} onClick={()=>loadData({link:linked})}>{say('graphicRefresh')}</button>
+                <button type="button" className={button} onClick={()=>{setLinked(null);setError('');}}>{say('graphicUnlink')}</button>
+              </div> : <>
+                <label>{say('graphicImport')}<input type="file" className="mt-1 block w-full text-sm" accept=".csv,.tsv,text/csv,text/tab-separated-values"
+                  onChange={e=>{const file=e.target.files?.[0];e.target.value='';loadData({file});}}/></label>
+                {typeof window.showOpenFilePicker==='function' &&
+                  <button type="button" className={button} onClick={()=>loadData({pick:true})}>{say('graphicLink')}</button>}
+              </>}
+              {linked && <p className="text-xs text-vx-fg-muted">{say('graphicLinked')}</p>}
             </>}
             <label>{say(letters?'graphicWords':'graphicValues')}
-              <textarea className={field} rows={letters?3:6} value={source} maxLength={letters?74:maxDataBytes}
+              <textarea readOnly={!!linked} className={field} rows={letters?3:6} value={source} maxLength={letters?74:maxDataBytes}
                 onChange={e=>{setError('');setPlaying(false);setSource(e.target.value);}}/>
             </label>
             <p role="status" className="text-xs text-vx-fg-muted">{say(saving?'finishRecording':reading?'finishWait':'finishFree')}</p>
