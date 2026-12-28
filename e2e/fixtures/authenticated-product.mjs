@@ -67,12 +67,8 @@ export async function installProductFixtures(page, options = {}) {
   const fixture = { state, requests: [], analyticsRequests: [], unhandled: [], blocked: [], errors: [] };
   // The dedicated CI build enables only a made-up analytics key. Fulfill its
   // SDK bootstrap locally; never let the local ingest proxy reach a vendor.
-  const analyticsScripts = new Set([
-    '/ingest/array/phc_synthetic_privacy_qa/config.js',
-    '/ingest/static/exception-autocapture.js',
-  ]);
-  const isAnalyticsScript = pathname => analyticsScripts.has(pathname)
-    || /^\/ingest\/static\/\d+(?:\.\d+)+\/exception-autocapture\.js$/.test(pathname);
+  const isAnalyticsScript = pathname => pathname === '/ingest/array/phc_synthetic_privacy_qa/config.js'
+    || /^\/ingest\/static\/(?:\d+(?:\.\d+)+\/)?(?:exception-autocapture|web-vitals-with-attribution)\.js$/.test(pathname);
   const analyticsCaptures = new Set(['/ingest/e/', '/ingest/i/v0/e/', '/ingest/batch/']);
   const context = page.context();
   const pendingRoutes = new Set(), pendingPreparations = new Set();
