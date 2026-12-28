@@ -48,8 +48,8 @@ export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, on
             <Text variant="bodyStrong" style={s.onItsWayInk}>{t('credits.packs.onItsWay')}</Text>
         </View> : unconfirmed ? <View testID="pack-not-confirmed" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.onItsWay}>
             <Text variant="bodyStrong" style={s.heldInk}>{t('paywallOffer.notConfirmed')}</Text>
-        </View> : buyLabel ? <View testID="pack-buy-control" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.buy}>
-            <Text variant="bodyStrong" style={s.buyInk}>{buyLabel}</Text>
+        </View> : buyLabel ? <View testID="pack-buy-control" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.buy, inactive && s.buyOff]}>
+            <Text variant="bodyStrong" style={[s.buyInk, inactive && s.buyOffInk]}>{buyLabel}</Text>
         </View> : null}
         <View style={s.divider}>{[compact ? null : t('credits.packs.neverExpire'), example].filter(Boolean).map(line => <View key={line} style={s.check}><Icon name="check" size={16} /><Text variant="footnote" tone="secondary" style={s.copy}>{line}</Text></View>)}</View>
     </Card>;
@@ -63,6 +63,8 @@ const sheets = themedStyles(p => ({
     band: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.bgElevated2 },
     buy: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.accent },
     buyInk: { color: p.onAccent, textAlign: 'center' },
+    // The same grey a disabled Button uses.
+    buyOff: { backgroundColor: p.surface }, buyOffInk: { color: p.textTertiary },
     onItsWay: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: ds.space.md, paddingVertical: ds.space.sm, borderRadius: ds.radius.md, backgroundColor: p.bgElevated2 },
     onItsWayInk: { color: p.textSecondary, textAlign: 'center' },
     // The not-confirmed sentence may be long: it takes the panel's full width and wraps, still centred.
