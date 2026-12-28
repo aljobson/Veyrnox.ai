@@ -1879,7 +1879,7 @@ function validatePackagingFinding(item, { requireRefuse }) {
 
 // Pin the complete reviewed records, including owner, reviewer and expiry.
 // CI independently checks committed Git objects before running repository code.
-const REVIEWED_FINDINGS_SHA256 = '0270dadfb8e0862360f317de7923560f5e7ff00f12522c9e4378737d12a0bb14';
+const REVIEWED_FINDINGS_SHA256 = 'a3a93242c1921c5a4168c962d5ce68c4971e59a4bcf8d44229cecced39d78ea4';
 
 export function runBlaCheck(options = {}) {
   const target = options.target;
