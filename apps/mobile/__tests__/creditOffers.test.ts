@@ -1,4 +1,4 @@
-import { annualDifference, creationExamples, bestPackId, packRates, packSavingPercent, subscriptionSavingPercent, typicalCosts, yearlySaving } from '../src/lib/creditOffers';
+import { cadenceLabel, cadenceSaving, creationExamples, bestPackId, packRates, packSavingPercent, subscriptionSavingPercent, typicalCosts } from '../src/lib/creditOffers';
 import { toDisplayPackages } from '../src/lib/billing';
 import type { CatalogModel } from '../src/lib/media';
 const packs = toDisplayPackages([100, 300, 1000].map((credits, i) => ({ identifier: String(credits), product: { identifier: `ai.veyrnox.credits.${credits}`, title: 'Pack', priceString: 'store price', price: [10, 25, 70][i], currencyCode: 'GBP' } })),
@@ -18,13 +18,35 @@ test('annual allowance uses twelve monthly grants, and annual saving compares tw
     const month = { ...packs[0], generationPlan: 'starter' as const, interval: 'month' as const, price: 10 };
     const year = { ...month, interval: 'year' as const, price: 100 };
     expect(subscriptionSavingPercent(year, 200, packs)).toBe(40);
-    expect(yearlySaving(year, [month, year])).toBe(16);
-    expect(yearlySaving(year, [{ ...month, currencyCode: 'EUR' }])).toBeNull();
-    expect(yearlySaving(year, [])).toBeNull();
-    expect(annualDifference(year, [month], 'en-GB')).toBe('£20.00');
-    expect(annualDifference(year, [{ ...month, currencyCode: 'EUR' }])).toBeNull();
-    expect(annualDifference({ ...year, price: 120 }, [month])).toBeNull();
-    expect(annualDifference(year, [])).toBeNull();
+    expect(cadenceSaving(year, [month, year])).toEqual({ pct: 16, against: 'month' });
+    expect(cadenceSaving(month, [month, year])).toBeNull();
+    expect(cadenceSaving(year, [{ ...month, currencyCode: 'EUR' }])).toBeNull();
+    expect(cadenceSaving({ ...year, price: 120 }, [month])).toBeNull();
+    expect(cadenceSaving(year, [])).toBeNull();
+});
+describe('with a weekly plan, monthly and yearly are compared with a year of weekly payments', () => {
+    const at = (generationPlan: 'lite' | 'starter' | 'plus', interval: 'week' | 'month' | 'year', price: number) =>
+        ({ ...packs[0], id: `${generationPlan}-${interval}`, generationPlan, interval, price, currencyCode: 'USD' });
+    const plans = [at('lite', 'week', 3.99), at('lite', 'month', 10), at('lite', 'year', 96.99),
+        at('starter', 'week', 6.99), at('starter', 'month', 19), at('starter', 'year', 182.99),
+        at('plus', 'week', 19.99), at('plus', 'month', 59), at('plus', 'year', 569)];
+    test.each([['lite', 42, 53], ['starter', 37, 49], ['plus', 31, 45]] as const)('%s saves %d%% monthly and %d%% yearly', (tier, month, year) => {
+        const saving = (interval: 'week' | 'month' | 'year') => cadenceSaving(plans.find(p => p.generationPlan === tier && p.interval === interval)!, plans);
+        expect(saving('week')).toBeNull();
+        expect(saving('month')).toEqual({ pct: month, against: 'week' });
+        expect(saving('year')).toEqual({ pct: year, against: 'week' });
+    });
+    test('the period switch shows the saving of the tier in view, and nothing it cannot work out', () => {
+        expect(['week', 'month', 'year'].map(i => cadenceLabel(i as 'week', 'starter-year', plans))).toEqual(['Weekly', 'Monthly \u221237%', 'Yearly \u221249%']);
+        expect(cadenceLabel('month', 'lite-week', plans)).toBe('Monthly \u221242%');
+        expect(cadenceLabel('month', null, plans)).toBe('Monthly \u221237%');
+        expect(cadenceLabel('month', null, plans.filter(p => p.generationPlan === 'plus'))).toBe('Monthly \u221231%');
+        expect(cadenceLabel('month', null, plans.filter(p => p.interval !== 'week'))).toBe('Monthly');
+    });
+    test('a longer plan that is not cheaper claims no saving', () => {
+        expect(cadenceSaving(at('lite', 'month', 17.29), plans)).toBeNull();
+        expect(cadenceSaving({ ...plans[1], currencyCode: 'GBP' }, plans)).toBeNull();
+    });
 });
 test('typical costs use the web upper median of positive open non-plan video and image models', () => {
     const model = (modality: string, credits: number, extra = {}): CatalogModel => ({ id: '', name: '', modality, credits, gated: false, durations: [5], capabilities: null, ...extra });

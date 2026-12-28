@@ -6,9 +6,9 @@ import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
 import { getPurchaseSnapshot, type PurchaseRequest } from '../../billing/storePurchaseStore';
 import { LEGAL_LINKS } from '../../lib/account';
-import { webParityPacks, parseGenerationCatalog, renewalTerms, toDisplayPackages, type GenerationCatalogPlan } from '../../lib/billing';
+import { generationPackages, type Interval, webParityPacks, parseGenerationCatalog, renewalTerms, toDisplayPackages, type GenerationCatalogPlan } from '../../lib/billing';
 import { acceptOffer } from '../../billing/acceptedOffer';
-import { paidOnlyTerms, resolvePaidPlans } from '../../billing/paidOffer';
+import { paidOnlyTerms, resolvePaidPlans, packageForPlan } from '../../billing/paidOffer';
 import { bestPackId, packSavingPercent, planName, typicalCosts } from '../../lib/creditOffers';
 import { fetchCatalog } from '../../lib/media';
 import { formatLocale, formatNumber, t } from '../../lib/i18n';
@@ -18,7 +18,8 @@ import { Button, Text, themedStyles, useThemedStyles } from '../ui';
 import { VeyCharacter } from '../VeyCharacter';
 import { VeyCardPeek } from '../VeyCardPeek';
 import { PackCard, PackTaxNote } from '../credits/PackCard';
-import { PlanCards, initialCadence, type Cadence } from '../credits/PlanCards';
+import { CADENCE_COPY, defaultCadence } from '../../lib/planCadence';
+import { PlanCards } from '../credits/PlanCards';
 import { PurchaseState } from '../credits/PurchaseState';
 import { PurchaseOutcomeState } from '../credits/PurchaseOutcomeState';
 import { usePaywallFeedback } from './PaywallFeedback';
@@ -42,7 +43,7 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
     const [mode, setMode] = useState<'packs' | 'plans'>('packs');
     const [chosenId, setChosenId] = useState<string | null>(null);
     const [chosenPlanId, setChosenPlanId] = useState<string | null>(null);
-    const [cadenceChoice, setCadence] = useState<Cadence | null>(null);
+    const [cadenceChoice, setCadence] = useState<Interval | null>(null);
     const [catalog, setCatalog] = useState<GenerationCatalogPlan[]>([]);
     const [costs, setCosts] = useState<ReturnType<typeof typicalCosts> | null>(null);
     useEffect(() => { void refreshSales(); }, [refreshSales]);
@@ -53,7 +54,7 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
         return () => { live = false; if (observed.current !== null) abortPreparing(observed.current); };
     }, [api, abortPreparing]);
     const packPackages = useMemo(() => (billing.offerings?.all.credits?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
-    const planPackages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
+    const planPackages = useMemo(() => generationPackages(billing.offerings), [billing.offerings]);
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
     // Packs require an immediate full charge. Plans require verified store terms and the server grant.
     const paidPackPackages = useMemo(() => packPackages.filter(pkg => paidOnlyTerms(pkg.product) === 'ok'
@@ -68,7 +69,7 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
     const subscriberOnly = billing.status === 'ready' && billing.generationActive && packs.length === 0 && packCatalogStatus === 'ready';
     const storeEmpty = billing.status === 'ready' && packPackages.length === 0 && planPackages.length === 0;
     const canRetryStore = !subscriberOnly && (billing.status === 'unavailable' || packCatalogStatus === 'error' || storeEmpty);
-    const cadence = cadenceChoice ?? initialCadence(plans);
+    const cadence = cadenceChoice ?? defaultCadence(plans);
     const chosenPack = packs.find(pack => pack.id === chosenId) ?? packs.find(pack => pack.id === bestPackId(packs)) ?? packs[0];
     const chosenPlan = plans.find(plan => plan.id === chosenPlanId && plan.interval === cadence)
         ?? (cadenceChoice === null ? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence) ?? plans.find(plan => plan.interval === cadence) : null);
@@ -91,7 +92,7 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
         : `${t('credits.subscriptions.unavailable')} ${t('credits.unavailable')}`;
     const primaryLabel = showingPlans && chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' })
         : showingPlans ? t('credits.paywall.buyPlan', { plan: planName(chosenPlan?.generationPlan ?? ''),
-        price: chosenPlan?.priceString ?? '', period: t(chosenPlan?.interval === 'year' ? 'credits.paywall.year' : 'credits.paywall.month') })
+        price: chosenPlan?.priceString ?? '', period: t(CADENCE_COPY[chosenPlan?.interval ?? cadence].period) })
         : t('credits.paywall.buyPack', { credits: formatNumber(chosenPack?.credits ?? 0), price: chosenPack?.priceString ?? '' });
     function start(request: PurchaseRequest) {
         const started = startPurchase(request);
@@ -101,7 +102,7 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
     function buy() {
         if (!canBuy) return;
         if (showingPlans) {
-            const pkg = planPackages.find(item => item.identifier === chosenPlan?.id);
+            const pkg = packageForPlan(planPackages, chosenPlan);
             // The card shown is the offer accepted, checked again against a fresh catalog at the handoff.
             const accepted = pkg && chosenPlan ? acceptOffer(pkg, 'generation', chosenPlan.grant) : null;
             if (pkg && accepted && accepted.fingerprint === chosenPlan?.fingerprint) start({ kind: 'plan', pkg, accepted });

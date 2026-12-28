@@ -76,7 +76,7 @@ test('Credits keeps every purchase surface inside landscape physical edges', asy
 });
 test('switching cadence keeps the same tier selected and names its new price; the grey fallback never shows', async () => {
     await mount();
-    await click(root.container.queryAll(n => n.props.accessibilityRole === 'tab' && textOf(n) === 'Yearly')[0]);
+    await click(root.container.queryAll(n => n.props.accessibilityRole === 'tab' && textOf(n).startsWith('Yearly'))[0]);
     expect(controls(t('credits.subscriptions.continue'))).toHaveLength(0);
     expect(controls(planCta('year', '£100.00'))[0].props.accessibilityState.disabled).toBe(false);
     expect(text()).toContain('Renews automatically');

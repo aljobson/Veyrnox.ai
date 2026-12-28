@@ -1,19 +1,20 @@
 import { Platform } from 'react-native';
 import {
     generationCatalogId, generationPlanFor, intervalFor, isRetiredGenerationProduct,
-    type DisplayPackage, type GenerationCatalogPlan, type GenerationPlan, type RcPackage,
+    type DisplayPackage, type GenerationCatalogPlan, type GenerationPlan, type Interval, type RcPackage,
 } from '../lib/billing';
+import { defaultCadence } from '../lib/planCadence';
 
 // Packs and retention discounts stay paid-only. Subscription terms are checked separately.
 export type PaidTerms = 'ok' | 'no_price' | 'no_currency' | 'intro_offer' | 'malformed_intro' | 'store_option';
-export type PlanCadence = 'month' | 'year';
+export type PlanCadence = Interval;
 export type RestoreVerdict = 'restored' | 'none' | 'unverified';
 export type EntitlementKey = 'generation' | 'publish';
 
 export interface PaidPlan extends DisplayPackage {
     readonly interval: PlanCadence;
     readonly generationPlan: GenerationPlan;
-    /** Credits granted each month, from the server catalog. */
+    /** Credits granted each week on a weekly plan, else each month, from the server catalog. */
     readonly grant: number;
     /** The exact offer shown (product, price, store option and grant), compared again at the final handoff. */
     readonly fingerprint: string;
@@ -21,6 +22,7 @@ export interface PaidPlan extends DisplayPackage {
 
 const INTRO_UNITS = new Set(['DAY', 'WEEK', 'MONTH', 'YEAR']);
 const TIER_ORDER: Record<GenerationPlan, number> = { lite: 0, starter: 1, plus: 2 };
+const CADENCE_ORDER: Record<PlanCadence, number> = { week: 0, month: 1, year: 2 };
 const GENERATION_FAMILY = /^ai\.veyrnox\.generation\./;
 const PUBLISH_FAMILY = /^ai\.veyrnox\.publish\./;
 const INFINITE_RECURRING = 1;
@@ -173,19 +175,24 @@ export function resolvePaidPlans(packages: readonly RcPackage[], catalog: readon
         if (isRetiredGenerationProduct(productId) || counts.get(productId) !== 1) return [];
         const generationPlan = generationPlanFor(productId);
         const interval = intervalFor(productId);
-        if (!generationPlan || (interval !== 'month' && interval !== 'year')) return [];
+        if (!generationPlan || !interval) return [];
         const days = subscriptionDays(pkg.product);
         if (days === null) return [];
         const grant = grantFor(catalog, generationCatalogId(productId), interval);
         if (grant === null) return [];
         return [{
-            id: pkg.identifier, productId, title: pkg.product.title, priceString: pkg.product.priceString,
+            // Package names repeat between store lists, so the product names the card everywhere: choice, label and purchase.
+            id: productId, productId, title: pkg.product.title, priceString: pkg.product.priceString,
             price: pkg.product.price ?? null, currencyCode: pkg.product.currencyCode, pricePerMonthString: pkg.product.pricePerMonthString,
             credits: null, interval, generationPlan, trialDays: days || null, trialCredits: days ? catalog[0]?.trialCredits ?? 0 : 0, grant, fingerprint: offerFingerprint(pkg.product, grant),
         }];
-    }).sort((a, b) => TIER_ORDER[a.generationPlan] - TIER_ORDER[b.generationPlan] || (a.interval === b.interval ? 0 : a.interval === 'month' ? -1 : 1));
+    }).sort((a, b) => TIER_ORDER[a.generationPlan] - TIER_ORDER[b.generationPlan] || CADENCE_ORDER[a.interval] - CADENCE_ORDER[b.interval]);
     return { plans, withheld: candidates.length - plans.length };
 }
+
+/** The store package behind a shown plan. */
+export const packageForPlan = <T extends RcPackage>(packages: readonly T[], plan: Pick<PaidPlan, 'productId'> | null | undefined): T | undefined =>
+    plan ? packages.find(pkg => pkg.product.identifier === plan.productId) : undefined;
 
 /** Publish plans that may be offered: a known weekly, monthly or annual Publish product with verified terms. */
 export function paidPublishPackages<T extends RcPackage>(packages: readonly T[]): T[] {
@@ -197,7 +204,7 @@ export function paidPublishPackages<T extends RcPackage>(packages: readonly T[])
 
 /** Monthly first; Starter when offered, else the first eligible plan. Selecting never charges. */
 export function initialSelection(plans: readonly PaidPlan[]): { cadence: PlanCadence; chosenId: string | null } {
-    const cadence: PlanCadence = plans.some(p => p.interval === 'month') || plans.length === 0 ? 'month' : 'year';
+    const cadence = defaultCadence(plans);
     const inCadence = plans.filter(p => p.interval === cadence);
     const chosen = inCadence.find(p => p.generationPlan === 'starter') ?? inCadence[0] ?? null;
     return { cadence, chosenId: chosen?.id ?? null };

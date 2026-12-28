@@ -12,9 +12,10 @@ import { useAuth } from '../auth/AuthProvider';
 import { useBilling } from '../billing/BillingProvider';
 import { useStorePurchase } from '../billing/useStorePurchase';
 import { confirmSignOut } from '../lib/confirmSignOut';
-import { renewalTerms } from '../lib/billing';
+import { generationPackages, renewalTerms } from '../lib/billing';
+import { CADENCE_COPY } from '../lib/planCadence';
 import { acceptOffer } from '../billing/acceptedOffer';
-import { chooseOnCadence, initialSelection, offerFingerprint, subscriptionDays, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence } from '../billing/paidOffer';
+import { chooseOnCadence, initialSelection, offerFingerprint, subscriptionDays, planFingerprint, resolvePaidPlans, type PaidPlan, type PlanCadence, packageForPlan } from '../billing/paidOffer';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
 import { WelcomeFlow } from '../lib/WelcomeFlow';
 import { useFirstRunPending } from '../lib/firstRunPending';
@@ -252,7 +253,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
         return () => { live = false; };
     }, [requested, unknown]);
     useEffect(() => { if (!unknown) void billing.refreshSales(); }, [billing.refreshSales, unknown]);
-    const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
+    const packages = useMemo(() => generationPackages(billing.offerings), [billing.offerings]);
     const { plans } = useMemo(() => resolvePaidPlans(packages, catalog), [packages, catalog]);
     const offer = useOfferSelection(plans);
     const { chosen, changed } = offer;
@@ -263,7 +264,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
     const notice = !showPlans ? null : !billing.canPurchase ? t('credits.notOpen') : changed ? t('paywallOffer.offerChanged') : !chosen ? t('paywallOffer.choose') : null;
     const statusKey = billing.status === 'unavailable' ? 'paywallOffer.storeUnavailable' : offerStatus(purchase.operation);
     function buy() {
-        const pkg = packages.find(item => item.identifier === chosen?.id);
+        const pkg = packageForPlan(packages, chosen);
         // Final handoff: the package must still be exactly the offer the person reviewed, including eligibility and renewal price.
         if (!canBuy || !pkg || !chosen || subscriptionDays(pkg.product) === null) return;
         if (offerFingerprint(pkg.product, chosen.grant) !== offer.fingerprint) return;
@@ -322,7 +323,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
                     <Text maxFontSizeMultiplier={0} style={styles.fg}>{t('paywallOffer.loadFailed')}</Text>
                     <OfferButton label={t('paywallOffer.retry')} onPress={retryPlans} />
                 </View> : null}
-                {showPlans && changed && chosen ? <OfferButton label={[t('paywallOffer.review'), t(chosen.interval === 'month' ? 'paywallOffer.perMonth' : 'paywallOffer.perYear', { price: chosen.priceString })].join(' · ')} onPress={() => offer.choose(chosen.id)} disabled={purchase.busy} /> : null}
+                {showPlans && changed && chosen ? <OfferButton label={[t('paywallOffer.review'), t(CADENCE_COPY[chosen.interval].offerPrice, { price: chosen.priceString })].join(' · ')} onPress={() => offer.choose(chosen.id)} disabled={purchase.busy} /> : null}
                 {showPlans ? <PaidPlanCards examples={creationExamples(live)} publish={publish} plans={plans} cadence={offer.cadence} chosenId={chosen?.id ?? null} disabled={purchase.busy}
                     onCadence={offer.setCadence} onChoose={offer.choose} /> : null}
                 {showPlans ? <OfferNotes /> : null}

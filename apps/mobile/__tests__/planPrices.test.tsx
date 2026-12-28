@@ -4,7 +4,7 @@ import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { PackCard } from '../src/components/credits/PackCard';
 import { PlanCards } from '../src/components/credits/PlanCards';
 import { toDisplayPackages } from '../src/lib/billing';
-import { storePricePerMonth, yearlySaving } from '../src/lib/creditOffers';
+import { cadenceSaving, storePricePerMonth } from '../src/lib/creditOffers';
 import { ACTIVE_LOCALES, CATALOGS, setLocaleFromDevice } from '../src/lib/i18n';
 import { rawText } from '../src/lib/i18n/translate';
 // The website's test reads the same file, so the two cannot show different numbers unnoticed.
@@ -39,7 +39,25 @@ test.each(PRICES.plans)('$family shows the same credits, yearly price per month 
     const monthly = textOf(root.container);
     expect(monthly).toContain(`${plan.creditsText} creation credits each month`);
     expect(monthly).toContain(`${usd(plan.monthlyCents)} / month`);
-    expect(monthly).not.toContain('%');
+    // Only the period switch may name the yearly saving; the monthly card itself claims none.
+    expect(monthly.replaceAll(`Yearly \u2212${plan.savingOnMonthly}%`, '')).not.toContain('%');
+});
+
+test('weekly cards show the week\'s price, credits and expiry, and monthly and yearly name their saving against weekly', async () => {
+    const weekly = toDisplayPackages([product('ai.veyrnox.generation.starter.weekly', 699)]);
+    const own = [...weekly, ...plans.filter(p => p.generationPlan === 'starter')];
+    const grants = new Map([...credits, ['starter-weekly', 460] as const]);
+    const show = async (cadence: 'week' | 'month' | 'year') => {
+        await act(async () => root.render(<PlanCards readOnly plans={own} packs={packs} credits={grants} cadence={cadence} />));
+        return textOf(root.container);
+    };
+    const week = await show('week');
+    expect(week).toContain('$6.99 / week');
+    expect(week).toContain('460 creation credits each week');
+    expect(week).toContain('expire at the end of that week');
+    expect(week).not.toContain('compared with paying');
+    expect(await show('month')).toContain('Save 37% compared with paying weekly');
+    expect(await show('year')).toContain('Save 49% compared with paying weekly');
 });
 
 test.each(PRICES.packs)('the $creditsText pack writes its credits with a comma and keeps the store price', async pack => {
@@ -51,8 +69,8 @@ test.each(PRICES.packs)('the $creditsText pack writes its credits with a comma a
 
 test('a saving is rounded down, and an exact percentage stays exact', () => {
     const [month, year] = plans.filter(p => p.generationPlan === 'lite');
-    expect(yearlySaving({ ...year, price: 96 }, [month])).toBe(20);
-    expect(yearlySaving({ ...year, price: 96.01 }, [month])).toBe(19);
+    expect(cadenceSaving({ ...year, price: 96 }, [month])?.pct).toBe(20);
+    expect(cadenceSaving({ ...year, price: 96.01 }, [month])?.pct).toBe(19);
 });
 
 test.each([

@@ -197,3 +197,12 @@ The owner brings weekly AI Generation plans back for the app paywall. Migration 
 - App Store only. No Google Play product is mapped, and the website does not sell weekly. `list_credit_subscription_plans` leaves weekly out: the website's reader refuses more than ten plans, eight are active, and three more would have closed its plans page.
 - A weekly subscriber gets the standard 7 Audio downloads in each paid week (0506's default), about 30 a month. Starter monthly has 20.
 - Nothing is on sale until the products are approved in App Store Connect and the store sales switch is on.
+
+## Amendment 14 (2026-12-28): the app shows weekly plans and savings
+
+The app can now show weekly beside monthly and yearly, and names what monthly and yearly save.
+
+- Released app versions treat a weekly package in the `generation` offering as an unverified list. Weekly therefore has its own RevenueCat offering, `generation_weekly`, which only this version and later ones read. Never add a weekly package to `generation`.
+- The public plan list gains `store_plans`: the active weekly plans that have a store product, from `list_store_weekly_plans` (0780). `plans` is unchanged, so the website and released apps see what they saw before. The signed-in website read does not carry it. A failed read leaves the field out, and the app then withholds weekly and sells the rest.
+- A saving compares a year of payments: 52 weekly, 12 monthly or 1 yearly, from the store's own prices in the person's currency, rounded down. Without a weekly plan, yearly is compared with monthly as before and monthly claims nothing. The Superwall paywall uses the same sum.
+- Monthly stays the opening choice.

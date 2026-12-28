@@ -44,7 +44,7 @@ describe('paywall UI wiring', () => {
 
     test('credits screen includes subscriptions, current packs, restore and policy links', () => {
         const credits = source('src/app/(app)/credits.tsx');
-        expect(credits).toContain('offerings?.all.generation');
+        expect(credits).toContain('generationPackages(billing.offerings)');
         expect(credits).toContain('offerings?.all.credits');
         expect(credits).toContain('webParityPacks(toDisplayPackages(paidPackPackages, packCatalog))');
         expect(credits).toContain('renewalTerms(');

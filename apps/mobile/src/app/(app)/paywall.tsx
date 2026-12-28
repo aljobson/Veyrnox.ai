@@ -300,7 +300,7 @@ function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[], p
         return accepted && credits !== null && matchesAccepted(pkg, accepted) ? { kind: 'pack', pkg, expectedCredits: credits, accepted } : null;
     }
     if (offeringId === 'generation') {
-        const plan = resolvePaidPlans(listed, planCatalog).plans.find(item => item.id === pkg.identifier && item.productId === productId);
+        const plan = resolvePaidPlans(listed, planCatalog).plans.find(item => item.productId === productId);
         const accepted = plan ? acceptOffer(pkg, 'generation', plan.grant) : null;
         return accepted && accepted.fingerprint === plan?.fingerprint ? { kind: 'plan', pkg, accepted } : null;
     }

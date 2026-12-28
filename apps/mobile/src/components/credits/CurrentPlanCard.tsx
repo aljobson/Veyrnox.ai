@@ -28,7 +28,7 @@ export function CurrentPlanCard({ subscription: row, storeBilled, missing, retry
     }
     return <Card style={s.card}>
         <View style={s.row}><Text variant="title3">{planName(row.plan_id.split('-')[0])}</Text><Chip label={statusLabel} /></View>
-        <Text variant="body">{t('creditsPage.monthlyCredits', { count: row.credits.toLocaleString(formatLocale()) })}</Text>
+        <Text variant="body">{t(row.plan_id.endsWith('-weekly') ? 'creditsPage.weeklyCredits' : 'creditsPage.monthlyCredits', { count: row.credits.toLocaleString(formatLocale()) })}</Text>
         {row.current_period_end ? <Text variant="footnote" tone="secondary">{t('creditsPage.periodEnd', { date: new Date(row.current_period_end).toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) })}</Text> : null}
         {row.cancel_at_period_end ? <Text variant="footnote" tone="secondary">{t('creditsPage.stopped')}</Text> : null}
         {storeBilled ? <Text variant="footnote" tone="secondary">{t('creditsPage.storeBilled')}</Text> : null}
