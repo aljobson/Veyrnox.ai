@@ -5,7 +5,7 @@ const english = {
   "graphicRefresh": "Refresh from file",
   "graphicUnlink": "Unlink and edit",
   "graphicLink": "Link a local CSV or TSV",
-  "graphicLinked": "This file stays on your device. Veyrnox checks it again before saving. Closing the editor ends the link.",
+  "graphicLinked": "This file stays on your device. Veyrnox.ai checks it again before saving. Closing the editor ends the link.",
   "graphicChanged": "Your data changed. Review the new chart before saving again.",
   "graphicType": "Animate letters",
   "graphicChart": "Plot your data",
