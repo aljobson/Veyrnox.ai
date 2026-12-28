@@ -1,9 +1,10 @@
 import { useWindowDimensions, Pressable, View } from 'react-native';
 import type { PaidPlan, PlanCadence } from '../../billing/paidOffer';
 import { isRecommendedPlan } from '../../lib/billing';
-import { annualDifference, creationExamples, planName, storePricePerMonth } from '../../lib/creditOffers';
-import { formatLocale, formatNumber, t } from '../../lib/i18n';
+import { cadenceLabel, cadenceSaving, cadenceSavingLine, creationExamples, planName, storePricePerMonth } from '../../lib/creditOffers';
+import { formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
+import { CADENCE_COPY, offeredCadences } from '../../lib/planCadence';
 import { trialGrantLine } from '../../lib/trialCopy';
 import { Text, themedStyles, useThemedStyles } from '../ui';
 import { OFFER, offerColors } from './offerPalette';
@@ -23,11 +24,12 @@ type Examples = NonNullable<ReturnType<typeof creationExamples>>;
 
 function exampleLines(plan: PaidPlan, { image, video, song, finished }: Examples): string[] {
     const count = (credits: number) => Math.floor(plan.grant / credits);
+    const weekly = plan.interval === 'week';
     const lines = [
-        t('paywallOffer.image', { n: formatNumber(count(image)), c: formatNumber(image) }),
-        t('paywallOffer.video', { n: formatNumber(count(video.credits)), d: formatNumber(video.seconds), m: video.model, c: formatNumber(video.credits) }),
+        t(weekly ? 'paywallOffer.imageWeekly' : 'paywallOffer.image', { n: formatNumber(count(image)), c: formatNumber(image) }),
+        t(weekly ? 'paywallOffer.videoWeekly' : 'paywallOffer.video', { n: formatNumber(count(video.credits)), d: formatNumber(video.seconds), m: video.model, c: formatNumber(video.credits) }),
         t('paywallOffer.finished', { d: formatNumber(finished.seconds), k: formatNumber(finished.clips), c: formatNumber(finished.credits) }),
-        t('paywallOffer.song', { n: formatNumber(count(song)), c: formatNumber(song) }),
+        t(weekly ? 'paywallOffer.songWeekly' : 'paywallOffer.song', { n: formatNumber(count(song)), c: formatNumber(song) }),
     ];
     return plan.interval !== 'year' ? lines : [...lines, t('paywallOffer.annualCounts', {
         i: formatNumber(count(image) * 12), v: formatNumber(count(video.credits) * 12), d: formatNumber(video.seconds), s: formatNumber(count(song) * 12),
@@ -35,18 +37,18 @@ function exampleLines(plan: PaidPlan, { image, video, song, finished }: Examples
 }
 
 // Lite / Starter / Plus radio cards for one billing period. The price is the store's own string, the credits are the
-// server's grant, and there are no savings badges or crossed-out prices. Choosing a card never charges.
+// server's grant, and a saving is worked out from the store's own prices. Choosing a card never charges.
 export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, disabled, onCadence, onChoose }: PaidPlanCardsProps) {
     const styles = useThemedStyles(sheets);
     const stack = useWindowDimensions().fontScale >= 1.6;
-    const both = plans.some(p => p.interval === 'month') && plans.some(p => p.interval === 'year');
+    const offered = offeredCadences(plans);
     const shown = plans.filter(p => p.interval === cadence)
         .sort((a, b) => Number(b.generationPlan === 'starter') - Number(a.generationPlan === 'starter'));
     return <View style={styles.list}>
-        {both ? <View accessibilityRole="radiogroup" accessibilityLabel={t('paywallOffer.billingPeriod')} style={[styles.cadence, stack && { flexDirection: 'column' }]}>
-            {(['month', 'year'] as const).map(value => {
+        {offered.length > 1 ? <View accessibilityRole="radiogroup" accessibilityLabel={t('paywallOffer.billingPeriod')} style={[styles.cadence, stack && { flexDirection: 'column' }]}>
+            {offered.map(value => {
                 const on = value === cadence;
-                const label = t(value === 'month' ? 'creditsPage.monthly' : 'creditsPage.yearly');
+                const label = cadenceLabel(value, chosenId, plans);
                 return <Pressable key={value} testID={`cadence-${value}`} accessibilityRole="radio" accessibilityLabel={label}
                     accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={() => { if (!on) onCadence(value); }}
                     style={[styles.segment, stack && { flex: 0 }, on && styles.segmentOn]}>
@@ -55,16 +57,13 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
             })}
         </View> : null}
         <View accessibilityRole="radiogroup" accessibilityLabel={t('paywallOffer.plans')} style={styles.list}>
-            {shown.map(plan => {
-                const amount = annualDifference(plan, plans, formatLocale());
-                return <View key={plan.id} style={styles.group}>
-                    <PlanCard saving={amount} plan={plan} selected={plan.id === chosenId} disabled={disabled} onChoose={onChoose} />
+            {shown.map(plan => <View key={plan.id} style={styles.group}>
+                    <PlanCard saving={cadenceSavingLine(cadenceSaving(plan, plans))} plan={plan} selected={plan.id === chosenId} disabled={disabled} onChoose={onChoose} />
                     {examples ? exampleLines(plan, examples).map(line =>
                         <Text maxFontSizeMultiplier={0} key={line} variant="footnote" style={styles.fg}>{line}</Text>) : null}
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.excluded')}</Text>
                     <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}{publish ? ' · ' + t('paywallOffer.perMonth', { price: publish }) : ''}</Text>
-                </View>;
-            })}
+                </View>)}
         </View>
     </View>;
 }
@@ -74,13 +73,12 @@ function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: stri
     const name = planName(plan.generationPlan);
     const enlarged = useWindowDimensions().fontScale >= 1.6;
     const recommended = isRecommendedPlan(plan);
-    const price = t(plan.interval === 'year' ? 'paywallOffer.perYear' : 'paywallOffer.perMonth', { price: plan.priceString });
+    const price = t(CADENCE_COPY[plan.interval].offerPrice, { price: plan.priceString });
     const trial = plan.trialDays === 3 ? [t('credits.trial.line'), trialGrantLine(plan)].join('. ') : '';
-    const grant = t('credits.plan.allowance', { count: formatNumber(plan.grant) });
+    const grant = t(CADENCE_COPY[plan.interval].allowance, { count: formatNumber(plan.grant) });
     const perMonth = plan.interval === 'year' ? storePricePerMonth(plan) : null;
     const yearly = plan.interval === 'year' ? [t('paywallOffer.billedYearly'), perMonth ? t('paywallOffer.aboutMonthly', { amount: perMonth }) : null] : [];
-    const savingLine = saving ? t('paywallOffer.saving', { amount: saving }) : null;
-    const label = rawText([name, recommended && t('paywallOffer.recommended'), price, trial, grant, ...yearly, savingLine].filter(Boolean).join(', '));
+    const label = rawText([name, recommended && t('paywallOffer.recommended'), price, trial, grant, ...yearly, saving].filter(Boolean).join(', '));
     return <Pressable testID={`plan-${plan.id}`} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected, disabled }}
         disabled={disabled} onPress={() => onChoose(plan.id)} style={[styles.card, selected && styles.cardOn]}>
         <View style={styles.top}>
@@ -93,7 +91,7 @@ function PlanCard({ saving, plan, selected, disabled, onChoose }: { saving: stri
         {trial ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.fg}>{trial}</Text> : null}
         <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{grant}</Text>
         {yearly.filter(Boolean).map(line => <Text maxFontSizeMultiplier={0} key={line} variant="footnote" style={styles.secondary}>{line}</Text>)}
-        {savingLine ? <Text maxFontSizeMultiplier={0} style={styles.accent}>{savingLine}</Text> : null}
+        {saving ? <Text maxFontSizeMultiplier={0} style={styles.accent}>{saving}</Text> : null}
         {selected ? <Text maxFontSizeMultiplier={0} variant="caption" style={styles.accent}>{t('paywallOffer.selected')}</Text> : null}
     </Pressable>;
 }

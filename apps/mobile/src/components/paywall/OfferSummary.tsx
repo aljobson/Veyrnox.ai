@@ -3,6 +3,7 @@ import type { PaidPlan } from '../../billing/paidOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import { planName } from '../../lib/creditOffers';
 import { isRtlLocale, t } from '../../lib/i18n';
+import { CADENCE_COPY } from '../../lib/planCadence';
 import { Text, themedStyles, useThemedStyles } from '../ui';
 import { OfferButton } from './OfferButton';
 import { OFFER, offerColors } from './offerPalette';
@@ -43,7 +44,7 @@ export function offerSummaryInline({ height, fontScale }: { height: number; font
 export function OfferSummary({ children, chosen, terms, notice, status, canBuy, showCta, bottomInset, onBuy, inline = false }: OfferSummaryProps) {
     const styles = useThemedStyles(sheets);
     const label = chosen?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : chosen
-        ? t(chosen.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosen.generationPlan), price: chosen.priceString })
+        ? t(CADENCE_COPY[chosen.interval].cta, { plan: planName(chosen.generationPlan), price: chosen.priceString })
         : t('paywallOffer.subscribe');
     const Details = inline ? View : ScrollView;
     const detailProps = inline ? { style: styles.body } : { style: styles.scroll, contentContainerStyle: styles.body, bounces: false };

@@ -5406,6 +5406,12 @@
     "ratio": 3.2
   },
   {
+    "id": "credits.paywall.week",
+    "english": "week",
+    "translation": "semaine",
+    "ratio": 1.75
+  },
+  {
     "id": "billing.paywall.seePlans",
     "english": "See all plans",
     "translation": "Voir tous les forfaits",

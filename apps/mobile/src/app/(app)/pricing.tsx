@@ -11,7 +11,7 @@ import { PackCard, PackTaxNote } from '../../components/credits/PackCard';
 import { Button, Chip, Text, themedStyles, useThemedStyles } from '../../components/ui';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
-import { webParityPacks, toDisplayPackages } from '../../lib/billing';
+import { generationPackages, webParityPacks, toDisplayPackages } from '../../lib/billing';
 import { usePlanCatalog } from '../../lib/usePlanCatalog';
 import { bestPackId, packSavingPercent } from '../../lib/creditOffers';
 import { priceLines } from '../../lib/catalogPages';
@@ -24,7 +24,7 @@ export default function Pricing() {
     const styles = useThemedStyles(sheets), billing = useBilling(), { api } = useAuth();
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
     const plans = useMemo(() => {
-        const packages = billing.offerings?.all.generation?.availablePackages ?? [];
+        const packages = generationPackages(billing.offerings);
         const trials = resolvePaidPlans(packages, catalog).plans.filter(plan => plan.trialDays === 3);
         return toDisplayPackages(packages).filter(p => p.generationPlan).map(plan => ({
             ...plan, trialDays: trials.some(t => t.productId === plan.productId) ? 3 : null, trialCredits: trials.find(t => t.productId === plan.productId)?.trialCredits,

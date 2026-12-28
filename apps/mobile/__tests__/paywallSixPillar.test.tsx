@@ -99,7 +99,8 @@ test('three monthly cards show the store price verbatim and the server grant, wi
     expect(radio('lite-monthly').props.accessibilityState).toMatchObject({ checked: false });
     expect(all()).not.toContain(t('paywallOffer.summaryMonthly'));
     expect(all()).toContain(t('paywallOffer.noRollover'));
-    expect(all()).not.toMatch(/save|saving|%/i);
+    // Only the period switch names the yearly saving; no monthly card claims one without a weekly plan.
+    expect(all().replace('Yearly \u221216%', '')).not.toMatch(/save|saving|%/i);
     expect(textOf(cta())).toBe(t('paywallOffer.ctaMonthly', { plan: t('credits.plan.starter'), price: '£10.00' }));
 });
 
@@ -124,12 +125,12 @@ test('both periods show monthly output and the yearly card announces its saving'
     };
     checkCounts();
     expect(all()).not.toContain('Over 12 months');
-    expect(all()).not.toContain('Save £20.00 a year');
+    expect(all()).not.toContain('Save 16% compared with paying monthly');
     await press(root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0]);
     checkCounts();
     expect(all()).toContain('Over 12 months, up to 1,200 images, 120 clips (5 s) or 480 songs');
     const annual = radio('starter-annual');
-    for (const line of ['Credits arrive monthly', 'Save £20.00 a year', 'About £8.33 per month']) {
+    for (const line of ['Credits arrive monthly', 'Save 16% compared with paying monthly', 'About £8.33 per month']) {
         expect(textOf(annual)).toContain(line);
         expect(annual.props.accessibilityLabel).toContain(line);
     }

@@ -8,12 +8,14 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
 import { getPurchaseSnapshot, type PurchaseOutcome } from '../../billing/storePurchaseStore';
-import { chooseOnCadence, paidOnlyTerms, resolvePaidPlans } from '../../billing/paidOffer';
+import { chooseOnCadence, paidOnlyTerms, resolvePaidPlans, packageForPlan } from '../../billing/paidOffer';
 import { acceptOffer } from '../../billing/acceptedOffer';
 import { LEGAL_LINKS } from '../../lib/account';
 import {
     webParityPacks,
+    generationPackages,
     renewalTerms,
+    type Interval,
     toDisplayPackages,
 } from '../../lib/billing';
 import { t } from '../../lib/i18n';
@@ -23,7 +25,8 @@ import { ReceiptSlip } from '../../components/ReceiptSlip';
 import { englishRun } from '../../components/paywall/OfferSummary';
 import { BalanceCard } from '../../components/credits/BalanceCard';
 import { PackCard, PackTaxNote } from '../../components/credits/PackCard';
-import { PlanCards, initialCadence, type Cadence } from '../../components/credits/PlanCards';
+import { PlanCards } from '../../components/credits/PlanCards';
+import { CADENCE_COPY, defaultCadence } from '../../lib/planCadence';
 import { PlanCatalogNotice } from '../../components/credits/PlanCatalogNotice';
 import { PurchaseState } from '../../components/credits/PurchaseState';
 import { PurchaseOutcomeState } from '../../components/credits/PurchaseOutcomeState';
@@ -62,7 +65,7 @@ export default function Credits() {
     }, [purchase.abortPreparing]));
     const [chosenId, setChosenId] = useState<string | null>(null);
     const [chosenPlanId, setChosenPlanId] = useState<string | null>(null);
-    const [cadenceChoice, setCadence] = useState<Cadence | null>(null);
+    const [cadenceChoice, setCadence] = useState<Interval | null>(null);
     const [checkingCharged, setCheckingCharged] = useState(false);
     const balance = useBalanceDetails();
     const [owner, setOwner] = useState(getCacheUser());
@@ -121,7 +124,7 @@ export default function Credits() {
     }
 
     const packPackages = useMemo(() => (billing.offerings?.all.credits?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
-    const planPackages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
+    const planPackages = useMemo(() => generationPackages(billing.offerings), [billing.offerings]);
     const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
     // Packs require an immediate full charge. Plans require verified store terms and the server grant.
@@ -133,7 +136,7 @@ export default function Credits() {
     const onItsWayIds = useMemo(() => new Set(billing.chargedPacks.filter(pack => pack.transactionKind === 'store').map(pack => pack.productId)), [billing.chargedPacks]);
     const unconfirmedIds = useMemo(() => new Set(billing.chargedPacks.filter(pack => pack.transactionKind !== 'store').map(pack => pack.productId)), [billing.chargedPacks]);
     const plans = useMemo(() => resolvePaidPlans(planPackages, catalog).plans, [planPackages, catalog]);
-    const cadence = cadenceChoice ?? initialCadence(plans);
+    const cadence = cadenceChoice ?? defaultCadence(plans);
     // The card and the button always agree: the chosen tier in this cadence, else Starter, else the cadence's first plan.
     // While plans exist the button never falls back to its grey, unnamed label.
     const chosenPlan = plans.find(plan => plan.id === chosenPlanId && plan.interval === cadence)
@@ -142,7 +145,7 @@ export default function Credits() {
         ?? null;
     // The plan button names the chosen plan, price and period, the same words the gate's button uses.
     const planButtonLabel = chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : chosenPlan
-        ? t(chosenPlan.interval === 'year' ? 'paywallOffer.ctaYearly' : 'paywallOffer.ctaMonthly', { plan: planName(chosenPlan.generationPlan), price: chosenPlan.priceString })
+        ? t(CADENCE_COPY[chosenPlan.interval].cta, { plan: planName(chosenPlan.generationPlan), price: chosenPlan.priceString })
         : t('credits.subscriptions.continue');
     const catalogCredits = new Map(catalog.map((plan) => [plan.id, plan.credits]));
     // The store as a whole is unavailable only when it offers nothing at all. While the server catalogs load or fail, each
@@ -173,8 +176,8 @@ export default function Credits() {
         await runPurchase({ kind: 'pack', pkg, expectedCredits, accepted });
     }
     async function buyPlan() {
-        const pkg = planPackages.find(item => item.identifier === chosenPlan?.id);
-        if (!pkg || !chosenPlan || pkg.product.identifier !== chosenPlan.productId) return;
+        const pkg = packageForPlan(planPackages, chosenPlan);
+        if (!pkg || !chosenPlan) return;
         // The card shown is the offer accepted: same product, price, store option and server grant.
         const accepted = acceptOffer(pkg, 'generation', chosenPlan.grant);
         if (!accepted || accepted.fingerprint !== chosenPlan.fingerprint) return;

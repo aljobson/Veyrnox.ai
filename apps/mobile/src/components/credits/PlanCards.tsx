@@ -1,44 +1,43 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { generationCatalogId, isRecommendedPlan, type DisplayPackage } from '../../lib/billing';
-import { planName, storePricePerMonth, subscriptionSavingPercent, yearlySaving } from '../../lib/creditOffers';
+import { generationCatalogId, isRecommendedPlan, type DisplayPackage, type Interval } from '../../lib/billing';
+import { cadenceLabel, cadenceSaving, cadenceSavingLine, planName, storePricePerMonth, subscriptionSavingPercent } from '../../lib/creditOffers';
 import { formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
+import { CADENCE_COPY, defaultCadence, offeredCadences } from '../../lib/planCadence';
 import { trialGrantLine } from '../../lib/trialCopy';
 import { ds } from '../../theme';
 import { Card, Chip, Icon, SegmentedControl, Text, themedStyles, useThemedStyles } from '../ui';
-export type Cadence = 'month' | 'year';
-export const initialCadence = (plans: readonly DisplayPackage[]): Cadence => plans.some(p => p.interval === 'month') ? 'month' : 'year';
 export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId, onChoose, readOnly = false, disabled = false }: {
     plans: readonly DisplayPackage[]; packs: readonly DisplayPackage[]; credits: ReadonlyMap<string, number>;
-    cadence?: Cadence; onCadence?: (cadence: Cadence) => void; chosenId?: string | null; onChoose?: (id: string) => void; readOnly?: boolean; disabled?: boolean;
+    cadence?: Interval; onCadence?: (cadence: Interval) => void; chosenId?: string | null; onChoose?: (id: string) => void; readOnly?: boolean; disabled?: boolean;
 }) {
     const s = useThemedStyles(sheets);
-    const [localCadence, setLocalCadence] = useState<Cadence | null>(null);
-    const active = cadence ?? localCadence ?? initialCadence(plans);
-    const both = plans.some(p => p.interval === 'month') && plans.some(p => p.interval === 'year');
+    const [localCadence, setLocalCadence] = useState<Interval | null>(null);
+    const active = cadence ?? localCadence ?? defaultCadence(plans);
+    const offered = offeredCadences(plans), switchable = offered.length > 1;
     return <View style={s.list}>
-        {both && !disabled ? <SegmentedControl options={[{ value: 'month', label: t('creditsPage.monthly') }, { value: 'year', label: t('creditsPage.yearly') }]} value={active} onChange={next => { if (next === active) return; setLocalCadence(next); onCadence?.(next); }} /> : both ? <View accessibilityRole="tablist" style={s.cadence}>
-            {(['month', 'year'] as const).map(value => <Pressable key={value} accessibilityRole="tab" disabled
+        {switchable && !disabled ? <SegmentedControl options={offered.map(value => ({ value, label: cadenceLabel(value, chosenId, plans) }))} value={active} onChange={next => { if (next === active) return; setLocalCadence(next); onCadence?.(next); }} /> : switchable ? <View accessibilityRole="tablist" style={s.cadence}>
+            {offered.map(value => <Pressable key={value} accessibilityRole="tab" disabled
                 accessibilityState={{ selected: active === value, disabled: true }} style={s.cadenceItem}>
-                <Text>{t(value === 'month' ? 'creditsPage.monthly' : 'creditsPage.yearly')}</Text>
+                <Text>{cadenceLabel(value, chosenId, plans)}</Text>
             </Pressable>)}
         </View> : null}
         <View accessibilityRole={readOnly ? undefined : 'radiogroup'} accessibilityLabel={t('credits.subscriptions.title')} style={s.planList}>
             {plans.filter(p => p.interval === active).map(plan => {
                 const count = credits.get(generationCatalogId(plan.productId) ?? '');
-                const saving = subscriptionSavingPercent(plan, count, packs), yearly = yearlySaving(plan, plans);
+                const saving = subscriptionSavingPercent(plan, count, packs), copy = CADENCE_COPY[active];
                 const recommended = isRecommendedPlan(plan), selected = !readOnly && chosenId === plan.id;
                 const trial = plan.trialDays === 3 ? [t('credits.trial.line'), trialGrantLine(plan)].join('. ') : '';
-                const allowance = count ? t('credits.plan.allowance', { count: formatNumber(count) }) : t('credits.plan.creationCredits');
-                const price = t(plan.interval === 'year' ? 'creditsPage.perYear' : 'creditsPage.perMonth', { price: plan.priceString });
+                const allowance = count ? t(copy.allowance, { count: formatNumber(count) }) : t('credits.plan.creationCredits');
+                const price = t(copy.price, { price: plan.priceString });
                 const perMonth = plan.interval === 'year' ? storePricePerMonth(plan) : null;
                 const monthly = perMonth ? t('creditsPage.yearlyMonthly', { amount: perMonth }) : null;
                 const packSaving = saving != null && saving >= 1 ? t('creditsPage.vsPack', { pct: saving }) : null;
-                const annualSaving = yearly != null && yearly >= 1 ? t('creditsPage.yearlySave', { pct: yearly }) : null;
-                const expiry = t(plan.interval === 'year' ? 'creditsPage.yearlyExpiry' : 'creditsPage.monthlyExpiry');
+                const periodSaving = cadenceSavingLine(cadenceSaving(plan, plans));
+                const expiry = t(copy.expiry);
                 return <Card key={plan.id} style={[s.card, selected && s.selected]} accessibilityRole={readOnly ? undefined : 'radio'} selected={selected}
-                    accessibilityLabel={rawText([planName(plan.generationPlan ?? ''), recommended && t('creditsPage.recommended'), trial, allowance, price, monthly, packSaving, annualSaving, expiry].filter(Boolean).join(', '))}
+                    accessibilityLabel={rawText([planName(plan.generationPlan ?? ''), recommended && t('creditsPage.recommended'), trial, allowance, price, monthly, packSaving, periodSaving, expiry].filter(Boolean).join(', '))}
                     disabled={disabled} accessibilityState={{ disabled, ...(!readOnly ? { checked: chosenId === plan.id } : {}) }} onPress={readOnly ? undefined : () => { if (!disabled) onChoose?.(plan.id); }}>
                     <View style={s.header}>
                         <Text variant="title3" style={s.name}>{planName(plan.generationPlan ?? '')}</Text>
@@ -55,7 +54,7 @@ export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId,
                         {packSaving ? <Text variant="micro" tone="secondary">{packSaving}</Text> : null}
                     </View>
                     {monthly ? <Text variant="footnote" tone="secondary">{monthly}</Text> : null}
-                    {annualSaving ? <Text variant="footnote" tone="secondary">{annualSaving}</Text> : null}
+                    {periodSaving ? <Text variant="footnote" tone="secondary">{periodSaving}</Text> : null}
                     <Text variant="footnote" tone="tertiary">{expiry}</Text>
                 </Card>;
             })}

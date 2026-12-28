@@ -1,7 +1,8 @@
-import { t } from './i18n';
-import type { DisplayPackage } from './billing';
+import { formatNumber, t } from './i18n';
+import { isRecommendedPlan, type DisplayPackage, type Interval } from './billing';
 import { estimateCredits, kindOf, type CatalogModel } from './media';
 import { outputDurationLabel } from './modelFacts';
+import { CADENCE_COPY } from './planCadence';
 
 /** A saving is never overstated: always rounded down. The small step keeps an exact percentage exact. */
 const wholePercent = (share: number) => Math.floor(share * 100 + 1e-9);
@@ -24,16 +25,37 @@ export function packSavingPercent(pack: DisplayPackage, packs: readonly DisplayP
     const rate = rates?.get(pack.id);
     return rates && rate ? wholePercent(1 - rate / Math.max(...rates.values())) : null;
 }
+/** A yearly plan is charged once and credited every month; the others are credited once per charge. */
+const grantsPerCharge = (interval: Interval | null) => interval === 'year' ? 12 : 1;
+
+const CHARGES_PER_YEAR: Record<Interval, number> = { week: 52, month: 12, year: 1 };
+export interface CadenceSaving { readonly pct: number; readonly against: 'week' | 'month' }
+/** How much less a year costs on this plan than on the same tier paid weekly, or monthly when no weekly plan is offered. */
+export function cadenceSaving(plan: DisplayPackage, plans: readonly DisplayPackage[]): CadenceSaving | null {
+    if (plan.interval !== 'month' && plan.interval !== 'year') return null;
+    const same = (interval: Interval) => plans.find(p => p.generationPlan === plan.generationPlan && p.interval === interval);
+    const weekly = same('week');
+    const base = weekly ?? (plan.interval === 'year' ? same('month') : undefined);
+    if (!base || !comparable([plan, base])) return null;
+    const against = weekly ? 'week' : 'month';
+    const pct = wholePercent(1 - plan.price! * CHARGES_PER_YEAR[plan.interval] / (base.price! * CHARGES_PER_YEAR[against]));
+    return pct >= 1 ? { pct, against } : null;
+}
+export const cadenceSavingLine = (saving: CadenceSaving | null): string | null => saving
+    ? t(saving.against === 'week' ? 'creditsPage.saveVsWeekly' : 'creditsPage.yearlySave', { pct: saving.pct }) : null;
+/** "Monthly −37%": the saving of the chosen tier on the period switch, else of the recommended or first tier. */
+export function cadenceLabel(interval: Interval, chosenId: string | null | undefined, plans: readonly DisplayPackage[]): string {
+    const tier = (plans.find(p => p.id === chosenId) ?? plans.find(isRecommendedPlan) ?? plans[0])?.generationPlan;
+    const label = t(CADENCE_COPY[interval].label);
+    const plan = plans.find(p => p.interval === interval && p.generationPlan === tier);
+    const saving = plan ? cadenceSaving(plan, plans) : null;
+    return saving ? `${label} \u2212${formatNumber(saving.pct)}%` : label;
+}
 export function subscriptionSavingPercent(plan: DisplayPackage, credits: number | undefined, packs: readonly DisplayPackage[]): number | null {
     const rates = packRates(packs);
     if (!rates?.size || !credits || !comparable([plan, ...packs])) return null;
-    const allowance = credits * (plan.interval === 'year' ? 12 : 1);
+    const allowance = credits * grantsPerCharge(plan.interval);
     return wholePercent(1 - plan.price! / allowance / Math.min(...rates.values()));
-}
-export function yearlySaving(plan: DisplayPackage, plans: readonly DisplayPackage[]): number | null {
-    const monthly = plans.find(p => p.generationPlan === plan.generationPlan && p.interval === 'month');
-    if (plan.interval !== 'year' || !monthly || !comparable([plan, monthly])) return null;
-    return wholePercent(1 - plan.price! / (monthly.price! * 12));
 }
 /** The store cuts a yearly plan's price per month ($15.249 becomes $15.24). This rounds it to the nearest cent, as the
  *  website does, inside the store's own text, so its currency sign and separators stay. A text that does not match the
@@ -127,15 +149,4 @@ export function creationExamples(models: readonly CatalogModel[]) {
     if (!video || ![image, song].every(Number.isFinite)) return null;
     const clips = Math.ceil(FINISHED_VIDEO_SECONDS / video.seconds);
     return { image, video, song, finished: { seconds: FINISHED_VIDEO_SECONDS, clips, credits: clips * video.credits } };
-}
-
-export function annualDifference(plan: DisplayPackage, plans: readonly DisplayPackage[], locale?: string) {
-    const monthly = plans.find(p => p.generationPlan === plan.generationPlan && p.interval === 'month');
-    if (plan.interval !== 'year' || !monthly || !comparable([plan, monthly])) return null;
-    try {
-        const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency: plan.currencyCode! });
-        const units = 10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 2);
-        const difference = 12 * Math.round(monthly.price! * units) - Math.round(plan.price! * units);
-        return difference > 0 ? formatter.format(difference / units) : null;
-    } catch { return null; }
 }

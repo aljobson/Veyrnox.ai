@@ -89,17 +89,19 @@ export interface GenerationCatalogPlan {
 }
 
 const PUBLISH_RE = /^ai\.veyrnox\.publish\.(weekly|monthly|annual)(?::(weekly|monthly|annual))?$/;
-const GENERATION_RE = /^ai\.veyrnox\.generation\.(lite|starter|plus|ultra)\.(monthly|annual)(?::(monthly|annual))?$/;
+const GENERATION_RE = /^ai\.veyrnox\.generation\.(lite|starter|plus|ultra)\.(weekly|monthly|annual)(?::(weekly|monthly|annual))?$/;
 
 function generationParts(productId: string): RegExpExecArray | null {
     const match = GENERATION_RE.exec(productId);
     return match && (!match[3] || match[3] === match[2]) ? match : null;
 }
 
+const PERIOD_INTERVAL: Readonly<Record<string, Interval>> = { weekly: 'week', monthly: 'month', annual: 'year' };
+
 function publishInterval(productId: string): Interval | null {
     const match = PUBLISH_RE.exec(productId);
     if (!match || (match[2] && match[2] !== match[1])) return null;
-    return match[1] === 'weekly' ? 'week' : match[1] === 'monthly' ? 'month' : 'year';
+    return PERIOD_INTERVAL[match[1]];
 }
 
 export function creditsFor(productId: string, catalog: readonly PackCatalogRow[] = []): number | null {
@@ -108,7 +110,7 @@ export function creditsFor(productId: string, catalog: readonly PackCatalogRow[]
 
 export function intervalFor(productId: string): Interval | null {
     const generation = generationParts(productId);
-    return publishInterval(productId) ?? (generation?.[2] === 'monthly' ? 'month' : generation?.[2] === 'annual' ? 'year' : null);
+    return publishInterval(productId) ?? (generation ? PERIOD_INTERVAL[generation[2]] : null);
 }
 
 export function isRetiredGenerationProduct(productId: string): boolean {
@@ -125,7 +127,15 @@ export function generationPlanFor(productId: string): GenerationPlan | null {
 
 export function generationCatalogId(productId: string): string | null {
     const match = generationParts(productId);
-    return match ? `${match[1]}-${match[2] === 'annual' ? 'yearly' : 'monthly'}` : null;
+    return match ? `${match[1]}-${match[2] === 'annual' ? 'yearly' : match[2]}` : null;
+}
+
+// Weekly plans have a store list of their own: app versions that only know monthly and yearly never read it.
+const GENERATION_OFFERINGS = ['generation', 'generation_weekly'] as const;
+
+/** Every Generation package this app version can sell, from both store lists. */
+export function generationPackages<T extends RcPackage>(offerings: { readonly all: Readonly<Record<string, { readonly availablePackages: readonly T[] } | undefined>> } | null | undefined): T[] {
+    return GENERATION_OFFERINGS.flatMap(id => offerings?.all[id]?.availablePackages ?? []).filter(pkg => pkg?.product);
 }
 
 export function isWebParityPack(pkg: DisplayPackage): boolean {
@@ -147,7 +157,9 @@ export function parseGenerationCatalog(value: unknown): GenerationCatalogPlan[] 
     const trialDays = typeof rawTrial === 'number' && Number.isSafeInteger(rawTrial) && rawTrial >= 0 ? rawTrial : null;
     const rawCredits = (value as { store_trial_credits?: unknown }).store_trial_credits;
     const trialCredits = typeof rawCredits === 'number' && Number.isSafeInteger(rawCredits) && rawCredits > 0 ? rawCredits : 0;
-    return (value as { plans: unknown[] }).plans.flatMap((plan) => {
+    // Plans sold only in the store (weekly) travel in their own list, so the website and older apps never see them.
+    const storePlans = (value as { store_plans?: unknown }).store_plans;
+    return [...(value as { plans: unknown[] }).plans, ...(Array.isArray(storePlans) ? storePlans : [])].flatMap((plan) => {
         if (!plan || typeof plan !== 'object') return [];
         const id = (plan as { id?: unknown }).id;
         const credits = (plan as { credits?: unknown }).credits;

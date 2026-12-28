@@ -1,5 +1,6 @@
 import { acceptOffer, confirmAccepted, matchesAccepted } from '../src/billing/acceptedOffer';
-import { verifiedProduct, subscriptionDays, chooseOnCadence, initialSelection, offerFingerprint, paidOnlyTerms, paidPublishPackages, planEntitled, resolvePaidPlans, restoreVerdict, stayTermsOk } from '../src/billing/paidOffer';
+import { generationPackages, parseGenerationCatalog } from '../src/lib/billing';
+import { verifiedProduct, subscriptionDays, chooseOnCadence, initialSelection, offerFingerprint, packageForPlan, paidOnlyTerms, paidPublishPackages, planEntitled, resolvePaidPlans, restoreVerdict, stayTermsOk } from '../src/billing/paidOffer';
 
 const product = (identifier: string, extra: Record<string, unknown> = {}) => ({ identifier, title: identifier, price: 9.99, priceString: '£9.99', currencyCode: 'GBP', ...extra });
 const pkg = (id: string, productId: string, extra: Record<string, unknown> = {}) => ({ identifier: id, product: product(productId, extra) });
@@ -253,5 +254,44 @@ describe('three-day store terms', () => {
         }) });
         expect(subscriptionDays(play(9990000), 'android')).toBe(3);
         expect(subscriptionDays(play(1000000), 'android')).toBeNull();
+    });
+});
+
+describe('weekly Generation plans', () => {
+    const weeklyPkg = pkg('$rc_weekly', 'ai.veyrnox.generation.starter.weekly', { price: 6.99, priceString: '£6.99' });
+    const server = { trial_days: 0, plans: [{ id: 'starter-monthly', billing_interval: 'month', credits: 2000 }],
+        store_plans: [{ id: 'starter-weekly', billing_interval: 'week', credits: 460 }] };
+    const offerings = { all: { generation: { availablePackages: [all[2]] }, generation_weekly: { availablePackages: [weeklyPkg] } } };
+
+    test('both store lists are sold together, weekly first, and monthly stays the opening choice', () => {
+        const { plans } = resolvePaidPlans(generationPackages(offerings), parseGenerationCatalog(server));
+        expect(plans.map(p => [p.productId, p.interval, p.grant])).toEqual([
+            ['ai.veyrnox.generation.starter.weekly', 'week', 460], ['ai.veyrnox.generation.starter.monthly', 'month', 2000]]);
+        expect(initialSelection(plans)).toEqual({ cadence: 'month', chosenId: 'starter-m' });
+        expect(chooseOnCadence(plans, 'starter-m', 'week')).toBe('$rc_weekly');
+    });
+    test('without the server\'s weekly grant the weekly plan is withheld and monthly still sells', () => {
+        const { plans, withheld } = resolvePaidPlans(generationPackages(offerings), parseGenerationCatalog({ ...server, store_plans: undefined }));
+        expect(plans.map(p => p.interval)).toEqual(['month']);
+        expect(withheld).toBe(1);
+    });
+    test('a package name used in both store lists still buys the plan that was chosen', () => {
+        const sameName = { ...weeklyPkg, identifier: all[2].identifier };
+        const packages = generationPackages({ all: { ...offerings.all, generation_weekly: { availablePackages: [sameName] } } });
+        const { plans } = resolvePaidPlans(packages, parseGenerationCatalog(server));
+        expect(plans.map(p => packageForPlan(packages, p)?.product.identifier)).toEqual(plans.map(p => p.productId));
+        expect(new Set(plans.map(p => p.productId)).size).toBe(2);
+        expect(packageForPlan(packages, null)).toBeUndefined();
+    });
+    test('without a weekly store list nothing changes', () => {
+        expect(generationPackages({ all: { generation: offerings.all.generation } })).toEqual([all[2]]);
+        expect(generationPackages(null)).toEqual([]);
+    });
+    test('the store handoff rechecks the weekly grant against a fresh server list', async () => {
+        const accepted = acceptOffer(weeklyPkg, 'generation', 460)!;
+        const api = (value: unknown) => ({ request: async <T,>() => value as T });
+        expect(await confirmAccepted(weeklyPkg, accepted, api(server))).toBe(true);
+        expect(await confirmAccepted(weeklyPkg, accepted, api({ ...server, store_plans: [{ id: 'starter-weekly', billing_interval: 'week', credits: 400 }] }))).toBe(false);
+        expect(await confirmAccepted(weeklyPkg, accepted, api({ ...server, store_plans: [] }))).toBe(false);
     });
 });

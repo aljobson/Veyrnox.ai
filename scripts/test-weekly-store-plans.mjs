@@ -148,6 +148,18 @@ const cases = {
         assert.ok(plans.length > 0 && plans.length <= MAX_WEBSITE_PLANS, `${plans.length} plans`);
         assert.deepEqual(plans.filter((p) => p.billing_interval === 'week'), []);
     },
+    async 'the app list holds only active weekly plans that have a store product'() {
+        const listed = async () => (await rpc('public.list_store_weekly_plans()')).map((p) => [p.id, p.billing_interval, p.price_usd_cents, p.credits]);
+        assert.deepEqual(await listed(), [['lite-weekly', 'week', 399, WEEKLY.lite], ['starter-weekly', 'week', 699, WEEKLY.starter], ['plus-weekly', 'week', 1999, WEEKLY.plus]]);
+        await q("UPDATE public.credit_subscription_plans SET active=false WHERE id='lite-weekly'");
+        await q("DELETE FROM public.credit_subscription_store_products WHERE plan_id='plus-weekly'");
+        assert.deepEqual((await listed()).map(([id]) => id), ['starter-weekly']);
+    },
+    async 'a browser role cannot read the app list'() {
+        for (const role of ['anon', 'authenticated']) {
+            assert.equal(await rpc("has_function_privilege($1,'public.list_store_weekly_plans()','EXECUTE')", [role]), false, role);
+        }
+    },
 };
 
 /** The migration commits its own transaction, so its replay is checked outside the rolled-back cases. */

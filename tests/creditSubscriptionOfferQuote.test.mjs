@@ -214,3 +214,25 @@ test('the public plan list names store trial credits, and reads anything it cann
   assert.equal((await listed(50)).store_trial_credits, 50);
   for (const bad of [new Error('function missing'), '50', -1, 101, null]) assert.equal((await listed(bad)).store_trial_credits, 0);
 });
+
+test('weekly app plans travel beside the website list, only on the public read, and a failed read hides them', async () => {
+  env();
+  const WEEKLY = { id: 'starter-weekly', billing_interval: 'week', price_usd_cents: 699, credits: 460 };
+  const listed = async (weekly, authed = false) => (await subscriptionHandler({ action: 'plans', authed, now: () => NOW,
+    rpcCall: async (name) => {
+      if (name === 'consume_account_read_request') return { ok: true };
+      if (name === 'store_trial_credits') return 0;
+      if (name !== 'list_store_weekly_plans') return [STARTER];
+      if (weekly instanceof Error) throw weekly;
+      return weekly;
+    } })(new Request('https://veyrnox.test/api/credit-subscription-plans', authed ? { headers: signedIn(ACCOUNT) } : {}))).json();
+  const open = await listed([{ ...WEEKLY, active: true }]);
+  assert.deepEqual(open.plans, [STARTER], 'the website list is unchanged');
+  assert.deepEqual(open.store_plans, [WEEKLY], 'only the public plan fields are sent');
+  assert.equal('store_plans' in await listed([WEEKLY], true), false, 'the website plans page never receives weekly');
+  for (const bad of [new Error('function missing'), null, [], [{ ...WEEKLY, credits: 0 }], [{ ...WEEKLY, billing_interval: 'month' }], [{ ...WEEKLY, id: 'starter-monthly' }]]) {
+    const body = await listed(bad);
+    assert.deepEqual(body.plans, [STARTER]);
+    assert.equal('store_plans' in body, false);
+  }
+});

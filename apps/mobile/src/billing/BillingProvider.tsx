@@ -6,7 +6,7 @@ import { AppState, Platform } from 'react-native';
 import Purchases, { type CustomerInfo, type PurchasesOfferings, type PurchasesPackage } from 'react-native-purchases';
 import { useAuth } from '../auth/AuthProvider';
 import { ApiError } from '../lib/api';
-import { revenueCatKey, generationPlanFor, isRetiredGenerationProduct, stayDiscountFor } from '../lib/billing';
+import { generationPackages, revenueCatKey, generationPlanFor, isRetiredGenerationProduct, stayDiscountFor } from '../lib/billing';
 import { getCacheUser } from '../lib/appCache';
 import { confirmAccepted, matchesAccepted, type AcceptedOffer } from './acceptedOffer';
 import { storeChargedNothing, storeReportedFailure } from './storeErrors';
@@ -634,7 +634,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings, chargedNow, followCharged],
     );
     return <BillingContext.Provider value={value}>
-        <TrialPreview.Provider value={{ api, packages: offerings?.all.generation?.availablePackages ?? [] }}>
+        <TrialPreview.Provider value={{ api, packages: generationPackages(offerings) }}>
             {children}
         </TrialPreview.Provider>
     </BillingContext.Provider>;
