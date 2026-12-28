@@ -1,6 +1,6 @@
 import { projectSubjects, projectOutlines, projectDirection } from '../../../lib/i18n/messages/motion/en.mjs';
 
-import { storyBooks } from './storyBooks.mjs';
+import { illustrated } from './storyBooks.mjs';
 
 // Original project starters. No media, model IDs or prices are bundled.
 const records = [
@@ -262,7 +262,7 @@ export const projects = records.map(([slug,template,sequence,transition,move,loo
 
 export function openProject(record,base){
   const {subject,sequence,transition,move,look,treatment}=record;
-  const book=storyBooks.find(entry=>entry.slug===record.slug);
+  const book=illustrated.find(entry=>entry.slug===record.slug);
   if(book) return {
     ...base,subject,transition,footage:false,treatment:treatment || 'drawnFrame',
     direction:'Keep the same cast, wardrobe and setting in each shot. No written text or logos.',

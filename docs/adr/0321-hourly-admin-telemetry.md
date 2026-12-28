@@ -66,3 +66,17 @@ From migration 0766:
 - `others_hidden` says whether a cell that is not a bot is under five views, so an empty list can say whether visits are hidden or there were none. It is a yes or no, not a count. `small_hidden` still covers every cell.
 
 What this gives away: the daily "everyone else" figure minus a list is the number of views, not from bots, that the list left out. The device list already allowed that sum, because it showed bots on their own row. It does not say which page, country, device or referrer the views had.
+
+## Amendment 5 — Counts are sent without waiting for a later visitor (2026-12-28)
+
+Six test loads of a new page stored three views. Two parts of the first design lose counts on a quiet site, and the owner asked for them to be fixed:
+
+- Buffered counts left only when another response arrived at least 60 seconds later. A server that went idle and was stopped first lost them.
+- A server that had not read the switch yet counted nothing. Quiet traffic often lands on a new server.
+
+This replaces the matching sentences above:
+
+- The first response to add a count schedules one send 10 seconds later, in its own `waitUntil`. Counts from other responses in those 10 seconds join that batch. Each server sends at most about once per 10 seconds, up from once per 60. The wait plus the 8 second RPC timeout stays inside the 30 seconds Cloudflare allows after a response. The timer belongs to a request, so there are still no orphaned timers. If that request is cancelled, the next response after 30 seconds schedules a new send.
+- When the switch has never been read, the response waits for that read in `waitUntil`, then counts the visit only if the switch is on. If it is off, or the read fails, nothing about the visit is read and nothing is kept.
+
+What does not change: with the switch known to be off, the hot path is only cached checks in memory. Nothing on the request path waits. The fields stored, the retention, the caps and the small-cell rule are the same. Failed sends are dropped, not retried. Counts can still be lost when a server is stopped inside the 10 seconds, when a send fails, or when the switch cannot be read. Figures before this release are lower than the true number and are not corrected.
