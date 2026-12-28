@@ -104,6 +104,10 @@ async function handedOn(statement, file, productRoot) {
 async function collectRouteSources(pageFile, productRoot, sourceCache) {
   const visited = new Set();
   const queue = [pageFile];
+  // The Library's optional owner review is only available after MFA and a role
+  // check. Keep its private costs out of customer help and leave room for Smart Cut.
+  const ownerReview = pageFile === path.join(productRoot, 'veyrnox/app/library/page.js')
+    ? path.join(productRoot, 'veyrnox/app/admin/_components/ModelReview.js') : null;
   // The detail page's consent, price and legal links must survive the bounded source walk.
   const priorityFile = pageFile === path.join(productRoot, 'veyrnox/presets/[id]/page.js')
     ? path.join(productRoot, 'veyrnox/_components/SwapComposer.js') : null;
@@ -135,7 +139,7 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
     for (const match of [...followed.matchAll(importPattern), ...source.matchAll(dynamicPattern)]) {
       const resolved = await resolveImport(match[1], file, productRoot);
       for (const next of (await handedOn(match[0], resolved, productRoot)) ?? [resolved]) {
-        if (next && !visited.has(next)) {
+        if (next && next !== ownerReview && !visited.has(next)) {
           if (next === priorityFile) queue.unshift(next);
           else queue.push(next);
         }

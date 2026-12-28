@@ -1,3 +1,5 @@
+import { imageListings } from '../../../../lib/seedImageListings.mjs';
+import { seedEstimate } from '../../../../lib/seedEstimate.mjs';
 import { withLiteSize } from '../../../../lib/veoLite4k.js';
 import { FRAME_OFFER, acceptsFramePair, withEndFrame } from '../../../../lib/klingFrames.js';
 import { ownerProofReceipts } from '../../../../lib/ownerProofReceipts.js';
@@ -23,6 +25,20 @@ export async function GET(req) {
         } catch { return reply({ error: 'receipt_lookup_failed' }, 502); }
     }
     if (!await ownerProofEligible(req, cfg)) return reply({ error: 'model_not_found' }, 404);
+    const params = req.url && new URL(req.url).searchParams;
+    const review = params && params.get('review');
+    if (review === 'image-listings') {
+        const listings = await imageListings();
+        return listings ? reply({ listings }) : reply({ error: 'directory_unavailable' }, 502);
+    }
+    if (review === 'seed' || review === 'seed-direct') {
+        const draft = params.get('settings');
+        if (!draft || draft.length > 1024) return reply({ error: 'invalid_settings' }, 400);
+        let plan;
+        try { plan = JSON.parse(draft); } catch { return reply({ error: 'invalid_settings' }, 400); }
+        const check = await seedEstimate(plan, { direct: review === 'seed-direct' });
+        return check ? reply(check) : reply({ error: 'estimate_unavailable' }, 422);
+    }
     try {
         const rows = await select('model_catalog', {
             columns: 'id,name,modality,credits_5s,provider,provider_endpoint,active,gated_flag',
