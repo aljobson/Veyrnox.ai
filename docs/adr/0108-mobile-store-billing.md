@@ -203,6 +203,6 @@ The owner brings weekly AI Generation plans back for the app paywall. Migration 
 The app can now show weekly beside monthly and yearly, and names what monthly and yearly save.
 
 - Released app versions treat a weekly package in the `generation` offering as an unverified list. Weekly therefore has its own RevenueCat offering, `generation_weekly`, which only this version and later ones read. Never add a weekly package to `generation`.
-- The public plan list gains `store_plans`: the active weekly plans that have a store product, from `list_store_weekly_plans` (0779). `plans` is unchanged, so the website and released apps see what they saw before. The signed-in website read does not carry it. A failed read leaves the field out, and the app then withholds weekly and sells the rest.
+- The public plan list gains `store_plans`: the active weekly plans that have a store product, from `list_store_weekly_plans` (0780). `plans` is unchanged, so the website and released apps see what they saw before. The signed-in website read does not carry it. A failed read leaves the field out, and the app then withholds weekly and sells the rest.
 - A saving compares a year of payments: 52 weekly, 12 monthly or 1 yearly, from the store's own prices in the person's currency, rounded down. Without a weekly plan, yearly is compared with monthly as before and monthly claims nothing. The Superwall paywall uses the same sum.
 - Monthly stays the opening choice.

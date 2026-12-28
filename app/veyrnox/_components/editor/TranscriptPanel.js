@@ -9,8 +9,34 @@ import { useEditorCompletionFlags } from './CompletionFlags';
 import { parseCaptions, insertCaptions } from '../../_lib/editorCaptions.mjs';
 import { transcriptEntries, transcriptRange, cutTranscriptRange, correctTranscriptWord, transcriptText } from '../../_lib/editorTranscript.mjs';
 import { formatTime } from '../../_lib/editorTimeline.mjs';
+import { suggestCutaways, insertCutaways } from '../../_lib/editorCutaways.mjs';
 const RANGE_KEYS = ['first', 'last'];
 const field = 'w-full rounded border border-vx-border bg-vx-base p-2 text-xs';
+function TranscriptCutaways({ tl, blobs, trackId, disabled, apply }) {
+    const { t } = useI18n();
+    const [open,setOpen]=useState(false);
+    const [omit,setOmit]=useState([]);
+    const matches=open ? suggestCutaways(tl,trackId,blobs.current) : [];
+    const choices=matches.filter(m=>!omit.includes(m.captionId));
+    return <details className="text-xs" onToggle={e=>{setOpen(e.currentTarget.open);setOmit([]);}}>
+        <summary className="cursor-pointer font-semibold">{t('app.editor.transcript.cutaways')}</summary>
+        <p className="my-2 text-vx-fg-muted">{t('app.editor.transcript.cutawayHelp')}</p>
+        {matches.length===0 ? <p role="status">{t('app.editor.transcript.noCutaways')}</p> : <>
+            {matches.map(({captionId,mediaId,start})=><label className="mb-2 flex items-start gap-2 break-words" key={captionId}>
+                <input type="checkbox" disabled={disabled} checked={!omit.includes(captionId)}
+                    onChange={e=>setOmit(e.target.checked?omit.filter(x=>x!==captionId):[...omit,captionId])}/>
+                <span className="min-w-0">{formatTime(start)} · {tl.media[mediaId].name}
+                    <span className="block text-vx-fg-muted">{tl.text.find(c=>c.id===captionId).text}</span>
+                </span>
+            </label>)}
+            <Button size="sm" disabled={disabled || !choices.length}
+                onClick={()=>apply(current=>current===tl?insertCutaways(current,choices):current)}>
+                {t('app.editor.transcript.addCutaways')}
+            </Button>
+        </>}
+    </details>;
+}
+
 export function TranscriptPanel({ tl, blobs, disabled, frame, apply, onSelect, onSeek, onError, onBusy }) {
   const { t, locale } = useI18n();
   const number = n => locale === 'en' ? String(n) : n.toLocaleString(localeTag(locale));
@@ -33,6 +59,7 @@ export function TranscriptPanel({ tl, blobs, disabled, frame, apply, onSelect, o
         <label className="block cursor-pointer rounded border border-dashed border-vx-border p-2 text-xs">{t("app.editor.transcript.import")}<input aria-label={t("app.editor.transcript.importLabel")} type="file" accept=".srt,.vtt,.ass,.lrc" className="sr-only" disabled={disabled} onChange={upload} /></label>
         <label className="block text-xs">{t("app.editor.transcript.track")}<select aria-label={t("app.editor.transcript.trackLabel")} value={trackId} disabled={disabled} className={field} onChange={event=>{setTrackId(event.target.value);setSelection(null);}}><option value="all">{t("app.editor.transcript.allTracks")}</option>{trackId!=='all'&&!tl.tracks.some(track=>track.id===trackId)&&<option value={trackId}>{t("app.editor.transcript.removed")}</option>}{tl.tracks.filter(track=>track.kind==='text').map(track=><option key={track.id} value={track.id}>{track.name}</option>)}</select></label>
         <label className="block text-xs">{t("app.editor.transcript.find")}<input aria-label={t("app.editor.transcript.find")} value={query} onChange={event=>setQuery(event.target.value)} className={field} /></label>
+        {!!entries.length && tl.video.length>0 && <TranscriptCutaways key={trackId} tl={tl} blobs={blobs} trackId={trackId} disabled={disabled} apply={apply}/>}
         {!!entries.length && <><p className="text-xs text-vx-fg-muted">{t("app.editor.transcript.selectHelp")}</p>
             <fieldset disabled={disabled} className="space-y-2">{RANGE_KEYS.map((key,index)=><label key={key} className="block text-xs">{t(index ? 'app.editor.transcript.rangeEnd' : 'app.editor.transcript.rangeStart')}<select aria-label={t(index ? 'app.editor.transcript.rangeEndLabel' : 'app.editor.transcript.rangeStartLabel')} value={selection?.[key] || ''} className={field} onChange={event=>setSelection(previous=>({...{first:event.target.value,last:event.target.value},...previous,[key]:event.target.value}))}><option value="">{t("app.editor.transcript.choose")}</option>{entries.map(entry=><option key={entry.key} value={entry.key}>{formatTime(entry.start)} · {entry.text.slice(0,70)}{entry.estimated?(' ' + t('app.editor.transcript.estimated')):entry.wordIndex===null?(' ' + t('app.editor.transcript.wholeCue')):''}</option>)}</select></label>)}</fieldset>
             {selection && <p role="status" aria-label={t("app.editor.transcript.selection")} className="text-xs">{range.error || t(pluralKey(t, locale, 'app.editor.transcript.selected', range.entries.length), { count: number(range.entries.length), start: formatTime(range.start), end: formatTime(range.end), seconds: number((range.end-range.start)/30) })}</p>}

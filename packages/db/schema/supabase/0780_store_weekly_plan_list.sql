@@ -1,4 +1,4 @@
--- 0779: the app's list of weekly AI Generation plans (ADR-0108 amendment 14).
+-- 0780: the app's list of weekly AI Generation plans (ADR-0108 amendment 14).
 --
 -- 0776 keeps weekly out of list_credit_subscription_plans, because the website does not sell it. The app needs the
 -- credits of each weekly plan before it may show one, so this lists the active weekly plans that have a store product.
