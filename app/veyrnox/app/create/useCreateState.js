@@ -57,6 +57,7 @@ import { frameUploader } from '../../_lib/reframeImage';
 import { uploadSourceFile } from '../../_lib/uploadSourceFile';
 import { nearestOption } from '../../../../lib/aspectShapes.mjs';
 import { buildCharacterPrompt } from '../../_lib/character';
+import { isChildPicks } from '../../_lib/characterChildren';
 import { withTemplateReferencePriority } from '../../../../lib/templateReferencePriority.js';
 import { useCreateSubmit } from './useCreateSubmit';
 import { hasCreateArtwork } from '../../_components/CreateArtwork';
@@ -384,12 +385,12 @@ export function useCreateState() {
     if (aspectOptions.length && !aspectOptions.includes(aspect)) setAspect(aspectOptions[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strictVideo, catalogLoading, templateData, model?.id, aspectOptions.join(',')]);
-  // Character traits go first, the camera description last; each keeps the
-  // result within the selected model's generation-prompt contract.
+  // Character traits first, the camera description last, within the model's prompt limit. A child is always drawn: no camera words.
   function finalPrompt() {
     let text = (templateData && prompt === templateData.prompt) || prompt === recoveredPrompt ? prompt : plainPrompt(prompt);
-    if (model?.kind === 'image' && characterOn) text = buildCharacterPrompt(text, character);
-    if (takesCamera && cinemaOn) text = buildCinemaPrompt(text, cinema);
+    const withCharacter = model?.kind === 'image' && characterOn;
+    if (withCharacter) text = buildCharacterPrompt(text, character);
+    if (takesCamera && cinemaOn && !(withCharacter && isChildPicks(character))) text = buildCinemaPrompt(text, cinema);
     if (templateData && model?.kind === 'video' && model.media?.image && templateImageCount > 0) {
       text = withTemplateReferencePriority(text, true, model.promptMax || GENERATION_PROMPT_MAX) ?? text;
     }

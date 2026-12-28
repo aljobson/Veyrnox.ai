@@ -11,6 +11,7 @@ import {
     sanitizeOddlingPicks,
     writeOddlingDraft,
 } from '../app/veyrnox/_lib/character.js';
+import { CHILD_AGES } from '../app/veyrnox/_lib/characterChildren.js';
 import {
     CHARACTER_NEW_GROUPS,
     CHARACTER_OPTION_ADDITIONS,
@@ -220,11 +221,12 @@ test('extendCharacterGroups inserts after anchors, appends when an anchor is mis
     assert.deepEqual(extendCharacterGroups(core, {}, []), core);
 });
 
-test('new vocabulary stays adult, original and short enough to leave room for the Oddling identity', () => {
+test('outside the child ages, new vocabulary stays adult, original and short enough to leave room for the Oddling identity', () => {
     const minorWords = /\b(child|children|kid|kids|teen|teens|teenage|teenager|tween|schoolgirl|schoolboy|girl|boy|baby|toddler|infant|youth|juvenile|minor|underage|loli|shota|preteen|adolescent|puppy|kitten|cub|chick)\b/i;
     const names = /\b(nike|adidas|puma|gucci|prada|chanel|dior|versace|supreme|apple|airpods|beats|ray-?ban|disney|pixar|marvel|pokemon|pok[eé]mon|mickey|minnie|hello kitty|garfield|sonic|batman|superman|barbie|lego|elvis|beatles|bowie|madonna|taylor swift|harry potter|naruto|goku)\b/i;
     const realPeople = /\b(celebrity|lookalike|look-alike|resembling|as played by|famous|real person|likeness)\b/i;
     for (const item of CHARACTER_GROUPS) for (const [label, text] of item.options) {
+        if (item.id === 'age' && CHILD_AGES.includes(label)) continue; // ADR-0415
         assert.doesNotMatch(`${label} ${text}`, minorWords, `${item.id}/${label} must not suggest a minor`);
     }
     for (const [id, label, text] of added) {
@@ -241,7 +243,7 @@ test('new vocabulary stays adult, original and short enough to leave room for th
 
 test('a fully styled Oddling with the new traits keeps its identity inside the 2000 character gateway limit', () => {
     const picks = {
-        character_type: 'Cat', exaggeration: 'Extreme', gender: 'Non-binary', ethnicity_origin_base: 'Mixed', age: '30s', skin_tone: 'Light',
+        character_type: 'Cat', exaggeration: 'Extreme', gender: 'Female', ethnicity_origin_base: 'Mixed', age: '30s', skin_tone: 'Light',
         eye_color: 'Hazel', eye_shape: 'Hooded', mouth: 'Gap Teeth', head_shape: 'Heart', brows: 'Bushy', nose_shape: 'Aquiline',
         cheeks: 'High Cheekbones', lips: 'Matte Dark', chin_jaw: 'Prominent Chin', facial_hair: 'Full Beard',
         body_type: 'Athletic', height: 'Tall', hair: 'Bowl Cut', hair_color: 'Platinum', wardrobe_style: 'Streetwear', headwear: 'Wide-Brim Hat',
@@ -254,6 +256,15 @@ test('a fully styled Oddling with the new traits keeps its identity inside the 2
     assert.ok(prompt.includes('fictional creator named Marlow Quill'));
     assert.ok(prompt.endsWith('Full-body studio introduction, neutral backdrop'));
     assert.deepEqual(sanitizeOddlingPicks(picks), picks);
+});
+
+test('Gender offers Female and Male only, every cast pick is an offered option, and a saved retired pick is dropped', () => {
+    const options = CHARACTER_GROUPS.find(({ id }) => id === 'gender').options.map(([label]) => label);
+    assert.deepEqual(options, ['Female', 'Male']);
+    for (const { id, picks } of ODDLING_ARCHETYPES) if (picks.gender) assert.ok(options.includes(picks.gender), `${id}: ${picks.gender}`);
+    for (const gender of ['Non-binary', 'Trans Man', 'Trans Woman']) {
+        assert.deepEqual(sanitizeOddlingPicks({ character_type: 'Human', gender }), { character_type: 'Human' });
+    }
 });
 
 test('picks made with every new option survive sanitising, passport saving and History, and bad values are dropped', () => {

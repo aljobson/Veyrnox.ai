@@ -2047,9 +2047,9 @@
   },
   {
     "id": "optionLabels0.option27",
-    "english": "Man",
-    "translation": "Мужчина",
-    "ratio": 2.33
+    "english": "Male",
+    "translation": "Мужской",
+    "ratio": 1.75
   },
   {
     "id": "optionLabels0.option276",
@@ -2107,9 +2107,9 @@
   },
   {
     "id": "optionLabels0.option38",
-    "english": "Adult Age",
-    "translation": "Взрослый возраст",
-    "ratio": 1.78
+    "english": "Age",
+    "translation": "Возраст",
+    "ratio": 2.33
   },
   {
     "id": "optionLabels0.option39",

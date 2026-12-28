@@ -302,6 +302,8 @@ const ja = {
     'app.create.error.outcome_unknown': 'このリクエストへの応答を受信できませんでした。開始済みで課金済みの可能性があります。再試行前にライブラリで確認してください。',
     'app.create.error.inputs_invalid:topic': 'テーマは一行のプレーンテキストで3〜200文字にしてください。 課金されていません.',
     'app.create.error.inputs_invalid:prompt': 'このプロンプトは、このモデルの要件を満たしていません。内容を確認して、もう一度お試しください。課金されていません。',
+    'app.create.error.child_safety_refused': '実在か架空かを問わず、18歳未満の人物に関する性的なコンテンツは作成しません。課金されていません。',
+    'app.create.error.child_photo_refused': '子どものキャラクターに写真は使えません。写真を外すか、大人の年齢を選んでください。課金されていません。',
     'app.create.error.topic_refused_unsafe': '短編には性的な内容、暴力、子どもを含めることはできません。別のテーマをお試しください。クレジットは返還済みです。',
     'app.create.error.topic_refused_person': '短編では一般の個人や、実在の人物に関する根拠のない主張は扱えません。別のテーマをお試しください。クレジットは返還済みです。',
     'app.create.error.script_failed': 'このテーマの台本を作成できませんでした。もう一度試すか、テーマの表現を変えてください。クレジットは返還済みです。',

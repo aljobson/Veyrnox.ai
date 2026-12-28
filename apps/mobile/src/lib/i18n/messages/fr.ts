@@ -302,6 +302,8 @@ const fr = {
     'app.create.error.outcome_unknown': 'La réponse à cette demande a été perdue ; elle peut avoir démarré et avoir été facturée. Vérifiez la Bibliothèque avant de réessayer.',
     'app.create.error.inputs_invalid:topic': 'Un sujet contient de 3 à 200 caractères de texte brut sur une ligne. Rien n’a été facturé.',
     'app.create.error.inputs_invalid:prompt': 'Ce prompt ne respecte pas les exigences de ce modèle. Vérifiez-le et réessayez. Rien n’a été facturé.',
+    'app.create.error.child_safety_refused': 'Nous ne créons aucun contenu sexuel concernant une personne de moins de 18 ans, réelle ou imaginaire. Rien n’a été facturé.',
+    'app.create.error.child_photo_refused': 'Une photo ne peut pas accompagner un personnage enfant. Retirez la photo ou choisissez un âge adulte. Rien n’a été facturé.',
     'app.create.error.topic_refused_unsafe': 'Les courts métrages ne peuvent pas contenir de contenu sexuel, de violence ou d’enfants. Essayez un autre sujet. Crédits remboursés.',
     'app.create.error.topic_refused_person': 'Les courts métrages ne peuvent pas porter sur des particuliers ni sur des affirmations non prouvées concernant une personne réelle. Essayez un autre sujet. Crédits remboursés.',
     'app.create.error.script_failed': 'Nous n’avons pas pu écrire de script pour ce sujet. Réessayez ou formulez le sujet autrement. Crédits remboursés.',

@@ -9,6 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const web = join(here, '..', '..', '..', 'app', 'veyrnox', '_lib');
 const character = await import(join(web, 'character.js'));
 const options = await import(join(web, 'characterOptions.js'));
+const children = await import(join(web, 'characterChildren.js'));
 const studio = await import(join(web, 'oddlingStudio.js'));
 const explore = await import(join(web, 'oddlingExplore.js'));
 const catalog = await import(join(web, 'oddlingCatalog.js'));
@@ -47,6 +48,7 @@ const out = `{"generatedFrom":"app/veyrnox/_lib/character.js","tabs":${JSON.stri
 // test compares its prompts with the web's.
 const builder = {
   base: character.CHARACTER_BASE,
+  child: { base: children.CHILD_BASE, ages: children.CHILD_AGES, finish: children.CHILD_FINISH, options: children.CHILD_OPTIONS },
   tabs: character.CHARACTER_TABS,
   tones: character.ODDLING_TONES,
   shows: character.ODDLING_SHOWS,

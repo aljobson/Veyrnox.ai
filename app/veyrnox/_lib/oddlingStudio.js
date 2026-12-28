@@ -5,10 +5,11 @@ import {
   sanitizeOddlingPicks,
 } from './character.js';
 import { changeCharacterPick } from './characterOptions.js';
+import { childSafePicks, isChildPicks, offeredGroup } from './characterChildren.js';
 
 export const ODDLING_STUDIO_SECTIONS = [
   { id: 'signal', label: 'Character signal', hint: 'Human-first, with other beings optional', groupIds: ['character_type'] },
-  { id: 'identity', label: 'Identity', hint: 'Adult age, gender, heritage and skin tone', groupIds: ['gender', 'ethnicity_origin_base', 'age', 'skin_tone'] },
+  { id: 'identity', label: 'Identity', hint: 'Age, gender, heritage and skin tone', groupIds: ['gender', 'ethnicity_origin_base', 'age', 'skin_tone'] },
   { id: 'build', label: 'Build & proportions', hint: 'Torso, body, height and limb sizes', groupIds: ['body_type', 'height', 'proportions', 'torso_size', 'arm_size', 'leg_size', 'hand_size', 'foot_size'] },
   { id: 'hair', label: 'Hair sculpture', hint: 'Geometry, scale and color', groupIds: ['hair', 'hair_color'] },
   { id: 'head', label: 'Head & eyes', hint: 'Head size and shape, neck size and styling, eye shape and color', groupIds: ['head_shape', 'head_size', 'neck_size', 'neck', 'eye_shape', 'eye_color'] },
@@ -131,7 +132,8 @@ export function groupById(id) {
 export function randomizeOddlingStyle(picks, random = Math.random) {
   const next = { ...sanitizeOddlingPicks(picks), character_type: picks?.character_type || 'Human' };
   for (const id of RANDOM_STYLE_GROUPS) {
-    const group = groupById(id);
+    const full = groupById(id);
+    const group = full && offeredGroup(full, next);
     if (!group?.options.length) continue;
     const options = id === 'head_shape' && next.head_size
       ? group.options.filter(([value]) => !['Tiny Head', 'Oversized Head'].includes(value))
@@ -139,7 +141,7 @@ export function randomizeOddlingStyle(picks, random = Math.random) {
     const index = Math.min(options.length - 1, Math.floor(Math.max(0, random()) * options.length));
     next[id] = options[index][0];
   }
-  return next;
+  return childSafePicks(next);
 }
 
 // Everything in the studio prompt except the character head. Create adds the
@@ -247,7 +249,8 @@ export function oddlingsForSource(sourceId) {
 // The creator's own words (name, premise, voice, show, canon) are not traits and
 // stay. Picks go in one at a time through changeCharacterPick, so a roll that
 // would contradict an earlier one (a tiny head with a head size) resolves the
-// way a hand edit does, and the sanitizer is the adult-safe gate on the way out.
+// way a hand edit does, and the sanitizer is the gate on the way out. A child age is
+// never rolled: a character that is a child stays that age, any other gets an adult one.
 const HUMAN_FIRST_ODDS = 0.5;
 const EXTRA_GROUP_ODDS = 1 / 3;
 const SURPRISE_LEFT_ALONE_GROUPS = new Set(['skin_conditions', 'left_arm', 'right_arm', 'left_leg', 'right_leg']);
@@ -263,11 +266,15 @@ export function randomizeOddlingAll(picks, random = Math.random) {
   const current = sanitizeOddlingPicks(picks);
   const kept = Object.fromEntries(Object.entries(current).filter(([key]) => !groupById(key) || SURPRISE_LEFT_ALONE_GROUPS.has(key)));
   let next = {};
-  for (const group of CHARACTER_GROUPS) {
+  const child = isChildPicks(current);
+  for (const full of CHARACTER_GROUPS) {
+    const group = offeredGroup(full, current);
+    if (!group) continue;
     if (SURPRISE_LEFT_ALONE_GROUPS.has(group.id)) continue;
     if (SURPRISE_EXTRA_GROUPS.has(group.id) && random() >= EXTRA_GROUP_ODDS) continue;
     const avoided = SURPRISE_AVOIDED_OPTIONS[group.id];
-    const options = group.options.filter(([value]) => value !== 'None' && !avoided?.has(value));
+    const options = group.options.filter(([value]) => value !== 'None' && !avoided?.has(value)
+      && (group.id !== 'age' || (child ? value === current.age : !isChildPicks({ age: value }))));
     if (!options.length) continue;
     const human = group.id === 'character_type' && random() < HUMAN_FIRST_ODDS;
     next = changeCharacterPick(next, group.id, human ? 'Human' : options[roll(options.length)][0]);
