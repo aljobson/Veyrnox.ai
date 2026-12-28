@@ -73,11 +73,12 @@ export default function OddlingStudio() {
   const [motionId, setMotionId] = useState(ODDLING_MOTIONS[0].id);
   const [scene, setScene] = useState(ODDLING_SCENES[0]);
   const [attached, setReferences] = useState([]);
-  // No photo goes with a child character: a real child's picture must never be the starting point.
   const references = child ? [] : attached;
   const reference = references[0] || null;
   const [typedNote, setReferenceNote] = useState('');
   const referenceNote = child ? '' : typedNote;
+  // No photo goes with a child character. It is removed, not hidden, so an adult age does not bring it back.
+  if (child && (attached.length || typedNote)) { setReferences([]); setReferenceNote(''); }
   const [workspace, setWorkspace] = useState('explore');
   const [library, setLibrary] = useState([]);
   const [sheet, setSheet] = useState(null);

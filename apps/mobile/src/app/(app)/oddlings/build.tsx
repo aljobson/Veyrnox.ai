@@ -51,9 +51,10 @@ export default function OddlingBuilder() {
 
     const [attached, setReferences] = useState<readonly GenerationReference[]>([]);
     const [typedNote, setReferenceNote] = useState('');
-    // No photo goes with a child character: a real child's picture must never be the starting point.
     const references = child ? NO_REFERENCES : attached;
     const referenceNote = child ? '' : typedNote;
+    // No photo goes with a child character. It is removed, not hidden, so an adult age does not bring it back.
+    if (child && (attached.length || typedNote)) { setReferences([]); setReferenceNote(''); }
     const [referenceBusy, setReferenceBusy] = useState(false);
     const [referenceGeneration, setReferenceGeneration] = useState(0);
     const referenceEpoch = useRef(0);

@@ -5,8 +5,8 @@
 // (ADR-0415). Client-side only: it changes the prompt,
 // never the model or the price.
 
-import { CHARACTER_SIZE_GROUPS, conflictTopicPicks, extendCharacterGroups, resolveExclusivePicks } from './characterOptions.js';
-import { CHILD_AGE_OPTIONS, CHILD_BASE, childPhrase, isChildPicks } from './characterChildren.js';
+import { CHARACTER_SIZE_GROUPS, CHILD_BASE, conflictTopicPicks, extendCharacterGroups, resolveExclusivePicks } from './characterOptions.js';
+import { CHILD_AGE_OPTIONS, childPhrase, isChildPicks } from './characterChildren.js';
 import { ODDLING_FEATURE_CHARACTERS } from './oddlingFeatureCharacters.js';
 import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
 

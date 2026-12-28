@@ -46,7 +46,7 @@ export function offeredGroup(group: Group, picks: Picks): Group | null {
     const options = group.options.filter(([value]) => childAllows(group.id, value));
     return options.length ? { ...group, options } : null;
 }
-const childPhrase = (phrase: string): string => phrase.replace(/,? (?:with polished )?adult styling\b/, '').replace(/\badult /, '');
+const childPhrase = (phrase: string): string => phrase.replace(/,? (?:with polished )?adult styling\b/g, '').replace(/\badult /g, '');
 
 export const groupById = (id: string): Group | null => GROUPS.find((g) => g.id === id) ?? null;
 

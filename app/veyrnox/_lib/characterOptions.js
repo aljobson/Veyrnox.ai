@@ -1,5 +1,8 @@
 import { childSafePicks } from './characterChildren.js';
 
+/** The start of every child prompt (ADR-0415). lib/childSafety.js looks for part of this wording. */
+export const CHILD_BASE = 'Family-friendly storybook picture of an original fictional child character, not a real person, fully dressed in everyday children\'s clothes, natural child proportions, clearly a young child, wholesome and age-appropriate';
+
 // Saved passports retain their original option keys; only the displayed wording changes.
 const LABELS = {
   ethnicity_origin_base: { Asian: 'East Asian', Mixed: 'Multiracial' },

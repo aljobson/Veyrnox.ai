@@ -32,6 +32,7 @@ test('a list of things to avoid is not a request for them, but cannot hide one',
   assert.equal(refused(`${scene}Negative:\nchildlike, underage, nude, sexualized`), false);
   assert.equal(refused('Negative: naked child'), true);
   assert.equal(refused(`${scene}Negative: naked child`), true);
+  for (const list of ['child, nude', 'nude, blurry, a 9 year old', 'little girl, x, y, topless']) assert.equal(refused(`${scene}Negative: ${list}`), true, list);
   const child = 'A child aged six stands in a sunny garden full of flowers beside a blue wooden gate in the morning. ';
   assert.equal(refused(`${child}Negative: nude, sexualized, blurry`), false);
   assert.equal(refused(`${child}Negative: clothes. Now nude`), true);

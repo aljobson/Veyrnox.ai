@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CHARACTER_BASE, CHARACTER_GROUPS, ODDLING_ARCHETYPES, buildCharacterPrompt, sanitizeOddlingPicks } from '../app/veyrnox/_lib/character.js';
-import { CHILD_AGES, CHILD_BASE, CHILD_OPTIONS, childSafePicks, isChildPicks, offeredGroup } from '../app/veyrnox/_lib/characterChildren.js';
-import { changeCharacterPick } from '../app/veyrnox/_lib/characterOptions.js';
+import { CHILD_AGES, CHILD_OPTIONS, childPhrase, childSafePicks, isChildPicks, offeredGroup } from '../app/veyrnox/_lib/characterChildren.js';
+import { CHILD_BASE, changeCharacterPick } from '../app/veyrnox/_lib/characterOptions.js';
 import { randomizeOddlingAll, randomizeOddlingStyle } from '../app/veyrnox/_lib/oddlingStudio.js';
 
 const optionsOf = (id) => CHARACTER_GROUPS.find((group) => group.id === id)?.options.map(([value]) => value) || [];
@@ -36,6 +37,20 @@ test('whatever was picked before, a child prompt is the child base, drawn, and n
     assert.ok(prompt.startsWith(CHILD_BASE), prompt);
     assert.match(prompt, /cartoon illustration style|2D flat illustration style/);
     assert.doesNotMatch(prompt, /\badult|photograph|muscular|curvy|tattoo|skinny|continuity lock|visual canon/i);
+  }
+});
+
+test('every "adult" goes from a child phrase, not only the first, and combined picks stay clean', () => {
+  assert.equal(childPhrase('anthropomorphic adult cat beside one adult dog, adult styling, with polished adult styling'), 'anthropomorphic cat beside one dog');
+  for (let seed = 1; seed <= 200; seed += 1) {
+    assert.doesNotMatch(buildCharacterPrompt('', randomizeOddlingAll({ age: CHILD_AGES[seed % 3] }, seeded(seed))), /\badult/i);
+  }
+});
+
+test('picking a child age removes an attached photo and its note, on the web and in the app', () => {
+  for (const file of ['../app/veyrnox/_components/OddlingStudio.js', '../apps/mobile/src/app/(app)/oddlings/build.tsx']) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.match(source, /if \(child && \(attached\.length \|\| typedNote\)\) \{ setReferences\(\[\]\); setReferenceNote\(''\); \}/, file);
   }
 });
 

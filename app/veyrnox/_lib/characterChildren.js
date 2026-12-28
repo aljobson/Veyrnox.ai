@@ -9,7 +9,6 @@ export const CHILD_AGE_OPTIONS = Object.freeze([
   ['Child 10-12', 'child aged ten to twelve'],
 ]);
 
-export const CHILD_BASE = 'Family-friendly storybook picture of an original fictional child character, not a real person, fully dressed in everyday children\'s clothes, natural child proportions, clearly a young child, wholesome and age-appropriate';
 export const CHILD_FINISH = 'Cartoon';
 
 const ALL = true;
@@ -60,4 +59,4 @@ export function offeredGroup(group, picks) {
 }
 
 /** Some option phrases say "adult"; a child's prompt must not. */
-export const childPhrase = (phrase) => phrase.replace(/,? (?:with polished )?adult styling\b/, '').replace(/\badult /, '');
+export const childPhrase = (phrase) => phrase.replace(/,? (?:with polished )?adult styling\b/g, '').replace(/\badult /g, '');

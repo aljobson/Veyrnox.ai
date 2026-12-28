@@ -19,7 +19,8 @@ adults. Nothing read prompts before this, and the image scanner is off in produc
    family-friendly base and never says adult. The picture is drawn, never photographic. Only listed options are offered:
    no body shape or proportions, make-up, facial hair, tattoos, piercings or adult clothes. A cast preset's look is not
    carried over. The rules run where every prompt and every saved character already passes, on the web and in the app, so
-   they do not depend on a screen. Going back to an adult age brings the earlier choices back until the character is saved.
+   they do not depend on a screen. Going back to an adult age brings the earlier choices back until the character is saved,
+   except an attached photo and its note, which are removed.
 4. **No photo with a child character.** The builder hides the photo upload and sends no reference picture or note. The
    generate route also refuses any request that joins a source file to the child base prompt (400 `child_photo_refused`), so
    Create, Remix and the API follow the same rule. This includes a drawn child made here: describe it again instead. A
@@ -33,6 +34,8 @@ adults. Nothing read prompts before this, and the image scanner is off in produc
 
 - The word check reads English and is one layer. Supplier filters, reports and the escalation procedure stay as they are.
   Chat, music and the Music Video shots do not go through this route and are not covered by it.
+- The photo rule knows a child character by the builder's own wording. A person who types their own words about a child and
+  adds a photo is not stopped by it, because ordinary edits of family photos look the same; the wording check still applies.
 - Create is still an open prompt box: child mode shapes what the builder writes, not what a person types afterwards.
 - Turning on `CONTENT_SCAN_ENABLED` in production is recommended and is a separate decision.
 - App versions already installed keep the old options until they update, and show no picture for the three removed tiles.
