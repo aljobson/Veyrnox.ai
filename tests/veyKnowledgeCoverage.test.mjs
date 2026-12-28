@@ -31,7 +31,7 @@ const NO_ARTICLE = Object.freeze({
         '/about',
         '/support',
         '/challenge/remake', // closed until the owner sets it (ADR-0408)
-        '/referral-program', // switched off (ADR-0411); the account-referrals-data article covers the link itself
+        '/referral-program', // ADR-0411; the page states its own rules and the account-referrals-data article covers the link itself
         '/compare/[pair]',
         '/guides',
         '/guides/[id]',

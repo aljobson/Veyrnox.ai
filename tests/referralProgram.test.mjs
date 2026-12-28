@@ -22,8 +22,9 @@ test('the page opens only with both switches on', () => {
   }
 });
 
-test('it ships off, in production and on staging', () => {
-  assert.doesNotMatch(read('wrangler.jsonc'), /referralProgram/);
+test('the page is open in production and closed on staging', () => {
+  const bindings = [...read('wrangler.jsonc').matchAll(/^\s*"APP_RUNTIME_FLAGS": ("(?:[^"\\]|\\.)*")/gm)].map(([, value]) => JSON.parse(value));
+  assert.deepEqual(bindings.map((APP_RUNTIME_FLAGS) => lib.referralProgramOpen({ REFERRALS_ENABLED: 'true', APP_RUNTIME_FLAGS })), [true, false]);
 });
 
 test('while off, the page is a real 404 and the help assistant does not know it', () => {
