@@ -1,15 +1,72 @@
-import { commercialBriefs } from '../../../lib/i18n/messages/motion/commercialBriefs.mjs';
+import { productRoutes } from '../../../lib/i18n/messages/motion/productRoutes.mjs';
+import { placementBriefs, placementLooks } from '../../../lib/i18n/messages/motion/placementBriefs.mjs';
+import { commercialBriefs, commercialLooks, sampleCaptions } from '../../../lib/i18n/messages/motion/commercialBriefs.mjs';
 import { motionTemplates, startMotion } from './motionTemplates.mjs';
 import { motionQuote, motionOffers } from './motionDraft.js';
 
 export { commercialBriefs };
-const byKey = new Map(commercialBriefs.map(b => [b.key, b]));
+export function briefLooks(brief) {
+  return commercialLooks.get(brief.key) || placementLooks.get(brief.key) || [];
+}
+
+// Keep the style in the existing portable elements field. Replacing it should
+// never erase imported product details, reference identity or shot instructions.
+export function lookElements(project,brief,index) {
+  const elements={...project.elements};
+  const look=briefLooks(brief)[index];
+  if(look) elements.style=look[1];
+  else delete elements.style;
+  return Object.keys(elements).length ? elements : undefined;
+}
+
+export function finishRatios(brief,ratio) {
+  const supported=['9:16','1:1','4:5','2:3','16:9','4:3','3:4'];
+  return [...new Set([brief.key==='pins-ad'?'2:3':ratio,ratio,...supported])];
+}
+
+export function finishLayout(project,ratio,stock,turnSeconds=0,brief,notes=false) {
+  // Only adapt untouched example scripts for the stock reel. Never mix example
+  // copy into an edited script or apply it to a customer's photos or renders.
+  const captions=stock && sampleCaptions.get(brief?.key);
+  const original=captions && project.scenes.every(s=>{
+    const index=brief.steps.indexOf(s.step);
+    return index>=0 && s.line===brief.lines[index];
+  });
+  // Recompose captions on the destination canvas instead of cropping the output.
+  const vertical=ratio==='9:16';
+  return {
+    ...project, ratio, footage:stock,
+    ...(stock ? {seconds:project.scenes.length===4 ? 2 : 3, brand:'Veyrnox.ai · Sample'} : {}),
+    ...(turnSeconds ? {seconds:turnSeconds,transition:'cut'} : {}),
+    scenes:project.scenes.map(scene=>({
+      ...scene,
+      ...(original ? {line:captions[brief.steps.indexOf(scene.step)]} : {}),
+      ...(stock && notes && brief?.guide ? {title:brief.name.slice(0,60),line:scene.step.length<=100?scene.step:scene.step.slice(0,99)+'…'} : {}),
+      ...(vertical && !scene.position ? {position:'middle'} : {}),
+      ...(turnSeconds ? {camera:{move:'still'}} : {}),
+    })),
+  };
+}
+
+export function finishSources(brief,files,count) {
+  if(!files.length || !count)return null;
+  if(compareProducts(brief) || usesPresenter(brief)){
+    if(files.length!==2 || count!==4 || files[0]===files[1])return null;
+    const [a,b]=files;
+    return usesPresenter(brief) ? [a,b,b,a] : [a,b,a,b];
+  }
+  if(files.length===count)return files;
+  // A finished fitting and a product turn require actual views.
+  if(brief.key==='fitting'||brief.key==='product-orbit')return null;
+  return files.length===1 ? Array(count).fill(files[0]) : null;
+}
+const byKey = new Map([...commercialBriefs,...placementBriefs,...productRoutes].map(b => [b.key, b]));
 export const findBrief = key => byKey.get(key);
 export const shelfNames = ['featured', 'marketing', 'shop'];
 export const compareProducts = brief => ['creator-compare', 'compare-ad'].includes(brief?.key);
 
 export const usesPresenter = brief => ['creator-use','creator-ad','customer-story','story-ad'].includes(brief?.key);
-export const requiresPhoto = brief => usesPresenter(brief) || compareProducts(brief) || brief?.key==='photo-ad';
+export const requiresPhoto = brief => usesPresenter(brief) || compareProducts(brief) || brief?.key==='photo-ad' || brief?.requiresPhoto===true;
 
 export function commercialProject(brief) {
   const item = motionTemplates.find(t => t.id === brief.template);

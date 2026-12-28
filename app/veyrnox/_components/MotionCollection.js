@@ -3,6 +3,8 @@
 import { projects, openProject } from '../_lib/motionProjects.mjs';
 import { storySkills, skillProject } from '../_lib/storySkills.mjs';
 import { findBrief, commercialProject, shelfNames } from '../_lib/commercialProjects.mjs';
+import { findKit, kitDraft, findSeries } from '../_lib/projectKits.mjs';
+import { TemplateDirectory } from './TemplateDirectory.js';
 import { StudioShelf } from './StudioShelf.js';
 import MotionProjects from './MotionProjects.js';
 import { Icon } from './Icon.js';
@@ -96,6 +98,7 @@ export function MotionCollection() {
   const [expanded, setExpanded] = useState(false);
   const initialCopy=useRef(say);
   const [library,setLibrary]=useState(false);
+  const [series,setSeries]=useState('');
   const [slug,setSlug]=useState('');
   const [studioCard,setStudioCard] = useState(null);
   const [artboard,setArtboard] = useState(null);
@@ -153,7 +156,10 @@ export function MotionCollection() {
       const params = new URLSearchParams(location.search);
       const filters = filterState(params,collections);
       const shelf=findBrief(params.get('brief'))?.shelf || params.get('showcase');
-      setLibrary(shelfNames.includes(shelf) ? shelf :
+      const requestedSeries=params.get('series');
+      const selected=findSeries(requestedSeries);
+      setSeries(selected?.id || '');
+      setLibrary(selected || requestedSeries==='all' || findKit(params.get('kit')) ? 'directory' : shelfNames.includes(shelf) ? shelf :
         params.get('stories')==='1' || params.has('storySkill') ? 'stories' : false);
       setWorkflows(params.get('tools') === 'motion');
       setArtboard(params.get('artboard'));
@@ -174,8 +180,13 @@ export function MotionCollection() {
     const record=projects.find(entry=>entry.slug===requested);
     const skill=storySkills.find(entry=>entry.id===new URLSearchParams(location.search).get('storySkill'));
     const brief=findBrief(new URLSearchParams(location.search).get('brief'));
-    const frame = (record || item || skill || brief) && requestAnimationFrame(() => {
-      if(brief && !record && !item) {
+    const kit=findKit(new URLSearchParams(location.search).get('kit'));
+    const frame = (kit || record || item || skill || brief) && requestAnimationFrame(() => {
+      if(kit && !brief && !record && !item && !skill){
+        setSimple(true);
+        setSlug(kit.key);
+        setProject(kitDraft(kit));
+      } else if(brief && !record && !item) {
         setSimple(true);
         setSlug(brief.key);
         setProject(commercialProject(brief));
@@ -202,9 +213,15 @@ export function MotionCollection() {
     };
   }, []);
 
-  function changeLibrary(next) {
+  function changeLibrary(next,category='') {
     const url=new URL(window.location.href);
     url.searchParams.delete('brief');
+    url.searchParams.delete('kit');
+    url.searchParams.delete('motionProject');
+    url.searchParams.delete('motion');
+    if(next==='directory') url.searchParams.set('series',category || 'all');
+    else url.searchParams.delete('series');
+    setSeries(category);
     if(shelfNames.includes(next)) url.searchParams.set('showcase',next);
     else url.searchParams.delete('showcase');
     if(next==='stories') url.searchParams.set('stories','1');
@@ -272,6 +289,8 @@ export function MotionCollection() {
           <p className="mt-2 text-sm text-vx-fg-muted">{say('intro')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button className={button+' aria-expanded:border-vx-accent aria-expanded:text-vx-accent'} type="button"
+            aria-expanded={library==='directory'} onClick={()=>changeLibrary(library==='directory'?false:'directory')}>{say('browseSeries')}</button>
           {shelfNames.map(id=><button key={id} type="button" aria-expanded={library===id}
             className={button+' aria-expanded:border-vx-accent aria-expanded:text-vx-accent'}
             onClick={()=>changeLibrary(library===id?false:id)}>{say('goal'+id)}</button>)}
@@ -317,7 +336,12 @@ export function MotionCollection() {
         setSlug(key); setResume(null); setCardOptions(null); setSimple(true);
         open(value);
       }}/>}
-      {library && !shelfNames.includes(library) && <MotionProjects key={String(library)} stories={library==='stories'} say={say} catalog={catalog} open={(value,key,offer)=>{
+      {library==='directory' && <TemplateDirectory say={say} catalog={catalog} series={series}
+        choose={value=>changeLibrary('directory',value)}
+        open={(value,key)=>{
+          setSlug(key);setResume(null);setCardOptions(null);setSimple(true);open(value);
+        }}/>}
+      {library && library!=='directory' && !shelfNames.includes(library) && <MotionProjects key={String(library)} stories={library==='stories'} say={say} catalog={catalog} open={(value,key,offer)=>{
         setSlug(key);
         setResume(null);
         setCardOptions(null);
@@ -376,6 +400,7 @@ export function MotionCollection() {
           const url=new URL(window.location.href);
           url.searchParams.delete('motionProject');
           url.searchParams.delete('storySkill');
+          url.searchParams.delete('kit');
           url.searchParams.delete('brief');
           window.history.replaceState(window.history.state,'',url);
           setSlug('');

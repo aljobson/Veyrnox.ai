@@ -142,7 +142,7 @@ test('the real Expo resolver seeds tabs behind Account before the app navigator 
             index: 0, routeNames: ['index', '(app)'], routes: [{ key: 'index:0', name: 'index' }],
         },
         routeNode, registry: new Map(), action: { type: 'PUSH', payload: {} }, withAnchor,
-    }).payload.state;
+    })?.payload.state;
     // The same cold-start destination loses the back route without withAnchor.
     expect(resolve()?.routes.map(route => route.name)).toEqual(['account']);
     const router = { replace: jest.fn(), push: jest.fn((_href: string, options?: { withAnchor?: boolean }) => {
