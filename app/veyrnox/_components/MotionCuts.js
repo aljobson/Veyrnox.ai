@@ -5,6 +5,7 @@ import { tOr } from '../../../lib/i18n/translate.mjs';
 import { highlightLabels } from '../../../lib/i18n/messages/motion/highlightLabels.mjs';
 import { recordingRange, visualPicks, scanRecording, exportHighlight } from '../_lib/recordingHighlights.mjs';
 import { importCaptions } from '../_lib/motionCaptions.mjs';
+import { canAppendMoment, exportReel, planReel, reelSrt } from '../_lib/highlightReel.mjs';
 import { clipRange, clippedCues, highlights } from '../_lib/motionCuts.mjs';
 import { subtitlesSrt } from '../_lib/subtitleTranscript.js';
 import { downloadMotion } from '../_lib/motionExport.mjs';
@@ -59,6 +60,7 @@ export default function MotionCuts({project,locked,invalidCues,patch,seek,say}) 
 function RecordingHighlights({say}) {
   const {t} = useI18n();
   const label = key => tOr(t, 'app.motion.recording.' + key, highlightLabels[key]);
+  const [moments, setMoments] = useState([]);
   const [recording, setRecording] = useState(null);
   const [length, setLength] = useState(15);
   const [start, setStart] = useState(0);
@@ -71,6 +73,7 @@ function RecordingHighlights({say}) {
   const preview = useRef(null);
   const task = useRef(null);
   const trim = recording && recordingRange(recording.duration, length, start);
+  const reel = recording && moments.length ? planReel(recording.duration, moments, cues) : null;
   const choices = useMemo(() => recording ? visualPicks(recording, length) : [], [recording, length]);
 
   useEffect(() => () => task.current?.abort(), []);
@@ -102,7 +105,7 @@ function RecordingHighlights({say}) {
     const ctrl = new AbortController();
     task.current = ctrl;
     const { signal } = ctrl;
-    setActivity(kind);
+    setActivity(kind === 'reel' ? 'saving' : kind);
     setPercent(0);
     setError('');
     const progress = n => { if (!signal.aborted) setPercent(Math.round(n * 100)); };
@@ -110,6 +113,7 @@ function RecordingHighlights({say}) {
       if (kind === 'scanning') {
         const source = await scanRecording(file, signal, progress);
         signal.throwIfAborted();
+        setMoments([]);
         setRecording(source);
         setStart(0);
         setCues([]);
@@ -121,13 +125,17 @@ function RecordingHighlights({say}) {
         if (!raw.includes('-->')) throw Error('timing');
         setCues(importCaptions(raw, recording.duration));
         setQuery('');
+      } else if (kind === 'reel') {
+        const blob = await exportReel(recording, moments, portrait, signal, progress);
+        signal.throwIfAborted();
+        downloadMotion(blob, 'veyrnox-highlights.mp4');
       } else {
         const blob = await exportHighlight(recording, trim, portrait, signal, progress);
         signal.throwIfAborted();
         downloadMotion(blob, 'highlight-' + trim.from.toFixed(2) + '.mp4');
       }
     } catch {
-      if (!signal.aborted) setError(kind === 'captions' ? 'captionError' : kind === 'saving' ? 'exportError' : 'error');
+      if (!signal.aborted) setError(kind === 'captions' ? 'captionError' : (kind === 'saving' || kind === 'reel') ? 'exportError' : 'error');
     } finally {
       if (task.current === ctrl) {
         task.current = null;
@@ -213,7 +221,38 @@ function RecordingHighlights({say}) {
           {!!clippedCues(cues,trim).length && <button type="button" className={button} onClick={() =>
             downloadMotion(new Blob([subtitlesSrt(clippedCues(cues,trim),trim.to-trim.from)],{type:'text/plain'}),'highlight.srt')
           }>{say('cutSubs')}</button>}
-          <button type="button" className={button} onClick={() => {setError('');setCues([]);setRecording(null);}}>{label('clear')}</button>
+          <button type="button" className={button} onClick={() => {setError('');setCues([]);setMoments([]);setRecording(null);}}>{label('clear')}</button>
+        </div>
+        <div className="space-y-2 border-t border-vx-border pt-3">
+          <button type="button" className={button}
+            disabled={!canAppendMoment(recording.duration, moments, trim)}
+            onClick={() => setMoments([...moments, trim])}>{label('addMoment')}</button>
+          <p className="text-xs text-vx-fg-muted">{label('reelHelp')}</p>
+          {reel && <>
+            <ol aria-label={label('reel')} className="space-y-2">
+              {moments.map((moment, index) => <li key={moment.from + '-' + moment.to}
+                className="flex items-center gap-2 flex-wrap tabular-nums">
+                <span>{index+1}. {moment.from.toFixed(2)} – {moment.to.toFixed(2)} s</span>
+                {index > 0 && <button type="button" className={button}
+                  aria-label={label('earlier') + ' · ' + (index+1)}
+                  onClick={() => {
+                    const next = moments.slice();
+                    next.splice(index-1, 0, ...next.splice(index, 1));
+                    setMoments(next);
+                  }}>{label('earlier')}</button>}
+                <button type="button" className={button} aria-label={label('removeMoment') + ' · ' + (index+1)}
+                  onClick={() => setMoments(moments.filter((_, i) => i !== index))}>{label('removeMoment')}</button>
+              </li>)}
+            </ol>
+            {moments.length > 1 && <div className="flex flex-wrap gap-2">
+              <button type="button" className={button} onClick={() => run('reel')}>
+                {label('saveReel')} · {reel.seconds.toFixed(2)} s
+              </button>
+              {!!reel.captions.length && <button type="button" className={button} onClick={() =>
+                downloadMotion(new Blob([reelSrt(reel)],{type:'text/plain'}),'veyrnox-highlights.srt')
+              }>{label('reelSrt')}</button>}
+            </div>}
+          </>}
         </div>
       </>}
     </fieldset>
