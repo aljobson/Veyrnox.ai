@@ -43,7 +43,7 @@ The shared attempt path also changed, for both:
 
 - A success reply without a job id (a connection cut after the headers) counts as unresolved, not as finished.
 - The price is not part of a request's identity, so a price change does not lose the key.
-- When the lookup finds no job but the server says the key is used, the person deleted the first job, so the press starts a new one.
+- When the lookup finds no job but the server says the key is used, the press looks the key up once more, because the first request may have landed in between. A job found then is opened. Only when the server still shows none was the first job deleted, and the press starts a new one. If that second lookup gives no clear answer, the key is kept and nothing is sent.
 
 When the outcome is unknown the sheet says so, and says that trying again will not charge twice. The Create error is shown next to the button; it was below the visible area.
 

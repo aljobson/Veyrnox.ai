@@ -356,6 +356,43 @@ test('a first job that was deleted since does not block the same request forever
   assert.equal((await attempts.send({ model_id: 'tts' })).job_id, 'job-2');
 });
 
+/** The first request lands only after Retry's lookup, and its saved inputs differ from the replayed ones. */
+function lateFirstRequest(secondLookup) {
+  const server = ledgerServer();
+  let lookups = 0;
+  let sends = 0;
+  const post = async (body) => {
+    sends += 1;
+    if (sends === 1) throw gatewayFailure(undefined, 'network_error');
+    if (sends === 2) { server.charge(body.idempotency_key); throw gatewayFailure(409, 'idempotency_conflict'); }
+    return { job_id: server.charge(body.idempotency_key).id };
+  };
+  const lookup = async (key) => {
+    lookups += 1;
+    return lookups === 2 && secondLookup ? secondLookup() : server.lookup(key);
+  };
+  return { server, attempts: createChargeAttempts({ post, lookup, makeKey: keyMaker() }) };
+}
+
+test('a first request that lands during Retry is adopted, not charged again', async () => {
+  const { server, attempts } = lateFirstRequest();
+  await assert.rejects(attempts.send({ model_id: 'tts' }));
+  assert.equal((await attempts.send({ model_id: 'tts' })).job_id, 'job-1');
+  assert.equal(server.charges, 1);
+});
+
+test('a conflict that cannot be explained keeps the key and charges nothing more', async () => {
+  const unreadable = [() => { throw gatewayFailure(undefined, 'network_error'); }, () => null];
+  for (const answer of unreadable) {
+    const { server, attempts } = lateFirstRequest(answer);
+    await assert.rejects(attempts.send({ model_id: 'tts' }));
+    await assert.rejects(attempts.send({ model_id: 'tts' }), isChargeUnknown);
+    assert.equal(server.charges, 1);
+    assert.equal((await attempts.send({ model_id: 'tts' })).job_id, 'job-1');
+    assert.equal(server.charges, 1);
+  }
+});
+
 test('open attempts survive a reload when a store is given, and leave it once settled', async () => {
   const server = ledgerServer();
   const saved = new Map();

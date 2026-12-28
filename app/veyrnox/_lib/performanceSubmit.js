@@ -72,22 +72,32 @@ function markUnresolved(error) {
 export function createChargeAttempts({ post, lookup, makeKey, owner = () => '', store }) {
   const open = openAttempts(store);
 
+  /** The first request's job, or null once the server has said there is none. No clear answer keeps the key. */
+  async function findJob(key) {
+    let found;
+    try {
+      found = await lookup(key);
+    } catch (error) {
+      throw markUnresolved(error);
+    }
+    if (found?.job === undefined) throw markUnresolved(Object.assign(new Error('reply_incomplete'), { code: 'reply_incomplete' }));
+    return found.job;
+  }
+
+  function adopt(id, job) {
+    open.delete(id);
+    return { job_id: job.id, idempotent: true, recovering: true };
+  }
+
   async function send(request) {
     const id = `${owner() || ''}\n${requestIdentity(request)}`;
     let key = open.get(id);
     if (key) {
-      let found;
-      try {
-        found = await lookup(key);
-      } catch (error) {
-        throw markUnresolved(error);
-      }
-      if (found?.job?.refunded) {
+      const job = await findJob(key);
+      if (job && !job.refunded) return adopt(id, job);
+      if (job) {
         open.delete(id);
         key = null;
-      } else if (found?.job?.id) {
-        open.delete(id);
-        return { job_id: found.job.id, idempotent: true, recovering: true };
       }
     }
     const replay = Boolean(key);
@@ -103,7 +113,10 @@ export function createChargeAttempts({ post, lookup, makeKey, owner = () => '', 
       return replay ? { ...result, recovering: true } : result;
     } catch (error) {
       if (replay && error?.code === 'idempotency_conflict') {
-        // The key is used, yet the lookup found no job: the person deleted that one. This press asks for a new one.
+        // The key is used. The first request may have landed after the lookup above, so ask again:
+        // only a job the server still does not show was deleted, and then this press asks for a new one.
+        const job = await findJob(key);
+        if (job && !job.refunded) return adopt(id, job);
         open.delete(id);
         return send(request);
       }
