@@ -43,11 +43,11 @@ function AgentStories({ brief, apply, locked }) {
   const canFill = !brief.trim() || agentStories.some(item=>item.brief===brief);
   return <section className="mb-4 space-y-2 rounded-xl border border-vx-border p-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <strong>{t('app.chat.skill.storyboard.name')}</strong>
+      <strong id="agent-storyboard-label">{t('app.chat.skill.storyboard.name')}</strong>
       <Link href={storyLink()} prefetch={false} target="_blank" rel="noopener" className="text-vx-accent underline">{t('app.templates.title')}</Link>
     </div>
     <select className="min-h-11 w-full rounded-lg border border-vx-border bg-vx-base px-3"
-      aria-label={t('app.editor.sheet.style')} value={selected} onChange={event=>setSelected(event.target.value)}>
+      aria-labelledby="agent-storyboard-label" value={selected} onChange={event=>setSelected(event.target.value)}>
       {agentStories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
     </select>
     <p className="text-vx-fg-body">{story.brief}</p>
