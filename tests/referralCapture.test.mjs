@@ -105,6 +105,23 @@ test('/app/account#refer goes to the panel once it has loaded, and never moves a
     }
 });
 
+test('the panel links to the page that explains the rules only while the rewards run and the page is open', async () => {
+    const saved = globalThis.window;
+    const terms = { percent: 15, months: 12 };
+    const hrefs = (node) => (Array.isArray(node) ? node.flatMap(hrefs) : node?.props ? [node.props.href, ...hrefs(node.props.children)].filter(Boolean) : []);
+    for (const [program, guide, shown] of [[terms, true, ['/referral-program']], [terms, false, []], [null, true, []], [terms, undefined, []]]) {
+        let info = null; const effects = [];
+        const hooks = { ...React, useState: () => [info, (value) => { info = value; }], useRef: () => ({ current: null }), useEffect: (run) => { effects.push(run); } };
+        globalThis.window = { location: { origin: 'https://v.test', hash: '' }, scrollY: 0 };
+        try {
+            const { ReferralPanel } = fixture('en', '/app/account', { moduleMocks: { react: hooks, '../../../components/I18nProvider': { useI18n: () => ({ t: Object.assign((key) => key, { messages: {} }), locale: 'en' }) }, '../_lib/gateway': { gatewayFetch: async () => ({ enabled: true, code: 'ABCDEFGHJK', program, guide }) } } }).load('app/veyrnox/_components/ReferralPanel.js');
+            ReferralPanel(); effects.splice(0).forEach((run) => run());
+            await new Promise((done) => { setImmediate(done); });
+            assert.deepEqual(hrefs(ReferralPanel()), shown, JSON.stringify({ program, guide }));
+        } finally { globalThis.window = saved; }
+    }
+});
+
 test('the storage notice is re-prompted once when it gains an item: the acknowledgement value is versioned, not the old "ack"', () => {
   const chrome = read('../app/veyrnox/_components/SiteChrome.js');
   assert.match(chrome, /const NOTICE_ACK = 'ack-2026-10-referral'/);
