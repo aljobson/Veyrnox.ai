@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 
-// Offline detector for the three unlisted Veyrnox IMAGE models in the crun.ai public Markdown index.
+// Offline detector for the three unlisted Veyrnox.ai IMAGE models in the crun.ai public Markdown index.
 // Candidates are for manual review only: a match never authorizes routing, billing or spend.
 
 const LINK = /^[-*] \[([^[\]\n]{1,200})\]\(([^()\s]+)\)/gm;

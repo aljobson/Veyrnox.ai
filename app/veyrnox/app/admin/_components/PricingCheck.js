@@ -27,7 +27,7 @@ export function PricingCheck({ plan }) {
     return <div className="mt-4 space-y-3 rounded-xl border border-vx-border p-4">
         <p className="font-semibold">Private price check</p>
         {needsAsset ? <p>This setting needs a completed draft, an audio file or a transparent source. Save the draft for review.</p> : <>
-            <p>Uses Veyrnox samples only. Checking the cost won’t generate media or change the catalogue.</p>
+            <p>Uses Veyrnox.ai samples only. Checking the cost won’t generate media or change the catalogue.</p>
             <button type="button" onClick={check} disabled={result?.status === 'busy'}
                 className="min-h-11 rounded-full border border-vx-border px-4 text-vx-accent disabled:opacity-50">
                 {result?.status === 'busy' ? 'Checking…' : 'Check sample cost'}
@@ -35,10 +35,10 @@ export function PricingCheck({ plan }) {
             <div role="status">
                 {result?.status === 'error' && 'Cost unavailable. Check your owner sign-in and try again.'}
                 {result?.status === 'provisional' && <p>Estimated cost of {result.estimate} supplier credits. The final charge can be higher. Pricing stays on hold.</p>}
-                {result?.status === 'fixed' && <p>Sample cost of {result.cost} supplier credits. The minimum price is {result.minimum} Veyrnox credits. Delivery still needs verification.</p>}
+                {result?.status === 'fixed' && <p>Sample cost of {result.cost} supplier credits. The minimum price is {result.minimum} Veyrnox.ai credits. Delivery still needs verification.</p>}
             </div>
         </>}
-        <label className="flex flex-wrap items-center gap-3">Proposed Veyrnox credits
+        <label className="flex flex-wrap items-center gap-3">Proposed Veyrnox.ai credits
             <input inputMode="numeric" value={price} maxLength={8} onChange={e => setPrice(e.target.value)}
                 className="min-h-11 w-32 rounded-lg border border-vx-border bg-vx-panel px-3" />
         </label>

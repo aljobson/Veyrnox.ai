@@ -28,7 +28,7 @@ test('retail bounds match the release calculator without rounding a supplier cos
     }
 });
 
-test('every sample selects only the exact reviewed model and Veyrnox examples', () => {
+test('every sample selects only the exact reviewed model and Veyrnox.ai examples', () => {
     for (const id of Object.keys(reviewModels)) for (const mode of Object.keys(reviewModes(id))) {
         const result = sampleRequest(plan(id, mode));
         if (mode === 'upscale') { assert.equal(result, null); continue; }
