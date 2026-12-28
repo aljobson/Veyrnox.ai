@@ -90,6 +90,14 @@ test('a cancelled flush does not stop later visits from being sent',async()=>{
  cancelled=false;time=30000;c.finish(request('/about'),response(),c.start(),{waitUntil:p=>waits.push(p)});await Promise.all(waits);
  assert.equal(waits.length,1);assert.equal(viewsOf(sends[0]),2);
 });
+test('a late abandoned flush does not let a third one start beside the second',async()=>{
+ let time=0;const timers=[],waits=[];
+ const c=createTelemetry({enabled:()=>true,now:()=>time,wait:()=>new Promise(r=>timers.push(r)),send:async()=>{}}),ctx={waitUntil:p=>waits.push(p)};
+ const visit=()=>c.finish(request('/about'),response(),c.start(),ctx);
+ visit();time=30000;visit();assert.equal(timers.length,2);
+ timers[0]();await waits[0];visit();assert.equal(timers.length,2,'the second flush still owns the batch');
+ timers[1]();await waits[1];visit();assert.equal(timers.length,3);
+});
 test('the wait and the send together fit inside the 30 seconds Cloudflare allows after a response',async()=>{
  const held=heldWait();const c=createTelemetry({enabled:()=>true,send:async()=>{},wait:held.wait});
  c.finish(request(),response(),c.start(),{waitUntil:()=>{}});
