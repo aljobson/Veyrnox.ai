@@ -268,7 +268,7 @@ export default function Library() {
   function onEditSubmitted(job) {
     const entry = { job_id: job.job_id, idempotent: job.idempotent, model_id: 'clip-edit', credits: job.credits, name: job.name, submitted_at: Date.now() };
     pushJobHistory(entry);
-    setRows((prev) => [hydrateFromHistory(entry), ...prev]);
+    setRows((prev) => [hydrateFromHistory(entry), ...prev.filter((r) => r.job_id !== entry.job_id)]);
     if (job.balance_after != null) setBalance(job.balance_after);
     notifyBalanceChanged();
     setSelected([]);

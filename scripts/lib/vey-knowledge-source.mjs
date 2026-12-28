@@ -119,8 +119,10 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
   // Reference planning adds one module before editorExport on Create.
   // Home also loads modelVariants and searchStudioModels before TemplateRunResult.
   // The whole-clip prompt adds Seedance25Actions and useOwnerProofModels on Home.
+  // The clip editor's one-charge retry adds performanceSubmit before Library's SmartCutFeedback.
   const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 270
     : pageFile.endsWith('/app/templates/page.js') ? 137
+    : pageFile.endsWith('/app/library/page.js') ? 129
     : pageFile.endsWith('/app/page.js') ? 145 : 128;
   while (queue.length && visited.size < moduleLimit) {
     const file = queue.shift();
