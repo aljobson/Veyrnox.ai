@@ -3,6 +3,7 @@ import { motionMedia } from './motionMedia.mjs';
 import { amplitudeBars, presenterTime } from './motionVoice.mjs';
 
 const localSources = new WeakMap();
+const filmSteps = new WeakMap();
 export const sceneSource = video => localSources.get(video);
 
 // A single template reel spans the full timeline. Imported clips have their
@@ -27,10 +28,11 @@ function ready(video, event, signal) {
 
 // The catalogue is the sole source of remote paths. Imported files never
 // participate in a path lookup, including when reopening a presenter clip.
-export async function templateVideo(id, signal) {
+export async function templateVideo(id, signal, steps) {
   const preview = motionMedia(id);
   if (!preview) throw Error('media');
   const video = createPlayer();
+  if (steps?.length) filmSteps.set(video, steps);
   video.src = preview + '.mp4';
   return loadPlayer(video, signal);
 }
@@ -86,15 +88,25 @@ export function pauseMotion(images, reel) {
   images.forEach(image => image?.pause?.());
 }
 
+// An editor can omit the opening or middle shot. Each retained shot still
+// starts at its original in-point in the reviewed reel.
+export function filmTime(project, index, steps, time) {
+  const original = steps?.indexOf(project.scenes[index].step) ?? -1;
+  if (original < 0) return time;
+  return Math.max(0, time + (original - index) * project.seconds);
+}
+
 export function motionFrame(project, images, reel, time, play, onError) {
   const index = Math.min(project.scenes.length - 1, Math.floor(time / project.seconds));
   const image = images[index] || reel;
   images.forEach(item => { if (item !== image) item?.pause?.(); });
   if (image !== reel) reel?.pause();
   if (image?.videoWidth) {
-    const span = image === reel ? project.seconds * project.scenes.length : project.seconds;
+    const steps = image === reel && filmSteps.get(reel);
+    const span = image === reel ? project.seconds * (steps?.length || project.scenes.length) : project.seconds;
+    const at = steps ? filmTime(project, index, steps, time) : time;
     const rate = image === reel ? Math.max(0.25, Math.min(4, image.duration / span)) : 1;
-    const target = Math.min(image.duration - 0.001, ((time % span) * rate) % image.duration);
+    const target = Math.min(image.duration - 0.001, ((at % span) * rate) % image.duration);
     if (!play) image.pause();
     if (Math.abs(image.currentTime - target) > (play && !image.paused ? 0.22 : 0.01)) image.currentTime = target;
     if (play && image.paused) {
