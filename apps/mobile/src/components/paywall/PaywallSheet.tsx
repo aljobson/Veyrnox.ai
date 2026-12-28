@@ -1,7 +1,6 @@
 import { usePackCatalog } from '../../lib/usePackCatalog';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
+import { Linking, Modal, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
@@ -174,7 +173,7 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
                     <ScrollView style={{ maxHeight: height * 0.3 }} contentContainerStyle={s.actions}>
                         {!planOnly ? <Button variant="tertiary" label={t('credits.paywall.allOptions')} disabled={!actions.manage} onPress={onOptions} /> : null}
                         {storeSubscription && billing.managementURL ? <Button variant="tertiary" accessibilityRole="link" label={t('billing.paywall.manageStore')}
-                            disabled={!actions.manage} onPress={() => void WebBrowser.openBrowserAsync(billing.managementURL as string)} /> : null}
+                            disabled={!actions.manage} onPress={() => void Linking.openURL(billing.managementURL as string).catch(() => undefined)} /> : null}
                         {webSubscription ? <Button variant="tertiary" label={t('billing.paywall.manageWeb')} disabled={!actions.manage} onPress={onOptions} /> : null}
                         <Button variant="tertiary" label={t('credits.paywall.later')} accessibilityState={{ busy: !actions.close }} disabled={!actions.close} onPress={close} />
                         <View style={s.legal}>

@@ -15,7 +15,7 @@ export const CREATE_ERROR_CODES: ReadonlySet<string> = new Set([
     'upload_dimensions_too_large', 'upload_unreadable', 'source_too_large',
     'source_too_long', 'source_length_unknown', 'lipsync_video_length_unknown',
     'lipsync_audio_exceeds_video', 'dialogue_invalid', 'dispatch_acceptance_unknown',
-    'outcome_unknown', 'reference_rejected_likeness', 'inputs_invalid:topic', 'inputs_invalid:prompt',
+    'outcome_unknown', 'reference_rejected_likeness', 'inputs_invalid:topic', 'inputs_invalid:prompt', 'child_safety_refused', 'child_photo_refused',
     'inputs_invalid:voice_description', 'rate_limited', 'topic_refused', 'story_unavailable',
     'topic_refused_unsafe', 'topic_refused_person', 'topic_refused_not_factual', 'script_failed',
 ]);

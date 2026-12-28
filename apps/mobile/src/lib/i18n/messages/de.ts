@@ -302,6 +302,8 @@ const de = {
     'app.create.error.outcome_unknown': 'Die Antwort auf diese Anfrage ging verloren; sie könnte gestartet und berechnet worden sein. Prüfen Sie vor einem erneuten Versuch die Bibliothek.',
     'app.create.error.inputs_invalid:topic': 'Ein Thema umfasst 3 bis 200 Zeichen Klartext in einer Zeile. Es wurde nichts berechnet.',
     'app.create.error.inputs_invalid:prompt': 'Dieser Prompt erfüllt die Anforderungen dieses Modells nicht. Prüfen Sie ihn und versuchen Sie es erneut. Es wurde nichts berechnet.',
+    'app.create.error.child_photo_refused': 'Ein Foto kann nicht mit einer Kinderfigur verwendet werden. Entferne das Foto oder wähle ein Erwachsenenalter. Es wurde nichts berechnet.',
+    'app.create.error.child_safety_refused': 'Wir erstellen keine sexuellen Inhalte über Personen unter 18, weder real noch erfunden. Es wurde nichts berechnet.',
     'app.create.error.topic_refused_unsafe': 'Kurzfilme dürfen keine sexuellen Inhalte, Gewalt oder Kinder enthalten. Versuchen Sie ein anderes Thema. Credits erstattet.',
     'app.create.error.topic_refused_person': 'Kurzfilme dürfen keine Privatpersonen oder unbewiesene Behauptungen über reale Personen behandeln. Versuchen Sie ein anderes Thema. Credits erstattet.',
     'app.create.error.script_failed': 'Für dieses Thema konnte kein Skript geschrieben werden. Versuchen Sie es erneut oder formulieren Sie das Thema anders. Credits erstattet.',

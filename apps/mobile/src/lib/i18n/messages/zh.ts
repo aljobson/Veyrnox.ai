@@ -302,6 +302,8 @@ const zh = {
     'app.create.error.outcome_unknown': '我们未收到此请求的回复，因此它可能已开始并扣费。请先打开资源库检查，再重试。',
     'app.create.error.inputs_invalid:topic': '主题须为一行3至200个字符的纯文本。 未扣费.',
     'app.create.error.inputs_invalid:prompt': '此提示词不符合该模型的要求。请检查后重试。未扣费。',
+    'app.create.error.child_photo_refused': '儿童角色不能搭配照片。请移除照片或选择成人年龄。未扣除任何费用。',
+    'app.create.error.child_safety_refused': '我们不制作涉及未满 18 岁人士的色情内容，无论真实或虚构。未扣除任何费用。',
     'app.create.error.topic_refused_unsafe': '短片不能包含色情内容、暴力或儿童。请尝试其他主题。积分已退还。',
     'app.create.error.topic_refused_person': '短片不能涉及普通个人，也不能包含关于真实人物的未经证实的说法。请尝试其他主题。积分已退还。',
     'app.create.error.script_failed': '我们无法为该主题撰写脚本。请重试，或换一种说法描述主题。积分已退还。',
