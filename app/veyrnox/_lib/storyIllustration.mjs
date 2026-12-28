@@ -1,3 +1,4 @@
+import { paintPremiere } from './premiereArt.mjs';
 import { paintActor } from './storyCast.mjs';
 
 // Coordinates are relative to the centre of a square stage. Extend the set,
@@ -20,6 +21,7 @@ function setting(key) {
 export function paintStory(ctx, {book, index}, phase) {
   const {width, height} = ctx.canvas;
   const {key, cast} = book;
+  if (!cast) return paintPremiere(ctx, key, index, phase);
   const scale = Math.min(width,height) / 620;
   const t = phase * Math.PI * 2;
   const p = phase * phase * (3 - 2 * phase);

@@ -5,7 +5,7 @@ import { useCatalog } from '../_lib/useCatalog.js';
 import { gatewayFetch } from '../_lib/gateway.js';
 import { uploadSourceFile } from '../_lib/uploadSourceFile.js';
 import { mediaGenerationSources } from '../_lib/chatMedia.js';
-import { motionOffers } from '../_lib/motionDraft.js';
+import { fittingOffers } from '../_lib/commercialProjects.mjs';
 import { planSequence } from '../_lib/motionSequence.js';
 import { downloadMotion } from '../_lib/motionExport.mjs';
 import { publicSource } from '../_lib/motionLinks.mjs';
@@ -126,7 +126,7 @@ function SourceImage({ item, select, label, say }) {
   </div>;
 }
 
-export function GarmentTransfer({ project, review, say }) {
+export function GarmentTransfer({ project, review, say, compact = false }) {
   const [inputs,setInputs]=useState([null,null]);
   const [consent,setConsent]=useState(false);
   const [model,setModel]=useState('');
@@ -135,12 +135,13 @@ export function GarmentTransfer({ project, review, say }) {
   const { live,models,loading,reload }=useCatalog();
   const controller=useRef(null);
   useEffect(()=>()=>controller.current?.abort(),[]);
-  const offers=live ? motionOffers(models,project,0,'image',true,true).filter(offer=>project.scenes.every((_,i)=>
-    motionOffers(models,project,i,'image',true,true).some(item=>item.id===offer.id))) : [];
+  const offers=live && !loading ? fittingOffers(models,project) : [];
   const selected=offers.find(item=>item.id===model)||offers[0];
-  const conflict=inputs[0]?.assetId && inputs[0].assetId===inputs[1]?.assetId;
+  const incomplete=compact && project.scenes.some(scene=>!scene.step.trim());
+  const conflict=inputs[0]?.assetId && inputs[0].assetId===inputs[1]?.assetId ||
+    inputs[0]?.file && inputs[1]?.file && ['name','size','lastModified'].every(key=>inputs[0].file[key]===inputs[1].file[key]);
   async function prepare(){
-    if (controller.current || !consent || !selected || conflict || !inputs.every(Boolean)) return;
+    if (controller.current || incomplete || !consent || !selected || conflict || !inputs.every(Boolean)) return;
     const request=new AbortController();
     controller.current=request;
     setBusy(true); setError(false);
@@ -164,8 +165,8 @@ export function GarmentTransfer({ project, review, say }) {
       {offers.map(item=><option key={item.id} value={item.id}>{item.name} · {say('fitPrice',{total:item.credits*project.scenes.length})}</option>)}
     </select> : !loading && <button className={button} type="button" onClick={reload}>{say('refreshFit')}</button>}
     <label className="block"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} /> {say('fitConsent')}</label>
-    <button type="button" className={button} disabled={!selected||!consent||!inputs.every(Boolean)||!!conflict} onClick={prepare}>
-      {busy?say('preparing'):say('fitReview')}
+    <button type="button" className={button} disabled={incomplete||!selected||!consent||!inputs.every(Boolean)||!!conflict} onClick={prepare}>
+      {busy?say('preparing'):compact && selected?say('generateTotal',{total:selected.credits*project.scenes.length}):say('fitReview')}
     </button>
     {(error||conflict) && <p role="alert">{say('fitFail')}</p>}
   </fieldset>;
