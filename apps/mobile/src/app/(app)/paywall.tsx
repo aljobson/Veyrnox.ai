@@ -1,8 +1,7 @@
 import { useDockInset } from '../../lib/bottomBar';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
+import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import RevenueCatUI from 'react-native-purchases-ui';
 import type { CustomerInfo, PurchasesError, PurchasesPackage, PurchasesStoreTransaction } from 'react-native-purchases';
 import { useBilling, type BillingSource } from '../../billing/BillingProvider';
@@ -346,7 +345,7 @@ function ActiveSubscription({ offering, source, periodEnd, managementURL, canMan
             {period ? <Text variant="body" tone="secondary">{period}</Text> : null}
             <View style={styles.actions}>
                 {storeActive && managementURL ? <Button variant="primary" accessibilityRole="link" label={t('billing.paywall.manageStore')}
-                    disabled={!canManage} onPress={() => { void WebBrowser.openBrowserAsync(managementURL); }} /> : null}
+                    disabled={!canManage} onPress={() => { void Linking.openURL(managementURL); }} /> : null}
                 {webActive ? <Button variant={storeActive ? 'secondary' : 'primary'} label={t('billing.paywall.manageWeb')} disabled={!canManage} onPress={onManageWeb} /> : null}
                 <Button variant="secondary" label={t('common.close')} onPress={onClose} />
             </View>
