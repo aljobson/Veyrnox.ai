@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { CommercialReview } from './CommercialReview.js';
+import { findKit } from '../_lib/projectKits.mjs';
 import { StudioPortrait } from './StudioPortrait';
 import { portraits } from '../_lib/studioPortraits.mjs';
 import { studioCards, studioPhotoPoster, studioProject } from '../_lib/studioCards.mjs';
@@ -50,6 +52,7 @@ function CardEditor({card,say,catalog,launch}) {
   const [reading,setReading]=useState(false);
   const [reference,setReference]=useState(null);
   const video=card.kind==='video';
+  const kit=findKit(card.id);
   useEffect(()=>{
     let owner=getStoredUserId();
     return onSessionChange(()=>{
@@ -129,6 +132,7 @@ function CardEditor({card,say,catalog,launch}) {
     </section>}
     {photoAvailable && <TemplatePhoto key={photoSession} reference={reference} say={say} busy={reading} setBusy={setReading}
       select={value=>{setReference(value);setChoice('');}} />}
+    {kit && <CommercialReview brief={kit} project={project} files={reference?[reference]:[]} say={say} disabled={busy||reading||!ready}/>}
     {video && <ClipLength {...quote} setClipLength={setClipLength} setChoice={setChoice} say={say} disabled={reading} />}
     <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-vx-border text-sm text-vx-fg-muted">
       <span aria-live="polite">{ratio} · {quote.total

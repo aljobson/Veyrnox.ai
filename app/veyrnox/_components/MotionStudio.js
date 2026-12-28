@@ -7,7 +7,9 @@ import { formats, sceneLengths, outputSize, stillSizes, videoSizes } from '../_l
 import { motionTemplates } from '../_lib/motionTemplates.mjs';
 import { storySkills } from '../_lib/storySkills.mjs';
 import { illustrated } from '../_lib/storyBooks.mjs';
+import { findKit } from '../_lib/projectKits.mjs';
 import { findBrief } from '../_lib/commercialProjects.mjs';
+import { CommercialReview } from './CommercialReview.js';
 import CommercialSetup from './CommercialSetup.js';
 import { StoryPlayer, ShotList } from './StoryPreview.js';
 import { drawMotion } from '../_lib/motionRenderer.mjs';
@@ -94,7 +96,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   const { t } = useI18n();
   const say = useMemo(() => motionText(t), [t]);
   const template = motionTemplates.find(item => item.id === initial.template);
-  const brief=findBrief(projectSlug);
+  const brief=findBrief(projectSlug) || findKit(projectSlug);
   const book=illustrated.find(entry=>entry.slug===projectSlug);
   const skill=storySkills.find(entry=>entry.id===projectSlug);
   const [quick, setQuick] = useState(simple && !!(brief || book || skill || motionMedia(template.id)));
@@ -162,7 +164,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
   }, [playing]);
   const [background, setBackground] = useState(null);
   const [reelError, setReelError] = useState(false);
-  const base = motionMedia(template.id);
+  const base = motionMedia(brief?.preview || template.id);
   const reel = project.footage ? background : null;
   const [loading, setLoading] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -512,7 +514,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
         {book ? <StoryPlayer project={initial} say={say} suspended={!!sequence} /> :
           skill ? <ShotList project={project} patch={patch} say={say}/> :
           <TemplatePreview video={preview} base={base} template={template} say={say} />}
-        {brief ? <CommercialSetup brief={brief} project={project} patch={patch} catalog={catalog} pricing={pricing} say={say}
+        {brief ? <CommercialSetup pause={()=>preview.current?.pause()} brief={brief} project={project} patch={patch} catalog={catalog} pricing={pricing} say={say}
           review={plan=>{preview.current?.pause();setSequence(plan);}}
           edit={(chosen,offer)=>{
             setProject(kind==='video'?withClipTiming(chosen,offer?.length):chosen);
@@ -587,6 +589,8 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
                 <p className="text-xs text-vx-fg-muted">{say('fileSizeHelp')}</p>
               </fieldset>
             </details>
+            {brief && !images.voice && !project.trim && project.scenes.every((_,i)=>images[i]) &&
+              <CommercialReview brief={brief} project={project} say={say} assembled={images} disabled={locked}/>}
             <MotionCuts project={project} patch={patch} locked={locked} invalidCues={invalidCues} seek={setTime} say={say}/>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className={primary} disabled={locked || !format || invalidCues} onClick={record}>
@@ -605,7 +609,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
               <button type="button" className={button} disabled={locked} onClick={async () => {
                 const link = new URL('/app/templates', window.location.origin);
                 link.searchParams.set('collection', template.group);
-                if(brief) link.searchParams.set('brief',brief.key);
+                if(brief) link.searchParams.set(brief.route || 'brief',brief.key);
                 else if(skill) link.searchParams.set('storySkill',skill.id);
                 else if(projectSlug) link.searchParams.set('motionProject',projectSlug);
                 else link.searchParams.set('motion', template.id);
@@ -648,7 +652,7 @@ export default function MotionStudio({ initial, projectSlug, resume, onClose, ca
               <div ref={toolPanel} className="flex scroll-mt-44 flex-wrap gap-2">
                 {Object.entries({ shop: say('store'), fit: say('transfer'), text: say('transcript'), story:say('guide'), layout:say('designPanel'), mock:say('mockOpen'), camera:say('cameraPanel'), art:say('pictureDesk'), campaign:say('adPanel') }).map(([key,title])=><button key={key} type="button" className={button+' aria-expanded:border-vx-accent'} aria-expanded={tool===key} onClick={()=>setTool(tool===key?'':key)}>{title}</button>)}
               </div>
-              {tool==='story' && <StoryPlanner project={project} images={images} patch={update=>{
+              {tool==='story' && <StoryPlanner pricing={pricing} project={project} images={images} patch={update=>{
                 if (update.scenes) setImages(current => current.slice(0,update.scenes.length));
                 patch(update);
               }} seek={setTime} say={say}/>}
