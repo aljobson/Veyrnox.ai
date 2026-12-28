@@ -47,7 +47,7 @@ function lengthSteps(model, tier) {
   }));
 }
 
-function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, say }) {
+function ModelList({ choices, model, reference, pickClip, pick, nameOf, seconds, tier, priceReady, say }) {
   const [search, setSearch] = useState('');
   const field = useRef(null);
   useEffect(() => { field.current?.focus({ preventScroll: true }); }, []);
@@ -63,7 +63,12 @@ function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, sa
       item.presentation?.audioIncluded && say('sound'), priceReady && (lengths.length > 1 ? creditLabel(price) + ' / ' + outputDurationLabel(item, duration) : creditLabel(price))].filter(Boolean).join(' · ');
     return { item, name, detail };
   });
+  for (const clip of reference?.clips || []) {
+    const label = say('mode.' + clip.mode);
+    rows.push({ ...clip, label, detail: [label, 'MP4 ' + clip.lengths, '720p', clip.price + ' cr'].join(' · ') });
+  }
   const { matches, suggestions } = searchStudioModels(rows, search);
+  const select = row => row.mode ? pickClip(row.mode) : pick(row.item.id);
   return <>
     <label className={styles.search}>
       <Icon name="search" />
@@ -72,14 +77,14 @@ function ModelList({ choices, model, pick, nameOf, seconds, tier, priceReady, sa
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            if (matches.length === 1) pick(matches[0].item.id);
+            if (matches.length === 1) select(matches[0]);
           }
         }} />
     </label>
     <div className={styles.results}>
       <p role="status">{matches.length ? say('models') : say('alternatives')}</p>
-      {(matches.length ? matches : suggestions).map(({ item, name, detail }) => (
-        <button type="button" key={item.id} onClick={() => pick(item.id)} aria-pressed={model.id === item.id}>
+      {(matches.length ? matches : suggestions).map(({ item, name, detail, mode }) => (
+        <button type="button" key={item.id} onClick={() => select({ item, mode })} aria-pressed={model.id === item.id}>
           <span className={styles.tile}><ModelMark model={item} /></span>
           <span><strong>{name}</strong>{detail && <small>{detail}</small>}</span>
           {model.id === item.id && <Icon name="check" />}
@@ -261,7 +266,7 @@ export function StudioPicker(props) {
     </button>
     {panel && <div key={panel} id={panelId} role="group" aria-label={label}
       className={styles.popover} data-panel={panel}>
-      {panel === 'models' ? <ModelList {...props} pick={id => { setModelId(id); close(); }} />
+      {panel === 'models' ? <ModelList {...props} pickClip={key => { close(); reference.choose(key, true); }} pick={id => { setModelId(id); close(); }} />
         : panel === 'settings' ? <Settings {...props} showModels={props.choices.length > 1 ? () => setPanel('models') : null} />
         : props.attached ? <div className={styles.modes}>
           {reference.modes.map(key => <button type="button" key={key} aria-pressed={key === reference.mode}

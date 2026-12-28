@@ -118,9 +118,8 @@ export function nativeEndpoints(model, media) {
   return { image: first, endImage: last };
 }
 
-export function nativeClipOffer(offers, mode, file, seconds) {
+function clipModel(offers, mode) {
   if (!Array.isArray(offers) || typeof mode !== 'string' || !Object.hasOwn(CLIP_OFFER_IDS, mode)) return null;
-  if (!(file instanceof Blob) || file.type !== 'video/mp4' || !file.size) return null;
 
   const id = CLIP_OFFER_IDS[mode];
   const matches = offers.filter((offer) => offer?.id === id);
@@ -133,6 +132,25 @@ export function nativeClipOffer(offers, mode, file, seconds) {
 
   const slot = slots.video;
   if (!isRecord(slot) || slot.required !== true || slot.maxFiles !== 1) return null;
+  return offer;
+}
+
+// A whole-clip action opens its own measured quote. Never add it to text generation.
+export function clipOptions(offers) {
+  return Object.keys(CLIP_OFFER_IDS).flatMap(mode => {
+    const item = clipModel(offers, mode);
+    if (!item) return [];
+    const { minSeconds = 4, maxSeconds = mode === 'extend' ? 6 : 10 } = item.media.video;
+    return [{ item, mode, name: 'Seedance 2.5', lengths: minSeconds + '–' + maxSeconds + 's',
+      price: mode === 'restyle' ? item.credits + '–' + item.credits * 2 : String(item.credits) }];
+  });
+}
+
+export function nativeClipOffer(offers, mode, file, seconds) {
+  if (!(file instanceof Blob) || file.type !== 'video/mp4' || !file.size) return null;
+  const offer = clipModel(offers, mode);
+  if (!offer) return null;
+  const slot = offer.media.video;
   // Local metadata only filters the menu. The server measures the uploaded
   // source independently for admission and pricing.
   if (!Number.isFinite(seconds) || seconds < (slot.minSeconds ?? 4)

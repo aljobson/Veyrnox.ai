@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { checkSettings, reviewGuidance, reviewDefaults, reviewFields, reviewModels, reviewModes } from '../../../../../lib/seedSettings.mjs';
-import { adminControl } from './AdminPanel';
+import { PricingCheck } from './PricingCheck';
+const adminControl = 'min-h-11 rounded-xl border border-vx-border bg-vx-panel px-4 py-2 text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-50';
 
 function Choice({ label, value, options, change }) {
     return <label className="grid min-w-0 gap-1">{label}
@@ -48,6 +49,7 @@ function SettingsDraft({ id, mode }) {
             {reviewGuidance(id, mode, values).map(line => <p key={line}>{line}</p>)}
             {issue && <p>{issue}</p>}
         </div>
+        {!issue && <PricingCheck key={plan} plan={plan} />}
         {!issue && <a className={adminControl + ' mt-4 inline-flex items-center'} download={'veyrnox-' + id + '-' + mode + '.json'}
             href={'data:application/json;charset=utf-8,' + encodeURIComponent(plan)}>Save settings draft</a>}
     </>;
