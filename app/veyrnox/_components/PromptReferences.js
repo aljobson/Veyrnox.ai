@@ -7,7 +7,7 @@ import { publicModelId } from '../../../lib/publicModelIds.js';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { templateImageFileError, writeTemplateMediaHandoff } from '../_lib/templateMediaHandoff';
 import { workflowOffers } from '../_lib/createWorkflows';
-import { nativeClipOffer, nativeEndpoints, referenceModel, referencePlan } from '../_lib/referencePlan.mjs';
+import { clipOptions, nativeClipOffer, nativeEndpoints, referenceModel, referencePlan } from '../_lib/referencePlan.mjs';
 import { useOwnerProofCatalog } from '../_lib/useOwnerProofModels.js';
 import { Icon } from './Icon';
 import styles from './StudioFrame.module.css';
@@ -62,15 +62,15 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
       brief: say(plan.mode === 'extend' ? 'fullExtend' : 'fullRestyle') } : null;
   const blocked = busy || (attached && (!model || music || !priceReady));
 
-  function choose(intent = '') {
-    picking.current = intent;
+  function choose(intent = '', wholeClip = false) {
+    picking.current = { intent, wholeClip };
     const clip = intent === 'extend' || intent === 'restyle';
-    input.current.accept = (clip ? movies : intent === 'animate' ? photos : [...photos, ...movies]).join(',');
+    input.current.accept = wholeClip ? 'video/mp4' : (clip ? movies : intent === 'animate' ? photos : [...photos, ...movies]).join(',');
     input.current.multiple = !clip && intent !== 'animate';
     input.current.click();
   }
 
-  async function add(list, operation = '') {
+  async function add(list, operation = '', wholeClip = false) {
     if (!list.length || music || pending.current) return;
     const batch = Array.from(list);
     const movie = operation === 'extend' || operation === 'restyle';
@@ -84,11 +84,11 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
     const count = operation === 'extend' ? 1 : frameClip ? 2 : batch.reduce((n, file) => n + (movies.includes(file.type) ? 3 : 1),
       items.reduce((n, item) => n + item.frames.length, 0));
     const pair = video && count === 2 && (allPhotos || frameClip) && pairs.length > 0;
-    if (!priceReady || (!offers.length && !pair)) { setError(say('unavailable')); return; }
+    if (!priceReady || (!wholeClip && !offers.length && !pair)) { setError(say('unavailable')); return; }
     const eligible = offers.filter(m => fits(m, count));
     if (pair) eligible.push(...pairs);
-    if (!eligible.length) { setError(say('limit')); return; }
-    const minSide = Math.max(...eligible.map(m => m.media.image.minSide || 0));
+    if (!wholeClip && !eligible.length) { setError(say('limit')); return; }
+    const minSide = wholeClip ? 0 : Math.max(...eligible.map(m => m.media.image.minSide || 0));
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
@@ -115,10 +115,13 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
         }
         controller.signal.throwIfAborted();
       }
+      // An explicit model choice must never fall back to generating from sampled frames.
+      const native = wholeClip && !items.length && nativeClipOffer(clipCatalog, operation, next[0].file, next[0].seconds);
+      if (wholeClip && !native) { setError(say('pickClip')); return; }
       setItems(old => old.concat(next));
       // Only an explicit Frames choice can turn an ordinary photo into an end frame.
       setIntent(operation);
-      setWhole(null);
+      setWhole(native ? { file: next[0].file, modelId: native.id, credits: native.credits } : null);
       // Keep the chosen photo model available when the user adds another photo.
       if (!attached || (video && !allPhotos)) select('');
     } catch {
@@ -167,7 +170,7 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
   };
   const picker = !music && <>
     <input type="file" hidden multiple ref={input} accept={[...photos, ...movies].join(',')} data-testid="prompt-references"
-      onChange={event => { void add(event.target.files, picking.current); event.target.value = ''; }} />
+      onChange={event => { void add(event.target.files, picking.current.intent, picking.current.wholeClip); event.target.value = ''; }} />
     <button type="button" disabled={busy} aria-label={say('reference')} title={say('reference')}
       className={styles.addMedia} onClick={() => choose()}><Icon name="plus" size={18} /></button>
   </>;
@@ -197,5 +200,5 @@ export function usePromptReferences({ video, music, models, say, priceReady, tex
     setError('');
   }
   return { picker, tray, handlers, review, attached, blocked, choices, model, select, fullClip, count: files.length,
-    options: { mode: plan.mode, modes: plan.modes, setMode, choose } };
+    options: { clips: video && priceReady && !attached && !busy ? clipOptions(clipCatalog) : [], mode: plan.mode, modes: plan.modes, setMode, choose } };
 }

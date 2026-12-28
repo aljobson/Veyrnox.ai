@@ -47,6 +47,7 @@ const EDITOR_FLAG = 'veyrnox_editor'; const editorFlag = () => { try { return wi
 const never = () => () => {};
 const savedView = () => readView(window.localStorage);
 const off = () => false;
+const PricingReview = dynamic(() => import('../admin/_components/ModelReview').then(mod => mod.ModelReview), { ssr: false });
 const reviewCosts = () => new URLSearchParams(window.location?.search).get('review') === 'receipts';
 const on = () => true;
 const gridView = () => 'grid';
@@ -282,7 +283,10 @@ export default function Library() {
       <AppNav balance={balance} active="library" readAccount={!!actor} />
       <Main>
       {review && canReview &&
-        <ValidationReceipts key={actor} t={t} />}
+        <div key={actor}>
+          <ValidationReceipts t={t} />
+          <div className="mx-auto max-w-[1500px] px-4 sm:px-8"><PricingReview /></div>
+        </div>}
       {listLive === false && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
           <div role="status" className="rounded-lg border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body flex items-start gap-2">
