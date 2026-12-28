@@ -187,6 +187,17 @@ const cases = {
         assert.equal((await sub(otx)).cycles_granted, 2, 'the newer year goes on');
         await reconcile(u);
     },
+    async 'a second refund event for the same payment is accepted and takes nothing more'() {
+        const { u, otx } = await yearly();
+        await later(u, otx, 3);
+        await sweep();
+        for (const day of [2, 3]) {
+            const refund = await event(u, otx, 'refund', 'cancellation', day);
+            assert.deepEqual([refund.ok, refund.idempotent, refund.status], [true, false, 'ended']);
+            assert.equal(await credits(u), 0);
+        }
+        await reconcile(u);
+    },
     async 'a refund stamped at the same moment as its payment still counts'() {
         const { u, otx } = await yearly();
         await event(u, otx, 'cancel_at_period_end', 'cancellation', 2);
