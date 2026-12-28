@@ -5,11 +5,11 @@ import { drawMotion } from '../_lib/motionRenderer.mjs';
 import { paintStory } from '../_lib/storyIllustration.mjs';
 import { button, field } from './motionControls.js';
 
-export function StoryPoster({book}) {
+export function StoryPoster({book, index = 2}) {
   const canvas = useRef(null);
   useEffect(()=>{
-    paintStory(canvas.current.getContext('2d'),{book,index:2},.42);
-  },[book]);
+    paintStory(canvas.current.getContext('2d'),{book,index},.42);
+  },[book,index]);
   return <canvas ref={canvas} width={512} height={448} aria-hidden="true"
     className="w-full motion-safe:transition-transform motion-safe:group-hover:scale-105" />;
 }
