@@ -87,3 +87,18 @@ test('the price is the cheapest live pack, and a failed read gives none', async 
   assert.equal(await readPackPrice(async () => ({ ok: false, json: async () => ({}) })), null);
   assert.equal(await readPackPrice(async () => { throw new Error('offline'); }), null);
 });
+
+test('packs with no usable price still show the line, and a slow read gives up', async () => {
+  const { readPackPrice } = packsLine(null);
+  for (const body of [{}, null, { packs: [] }, { packs: 'x' }]) {
+    assert.equal(await readPackPrice(async () => ({ ok: true, json: async () => body })), null, JSON.stringify(body));
+  }
+  const stalled = (_url, { signal } = {}) => new Promise((_resolve, reject) => {
+    signal?.addEventListener('abort', () => reject(signal.reason));
+  });
+  const outcome = await Promise.race([
+    readPackPrice(stalled, 20),
+    new Promise((resolve) => { setTimeout(resolve, 2000, 'still waiting'); }),
+  ]);
+  assert.equal(outcome, null);
+});

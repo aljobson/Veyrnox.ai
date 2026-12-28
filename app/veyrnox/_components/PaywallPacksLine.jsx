@@ -5,10 +5,12 @@ import Link from 'next/link';
 import { useI18n } from '../../../components/I18nProvider';
 import { cheapestPackPrice } from '../_lib/creditValue.js';
 
-/** The cheapest live pack's price, or null when it could not be read: the line then quotes no price. */
-export async function readPackPrice(fetcher = fetch) {
+const PRICE_TIMEOUT_MS = 5000;
+
+/** The cheapest live pack's price, or null when it could not be read in time: the line then quotes no price. */
+export async function readPackPrice(fetcher = fetch, timeoutMs = PRICE_TIMEOUT_MS) {
   try {
-    const response = await fetcher('/api/credit-packs');
+    const response = await fetcher('/api/credit-packs', { signal: AbortSignal.timeout(timeoutMs) });
     return response.ok ? cheapestPackPrice((await response.json())?.packs) : null;
   } catch {
     return null;
