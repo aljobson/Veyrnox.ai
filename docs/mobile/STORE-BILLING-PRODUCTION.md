@@ -142,6 +142,8 @@ Only that account's sandbox purchases credit. After review, set the production w
 
 ## 6. Open production sales — owner and release engineer
 
+First settle the moved-subscription case in ADR-0108 amendment 8 ("Open before sales"): a refund or renewal for a subscription restored under a second account must reach the account that holds it.
+
 Set `storeSales` to `true` in the production `APP_RUNTIME_FLAGS` and in `tests/storeBillingSwitches.test.mjs`, merge the pull request and wait for deploy-production to succeed.
 
 ```sh
