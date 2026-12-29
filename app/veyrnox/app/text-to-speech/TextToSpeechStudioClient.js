@@ -151,7 +151,7 @@ export default function TextToSpeechStudio() {
         const credits = submitted.free_allowance === true ? 0 : model.credits;
         const queued = { job_id: submitted.job_id, state: 'queued', credits, model_id: model.id, voice_id: voices.length > 1 ? voiceId : undefined, voice_recipe: { ...settings, modelId, voice: voiceId } };
         (index === 0 ? startJobs : addJob)(queued);
-        pushJobHistory({ idempotent: submitted.idempotent, job_id: submitted.job_id, model_id: model.id, credits, prompt: cleanScript.slice(0, 60), name: voices.length > 1 ? `Audition · ${voice?.label || 'Stock voice'}` : 'Stock voice' });
+        pushJobHistory({ idempotent: submitted.idempotent, job_id: submitted.job_id, model_id: model.id, credits, prompt: cleanScript.slice(0, 60), name: voices.length > 1 ? `Audition · ${voice?.label || 'Stock voice'}` : (cleanScript.slice(0, 40) || 'Stock voice') });
         if (submitted.balance_after != null) setBalance(submitted.balance_after);
       });
       if (started > 0) notifyBalanceChanged();

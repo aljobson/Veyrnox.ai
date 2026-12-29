@@ -326,3 +326,9 @@ test('Smart Cut leads the Library page, ahead of the title, filters and every as
   assert.match(library, /smartCutIntent\s+\? <h2 data-testid="library-title"[^\n]+\n\s+: <h1 data-testid="library-title"/);
   assert.match(entry, /<h1 id="smart-cut-entry-title"/);
 });
+
+test('zero-offset segments never emit negative zero timestamps', () => {
+  const plan = buildSmartCutPlan({ clips: [{ job_id: 'clip-1', name: 'Clip 1', duration: 4 }], pacing: 'snappy' });
+  assert.equal(Object.is(plan.segments[0].start, 0), true, 'segment start must be +0, not -0');
+  assert.equal(plan.segments[0].start.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), '0.0');
+});

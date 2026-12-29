@@ -68,10 +68,10 @@ function Seek({ audio, state, label }) {
  *   labels?: Partial<typeof DEFAULT_LABELS>, onPrevious?: () => void, onNext?: () => void, onClose?: () => void,
  *   hasPrevious?: boolean, hasNext?: boolean, className?: string }} props
  */
-export function AudioBar({ audio, variant = 'inline', title, subtitle, coverUrl, labels, onPrevious, onNext, onClose, hasPrevious = true, hasNext = true, className = '' }) {
+export function AudioBar({ audio, variant = 'inline', title, subtitle, coverUrl, labels, onPrevious, onNext, onClose, hasPrevious = true, hasNext = true, onPlayIntent, className = '' }) {
   const text = { ...DEFAULT_LABELS, ...labels };
   const state = useAudioState(audio);
-  const toggle = () => togglePlay(audio);
+  const toggle = () => { if (onPlayIntent) { onPlayIntent(); return; } togglePlay(audio); };
   const mute = () => toggleMute(audio);
   const repeat = () => toggleLoop(audio);
   const silent = state.muted || state.volume === 0;

@@ -4,15 +4,14 @@ import { localeTag } from '../../../../../lib/i18n/locales.mjs';
 import { tOr } from '../../../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../../../components/I18nProvider';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { VeyCardPeek } from '../../../_components/VeyCardPeek';
 import { OfferHeader, HEADING } from '../../../_components/OfferHeader';
-import { getSession, onSessionChange } from '../../../../lib/authClient';
+import { getSessionRestoreState, getStoredSession, onSessionChange } from '../../../../lib/authClient';
+import { watchNavSession } from '../../../_lib/navSession.mjs';
 import { cancelPublishPlan, getPublishPlan, openPublishBilling, recoverPublishPlan, startPublishPlan } from '../../../../lib/publishPlanClient';
 
-const currentAccount = () => getSession()?.user?.id || '';
-const noAccount = () => '';
 const legalMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const date = (value, locale = 'en') => value ? new Date(value).toLocaleDateString(localeTag(locale, 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const button = 'rounded-full border border-vx-border px-5 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50';
@@ -21,7 +20,10 @@ const intervalName = (value) => ({ week: 'week', month: 'month', year: 'year' }[
 
 export default function PublishPlanPanel() {
   const { t } = useI18n();
-  const account = useSyncExternalStore(onSessionChange, currentAccount, noAccount);
+  const [session, setSession] = useState(undefined);
+  useEffect(() => watchNavSession({ read: getStoredSession, subscribe: onSessionChange, getRestoreState: getSessionRestoreState, onChange: setSession }), []);
+  if (session === undefined) return <p className="text-sm text-vx-fg-muted">{t("cinema.titlePage.loading")}</p>;
+  const account = session?.user?.id || '';
   if (!account) return <div className="rounded-2xl border border-vx-border p-6">
     <p className="mb-4 text-vx-fg-body">{t("app.publish.plan.signIn")}</p>
     <button type="button" className={button} onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</button>
