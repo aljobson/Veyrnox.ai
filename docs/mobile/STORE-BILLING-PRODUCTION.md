@@ -23,7 +23,7 @@ Verify each product's kind, period, USD price and identifier against the generat
 
 ## 2. Configure RevenueCat — owner, RevenueCat dashboard
 
-Attach the iOS products to app `app57f83ace37`. Rebuild offering `credits` to packages `100`, `300`, `1000`; remove the stale `270`, `1200`, `3000` packages. Create offerings `publish` and `generation` and the exact custom package lookup keys printed in the table (Publish: `weekly`, `monthly`, `annual`; Generation: `<family>-monthly`, `<family>-annual`, and `<family>-weekly` on iOS only). Attach the corresponding store product to each package for all customers. Remove stale/empty packages rather than retaining saleable retired products. Named offerings are what the phone reads; a current offering alone is insufficient.
+Attach the iOS products to app `app57f83ace37`. Rebuild offering `credits` to packages `100`, `300`, `1000`; remove the stale `270`, `1200`, `3000` packages. Create offerings `publish`, `generation` and `generation_weekly` and the exact custom package lookup keys printed in the table (Publish: `weekly`, `monthly`, `annual`; Generation: `<family>-monthly`, `<family>-annual`; Generation weekly: `<family>-weekly`. Never put a weekly package in `generation`: released apps refuse that list). Attach the corresponding store product to each package for all customers. Remove stale/empty packages rather than retaining saleable retired products. Named offerings are what the phone reads; a current offering alone is insufficient.
 
 Create active entitlements `publish` and `generation`. Attach exactly the respective Publish and Generation products, with no cross-family attachments and **no entitlement on consumable packs**. Verify each product, package and entitlement in the dashboard.
 
