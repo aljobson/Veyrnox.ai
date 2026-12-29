@@ -1,5 +1,11 @@
 // English strings for features. Add keys here; keep their original wording and placeholders.
 export default {
+    'features.preparePair': 'Choose video and speech from Library',
+    'features.sourceVideo': 'Source video',
+    'features.speechTrack': 'Speech recording',
+    'features.pairHint': 'Choose both files while generation is unavailable. They stay selected on this screen only.',
+    'features.pairReady': 'Video and speech selected. Check availability again to continue.',
+    'features.checkModel': 'Check availability again',
     'features.reuse.kicker': 'CONTINUE CREATING',
     'features.reuse.title': 'Choose a tool for this {kind}',
     'features.reuse.lead': 'Only tools that can use this creation are shown. Your original stays safely in your Library.',

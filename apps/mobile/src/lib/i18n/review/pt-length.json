@@ -960,6 +960,12 @@
     "ratio": 2
   },
   {
+    "id": "compose.untitled",
+    "english": "Untitled post",
+    "translation": "Publicação sem título",
+    "ratio": 1.62
+  },
+  {
     "id": "contacts.all",
     "english": "All",
     "translation": "Todos",

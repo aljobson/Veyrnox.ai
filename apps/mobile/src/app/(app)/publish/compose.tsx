@@ -1,3 +1,4 @@
+import { deletePrivatePost, privatePosts, restorePrivateMedia, savePrivatePost, type PrivatePostDraft } from '../../../lib/privatePostDrafts';
 import { publishPick, resolvePublishPick } from '../../../lib/publishHandoff';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { Text as StatusText } from '../../../components/ui/Text';
@@ -16,13 +17,13 @@ import { presetScopeToken } from '../../../lib/publishPresets';
 import { PublishMediaSelection } from '../../../components/PublishMediaSelection';
 import { PlanLocked } from '../../../components/publish/PlanLocked';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardScreen } from '../../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
-import { fetchCatalog, mediaApi, type CatalogModel } from '../../../lib/media';
+import { fetchCatalog, mediaApi } from '../../../lib/media';
 import { fetchAccounts, publishErrorMessage, type PublishAccount } from '../../../lib/publish';
-import { MAX_TEXT, mediaBlocker, networkLabel, captionWarning, cleanNetworkText, composeErrorMessage, createBody, createPost, mediaTypeOf, validateDraft, type Draft, type When, type YoutubeVisibility } from '../../../lib/publishCompose';
+import { MAX_TEXT, mediaBlocker, networkLabel, captionWarning, cleanNetworkText, composeErrorMessage, createBody, createPost, validateDraft, type Draft, type When, type YoutubeVisibility } from '../../../lib/publishCompose';
 import { confirmSlot, fetchQueues, queueErrorKey, reserveSlot, type PublishQueue } from '../../../lib/publishQueues';
 import { NetworkTextFields, QueuePicker, YoutubeVisibilityChips } from '../../../components/ComposeExtras';
 import { formatLocale, t } from '../../../lib/i18n';
@@ -55,7 +56,15 @@ export default function Compose() {
     // "Publish this" opens the second screen directly, so its Back leaves the page.
     const [handedOff, setHandedOff] = useState(false);
     const posting = step === 'post' && chosen !== null;
-    const showContent = () => { setStep('content'); setHandedOff(false); };
+    function showContent() {
+        // Stay while a post is sending: its progress and any error show on this screen.
+        if (busy) return;
+        // The caption field goes away with this screen, so a draft save waiting for it to finish editing runs now.
+        const pending = afterEditing.current;
+        afterEditing.current = null;
+        pending?.();
+        setStep('content'); setHandedOff(false);
+    }
     const leave = useStepBack(posting && !handedOff, showContent);
     const [accountIds, setAccountIds] = useState<string[]>([]);
 
@@ -67,9 +76,22 @@ export default function Compose() {
     const scopeGeneration = useRef(0), currentApi = useRef(api);
     currentApi.current = api;
     const [scopeNote, setScopeNote] = useState(false);
-    const [text, setText] = useState('');
+    const [text, renderText] = useState('');
     const [mode, setMode] = useState<'now' | 'schedule' | 'queue'>('schedule');
-    const [networkText, setNetworkText] = useState<Record<string, string>>({});
+    const [networkText, renderNetworkText] = useState<Record<string, string>>({});
+    // On a quick save the native input can still be ahead of JS. Finish editing and
+    // use the native final text before writing or telling the user the draft is saved.
+    const captionInput = useRef<ComponentRef<typeof TextInput>>(null);
+    const afterEditing = useRef<(() => void) | null>(null);
+    const captions = useRef({ text: '', networkText: {} as Record<string, string> });
+    function setText(value: string) {
+        captions.current.text = value;
+        renderText(value);
+    }
+    function setNetworkText(value: Record<string, string>) {
+        captions.current.networkText = value;
+        renderNetworkText(value);
+    }
     const [ytVisibility, setYtVisibility] = useState<YoutubeVisibility>('private');
     const [queues, setQueues] = useState<PublishQueue[]>([]);
     const [queueId, setQueueId] = useState<string | null>(null);
@@ -84,12 +106,99 @@ export default function Compose() {
     useAnnouncement(posting ? t('publishParity.media.chosen') : null, { everywhere: true });
     const nothingChosen = chosen === null;
     useEffect(() => { if (nothingChosen) { setStep('content'); setHandedOff(false); } }, [nothingChosen]);
+    const [drafts, setDrafts] = useState<PrivatePostDraft[]>([]);
+    const [editing, setEditing] = useState<string | null>(null);
+    const [loadDraftError, setLoadDraftError] = useState(false);
+    const [draftBusy, setDraftBusy] = useState(false);
+    const working = useRef(false);
+    const scope = presetScopeToken();
+    const generation = scopeGeneration.current;
+    const current = () => scope === presetScopeToken() && generation === scopeGeneration.current && api === currentApi.current;
+    const draftDisabled = draftBusy || preparing || busy;
+
+    useEffect(() => {
+        let active = true;
+        privatePosts(scope).then(items => {
+            if (active && scope === presetScopeToken()) {
+                setDrafts(items); setLoadDraftError(false);
+            }
+        }).catch(() => {
+            if (active && scope === presetScopeToken()) setLoadDraftError(true);
+        });
+        return () => { active = false; };
+    }, [scope, scopeVersion]);
+
+    function applyDraft(item: PrivatePostDraft | null, media: MediaChoice[]) {
+        setEditing(item?.id ?? null); setChoices(media); setText(item?.text ?? '');
+        setNetworkText(gates?.variants && item ? item.networkText : {});
+        setAccountIds([]); setQueueId(null); setDate(''); setTime('');
+        setMode(gates?.schedule ? 'schedule' : 'now'); setYtVisibility('private');
+        presetScope.current = null; setScopeNote(false); setProblem(null);
+    }
+
+    async function draftAction(action: () => Promise<void>) {
+        if (busy || preparingRef.current || working.current || !current()) return;
+        working.current = true; setDraftBusy(true);
+        try { await action(); }
+        catch { if (current()) Alert.alert(t('compose.draftError')); }
+        finally {
+            if (generation === scopeGeneration.current) { working.current = false; setDraftBusy(false); }
+        }
+    }
+
+    function saveDraft() {
+        const input = captionInput.current;
+        if (input?.isFocused()) {
+            afterEditing.current = persistDraft;
+            input.blur();
+            return;
+        }
+        if (!afterEditing.current) persistDraft();
+    }
+
+    function persistDraft() {
+        void draftAction(async () => {
+            const item = await savePrivatePost(scope, editing, choices, captions.current.text, captions.current.networkText);
+            if (!current()) return;
+            setEditing(item.id);
+            setDrafts(old => [item, ...old.filter(row => row.id !== item.id)]);
+            Alert.alert(t('compose.saved'), t('compose.draftHint'));
+        });
+    }
+
+    function openDraft(item: PrivatePostDraft) {
+        const open = () => void draftAction(async () => {
+            const media = await restorePrivateMedia(api, item, uploadsEnabled, current);
+            if (!current()) return;
+            if (media) { applyDraft(item, media); setStep('post'); setHandedOff(false); }
+            else Alert.alert(t('compose.missingMedia'));
+        });
+        if (!choices.length && !text && !Object.values(networkText).some(Boolean)) return open();
+        Alert.alert(t('compose.replace'), t('compose.unsaved'), [
+            { text: t('publish.cancel'), style: 'cancel' },
+            { text: t('compose.open'), onPress: open },
+        ]);
+    }
+
+    function deleteDraft(item: PrivatePostDraft) {
+        Alert.alert(t('compose.deleteTitle'), t('compose.keepMedia'), [
+            { text: t('publish.cancel'), style: 'cancel' },
+            { text: t('compose.delete'), style: 'destructive', onPress: () => void draftAction(async () => {
+                await deletePrivatePost(item);
+                if (!current()) return;
+                setDrafts(old => old.filter(row => row.id !== item.id));
+                if (editing === item.id) setEditing(null);
+            }) },
+        ]);
+    }
 
     useEffect(() => {
         const reset = () => {
             scopeGeneration.current++; prefillAllowed.current = false;
+            afterEditing.current = null; working.current = false; setDraftBusy(false); setDrafts([]); setEditing(null);
+            setLoadDraftError(false); setText(''); setNetworkText({}); setDate(''); setTime(''); setYtVisibility('private');
             setAccountIds([]); setChoices([]); setQueueId(null); setAccounts(null); setQueues([]); setGates(null); setFreePlan(false); setMode('schedule'); setPicks(null); setError(null); setProblem(null);
-            if (presetScope.current) { setText(''); setNetworkText({}); presetScope.current = null; setScopeNote(true); }
+            if (presetScope.current) { presetScope.current = null; setScopeNote(true); }
             setScopeVersion(v => v + 1);
         };
         const userOff = subscribeCacheUser(reset), brandOff = brandStore.subscribe(reset);
@@ -174,7 +283,7 @@ export default function Compose() {
     }
 
     function submit() {
-        if (role === null || !canPublish(role) || !chosen || !accounts || busy || preparingRef.current) return;
+        if (working.current || role === null || !canPublish(role) || !chosen || !accounts || busy || preparingRef.current) return;
         const capturedScope = presetScopeToken(), capturedVersion = scopeGeneration.current;
         const stillCurrent = () => capturedScope === presetScopeToken() && capturedVersion === scopeGeneration.current && api === currentApi.current;
         if (blocker) { setProblem(blocker); return; }
@@ -258,8 +367,21 @@ export default function Compose() {
     return (
         <KeyboardScreen style={styles.screen}>
             <Stack.Screen options={{ title: t('publish.newpost') }} />
+            {draftBusy ? <ActivityIndicator color={colors.accent} /> : null}
             <View testID="compose-pick" style={posting ? styles.away : styles.page}>
-                <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+                <KeyboardFormScrollView pointerEvents={draftBusy ? 'none' : 'auto'} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+                    {loadDraftError ? <StatusText variant="inherit" accessibilityRole="alert" style={styles.error}>{t('compose.draftError')}</StatusText> : null}
+                    {drafts.length ? <>
+                        <Text style={styles.heading} accessibilityRole="header">{t('compose.localDrafts')}</Text>
+                        {drafts.map(item => <View key={item.id} style={[styles.row, editing === item.id && styles.rowOn]}>
+                            <Text style={styles.rowText} numberOfLines={2}>{item.text.trim() || t('compose.untitled')}</Text>
+                            <Text style={styles.muted}>{new Date(item.modified).toLocaleString(formatLocale(undefined))}</Text>
+                            <View style={styles.chips}>
+                                <Button variant="secondary" disabled={draftDisabled} label={t('compose.open')} onPress={() => openDraft(item)} />
+                                <Button variant="secondary" disabled={draftDisabled} label={t('compose.delete')} onPress={() => deleteDraft(item)} />
+                            </View>
+                        </View>)}
+                    </> : null}
                     {scopeNote ? <StatusText variant="inherit" style={styles.muted} accessibilityLiveRegion="polite">{t('publishDepth.presets.scopeCleared')}</StatusText> : null}
                     <Text style={styles.heading} accessibilityRole="header">{t('publish.1Creation')}</Text>
                     {picks.length === 0 ? <><Text style={styles.muted}>{t('publish.nofinishedimagesorvideosyetMake')}</Text><Button variant="secondary" label={t('empty.library.action')} onPress={() => router.push('/create')} /></>
@@ -271,13 +393,13 @@ export default function Compose() {
                 </KeyboardFormScrollView>
                 {chosen ? <View style={styles.next}>
                     {carouselEnabled ? <Text style={styles.muted} accessibilityLiveRegion="polite">{t('app.publish.carousel.limit', { count: choices.length, max: maxMedia })}</Text> : null}
-                    <Button label={t('publishCompose.next')} disabled={preparing} onPress={() => setStep('post')} />
+                    <Button label={t('publishCompose.next')} disabled={preparing || draftBusy} onPress={() => setStep('post')} />
                 </View> : null}
             </View>
-            {posting ? <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            {posting ? <KeyboardFormScrollView pointerEvents={draftBusy ? 'none' : 'auto'} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
                 <ChosenMediaPreview api={api} choice={chosen} />
-                {carouselEnabled ? <PublishMediaSelection items={choices} max={maxMedia} onChange={setChoices} disabled={preparing || busy} /> : null}
-                <Button variant="secondary" label={t('publishCompose.changeContent')} disabled={busy} onPress={showContent} />
+                {carouselEnabled || choices.length > 1 ? <PublishMediaSelection items={choices} max={maxMedia} onChange={setChoices} disabled={preparing || busy} /> : null}
+                <Button variant="secondary" label={t('publishCompose.changeContent')} disabled={busy || draftBusy} onPress={showContent} />
                 {blocker ? <StatusText variant="inherit" style={styles.error} accessibilityRole="alert">{blocker}</StatusText> : null}
                 <Text style={styles.heading} accessibilityRole="header">{t('publish.2Accounts')}</Text>
                 {eligible.length === 0 ? <><Text style={styles.muted}>{t('publish.noconnectedaccountcanpostayet', { value1: chosen.mediaType })}</Text><Button variant="secondary" label={t('connect.title')} onPress={() => router.push('/publish/connect')} /></> : null}
@@ -297,10 +419,20 @@ export default function Compose() {
                         if (scope !== presetScopeToken() || api !== currentApi.current) return;
                         setText(value.text); setAccountIds(gates.multiAccount ? value.accountIds : value.accountIds.slice(0, 1)); setNetworkText({}); presetScope.current = scope; setScopeNote(false);
                     }} /> : null}
-                <TextInput style={styles.input} multiline value={text} onChangeText={setText} placeholder={t('publish.writethecaption')} accessibilityLabel={t('publish.caption')} placeholderTextColor={colors.muted} maxLength={MAX_TEXT} />
+                <TextInput ref={captionInput} style={styles.input} multiline value={text} onChangeText={setText}
+                    onEndEditing={event => {
+                        const pending = afterEditing.current;
+                        afterEditing.current = null;
+                        if (!current()) return;
+                        setText(event.nativeEvent.text);
+                        pending?.();
+                    }}
+                    placeholder={t('publish.writethecaption')} accessibilityLabel={t('publish.caption')} placeholderTextColor={colors.muted} maxLength={MAX_TEXT} />
                 <Text style={styles.muted}>{text.length} / {MAX_TEXT}</Text>
                 {warn ? <Text style={styles.warn}>{warn}</Text> : null}
-                {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText((m) => ({ ...m, [n]: v }))} /> : freePlan ? <PlanLocked message={t('publishCompose.differenttextforeachnetworkneedsthe')} /> : <ThemedText tone="secondary">{t('publishLinks.variantsOffNote')}</ThemedText>}
+                {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText({ ...captions.current.networkText, [n]: v })} /> : freePlan ? <PlanLocked message={t('publishCompose.differenttextforeachnetworkneedsthe')} /> : <ThemedText tone="secondary">{t('publishLinks.variantsOffNote')}</ThemedText>}
+                <Button variant="secondary" label={t(editing ? 'compose.update' : 'compose.save')} disabled={draftDisabled} onPress={saveDraft} />
+                <Text style={styles.muted}>{t('compose.draftHint')}</Text>
                 <NetworkPreviews api={api} accounts={selected} choice={chosen} text={text} networkText={networkText} variants={gates.variants} />
                 {showYoutube ? gates.youtubeVisibility ? <><YoutubeVisibilityChips value={ytVisibility} onChange={setYtVisibility} /><ThemedText tone="secondary">{t(`publishParity.youtube.${ytVisibility}`)}</ThemedText><ThemedText tone="secondary">{t('publishParity.youtube.only')}</ThemedText></> : <ThemedText tone="secondary">{t('publishParity.youtube.publicDefault')}</ThemedText> : null}
 

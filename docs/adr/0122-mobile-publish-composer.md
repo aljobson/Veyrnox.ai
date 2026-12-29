@@ -36,4 +36,6 @@ With up to 24 creations and the device uploads above them, the accounts, text, t
 1. **Content.** The library and device uploads, and nothing about posting. Choosing one item opens the next screen. When several items are allowed (`carouselEnabled`), a Next button stays at the bottom of the screen instead.
 2. **Post.** The chosen media, then accounts, text and time, as before. "Change content" returns to the first screen.
 
+Private drafts on the phone are listed on the first screen. Opening one restores a whole post, so it opens the second; "Save draft" is on the second. Back does nothing while a post is sending, so its progress and any error stay in view.
+
 Back on the second screen (header, edge swipe, Android's Back) returns to the first and keeps the text and accounts; any other way out leaves the page. "Publish this" opens the second screen directly, so its Back leaves the page. The library stays mounted while hidden, so an upload in progress and the loaded pictures are kept. Decisions 2 to 10 are unchanged: what is sent, the confirmation and the idempotency key are the same.

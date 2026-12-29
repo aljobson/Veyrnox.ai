@@ -14,6 +14,7 @@ let mockPanel: React.ComponentProps<typeof PublishUploadPanel>;
 let mockParams: Record<string, string> = {};
 let mockState: Record<string, unknown>;
 const mockRequest = jest.fn(), mockReplace = jest.fn(), mockRelease = jest.fn();
+const mockDocs = new Map<string, string>();
 const mockApi = { request: mockRequest } as unknown as ApiClient;
 const mockJobs = ['one', 'two'].map(name => ({ job_id: name, model_id: 'image', label: `Creation ${name}`, state: 'succeeded', has_asset: true, created_at: '2026-10-21' }));
 jest.mock('../src/components/PublishUploadPanel', () => ({ PublishUploadPanel: (props: React.ComponentProps<typeof PublishUploadPanel>) => { mockPanel = props; return null; } }));
@@ -23,13 +24,14 @@ jest.mock('expo-router', () => ({
     usePreventRemove: (on: boolean, blocked: Blocked) => { mockGuard = { on, blocked }; return mockRelease; },
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'test-key' }));
-jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {}, appStorage: { get: async () => null, set: async () => {}, remove: async () => {} } }));
+jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {}, appStorage: { get: async () => null, set: async () => {}, remove: async () => {} },
+    userDocStorage: { keys: async () => [...mockDocs.keys()], get: async (k: string) => mockDocs.get(k) ?? null, set: async (k: string, v: string) => void mockDocs.set(k, v), remove: async (k: string) => void mockDocs.delete(k) } }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [{ id: 'image', name: 'Image', modality: 'text-to-image' }], mediaApi: () => ({ getAsset: async () => ({ url: 'https://example.test/a.png' }), listJobs: async () => ({ jobs: mockJobs }) }) }));
 void [RN.Pressable, RN.TextInput, RN.Text, RN.View, RN.ScrollView, RN.StyleSheet, RN.ActivityIndicator, RN.KeyboardAvoidingView];
 
 let root: Root, alert: jest.SpyInstance;
 beforeEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; brandStore.set(null); jest.clearAllMocks(); root = createRoot(); mockParams = {};
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; brandStore.set(null); jest.clearAllMocks(); root = createRoot(); mockParams = {}; mockDocs.clear();
     mockState = { brandRole: 'owner', plansEnabled: true, planTier: 'free', accounts: [{ id: 'a', network: 'instagram', display_name: 'Studio a', status: 'active', publishingEnabled: true, supportedMedia: ['image'], carousel: { min: 2, max: 10, types: ['image'] } }] };
     mockRequest.mockImplementation(async (path: string) => path.endsWith('/accounts') ? mockState : {});
     alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
@@ -117,4 +119,30 @@ test('a sent post releases the Back guard before it moves on', async () => {
     await act(async () => alert.mock.calls[0][2].find((b: { onPress?: () => void }) => b.onPress).onPress());
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockRelease.mock.invocationCallOrder[0]).toBeLessThan(mockReplace.mock.invocationCallOrder[0]);
+});
+test('Back waits while a post is sending, so its progress and any error stay in view', async () => {
+    let refuse!: (reason: Error) => void;
+    await start(); await tap('Creation one'); await tap('Studio a');
+    mockRequest.mockImplementation((path: string) => path.endsWith('/accounts') ? Promise.resolve(mockState) : new Promise((_, reject) => { refuse = reject; }));
+    const send = buttons(root, t('publish.postnow2')).find(node => node.props.accessibilityState?.disabled !== undefined)!;
+    await act(async () => send.props.onClick({ nativeEvent: {} }));
+    await act(async () => alert.mock.calls[0][2].find((b: { onPress?: () => void }) => b.onPress).onPress());
+    await goBack(); expect(setupShown()).toBe(true);
+    await act(async () => refuse(new Error('offline')));
+    expect(setupShown()).toBe(true); expect(mockReplace).not.toHaveBeenCalled();
+    await goBack(); expect(setupShown()).toBe(false);
+});
+test('a saved draft is listed with the content, and opening it goes to the posting screen with its caption', async () => {
+    await start(); await tap('Creation one'); await input(root, t('publish.caption'), 'Launch day');
+    await press(root, t('compose.save'));
+    expect(alert).toHaveBeenLastCalledWith(t('compose.saved'), t('compose.draftHint'));
+    expect(mockDocs.size).toBe(1);
+    await act(async () => root.unmount()); root = createRoot();
+    await start();
+    expect(setupShown()).toBe(false); expect(textOf(root.container)).toContain('Launch day');
+    await press(root, t('compose.open'));
+    expect(setupShown()).toBe(true); expect(mockGuard.on).toBe(true);
+    const caption = root.container.queryAll(node => node.props.accessibilityLabel === t('publish.caption'))[0];
+    expect(caption.props.value).toBe('Launch day');
+    await goBack(); expect(setupShown()).toBe(false);
 });
