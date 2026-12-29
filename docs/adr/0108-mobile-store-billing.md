@@ -213,3 +213,14 @@ The owner extends the weekly plans of amendment 13 to Android, with the same pri
 
 - The products belong in the `generation_weekly` offering and carry the `generation` entitlement, as on the iPhone. The readiness check now tells the two apart: before, it expected weekly inside `generation`, which amendment 14 forbids.
 - Nothing is on sale until the three products exist in Google Play and the Android app is released. The Google Play check in amendment 12 still has to be made first.
+
+## Amendment 16 (2026-12-29): production sales open
+
+`storeSales` becomes `true` in the production `APP_RUNTIME_FLAGS`. The app can then open the store's payment sheet. Before this, a purchase stopped before the sheet, so neither a TestFlight tester nor Apple's reviewer could buy.
+
+- The iPhone app is not released, so only TestFlight testers and App Review can reach a Buy button, and both buy in the sandbox without paying. When Apple approves the version, real sales start with its release and need no second switch.
+- Production still ignores sandbox events. A tester's purchase therefore completes on the phone and adds no Credits. Only the App Review account of amendment 5 is credited, once `STORE_REVIEW_USER_ID` is set and the production webhook also receives sandbox events (runbook step 5b). The app must not go to App Review before that works, or the reviewer pays and receives nothing.
+- That secret needs a free text binding and the live Worker used all 128. `FREE_ALLOWANCE_ENABLED` is removed to make room. It was `"false"`, and `lib/freeJob.js` answers off whatever the environment says, so no generation is priced differently.
+- Migrations 0772, 0773 and 0774, which the runbook requires first, are applied in production. Builds 17 to 19, which ignored the sales switch, are no longer in TestFlight.
+- Android stays unsold: its products and app are not released.
+- To close sales, set `storeSales` back to `false`. Recording must stay on for renewals and refunds.

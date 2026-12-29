@@ -11,13 +11,14 @@ const SWITCHES = [
     { name: 'sales', isOn: storeSalesOpen, key: 'storeSales', binding: 'STORE_SALES_ENABLED' },
 ];
 
-test('production records store purchases while sales stay closed, as explicit keys in APP_RUNTIME_FLAGS (ADR-0108 amendment 6)', () => {
+test('production records and sells store purchases, as explicit keys in APP_RUNTIME_FLAGS (ADR-0108 amendments 6 and 16)', () => {
     const flags = JSON.parse(config.vars.APP_RUNTIME_FLAGS);
     assert.equal(flags.storeBilling, true, 'storeBilling is named and on');
-    assert.equal(flags.storeSales, false, 'storeSales is named and off');
+    assert.equal(flags.storeSales, true, 'storeSales is named and on');
     assert.equal(storeBillingEnabled(config.vars), true);
-    assert.equal(storeSalesOpen(config.vars), false);
+    assert.equal(storeSalesOpen(config.vars), true);
     assert.equal(storeSandboxAllowed(config.vars), false, 'production never credits a sandbox purchase');
+    assert.equal(Object.hasOwn(config.vars, 'STORE_REVIEW_USER_ID'), false, 'the App Review account is a secret, never a var');
 });
 
 test('staging keeps recording on and sandbox crediting through its own vars', () => {
