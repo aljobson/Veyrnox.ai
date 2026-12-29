@@ -255,8 +255,9 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
                 transcript: '', language: 'und', chunks: [{ start: 0, end: Math.min(.1, clip.duration), text: t('editorParity.music') }],
             } })) : output.inputs;
             const musicPlan = musicVideo ? musicVideoPlan(inputs) : null;
-            const compare = !musicVideo && !multipleReels && !script.trim() && !notes.trim() && !revisionMode
-                && preset === 'balanced' && ['auto', 'en'].includes(settings.language)
+            const compare = !musicVideo && !multipleReels && !script.trim() && !notes.trim()
+                && ((!revisionMode && preset === 'balanced') || (revisionMode === 'shorter' && preset === 'punchy'))
+                && ['auto', 'en'].includes(settings.language)
                 && new Set(clips.map(c => c.media.id)).size === clips.length;
             const planned = musicPlan ? { ok: true as const, plan: musicPlan } : buildBestCutPlanResult(inputs, script, preset, 30, compare, revisionMode === 'shorter');
             if (!planned.ok) {
