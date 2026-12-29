@@ -2,6 +2,7 @@ import type { ApiClient } from './api';
 import { t } from './i18n';
 import { kindOf } from './media';
 import type { PublishAccount } from './publish';
+import { effectiveAccountStatus } from './publishDashboard';
 
 // ADR-0122: the Publish composer. Everything that decides what is sent lives here so it can be tested;
 // the server stays the authority on every rule (plan, networks, media), these checks only save a round trip.
@@ -85,7 +86,7 @@ export function mediaTypeOf(modality: string): MediaType | null {
 }
 
 export const eligibleAccounts = (accounts: readonly PublishAccount[], media: MediaType): PublishAccount[] =>
-    accounts.filter((a) => a.status === 'active' && a.publishingEnabled && a.supportedMedia.includes(media));
+    accounts.filter((a) => effectiveAccountStatus(a) === 'active' && a.publishingEnabled && a.supportedMedia.includes(media));
 
 export function captionWarning(text: string, networks: readonly string[]): string | null {
     for (const n of networks) {
