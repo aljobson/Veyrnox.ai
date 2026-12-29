@@ -7,7 +7,7 @@
 
 import { readBoundedBody } from '../../lib/boundedBody.js';
 import { putObject, sha256Hex } from './r2.js';
-import { sniffProviderOutputType } from '../../lib/providerOutputType.js';
+import { normalizeStreamingWav, sniffProviderOutputType } from '../../lib/providerOutputType.js';
 import { flacToWav, looksLikeFlac } from '../../lib/flacToWav.js';
 import { errorReason } from '../../lib/logReasons.js';
 
@@ -173,6 +173,7 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
             // format is stored as a download rather than as something a
             // browser will render.
             contentType = sniffProviderOutputType(bytes) || 'application/octet-stream';
+            if (contentType === 'audio/wav') normalizeStreamingWav(bytes);
             if (convertFlac && looksLikeFlac(bytes)) {
                 try {
                     bytes = flacToWav(bytes).wav;

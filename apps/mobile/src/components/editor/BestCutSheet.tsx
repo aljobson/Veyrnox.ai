@@ -46,7 +46,7 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
 type Result = { timeline: Timeline; before: Timeline; plan: BestCutPlan | null; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number };
-type Props = { canvasAspect?: Timeline['aspect']; api: ApiClient; projectId: string; quote: SpeechQuote | null; timeline?: Timeline; localMediaUris?: Record<string, string>; initialNotes?: string; onClose(): void; onOpenBatch?(): void; onApply(result: Result): DocumentApplyResult };
+type Props = { canvasAspect?: Timeline['aspect']; api: ApiClient; projectId: string; quote: SpeechQuote | null; timeline?: Timeline; localMediaUris?: Record<string, string>; revisionMode?: 'shorter' | 'educational' | 'vlog'; onClose(): void; onOpenBatch?(): void; onApply(result: Result): DocumentApplyResult };
 type LocalVideo = { uri: string; size?: number | null; durationSeconds?: number | null; mimeType?: string | null; name?: string | null; width?: number | null; height?: number | null };
 export function bestCutVideoMime(asset: Pick<LocalVideo, 'mimeType' | 'name' | 'uri'>): 'video/mp4' | 'video/quicktime' | null {
     const raw = String(asset.mimeType || '').split(';')[0].trim().toLowerCase();
@@ -68,7 +68,7 @@ function startingShape(timeline: Timeline | undefined, canvasAspect: Timeline['a
     if (timeline.video.length) return timeline.aspect || '9:16';
     return canvasAspect === '16:9' ? 'source' : canvasAspect;
 }
-export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: initialQuote, timeline, localMediaUris = {}, initialNotes = '', onClose, onOpenBatch, onApply }: Props) {
+export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: initialQuote, timeline, localMediaUris = {}, revisionMode, onClose, onOpenBatch, onApply }: Props) {
     const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const links = useAssetLinks(api);
@@ -77,7 +77,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
     const [consentGate] = useState(() => { const gate = createConsentGate(secureStorage, 'best-cut-2026-11-v1'); gate.setUser(account); return gate; });
     const [clips, setClips] = useState<BestCutClip[]>([]), [libraryOpen, setLibraryOpen] = useState(false);
     const [quote, setQuote] = useState(initialQuote), [balance, setBalance] = useState<number | null>(null);
-    const [script, setScript] = useState(''), [notes, setNotes] = useState(initialNotes), [preset, setPreset] = useState<BestCutPreset>('balanced');
+    const [script, setScript] = useState(''), [notes, setNotes] = useState(''), [preset, setPreset] = useState<BestCutPreset>(revisionMode === 'shorter' ? 'punchy' : revisionMode ?? 'balanced');
     const [shape, setShape] = useState<Timeline['aspect']>(() => startingShape(timeline, canvasAspect));
     const [musicVideo, setMusicVideo] = useState(false), [multipleReels, setMultipleReels] = useState(false), [outputCount, setOutputCount] = useState(2);
     const notificationRequested = useRef(false);
@@ -205,13 +205,6 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
     }
     const before = () => bestCutBefore(clips.map(c => c.media));
     const uris = () => Object.fromEntries(clips.flatMap(c => c.file ? [[c.media.id, c.file.file]] : []));
-    const effectivePreset = (): BestCutPreset => {
-        const direction = notes.toLowerCase();
-        if (/shorter|strongest|snappy/.test(direction)) return 'punchy';
-        if (/longer|more context|calmer|less expressive|relaxed/.test(direction)) return 'educational';
-        if (/more visual|visually strong|reaction/.test(direction)) return 'vlog';
-        return preset;
-    };
     const enableReadyNotification = async () => {
         try {
             const permission = await Notifications.requestPermissionsAsync();
@@ -262,10 +255,10 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
                 transcript: '', language: 'und', chunks: [{ start: 0, end: Math.min(.1, clip.duration), text: t('editorParity.music') }],
             } })) : output.inputs;
             const musicPlan = musicVideo ? musicVideoPlan(inputs) : null;
-            const compare = !musicVideo && !multipleReels && !script.trim() && !notes.trim() && !initialNotes.trim()
-                && preset === 'balanced' && effectivePreset() === 'balanced' && ['auto', 'en'].includes(settings.language)
+            const compare = !musicVideo && !multipleReels && !script.trim() && !notes.trim() && !revisionMode
+                && preset === 'balanced' && ['auto', 'en'].includes(settings.language)
                 && new Set(clips.map(c => c.media.id)).size === clips.length;
-            const planned = musicPlan ? { ok: true as const, plan: musicPlan } : buildBestCutPlanResult(inputs, script, effectivePreset(), 30, compare);
+            const planned = musicPlan ? { ok: true as const, plan: musicPlan } : buildBestCutPlanResult(inputs, script, preset, 30, compare, revisionMode === 'shorter');
             if (!planned.ok) {
                 setMessage(planned.code === 'unit_exceeds_budget'
                     ? t('app.smartCut.error.unitExceedsBudget', messageParameters(planned.parameters))

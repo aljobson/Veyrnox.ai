@@ -16,7 +16,7 @@ import { createServer } from 'node:http';
 import { deflateSync } from 'node:zlib';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -178,6 +178,16 @@ function ensureClip() {
     return out;
 }
 
+function jobAsset(job, origin) {
+    const asset = qaAsset(job, origin, true);
+    if (asset.mime_type === 'image/png') asset.size_bytes = PNG.length;
+    if (asset.mime_type === 'video/mp4') {
+        const file = ensureClip();
+        if (file) asset.size_bytes = statSync(file).size;
+    }
+    return asset;
+}
+
 const CATALOG = [
     { id: 'video-agent', name: 'Video Agent', modality: 'brief-to-video', credits: 841, gated: false, durations: [], capabilities: { inputs: { brief: { type: 'string' } }, media: {} } },
     { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 5, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
@@ -282,7 +292,7 @@ createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-length': buf.length });
         return res.end(buf);
     }
-    if (path === '/asset.png') { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(PNG); }
+    if (path === '/asset.png') { res.writeHead(200, { 'content-type': 'image/png', 'content-length': PNG.length }); return res.end(PNG); }
     if (path === '/api/v1/music/songs' && req.method === 'GET') return send(res, 200, { songs: state.musicLibraryFixture === 'empty' ? [] : [...MUSIC_SONGS, ...mockMusicRemixSongs] });
     if ((m = path.match(/^\/api\/v1\/music\/songs\/([0-9a-f-]+)$/i)) && req.method === 'GET') {
         const song = MUSIC_SONG_DETAILS.get(m[1].toLowerCase());
@@ -629,7 +639,7 @@ createServer(async (req, res) => {
     }
     if (path === '/api/v1/projects' && req.method === 'POST') {
         if (typeof body.name !== 'string' || !body.name.trim()) return send(res, 400, { error: { code: 'INVALID_NAME', message: 'Project name must contain 1-120 characters.', requestId: 'mock' } });
-        const made = { id: `c${Date.now().toString(16).padStart(7, '0')}-3333-4333-8333-333333333333`, workspace_id: body.workspace_id, owner_id: 'u1', name: body.name.trim(), version: 1, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        const made = { id: randomUUID(), workspace_id: body.workspace_id, owner_id: 'u1', name: body.name.trim(), version: 1, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
         PROJECTS.push(made);
         return send(res, 201, { project: made, idempotent: false });
     }
@@ -1126,11 +1136,11 @@ createServer(async (req, res) => {
         }
         const part = !state.deleted.has(m[1]) && musicVideoJob(m[1]);
         if (part && !m[2]) return send(res, 200, part);
-        if (part?.state === 'succeeded') return send(res, 200, qaAsset({ kind: 'text-to-video' }, url.origin));
+        if (part?.state === 'succeeded') return send(res, 200, jobAsset({ kind: 'text-to-video' }, url.origin));
         const j = state.jobs.find((x) => x.id === m[1]);
         if (!j) return send(res, 404, { error: 'not_found' });
         if (!m[2]) return send(res, 200, { state: jobState(j), credits: j.credits, model_id: j.model_id });
-        return send(res, 200, qaAsset(j, url.origin));
+        return send(res, 200, jobAsset(j, url.origin));
     }
     return send(res, 404, { error: 'not_found' });
 }).listen(PORT, () => console.log(`mock server on http://localhost:${PORT}`));

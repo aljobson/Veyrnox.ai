@@ -39,10 +39,10 @@ export function qaAssetKind(job) {
     const output = job.kind.split('-to-').at(-1);
     return /audio|speech|music/.test(output) ? 'audio' : output.includes('video') ? 'video' : 'image';
 }
-export function qaAsset(job, origin) {
+export function qaAsset(job, origin, includeSize = false) {
     const kind = qaAssetKind(job);
     const [file, mime_type] = { audio: ['audio.wav', 'audio/wav'], video: ['clip.mp4', 'video/mp4'], image: ['asset.png', 'image/png'] }[kind];
-    return { url: `${origin}/${file}`, mime_type, expires_in: 900 };
+    return { url: `${origin}/${file}`, mime_type, expires_in: 900, ...(includeSize && kind === 'audio' ? { size_bytes: audio.length } : {}) };
 }
 export function mockQaJobs(req, res, url, jobs, jobState, catalog) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
