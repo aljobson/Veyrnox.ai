@@ -43,13 +43,13 @@ export function cadenceSaving(plan: DisplayPackage, plans: readonly DisplayPacka
 }
 export const cadenceSavingLine = (saving: CadenceSaving | null): string | null => saving
     ? t(saving.against === 'week' ? 'creditsPage.saveVsWeekly' : 'creditsPage.yearlySave', { pct: saving.pct }) : null;
-/** "Monthly −37%": the saving of the chosen tier on the period switch, else of the recommended or first tier. */
-export function cadenceLabel(interval: Interval, chosenId: string | null | undefined, plans: readonly DisplayPackage[]): string {
+/** "Monthly −37%": the saving of the chosen tier on the period switch, else of the recommended or first tier. The tabs show it on its own line (`separator` "\n"); a screen reader gets one phrase. */
+export function cadenceLabel(interval: Interval, chosenId: string | null | undefined, plans: readonly DisplayPackage[], separator: ' ' | '\n' = ' '): string {
     const tier = (plans.find(p => p.id === chosenId) ?? plans.find(isRecommendedPlan) ?? plans[0])?.generationPlan;
     const label = t(CADENCE_COPY[interval].label);
     const plan = plans.find(p => p.interval === interval && p.generationPlan === tier);
     const saving = plan ? cadenceSaving(plan, plans) : null;
-    return saving ? `${label} \u2212${formatNumber(saving.pct)}%` : label;
+    return saving ? `${label}${separator}\u2212${formatNumber(saving.pct)}%` : label;
 }
 export function subscriptionSavingPercent(plan: DisplayPackage, credits: number | undefined, packs: readonly DisplayPackage[]): number | null {
     const rates = packRates(packs);

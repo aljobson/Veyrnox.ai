@@ -43,6 +43,9 @@ describe('with a weekly plan, monthly and yearly are compared with a year of wee
         expect(cadenceLabel('month', null, plans.filter(p => p.generationPlan === 'plus'))).toBe('Monthly \u221231%');
         expect(cadenceLabel('month', null, plans.filter(p => p.interval !== 'week'))).toBe('Monthly');
     });
+    test('a tab can put the saving on its own line, and a tab without one stays a single line', () => {
+        expect(['week', 'month', 'year'].map(i => cadenceLabel(i as 'week', null, plans, '\n'))).toEqual(['Weekly', 'Monthly\n\u221237%', 'Yearly\n\u221249%']);
+    });
     test('a longer plan that is not cheaper claims no saving', () => {
         expect(cadenceSaving(at('lite', 'month', 17.29), plans)).toBeNull();
         expect(cadenceSaving({ ...plans[1], currencyCode: 'GBP' }, plans)).toBeNull();

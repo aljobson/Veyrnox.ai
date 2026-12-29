@@ -1,4 +1,5 @@
 export * from './Text';
+export * from './fitLabel';
 export * from './Icon';
 export * from './IconLabel';
 export * from './Button';
