@@ -7,6 +7,7 @@ export const RETIRED_GENERATION_PRODUCTS = new Set(['monthly', 'annual'].flatMap
     `ai.veyrnox.generation.ultra.${interval}`, `ai.veyrnox.generation.ultra.${interval}:${interval}`,
 ]));
 
+const CATALOG_SIZE = 30;
 const schema = new URL('../packages/db/schema/supabase/', import.meta.url);
 const sql = name => readFileSync(new URL(name + '.sql', schema), 'utf8').replace(/--[^\n]*/g, '');
 function section(source, pattern, label) {
@@ -80,7 +81,7 @@ export function storeBillingCatalog() {
         if (!plan || plan.price_usd_cents !== price) throw new Error('0637 plan no longer matches the catalog');
         plan.credits = credits;
     }
-    // 0776 (ADR-0108 amendment 13): weekly plans, App Store only.
+    // 0776 (ADR-0108 amendment 13): weekly plans. Their Google Play products are mapped in 0783.
     const weekly = sql('0776_weekly_store_plans');
     for (const [id, price, credits] of rows(section(weekly, /FROM \(VALUES([\s\S]*?)\) AS v\(id, price, credits\)/, '0776 weekly plans'))) {
         generation.set(id, { id, billing_interval: 'week', price_usd_cents: price, credits, active: true });
@@ -105,15 +106,17 @@ export function storeBillingCatalog() {
     }
     const catalog = packs.map(([, store, credits, price, productId]) => ({ store, productId,
         kind: 'consumable', credits, plan: null, period: null, priceUsdCents: price,
-        offering: 'credits', package: productId.split('.').at(-1) }));
-    const addPlan = (store, productId, planId, offering) => {
-        const plan = (offering === 'generation' ? generation : publish).get(planId);
+        offering: 'credits', entitlement: null, package: productId.split('.').at(-1) }));
+    const addPlan = (store, productId, planId, entitlement) => {
+        const plan = (entitlement === 'generation' ? generation : publish).get(planId);
         if (!plan) throw new Error(`Unknown mapped plan: ${planId}`);
         if (!plan.active || RETIRED_GENERATION_PRODUCTS.has(productId)) return;
-        const suffix = productId.split(':')[0].split('.').slice(offering === 'generation' ? -2 : -1).join('-');
+        const suffix = productId.split(':')[0].split('.').slice(entitlement === 'generation' ? -2 : -1).join('-');
+        // Released apps refuse a weekly package in `generation`, so weekly has its own offering (amendment 14).
+        const offering = entitlement === 'generation' && plan.billing_interval === 'week' ? 'generation_weekly' : entitlement;
         catalog.push({ store, productId, kind: 'auto-renewable subscription', credits: plan.credits ?? null,
             plan: plan.id, period: plan.billing_interval, priceUsdCents: plan.price_usd_cents,
-            offering, package: suffix });
+            offering, entitlement, package: suffix });
     };
     for (const [product, plan] of rows(section(sql('0346_store_publish_subscriptions'), /FROM \(VALUES([\s\S]*?)\) AS m\(product, plan\)/, 'Publish mapping'))) {
         addPlan('ios', product, plan, 'publish');
@@ -123,15 +126,17 @@ export function storeBillingCatalog() {
         const productId = `ai.veyrnox.generation.${family}.${storeInterval}`;
         if (!removedIos.has(productId)) addPlan('ios', productId, `${family}-${planInterval}`, 'generation');
     }
-    for (const [store, product, plan] of rows(section(weekly, /INSERT INTO public\.credit_subscription_store_products \(channel, store_product_id, plan_id\)\s*VALUES([\s\S]*?)ON CONFLICT/, '0776 weekly mapping'))) {
-        addPlan(store, product, plan, 'generation');
+    for (const source of [weekly, sql('0783_weekly_play_store_plans')]) {
+        for (const [store, product, plan] of rows(section(source, /INSERT INTO public\.credit_subscription_store_products \(channel, store_product_id, plan_id\)\s*VALUES([\s\S]*?)ON CONFLICT/, 'weekly mapping'))) {
+            addPlan(store, product, plan, 'generation');
+        }
     }
     // 0394's qualified Play identifiers are the saleable products. Unqualified historical
     // mappings remain valid for settlement, but are not additional products to create.
     for (const match of parity.matchAll(/FROM \(VALUES([^;]*?)\) AS mapping\(product_id, plan_id\)/g)) {
         for (const [product, plan] of rows(match[1])) addPlan('android', product, plan, product.includes('.generation.') ? 'generation' : 'publish');
     }
-    if (catalog.length !== 27 || new Set(catalog.map(p => `${p.store}:${p.productId}`)).size !== 27) {
+    if (catalog.length !== CATALOG_SIZE || new Set(catalog.map(p => `${p.store}:${p.productId}`)).size !== CATALOG_SIZE) {
         throw new Error('Catalog mapping shape changed; review the SQL reader');
     }
     return catalog.sort((a, b) => a.store.localeCompare(b.store) || a.productId.localeCompare(b.productId));

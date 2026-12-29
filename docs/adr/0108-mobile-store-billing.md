@@ -206,3 +206,10 @@ The app can now show weekly beside monthly and yearly, and names what monthly an
 - The public plan list gains `store_plans`: the active weekly plans that have a store product, from `list_store_weekly_plans` (0780). `plans` is unchanged, so the website and released apps see what they saw before. The signed-in website read does not carry it. A failed read leaves the field out, and the app then withholds weekly and sells the rest.
 - A saving compares a year of payments: 52 weekly, 12 monthly or 1 yearly, from the store's own prices in the person's currency, rounded down. Without a weekly plan, yearly is compared with monthly as before and monthly claims nothing. The Superwall paywall uses the same sum.
 - Monthly stays the opening choice.
+
+## Amendment 15 (2026-12-29): weekly plans on Google Play
+
+The owner extends the weekly plans of amendment 13 to Android, with the same prices, credits and 3-day trial. Migration 0783 maps `ai.veyrnox.generation.{lite,starter,plus}.weekly:weekly` to the plans of 0776. No price, plan or settlement code changes. This replaces the "App Store only" line of amendment 13; the website still does not sell weekly.
+
+- The products belong in the `generation_weekly` offering and carry the `generation` entitlement, as on the iPhone. The readiness check now tells the two apart: before, it expected weekly inside `generation`, which amendment 14 forbids.
+- Nothing is on sale until the three products exist in Google Play and the Android app is released. The Google Play check in amendment 12 still has to be made first.

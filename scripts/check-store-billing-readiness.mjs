@@ -89,7 +89,7 @@ export function checkReadiness(snapshot, { store = 'ios', stage = 'selling', wor
             check(Boolean(pkg?.products.some(entry => unwrap(entry).id === p.id && (entry.eligibility_criteria == null || entry.eligibility_criteria === 'all'))),
                 `${label}: ${row.offering}/${row.package} contains product for all customers`);
             const actualEntitlements = snapshot.entitlements.filter(e => e.products.some(entry => unwrap(entry).id === p.id)).map(e => e.lookup_key).sort();
-            const wanted = row.kind === 'consumable' ? [] : [row.offering];
+            const wanted = row.entitlement ? [row.entitlement] : [];
             check(JSON.stringify(actualEntitlements) === JSON.stringify(wanted), `${label}: exact entitlements ${wanted.join(',') || 'none'}`);
         }
     }
@@ -100,7 +100,7 @@ export function checkReadiness(snapshot, { store = 'ios', stage = 'selling', wor
             const p = unwrap(entry);
             if (!inScope(p)) continue;
             if (name === 'generation' && RETIRED_GENERATION_PRODUCTS.has(p.store_identifier)) continue;
-            check(expected.some(row => row.offering === name && row.store === appStore.get(p.app_id) && row.productId === p.store_identifier),
+            check(expected.some(row => row.entitlement === name && row.store === appStore.get(p.app_id) && row.productId === p.store_identifier),
                 `${name} entitlement has no wrong product: ${safe(p.store_identifier)}`);
         }
     }

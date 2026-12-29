@@ -32,6 +32,12 @@ test('products outside offerings, stale packages, wrong types and archived produ
         const data = fixture(); mutate(data); assert.equal(check(data).ok, false);
     }
 });
+test('a weekly package in the generation offering fails, because released apps refuse that list', () => {
+    const data = fixture();
+    const weekly = data.offerings.find(o => o.lookup_key === 'generation_weekly');
+    data.offerings.find(o => o.lookup_key === 'generation').packages.push(weekly.packages.pop());
+    for (const store of ['ios', 'android']) assert.equal(check(data, { store }).ok, false, store);
+});
 test('webhook requires production URL, scope and all handled event types', () => {
     for (const mutate of [d => d.webhooks[0].event_types.pop(), d => d.webhooks[0].environment = 'sandbox',
         d => d.webhooks[0].url += '/wrong', d => d.webhooks[0].app_id = 'app_android']) {
@@ -101,7 +107,7 @@ test('API reader follows pagination, reads attachment endpoints and strips sensi
         return { ok: true, json: async () => ({ items, next_page: path === 'products' && !u.searchParams.has('starting_after') ? '/v2/projects/fixture/products?starting_after=first' : null }) };
     };
     const result = await revenueCatSnapshot({ key: 'fixture-only', project: 'fixture', fetchImpl });
-    assert.equal(check(result).ok, true); assert.equal(result.products.length, 27);
+    assert.equal(check(result).ok, true); assert.equal(result.products.length, 30);
     assert.ok(!JSON.stringify(result).includes('REDACTED'));
     paths.length = 0; await revenueCatSnapshot({ key: 'fixture-only', project: 'fixture', stage: 'catalog', fetchImpl });
     assert.ok(!paths.includes('integrations/webhooks'));

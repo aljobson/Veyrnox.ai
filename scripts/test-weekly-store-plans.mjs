@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0776: weekly App Store plans. A paid week grants its credits once, they end with the week, and a refund takes back
+// 0776 and 0783: weekly App Store and Google Play plans. A paid week grants its credits once, they end with the week, and a refund takes back
 // what is left. The website's plan list leaves weekly out.
 // Runs against the disposable full migration replay and rolls every fixture back.
 import assert from 'node:assert/strict';
@@ -130,10 +130,26 @@ const cases = {
         await q('ROLLBACK TO SAVEPOINT repeat');
         assert.deepEqual([await credits(u), await grants(u)], [WEEKLY.starter, 1]);
     },
-    async 'a weekly product on Google Play is not mapped, so it credits nobody'() {
+    async 'a weekly plan bought on Google Play is credited once, renewed and refunded like an App Store one'() {
+        for (const [plan, expected] of Object.entries(WEEKLY)) {
+            const u = await user();
+            const play = (id, action, type, ends, occurred) => rpc('public.apply_store_generation_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+                [u.customer, 'android', `ai.veyrnox.generation.${plan}.weekly:weekly`, u.otx, id, action, type, at(ends), at(occurred), null]);
+            const id = `evt_${hex()}`;
+            assert.equal((await play(id, 'activate', 'initial_purchase', 1, -6)).ok, true, plan);
+            assert.equal((await play(id, 'activate', 'initial_purchase', 1, -6)).idempotent, true, plan);
+            assert.deepEqual([await credits(u), await grants(u)], [expected, 1], plan);
+            assert.equal((await play(`evt_${hex()}`, 'activate', 'renewal', 7, -1)).ok, true, plan);
+            assert.deepEqual([await credits(u), await grants(u)], [expected, 2], `${plan} does not roll over`);
+            assert.equal((await play(`evt_${hex()}`, 'refund', 'refund', 7, 0)).ok, true, plan);
+            assert.equal(await credits(u), 0, plan);
+            await reconcile(u);
+        }
+    },
+    async 'a Google Play identifier without its base plan is not mapped, so it credits nobody'() {
         const u = await user();
         const r = await rpc('public.apply_store_generation_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [u.customer, 'android',
-            'ai.veyrnox.generation.starter.weekly:weekly', u.otx, `evt_${hex()}`, 'activate', 'initial_purchase', at(6), at(-1), null]);
+            'ai.veyrnox.generation.starter.weekly', u.otx, `evt_${hex()}`, 'activate', 'initial_purchase', at(6), at(-1), null]);
         assert.deepEqual([r.ok, r.code, await credits(u)], [false, 'PLAN_NOT_FOUND', 0]);
     },
     async 'a weekly plan has no monthly schedule, so the yearly sweep never credits it'() {
@@ -166,7 +182,9 @@ const cases = {
 async function replayChangesNothing() {
     const read = () => q("SELECT id, price_usd_cents, credits, active FROM public.credit_subscription_plans WHERE billing_interval='week' ORDER BY id");
     const before = await read();
-    await c.query(await readFile(new URL('../packages/db/schema/supabase/0776_weekly_store_plans.sql', import.meta.url), 'utf8'));
+    for (const name of ['0776_weekly_store_plans', '0783_weekly_play_store_plans']) {
+        await c.query(await readFile(new URL(`../packages/db/schema/supabase/${name}.sql`, import.meta.url), 'utf8'));
+    }
     assert.deepEqual(await read(), before);
     assert.deepEqual(before.filter((p) => p.active).map((p) => [p.id, p.credits]),
         [['lite-weekly', WEEKLY.lite], ['plus-weekly', WEEKLY.plus], ['starter-weekly', WEEKLY.starter]]);
