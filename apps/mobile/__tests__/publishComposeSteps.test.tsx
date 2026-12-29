@@ -26,7 +26,7 @@ jest.mock('expo-router', () => ({
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'test-key' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {}, appStorage: { get: async () => null, set: async () => {}, remove: async () => {} },
     userDocStorage: { keys: async () => [...mockDocs.keys()], get: async (k: string) => mockDocs.get(k) ?? null, set: async (k: string, v: string) => void mockDocs.set(k, v), remove: async (k: string) => void mockDocs.delete(k) } }));
-jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [{ id: 'image', name: 'Image', modality: 'text-to-image' }], mediaApi: () => ({ getAsset: async () => ({ url: 'https://example.test/a.png' }), listJobs: async () => ({ jobs: mockJobs }) }) }));
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [{ id: 'image', name: 'Image', modality: 'text-to-image' }], mediaApi: () => ({ getAsset: async () => ({ url: 'https://example.test/a.png' }), listJobs: async () => ({ jobs: mockJobs }), getJob: async (id: string) => mockJobs.find(job => job.job_id === id) }) }));
 void [RN.Pressable, RN.TextInput, RN.Text, RN.View, RN.ScrollView, RN.StyleSheet, RN.ActivityIndicator, RN.KeyboardAvoidingView];
 
 let root: Root, alert: jest.SpyInstance;
