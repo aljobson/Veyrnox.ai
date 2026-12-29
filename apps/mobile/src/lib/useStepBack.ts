@@ -6,8 +6,9 @@ const STAYED_MS = 1000;
 const BACK_ACTIONS = new Set(['GO_BACK', 'POP']);
 
 /**
- * For a second step drawn on the same route: while `active`, the header's Back, the edge swipe and Android's Back call
- * `onBack` instead of closing the page. Any other way out is let through. Leave the page from code with the returned function.
+ * For a second step drawn on the same route: while `active`, the header's Back and Android's Back call `onBack` instead of
+ * closing the page, and the iOS edge swipe does nothing. Any other way out is let through. Leave the page from code with
+ * the returned function.
  */
 export function useStepBack(active: boolean, onBack: () => void): (navigate: () => void) => void {
     const [leaving, setLeaving] = useState(false);
