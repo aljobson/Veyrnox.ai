@@ -18,7 +18,7 @@ const mockApi = { request: mockRequest } as unknown as ApiClient;
 const mockJobs = [{ job_id: 'image-job', model_id: 'image', label: 'Creation image', state: 'succeeded', has_asset: true, created_at: '2026-10-21' }, { job_id: 'video-job', model_id: 'video', label: 'Creation video', state: 'succeeded', has_asset: true, created_at: '2026-10-21' }];
 let mockState: Record<string, unknown>;
 jest.mock('../src/lib/usePublishApi', () => ({ usePublishApi: () => mockApi }));
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams, useRouter: () => ({ replace: jest.fn(), push: mockPush }) }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams, useRouter: () => ({ replace: jest.fn(), push: mockPush }), usePreventRemove: () => () => {} }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'test-key' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {}, appStorage: { get: async () => null, set: async () => {}, remove: async () => {} } }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [{ id: 'image', name: 'Image', modality: 'text-to-image' }, { id: 'video', name: 'Video', modality: 'text-to-video' }], mediaApi: () => ({ getJob: (...args: unknown[]) => mockGetJob(...args), listJobs: async () => ({ jobs: mockJobs }), getAsset: (...args: unknown[]) => mockAsset(...args) }) }));
