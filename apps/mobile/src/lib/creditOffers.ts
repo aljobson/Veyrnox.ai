@@ -1,4 +1,4 @@
-import { formatNumber, t } from './i18n';
+import { formatNumber, isRtlLocale, t } from './i18n';
 import { isRecommendedPlan, type DisplayPackage, type Interval } from './billing';
 import { estimateCredits, kindOf, type CatalogModel } from './media';
 import { outputDurationLabel } from './modelFacts';
@@ -49,7 +49,9 @@ export function cadenceLabel(interval: Interval, chosenId: string | null | undef
     const label = t(CADENCE_COPY[interval].label);
     const plan = plans.find(p => p.interval === interval && p.generationPlan === tier);
     const saving = plan ? cadenceSaving(plan, plans) : null;
-    return saving ? `${label}${separator}\u2212${formatNumber(saving.pct)}%` : label;
+    if (!saving) return label;
+    const minus = `\u2212${formatNumber(saving.pct)}%`;
+    return `${label}${separator}${isRtlLocale() ? `\u2066${minus}\u2069` : minus}`;
 }
 export function subscriptionSavingPercent(plan: DisplayPackage, credits: number | undefined, packs: readonly DisplayPackage[]): number | null {
     const rates = packRates(packs);
