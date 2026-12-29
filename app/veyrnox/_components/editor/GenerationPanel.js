@@ -156,10 +156,12 @@ export function GenerationPanel({ disabled, onIngest,voiceover=false,avatar=fals
     }
     async function addResult(job) { const owner = getSession()?.user?.id; if (!owner) return; setAdding(true); try { const { blob } = await loadLibraryBlob(gatewayFetch, job.job_id); if (!alive.current || getSession()?.user?.id !== owner) return; await onIngest(blob, t('app.editor.generation.result', { name: models.find(m => m.id === job.model_id)?.name || t('app.editor.generation.generated') }), libraryMediaId(job.job_id)); } catch (e) { setError(e.message || t("app.editor.generation.addFailed")); } finally { if (alive.current) setAdding(false); } }
     const field = 'w-full rounded border border-vx-border bg-vx-base p-2 text-xs';
-    const createLabel = (isMovement || isSeparation) && !free && quote > 0
-        ? `${t('app.b90.create')} · ${credits(quote)}`
-        : isMovement ? t('app.b90.create') : isSeparation ? t('app.editor.generation.separateAudio')
-        : !free && quote > 0 ? t('app.create.confirmPrice', { credits: number(quote) }) : t('label.Generate');
+    const createLabel = !catalog.live
+        ? (isSeparation ? t('app.editor.generation.separateAudio') : isMovement ? t('app.b90.create') : t('label.Generate'))
+        : (isMovement || isSeparation) && !free && quote > 0
+            ? `${t('app.b90.create')} · ${credits(quote)}`
+            : isMovement ? t('app.b90.create') : isSeparation ? t('app.editor.generation.separateAudio')
+            : !free && quote > 0 ? t('app.create.confirmPrice', { credits: number(quote) }) : t('label.Generate');
     const movementControls = isMovement && <div className="space-y-2">
         <p className="text-xs text-vx-fg-muted">{t("app.editor.generation.movementIntro")}</p>
         <label className="block text-xs">{t("app.editor.generation.camera")}<select aria-label={t("app.editor.generation.camera")} className={field} value={movement} onChange={e=>setMovement(e.target.value)}>{CAMERA_MOVEMENTS.map(item=><option key={item.id} value={item.id}>{tOr(t, `app.editor.generation.movement.${item.id}`, item.label)}</option>)}</select></label>

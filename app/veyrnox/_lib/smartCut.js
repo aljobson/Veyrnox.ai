@@ -7,9 +7,9 @@ const PACING = {
 };
 export const SMART_CUT_MAX_SEGMENTS = 10;
 
-const round = (value) => Math.round(value * 100) / 100;
-const floorHundredth = (value) => Math.floor(value * 100) / 100;
-const ceilHundredth = (value) => Math.ceil(value * 100 - 1e-9) / 100;
+const round = (value) => Math.round(value * 100) / 100 || 0;
+const floorHundredth = (value) => Math.floor(value * 100) / 100 || 0;
+const ceilHundredth = (value) => Math.ceil(value * 100 - 1e-9) / 100 || 0;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 function cleanText(value) {

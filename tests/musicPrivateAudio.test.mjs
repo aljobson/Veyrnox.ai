@@ -48,3 +48,12 @@ test('no Music component hands audio_url straight to an <audio> element', () => 
         assert.doesNotMatch(code, /<audio\b[^]*?src=\{[\w.?]*audio_url\}/, name);
     }
 });
+
+test('preload="none" players defer asset signing until play intent and share signed cache', () => {
+    assert.match(src, /const signedCache = new Map\(\)/);
+    assert.match(src, /const inFlight = new Map\(\)/);
+    assert.match(src, /const lazy = Boolean\(controls && props\.preload === 'none' && !props\.autoPlay\)/);
+    assert.match(src, /onPlayIntent=\{onPlayIntent\}/);
+    const bar = readFileSync(new URL('../app/veyrnox/_components/AudioBar.jsx', import.meta.url), 'utf8');
+    assert.match(bar, /if \(onPlayIntent\) \{ onPlayIntent\(\); return; \}/);
+});

@@ -67,7 +67,11 @@ function analysisOf(analyses, assetId) {
 
 export function SmartCutPlanner({ clips, analyses = null, disabled = false, planningDisabled = false, applyRevision = 0, onApply, onUndo, startOpen = false }) {
   const { t, locale } = useI18n();
-  const number = (value, options) => Number(value).toLocaleString(localeTag(locale), options);
+  const number = (value, options) => {
+    const raw = Number(value);
+    const normalized = Object.is(raw, -0) || (raw < 0 && options?.maximumFractionDigits === 1 && Math.abs(raw) < 0.05) ? 0 : raw;
+    return normalized.toLocaleString(localeTag(locale), options);
+  };
   const [open, setOpen] = useState(startOpen);
   const [script, setScript] = useState('');
   const [notes, setNotes] = useState('');
