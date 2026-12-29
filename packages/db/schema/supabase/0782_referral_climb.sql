@@ -5,8 +5,23 @@
 -- A paying friend is one with a payment that earned and still stands: refunded or disputed, even in part, does not count. The share is the
 -- referrer's, for every friend. It is set when the reward is paid, from the friends whose holds had ended by then, and never changes after.
 
+-- Steps start at the first friend, and both numbers rise. One bad step would stop the sweep for every referrer, so none can be stored.
+CREATE OR REPLACE FUNCTION public.referral_steps_valid(p_steps JSONB)
+RETURNS BOOLEAN LANGUAGE plpgsql IMMUTABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE s JSONB; v_friends INTEGER := 0; v_percent INTEGER := 0;
+BEGIN
+    IF jsonb_typeof(p_steps) IS DISTINCT FROM 'array' OR (p_steps->0->>'friends') IS DISTINCT FROM '1' THEN RETURN false; END IF;
+    FOR s IN SELECT x.value FROM jsonb_array_elements(p_steps) WITH ORDINALITY x ORDER BY x.ordinality LOOP
+        IF jsonb_typeof(s->'friends') IS DISTINCT FROM 'number' OR jsonb_typeof(s->'percent') IS DISTINCT FROM 'number'
+           OR (s->>'friends') !~ '^[1-9][0-9]{0,5}$' OR (s->>'percent') !~ '^([1-9]|1[0-5])$' THEN RETURN false; END IF;
+        IF (s->>'friends')::int <= v_friends OR (s->>'percent')::int <= v_percent THEN RETURN false; END IF;
+        v_friends := (s->>'friends')::int; v_percent := (s->>'percent')::int;
+    END LOOP;
+    RETURN true;
+END $$;
+
 ALTER TABLE public.referral_program_periods ADD COLUMN IF NOT EXISTS steps JSONB NULL
-    CHECK (steps IS NULL OR COALESCE(jsonb_typeof(steps) = 'array' AND steps->0->>'friends' = '1' AND steps->0->>'percent' IS NOT NULL, false));
+    CHECK (steps IS NULL OR public.referral_steps_valid(steps));
 ALTER TABLE public.referral_program_periods ALTER COLUMN steps
     SET DEFAULT '[{"friends": 1, "percent": 5}, {"friends": 3, "percent": 10}, {"friends": 10, "percent": 15}]'::jsonb;
 
@@ -227,6 +242,7 @@ BEGIN
                       FROM public.referral_program_periods q WHERE q.ended_at IS NULL));
 END $$;
 
+REVOKE ALL ON FUNCTION public.referral_steps_valid(JSONB)                    FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.referral_step_percent(JSONB, INTEGER)          FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.referral_paying_friends(UUID, TIMESTAMPTZ)     FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.referral_earnings_sweep(INTEGER)               FROM PUBLIC, anon, authenticated;
