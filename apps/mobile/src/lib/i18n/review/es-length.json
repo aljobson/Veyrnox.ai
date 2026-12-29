@@ -3276,6 +3276,12 @@
     "ratio": 1.83
   },
   {
+    "id": "publishCompose.next",
+    "english": "Next",
+    "translation": "Siguiente",
+    "ratio": 2.25
+  },
+  {
     "id": "publishTiming.move.title",
     "english": "Move post",
     "translation": "Mover publicación",

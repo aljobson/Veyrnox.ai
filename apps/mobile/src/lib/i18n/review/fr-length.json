@@ -5118,6 +5118,12 @@
     "ratio": 4.5
   },
   {
+    "id": "publishCompose.next",
+    "english": "Next",
+    "translation": "Suivant",
+    "ratio": 1.75
+  },
+  {
     "id": "editorSimple.projectFileOpen",
     "english": "Open project backup",
     "translation": "Ouvrir une sauvegarde de projet",

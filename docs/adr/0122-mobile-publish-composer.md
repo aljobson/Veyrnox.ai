@@ -9,7 +9,7 @@ ADR-0121 let a person see their accounts, posts and analytics. This slice lets t
 
 ## Decisions
 
-1. **The composer** (`/publish/compose`, from a "New post" button on Posts) has four steps on one screen: a finished image or video from the Library, the accounts, the text, and when. A creation's type (image or video) comes from the catalog modality of its model, since a Library job does not carry one. Audio and chat creations are not offered.
+1. **The composer** (`/publish/compose`, from a "New post" button on Posts) has four steps (on two screens since Amendment 1): a finished image or video from the Library, the accounts, the text, and when. A creation's type (image or video) comes from the catalog modality of its model, since a Library job does not carry one. Audio and chat creations are not offered.
 2. **Accounts offered** are only those that are connected, have publishing open (`publishingEnabled`) and take the creation's media type (`supportedMedia`). The server remains the authority on every rule; the app checks only to save a round trip.
 3. **Post now sends `publishNow: true`**, so the server's clock decides and the phone's time never matters. A schedule sends the chosen instant as ISO time and must be more than a minute away.
 4. **Confirm before sending.** A system dialog names the accounts and says whether it posts now (public, not undoable from here) or at a time (changeable until it starts). Nothing is sent without it.
@@ -28,3 +28,12 @@ ADR-0121 let a person see their accounts, posts and analytics. This slice lets t
 
 - Posting reaches real social networks once the server flags are on. The app was proved only against the dev mock; nothing was posted to a real network.
 - The `updated_at` gap is a server request: add `updated_at` to the post list and by-id rows.
+
+## Amendment 1 (2026-12-29): content first, then the post
+
+With up to 24 creations and the device uploads above them, the accounts, text, time and Post button sat below the fold, and people missed them. The composer is now two screens on the same route:
+
+1. **Content.** The library and device uploads, and nothing about posting. Choosing one item opens the next screen. When several items are allowed (`carouselEnabled`), a Next button stays at the bottom of the screen instead.
+2. **Post.** The chosen media, then accounts, text and time, as before. "Change content" returns to the first screen.
+
+Back on the second screen (header, edge swipe, Android's Back) returns to the first and keeps the text and accounts; any other way out leaves the page. "Publish this" opens the second screen directly, so its Back leaves the page. The library stays mounted while hidden, so an upload in progress and the loaded pictures are kept. Decisions 2 to 10 are unchanged: what is sent, the confirmation and the idempotency key are the same.

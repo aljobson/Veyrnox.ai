@@ -1,0 +1,120 @@
+import { act } from 'react';
+import * as RN from 'react-native';
+import { createRoot, type Root } from 'test-renderer';
+import type { PublishUploadPanel } from '../src/components/PublishUploadPanel';
+import Compose from '../src/app/(app)/publish/compose';
+import { t } from '../src/lib/i18n';
+import { brandStore } from '../src/lib/publishBrand';
+import type { ApiClient } from '../src/lib/api';
+import { buttons, input, press, textOf } from './publishDepthTestHelpers';
+
+type Blocked = (event: { data: { action: { type: string } }; repeat: () => void }) => void;
+let mockGuard: { on: boolean; blocked: Blocked };
+let mockPanel: React.ComponentProps<typeof PublishUploadPanel>;
+let mockParams: Record<string, string> = {};
+let mockState: Record<string, unknown>;
+const mockRequest = jest.fn(), mockReplace = jest.fn(), mockRelease = jest.fn();
+const mockApi = { request: mockRequest } as unknown as ApiClient;
+const mockJobs = ['one', 'two'].map(name => ({ job_id: name, model_id: 'image', label: `Creation ${name}`, state: 'succeeded', has_asset: true, created_at: '2026-10-21' }));
+jest.mock('../src/components/PublishUploadPanel', () => ({ PublishUploadPanel: (props: React.ComponentProps<typeof PublishUploadPanel>) => { mockPanel = props; return null; } }));
+jest.mock('../src/lib/usePublishApi', () => ({ usePublishApi: () => mockApi }));
+jest.mock('expo-router', () => ({
+    Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams, useRouter: () => ({ replace: mockReplace, push: jest.fn() }),
+    usePreventRemove: (on: boolean, blocked: Blocked) => { mockGuard = { on, blocked }; return mockRelease; },
+}));
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'test-key' }));
+jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {}, appStorage: { get: async () => null, set: async () => {}, remove: async () => {} } }));
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [{ id: 'image', name: 'Image', modality: 'text-to-image' }], mediaApi: () => ({ getAsset: async () => ({ url: 'https://example.test/a.png' }), listJobs: async () => ({ jobs: mockJobs }) }) }));
+void [RN.Pressable, RN.TextInput, RN.Text, RN.View, RN.ScrollView, RN.StyleSheet, RN.ActivityIndicator, RN.KeyboardAvoidingView];
+
+let root: Root, alert: jest.SpyInstance;
+beforeEach(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; brandStore.set(null); jest.clearAllMocks(); root = createRoot(); mockParams = {};
+    mockState = { brandRole: 'owner', plansEnabled: true, planTier: 'free', accounts: [{ id: 'a', network: 'instagram', display_name: 'Studio a', status: 'active', publishingEnabled: true, supportedMedia: ['image'], carousel: { min: 2, max: 10, types: ['image'] } }] };
+    mockRequest.mockImplementation(async (path: string) => path.endsWith('/accounts') ? mockState : {});
+    alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
+});
+afterEach(async () => { await act(async () => root.unmount()); alert.mockRestore(); brandStore.set(null); });
+
+const start = async () => { await act(async () => root.render(<Compose />)); };
+const tap = async (label: string) => {
+    const found = root.container.queryAll(node => node.props.accessibilityRole === 'button' && textOf(node).startsWith(label));
+    expect(found).toHaveLength(1); await act(async () => found[0].props.onClick({ nativeEvent: {} }));
+};
+const pickerHidden = () => {
+    const [picker] = root.container.queryAll(node => node.props.testID === 'compose-pick');
+    return RN.StyleSheet.flatten(picker.props.style).display === 'none';
+};
+const setupShown = () => textOf(root.container).includes(t('publish.2Accounts'));
+const goBack = async (type = 'GO_BACK') => {
+    const repeat = jest.fn();
+    await act(async () => mockGuard.blocked({ data: { action: { type } }, repeat }));
+    return repeat;
+};
+
+test('the first screen shows only the content, with nothing about posting', async () => {
+    await start();
+    expect(pickerHidden()).toBe(false); expect(setupShown()).toBe(false);
+    expect(buttons(root, t('publishCompose.next'))).toHaveLength(0);
+    expect(mockGuard.on).toBe(false);
+});
+test('choosing one creation opens the posting screen and puts the library away', async () => {
+    await start(); await tap('Creation one');
+    expect(pickerHidden()).toBe(true); expect(setupShown()).toBe(true);
+});
+test('a finished device upload opens the posting screen, but removing another upload does not', async () => {
+    await start();
+    await act(async () => mockPanel.onSelect([{ uploadId: 'u', mediaType: 'image' }]));
+    expect(setupShown()).toBe(true);
+    await goBack();
+    await act(async () => mockPanel.onSelect([{ uploadId: 'u', mediaType: 'image' }]));
+    expect(setupShown()).toBe(false);
+});
+test('Back returns to the content and keeps the caption and the account', async () => {
+    await start(); await tap('Creation one'); await tap('Studio a'); await input(root, t('publish.caption'), 'Kept');
+    expect(mockGuard.on).toBe(true);
+    const repeat = await goBack();
+    expect(repeat).not.toHaveBeenCalled(); expect(pickerHidden()).toBe(false); expect(setupShown()).toBe(false);
+    expect(mockGuard.on).toBe(false);
+    await press(root, t('publishCompose.next'));
+    const caption = root.container.queryAll(node => node.props.accessibilityLabel === t('publish.caption'))[0];
+    expect(caption.props.value).toBe('Kept');
+    expect(root.container.queryAll(node => node.props.accessibilityRole === 'button' && textOf(node).startsWith('Studio a'))[0].props.accessibilityState.selected).toBe(true);
+});
+test('Change content returns to the library, and tapping the same creation keeps the account', async () => {
+    await start(); await tap('Creation one'); await tap('Studio a');
+    await press(root, t('publishCompose.changeContent')); expect(pickerHidden()).toBe(false);
+    await tap('Creation one');
+    expect(setupShown()).toBe(true);
+    expect(root.container.queryAll(node => node.props.accessibilityRole === 'button' && textOf(node).startsWith('Studio a'))[0].props.accessibilityState.selected).toBe(true);
+});
+test('leaving the screen any other way is let through', async () => {
+    await start(); await tap('Creation one');
+    const repeat = await goBack('POP_TO_TOP');
+    expect(repeat).toHaveBeenCalledTimes(1);
+});
+test('several items wait for Next, and removing the last one returns to the content', async () => {
+    mockState.carouselEnabled = true; await start();
+    await tap('Creation one'); expect(setupShown()).toBe(false);
+    await tap('Creation two'); expect(setupShown()).toBe(false);
+    await press(root, t('publishCompose.next')); expect(setupShown()).toBe(true);
+    for (let left = 2; left > 0; left--) {
+        const remove = buttons(root, t('app.publish.common.remove'));
+        expect(remove).toHaveLength(left); await act(async () => remove[0].props.onClick({ nativeEvent: {} }));
+    }
+    expect(setupShown()).toBe(false); expect(pickerHidden()).toBe(false);
+    await tap('Creation one'); expect(setupShown()).toBe(false);
+});
+test('Publish this opens the posting screen, and Back leaves instead of showing a library never seen', async () => {
+    mockParams = { jobId: 'one' }; await start();
+    expect(setupShown()).toBe(true); expect(mockGuard.on).toBe(false);
+    await press(root, t('publishCompose.changeContent')); expect(pickerHidden()).toBe(false);
+});
+test('a sent post releases the Back guard before it moves on', async () => {
+    await start(); await tap('Creation one'); await tap('Studio a');
+    const send = buttons(root, t('publish.postnow2')).find(node => node.props.accessibilityState?.disabled !== undefined)!;
+    await act(async () => send.props.onClick({ nativeEvent: {} }));
+    await act(async () => alert.mock.calls[0][2].find((b: { onPress?: () => void }) => b.onPress).onPress());
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockRelease.mock.invocationCallOrder[0]).toBeLessThan(mockReplace.mock.invocationCallOrder[0]);
+});

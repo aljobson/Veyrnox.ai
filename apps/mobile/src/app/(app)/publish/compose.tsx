@@ -30,7 +30,8 @@ import { WhenPicker, whenFrom } from '../../../components/WhenPicker';
 import { appStorage, getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { createDraftKeys, draftSignature, isDefiniteRefusal } from '../../../lib/draftKey';
 import { PublishUploadPanel } from '../../../components/PublishUploadPanel';
-import { choiceMedia, toggleChoice, type CreationPick, type MediaChoice } from '../../../lib/publishMediaChoice';
+import { choiceId, choiceMedia, toggleChoice, type CreationPick, type MediaChoice, type UploadPick } from '../../../lib/publishMediaChoice';
+import { useStepBack } from '../../../lib/useStepBack';
 import { colors, noticeColor } from '../../../theme';
 import { usePublishApi } from '../../../lib/usePublishApi';
 
@@ -48,6 +49,14 @@ export default function Compose() {
     const [choices, setChoices] = useState<MediaChoice[]>([]);
     const chosen = choices[0] || null;
     const [carouselEnabled, setCarouselEnabled] = useState(false);
+    // Two screens on one route: pick the content, then say how to post it. The library stays mounted behind the second one,
+    // so an upload and the loaded pictures survive going back.
+    const [step, setStep] = useState<'content' | 'post'>('content');
+    // "Publish this" opens the second screen directly, so its Back leaves the page.
+    const [handedOff, setHandedOff] = useState(false);
+    const posting = step === 'post' && chosen !== null;
+    const showContent = () => { setStep('content'); setHandedOff(false); };
+    const leave = useStepBack(posting && !handedOff, showContent);
     const [accountIds, setAccountIds] = useState<string[]>([]);
 
     const [gates, setGates] = useState<ReturnType<typeof composeGates> | null>(null);
@@ -72,6 +81,9 @@ export default function Compose() {
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     useAnnouncement(problem);
+    useAnnouncement(posting ? t('publishParity.media.chosen') : null, { everywhere: true });
+    const nothingChosen = chosen === null;
+    useEffect(() => { if (nothingChosen) { setStep('content'); setHandedOff(false); } }, [nothingChosen]);
 
     useEffect(() => {
         const reset = () => {
@@ -110,7 +122,7 @@ export default function Compose() {
                 setAccounts(acc.accounts);
                 setUploadsEnabled(acc.uploadsEnabled);
                 setCarouselEnabled(acc.carouselEnabled === true);
-                if (preselected) setChoices([preselected]);
+                if (preselected) { setChoices([preselected]); setStep('post'); setHandedOff(true); }
                 else if (preselectProblem) setProblem(preselectProblem);
                 if (nextGates.queues) { const queueList = await fetchQueues(api).catch(() => [] as PublishQueue[]); if (valid()) setQueues(queueList.filter(q => q.enabled)); }
             })
@@ -136,6 +148,29 @@ export default function Compose() {
 
     function toggle(id: string) {
         setAccountIds(ids => toggleAccount(ids, id, gates?.multiAccount === true));
+    }
+
+    function pickCreation(pick: CreationPick) {
+        if (preparingRef.current) return;
+        const already = choices.some(item => choiceId(item) === choiceId(pick));
+        if (carouselEnabled || !already) {
+            setChoices(old => toggleChoice(old, pick, maxMedia));
+            if (maxMedia === 1) setAccountIds([]);
+        }
+        if (!carouselEnabled) setStep('post');
+    }
+
+    function pickUploads(uploads: UploadPick[]) {
+        const before = choices.flatMap(item => item.kind === 'upload' ? [item.uploadId] : []);
+        setChoices(old => {
+            if (maxMedia === 1 && uploads.length) return uploads.map(item => ({ kind: 'upload', ...item }));
+            const removed = new Set(before.filter(id => !uploads.some(upload => upload.uploadId === id)));
+            const kept = old.filter(item => item.kind === 'job' || !removed.has(item.uploadId));
+            return [...kept, ...uploads.filter(upload => !kept.some(item => item.kind === 'upload' && item.uploadId === upload.uploadId)).map(item => ({ kind: 'upload' as const, ...item }))];
+        });
+        if (maxMedia === 1 && uploads.length) setAccountIds([]);
+        // Removing another upload also reports the current one: only a new file moves on.
+        if (!carouselEnabled && uploads.some(upload => !before.includes(upload.uploadId))) setStep('post');
     }
 
     function submit() {
@@ -206,7 +241,7 @@ export default function Compose() {
             if (!stillCurrent()) return;
             await draftKeys.drop(user);
             if (!stillCurrent()) return;
-            router.replace({ pathname: '/publish/posts', params: { done: draft.queue ? 'queued' : draft.when.kind === 'at' ? 'scheduled' : 'posted' } });
+            leave(() => router.replace({ pathname: '/publish/posts', params: { done: draft.queue ? 'queued' : draft.when.kind === 'at' ? 'scheduled' : 'posted' } }));
         } catch (err) {
             if (!stillCurrent()) return;
             if (stage !== 'confirm' && isDefiniteRefusal(err)) await draftKeys.drop(user);
@@ -223,72 +258,70 @@ export default function Compose() {
     return (
         <KeyboardScreen style={styles.screen}>
             <Stack.Screen options={{ title: t('publish.newpost') }} />
-            <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-                {scopeNote ? <StatusText variant="inherit" style={styles.muted} accessibilityLiveRegion="polite">{t('publishDepth.presets.scopeCleared')}</StatusText> : null}
-                <Text style={styles.heading} accessibilityRole="header">{t('publish.1Creation')}</Text>
+            <View testID="compose-pick" style={posting ? styles.away : styles.page}>
+                <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+                    {scopeNote ? <StatusText variant="inherit" style={styles.muted} accessibilityLiveRegion="polite">{t('publishDepth.presets.scopeCleared')}</StatusText> : null}
+                    <Text style={styles.heading} accessibilityRole="header">{t('publish.1Creation')}</Text>
+                    {picks.length === 0 ? <><Text style={styles.muted}>{t('publish.nofinishedimagesorvideosyetMake')}</Text><Button variant="secondary" label={t('empty.library.action')} onPress={() => router.push('/create')} /></>
+                        : <Text style={styles.muted}>{carouselEnabled ? t('publishCompose.pickSeveral') : t('publishCompose.pickOne')}</Text>}
+                    <MediaLibraryGrid api={api} picks={picks} choices={choices} max={maxMedia} disabled={preparing || busy} onToggle={pickCreation} />
+                    <PublishUploadPanel api={api} enabled={uploadsEnabled} max={maxMedia} nonUploadCount={choices.filter(item => item.kind === 'job').length}
+                        selectedUploads={choices.flatMap(item => item.kind === 'upload' ? [{ uploadId: item.uploadId, mediaType: item.mediaType }] : [])}
+                        onSelect={pickUploads} onBusyChange={value => { preparingRef.current = value; setPreparing(value); }} />
+                </KeyboardFormScrollView>
+                {chosen ? <View style={styles.next}>
+                    {carouselEnabled ? <Text style={styles.muted} accessibilityLiveRegion="polite">{t('app.publish.carousel.limit', { count: choices.length, max: maxMedia })}</Text> : null}
+                    <Button label={t('publishCompose.next')} disabled={preparing} onPress={() => setStep('post')} />
+                </View> : null}
+            </View>
+            {posting ? <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
                 <ChosenMediaPreview api={api} choice={chosen} />
-                {picks.length === 0 ? <><Text style={styles.muted}>{t('publish.nofinishedimagesorvideosyetMake')}</Text><Button variant="secondary" label={t('empty.library.action')} onPress={() => router.push('/create')} /></> : null}
-                <MediaLibraryGrid api={api} picks={picks} choices={choices} max={maxMedia} disabled={preparing || busy} onToggle={p => { if (preparingRef.current) return; setChoices(old => toggleChoice(old, p, maxMedia)); if (maxMedia === 1) setAccountIds([]); }} />
-                <PublishMediaSelection items={choices} max={maxMedia} onChange={setChoices} disabled={preparing || busy} />
+                {carouselEnabled ? <PublishMediaSelection items={choices} max={maxMedia} onChange={setChoices} disabled={preparing || busy} /> : null}
+                <Button variant="secondary" label={t('publishCompose.changeContent')} disabled={busy} onPress={showContent} />
                 {blocker ? <StatusText variant="inherit" style={styles.error} accessibilityRole="alert">{blocker}</StatusText> : null}
-                <PublishUploadPanel api={api} enabled={uploadsEnabled} max={maxMedia} nonUploadCount={choices.filter(item => item.kind === 'job').length}
-                    selectedUploads={choices.flatMap(item => item.kind === 'upload' ? [{ uploadId: item.uploadId, mediaType: item.mediaType }] : [])}
-                    onSelect={uploads => {
-                        const before = choices.filter(item => item.kind === 'upload');
-                        setChoices(old => {
-                        if (maxMedia === 1 && uploads.length) return uploads.map(item => ({ kind: 'upload', ...item }));
-                        const removed = new Set(before.flatMap(item => item.kind === 'upload' && !uploads.some(upload => upload.uploadId === item.uploadId) ? [item.uploadId] : []));
-                        const kept = old.filter(item => item.kind === 'job' || !removed.has(item.uploadId));
-                        return [...kept, ...uploads.filter(upload => !kept.some(item => item.kind === 'upload' && item.uploadId === upload.uploadId)).map(item => ({ kind: 'upload' as const, ...item }))];
-                    }); if (maxMedia === 1 && uploads.length) setAccountIds([]); }}
-                    onBusyChange={value => { preparingRef.current = value; setPreparing(value); }} />
-                {chosen ? (
-                    <>
-                        <Text style={styles.heading} accessibilityRole="header">{t('publish.2Accounts')}</Text>
-                        {eligible.length === 0 ? <><Text style={styles.muted}>{t('publish.noconnectedaccountcanpostayet', { value1: chosen.mediaType })}</Text><Button variant="secondary" label={t('connect.title')} onPress={() => router.push('/publish/connect')} /></> : null}
-                        {queue ? <Text style={styles.muted}>{queueUsable ? t('compose.queueAccounts', { names: queueAccounts.map((a) => a.displayName).join(', ') }) : t('compose.queueNoMatch')}</Text> : null}
-                        <View style={styles.chips}>
-                            {(queue ? [] : eligible).map((a) => (
-                                <Pressable key={a.id} accessibilityRole="button" accessibilityState={{ selected: accountIds.includes(a.id) }} style={[styles.chip, accountIds.includes(a.id) && styles.chipOn]} onPress={() => toggle(a.id)}>
-                                    <Text style={[styles.chipText, accountIds.includes(a.id) && styles.chipTextOn]}>{a.displayName}</Text><NetworkLogo network={a.network} /><ThemedText>{networkName(a.network)}</ThemedText>
-                                </Pressable>
-                            ))}
-                        </View>
-
-                        {!gates.multiAccount && eligible.length > 1 ? <ThemedText tone="secondary">{t('publishCompose.postingtomorethanoneaccountneeds')}</ThemedText> : null}
-                        <Text style={styles.heading} accessibilityRole="header">{t('publish.3Text')}</Text>
-                        {gates.presets ? <ComposePresets api={api} text={text} networkText={networkText} mode={mode} selected={selected} eligible={eligible} disabled={busy || preparing || !accounts}
-                            onApply={(value, scope) => {
-                                if (scope !== presetScopeToken() || api !== currentApi.current) return;
-                                setText(value.text); setAccountIds(gates.multiAccount ? value.accountIds : value.accountIds.slice(0, 1)); setNetworkText({}); presetScope.current = scope; setScopeNote(false);
-                            }} /> : null}
-                        <TextInput style={styles.input} multiline value={text} onChangeText={setText} placeholder={t('publish.writethecaption')} accessibilityLabel={t('publish.caption')} placeholderTextColor={colors.muted} maxLength={MAX_TEXT} />
-                        <Text style={styles.muted}>{text.length} / {MAX_TEXT}</Text>
-                        {warn ? <Text style={styles.warn}>{warn}</Text> : null}
-                        {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText((m) => ({ ...m, [n]: v }))} /> : freePlan ? <PlanLocked message={t('publishCompose.differenttextforeachnetworkneedsthe')} /> : <ThemedText tone="secondary">{t('publishLinks.variantsOffNote')}</ThemedText>}
-                        <NetworkPreviews api={api} accounts={selected} choice={chosen} text={text} networkText={networkText} variants={gates.variants} />
-                        {showYoutube ? gates.youtubeVisibility ? <><YoutubeVisibilityChips value={ytVisibility} onChange={setYtVisibility} /><ThemedText tone="secondary">{t(`publishParity.youtube.${ytVisibility}`)}</ThemedText><ThemedText tone="secondary">{t('publishParity.youtube.only')}</ThemedText></> : <ThemedText tone="secondary">{t('publishParity.youtube.publicDefault')}</ThemedText> : null}
-
-                        <Text style={styles.heading} accessibilityRole="header">{t('publish.4When')}</Text>
-                        <View style={styles.chips}>
-                            <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'now' }} style={[styles.chip, mode === 'now' && styles.chipOn]} onPress={() => setMode('now')}><Text style={[styles.chipText, mode === 'now' && styles.chipTextOn]}>{t('publish.postnow2')}</Text></Pressable>
-                            {gates.schedule ? <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'schedule' }} style={[styles.chip, mode === 'schedule' && styles.chipOn]} onPress={() => setMode('schedule')}><Text style={[styles.chipText, mode === 'schedule' && styles.chipTextOn]}>{t('publish.schedule')}</Text></Pressable> : null}
-                            {gates.queues && queues.length > 0 ? <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'queue' }} style={[styles.chip, mode === 'queue' && styles.chipOn]} onPress={() => setMode('queue')}><Text style={[styles.chipText, mode === 'queue' && styles.chipTextOn]}>{t('compose.queue')}</Text></Pressable> : null}
-                        </View>
-                        {!gates.schedule ? <><ThemedText tone="secondary">{t('publishCompose.schedulingneedsthePublishPlanYoucan')}</ThemedText><Button variant="secondary" label={t('publishParity.plan.see')} onPress={() => router.push('/publish')} /></> : null}
-                        {gates.queues && mode === 'queue' ? <QueuePicker queues={queues} value={queueId} onChange={setQueueId} /> : null}
-                        {gates.schedule && mode === 'schedule' ? (
-                            <WhenPicker date={date} time={time} onChange={(d, t) => { setDate(d); setTime(t); }} />
-                        ) : null}
-
-                        {problem ? <Text style={styles.error}>{problem}</Text> : null}
-                        {selected.length === 0 ? <Text style={styles.muted}>{t('compose.pickAccount')}</Text> : null}
-                        <Pressable accessibilityRole="button" disabled={busy || preparing || selected.length === 0} accessibilityState={{ disabled: busy || preparing || selected.length === 0 }} style={[styles.button, (busy || preparing || selected.length === 0) && styles.off]} onPress={submit}>
-                            {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{mode === 'queue' ? t('compose.queueAction') : mode === 'schedule' ? t('publish.schedule') : t('publish.postnow2')}</Text>}
+                <Text style={styles.heading} accessibilityRole="header">{t('publish.2Accounts')}</Text>
+                {eligible.length === 0 ? <><Text style={styles.muted}>{t('publish.noconnectedaccountcanpostayet', { value1: chosen.mediaType })}</Text><Button variant="secondary" label={t('connect.title')} onPress={() => router.push('/publish/connect')} /></> : null}
+                {queue ? <Text style={styles.muted}>{queueUsable ? t('compose.queueAccounts', { names: queueAccounts.map((a) => a.displayName).join(', ') }) : t('compose.queueNoMatch')}</Text> : null}
+                <View style={styles.chips}>
+                    {(queue ? [] : eligible).map((a) => (
+                        <Pressable key={a.id} accessibilityRole="button" accessibilityState={{ selected: accountIds.includes(a.id) }} style={[styles.chip, accountIds.includes(a.id) && styles.chipOn]} onPress={() => toggle(a.id)}>
+                            <Text style={[styles.chipText, accountIds.includes(a.id) && styles.chipTextOn]}>{a.displayName}</Text><NetworkLogo network={a.network} /><ThemedText>{networkName(a.network)}</ThemedText>
                         </Pressable>
-                    </>
+                    ))}
+                </View>
+
+                {!gates.multiAccount && eligible.length > 1 ? <ThemedText tone="secondary">{t('publishCompose.postingtomorethanoneaccountneeds')}</ThemedText> : null}
+                <Text style={styles.heading} accessibilityRole="header">{t('publish.3Text')}</Text>
+                {gates.presets ? <ComposePresets api={api} text={text} networkText={networkText} mode={mode} selected={selected} eligible={eligible} disabled={busy || preparing || !accounts}
+                    onApply={(value, scope) => {
+                        if (scope !== presetScopeToken() || api !== currentApi.current) return;
+                        setText(value.text); setAccountIds(gates.multiAccount ? value.accountIds : value.accountIds.slice(0, 1)); setNetworkText({}); presetScope.current = scope; setScopeNote(false);
+                    }} /> : null}
+                <TextInput style={styles.input} multiline value={text} onChangeText={setText} placeholder={t('publish.writethecaption')} accessibilityLabel={t('publish.caption')} placeholderTextColor={colors.muted} maxLength={MAX_TEXT} />
+                <Text style={styles.muted}>{text.length} / {MAX_TEXT}</Text>
+                {warn ? <Text style={styles.warn}>{warn}</Text> : null}
+                {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText((m) => ({ ...m, [n]: v }))} /> : freePlan ? <PlanLocked message={t('publishCompose.differenttextforeachnetworkneedsthe')} /> : <ThemedText tone="secondary">{t('publishLinks.variantsOffNote')}</ThemedText>}
+                <NetworkPreviews api={api} accounts={selected} choice={chosen} text={text} networkText={networkText} variants={gates.variants} />
+                {showYoutube ? gates.youtubeVisibility ? <><YoutubeVisibilityChips value={ytVisibility} onChange={setYtVisibility} /><ThemedText tone="secondary">{t(`publishParity.youtube.${ytVisibility}`)}</ThemedText><ThemedText tone="secondary">{t('publishParity.youtube.only')}</ThemedText></> : <ThemedText tone="secondary">{t('publishParity.youtube.publicDefault')}</ThemedText> : null}
+
+                <Text style={styles.heading} accessibilityRole="header">{t('publish.4When')}</Text>
+                <View style={styles.chips}>
+                    <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'now' }} style={[styles.chip, mode === 'now' && styles.chipOn]} onPress={() => setMode('now')}><Text style={[styles.chipText, mode === 'now' && styles.chipTextOn]}>{t('publish.postnow2')}</Text></Pressable>
+                    {gates.schedule ? <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'schedule' }} style={[styles.chip, mode === 'schedule' && styles.chipOn]} onPress={() => setMode('schedule')}><Text style={[styles.chipText, mode === 'schedule' && styles.chipTextOn]}>{t('publish.schedule')}</Text></Pressable> : null}
+                    {gates.queues && queues.length > 0 ? <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'queue' }} style={[styles.chip, mode === 'queue' && styles.chipOn]} onPress={() => setMode('queue')}><Text style={[styles.chipText, mode === 'queue' && styles.chipTextOn]}>{t('compose.queue')}</Text></Pressable> : null}
+                </View>
+                {!gates.schedule ? <><ThemedText tone="secondary">{t('publishCompose.schedulingneedsthePublishPlanYoucan')}</ThemedText><Button variant="secondary" label={t('publishParity.plan.see')} onPress={() => router.push('/publish')} /></> : null}
+                {gates.queues && mode === 'queue' ? <QueuePicker queues={queues} value={queueId} onChange={setQueueId} /> : null}
+                {gates.schedule && mode === 'schedule' ? (
+                    <WhenPicker date={date} time={time} onChange={(d, t) => { setDate(d); setTime(t); }} />
                 ) : null}
-            </KeyboardFormScrollView>
+
+                {problem ? <Text style={styles.error}>{problem}</Text> : null}
+                {selected.length === 0 ? <Text style={styles.muted}>{t('compose.pickAccount')}</Text> : null}
+                <Pressable accessibilityRole="button" disabled={busy || preparing || selected.length === 0} accessibilityState={{ disabled: busy || preparing || selected.length === 0 }} style={[styles.button, (busy || preparing || selected.length === 0) && styles.off]} onPress={submit}>
+                    {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{mode === 'queue' ? t('compose.queueAction') : mode === 'schedule' ? t('publish.schedule') : t('publish.postnow2')}</Text>}
+                </Pressable>
+            </KeyboardFormScrollView> : null}
         </KeyboardScreen>
     );
 }
@@ -296,6 +329,9 @@ export default function Compose() {
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     body: { padding: 16, gap: 10 },
+    page: { flex: 1 },
+    away: { display: 'none' },
+    next: { padding: 16, gap: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background },
     heading: { color: colors.text, fontSize: 16, fontWeight: '700', marginTop: 10 },
     row: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 12, gap: 2 },
     rowOn: { borderColor: colors.accent },
