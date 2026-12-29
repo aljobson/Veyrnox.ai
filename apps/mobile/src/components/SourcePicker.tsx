@@ -23,6 +23,7 @@ import { ds } from '../theme';
 
 interface SourcePickerProps {
     readonly slot: Slot;
+    readonly libraryOnly?: boolean;
     readonly references?: readonly GenerationReference[];
     readonly onReferences?: (references: readonly GenerationReference[]) => void;
     readonly api: ApiClient;
@@ -161,7 +162,7 @@ function ReferencePicker(props: SourcePickerProps) {
     </View>;
 }
 
-function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, drawable = false, replaceable = false, hint, initialReady = false, initialReadyLabel, initialAssetId, initialUploadKey, frame = '' }: SourcePickerProps & { readonly initialAssetId?: string; readonly initialUploadKey?: string }) {
+function SourceFilePicker({ slot, libraryOnly, api, onChange, onLibrary, onBusy, initial, drawable = false, replaceable = false, hint, initialReady = false, initialReadyLabel, initialAssetId, initialUploadKey, frame = '' }: SourcePickerProps & { readonly initialAssetId?: string; readonly initialUploadKey?: string }) {
     const styles = useThemedStyles(sheets);
     const links = useAssetLinks(api);
     // The Library creation in this slot, so its picture shows beside it (nothing is uploaded for it).
@@ -352,7 +353,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
                 {slot.required ? '' : t('sourcePicker.optional')}
             </Text>
             {hint ? <Text variant="footnote" tone="tertiary" style={styles.slotHint}>{hint}</Text> : null}
-            {status.step === 'empty' ? (
+            {status.step === 'empty' ? libraryOnly ? null : (
                 <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('sourcePicker.choosefor', { value1: NOUN[slot.kind], value2: slot.label }))} onPress={pick} icon="paperclip" label={t('sourcePicker.choose', { value1: NOUN[slot.kind] })} />
             ) : (
                 <View style={styles.row}>
@@ -370,7 +371,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
                     <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('sourcePicker.remove', { value1: slot.label }))} onPress={remove} hitSlop={12} label={status.step === 'uploading' ? t('sourcePicker.cancel') : t('sourcePicker.remove2')} />
                 </View>
             )}
-            {replaceable && status.step === 'ready' && <Button variant="secondary" accessibilityLabel={rawText(`${slot.label}: ${t('presets.use.photoReplace')}`)} label={t('presets.use.photoReplace')} onPress={pick} />}
+            {!libraryOnly && replaceable && status.step === 'ready' && <Button variant="secondary" accessibilityLabel={rawText(`${slot.label}: ${t('presets.use.photoReplace')}`)} label={t('presets.use.photoReplace')} onPress={pick} />}
             {status.step === 'empty' && onLibrary ? (
                 <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('libsrc.chooseLabel', { kind: NOUN[slot.kind], slot: slot.label }))} onPress={() => setChoosing(true)} label={t('libsrc.choose')} />
             ) : null}
