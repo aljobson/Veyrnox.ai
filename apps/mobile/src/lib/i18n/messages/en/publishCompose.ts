@@ -29,4 +29,8 @@ export default {
     "publishCompose.captionLimit": "{name} allows {limit} characters; this is {length}.",
     "publishCompose.unsupportedMedia": "{name} cannot post this media type: {kind}.",
     "publishCompose.account": "That account",
+    "publishCompose.pickOne": "Tap what you want to post. The next screen is for accounts, text and time.",
+    "publishCompose.pickSeveral": "Choose what you want to post, then tap Next.",
+    "publishCompose.next": "Next",
+    "publishCompose.changeContent": "Change content",
 } as const;

@@ -12,7 +12,7 @@ const mockApi = { request: mockRequest };
 const mockJob = { job_id: 'j', model_id: 'image', state: 'succeeded', has_asset: true, created_at: '2026-10-21', label: 'Creation A' };
 jest.mock('../src/components/PublishUploadPanel', () => ({ PublishUploadPanel: (props: React.ComponentProps<typeof PublishUploadPanel>) => { mockPanel = props; return null; } }));
 jest.mock('../src/lib/usePublishApi', () => ({ usePublishApi: () => mockApi }));
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ replace: jest.fn() }), useLocalSearchParams: () => ({}) }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ replace: jest.fn() }), useLocalSearchParams: () => ({}), usePreventRemove: () => () => {} }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {}, appStorage: { get: async () => null, set: async () => {}, remove: async () => {} } }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'idempotency-key' }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [{ id: 'image', name: 'Image', modality: 'text-to-image' }], mediaApi: () => ({ listJobs: async () => ({ jobs: [mockJob] }) }) }));
@@ -95,7 +95,7 @@ test('queue reservation accounts block a carousel even when the configured queue
     });
     await act(async () => root.render(<Compose />));
     await act(async () => mockPanel.onSelect(Array.from({ length: 5 }, (_, i) => ({ uploadId: `u${i}`, mediaType: 'image' }))));
-    await press(t('compose.queue')); await press('Instagram queue');
+    await press(t('publishCompose.next')); await press(t('compose.queue')); await press('Instagram queue');
     expect(mockPanel.max).toBe(10); expect(mockPanel.nonUploadCount).toBe(0);
     await press(t('compose.queueAction'));
     expect(alert).toHaveBeenCalledTimes(1);
