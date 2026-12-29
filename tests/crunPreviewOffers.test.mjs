@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRequest, endpointKind, parseEndpoint } from '../packages/adapters/crun.js';
-import { capabilityFor, publicCapabilities, lengthsFor } from '../lib/modelCapabilities.js';
+import { capabilityFor, checkInputs, publicCapabilities, lengthsFor } from '../lib/modelCapabilities.js';
+import { MODELS, modelAspectRatios } from '../app/veyrnox/_lib/tokens.js';
 import { tieredCredits } from '../lib/resolutionTiers.js';
 import { previewOffers, buildEstimateSample } from '../lib/crunPreviewOffers.js';
 
@@ -47,13 +48,20 @@ test('staged offers fail closed on missing prompts, foreign inputs, references a
 });
 
 for (const [endpoint, offer] of Object.entries(previewOffers)) {
-    test(endpoint + ' keeps Create and dispatch aligned with the private delivery settings', () => {
+    test(endpoint + ' offers every supported ratio at the original duration and resolution', () => {
         const target = parseEndpoint(endpoint);
         const record = capabilityFor(endpoint);
         const menu = publicCapabilities(record);
         const image = record.kind === 'image';
         const aspect = image ? '1:1' : '16:9';
-        assert.deepEqual(menu.inputs.aspect_ratio.values, [aspect]);
+        const expected = ['16:9', '9:16', '1:1', '4:3', '3:4', 'auto'];
+        if (target.model !== 'muse-video-2-t2v') expected.push('21:9');
+        if (image) expected.push('2:3', '3:2', '4:5', '5:4');
+        assert.deepEqual([...menu.inputs.aspect_ratio.values].sort(), expected.sort());
+        if (target.model === 'muse-video-2-t2v') {
+            const fallback = MODELS.find(m => m.id === 'muse-video-2');
+            assert.deepEqual(modelAspectRatios(fallback).sort(), expected);
+        }
         assert.deepEqual(menu.media, {});
         assert.deepEqual(menu.lengths, [5]);
         assert.equal(menu.resolutionTiers, undefined);
@@ -64,7 +72,16 @@ for (const [endpoint, offer] of Object.entries(previewOffers)) {
         assert.equal(exact.ok, true);
         assert.deepEqual(buildRequest(target, order), exact);
         assert.deepEqual(buildRequest(target, { prompt: 'Lake' }), exact);
-        for (const change of [{ aspect_ratio: 'auto' }, { aspect_ratio: '9:16' }, { aspect_ratio: null },
+        for (const aspect_ratio of expected) {
+            const inputs = { ...order, aspect_ratio };
+            assert.deepEqual(checkInputs(record, inputs), { ok: true });
+            assert.deepEqual(buildRequest(target, inputs), {
+                ok: true, body: { model: target.model, input: { ...exact.body.input, aspect_ratio } },
+            });
+        }
+        const unsupported = image ? '2:1' : target.model === 'muse-video-2-t2v' ? '21:9' : '4:5';
+        assert.equal(checkInputs(record, { ...order, aspect_ratio: unsupported }).ok, false);
+        for (const change of [{ aspect_ratio: unsupported }, { aspect_ratio: null },
             { resolution: '1440p' }, { resolution: '4k' }, { duration_seconds: 15 }, { duration_seconds: null },
             { audio: false }, { n: 2 }, { img_urls: [] }, { output_format: 'mov' }]) {
             assert.equal(buildRequest(target, { ...order, ...change }).ok, false, JSON.stringify(change));
