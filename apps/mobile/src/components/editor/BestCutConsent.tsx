@@ -3,7 +3,7 @@ import { Modal, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { rawText, t } from '../../lib/i18n';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
-import { brandText } from '../BrandText';
+import { BestCutConsentText } from './BestCutConsentText';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
 
@@ -20,8 +20,7 @@ export function BestCutConsent({ busy, onClose, onConfirm }: Props) {
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, paddingTop: 16, gap: 16 }}>
                 <Text variant="title2">{t('bestCut.title')}</Text>
                 <Text>{t('bestCut.intro')}</Text>
-                <Text>{brandText(t('bestCut.consent'))}</Text>
-                <Text>{t('bestCut.metadata')}</Text>
+                <BestCutConsentText />
                 <Text>{t('bestCut.agree')}</Text>
                 <Switch accessibilityLabel={rawText(t('bestCut.agree'))} disabled={busy} value={agreed} onValueChange={setAgreed} />
                 <Button label={t('bestCut.title')} disabled={!agreed || busy} onPress={() => { if (agreed && !busy) onConfirm(); }} />

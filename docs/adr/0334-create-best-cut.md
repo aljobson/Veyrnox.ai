@@ -34,7 +34,7 @@ Captions preserve provider-timed words, including Arabic text and CJK grapheme g
 
 ## Privacy and deferred work
 
-The full selected file is uploaded, including any retained EXIF/location metadata; no stripping is claimed. Consent says: “Temporary transcription uploads are scheduled for deletion after 24 hours; cleanup may take longer.” Transcripts are kept up to 30 days. Account deletion removes transcripts; there is no new delete-transcripts action. Library originals and project backups follow their existing lifecycles. No-speech refund means zero net charge, not that bytes remain on the device.
+The full selected file is uploaded, including any retained EXIF/location metadata; no stripping is claimed. Consent says uploads are scheduled for deletion after 24 hours and that cleanup may take longer (wording: amendment 1). Transcripts are kept up to 30 days. Account deletion removes transcripts; there is no new delete-transcripts action. Library originals and project backups follow their existing lifecycles. No-speech refund means zero net charge, not that bytes remain on the device.
 
 `EXPO_PUBLIC_BEST_CUT_ENABLED` remains unset. `EXPO_PUBLIC_BEST_CUT_DEVICE_SPEECH_ENABLED` is a seam only, with a default `SpeechGate.check(uri)` returning `unknown`. There is no new native module, iOS speech permission, EAS build or production configuration change. A real native gate needs model-availability handling, platform disclosure and a new store build.
 
@@ -48,3 +48,12 @@ B-roll is design-only: local keyword/script matching against media metadata can 
 - **QuickTime.** `video/quicktime` is allowlisted for uploads only so camera-roll `.mov` clips can be sent for transcription. The generation resolver refuses it (`source_type_unsupported`), the connector (MCP) upload list omits it, and a QuickTime-brand file declared as `video/mp4` still passes the magic-number check as before.
 - **Reservation release.** Gate reservations are released by `speech_analysis_fail` / `speech_analysis_complete`; stuck analyses are failed by `sweep_speech_analyses` (pg_cron every 5 minutes, 15-minute timeout, migration 0451).
 - **Not built here:** free reuse of a cached camera-roll analysis without re-uploading (needs a non-debiting upload path; a clip already analysed still needs one upload while the balance is above zero), script lines spoken across two utterances (matched per utterance only), erasing copied camera-roll files when a clip is removed, reusing an empty "Best cut" project, and the on-device speech gate (seam only).
+
+## Amendment 1 (2026-12-29): short consent, details one tap away
+
+The owner asked for the consent text to be shorter. The facts are unchanged. They are split by what a person needs before agreeing.
+
+- **Always visible, on the entry screen and in the sheet:** the full video is uploaded and sent to a speech transcription service; uploads are scheduled for deletion after 24 hours; transcripts are kept for up to 30 days; location data is not removed.
+- **Behind Show details, on the same screen:** the other data sent (file length, size and type, language, account ID, request keys) and that EXIF stays in the file; script and notes stay on the phone; cleanup may take longer than 24 hours; why transcripts are kept and that account deletion removes them; Library originals and project backups are kept separately; no speech means no charge.
+
+`BestCutConsentText` draws both places, so they cannot differ. The wording changed, so the stored agreement moves from `best-cut-2026-11-v1` to `best-cut-2026-12-v2` and each person is asked once more. Any later change to these words needs a new version. `longMessageCopy.test.ts` pins the version, the visible facts and a 45-word limit.

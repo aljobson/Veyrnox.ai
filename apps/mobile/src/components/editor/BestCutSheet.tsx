@@ -8,10 +8,10 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
 import { Button, Chip, Icon, Text } from '../ui';
-import { brandText } from '../BrandText';
 import { studioColors as colors } from '../../theme';
 import { ApiError, type ApiClient } from '../../lib/api';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
+import { BEST_CUT_CONSENT_VERSION, BestCutConsentText } from './BestCutConsentText';
 import { AI_CONSENT_TEXT, createConsentGate } from '../../lib/aiConsent';
 import { secureStorage } from '../../lib/aiConsentStore';
 import { editorDeviceMedia } from '../../lib/editorDeviceMedia';
@@ -74,7 +74,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
     const links = useAssetLinks(api);
     const [account] = useState(() => getCacheUser() || '');
     const [flow] = useState(() => createBestCutFlow(api, account, randomUUID));
-    const [consentGate] = useState(() => { const gate = createConsentGate(secureStorage, 'best-cut-2026-11-v1'); gate.setUser(account); return gate; });
+    const [consentGate] = useState(() => { const gate = createConsentGate(secureStorage, BEST_CUT_CONSENT_VERSION); gate.setUser(account); return gate; });
     const [clips, setClips] = useState<BestCutClip[]>([]), [libraryOpen, setLibraryOpen] = useState(false);
     const [quote, setQuote] = useState(initialQuote), [balance, setBalance] = useState<number | null>(null);
     const [script, setScript] = useState(''), [notes, setNotes] = useState(''), [preset, setPreset] = useState<BestCutPreset>(revisionMode === 'shorter' ? 'punchy' : revisionMode ?? 'balanced');
@@ -394,7 +394,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             <Text variant="caption" tone="secondary">{t('editorParity.shapeAppliedHelp')}</Text>
         </View> : null}
 
-        <View style={styles.consentCard}><View style={{ flex: 1, gap: 4 }}><Text variant="bodyStrong">{t('bestCut.agree')}</Text><Text variant="caption" tone="secondary">{brandText(t('bestCut.consent'))}</Text></View><Switch accessibilityLabel={rawText(t('bestCut.agree'))} disabled={locked} value={consent} onValueChange={setConsent} /></View>
+        <View style={styles.consentCard}><View style={{ flex: 1, gap: 4 }}><Text variant="bodyStrong">{t('bestCut.agree')}</Text><BestCutConsentText variant="caption" tone="secondary" /></View><Switch accessibilityLabel={rawText(t('bestCut.agree'))} disabled={locked} value={consent} onValueChange={setConsent} /></View>
         {appConsentOpen ? <View style={styles.appConsentCard} accessibilityViewIsModal><Text variant="title2">{AI_CONSENT_TEXT.title}</Text><Text accessibilityLanguage="en">{AI_CONSENT_TEXT.body}</Text>
             <Button variant="tertiary" accessibilityRole="link" label={AI_CONSENT_TEXT.privacyLabel} onPress={() => setReadingPrivacy(true)} />
             <Button label={AI_CONSENT_TEXT.agree} onPress={() => answerAppConsent(true)} />
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
     settingCopy: { flex: 1, gap: 3 },
     optionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     appConsentCard: { gap: 12, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface },
-    consentCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, backgroundColor: colors.surface },
+    consentCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 18, backgroundColor: colors.surface },
     interruptedCard: { gap: 10, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
     createButton: { minHeight: 62, borderRadius: 31 },
     disabled: { opacity: 0.4 },

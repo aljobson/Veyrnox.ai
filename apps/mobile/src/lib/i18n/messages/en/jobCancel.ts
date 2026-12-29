@@ -1,8 +1,8 @@
 export default {
     'jobCancel.confirmTitle': 'Cancel this creation?',
-    'jobCancel.confirmPaid.one': 'If it has not been sent to the model yet, it stops and the {count} credit it took is refunded to where it came from. Subscription credits from a period that has already ended expire again. If it has already started, it cannot be stopped: it finishes as normal, and failed creations are refunded.',
-    'jobCancel.confirmPaid.other': 'If it has not been sent to the model yet, it stops and the {count} credits it took are refunded to where they came from. Subscription credits from a period that has already ended expire again. If it has already started, it cannot be stopped: it finishes as normal, and failed creations are refunded.',
-    'jobCancel.confirmFree': 'If it has not been sent to the model yet, it stops and its free use is handed back to the day it was taken. That does not add a free use to a later day. If it has already started, it cannot be stopped.',
+    'jobCancel.confirmPaid.one': 'Not started yet: it stops and {count} credit is refunded to where it came from. Already started: it cannot be stopped, and is refunded if it fails. Refunded subscription credits from an ended period expire again.',
+    'jobCancel.confirmPaid.other': 'Not started yet: it stops and {count} credits are refunded to where they came from. Already started: it cannot be stopped, and is refunded if it fails. Refunded subscription credits from an ended period expire again.',
+    'jobCancel.confirmFree': 'Not started yet: it stops and the free use goes back to the day it was taken, not to a later day. Already started: it cannot be stopped.',
     'jobCancel.keep': 'Keep creating',
     'jobCancel.confirm': 'Cancel',
     'jobCancel.confirmAction': 'Cancel creation',

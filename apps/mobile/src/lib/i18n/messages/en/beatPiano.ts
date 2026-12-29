@@ -29,7 +29,7 @@ export default {
     "beatPiano.added": "Added note",
     "beatPiano.velocity": "Note velocity",
     "beatPiano.noteVelocity": "{note}, velocity {velocity}",
-    "beatPiano.hint": "Tap to add or select. Hold a note before dragging to move it. Hold a selected note’s right edge before dragging to resize. Hold a velocity bar before dragging vertically to adjust velocity. Pinch to zoom.",
+    "beatPiano.hint": "Tap to add or select. Hold, then drag: a note to move it, a selected note’s right edge to resize it, a velocity bar to change it. Pinch to zoom.",
     "beatPiano.cursor": "Cursor: bar {bar}, beat {beat}, step {step}, {note}",
     "beatPiano.cursorLeft": "Cursor earlier",
     "beatPiano.cursorRight": "Cursor later",

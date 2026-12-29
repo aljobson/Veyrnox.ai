@@ -10,7 +10,7 @@ export default {
     "editorSpeech.sourceTooLarge": "This clip is {size} MB, over the {max} MB limit. Choose a smaller or shorter clip. No credits were spent.",
     "editorSpeech.sourceDense": "This clip is {size} MB for {seconds} seconds, over the limit of about 8 MB per second. Choose a shorter or more compressed clip. No credits were spent.",
     "editorSpeech.sourceUnreadable": "Speech tools could not read this clip’s file. Try a different clip. No credits were spent.",
-    "editorSpeech.sourceFragmented": "This clip is a streaming-style MP4 whose length cannot be measured, so speech tools cannot use it. Choose another clip or add it from your camera roll. No credits were spent.",
+    "editorSpeech.sourceFragmented": "Speech tools cannot measure the length of this streaming-style MP4. Choose another clip or add it from your camera roll. No credits were spent.",
     "editorSpeech.sourceNoHash": "This clip was saved without the fingerprint speech tools need to verify it. Add it from your camera roll instead. No credits were spent.",
     "editorSpeech.sourceBadType": "Speech tools can read MP4 and MOV clips only, and this clip is in another format. No credits were spent.",
     "editorSpeech.sourceNoAudio": "This video has no sound, so Best Cut has no speech to read. Choose a clip with a voice. No credits were spent.",
