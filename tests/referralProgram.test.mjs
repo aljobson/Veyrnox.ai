@@ -69,15 +69,20 @@ const t = translator('en');
 const render = (name) => renderToStaticMarkup(React.createElement(load(name), { t, say: referralProgramText(t) }));
 
 test('the page shows worked examples, every rule and no unfilled slot', () => {
+  const { steps: climb } = lib.REFERRAL_PROGRAM_TERMS;
+  const [first, last] = [climb[0], climb.at(-1)];
   const hero = render('ReferralHero');
-  for (const text of ['A flat 15% applies unless your account shows the steps below.', 'href="/app/account#refer"', '>5%<', '>10%<', '>15%<', 'From your first paying friend', 'From 3 paying friends', 'From 10 paying friends']) assert.ok(hero.includes(text), text);
+  for (const text of [`Your share starts at ${first.percent}% and climbs to ${last.percent}%`, 'href="/app/account#refer"', '>5%<', '>10%<', '>15%<', 'From your first paying friend', 'From 3 paying friends', 'From 10 paying friends']) assert.ok(hero.includes(text), text);
   const examples = render('ReferralExamples');
   for (const text of ['131 credits', '262 credits', '393 credits', '1,200 credits', '2,400 credits', '3,600 credits', 'These are examples, not a promise']) assert.ok(examples.includes(text), text);
   const steps = render('ReferralSteps');
   assert.ok(steps.includes('We add your share 14 days after'));
   const terms = render('ReferralTerms');
   for (const text of ['Up to 20 friends and 13,400 credits a month', 'never paid out as money', 'refunded or disputed', 'href="/legal/terms"']) assert.ok(terms.includes(text), text);
-  for (const html of [hero, examples, steps, terms]) assert.doesNotMatch(html, /\{[a-zA-Z]+\}|referralProgram\./);
+  for (const html of [hero, examples, steps, terms]) {
+    assert.doesNotMatch(html, /\{[a-zA-Z]+\}|referralProgram\./);
+    assert.doesNotMatch(html, /\bflat\b|account shows/i);
+  }
 });
 
 test('the account panel marks the step the reader is on', () => {
