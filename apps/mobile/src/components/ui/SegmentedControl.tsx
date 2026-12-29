@@ -7,10 +7,11 @@ import { CREATE_LOOK } from '../create/createLook';
 import { playSelection } from '../../lib/haptics';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { Icon } from './Icon';
+import { fitLabel } from './fitLabel';
 import { Text } from './Text';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
 import { MotionPressable } from './MotionPressable';
-export function SegmentedControl<T extends string>({ options, value, onChange, disabled = false, look, ...props }: ViewProps & { options: readonly { value: T; label: string; accessibilityLabel?: string; icon?: MenuIcon }[]; value: T; disabled?: boolean; look?: 'create' | 'wrap'; onChange: (next: T) => void }) {
+export function SegmentedControl<T extends string>({ options, value, onChange, disabled = false, look, fit = false, ...props }: ViewProps & { options: readonly { value: T; label: string; accessibilityLabel?: string; icon?: MenuIcon }[]; value: T; disabled?: boolean; look?: 'create' | 'wrap'; /** Shrink a long label to its own lines instead of splitting a word. */ fit?: boolean; onChange: (next: T) => void }) {
     const s = useThemedStyles(sheets);
     const translated = getLocale() !== 'en';
     // The website's raised pill: as wide as its words, the icon beside each word, a thin line around the chosen side.
@@ -33,8 +34,8 @@ export function SegmentedControl<T extends string>({ options, value, onChange, d
                         {option.icon ? <Icon name={option.icon} size={20} tone={create && value === option.value ? 'primary' : 'secondary'} /> : null}
                         <View style={[s.label, create && s.createLabel]}>
                             {/* Reserve the bold label's size in both states, including wrapped text. */}
-                            <Text variant="callout" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.labelMeasure, translated && { textAlign: 'center' }]}>{option.label}</Text>
-                            <Text variant="callout" style={[s.labelText, (create || value === option.value) && { fontWeight: '700' }]} tone={value === option.value ? 'primary' : 'secondary'}>
+                            <Text variant="callout" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...(fit ? fitLabel(option.label) : {})} style={[s.labelMeasure, (translated || fit) && { textAlign: 'center' }]}>{option.label}</Text>
+                            <Text variant="callout" {...(fit ? fitLabel(option.label) : {})} style={[s.labelText, (create || value === option.value) && { fontWeight: '700' }]} tone={value === option.value ? 'primary' : 'secondary'}>
                                 {option.label}
                             </Text>
                         </View>
