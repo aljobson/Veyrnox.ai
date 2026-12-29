@@ -459,7 +459,10 @@ createServer(async (req, res) => {
         const from = Date.parse(url.searchParams.get('from') || '');
         const to = Date.parse(url.searchParams.get('to') || '');
         if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > 43 * 86400000) return send(res, 400, { error: 'invalid_range' });
+        const status = url.searchParams.get('status');
+        const network = url.searchParams.get('network');
         const inRange = state.socialPosts.filter((p) => p.scheduled_at && Date.parse(p.scheduled_at) >= from && Date.parse(p.scheduled_at) < to)
+            .filter((p) => (!status || p.status === status) && (!network || p.targets?.some((target) => target.network === network)))
             .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at))
             .map(({ key, ...p }) => ({ ...p, can_reschedule: p.status === 'scheduled', can_cancel: p.status === 'scheduled', can_restore: p.status === 'canceled' }));
         return send(res, 200, { posts: inRange, next: null });
