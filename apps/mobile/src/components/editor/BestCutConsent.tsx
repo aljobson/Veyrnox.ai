@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, ScrollView, Switch, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { rawText, t } from '../../lib/i18n';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
@@ -22,8 +22,14 @@ export function BestCutConsent({ busy, onClose, onConfirm }: Props) {
                 <Text>{t('bestCut.intro')}</Text>
                 <Text>{brandText(t('bestCut.consent'))}</Text>
                 <Text>{t('bestCut.metadata')}</Text>
-                <Text>{t('bestCut.agree')}</Text>
-                <Switch accessibilityLabel={rawText(t('bestCut.agree'))} disabled={busy} value={agreed} onValueChange={setAgreed} />
+                {/* One responder for the entire row. The native switch only displays the current choice. */}
+                <Pressable style={s.agreement} accessibilityRole="switch" accessibilityLabel={rawText(t('bestCut.agree'))}
+                    accessibilityState={{ checked: agreed, disabled: busy }} disabled={busy} onPress={() => setAgreed(previous => !previous)}>
+                    <Text variant="bodyStrong" style={s.label}>{t('bestCut.agree')}</Text>
+                    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                        <Switch disabled={busy} value={agreed} />
+                    </View>
+                </Pressable>
                 <Button label={t('bestCut.title')} disabled={!agreed || busy} onPress={() => { if (agreed && !busy) onConfirm(); }} />
                 <Button variant="tertiary" label={t('bestCut.notNow')} disabled={busy} onPress={close} />
             </ScrollView>
@@ -31,4 +37,8 @@ export function BestCutConsent({ busy, onClose, onConfirm }: Props) {
     </Modal>;
 }
 // This sheet opens from the project list, outside the always dark editor, so the page follows the phone like its words do.
-const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg } }));
+const sheets = themedStyles(p => ({
+    screen: { flex: 1, backgroundColor: p.bg },
+    agreement: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12 },
+    label: { flex: 1 },
+}));
