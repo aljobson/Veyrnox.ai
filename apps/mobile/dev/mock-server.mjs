@@ -4,8 +4,9 @@ import { mockInbox } from './mockInbox.mjs';
 // Local stand-in for Supabase Auth and the /api/v1 routes the app uses, so every signed-in screen can be
 // previewed in the simulator without an account. Development only: `node dev/mock-server.mjs` (port 8799).
 import { mockSocialUploads, uploadsEnabled, validateUploadMedia } from './mockSocialUploads.mjs';
-import { mockQaJobs, qaAsset } from './mockQaJobs.mjs';
+import { mockQaJobs, qaAsset, qaAssetKind } from './mockQaJobs.mjs';
 import { mockMusicRemix, mockMusicRemixSongs } from './mockMusicRemix.mjs';
+import { mockPlaylists } from './mockPlaylists.mjs';
 import { mockMusicVideo, musicVideoJob, musicVideoJobs } from './mockMusicVideo.mjs';
 import { mockSecurity } from './mockSecurityFixtures.mjs';
 import { mockWins } from './mockWins.mjs';
@@ -142,6 +143,8 @@ const PLAY_TTL = Number(process.env.MOCK_PLAY_TTL || 900);
 const plays = new Map();
 
 // Keep the development dashboard faithful to the real accounts response so capability and role gates can be previewed.
+// Keep the active demo accounts usable as the calendar advances. TikTok exercises expiry.
+const demoExpiry = new Date(Date.now() + 14 * 86_400_000).toISOString();
 const publishDashboardFlags = (role) => ({
     brandRole: role,
     plansEnabled: true,
@@ -218,7 +221,11 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const mockJwt = () => `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: '00000000-0000-4000-8000-000000000001', exp: Math.floor(Date.now() / 1000) + 3600 })}.mock`;
 const tokens = () => ({ access_token: mockJwt(), refresh_token: 'mock-refresh', expires_in: 3600, token_type: 'bearer' });
 const jobState = (j) => { const age = Date.now() - j.created; return age < 2500 ? 'queued' : age < 6000 ? 'running' : 'succeeded'; };
-const jobView = (j) => ({ job_id: j.id, state: jobState(j), credits: j.credits, model_id: j.model_id, created_at: new Date(j.created).toISOString(), label: j.label, has_asset: jobState(j) === 'succeeded' });
+const jobView = (j) => ({
+    job_id: j.id, state: jobState(j), credits: j.credits, model_id: j.model_id,
+    created_at: new Date(j.created).toISOString(), label: j.label, has_asset: jobState(j) === 'succeeded',
+    output_kind: qaAssetKind(j),
+});
 
 const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { try { r(b ? JSON.parse(b) : {}); } catch { r({}); } }); });
 const send = (res, status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(body)); };
@@ -363,11 +370,11 @@ createServer(async (req, res) => {
     if (disc && req.method === 'DELETE') { (state.goneAccounts ??= new Set()).add(disc[1]); return send(res, 200, { ok: true }); }
     if (path === '/api/v1/social/accounts' && brandHeader === BRAND_CLIENT) {
         return send(res, 200, { brand_id: BRAND_CLIENT, accountLimit: 5, planTier: 'publish', ...publishDashboardFlags('editor'), ...(uploadsEnabled ? { uploadsEnabled: true } : {}), accounts: [
-            { id: 'acc-c1', network: 'linkedin', display_name: 'Acme Corp Page', avatar_url: null, status: 'active', connected_at: '2026-10-02T10:00:00Z', token_expires_at: '2026-12-02T10:00:00Z', publishingEnabled: true, supportedMedia: ['image'] } ] });
+            { id: 'acc-c1', network: 'linkedin', display_name: 'Acme Corp Page', avatar_url: null, status: 'active', connected_at: '2026-10-02T10:00:00Z', token_expires_at: demoExpiry, publishingEnabled: true, supportedMedia: ['image'] } ] });
     }
     if (path === '/api/v1/social/accounts' && brandHeader === BRAND_VIEW) return send(res, 200, { brand_id: BRAND_VIEW, accountLimit: 5, planTier: 'publish', ...publishDashboardFlags('viewer'), ...(uploadsEnabled ? { uploadsEnabled: true } : {}), accounts: [] });
     if (path === '/api/v1/social/accounts') return send(res, 200, { brand_id: 'b1', accountLimit: 5, planTier: 'publish', ...publishDashboardFlags('owner'), ...(uploadsEnabled ? { uploadsEnabled: true } : {}), accounts: ([
-        { id: 'acc-1', network: 'instagram', display_name: 'Veyrnox Studio', avatar_url: null, status: 'active', connected_at: '2026-10-01T10:00:00Z', token_expires_at: '2026-12-01T10:00:00Z', publishingEnabled: true, supportedMedia: ['image', 'video'] },
+        { id: 'acc-1', network: 'instagram', display_name: 'Veyrnox Studio', avatar_url: null, status: 'active', connected_at: '2026-10-01T10:00:00Z', token_expires_at: demoExpiry, publishingEnabled: true, supportedMedia: ['image', 'video'] },
         { id: 'acc-2', network: 'tiktok', display_name: 'veyrnox.ai', avatar_url: null, status: 'expired', connected_at: '2026-09-01T10:00:00Z', token_expires_at: '2026-10-01T10:00:00Z', publishingEnabled: true, supportedMedia: ['image', 'video'] },
         ...(analyticsDepth ? [{ id: depthAccountId, network: 'twitter', display_name: null, external_account_id: 'veyrnox_x', avatar_url: null,
             status: 'active', connected_at: '2026-10-01T10:00:00Z', token_expires_at: null, publishingEnabled: true, supportedMedia: ['image', 'video'] }] : [])
@@ -702,6 +709,18 @@ createServer(async (req, res) => {
         });
 
     if (!req.headers.authorization?.startsWith('Bearer ')) return send(res, 401, { error: 'not_authenticated' });
+    if (path === '/api/v1/music/playlists' || path.startsWith('/api/v1/music/playlists/')) {
+        const songs = state.musicLibraryFixture === 'empty' ? [] : [...MUSIC_SONGS, ...mockMusicRemixSongs].filter(song => !state.deleted.has(song.job_id));
+        const reply = mockPlaylists(req.method, path, body, songs);
+        return send(res, reply.status, reply.body);
+    }
+    if (req.method === 'GET' && path.startsWith('/api/v1/social/developer/')) {
+        if (brandHeader === BRAND_VIEW || brandHeader === BRAND_CLIENT) return send(res, 403, { error: 'brand_role_forbidden' });
+        if (state.socialPlan !== 'publish') return send(res, 402, { error: 'publish_plan_required' });
+        if (path === '/api/v1/social/developer/keys') return send(res, 200, { keys: [] });
+        if (path === '/api/v1/social/developer/webhooks') return send(res, 200, { endpoints: [], deliveries: [] });
+        if (path === '/api/v1/social/developer/logs') return send(res, 200, { logs: [] });
+    }
     const bestCut = mockBestCut(req.method, path, url.search || '', body, state, process.env.MOCK_BEST_CUT);
     if (bestCut) return send(res, bestCut.status, bestCut.body);
     if (path === '/api/v1/uploads' && req.method === 'POST') {
