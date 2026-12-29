@@ -1,7 +1,7 @@
 export default {
     "musicTargetStems.title": "Isolate an instrument",
     "musicTargetStems.body": "Separate one instrument from the current MP3 or WAV into two WAV files: the isolated sound and the rest. The original version stays.",
-    "musicTargetStems.charge": "Credits are charged for the isolation attempt. If the source has no isolable sound for the selected instrument, the result may be silent or limited and the request can still spend the quoted credits.",
+    "musicTargetStems.charge": "Credits are charged for the attempt. If the recording has no clear sound from that instrument, the result may be silent or limited and can still cost the quoted credits.",
     "musicTargetStems.choose": "Choose an instrument",
     "musicTargetStems.quoteInstrument": "Instrument: {instrument}",
     "musicTargetStems.duration": "Source duration: {seconds} seconds",

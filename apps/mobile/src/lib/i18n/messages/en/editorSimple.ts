@@ -48,7 +48,7 @@ export default {
     "editorSimple.voiceoverHint": "Record from the microphone",
     "editorSimple.exportHint": "Render and save your video",
     "editorSimple.exportOffHint": "Not in the app yet. Use veyrnox.ai",
-    "editorSimple.exportOff": "Export isn't in the app yet. Your edit is saved: open it in the editor on veyrnox.ai to export. Clips added from this phone's Photos or Files need adding there again.",
+    "editorSimple.exportOff": "Export isn't in the app yet. Your edit is saved: open it in the editor on veyrnox.ai to export. Add clips from this phone again there.",
     "editorSimple.projectFileShare": "Share project backup",
     "editorSimple.projectFileShareHint": "Edits and media details only; keep the original media and fonts",
     "editorSimple.projectFileShared": "Project backup ready. Keep its original media and font files for relinking.",

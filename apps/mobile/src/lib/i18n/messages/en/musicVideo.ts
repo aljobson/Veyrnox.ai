@@ -14,7 +14,7 @@ export default {
     'musicVideo.visual.replace': 'Replace your visual',
     'musicVideo.visual.remove': 'Remove your visual',
     'musicVideo.visual.yours': 'Your visual',
-    'musicVideo.visual.hint': 'Attach an image you own or may use, to look at while you write. It stays on this phone until you close this page and is not sent. The video follows your words and your song.',
+    'musicVideo.visual.hint': 'Add an image you own or may use, to look at while you write. It is not sent, does not change the video and goes when you close this page.',
     'musicVideo.model.panel': 'Every shot is created with this model. Each model has its own shot length, so another model can mean more or fewer shots.',
     'musicVideo.model.perShot': '{price} per shot',
 } as const;

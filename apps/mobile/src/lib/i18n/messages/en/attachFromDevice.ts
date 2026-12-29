@@ -8,7 +8,7 @@ export default {
     "attachFromDevice.batchFree": "{count} images · Free",
     "attachFromDevice.switchTo": "Switch to {value1}",
     "attachFromDevice.attachfromdevice": "Attach from device",
-    "attachFromDevice.pickseveralpicturesvideosoraudiofiles": "Pick several pictures, videos or audio files at once. Your template and words stay as they are. If this model cannot use them, you can switch to one that can.",
+    "attachFromDevice.pickseveralpicturesvideosoraudiofiles": "Pick several pictures, videos or audio files. Your template and words stay. If this model cannot use them, you can switch to one that can.",
     "attachFromDevice.attachpicturesandvideosfromPhotos": "Attach pictures and videos from Photos",
     "attachFromDevice.attachfilesfromFiles": "Attach files from Files",
     "attachFromDevice.photosvideos": "Photos & videos",

@@ -26,7 +26,7 @@ export default {
     'musicActions.action.reload': 'Reload song',
     'musicActions.stems.title': 'Stems',
     'musicActions.stems.body': 'Separate the current MP3 into vocal and instrumental audio in a ZIP. The original version stays.',
-    'musicActions.stems.charge': 'Credits are charged for the separation attempt. If vocals or a clear instrumental part are absent, the result may be silent or limited and the request can still spend the quoted credits.',
+    'musicActions.stems.charge': 'Credits are charged for the attempt. Without vocals or a clear instrumental part, the result may be silent or limited and can still cost the quoted credits.',
     'musicActions.stems.rights': 'I own or have permission to separate this recording.',
     'musicActions.stems.status': 'Stem archive',
     'musicActions.stems.queued': 'Your stem request is queued.',

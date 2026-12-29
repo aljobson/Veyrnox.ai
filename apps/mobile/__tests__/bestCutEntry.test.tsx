@@ -59,11 +59,27 @@ test('entry opens consent without fetching workspaces, creating a project or nav
     await show();
     expect(creates()).toHaveLength(0); expect(mockPush).not.toHaveBeenCalled();
     expect(mockRequest).not.toHaveBeenCalled(); expect(modals()).toHaveLength(1);
-    for (const key of ['bestCut.intro', 'bestCut.consent', 'bestCut.metadata']) {
+    for (const key of ['bestCut.intro', 'bestCut.consent', 'bestCut.consentKept', 'bestCut.metadata']) {
         // The consent prints the brand as the bold wordmark (a nested run), so its text is read as one joined string.
         const text = (n: any): string => n.children.map((c: any) => typeof c === 'string' ? c : text(c)).join('');
         expect(modals()[0].queryAll(n => text(n) === t(key).replace('Veyrnox.ai', 'VEYRNOX.ai')).length).toBeGreaterThan(0);
     }
+});
+
+test('the finer detail stays behind Show details until it is asked for, and opening it agrees to nothing', async () => {
+    await show();
+    const shown = (key: string) => modals()[0].queryAll(n => n.children.length === 1 && n.children[0] === t(key)).length > 0;
+    const details = ['bestCut.detailsSent', 'bestCut.detailsPhone', 'bestCut.detailsKept', 'bestCut.detailsCharge'];
+    expect(details.filter(shown)).toEqual([]);
+    const toggle = buttons(modals()[0], 'common.showDetails')[0];
+    expect(toggle.props.accessibilityState.expanded).toBe(false);
+    await press(toggle);
+    expect(details.filter(shown)).toEqual(details);
+    expect(confirm().props.accessibilityState.disabled).toBe(true); expect(mockRequest).not.toHaveBeenCalled();
+    const hide = buttons(modals()[0], 'common.hideDetails')[0];
+    expect(hide.props.accessibilityState.expanded).toBe(true);
+    await press(hide);
+    expect(details.filter(shown)).toEqual([]);
 });
 
 test.each(['notNow', 'requestClose'])('%s dismisses without creating or navigating', async reason => {

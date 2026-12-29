@@ -5,5 +5,7 @@ export default {
     'common.close': 'Close',
     'common.comingToApp': 'This feature is coming to the app.',
     'common.error': 'Something went wrong. Try again.',
+    'common.showDetails': 'Show details',
+    'common.hideDetails': 'Hide details',
     'common.loading': 'Loading',
 } as const;

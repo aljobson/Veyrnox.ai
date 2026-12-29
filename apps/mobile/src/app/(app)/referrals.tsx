@@ -8,7 +8,7 @@ import { attachMessage, attachReferral, fetchReferrals, friendsLine, referralLin
 import { colors, vividHue } from '../../theme';
 import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../components/KeyboardFormScrollView';
-import { Text as UiText, useAppearance } from '../../components/ui';
+import { Details, Text as UiText, useAppearance } from '../../components/ui';
 
 function Total({ label, credits }: { readonly label: string; readonly credits: number }) {
     return (
@@ -95,6 +95,9 @@ export default function Referrals() {
                 ) : (
                     <>
                         <Text style={styles.body1}>{programLine(info.program)} {t('referrals.afriendwhousesyourcodegetsno')}</Text>
+                        <Details>
+                            <Text style={styles.body1}>{t(info.program ? 'referrals.details' : 'referrals.detailsFirst')}</Text>
+                        </Details>
                         {info.program?.climb ? <Climb percent={info.program.percent} climb={info.program.climb} /> : null}
                         <View style={[styles.codeBox, { backgroundColor: codeTone.fill, borderColor: codeTone.edge }]}>
                             <Text style={[styles.label, { color: codeTone.foregroundMuted }]}>{t('referrals.yourcode')}</Text>

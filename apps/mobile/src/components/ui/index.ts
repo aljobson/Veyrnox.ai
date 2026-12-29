@@ -22,3 +22,4 @@ export * from './usePressStyle';
 export * from './IconChoiceGrid';
 export * from './ToolGrid';
 export * from './StepperRow';
+export * from './Details';
