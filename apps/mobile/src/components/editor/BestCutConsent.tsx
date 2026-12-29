@@ -24,7 +24,8 @@ export function BestCutConsent({ busy, onClose, onConfirm }: Props) {
                 <Text>{t('bestCut.metadata')}</Text>
                 <View style={s.agreement}>
                     {/* Separate touch targets preserve native dragging and expose only the labelled switch to VoiceOver. */}
-                    <Pressable style={s.label} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                    <Pressable style={s.label} accessibilityRole="switch" accessibilityState={{ checked: agreed, disabled: busy }}
+                        accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                         disabled={busy} onPress={() => setAgreed(previous => !previous)}>
                         <Text variant="bodyStrong">{t('bestCut.agree')}</Text>
                     </Pressable>
