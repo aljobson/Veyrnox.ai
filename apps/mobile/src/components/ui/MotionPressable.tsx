@@ -47,7 +47,7 @@ export const MotionPressable = forwardRef<ComponentRef<typeof Pressable>, Motion
     }, [disabled]);
 
     // Reanimated's wrapper drops a style function, and every style in it with it. Resolve it here.
-    const ownStyle = typeof style === 'function' ? style({ pressed: pressed && !disabled, hovered: false }) : style;
+    const ownStyle = typeof style === 'function' ? style({ pressed: pressed && !disabled }) : style;
 
     const motionStyle: AnimatedStyle<ViewStyle> = motion === 'none' ? {} : {
         ...(pressed && !disabled ? { opacity: pressedOpacity } : {}),
