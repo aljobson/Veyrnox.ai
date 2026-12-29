@@ -294,3 +294,99 @@ test('the email screen makes no free-credit offer in either mode', async () => {
     await act(async () => modes().props.onChange('signUp'));
     expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);
 });
+describe('a security check that arrives after the 15 second limit', () => {
+    const captchaSays = async (message: object) => act(async () => root.container.queryAll(n => n.props.testID === 'captcha')[0].props.onMessage(message));
+    const shown = (key: string) => texts().join(' ').includes(translate(key));
+    async function openLate() {
+        jest.useFakeTimers();
+        await act(async () => root.render(<EmailAuth />));
+        await act(async () => { jest.advanceTimersByTime(15000); });
+        expect(shown('email.captchaFailed')).toBe(true);
+        expect(emailControl('email.securityRetry')).toBeDefined();
+    }
+    test('loading late takes the red message and the retry button away', async () => {
+        await openLate();
+        await captchaSays({ type: 'ready' });
+        expect(shown('email.captchaFailed')).toBe(false);
+        expect(texts().join(' ')).not.toContain('no_response');
+        expect(emailControl('email.securityRetry')).toBeUndefined();
+    });
+    test('showing the tick box asks for it instead of reporting a failure', async () => {
+        await openLate();
+        await captchaSays({ type: 'interactive', on: true });
+        expect(shown('email.captchaFailed')).toBe(false);
+        expect(shown('email.securityFirst')).toBe(true);
+        expect(shown('email.checking')).toBe(false);
+        await captchaSays({ type: 'interactive', on: false });
+        expect(shown('email.checking')).toBe(true);
+        await token();
+        expect(shown('email.securityReady')).toBe(true);
+        expect(shown('email.securityFirst')).toBe(false);
+    });
+    test('a sign-in tapped while the box waits is sent once it is ticked', async () => {
+        mockEmail.mockResolvedValue(undefined);
+        await openLate();
+        await captchaSays({ type: 'interactive', on: true });
+        await act(async () => {
+            emailControl('authGate.email').props.onChangeText('person@example.test');
+            emailControl('email.passwordTitle').props.onChangeText('password123');
+        });
+        await act(async () => emailControl('email.signInCta').props.onPress());
+        expect(mockEmail).not.toHaveBeenCalled();
+        expect(shown('email.checking')).toBe(false);
+        await token('ticked');
+        expect(mockEmail).toHaveBeenCalledTimes(1);
+        expect(mockEmail).toHaveBeenCalledWith('person@example.test', 'password123', 'ticked');
+    });
+    test('a real failure after a late load is still reported with its code', async () => {
+        await openLate();
+        await captchaSays({ type: 'interactive', on: true });
+        await captchaSays({ type: 'error', code: '300031' });
+        expect(shown('email.captchaFailed')).toBe(true);
+        expect(texts().join(' ')).toContain('300031');
+        expect(shown('email.securityFirst')).toBe(false);
+        expect(emailControl('email.securityRetry')).toBeDefined();
+    });
+    test.each([
+        ['loads then goes quiet', [{ type: 'ready' }]],
+        ['goes quiet after the tick', [{ type: 'ready' }, { type: 'interactive', on: true }, { type: 'interactive', on: false }]],
+    ])('a check that %s gets the error and retry button back', async (_name, messages) => {
+        await openLate();
+        for (const message of messages) await captchaSays(message);
+        expect(shown('email.captchaFailed')).toBe(false);
+        await act(async () => { jest.advanceTimersByTime(30000); });
+        expect(shown('email.captchaFailed')).toBe(true);
+        expect(emailControl('email.securityRetry')).toBeDefined();
+    });
+    test('a box waiting for the tick never times out', async () => {
+        await openLate();
+        await captchaSays({ type: 'ready' });
+        await captchaSays({ type: 'interactive', on: true });
+        await act(async () => { jest.advanceTimersByTime(120000); });
+        expect(shown('email.captchaFailed')).toBe(false);
+        expect(shown('email.securityFirst')).toBe(true);
+    });
+    test('a finished check does not report a failure later', async () => {
+        await openLate();
+        await captchaSays({ type: 'ready' });
+        await token();
+        await act(async () => { jest.advanceTimersByTime(120000); });
+        expect(shown('email.captchaFailed')).toBe(false);
+        expect(shown('email.securityReady')).toBe(true);
+    });
+});
+test.each(['google', 'apple', 'code'])('choosing %s drops a password sign-in that was still waiting for the check', async (choice) => {
+    mockEmail.mockResolvedValue(undefined);
+    mockOAuth.mockRejectedValue(new Error('cancelled'));
+    mockApple.mockRejectedValue(new Error('cancelled'));
+    await act(async () => root.render(<EmailAuth />));
+    await act(async () => {
+        emailControl('authGate.email').props.onChangeText('person@example.test');
+        emailControl('email.passwordTitle').props.onChangeText('password123');
+    });
+    await act(async () => emailControl('email.signInCta').props.onPress());
+    const other = choice === 'code' ? emailControl('email.codeCta') : root.container.queryAll(n => n.props.testID === choice)[0];
+    await act(async () => other.props.onPress());
+    await token();
+    expect(mockEmail).not.toHaveBeenCalled();
+});
