@@ -1104,9 +1104,11 @@ createServer(async (req, res) => {
     m = path.match(/^\/api\/v1\/jobs\/([^/]+)\/media-info$/);
     if (m && req.method === 'GET') {
         const j = state.jobs.find((x) => x.id === m[1]);
-        if (!j || jobState(j) !== 'succeeded') return send(res, 404, { error: 'not_found' });
-        if (!j.kind.includes('video')) return send(res, 400, { error: 'not_video' });
-        if (/nolength/i.test(j.label || '')) return send(res, 422, { error: 'unreadable' });
+        // Music-video shots and joins serve the same MP4 fixture as standard video jobs.
+        const status = j ? jobState(j) : musicVideoJob(m[1])?.state;
+        if (state.deleted.has(m[1]) || status !== 'succeeded') return send(res, 404, { error: 'not_found' });
+        if (j && qaAssetKind(j) !== 'video') return send(res, 400, { error: 'not_video' });
+        if (/nolength/i.test(j?.label || '')) return send(res, 422, { error: 'unreadable' });
         return send(res, 200, { seconds: CLIP_LENGTH_S, width: 320, height: 568, size_bytes: 40099, mime_type: 'video/mp4' });
     }
     m = path.match(/^\/api\/v1\/jobs\/([^/]+)(\/asset)?$/);
