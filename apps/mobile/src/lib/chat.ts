@@ -112,14 +112,31 @@ export interface ChatMessage {
     readonly id: string;
     readonly role: 'user' | 'assistant';
     readonly content: string;
+    readonly partialSave?: boolean;
     readonly credits?: number | null;
+}
+
+// A finished stream can exceed the stored reply limit. Keep the full text
+// for the matching saved prefix until this chat closes, along with its real price.
+export function retainFullReplies(saved: ChatMessage[], current: ChatMessage[] | null): ChatMessage[] {
+    const max = 32000;
+    const long = new Map<string, string>();
+    for (const message of current ?? []) {
+        if (message.role === 'assistant' && message.content.length > max) long.set(message.id, message.content);
+    }
+    return saved.map(message => {
+        if (typeof message.content !== 'string') return { ...message, content: '' };
+        const full = long.get(message.id);
+        if (!full || message.role !== 'assistant' || message.content.length < max - 1 || !full.startsWith(message.content)) return message;
+        return { ...message, content: full, partialSave: true };
+    });
 }
 
 export type TurnEvent =
     | { readonly type: 'start'; readonly credits: number; readonly balanceAfter: number | null; readonly jobId: string | null }
     | { readonly type: 'delta'; readonly text: string }
     | { readonly type: 'error'; readonly error: string }
-    | { readonly type: 'done'; readonly status: string; readonly creditsCharged: number; readonly balance: number | null };
+    | { readonly type: 'done'; readonly messageId?: string; readonly status: string; readonly creditsCharged: number; readonly balance: number | null };
 
 export function toTurnEvent(event: string, data: unknown): TurnEvent | null {
     const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
@@ -128,13 +145,15 @@ export function toTurnEvent(event: string, data: unknown): TurnEvent | null {
         case 'start':
             return { type: 'start', credits: num(d.credits) ?? 0, balanceAfter: num(d.balance_after), jobId: typeof d.job_id === 'string' ? d.job_id : null };
         case 'delta':
-            return typeof d.text === 'string' ? { type: 'delta', text: d.text } : null;
+            return typeof d.text === 'string' && d.text ? { type: 'delta', text: d.text.replaceAll('\0', '') } : null;
         case 'error':
             return { type: 'error', error: typeof d.error === 'string' ? d.error : 'unknown' };
         case 'done':
+            if (typeof d.status !== 'string' || !['succeeded', 'complete', 'error', 'failed', 'canceled'].includes(d.status)) return null;
             return {
+                ...(typeof d.message_id === 'string' ? { messageId: d.message_id } : {}),
                 type: 'done',
-                status: typeof d.status === 'string' ? d.status : 'unknown',
+                status: d.status,
                 creditsCharged: num(d.credits_charged) ?? 0,
                 balance: num(d.balance),
             };
@@ -226,8 +245,9 @@ export const chatApi = (api: ApiClient) => ({
             if (done) break;
             for (const frame of parser.push(decoder.decode(value, { stream: true }))) {
                 const event = toTurnEvent(frame.event, frame.data);
-                if (event) onEvent(event);
-                if (frame.event === 'done') ended = true;
+                if (!event || ended) continue;
+                onEvent(event);
+                if (event.type === 'done') ended = true;
             }
         }
         // `done` is written last on every path that ends a turn; a stream without it was cut off.

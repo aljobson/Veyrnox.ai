@@ -22,6 +22,12 @@ const failedWith = (error, meanwhile = () => {}) => async ({ onEvent }, person) 
     onEvent('start', { job_id: 'job-2' }); meanwhile(person); onEvent('error', { error }); onEvent('done', { status: 'failed', credits_charged: 0 });
     return { replay: false };
 };
+test('a failed reply returns the message above text typed while waiting', async () => {
+    const storage = memory();
+    const { log } = await run({ active: A, storage, turn: failedWith('provider_unavailable', person => person.type('new draft')) });
+    assert.equal(log.box.at(-1), TEXT + '\n\nnew draft');
+    assert.equal(afterReload(storage, A.id).box, TEXT + '\n\nnew draft');
+});
 /**
  * Every way a message that started can end with its text given back and nothing charged: what the ending says of
  * itself, its name, and how the server and the person play it. `meanwhile` is what the person does once it has started.

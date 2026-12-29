@@ -1,5 +1,9 @@
 // English strings for chat. Add keys here; keep their original wording and placeholders.
 export default {
+  "chat.composer.invalidContent": "Enter a message with visible text and remove any invalid characters.",
+  "chat.composer.draftTooLong": "This draft is too long to save. Copy it before leaving this chat.",
+  "chat.partialSave": "Only the beginning of this reply is saved. Copy the full reply before leaving this chat.",
+  "chat.noText": "This reply has no text to show.",
   "chat.priceChanged": "The price changed. Review the updated price and send again. No Credits were used.",
     // Chat reply options and prices (ADR-0154)
     'chat.opt.group': 'Reply options',

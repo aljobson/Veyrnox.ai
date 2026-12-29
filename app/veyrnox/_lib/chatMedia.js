@@ -1,3 +1,5 @@
+import { isChatText } from '../../../lib/chatLimits.js';
+import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
 import { sourceList, publicSlotMax, generationSourceState, hasUnsupportedSources } from '../../../lib/generationSourceSlots.mjs';
 import { helperEnglish, helperDiagnostic } from '../../../lib/helperMessages.mjs';
 import { fitSourcesForUpload } from './sourceAspectFit.js';
@@ -27,6 +29,14 @@ export function firstOpenMediaModel(models, kind) {
   const open = available.filter((model) => !model.gated);
   return open.find((model) => model.takesPrompt !== false && !Object.values(model.media || {}).some((slot) => slot.required))
     || open[0] || available[0] || null;
+}
+
+export function mediaPromptIsInvalid(model, prompt) {
+  return model?.takesPrompt !== false && !!prompt?.trim() && !isChatText(prompt);
+}
+
+export function mediaPromptFits(model, prompt) {
+  return model?.takesPrompt === false || (!mediaPromptIsInvalid(model, prompt) && prompt.trim().length <= (model?.promptMax || GENERATION_PROMPT_MAX));
 }
 
 export function mediaPromptIsMissing(model, prompt) {

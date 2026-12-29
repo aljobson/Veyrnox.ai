@@ -1,3 +1,4 @@
+import { canSendText } from '../../../lib/chatLongText';
 import { useDockInset } from '../../../lib/bottomBar';
 import { guardPaidAction } from '../../../lib/hardPaywall';
 import { rawText } from '../../../lib/i18n/translate';
@@ -27,7 +28,7 @@ import { ModelPicker } from '../../../components/chat/ModelPicker';
 import { MakePanel } from '../../../components/chat/MakePanel';
 import { LibraryImagePicker } from '../../../components/chat/LibraryImagePicker';
 import { ApiError } from '../../../lib/api';
-import { chatApi, cleanOptions, cleanTitle, imagesExtra, retryRefusalIsUnsettled, isLongText, isModelSwitch, longTextState, NO_OPTIONS, replyPrice, relistOnPriceChange, sendCeiling, sendKeyFor, type AgentMode, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
+import { chatApi, cleanOptions, cleanTitle, imagesExtra, retryRefusalIsUnsettled, isLongText, isModelSwitch, retainFullReplies, NO_OPTIONS, replyPrice, relistOnPriceChange, sendCeiling, sendKeyFor, type AgentMode, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
 import { imagesBlocked, MAX_ATTACHMENTS, photoNoticeKey, refsForSend, roomFor, type AttachmentRef, type ChatImage, type SentRefs } from '../../../lib/chatAttach';
 import { pickFiles, pickPhotos, pickVideoFrames, uploadChatImages } from '../../../lib/chatPhotos';
 import { createVideoAttach } from '../../../lib/chatVideoAttempt';
@@ -54,7 +55,7 @@ export default function Conversation() {
     const [messages, setMessages] = useState<ChatMessage[] | null>(null);
     const serverMessageIds = useRef<ReadonlySet<string>>(new Set());
     const setServerMessages = useCallback((next: ChatMessage[]) => {
-        serverMessageIds.current = new Set(next.map(message => message.id)); setMessages(next);
+        serverMessageIds.current = new Set(next.map(message => message.id)); setMessages(current => retainFullReplies(next, current));
     }, []);
     const deltas = useChatDeltas(setMessages);
     const [musicSeed] = useState(() => typeof lyricHandoff === 'string' ? musicLyricChatSeed(lyricHandoff, id) : undefined);
@@ -171,7 +172,7 @@ export default function Conversation() {
     const send = useCallback(
         async (again?: string) => {
             const text = (again ?? draft).trim();
-            if (!text || busy.current || !messages || !model) return;
+            if (busy.current || !messages || !model || !canSendText(model, text)) return;
             if (imagesBlocked(images.length, imagesExtra(model))) return; // ATT-04: never drop chosen images and send the text alone
             const messagePath = '/api/v1/chat/threads/' + encodeURIComponent(id) + '/messages';
             const sendCapture = captureChat(id);
@@ -211,7 +212,7 @@ export default function Conversation() {
                 busy.current = false; setRound(r => r + 1);
                 return;
             }
-            if (again === undefined) setDraft('');
+            if (again === undefined) setDraft(current => current === draft ? '' : current);
             const knownIds = new Set(messages.map((m) => m.id));
             const stamp = Date.now();
             deltas.begin(`a${stamp}`);
@@ -222,6 +223,7 @@ export default function Conversation() {
             resumed.current = null;
             live.current = { key: pending.key, text, knownIds, jobId: null, lastEventAt: Date.now() };
             let failed: string | null = null;
+            let emptyReply = false;
             let unanswered = false;
             let jobId: string | null = null;
             try {
@@ -237,7 +239,13 @@ export default function Conversation() {
                         }
                         else if (e.type === 'delta') deltas.add(e.text);
                         else if (e.type === 'error') { deltas.flush(); failed = e.error; }
-                        else if (e.type === 'done') deltas.flush();
+                        else if (e.type === 'done') {
+                            deltas.flush();
+                            const replyId = e.messageId;
+                            emptyReply = e.status === 'failed' || (e.status === 'canceled' && !e.creditsCharged && !replyId);
+                            if (emptyReply) failed ??= 'provider_failed';
+                            else if (replyId) setMessages(current => (current ?? []).map(m => m.id === `a${stamp}` ? { ...m, id: replyId } : m));
+                        }
                     },
                     controller.signal,
                     chosen,
@@ -257,11 +265,15 @@ export default function Conversation() {
                 else failed = await relistOnPriceChange(chatApi(api), err.code, model.id, setAllModels, setModel);
             }
             deltas.close();
+            // A new draft can already be in the box when this request fails.
+            const restoreInput = async () => {
+                if (again !== undefined) return;
+                if (!mounted.current) { await restoreDraft(id, text, sendCapture); return; }
+                setDraft(current => current && current !== text ? `${text}\n\n${current}` : text);
+            };
             const giveBack = async () => {
                 setMessages((m) => (m ?? []).filter((x) => x.id !== `a${stamp}` && x.id !== `u${stamp}`));
-                if (again === undefined) {
-                    if (mounted.current) setDraft(text); else await restoreDraft(id, text, sendCapture);
-                }
+                await restoreInput();
             };
             if (unanswered) {
                 setStopping(true);
@@ -290,9 +302,10 @@ export default function Conversation() {
             } else if (failed) {
                 setError(ERROR_TEXT[failed] ?? t('chat.thereplydidnotcompleteYouwere'));
                 setLowBalance(failed === 'insufficient_balance' || failed === 'insufficient_credits');
-                setMessages((m) => (m ?? []).filter((x) => x.id !== `a${stamp}` || x.content.length > 0));
-                if (again === undefined) {
-                    if (mounted.current) setDraft(text); else await restoreDraft(id, text, sendCapture);
+                if (emptyReply) await giveBack();
+                else {
+                    setMessages((m) => (m ?? []).filter((x) => x.id !== `a${stamp}` || x.content.length > 0));
+                    await restoreInput();
                 }
                 pendingKey.current = null;
             } else {
@@ -382,7 +395,7 @@ export default function Conversation() {
     }));
     const isFree = !busy.current && loadedFor === round && !!model && freeLeftFor(left, model.id) > 0 && !options.thinking && !options.web && images.length === 0 && !isLongText(draft.trim());
     const blocked = imagesBlocked(images.length, imageExtra);
-    const canSend = !sending && !!draft.trim() && price !== null && !blocked && !longTextState(model, draft.trim()).tooLong;
+    const canSend = !sending && price !== null && !blocked && canSendText(model, draft);
     const last = messages && messages.length >= 2 ? messages[messages.length - 1] : null;
     const lastUser = last?.role === 'assistant' && last.content ? messages![messages!.length - 2] : null;
     const againPrice = model && lastUser ? replyPrice(model, options, imageExtra !== null ? images.length : 0, lastUser.content) : price;
@@ -418,10 +431,8 @@ export default function Conversation() {
                 <ActivityIndicator color={styles.accentInk.color} style={styles.center} />
             ) : (
                 <FlatList
-                    ref={messageList}
-                    keyboardDismissMode="on-drag"
-                    {...follow}
-                    scrollEventThrottle={64}
+                    ref={messageList} keyboardDismissMode="on-drag"
+                    {...follow} scrollEventThrottle={64}
                     style={styles.messageList}
                     data={starredOnly ? (messages ?? []).filter(message => message.role === 'assistant' && stars.includes(message.id)) : messages ?? []}
                     keyExtractor={(m) => m.id}
@@ -433,7 +444,7 @@ export default function Conversation() {
                             selectedIds={selectedIds} saving={savingSkills} onToggle={toggleSkill} />
                     }
                     ListFooterComponent={
-                        lastUser && !sending && model && againPrice !== null ? (
+                        lastUser && !sending && model && canSendText(model, lastUser.content) && againPrice !== null ? (
                             <Button accessibilityRole="button" accessibilityLabel={rawText(plural('chat.againLabel', againPrice ?? 0))} containerStyle={styles.again} onPress={() => void send(lastUser.content)} variant="tertiary" size="md" label={plural('chat.againLabel', againPrice ?? 0)}>
                                 <Text variant="callout" tone="warning">{plural('chat.again', againPrice ?? 0)}</Text>
                             </Button>
@@ -460,22 +471,13 @@ export default function Conversation() {
                 <View style={[styles.composerDock, { paddingBottom: typing ? 8 : Math.max(dockInset, 8) }]}>
                     <ChatComposerDeck
                         free={isFree} onVideo={() => { flushDraft(); void addVideo(roomFor(images.length, maxImages), maxImages); }}
-                        model={model}
-                        options={cleanOptions(model, options)}
-                        draft={draft}
-                        price={price}
-                        canSend={canSend}
-                        sending={sending}
-                        stopping={stopping}
-                        images={images}
-                        imageExtra={imageExtra}
-                        maxImages={maxImages}
+                        model={model} options={cleanOptions(model, options)}
+                        draft={draft} price={price} canSend={canSend}
+                        sending={sending} stopping={stopping}
+                        images={images} imageExtra={imageExtra} maxImages={maxImages}
                         placeholder={skillById(selectedIds[0])?.starter || (typeof starter === 'string' && starter ? starter.slice(0, 200) : t('chat.composer.ask'))}
-                        agentMode={agentMode}
-                        skillName={skillById(selectedIds[0])?.name ?? null}
-                        onDraft={setDraft}
-                        onModel={() => setPickerModelsOpen(true)}
-                        onOptions={setOptions}
+                        agentMode={agentMode} skillName={skillById(selectedIds[0])?.name ?? null}
+                        onDraft={setDraft} onModel={() => setPickerModelsOpen(true)} onOptions={setOptions}
                         onLibrary={() => { flushDraft(); setPickerOpen(true); }}
                         onPhotos={() => { flushDraft(); void addImages(pickPhotos); }}
                         onFiles={() => { flushDraft(); void addImages(pickFiles); }}
@@ -484,8 +486,7 @@ export default function Conversation() {
                         onSkills={() => setSkillsOpen(true)}
                         onSubject={() => { flushDraft(); setPickerOpen(true); }}
                         onMake={openMake}
-                        onSend={() => void send()}
-                        onStop={() => abort.current?.abort()}
+                        onSend={() => void send()} onStop={() => abort.current?.abort()}
                     />
                 </View>
             ) : null}

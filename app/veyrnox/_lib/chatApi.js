@@ -177,7 +177,19 @@ export async function sendTurn({ threadId, text, key, options, attachments = [],
         const event = /^event: (.+)$/m.exec(frame)?.[1];
         const data = /^data: (.+)$/m.exec(frame)?.[1];
         if (!event || !data) continue;
-        try { const d = JSON.parse(data); onEvent(event, d); if (event === 'done') ended = true; } catch { /* a malformed frame is skipped, the stream goes on */ }
+        let d;
+        try { d = JSON.parse(data); } catch { continue; }
+        if (ended || !d || typeof d !== 'object' || Array.isArray(d)) continue;
+        if (event === 'delta') {
+          if (typeof d.text !== 'string') continue;
+          d.text = d.text.replaceAll('\0', '');
+          if (!d.text) continue;
+        }
+        if (event === 'error' && typeof d.error !== 'string') continue;
+        if (event === 'done' && !['complete', 'canceled', 'error', 'failed'].includes(d.status)) continue;
+        if (event === 'done' && typeof d.message_id !== 'string') delete d.message_id;
+        onEvent(event, d);
+        if (event === 'done') ended = true;
       }
     }
   } catch (e) {

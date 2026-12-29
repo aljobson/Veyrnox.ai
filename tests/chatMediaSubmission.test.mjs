@@ -18,6 +18,10 @@ test('Chat requires a prompt only for models that accept one, including conserva
   for (const model of [{ takesPrompt: true }, {}, null]) {
     assert.equal(media.mediaPromptIsMissing(model, '  '), true);
     assert.equal(media.mediaPromptIsMissing(model, 'a test scene'), false);
+    assert.equal(media.mediaPromptFits(model, 'bad\0text'), false);
+    assert.equal(media.mediaPromptFits(model, '\u200b'), false);
+    assert.equal(media.mediaPromptFits({ ...model, promptMax: 3 }, ' abc '), true);
+    assert.equal(media.mediaPromptFits({ ...model, promptMax: 3 }, 'abcd'), false);
   }
 });
 
