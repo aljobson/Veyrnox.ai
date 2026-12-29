@@ -8,6 +8,7 @@ import { Main } from '../_components/Main';
 import { Bones, Skeleton } from '../_components/Skeleton';
 import { CreditSubscriptionOffer } from '../_components/CreditSubscriptions';
 import { PricingCards } from '../_components/PricingCards';
+import { SectionJump } from '../_components/SectionJump';
 import { PremiumTag } from '../_components/PremiumTag';
 import { MODELS as MODELS_FALLBACK, SITE_UPDATED, isShelfModel, kindOf } from '../_lib/tokens';
 import { creditValueRange, formatUsdRange } from '../_lib/creditValue';
@@ -246,6 +247,7 @@ export default function Pricing() {
           {t('pricing.see.cta')}
         </Link>
       </section>
+      <SectionJump hold />
       </Main>
     </div>
   );

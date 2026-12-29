@@ -69,4 +69,4 @@ The server freshness signal is separate work. No change to the switch default.
 
 ## Amendment 2: the pop-up also offers packs (owner, 2026-12-28)
 
-Signed-out visitors met "Subscribe to start creating" with plans only, while the home page says no subscription is needed. Under the heading, the pop-up now carries the home page's line about credit packs, with the cheapest live price and a link to `/app/credits#credit-packs`. It quotes no price when none can be read. It is left out where a feature needs a plan, because a pack does not unlock that. The plans, prices and gate decisions are unchanged.
+Signed-out visitors met "Subscribe to start creating" with plans only, while the home page says no subscription is needed. Under the heading, the pop-up now carries the home page's line about credit packs, with the cheapest live price and a link to `/pricing#credit-packs`, where the packs show without signing in (it first led to `/app/credits#credit-packs`, which covers them with the sign-in box). It quotes no price when none can be read. It is left out where a feature needs a plan, because a pack does not unlock that. The plans, prices and gate decisions are unchanged.
