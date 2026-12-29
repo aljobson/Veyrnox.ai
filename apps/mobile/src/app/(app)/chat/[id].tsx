@@ -431,10 +431,8 @@ export default function Conversation() {
                 <ActivityIndicator color={styles.accentInk.color} style={styles.center} />
             ) : (
                 <FlatList
-                    ref={messageList}
-                    keyboardDismissMode="on-drag"
-                    {...follow}
-                    scrollEventThrottle={64}
+                    ref={messageList} keyboardDismissMode="on-drag"
+                    {...follow} scrollEventThrottle={64}
                     style={styles.messageList}
                     data={starredOnly ? (messages ?? []).filter(message => message.role === 'assistant' && stars.includes(message.id)) : messages ?? []}
                     keyExtractor={(m) => m.id}
@@ -473,22 +471,13 @@ export default function Conversation() {
                 <View style={[styles.composerDock, { paddingBottom: typing ? 8 : Math.max(dockInset, 8) }]}>
                     <ChatComposerDeck
                         free={isFree} onVideo={() => { flushDraft(); void addVideo(roomFor(images.length, maxImages), maxImages); }}
-                        model={model}
-                        options={cleanOptions(model, options)}
-                        draft={draft}
-                        price={price}
-                        canSend={canSend}
-                        sending={sending}
-                        stopping={stopping}
-                        images={images}
-                        imageExtra={imageExtra}
-                        maxImages={maxImages}
+                        model={model} options={cleanOptions(model, options)}
+                        draft={draft} price={price} canSend={canSend}
+                        sending={sending} stopping={stopping}
+                        images={images} imageExtra={imageExtra} maxImages={maxImages}
                         placeholder={skillById(selectedIds[0])?.starter || (typeof starter === 'string' && starter ? starter.slice(0, 200) : t('chat.composer.ask'))}
-                        agentMode={agentMode}
-                        skillName={skillById(selectedIds[0])?.name ?? null}
-                        onDraft={setDraft}
-                        onModel={() => setPickerModelsOpen(true)}
-                        onOptions={setOptions}
+                        agentMode={agentMode} skillName={skillById(selectedIds[0])?.name ?? null}
+                        onDraft={setDraft} onModel={() => setPickerModelsOpen(true)} onOptions={setOptions}
                         onLibrary={() => { flushDraft(); setPickerOpen(true); }}
                         onPhotos={() => { flushDraft(); void addImages(pickPhotos); }}
                         onFiles={() => { flushDraft(); void addImages(pickFiles); }}
@@ -497,8 +486,7 @@ export default function Conversation() {
                         onSkills={() => setSkillsOpen(true)}
                         onSubject={() => { flushDraft(); setPickerOpen(true); }}
                         onMake={openMake}
-                        onSend={() => void send()}
-                        onStop={() => abort.current?.abort()}
+                        onSend={() => void send()} onStop={() => abort.current?.abort()}
                     />
                 </View>
             ) : null}
