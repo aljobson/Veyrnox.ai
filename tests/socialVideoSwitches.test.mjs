@@ -53,7 +53,7 @@ async function sweep(network, providerState, env, handler, controls = {}) {
         if (name === 'complete_social_post_target') { terminal = args; return Response.json({ ok: true }); }
         throw new Error(`unexpected RPC ${name}`);
     };
-    try { return { result: await runPublishSweep({ ...deps, env }), order, report, terminal }; } finally { globalThis.fetch = real; }
+    try { return { result: await runPublishSweep({ ...deps, publicHost: env.PUBLIC_HOST, mediaProxySecret: env.SOCIAL_MEDIA_PROXY_SECRET, env }), order, report, terminal }; } finally { globalThis.fetch = real; }
 }
 const noContact = () => assert.fail('contacted the network');
 
@@ -82,10 +82,12 @@ for (const network of ['twitter', 'linkedin']) {
     test(`${network}: a refused claim or a held file is never posted`, async () => {
         const status = (_u, init) => init.method === 'POST' ? assert.fail('posted') : Response.json(ready[network]);
         assert.equal((await sweep(network, saved(), env, status, { markRefused: true })).terminal.p_error, 'submission_claim_lost');
-        const holds = { ...env, SOCIAL_HOLD_CHECKS_ENABLED: 'true' };
-        const late = await sweep(network, saved(), holds, status, { held: true });
-        assert.equal(late.result.deferred, 1); assert.equal(late.terminal, undefined); assert.ok(!late.order.includes('mark_social_provider_submission'));
-        assert.equal((await sweep(network, {}, holds, noContact, { held: true })).result.deferred, 1);
+        // Production leaves the general hold check off; these videos are checked either way.
+        for (const holds of [env, { ...env, SOCIAL_HOLD_CHECKS_ENABLED: 'false' }, { ...env, SOCIAL_HOLD_CHECKS_ENABLED: 'true' }]) {
+            const late = await sweep(network, saved(), holds, status, { held: true });
+            assert.equal(late.result.deferred, 1); assert.equal(late.terminal, undefined); assert.ok(!late.order.includes('mark_social_provider_submission'));
+            assert.equal((await sweep(network, {}, holds, noContact, { held: true })).result.deferred, 1);
+        }
     });
 
     test(`${network}: a slow upload makes the next one wait for a later sweep without failing it`, async () => {
@@ -98,3 +100,20 @@ for (const network of ['twitter', 'linkedin']) {
         } finally { Date.now = real; }
     });
 }
+
+for (const network of ['instagram', 'facebook']) test(`${network}: a video put on hold is not sent even with the general hold check off`, async () => {
+    const env = flags({ [SWITCHES[network]]: 'true' }), row = { external_account_id: '123456' };
+    const state = network === 'instagram' ? { container_id: '789', started_at: new Date().toISOString() } : {};
+    const out = await sweep(network, state, env, (_u, init) => init?.method === 'POST' ? assert.fail('posted') : Response.json({ status_code: 'FINISHED' }), { held: true, row });
+    assert.equal(out.result.deferred, 1); assert.equal(out.terminal, undefined); assert.ok(!out.order.includes('mark_social_provider_submission'));
+});
+
+test('TikTok video keeps following the general hold check', async () => {
+    const seen = async general => {
+        let sent = 0;
+        const out = await sweep('tiktok', {}, { ...flags({ tiktokVideo: 'true' }), SOCIAL_HOLD_CHECKS_ENABLED: general }, () => { sent++; return Response.json({ data: { publish_id: 'v1' }, error: { code: 'ok' } }); }, { held: true });
+        return { sent, deferred: out.result.deferred };
+    };
+    assert.deepEqual(await seen('true'), { sent: 0, deferred: 1 });
+    assert.deepEqual(await seen('false'), { sent: 1, deferred: undefined });
+});

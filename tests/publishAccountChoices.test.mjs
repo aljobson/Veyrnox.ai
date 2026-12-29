@@ -48,3 +48,30 @@ test('an unavailable account cannot be chosen, but one chosen before the file ch
     for (const id of ['ig', 'x', 'tt']) clicks[`publish-account-${id}`]();
     assert.deepEqual(toggled, ['x', 'tt']);
 });
+
+test('no way of sending on the website goes out while a chosen account cannot take the video', async () => {
+    const messages = await appMessagesFor('en'), runtime = await import('react/jsx-runtime');
+    const tomorrow = new Date(Date.now() + 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    const queues = [{ id: 'mixed', name: 'Mixed', enabled: true, account_ids: ['ig', 'tt'], slots: [] }, { id: 'clips', name: 'Clips', enabled: true, account_ids: ['tt'], slots: [] }];
+    const attempt = async (mode, chosen, { queueId = '', reserved = chosen, items = video } = {}) => {
+        const sent = [], record = (name, result) => async payload => { sent.push([name, payload?.accountIds]); return result; };
+        let submit;
+        const intercept = fn => (type, props, ...rest) => { if (type === 'form' && !submit) submit = props.onSubmit; return fn(type, props, ...rest); };
+        const f = fixture('en', '/app/publish', { messages, signedIn: true,
+            states: { [file]: [new Set(chosen), 'Hello', {}, '', 'private', tomorrow, items, false, '', false, false, false, '', '', queues, queueId, 'reviewer@example.test', 'all', []] },
+            moduleMocks: { 'react/jsx-runtime': { ...runtime, jsx: intercept(runtime.jsx), jsxs: intercept(runtime.jsxs) },
+                '../../../lib/socialPostsClient.js': { newIdempotencyKey: () => 'key', listSocialPosts: async () => ({ posts: [] }), createSocialPost: record('post', { post_id: 'p' }), createSocialApproval: record('approval', { review_links: [] }) },
+                '../../../lib/socialQueuesClient.js': { listSocialQueues: async () => ({ queues }), confirmSocialQueueSlot: async () => {}, reserveSocialQueueSlot: async () => ({ assignment_id: 's', scheduled_at: new Date(Date.now() + 3600000).toISOString(), account_ids: reserved }) } } });
+        f.render(React.createElement(f.load(file).Composer, { accounts, queuesEnabled: true, approvalsEnabled: true }));
+        await submit({ preventDefault() {}, nativeEvent: { submitter: { value: mode } } });
+        return sent;
+    };
+    for (const mode of ['now', undefined, 'review']) {
+        const kind = mode === 'review' ? 'approval' : 'post';
+        assert.deepEqual(await attempt(mode, ['ig', 'tt']), [], `${mode} with an account that cannot take it`);
+        assert.deepEqual(await attempt(mode, ['tt']), [[kind, ['tt']]], `${mode} without it`);
+    }
+    assert.deepEqual(await attempt('queue', ['tt'], { queueId: 'mixed' }), []);
+    assert.deepEqual(await attempt('queue', ['ig'], { queueId: 'clips', reserved: ['tt', 'ig'] }), [], 'the reserved accounts are checked too');
+    assert.deepEqual(await attempt('queue', ['ig'], { queueId: 'clips', reserved: ['tt'] }), [['post', ['tt']]]);
+});

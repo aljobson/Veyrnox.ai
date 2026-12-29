@@ -237,6 +237,8 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
             if (reservation) {
                 const reserved = reservation.account_ids.map(id => activeAccounts.find(account => account.id === id));
                 if (reserved.some(account => !account)) { setError(t('app.publish.composer.pickAccount')); return; }
+                const refused = reserved.find(account => mediaItems.some(item => !accountMedia(account).includes(item.mediaType)));
+                if (refused) { setError(t('app.publish.composer.unsupported', { network: networkName(refused.network) })); return; }
                 const blocked = selectionBlocker(reserved, mediaItems, carouselEnabled);
                 if (blocked) { setError(blocked.network ? t('app.publish.carousel.blocked', { network: networkName(blocked.network) }) : t('app.publish.carousel.closed')); return; }
             }

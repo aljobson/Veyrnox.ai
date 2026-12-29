@@ -192,5 +192,15 @@ test('a preset keeps an account that cannot take the video, and sending is refus
             expect(chip.props.accessibilityState).toEqual({ selected: true, disabled: false });
         }
         expect(textOf(root.container)).toContain(t('publishCompose.unsupportedMedia', { name: 'Instagram', kind: t('mediaKind.video') }));
+        const sendNow = async () => {
+            const send = buttons(root, t('publish.postnow2')).find(node => node.props.accessibilityState?.disabled !== undefined)!;
+            await act(async () => send.props.onClick({ nativeEvent: {} }));
+        };
+        await press(root, t('publish.postnow2'));
+        await sendNow(); expect(alert).not.toHaveBeenCalled();
+        await tap('Studio a'); await sendNow(); expect(alert).toHaveBeenCalledTimes(1);
+        await act(async () => alert.mock.calls[0][2].find((b: { onPress?: () => void }) => b.onPress).onPress());
+        const posts = mockRequest.mock.calls.filter(([path, init]) => path === '/api/v1/social/posts' && init?.method === 'POST');
+        expect(posts.map(([, init]) => JSON.parse(init.body).accountIds)).toEqual([[clips]]);
     } finally { mockJobs.pop(); }
 });
