@@ -83,3 +83,11 @@ test('native video transport uses Worker-compatible manual redirects and never f
         assert.equal(count, 1);
     }
 });
+
+test('Facebook keeps waiting while the file is arriving and fails when it expired or the post was refused', async () => {
+    const state = { video_id: '333333', submission_started: true, started_at: start };
+    const step = status => facebookVideoStep('token', { ...input, state }, async (_url, init) => { assert.notEqual(init.method, 'POST'); return respond({ status }); });
+    for (const video_status of ['uploading', 'upload_complete', 'processing']) assert.deepEqual((await step({ video_status })).providerState, state);
+    for (const status of [{ video_status: 'expired' }, { video_status: 'upload_failed' }, { video_status: 'processing', processing_phase: { status: 'error' } },
+        { video_status: 'ready', publishing_phase: { status: 'error' } }, { video_status: 'ready', publishing_phase: { publish_status: 'error' } }]) await assert.rejects(step(status), /facebook_video_failed/);
+});

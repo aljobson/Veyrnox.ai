@@ -20,7 +20,8 @@ import { formatLocale, t } from '../../../lib/i18n';
 import { fetchCatalog, mediaApi } from '../../../lib/media';
 import { fetchAccounts, publishErrorMessage, type PublishAccount } from '../../../lib/publish';
 import { MAX_REVIEWERS, approvalConfirmExtra, approvalCreateErrorKey, variantsUnavailable, createApproval, parseReviewers, signatureOf, validateApproval, type ApprovalDraft, type Created, type Policy } from '../../../lib/publishApprovalCreate';
-import { MAX_TEXT, mediaBlocker, networkLabel, cleanNetworkText, type YoutubeVisibility } from '../../../lib/publishCompose';
+import { AccountChoices } from '../../../components/publish/AccountChoices';
+import { MAX_TEXT, accountReason, blockerText, mediaBlocker, cleanNetworkText, type YoutubeVisibility } from '../../../lib/publishCompose';
 import { brandStore } from '../../../lib/publishBrand';
 import { useBrandScopedVariants } from '../../../lib/useBrandScopedVariants';
 import { usePublishApi } from '../../../lib/usePublishApi';
@@ -84,8 +85,9 @@ export default function ApprovalNew() {
     const networks = [...new Set(eligible.filter((a) => accountIds.includes(a.id)).map((a) => a.network))];
     const chosenAccounts = eligible.filter(a => accountIds.includes(a.id));
     const maxMedia = carouselEnabled ? Math.min(10, ...chosenAccounts.map(a => a.carousel?.max || 1)) : 1;
-    const blockedNetwork = mediaBlocker(choiceMedia(choices), chosenAccounts);
-    const blocker = choices.length > 1 && !carouselEnabled ? t('app.publish.carousel.closed') : blockedNetwork ? t('app.publish.carousel.blocked', { network: networkLabel(blockedNetwork) }) : null;
+    const items = choiceMedia(choices);
+    const blockedNetwork = mediaBlocker(items, chosenAccounts);
+    const blocker = choices.length > 1 && !carouselEnabled ? t('app.publish.carousel.closed') : blockedNetwork ? blockerText(items, blockedNetwork) : null;
     const reviewers = parseReviewers(reviewerText);
 
     function submit() {
@@ -196,17 +198,8 @@ export default function ApprovalNew() {
                 {chosen ? (
                     <>
                         <Text style={styles.heading} accessibilityRole="header">{t('approvals.step.accounts')}</Text>
-                        {eligible.length === 0 ? <Text style={styles.muted}>{t('approvals.noAccounts', { type: chosen.mediaType })}</Text> : null}
-                        <View style={styles.chips}>
-                            {eligible.map((a) => {
-                                const on = accountIds.includes(a.id);
-                                return (
-                                    <Pressable key={a.id} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.chip, touchTarget, on && styles.chipOn]} onPress={() => setAccountIds((ids) => (on ? ids.filter((x) => x !== a.id) : [...ids, a.id]))}>
-                                        <Text style={[styles.chipText, on && styles.chipTextOn]}>{a.displayName} · {a.network}</Text>
-                                    </Pressable>
-                                );
-                            })}
-                        </View>
+                        {eligible.every(a => accountReason(a, items) !== null) ? <Text style={styles.muted}>{t('approvals.noAccounts', { type: chosen.mediaType })}</Text> : null}
+                        <AccountChoices accounts={accounts} items={items} selectedIds={accountIds} onToggle={id => setAccountIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])} />
                         <Text style={styles.heading} accessibilityRole="header">{t('approvals.step.text')}</Text>
                         <TextInput style={styles.input} multiline value={text} onChangeText={setText} maxLength={MAX_TEXT} placeholder={t('approvals.textPlaceholder')} accessibilityLabel={t('approvals.step.text')} placeholderTextColor={colors.muted} />
                         {variantsOff ? <Text style={styles.muted}>{t('publishLinks.variantsOffNote')}</Text> : <NetworkTextFields networks={networks} values={networkText} onChange={(network, value) => setNetworkText((old) => ({ ...old, [network]: value }))} />}

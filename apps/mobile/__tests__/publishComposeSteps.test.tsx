@@ -18,6 +18,7 @@ const mockDocs = new Map<string, string>();
 const mockApi = { request: mockRequest } as unknown as ApiClient;
 const mockJobs = ['one', 'two'].map(name => ({ job_id: name, model_id: 'image', label: `Creation ${name}`, state: 'succeeded', has_asset: true, created_at: '2026-10-21' }));
 jest.mock('../src/components/PublishUploadPanel', () => ({ PublishUploadPanel: (props: React.ComponentProps<typeof PublishUploadPanel>) => { mockPanel = props; return null; } }));
+jest.mock('../src/components/InlineMedia', () => ({ InlineMedia: () => null }));
 jest.mock('../src/lib/usePublishApi', () => ({ usePublishApi: () => mockApi }));
 jest.mock('expo-router', () => ({
     Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams, useRouter: () => ({ replace: mockReplace, push: jest.fn() }),
@@ -26,7 +27,7 @@ jest.mock('expo-router', () => ({
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'test-key' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {}, appStorage: { get: async () => null, set: async () => {}, remove: async () => {} },
     userDocStorage: { keys: async () => [...mockDocs.keys()], get: async (k: string) => mockDocs.get(k) ?? null, set: async (k: string, v: string) => void mockDocs.set(k, v), remove: async (k: string) => void mockDocs.delete(k) } }));
-jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [{ id: 'image', name: 'Image', modality: 'text-to-image' }], mediaApi: () => ({ getAsset: async () => ({ url: 'https://example.test/a.png' }), listJobs: async () => ({ jobs: mockJobs }), getJob: async (id: string) => mockJobs.find(job => job.job_id === id) }) }));
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [{ id: 'image', name: 'Image', modality: 'text-to-image' }, { id: 'video', name: 'Video', modality: 'text-to-video' }], mediaApi: () => ({ getAsset: async () => ({ url: 'https://example.test/a.png' }), listJobs: async () => ({ jobs: mockJobs }), getJob: async (id: string) => mockJobs.find(job => job.job_id === id) }) }));
 void [RN.Pressable, RN.TextInput, RN.Text, RN.View, RN.ScrollView, RN.StyleSheet, RN.ActivityIndicator, RN.KeyboardAvoidingView];
 
 let root: Root, alert: jest.SpyInstance;
@@ -165,4 +166,31 @@ test('a saved draft is listed with the content, and opening it goes to the posti
     const caption = root.container.queryAll(node => node.props.accessibilityLabel === t('publish.caption'))[0];
     expect(caption.props.value).toBe('Launch day');
     await goBack(); expect(setupShown()).toBe(false);
+});
+test('an image-only account is shown as unavailable for a video, and another account can still post it', async () => {
+    mockJobs.push({ ...mockJobs[0], job_id: 'clip', model_id: 'video', label: 'Creation clip' });
+    try {
+        mockState.accounts = [...mockState.accounts as object[], { id: 'b', network: 'tiktok', display_name: 'Studio b', status: 'active', publishingEnabled: true, supportedMedia: ['image', 'video'] }];
+        await start(); await tap('Creation clip');
+        const chip = (name: string) => root.container.queryAll(node => node.props.accessibilityRole === 'button' && textOf(node).startsWith(name))[0];
+        expect(chip('Studio a').props.accessibilityState).toEqual({ selected: false, disabled: true });
+        expect(textOf(chip('Studio a'))).toContain(t('app.publish.accountReason.noVideo'));
+        await tap('Studio b');
+        expect(chip('Studio b').props.accessibilityState).toEqual({ selected: true, disabled: false });
+    } finally { mockJobs.pop(); }
+});
+test('a preset keeps an account that cannot take the video, and sending is refused with the reason', async () => {
+    mockJobs.push({ ...mockJobs[0], job_id: 'clip', model_id: 'video', label: 'Creation clip' });
+    const [photos, clips] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+    try {
+        mockState = { ...mockState, planTier: 'publish', contentPresetsEnabled: true, accounts: [{ ...(mockState.accounts as object[])[0], id: photos }, { id: clips, network: 'tiktok', display_name: 'Studio b', status: 'active', publishingEnabled: true, supportedMedia: ['image', 'video'] }] };
+        mockRequest.mockImplementation(async (path: string) => path.endsWith('/accounts') ? mockState
+            : path.endsWith('/presets') ? { presets: [{ id: '33333333-3333-4333-8333-333333333333', name: 'Weekly', caption: 'Hello', account_ids: [photos, clips] }] } : {});
+        await start(); await tap('Creation clip'); await tap('Weekly'); await press(root, t('publishDepth.presets.apply'));
+        for (const name of ['Studio a', 'Studio b']) {
+            const chip = root.container.queryAll(node => node.props.accessibilityRole === 'button' && textOf(node).startsWith(name))[0];
+            expect(chip.props.accessibilityState).toEqual({ selected: true, disabled: false });
+        }
+        expect(textOf(root.container)).toContain(t('publishCompose.unsupportedMedia', { name: 'Instagram', kind: t('mediaKind.video') }));
+    } finally { mockJobs.pop(); }
 });

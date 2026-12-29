@@ -25,7 +25,7 @@ function videoInput(mediaType, mediaUrl) {
     try { url = new URL(mediaUrl); } catch { throw new Error('invalid_media_url'); }
     if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash) throw new Error('invalid_media_url');
 }
-function continuation(state, now, wait = POLL_MS) {
+export function continuation(state, now, wait = POLL_MS) {
     const start = Date.parse(state.started_at || '');
     if (!Number.isFinite(start) || start > now + 60000 || now - start > MAX_POLL_MS) throw new Error('poll_timeout');
     return { inProgress: true, providerState: state, nextCheckAt: new Date(now + wait).toISOString() };
@@ -34,7 +34,7 @@ function safePermalink(value, host) {
     try { const url = new URL(value); return url.protocol === 'https:' && ['www.' + host, host].includes(url.hostname) && !url.username && !url.password && !url.port ? url.toString() : null; }
     catch { return null; }
 }
-const uncertain = () => { throw new Error('provider_result_unknown_reconcile_before_retry'); };
+export const uncertain = () => { throw new Error('provider_result_unknown_reconcile_before_retry'); };
 
 /** Create/checkpoint, poll, then mark immediately before the public publish. */
 export async function instagramVideoStep(token, { externalAccountId, caption = '', mediaType, mediaUrl, state = {}, now = Date.now() }, fetcher = fetch, beforePublish = async () => {}) {
@@ -74,11 +74,13 @@ export async function facebookVideoStep(token, { externalAccountId, caption = ''
     continuation(state, now);
     const data = await jsonRequest(`${FB}/${id}?fields=status,permalink_url`, { headers: bearer(token) }, fetcher);
     const status = data.status;
-    if (status?.video_status === 'error') throw new Error('facebook_video_failed');
+    // Facebook reports a finished file and a refused post separately.
+    if (['error', 'expired', 'upload_failed'].includes(status?.video_status)
+        || [status?.processing_phase?.status, status?.publishing_phase?.status, status?.publishing_phase?.publish_status].includes('error')) throw new Error('facebook_video_failed');
     if (status?.video_status === 'ready') {
         return { ok: true, platformPostId: id, platformPostUrl: safePermalink(data.permalink_url, 'facebook.com') || `https://www.facebook.com/${externalAccountId}/videos/${id}/` };
     }
-    if (!['processing', 'ready'].includes(status?.video_status)) throw new Error('invalid_video_status');
+    if (!['processing', 'uploading', 'upload_complete'].includes(status?.video_status)) throw new Error('invalid_video_status');
     return continuation(state, now);
 }
 

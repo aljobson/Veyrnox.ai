@@ -286,10 +286,15 @@ export async function publishPost(accessToken, { username, caption, mediaType, m
     }
 
     await beforePublish();
+    return createXPost(accessToken, { username, caption, mediaIds: ids }, fetcher);
+}
+
+/** Creates the post. X makes it public at once, so callers mark the submission first. */
+export async function createXPost(accessToken, { username, caption, mediaIds }, fetcher = fetch) {
     const postRes = await fetcher(`${API_BASE}/2/tweets`, {
         method: 'POST',
-        headers: { ...auth, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: caption || '', ...(isText ? {} : { media: { media_ids: ids } }) }),
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: caption || '', ...(mediaIds.length ? { media: { media_ids: mediaIds } } : {}) }),
         signal: AbortSignal.timeout(15000),
     });
     const posted = await postRes.json().catch(() => null);

@@ -102,6 +102,13 @@ export async function fetchConnectedAccount(accessToken, fetcher = fetch) {
     };
 }
 
+export const linkedinHeaders = (accessToken, extra = {}) => ({
+    Authorization: `Bearer ${accessToken}`,
+    'Linkedin-Version': LINKEDIN_VERSION,
+    'X-Restli-Protocol-Version': '2.0.0',
+    ...extra,
+});
+
 /** Publishes a single-image post on the member's own behalf: initialize an
  * image upload, PUT the bytes (LinkedIn's Images API has no "pull from
  * URL" mode the way Instagram's or TikTok's do, so this fetches the
@@ -117,12 +124,7 @@ export async function publishPost(accessToken, { externalAccountId, caption, med
         throw err;
     }
     const author = `urn:li:person:${externalAccountId}`;
-    const apiHeaders = (extra = {}) => ({
-        Authorization: `Bearer ${accessToken}`,
-        'Linkedin-Version': LINKEDIN_VERSION,
-        'X-Restli-Protocol-Version': '2.0.0',
-        ...extra,
-    });
+    const apiHeaders = (extra = {}) => linkedinHeaders(accessToken, extra);
 
     const items = isText ? [] : imageItems(media, mediaType, mediaUrl, 9);
     const ids = [];
@@ -159,15 +161,22 @@ export async function publishPost(accessToken, { externalAccountId, caption, med
     }
 
     await beforePublish();
+    const content = isText ? undefined
+        : ids.length === 1 ? { media: { id: ids[0] } } : { multiImage: { images: ids.map(id => ({ id })) } };
+    return createLinkedinPost(accessToken, { author, caption, content }, fetcher);
+}
+
+/** Creates the post. It is public at once, so callers mark the submission first. */
+export async function createLinkedinPost(accessToken, { author, caption, content }, fetcher = fetch) {
     const postRes = await fetcher(`${API_BASE}/rest/posts`, {
         method: 'POST',
-        headers: apiHeaders({ 'Content-Type': 'application/json' }),
+        headers: linkedinHeaders(accessToken, { 'Content-Type': 'application/json' }),
         body: JSON.stringify({
             author,
             commentary: caption || '',
             visibility: 'PUBLIC',
             distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] },
-            ...(isText ? {} : { content: ids.length === 1 ? { media: { id: ids[0] } } : { multiImage: { images: ids.map(id => ({ id })) } } }),
+            ...(content ? { content } : {}),
             lifecycleState: 'PUBLISHED',
             isReshareDisabledByAuthor: false,
         }),

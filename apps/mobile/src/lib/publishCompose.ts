@@ -34,6 +34,10 @@ export const YOUTUBE_VISIBILITIES: readonly YoutubeVisibility[] = ['private', 'u
 export { draftMedia, mediaSignature } from './publishMediaSignature';
 export type { MediaDraft, PostMedia } from './publishMediaSignature';
 import { draftMedia, type MediaDraft, type PostMedia } from './publishMediaSignature';
+export function blockerText(items: readonly PostMedia[], network: string): string {
+    return items.length > 1 ? t('app.publish.carousel.blocked', { network: networkLabel(network) })
+        : t('publishCompose.unsupportedMedia', { name: networkLabel(network), kind: t(`mediaKind.${items[0].mediaType}`) });
+}
 export function mediaBlocker(items: readonly PostMedia[], accounts: readonly PublishAccount[]): string | null {
     for (const account of accounts) {
         if (items.length > 1 && (!account.carousel || items.length > account.carousel.max
@@ -42,6 +46,18 @@ export function mediaBlocker(items: readonly PostMedia[], accounts: readonly Pub
     }
     return null;
 }
+
+export type AccountReason = 'reconnect' | 'closed' | 'noVideo' | 'videoOnly' | 'files';
+// Why an account cannot take the chosen files, or null when it can.
+export function accountReason(account: PublishAccount, items: readonly PostMedia[]): AccountReason | null {
+    if (account.status !== 'active') return 'reconnect';
+    if (!account.publishingEnabled || account.supportedMedia.length === 0) return 'closed';
+    const missing = items.find(item => !account.supportedMedia.includes(item.mediaType));
+    if (missing) return missing.mediaType === 'video' ? 'noVideo' : 'videoOnly';
+    return mediaBlocker(items, [account]) ? 'files' : null;
+}
+// A person disconnected a revoked account on purpose, so it is not listed.
+export const listedAccounts = (accounts: readonly PublishAccount[]): PublishAccount[] => accounts.filter(account => account.status !== 'revoked');
 
 export interface Draft {
     readonly media?: readonly PostMedia[];

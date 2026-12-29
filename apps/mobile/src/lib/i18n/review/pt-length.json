@@ -5346,6 +5346,12 @@
     "ratio": 1.7
   },
   {
+    "id": "app.publish.accountReason.closed",
+    "english": "Posting is not open yet",
+    "translation": "A publicação ainda não está disponível",
+    "ratio": 1.65
+  },
+  {
     "id": "app.create.sources.moveLater",
     "english": "Move later",
     "translation": "Mover para depois",

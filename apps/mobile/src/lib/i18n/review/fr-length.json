@@ -8388,6 +8388,24 @@
     "ratio": 1.75
   },
   {
+    "id": "app.publish.accountReason.noVideo",
+    "english": "Cannot post videos yet",
+    "translation": "Ne peut pas encore publier de vidéos",
+    "ratio": 1.64
+  },
+  {
+    "id": "app.publish.accountReason.videoOnly",
+    "english": "Only posts videos",
+    "translation": "Publie uniquement des vidéos",
+    "ratio": 1.65
+  },
+  {
+    "id": "app.publish.accountReason.closed",
+    "english": "Posting is not open yet",
+    "translation": "La publication n’est pas encore ouverte",
+    "ratio": 1.7
+  },
+  {
     "id": "app.create.sources.image.add",
     "english": "Add image",
     "translation": "Ajouter une image",
