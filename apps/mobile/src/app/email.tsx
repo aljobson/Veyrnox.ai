@@ -30,6 +30,8 @@ export default function EmailAuth() {
     const [captchaError, setCaptchaError] = useState(false);
     // Cloudflare's own error code (or load_failed / timeout), shown so a failing check can be reported precisely.
     const [captchaCode, setCaptchaCode] = useState<string | null>(null);
+    // Cloudflare is showing its box and waits for the person to tick it.
+    const [captchaWaiting, setCaptchaWaiting] = useState(false);
     const [resetKey, setResetKey] = useState(0);
     const [busy, setBusy] = useState(false);
     const [providerBusy, setProviderBusy] = useState<'apple' | 'google' | null>(null);
@@ -92,6 +94,7 @@ export default function EmailAuth() {
     // The check never reported in: the page or Cloudflare did not load.
     useEffect(() => {
         captchaReadyRef.current = false;
+        setCaptchaWaiting(false);
         setCaptchaError(false);
         setCaptchaCode(null);
         const t = setTimeout(() => {
@@ -115,11 +118,16 @@ export default function EmailAuth() {
     if (status === 'signedIn') return <SignedInRedirect />;
 
     function onCaptcha(m: TurnstileMessage) {
-        if (m.type === 'interactive') return;
-        if (m.type === 'ready') {
+        if (m.type === 'ready' || m.type === 'interactive') {
+            // It can load after the time limit above, so an earlier "could not load" is no longer true.
+            const waiting = m.type === 'interactive' && m.on;
             captchaReadyRef.current = true;
+            setCaptchaWaiting(waiting);
+            if (m.type === 'ready' || waiting) { setCaptchaError(false); setCaptchaCode(null); }
+            if (waiting) setMessage((current) => (current === t('email.checking') ? t('email.securityFirst') : current));
             return;
         }
+        setCaptchaWaiting(false);
         if (m.type === 'token') {
             setCaptcha(m.token);
             setCaptchaError(false);
@@ -129,8 +137,9 @@ export default function EmailAuth() {
         } else if (m.type === 'expired') {
             setCaptcha(null);
         } else {
+            const wasQueued = queuedSubmit.current;
             queuedSubmit.current = false;
-            setMessage((current) => (current === t('email.checking') ? null : current));
+            setMessage((current) => (current === t('email.checking') || (wasQueued && current === t('email.securityFirst')) ? null : current));
             setCaptcha(null);
             setCaptchaCode(m.code);
             setCaptchaError(true);
@@ -153,7 +162,7 @@ export default function EmailAuth() {
             if (!captchaError) {
                 queuedSubmit.current = true;
                 setMessageTone('success');
-                setMessage(t('email.checking'));
+                setMessage(t(captchaWaiting ? 'email.securityFirst' : 'email.checking'));
                 return;
             }
             setMessageTone('error');
@@ -329,7 +338,7 @@ export default function EmailAuth() {
                         </Text>
                         {!captcha && !captchaError ? (
                             <Text variant="footnote" tone="tertiary">
-                                {t('email.checking')}
+                                {t(captchaWaiting ? 'email.securityFirst' : 'email.checking')}
                             </Text>
                         ) : null}
                         {captcha ? (

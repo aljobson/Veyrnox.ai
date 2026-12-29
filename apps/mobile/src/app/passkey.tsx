@@ -43,6 +43,8 @@ function PasskeyAttempt() {
     const [needCaptcha, setNeedCaptcha] = useState(false);
     const [captcha, setCaptcha] = useState<string | null>(null);
     const [captchaError, setCaptchaError] = useState(false);
+    // Cloudflare is showing its box and waits for the person to tick it.
+    const [captchaWaiting, setCaptchaWaiting] = useState(false);
     const [resetKey, setResetKey] = useState(0);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
@@ -52,13 +54,21 @@ function PasskeyAttempt() {
     useEffect(() => {
         if (!needCaptcha) return;
         captchaReady.current = false;
+        setCaptchaWaiting(false);
         const timer = setTimeout(() => { if (!captchaReady.current) setCaptchaError(true); }, 15000);
         return () => clearTimeout(timer);
     }, [needCaptcha, resetKey]);
 
     function onCaptcha(m: TurnstileMessage) {
-        if (m.type === 'interactive') return;
-        if (m.type === 'ready') { captchaReady.current = true; return; }
+        if (m.type === 'ready' || m.type === 'interactive') {
+            // It can load after the time limit above, so an earlier "could not load" is no longer true.
+            const waiting = m.type === 'interactive' && m.on;
+            captchaReady.current = true;
+            setCaptchaWaiting(waiting);
+            if (m.type === 'ready' || waiting) setCaptchaError(false);
+            return;
+        }
+        setCaptchaWaiting(false);
         if (m.type === 'token') {
             setCaptcha(m.token);
             setCaptchaError(false);
@@ -102,7 +112,7 @@ function PasskeyAttempt() {
     const ready = !busy && (!needCaptcha || captcha !== null);
     return <>
         {needCaptcha ? <TurnstileView resetKey={resetKey} onMessage={onCaptcha} /> : null}
-        {needCaptcha && !captcha && !captchaError ? <Text style={styles.message}>{t('email.checking')}</Text> : null}
+        {needCaptcha && !captcha && !captchaError ? <Text style={styles.message}>{t(captchaWaiting ? 'email.securityFirst' : 'email.checking')}</Text> : null}
         {captchaError ? <StatusText variant="inherit" style={styles.error} accessibilityRole="alert">{t('email.captchaFailed')}</StatusText> : null}
         <Pressable accessibilityRole="button" accessibilityLabel={t('passkey.continue')} accessibilityState={{ busy, disabled: !ready }}
             disabled={!ready} style={[styles.submit, !ready && styles.off]} onPress={() => void submit()}>
