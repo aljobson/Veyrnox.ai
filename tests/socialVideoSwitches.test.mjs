@@ -49,6 +49,7 @@ async function sweep(network, providerState, env, handler, controls = {}) {
         if (name === 'authorize_social_target_dispatch') return Response.json(args.p_target_id.startsWith('0000') ? { ok: false, code: 'CLAIM_LOST' } : { ok: !controls.held, code: controls.held ? 'MEDIA_HELD' : undefined });
         if (name === 'claim_due_social_post_targets_v2') return Response.json([row, ...(controls.extraRows || []).map(extra => ({ ...row, ...extra }))]);
         if (name === 'mark_social_provider_submission') { assert.equal(args.p_network, network); return Response.json(controls.markRefused ? null : { ok: true }); }
+        if (name === 'checkpoint_social_carousel') return Response.json({ ok: true });
         if (name === 'report_social_post_progress') { report = args; return Response.json({ ok: true }); }
         if (name === 'complete_social_post_target') { terminal = args; return Response.json({ ok: true }); }
         throw new Error(`unexpected RPC ${name}`);
@@ -116,4 +117,18 @@ test('TikTok video keeps following the general hold check', async () => {
     };
     assert.deepEqual(await seen('true'), { sent: 0, deferred: 1 });
     assert.deepEqual(await seen('false'), { sent: 1, deferred: undefined });
+});
+
+test('a carousel holding a video anywhere is hold-checked too, and an image-only one follows the general check', async () => {
+    const item = (media_type, position) => ({ position, media_type, r2_key: `assets/${position}`, mime_type: media_type === 'video' ? 'video/mp4' : 'image/jpeg', size_bytes: 1000 });
+    const seen = async types => {
+        const media = types.map(item);
+        let sent = 0;
+        const out = await sweep('instagram', {}, flags({ instagramVideo: 'true' }), (_u, init) => { if (init?.method === 'POST') sent++; return Response.json({ id: '789', status_code: 'FINISHED' }); },
+            { held: true, row: { ...media[0], external_account_id: '123456', media } });
+        return { sent, deferred: out.result.deferred };
+    };
+    for (const types of [['image', 'video'], ['video', 'image']]) assert.deepEqual(await seen(types), { sent: 0, deferred: 1 }, types.join('-'));
+    const images = await seen(['image', 'image']);
+    assert.ok(images.sent > 0); assert.equal(images.deferred, undefined);
 });
