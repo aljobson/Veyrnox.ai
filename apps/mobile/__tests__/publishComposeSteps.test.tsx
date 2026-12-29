@@ -132,6 +132,16 @@ test('Back waits while a post is sending, so its progress and any error stay in 
     expect(setupShown()).toBe(true); expect(mockReplace).not.toHaveBeenCalled();
     await goBack(); expect(setupShown()).toBe(false);
 });
+test('Publish this cannot be swiped away while the post is sending', async () => {
+    mockParams = { jobId: 'one' }; await start(); await tap('Studio a');
+    expect(mockGuard.on).toBe(false);
+    mockRequest.mockImplementation((path: string) => path.endsWith('/accounts') ? Promise.resolve(mockState) : new Promise(() => {}));
+    const send = buttons(root, t('publish.postnow2')).find(node => node.props.accessibilityState?.disabled !== undefined)!;
+    await act(async () => send.props.onClick({ nativeEvent: {} }));
+    await act(async () => alert.mock.calls[0][2].find((b: { onPress?: () => void }) => b.onPress).onPress());
+    expect(mockGuard.on).toBe(true);
+    await goBack(); expect(setupShown()).toBe(true);
+});
 test('a saved draft is listed with the content, and opening it goes to the posting screen with its caption', async () => {
     await start(); await tap('Creation one'); await input(root, t('publish.caption'), 'Launch day');
     await press(root, t('compose.save'));

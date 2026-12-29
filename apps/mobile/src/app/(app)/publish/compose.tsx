@@ -65,7 +65,7 @@ export default function Compose() {
         pending?.();
         setStep('content'); setHandedOff(false);
     }
-    const leave = useStepBack(posting && !handedOff, showContent);
+    const leave = useStepBack(posting && (!handedOff || busy), showContent);
     const [accountIds, setAccountIds] = useState<string[]>([]);
 
     const [gates, setGates] = useState<ReturnType<typeof composeGates> | null>(null);
