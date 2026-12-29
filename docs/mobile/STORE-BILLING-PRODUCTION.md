@@ -150,7 +150,7 @@ Set `storeSales` to `true` in the production `APP_RUNTIME_FLAGS` and in `tests/s
 node scripts/check-store-billing-readiness.mjs --store ios --stage selling --worker
 ```
 
-Require exit 0. Additionally verify the authenticated production customer response says `sales_open: true` using step 4c's request with the production origin and production account token. Focus Credits on the new build; verify it enables purchase controls. Do not test real credit delivery using TestFlight: its sandbox events are intentionally ignored by production.
+Require exit 0. Run it with `--stage selling` from here on: the `recording` stage expects closed sales. Additionally verify the authenticated production customer response says `sales_open: true` using step 4c's request with the production origin and production account token. Focus Credits on the new build; verify it enables purchase controls. Do not test credit delivery using TestFlight with an ordinary account: production ignores its sandbox events. Only the App Review account of step 5b is credited.
 
 ## 7. Match the first real purchase — owner buys; release engineer verifies read-only
 
