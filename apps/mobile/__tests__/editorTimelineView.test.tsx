@@ -211,3 +211,22 @@ test('centred playhead: an empty text track can still be reached for removal', a
     await act(async () => button.props.onClick({ stopPropagation() {} }));
     expect(onTrackPress).toHaveBeenCalledWith(text.id);
 });
+
+test('a playhead tick moves the playhead without drawing the clips again, and a drag still snaps to where it now is', async () => {
+    const clipThumb = jest.fn(() => null), peaks = { v1: [0.2, 0.8] }, selections = [selected];
+    const tick = (frame: number) => act(async () => root.render(<EditorTimeline timeline={timeline} selections={selections} ppf={2} total={300} frame={frame} playing snap
+        clipThumb={clipThumb} waveforms={peaks} onSeek={onSeek} onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    await tick(0);
+    const drawn = clipThumb.mock.calls.length;
+    expect(drawn).toBeGreaterThan(0);
+    for (const frame of [1, 2, 3, 20]) await tick(frame);
+    expect(clipThumb).toHaveBeenCalledTimes(drawn);
+    expect(StyleSheet.flatten(node('timeline-playhead').props.style)).toMatchObject({ left: 40 });
+
+    // Starts at 60. Dragged 38 frames left it is 2 frames from the playhead at 20.
+    await call('clip-v1', 'onResponderGrant', event(200));
+    await act(async () => { jest.advanceTimersByTime(300); });
+    await call('clip-v1', 'onResponderMove', event(200 - 76));
+    await call('clip-v1', 'onResponderRelease', event(200 - 76));
+    expect(onApply.mock.calls.at(-1)![0].video[0].start).toBe(20);
+});

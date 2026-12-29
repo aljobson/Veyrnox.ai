@@ -1,6 +1,6 @@
 import { editorTrackLabel } from '../../lib/editorTrackLabel';
 import { rawText } from '../../lib/i18n/translate';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { plural, t } from '../../lib/i18n';
 import { playSelection } from '../../lib/haptics';
@@ -41,16 +41,73 @@ type Gesture = {
 const ROW = 56;
 // Simple view: the track buttons are a fixed column at the left edge and the fixed playhead stands just after them.
 const LEAD = 76;
+// Shared, so a missing prop does not look like a new one on every tick.
+const NO_MARKS: readonly AnalysisMark[] = [], NO_RANGES: readonly ClipRangeBand[] = [], NO_WAVEFORMS: NonNullable<Props['waveforms']> = {};
 const position = (item: Clip | TextClip, ppf: number) => ({ position: 'absolute' as const, left: item.start * ppf, top: 6, width: Math.max(8, item.len * ppf - 2), height: 44 });
 
-export function EditorTimeline({ timeline, selections, ppf, total, frame, playing, snap, ripple, analysisMarks = [], clipRanges = [], onSeek, onSelect, onApply, onViewport, onGestureActive, onTrackPress, onToggleTrackMute, onAddToTrack,
-    clipThumb, waveforms = {}, centred = false, onNewLayer }: Props) {
+type Touch = {
+    begin(event: GestureResponderEvent, selection: Selection, row: number, edge?: 'in' | 'out'): void;
+    move(event: GestureResponderEvent): void; release(event: GestureResponderEvent): void; cancel(): void; active(): boolean;
+    seek(frame: number): void; nudge(selection: Selection, seconds: number): void; trim(selection: Selection, edge: 'in' | 'out', frames: number): void;
+};
+// Playback ticks 30 times a second. Clips, pictures and waveforms do not depend on the playhead, so a tick must not
+// draw them again. `touch` always holds the latest handlers, which do need the playhead.
+const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, total, centred, viewport, clipThumb, waveforms, onSelect, touch }:
+    Pick<Props, 'timeline' | 'selections' | 'ppf' | 'total' | 'clipThumb' | 'onSelect'> & Required<Pick<Props, 'centred' | 'waveforms'>> & { viewport: number; touch: { readonly current: Touch } }) {
+    const emptyTap = useRef<{ x: number; page: number; y: number } | null>(null);
+    return <>
+        {timeline.tracks.map((track, row) => {
+            const items = timeline[track.kind].filter(item => item.trackId === track.id);
+            const coveredLabels = hiddenLabelIds(items);
+            return <View key={track.id} testID={`lane-${track.id}`} style={local.row}
+                onStartShouldSetResponder={() => true} onResponderGrant={event => { emptyTap.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX, y: event.nativeEvent.pageY }; }}
+                onResponderTerminationRequest={() => true} onResponderTerminate={() => { emptyTap.current = null; }}
+                onResponderRelease={event => { const tap = emptyTap.current; if (tap && Math.hypot(event.nativeEvent.pageX - tap.page, event.nativeEvent.pageY - tap.y) < 8) touch.current.seek(frameAtX(tap.x, ppf, total)); emptyTap.current = null; }}>
+                {!items.length ? <View pointerEvents="none" style={[styles.emptyTrack, centred && viewport > 0 && { width: viewport - 8, paddingLeft: 8 }]}>{centred ? null : <View style={styles.emptyTrackLine} />}<Text style={[styles.trackEmpty, centred && local.emptyCompact]} numberOfLines={centred ? 1 : undefined}>{t('editorParity.tapPlusAddClip')}</Text></View> : null}
+                {items.map(item => {
+                    const selection: Selection = { track: track.kind, id: item.id };
+                    const active = selections.some(s => s.track === track.kind && s.id === item.id);
+                    const name = track.kind === 'text' ? (item as TextClip).text : timeline.media[(item as Clip).mediaId ?? '']?.name || item.id;
+                    const size = Math.max(8, item.len * ppf - 2);
+                    return <View key={item.id} testID={`clip-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), active && styles.clipSelected]}
+                        hitSlop={{ left: Math.max(0, (44 - size) / 2), right: Math.max(0, (44 - size) / 2) }} accessibilityRole="button"
+                        accessibilityLabel={rawText(t('editorCore.clipLabel', { name, track: editorTrackLabel(track), start: formatTimecode(item.start, timeline.fps), duration: formatTimecode(item.len, timeline.fps) }))}
+                        accessibilityState={{ selected: active }} onAccessibilityTap={() => onSelect(selection)}
+                        accessibilityActions={track.locked ? [] : [{ name: 'moveEarlier', label: t('editorCore.moveEarlier') }, { name: 'moveLater', label: t('editorCore.moveLater') }]}
+                        onAccessibilityAction={event => { if (['moveEarlier', 'moveLater'].includes(event.nativeEvent.actionName)) touch.current.nudge(selection, event.nativeEvent.actionName === 'moveLater' ? 1 : -1); }}
+                        onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
+                        onResponderTerminationRequest={() => !touch.current.active()} onResponderTerminate={() => touch.current.cancel()}>
+                        <View pointerEvents="none" style={local.clipBody}>{track.kind === 'text' || !(item as Clip).mediaId || size < 96 ? null : clipThumb?.((item as Clip).mediaId as string)}
+                            {track.kind !== 'text' && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                                style={local.waveform}>{waveforms[item.id].map((peak, index) => <View key={index} style={[local.waveformBar, { height: Math.max(2, Math.round(30 * peak)) }]} />)}</View> : null}
+                            {coveredLabels.has(item.id) ? null : <View style={local.clipText}><Text style={styles.clipTitle} numberOfLines={1}>{name}</Text><Text style={styles.clipMeta} numberOfLines={1}>{formatTimecode(item.len, timeline.fps)}</Text></View>}</View>
+                    </View>;
+                })}
+                {items.map(item => {
+                    const selection: Selection = { track: track.kind, id: item.id };
+                    if (!selections.some(s => s.track === track.kind && s.id === item.id) || track.locked || !canTrim(item)) return null;
+                    const name = track.kind === 'text' ? (item as TextClip).text : timeline.media[(item as Clip).mediaId ?? '']?.name || item.id;
+                    const body = Math.max(8, item.len * ppf - 2), handleWidth = trimHandleWidth(body);
+                    return (['in', 'out'] as const).map(edge => <View key={`${item.id}-${edge}`} testID={`trim-${item.id}-${edge}`}
+                        style={[local.handle, { width: handleWidth, left: item.start * ppf + (edge === 'in' ? 0 : body - handleWidth), alignItems: edge === 'in' ? 'flex-start' : 'flex-end' }]}
+                        accessibilityRole="adjustable" accessibilityLabel={rawText(edge === 'in' ? t('editorCore.trimStart', { name }) : t('editorCore.trimEnd', { name }))}
+                        accessibilityValue={{ text: formatTimecode(edge === 'in' ? item.start : item.start + item.len, timeline.fps) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+                        onAccessibilityAction={event => touch.current.trim(selection, edge, event.nativeEvent.actionName === 'increment' ? 1 : -1)}
+                        onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row, edge)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
+                        onResponderTerminationRequest={() => false} onResponderTerminate={() => touch.current.cancel()}><View pointerEvents="none" style={local.handleLine} /></View>);
+                })}
+            </View>;
+        })}
+    </>;
+});
+
+export function EditorTimeline({ timeline, selections, ppf, total, frame, playing, snap, ripple, analysisMarks = NO_MARKS, clipRanges = NO_RANGES, onSeek, onSelect, onApply, onViewport, onGestureActive, onTrackPress, onToggleTrackMute, onAddToTrack,
+    clipThumb, waveforms = NO_WAVEFORMS, centred = false, onNewLayer }: Props) {
     const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
     const gesture = useRef<Gesture | null>(null);
     const sentActive = useRef(false), gestureCallback = useRef(onGestureActive); gestureCallback.current = onGestureActive;
     const sendActive = (active: boolean) => { if (sentActive.current !== active) { sentActive.current = active; gestureCallback.current?.(active); } };
     const scrub = useRef<{ x: number; page: number } | null>(null);
-    const emptyTap = useRef<{ x: number; page: number; y: number } | null>(null);
     const scrollX = useRef(0);
     // Only a finger-driven scroll moves the playhead; our own scrollTo must not seek back.
     const dragging = useRef(false);
@@ -134,8 +191,16 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     };
     const commit = (next: Timeline | null) => { if (next) onApply(next); };
     const seek = (value: number) => onSeek(Math.max(0, Math.min(Math.max(0, total - 1), value)));
-    const tickSeconds = ppf < 1 ? 5 : 1;
-    const ticks = Math.floor(width / (timeline.fps * ppf * tickSeconds));
+    const latest: Touch = { begin, move, release, cancel, seek, active: () => !!gesture.current?.active,
+        nudge: (selection, seconds) => commit(moveItems(timeline, selections, selection, seconds * timeline.fps, undefined, snap, frame)),
+        trim: (selection, edge, frames) => commit(trimItem(timeline, selection, edge, frames, false, frame, ripple)) };
+    const touch = useRef(latest); touch.current = latest;
+    const { fps } = timeline, tickSeconds = ppf < 1 ? 5 : 1;
+    const ticks = Math.floor(width / (fps * ppf * tickSeconds));
+    const rulerTicks = useMemo(() => Array.from({ length: ticks + 1 }, (_, index) => {
+        const seconds = index * tickSeconds;
+        return <View key={index} style={[local.tick, { left: seconds * fps * ppf }]}>{seconds % 5 === 0 ? <Text testID={`timeline-ruler-label-${seconds}`} style={styles.rulerText} accessible={false} accessibilityElementsHidden importantForAccessibility="no">{t('editorCore.rulerSeconds', { value1: seconds })}</Text> : null}</View>;
+    }), [ticks, tickSeconds, fps, ppf]);
     const headers = (
         <View style={[local.headers, centred && local.headersCompact]}>
             <View style={[local.ruler, centred && local.newLayerRow]}>{centred && onNewLayer ? <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.newLayer')} onPress={onNewLayer}
@@ -178,10 +243,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
                     }} onResponderMove={event => { if (scrub.current) seek(frameAtX(scrub.current.x + event.nativeEvent.pageX - scrub.current.page, ppf, total)); }}
                     onResponderTerminationRequest={() => false} onResponderRelease={() => { scrub.current = null; setScrollEnabled(true); }} onResponderTerminate={() => { scrub.current = null; setScrollEnabled(true); }}>
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                        {Array.from({ length: ticks + 1 }, (_, index) => {
-                            const seconds = index * tickSeconds;
-                            return <View key={index} style={[local.tick, { left: seconds * timeline.fps * ppf }]}>{seconds % 5 === 0 ? <Text testID={`timeline-ruler-label-${seconds}`} style={styles.rulerText} accessible={false} accessibilityElementsHidden importantForAccessibility="no">{t('editorCore.rulerSeconds', { value1: seconds })}</Text> : null}</View>;
-                        })}
+                        {rulerTicks}
                     </View>
                     {timeline.markers.map(marker => <View key={marker.id} accessibilityRole="button" accessibilityLabel={rawText(t('editor.goto', { value1: marker.label }))}
                         onAccessibilityTap={() => seek(marker.frame)} onStartShouldSetResponder={() => true} onResponderRelease={() => seek(marker.frame)}
@@ -207,48 +269,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
                         })}
                     </View>
                 </View>
-                {timeline.tracks.map((track, row) => {
-                    const items = timeline[track.kind].filter(item => item.trackId === track.id);
-                    const coveredLabels = hiddenLabelIds(items);
-                    return <View key={track.id} testID={`lane-${track.id}`} style={local.row}
-                        onStartShouldSetResponder={() => true} onResponderGrant={event => { emptyTap.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX, y: event.nativeEvent.pageY }; }}
-                        onResponderTerminationRequest={() => true} onResponderTerminate={() => { emptyTap.current = null; }}
-                        onResponderRelease={event => { const touch = emptyTap.current; if (touch && Math.hypot(event.nativeEvent.pageX - touch.page, event.nativeEvent.pageY - touch.y) < 8) seek(frameAtX(touch.x, ppf, total)); emptyTap.current = null; }}>
-                        {!items.length ? <View pointerEvents="none" style={[styles.emptyTrack, centred && viewport > 0 && { width: viewport - 8, paddingLeft: 8 }]}>{centred ? null : <View style={styles.emptyTrackLine} />}<Text style={[styles.trackEmpty, centred && local.emptyCompact]} numberOfLines={centred ? 1 : undefined}>{t('editorParity.tapPlusAddClip')}</Text></View> : null}
-                        {items.map(item => {
-                            const selection: Selection = { track: track.kind, id: item.id };
-                            const active = selections.some(s => s.track === track.kind && s.id === item.id);
-                            const name = track.kind === 'text' ? (item as TextClip).text : timeline.media[(item as Clip).mediaId ?? '']?.name || item.id;
-                            const size = Math.max(8, item.len * ppf - 2);
-                            return <View key={item.id} testID={`clip-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), active && styles.clipSelected]}
-                                hitSlop={{ left: Math.max(0, (44 - size) / 2), right: Math.max(0, (44 - size) / 2) }} accessibilityRole="button"
-                                accessibilityLabel={rawText(t('editorCore.clipLabel', { name, track: editorTrackLabel(track), start: formatTimecode(item.start, timeline.fps), duration: formatTimecode(item.len, timeline.fps) }))}
-                                accessibilityState={{ selected: active }} onAccessibilityTap={() => onSelect(selection)}
-                                accessibilityActions={track.locked ? [] : [{ name: 'moveEarlier', label: t('editorCore.moveEarlier') }, { name: 'moveLater', label: t('editorCore.moveLater') }]}
-                                onAccessibilityAction={event => { if (['moveEarlier', 'moveLater'].includes(event.nativeEvent.actionName)) commit(moveItems(timeline, selections, selection, (event.nativeEvent.actionName === 'moveLater' ? 1 : -1) * timeline.fps, undefined, snap, frame)); }}
-                                onStartShouldSetResponder={() => true} onResponderGrant={event => begin(event, selection, row)} onResponderMove={move} onResponderRelease={release}
-                                onResponderTerminationRequest={() => !gesture.current?.active} onResponderTerminate={cancel}>
-                                <View pointerEvents="none" style={local.clipBody}>{track.kind === 'text' || !(item as Clip).mediaId || size < 96 ? null : clipThumb?.((item as Clip).mediaId as string)}
-                                    {track.kind !== 'text' && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-                                        style={local.waveform}>{waveforms[item.id].map((peak, index) => <View key={index} style={[local.waveformBar, { height: Math.max(2, Math.round(30 * peak)) }]} />)}</View> : null}
-                                    {coveredLabels.has(item.id) ? null : <View style={local.clipText}><Text style={styles.clipTitle} numberOfLines={1}>{name}</Text><Text style={styles.clipMeta} numberOfLines={1}>{formatTimecode(item.len, timeline.fps)}</Text></View>}</View>
-                            </View>;
-                        })}
-                        {items.map(item => {
-                            const selection: Selection = { track: track.kind, id: item.id };
-                            if (!selections.some(s => s.track === track.kind && s.id === item.id) || track.locked || !canTrim(item)) return null;
-                            const name = track.kind === 'text' ? (item as TextClip).text : timeline.media[(item as Clip).mediaId ?? '']?.name || item.id;
-                            const body = Math.max(8, item.len * ppf - 2), handleWidth = trimHandleWidth(body);
-                            return (['in', 'out'] as const).map(edge => <View key={`${item.id}-${edge}`} testID={`trim-${item.id}-${edge}`}
-                                style={[local.handle, { width: handleWidth, left: item.start * ppf + (edge === 'in' ? 0 : body - handleWidth), alignItems: edge === 'in' ? 'flex-start' : 'flex-end' }]}
-                                accessibilityRole="adjustable" accessibilityLabel={rawText(edge === 'in' ? t('editorCore.trimStart', { name }) : t('editorCore.trimEnd', { name }))}
-                                accessibilityValue={{ text: formatTimecode(edge === 'in' ? item.start : item.start + item.len, timeline.fps) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-                                onAccessibilityAction={event => commit(trimItem(timeline, selection, edge, event.nativeEvent.actionName === 'increment' ? 1 : -1, false, frame, ripple))}
-                                onStartShouldSetResponder={() => true} onResponderGrant={event => begin(event, selection, row, edge)} onResponderMove={move} onResponderRelease={release}
-                                onResponderTerminationRequest={() => false} onResponderTerminate={cancel}><View pointerEvents="none" style={local.handleLine} /></View>);
-                        })}
-                    </View>;
-                })}
+                <TimelineLanes timeline={timeline} selections={selections} ppf={ppf} total={total} centred={centred} viewport={viewport} clipThumb={clipThumb} waveforms={waveforms} onSelect={onSelect} touch={touch} />
                 {ghost ? <View pointerEvents="none" testID="timeline-ghost" style={StyleSheet.absoluteFill}>{ghost.tracks.flatMap((track, row) => ghost[track.kind].filter(item => item.trackId === track.id && item !== clipAt(timeline, { track: track.kind, id: item.id })).map(item => <View key={`${track.id}-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), local.ghost, { top: 32 + row * ROW + 6 }]} />))}</View> : null}
                 {centred ? null : <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: frame * ppf, height: 32 + timeline.tracks.length * ROW }]} />}
             </View>

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { trackAudible } from '../../../../../app/veyrnox/_lib/editorSelection.mjs';
 import type { ApiClient } from '../../lib/api';
 import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, resolveEditorMediaSource } from '../../lib/editorPreview';
+import { setIfChanged } from '../../lib/editorPlayerSync';
 import type { Clip, Media, Timeline } from '../../lib/nativeEditorModel';
 
 // Load a sound shortly before its clip begins, so it starts on time.
@@ -109,10 +110,10 @@ function syncSound(player: VideoPlayer, clip: Clip, next: { wanted: number; rate
         soughtAt.current = now;
         player.currentTime = next.wanted;
     }
-    player.volume = next.gain;
+    setIfChanged(player, 'volume', next.gain);
     const pitch = clip.preservePitch === true;
     if (player.preservesPitch !== pitch) player.preservesPitch = pitch;
     // On iOS, setting the rate also starts the player, so set it only while the sound should play.
-    if (player.playbackRate !== next.rate) player.playbackRate = next.rate;
+    setIfChanged(player, 'playbackRate', next.rate);
     if (!player.playing) player.play();
 }

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 // Created once per editor session. A tick only notifies playback consumers.
 export function createFrameStore(initial = 0, keepBoth = false) {
@@ -49,3 +49,17 @@ export function createFrameStore(initial = 0, keepBoth = false) {
 }
 export type FrameStore = ReturnType<typeof createFrameStore>;
 export const useEditorFrame = (store: FrameStore) => useSyncExternalStore(store.subscribe, store.get, store.get);
+
+/**
+ * The store as a preview should see it. A covered preview hears nothing within a clip, moves on when `shot` changes so
+ * the right clips stay loaded, and catches up when it is shown.
+ */
+export function useVisibleFrames(store: FrameStore, visible: boolean, shot: (frame: number) => number): FrameStore {
+    const covered = () => visible ? null : shot(store.get());
+    const current = useSyncExternalStore(store.subscribe, covered, covered);
+    return useMemo(() => {
+        if (current === null) return store;
+        const last = store.get();
+        return { ...store, get: () => last, subscribe: () => () => {} };
+    }, [store, current]);
+}

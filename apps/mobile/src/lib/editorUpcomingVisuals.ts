@@ -1,5 +1,5 @@
 import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES, type EditorPreviewVisualPlan } from './editorPreviewPlan';
-import type { Media, Timeline } from './nativeEditorModel';
+import { framesIn, type Media, type Timeline } from './nativeEditorModel';
 
 export type PlayableVisual = EditorPreviewVisualPlan & { media: Media };
 /** A standby clip waits, hidden, for its start. A held clip has ended and covers for one that has not drawn yet. */
@@ -29,28 +29,38 @@ export function upcomingStarts(timeline: Timeline, frame: number): readonly [num
     return [next, next === null ? null : nextClipStart(timeline, next, SHORT_CLIP_SECONDS)];
 }
 
+/** Playback jumps back to the start when it ends, so the opening clips are prepared like any other join. */
+export const nearsEnd = (timeline: Timeline, frame: number) => frame + PREPARE_AHEAD_SECONDS * timeline.fps >= framesIn(timeline);
+
 export const visualsAt = (timeline: Timeline, frame: number | null): PlayableVisual[] => frame === null ? []
     : editorPreviewPlan(timeline, frame, LEGACY_EDITOR_PREVIEW_CAPABILITIES).visuals.filter(isPlayable);
 
-/** The current layers plus the waiting clips, each already in its final layer so no video view moves at the join. */
+/** The current layers plus the waiting clips. */
 export function withUpcoming(current: readonly PreviewLayer[], next: readonly PlayableVisual[]): readonly PreviewLayer[] {
     const currentIds = new Set(current.map(({ visual }) => visual.clip.id));
-    return next.reduce((layers, visual, index) => {
-        if (currentIds.has(visual.clip.id)) return layers;
-        const above = new Set(next.slice(index + 1).map(({ clip }) => clip.id));
-        const at = layers.findIndex(layer => !layer.standby && above.has(layer.visual.clip.id));
-        const waiting = { visual, standby: true };
-        return at < 0 ? [...layers, waiting] : [...layers.slice(0, at), waiting, ...layers.slice(at)];
-    }, current);
+    return [...current, ...next.filter(({ clip }) => !currentIds.has(clip.id)).map((visual): PreviewLayer => ({ visual, standby: true }))];
 }
+
+/** Track by track, earlier clips first: the order the plan draws in, whatever is waiting or held. Moving a native video view can blank it. */
+export function inDrawingOrder(timeline: Timeline, layers: readonly PreviewLayer[]): readonly PreviewLayer[] {
+    const track = ({ visual }: PreviewLayer) => timeline.tracks.findIndex(({ id }) => id === visual.clip.trackId);
+    return [...layers].sort((a, b) => track(a) - track(b) || a.visual.clip.start - b.visual.clip.start);
+}
+
+/** Counts the cuts up to a frame, so it changes only when other clips are on screen. */
+export const cutsPassed = (timeline: Timeline, frame: number) =>
+    timeline.video.reduce((count, { start, len }) => count + (start <= frame ? 1 : 0) + (start + len <= frame ? 1 : 0), 0);
 
 /** Keeps the clip that has just ended under its successor until the successor has drawn its first picture. */
 export function withHeld(timeline: Timeline, frame: number, layers: readonly PreviewLayer[], drawn: ReadonlySet<string>): readonly PreviewLayer[] {
-    return layers.flatMap(layer => {
+    const shown = layers.flatMap(layer => {
         const { clip, media } = layer.visual;
         if (layer.standby || media.kind !== 'video' || drawn.has(clip.id) || clip.start === 0 || frame - clip.start > HOLD_SECONDS * timeline.fps) return [layer];
         const ended = visualsAt(timeline, clip.start - 1).filter(({ clip: previous }) => drawn.has(previous.id) &&
             previous.trackId === clip.trackId && previous.start + previous.len === clip.start);
         return [...ended.map((visual): PreviewLayer => ({ visual, standby: false, held: true })), layer];
     });
+    // In a short project the held clip can also be the one waiting for the jump back. It has one player.
+    const heldIds = new Set(shown.filter(layer => layer.held).map(({ visual }) => visual.clip.id));
+    return shown.filter(layer => !(layer.standby && heldIds.has(layer.visual.clip.id)));
 }

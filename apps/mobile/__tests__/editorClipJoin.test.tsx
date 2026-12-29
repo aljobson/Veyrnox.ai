@@ -41,7 +41,8 @@ function twoClips(change: Partial<Timeline['video'][number]> = {}, firstLen = 60
         video: [clip('a', 0, firstLen, 0), { ...clip('b', firstLen, 60, 90), ...change }, clip('c', firstLen + 60, 60, 0)] };
 }
 const draw = (id: keyof typeof uris) => act(async () => mockDraw.get(uris[id])!());
-const onScreen = (id: keyof typeof uris) => root.container.queryAll(item => item.props.testID === `video:${uris[id]}`).length > 0;
+const loaded = (id: keyof typeof uris) => root.container.queryAll(item => item.props.testID === `video:${uris[id]}`).length;
+const onScreen = (id: keyof typeof uris) => loaded(id) > 0 && opacityOf(id) > 0;
 const player = (id: keyof typeof uris) => mockPlayers.find(item => item.uri === uris[id]);
 let root: ReturnType<typeof createRoot>;
 const show = (timeline: Timeline, store: FrameStore, playing: boolean, props: object = {}) => act(async () => root.render(
@@ -182,4 +183,68 @@ test('a clip whose video was replaced has to draw again before it takes over', a
     expect(onScreen('a')).toBe(true);
     await act(async () => mockDraw.get('file:///replaced.mp4')!());
     expect(onScreen('a')).toBe(false);
+});
+
+test('the first clip is ready again before playback ends, so the jump back to the start shows no black', async () => {
+    const timeline = twoClips({ len: 240 }, 150);
+    const [a, b] = timeline.video;
+    const project = { ...timeline, video: [a, b] };
+    const store = createFrameStore();
+    await show(project, store, true);
+    await draw('a');
+    await act(async () => store.set(250));
+    await draw('b');
+    expect(loaded('a')).toBe(0);
+
+    await act(async () => store.set(310));
+    const prepared = mockPlayers.filter(item => item.uri === uris.a).at(-1)!;
+    expect(loaded('a')).toBe(1);
+    expect(opacityOf('a')).toBe(0);
+    expect(prepared).toMatchObject({ currentTime: 0, playing: false, heard: false });
+
+    await act(async () => store.set(0));
+    await show(project, store, false);
+    expect(mockPlayers.filter(item => item.uri === uris.a).at(-1)).toBe(prepared);
+    expect(opacityOf('a')).toBe(1);
+});
+
+test('in a short project the first clip covers the join and is then kept for the jump back, loaded only once', async () => {
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const timeline = twoClips();
+    const project = { ...timeline, video: timeline.video.slice(0, 2) };
+    const store = createFrameStore();
+    await show(project, store, true);
+    await draw('a');
+    await act(async () => store.set(60));
+    expect(loaded('a')).toBe(1);
+    expect(opacityOf('a')).toBe(1);
+
+    await draw('b');
+    expect(loaded('a')).toBe(1);
+    expect(opacityOf('a')).toBe(0);
+    expect(player('a')).toMatchObject({ playing: false, volume: 0 });
+    expect(player('a')!.currentTime).toBe(0);
+
+    await act(async () => store.set(0));
+    expect(opacityOf('a')).toBe(1);
+    expect(mockPlayers.filter(item => item.uri === uris.a)).toHaveLength(1);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+});
+
+test('no video changes place as clips are prepared, held and kept, because moving a native view can blank it', async () => {
+    const timeline = twoClips();
+    const project = { ...timeline, video: timeline.video.slice(0, 2) };
+    const order = () => root.container.queryAll(item => String(item.props.testID).startsWith('video:')).map(item => item.props.testID);
+    const store = createFrameStore();
+    await show(project, store, true);
+    await draw('a');
+    const first = order();
+    expect(first).toEqual([`video:${uris.a}`, `video:${uris.b}`]);
+    await act(async () => store.set(60));
+    expect(order()).toEqual(first);
+    await draw('b');
+    expect(order()).toEqual(first);
+    await act(async () => store.set(0));
+    expect(order()).toEqual(first);
 });
