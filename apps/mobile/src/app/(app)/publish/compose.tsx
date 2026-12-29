@@ -59,9 +59,20 @@ export default function Compose() {
     const scopeGeneration = useRef(0), currentApi = useRef(api);
     currentApi.current = api;
     const [scopeNote, setScopeNote] = useState(false);
-    const [text, setText] = useState('');
+    const [text, renderText] = useState('');
     const [mode, setMode] = useState<'now' | 'schedule' | 'queue'>('schedule');
-    const [networkText, setNetworkText] = useState<Record<string, string>>({});
+    const [networkText, renderNetworkText] = useState<Record<string, string>>({});
+    // Native text events can precede the next render. Save the latest input even if a
+    // quick tap still invokes the previous render's button handler.
+    const captions = useRef({ text: '', networkText: {} as Record<string, string> });
+    function setText(value: string) {
+        captions.current.text = value;
+        renderText(value);
+    }
+    function setNetworkText(value: Record<string, string>) {
+        captions.current.networkText = value;
+        renderNetworkText(value);
+    }
     const [ytVisibility, setYtVisibility] = useState<YoutubeVisibility>('private');
     const [queues, setQueues] = useState<PublishQueue[]>([]);
     const [queueId, setQueueId] = useState<string | null>(null);
@@ -115,7 +126,7 @@ export default function Compose() {
 
     function saveDraft() {
         void draftAction(async () => {
-            const item = await savePrivatePost(scope, editing, choices, text, networkText);
+            const item = await savePrivatePost(scope, editing, choices, captions.current.text, captions.current.networkText);
             if (!current()) return;
             setEditing(item.id);
             setDrafts(old => [item, ...old.filter(row => row.id !== item.id)]);
@@ -356,7 +367,7 @@ export default function Compose() {
                         <TextInput style={styles.input} multiline value={text} onChangeText={setText} placeholder={t('publish.writethecaption')} accessibilityLabel={t('publish.caption')} placeholderTextColor={colors.muted} maxLength={MAX_TEXT} />
                         <Text style={styles.muted}>{text.length} / {MAX_TEXT}</Text>
                         {warn ? <Text style={styles.warn}>{warn}</Text> : null}
-                        {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText((m) => ({ ...m, [n]: v }))} /> : freePlan ? <PlanLocked message={t('publishCompose.differenttextforeachnetworkneedsthe')} /> : <ThemedText tone="secondary">{t('publishLinks.variantsOffNote')}</ThemedText>}
+                        {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText({ ...captions.current.networkText, [n]: v })} /> : freePlan ? <PlanLocked message={t('publishCompose.differenttextforeachnetworkneedsthe')} /> : <ThemedText tone="secondary">{t('publishLinks.variantsOffNote')}</ThemedText>}
                         <Button variant="secondary" label={t(editing ? 'compose.update' : 'compose.save')} disabled={draftDisabled} onPress={saveDraft} />
                         <Text style={styles.muted}>{t('compose.draftHint')}</Text>
                         <NetworkPreviews api={api} accounts={selected} choice={chosen} text={text} networkText={networkText} variants={gates.variants} />
