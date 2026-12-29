@@ -1,9 +1,10 @@
 import { EditorMotionHandle, type MotionHandleProps } from './EditorMotionHandle';
-import { useCallback, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { Platform, Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
 import { touchTarget } from '../../lib/a11y';
 import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES, type EditorPreviewPlan } from '../../lib/editorPreviewPlan';
+import { isPlayable, upcomingStarts, visualsAt, withHeld, withUpcoming, type PreviewLayer } from '../../lib/editorUpcomingVisuals';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import type { Timeline } from '../../lib/nativeEditorModel';
@@ -54,7 +55,7 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     const [nativeDisplay, setNativeDisplay] = useState<EditorNativePreviewDisplay | null>(null);
     const onStaticDisplayed = useCallback((display: EditorStaticPreviewDisplay | null) => setStaticDisplay(display), []);
     const onNativeDisplayed = useCallback((display: EditorNativePreviewDisplay | null) => setNativeDisplay(display), []);
-    const active = plan.visuals.filter((visual): visual is typeof visual & { media: NonNullable<typeof visual.media> } => Boolean(visual.media));
+    const active = plan.visuals.filter(isPlayable);
     // A single paused successor has an independent clock and one target.
     const following = prepareCuts && active.length===1 ? timeline.video.find(next =>
         next.start === active[0].clip.start + active[0].clip.len && next.mediaId && timeline.media[next.mediaId]?.kind==='video') : undefined;
@@ -76,6 +77,14 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     if (playing && !hasPlayed) setHasPlayed(true);
     // Still previews never play, so they load no sound. The opening comparison owns its own strict clock.
     const soundReady = (preloadSound || hasPlayed) && surfaceActive && !onPreviewReady;
+    // A video opened at the join shows black while it loads. The comparison prepares its own successor.
+    const [nextStart, laterStart] = hasPlayed && surfaceActive && !onPreviewReady && !prepareCuts ? upcomingStarts(timeline, frame) : [null, null];
+    const upcoming = useMemo(() => [visualsAt(timeline, nextStart), visualsAt(timeline, laterStart)], [timeline, nextStart, laterStart]);
+    const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set());
+    const onDrawn = useCallback((clipId: string, ready: boolean) => setDrawn(current => current.has(clipId) === ready ? current
+        : new Set(ready ? [...current, clipId] : [...current].filter(id => id !== clipId))), []);
+    const waiting = upcoming.reduce(withUpcoming, active.map((visual): PreviewLayer => ({ visual, standby: false })));
+    const layers = playing && !onPreviewReady ? withHeld(timeline, frame, waiting, drawn) : waiting;
     const prevPlayingRef = useRef(playing);
     const surfaceRef = useRef({ active: surfaceActive, pending: false, reportedPending: false, onTextPending, onTextTimeout });
     surfaceRef.current.active = surfaceActive;
@@ -137,8 +146,12 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
                         api={api} clip={clip} media={timeline.media[clip.mediaId]} frameStore={frameStore}
                         fps={timeline.fps} playing={!standby && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[clip.mediaId]}/>
                 </View>;
-            }) : active.map(({ clip, media }) => <EditorMediaPreview onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id} api={api} clip={clip} media={media} frameStore={frameStore}
-                fps={timeline.fps} playing={playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />)}
+            }) : layers.map(({ visual: { clip, media }, standby, held }) =>
+                <View key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id} collapsable={false} style={[StyleSheet.absoluteFill, standby && previewStyles.waitingClip]}
+                    accessibilityElementsHidden={standby} importantForAccessibility={standby ? 'no-hide-descendants' : undefined}>
+                    <EditorMediaPreview standby={standby || undefined} held={held} onDrawn={onPreviewReady ? undefined : onDrawn} onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} api={api} clip={clip} media={media} frameStore={frameStore}
+                        fps={timeline.fps} playing={!standby && !held && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />
+                </View>)}
             {soundReady ? <EditorAudioPreview api={api} timeline={timeline} frame={frame} localMediaUris={localMediaUris} onFailure={onSoundFailure}
                 playing={playing && !textPending && !textUnavailable} /> : null}
             {staticPreview ? <EditorStaticPreviewSurface enabled={!playing} timeline={timeline} frame={frame} api={api} localMediaUris={localMediaUris}
@@ -172,6 +185,7 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
 }
 
 const previewStyles = StyleSheet.create({
+    waitingClip: { opacity: 0 },
     unavailableBar: {
         position: 'absolute', bottom: 8, start: 8, end: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         gap: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10,

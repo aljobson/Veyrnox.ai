@@ -19,12 +19,16 @@ interface Props {
     readonly fps: number;
     readonly playing: boolean;
     readonly standby?: boolean;
+    /** The clip has ended: keep its last picture, still and silent. */
+    readonly held?: boolean;
+    readonly onDrawn?: (clipId: string, drawn: boolean) => void;
     readonly localUri?: string;
     readonly onPreviewReady?: (ready: boolean) => void;
     readonly onPreviewError?: () => void;
 }
 
-export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, standby, localUri, onPreviewError, onPreviewReady }: Props) {
+export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, standby, held, onDrawn, localUri, onPreviewError, onPreviewReady }: Props) {
+    useEffect(() => () => onDrawn?.(clip.id, false), [clip.id, onDrawn]);
     const localKind = media.kind === 'video' || media.kind === 'image' ? media.kind : null;
     const [state, setState] = useState<{ key: string; source: EditorMediaSource | null; error: boolean }>({ key: '', source: null, error: false });
     const sourceProjectId = media.assetSource?.projectId;
@@ -86,7 +90,7 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
         </EditorTransformLayer>;
     }
     return <><EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
-        <EditorVideo standby={standby} onPreviewError={onPreviewError} onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
+        <EditorVideo standby={standby} held={held} onDrawn={onDrawn} onPreviewError={onPreviewError} onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
             contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'} onDimensions={onDimensions} onFailure={onFailure} />
     </EditorTransformLayer>
         {videoFailure === key ? <View accessibilityLabel={t('editor.mediapreviewunavailable')} style={styles.center}>
@@ -159,14 +163,15 @@ function ComparisonStill({uri,clip,fps,store,standby,fit,dimensions,ready,fail}:
     </View>;
 }
 
-function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure, onPreviewReady, onPreviewError }: {
-    standby?: boolean;
+function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure, onPreviewReady, onPreviewError }: {
+    standby?: boolean; held?: boolean; onDrawn?: (clipId: string, drawn: boolean) => void;
     onPreviewError?: () => void;
     onPreviewReady?: (ready: boolean) => void;
     source: EditorMediaSource; clip: Clip; frameStore: FrameStore; fps: number; playing: boolean; label: string;
     contentFit: 'contain' | 'cover'; onDimensions(size?: { width: number; height: number }): void; onFailure(failed: boolean): void;
 }) {
     const frame = useEditorFrame(frameStore);
+    const at = standby ? clip.start : frame;
     const player = useVideoPlayer(source.uri, (next) => {
         if (onPreviewReady) {
             next.muted = true;
@@ -492,12 +497,15 @@ function EditorVideo({ standby, source, clip, frameStore, fps, playing, label, c
     useLayoutEffect(() => { if (comparison) refresh.current(); }, [playing, standby, comparison]);
     useEffect(() => {
         if (comparison) return;
-        const wanted = editorSourceTimeSeconds(clip, frame, fps);
-        syncPlayer(player, clip, wanted, playing, fps, editorPlaybackRate(clip, frame), editorClipGain(clip, frame));
-    }, [clip, fps, frame, player, playing, comparison]);
+        if (held) { player.volume = 0; player.pause(); return; }
+        const wanted = editorSourceTimeSeconds(clip, at, fps);
+        // Assigning a rate starts AVPlayer, so a waiting clip is only parked on its first frame.
+        if (standby) { player.volume = 0; player.pause(); player.currentTime = wanted; return; }
+        syncPlayer(player, clip, wanted, playing, fps, editorPlaybackRate(clip, at), editorClipGain(clip, at));
+    }, [clip, fps, at, player, playing, standby, held, comparison]);
 
     if (comparison && covered) return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#000'}]} />;
-    return <VideoView onFirstFrameRender={comparison ? () => { displayed.current = true; refresh.current(); } : undefined} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
+    return <VideoView onFirstFrameRender={comparison ? () => { displayed.current = true; refresh.current(); } : () => onDrawn?.(clip.id, true)} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
         surfaceType="textureView" style={StyleSheet.absoluteFill} />;
 }
 
