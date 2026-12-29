@@ -37,7 +37,7 @@ export function audioFixture() {
 // AVPlayer probes with a short byte range before fetching the rest of a track.
 export function serveMedia(req, res, bytes, type) {
     const headers = { 'content-type': type, 'accept-ranges': 'bytes' };
-    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers?.range || '');
     if (!range || req.method === 'HEAD' || (!range[1] && !range[2])) {
         res.writeHead(200, { ...headers, 'content-length': bytes.length });
         return res.end(req.method === 'HEAD' ? undefined : bytes);

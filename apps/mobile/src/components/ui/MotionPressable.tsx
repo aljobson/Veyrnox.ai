@@ -31,6 +31,8 @@ export type MotionPressableProps = Omit<PressableProps, 'style'> & {
 export const MotionPressable = forwardRef<ComponentRef<typeof Pressable>, MotionPressableProps>(function MotionPressable({
     disabled,
     motion = 'card',
+    onHoverIn,
+    onHoverOut,
     onPressIn,
     onPressOut,
     pressedOpacity = 0.82,
@@ -39,15 +41,17 @@ export const MotionPressable = forwardRef<ComponentRef<typeof Pressable>, Motion
     ...props
 }, ref) {
     const reduced = useReducedMotion();
+    const [hovered, setHovered] = useState(false);
     const [pressed, setPressed] = useState(false);
     const canMove = motion === 'card' && !reduced;
 
     useEffect(() => {
-        if (disabled) setPressed(false);
+        if (disabled) { setPressed(false); setHovered(false); }
     }, [disabled]);
 
     // Reanimated's wrapper drops a style function, and every style in it with it. Resolve it here.
-    const ownStyle = typeof style === 'function' ? style({ pressed: pressed && !disabled }) : style;
+    const interaction = { pressed: pressed && !disabled, hovered: hovered && !disabled };
+    const ownStyle = typeof style === 'function' ? style(interaction) : style;
 
     const motionStyle: AnimatedStyle<ViewStyle> = motion === 'none' ? {} : {
         ...(pressed && !disabled ? { opacity: pressedOpacity } : {}),
@@ -62,6 +66,8 @@ export const MotionPressable = forwardRef<ComponentRef<typeof Pressable>, Motion
             ref={ref}
             {...props}
             disabled={disabled}
+            onHoverIn={(event) => { setHovered(true); onHoverIn?.(event); }}
+            onHoverOut={(event) => { setHovered(false); onHoverOut?.(event); }}
             onPressIn={(event) => {
                 setPressed(true);
                 onPressIn?.(event);
