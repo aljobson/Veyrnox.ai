@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, Text as NativeText, View } from 'react
 import type { ApiClient } from '../../lib/api';
 import { touchTarget } from '../../lib/a11y';
 import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES, type EditorPreviewPlan } from '../../lib/editorPreviewPlan';
-import { isPlayable, upcomingStarts, visualsAt, withHeld, withUpcoming, type PreviewLayer } from '../../lib/editorUpcomingVisuals';
+import { cutsPassed, inDrawingOrder, isPlayable, nearsEnd, upcomingStarts, visualsAt, withHeld, withUpcoming, type PreviewLayer } from '../../lib/editorUpcomingVisuals';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import type { Timeline } from '../../lib/nativeEditorModel';
@@ -16,7 +16,7 @@ import { EditorNativePreviewSurface, type EditorNativePreviewDisplay } from './E
 import { EditorStaticPreviewSurface, type EditorStaticPreviewDisplay } from './EditorStaticPreviewSurface';
 import { EditorTimeline } from './EditorTimeline';
 import { EditorTransport } from './EditorTransport';
-import { useEditorFrame, type FrameStore } from './editorFrameStore';
+import { useEditorFrame, useVisibleFrames, type FrameStore } from './editorFrameStore';
 import { PreparedText } from './CaptionWords';
 import { EditorTextOverlay } from './EditorTextOverlay';
 import { styles } from './fullEditorStyles';
@@ -43,12 +43,14 @@ export function PlaybackTimeline({ frameStore, ...props }: Playback & Omit<Compo
     const frame = useEditorFrame(frameStore);
     return <EditorTimeline {...props} frame={frame} />;
 }
-export function PlaybackPreview({ frameStore, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true, showApproximateBadge = true, preloadSound = false,
+export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true, showApproximateBadge = true, preloadSound = false,
     nativeIdentity, surfaceActive = true, onTextPending, onTextTimeout, prepareCuts, onPreviewError, onPreviewReady }: Playback & {
     motionHandle?: MotionHandleProps; timeline: Timeline; api: Pick<ApiClient, 'request'>; playing: boolean; localMediaUris: Record<string, string>; fontReady?(family: string): boolean;
     prepareCuts?: boolean; onPreviewReady?: (ready: boolean, clipId?: string) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; showApproximateBadge?: boolean; preloadSound?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
     surfaceActive?: boolean; onTextPending?(pending: boolean): void; onTextTimeout?(): void;
 }) {
+    // The preview behind full screen would otherwise seek and redraw on every tick, unseen. The comparison owns its own clock.
+    const frameStore = useVisibleFrames(sessionFrames, surfaceActive || !!onPreviewReady || !!prepareCuts, at => cutsPassed(timeline, at));
     const frame = useEditorFrame(frameStore);
     const plan = editorPreviewPlan(timeline, frame, LEGACY_EDITOR_PREVIEW_CAPABILITIES);
     const [staticDisplay, setStaticDisplay] = useState<EditorStaticPreviewDisplay | null>(null);
@@ -78,13 +80,15 @@ export function PlaybackPreview({ frameStore, timeline, api, playing, localMedia
     // Still previews never play, so they load no sound. The opening comparison owns its own strict clock.
     const soundReady = (preloadSound || hasPlayed) && surfaceActive && !onPreviewReady;
     // A video opened at the join shows black while it loads. The comparison prepares its own successor.
-    const [nextStart, laterStart] = hasPlayed && surfaceActive && !onPreviewReady && !prepareCuts ? upcomingStarts(timeline, frame) : [null, null];
-    const upcoming = useMemo(() => [visualsAt(timeline, nextStart), visualsAt(timeline, laterStart)], [timeline, nextStart, laterStart]);
+    const preparing = hasPlayed && surfaceActive && !onPreviewReady && !prepareCuts;
+    const [nextStart, laterStart] = preparing ? upcomingStarts(timeline, frame) : [null, null];
+    const firstStart = preparing && playing && nearsEnd(timeline, frame) ? 0 : null;
+    const upcoming = useMemo(() => [nextStart, laterStart, firstStart].map(start => visualsAt(timeline, start)), [timeline, nextStart, laterStart, firstStart]);
     const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set());
     const onDrawn = useCallback((clipId: string, ready: boolean) => setDrawn(current => current.has(clipId) === ready ? current
         : new Set(ready ? [...current, clipId] : [...current].filter(id => id !== clipId))), []);
     const waiting = upcoming.reduce(withUpcoming, active.map((visual): PreviewLayer => ({ visual, standby: false })));
-    const layers = playing && !onPreviewReady ? withHeld(timeline, frame, waiting, drawn) : waiting;
+    const layers = inDrawingOrder(timeline, playing && !onPreviewReady ? withHeld(timeline, frame, waiting, drawn) : waiting);
     const prevPlayingRef = useRef(playing);
     const surfaceRef = useRef({ active: surfaceActive, pending: false, reportedPending: false, onTextPending, onTextTimeout });
     surfaceRef.current.active = surfaceActive;

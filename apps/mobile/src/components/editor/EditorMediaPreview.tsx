@@ -3,11 +3,12 @@ import { rawText } from '../../lib/i18n/translate';
 import { useEditorFrame, type FrameStore } from './editorFrameStore';
 import { t } from '../../lib/i18n';
 import { Image } from 'expo-image';
-import { useVideoPlayer, VideoView, type VideoPlayer, type VideoThumbnail } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoThumbnail } from 'expo-video';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
 import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, resolveEditorMediaSource, type EditorMediaSource } from '../../lib/editorPreview';
+import { newPlayerSync, syncPlayer } from '../../lib/editorPlayerSync';
 import type { Clip, Media } from '../../lib/nativeEditorModel';
 import { VeyLoader } from '../VeyLoader';
 
@@ -178,7 +179,6 @@ function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, pl
         }
         next.loop = false;
         next.keepScreenOnWhilePlaying = true;
-        next.timeUpdateEventInterval = 0.1;
     });
 
     useLayoutEffect(() => {
@@ -494,6 +494,7 @@ function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, pl
         };
     }, [player, clip.id, fps, frameStore, comparison, onFailure]);
     useLayoutEffect(() => { if (comparison) refresh.current(); }, [playing, standby, comparison]);
+    const sync = useRef(newPlayerSync());
     // A replaced player has to draw again.
     useEffect(() => () => onDrawn?.(clip.id, false), [clip.id, onDrawn, player]);
     useEffect(() => {
@@ -502,22 +503,12 @@ function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, pl
         const wanted = editorSourceTimeSeconds(clip, at, fps);
         // Assigning a rate starts AVPlayer, so a waiting clip is only parked on its first frame.
         if (standby) { player.volume = 0; player.pause(); player.currentTime = wanted; return; }
-        syncPlayer(player, clip, wanted, playing, fps, editorPlaybackRate(clip, at), editorClipGain(clip, at));
+        syncPlayer(player, clip, { wanted, playing, fps, rate: editorPlaybackRate(clip, at), gain: editorClipGain(clip, at) }, sync);
     }, [clip, fps, at, player, playing, standby, held, comparison]);
 
     if (comparison && covered) return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#000'}]} />;
     return <VideoView onFirstFrameRender={comparison ? () => { displayed.current = true; refresh.current(); } : () => onDrawn?.(clip.id, true)} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
         surfaceType="textureView" style={StyleSheet.absoluteFill} />;
-}
-
-function syncPlayer(player: VideoPlayer, clip: Clip, wanted: number, playing: boolean, fps: number, rate: number, gain: number) {
-    const still = clip.freezeFrame !== undefined;
-    if (Math.abs(player.currentTime - wanted) > (playing ? 0.2 : 0.5 * rate / fps) || clip.reverse || still) player.currentTime = wanted;
-    // Freeze is represented by pausing; native playback parameters require a positive rate.
-    player.playbackRate = still ? 1 : Math.max(.1, rate);
-    player.preservesPitch = clip.preservePitch === true;
-    player.volume = gain;
-    if (playing && !clip.reverse && !still) player.play(); else player.pause();
 }
 
 const styles = StyleSheet.create({
