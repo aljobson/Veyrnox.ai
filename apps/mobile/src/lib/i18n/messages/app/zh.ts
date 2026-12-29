@@ -583,7 +583,7 @@ export default {
   "bestCut.limits": "选择 1–10 个视频，总时长不超过 10 分钟、每个不超过 100 MB。结果最多 10 段、60 秒。",
   "bestCut.replace": "应用将替换此项目的时间线。撤销可恢复之前的时间线。",
   "bestCut.consent": "你的完整视频会上传至 Veyrnox.ai，并发送给语音转录服务读取音频。",
-  "bestCut.consentKept": "上传文件计划在 24 小时后删除。转录文本最多保留 30 天。",
+  "bestCut.consentKept": "临时上传文件计划在 24 小时后删除。转录文本最多保留 30 天。",
   "bestCut.metadata": "我们不会移除视频中的位置信息。",
   "bestCut.detailsSent": "我们还会发送每个文件的时长、大小和类型、你选择的语言、账户 ID 和请求标识。位置及其他 EXIF 数据会保留在文件中。",
   "bestCut.detailsPhone": "脚本和备注仅保留在此手机上。无需授予 iOS 语音识别权限。",

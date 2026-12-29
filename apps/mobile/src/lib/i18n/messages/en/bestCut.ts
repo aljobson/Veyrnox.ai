@@ -48,7 +48,7 @@ export default {
     "bestCut.auto": "Detect automatically",
     "bestCut.languageHelp": "Automatic lets the transcription service detect the language. Choosing one can improve accuracy; an analysis cached in another language is not reused and may cost credits.",
     "bestCut.consent": "Your full videos are uploaded to Veyrnox.ai and sent to a speech transcription service that reads the audio.",
-    "bestCut.consentKept": "Uploads are scheduled for deletion after 24 hours. Transcripts are kept for up to 30 days.",
+    "bestCut.consentKept": "Temporary uploads are scheduled for deletion after 24 hours. Transcripts are kept for up to 30 days.",
     "bestCut.metadata": "Location data in your videos is not removed.",
     "bestCut.detailsSent": "We also send each file’s length, size and type, the language you choose, your account ID and request keys. Location and other EXIF data stay in the file.",
     "bestCut.detailsPhone": "Your script and notes stay on this phone. No iOS Speech Recognition permission is needed.",

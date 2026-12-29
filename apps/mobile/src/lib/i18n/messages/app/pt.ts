@@ -594,7 +594,7 @@ export default {
   "bestCut.limits": "Escolha de 1 a 10 vídeos com até 10 minutos no total e 100 MB cada. O resultado tem limite de 10 seções e 60 segundos.",
   "bestCut.replace": "Aplicar substitui a linha do tempo do projeto. Desfazer restaura a anterior.",
   "bestCut.consent": "Seus vídeos completos são enviados à Veyrnox.ai e a um serviço de transcrição de fala que lê o áudio.",
-  "bestCut.consentKept": "Os envios têm exclusão programada após 24 horas. As transcrições ficam armazenadas por até 30 dias.",
+  "bestCut.consentKept": "Os envios temporários têm exclusão programada após 24 horas. As transcrições ficam armazenadas por até 30 dias.",
   "bestCut.metadata": "Os dados de localização dos seus vídeos não são removidos.",
   "bestCut.detailsSent": "Também enviamos a duração, o tamanho e o tipo de cada arquivo, o idioma escolhido, seu ID de conta e as chaves de solicitação. A localização e outros dados EXIF permanecem no arquivo.",
   "bestCut.detailsPhone": "O roteiro e as notas ficam neste telefone. Não é necessária permissão de reconhecimento de fala do iOS.",

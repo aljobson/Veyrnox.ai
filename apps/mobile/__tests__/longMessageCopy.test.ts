@@ -11,7 +11,7 @@ test('the Smart Cut consent a person sees before agreeing can be read at a glanc
     expect(words(visible)).toBeLessThanOrEqual(45);
     expect(visible).toMatch(/full videos are uploaded/i);
     expect(visible).toMatch(/speech transcription service/i);
-    expect(visible).toMatch(/scheduled for deletion after 24 hours/i);
+    expect(visible).toMatch(/temporary uploads are scheduled for deletion after 24 hours/i);
     expect(visible).toMatch(/up to 30 days/i);
     expect(visible).toMatch(/location data .* not removed/i);
     expect(en['bestCut.detailsKept']).toMatch(/may take longer than 24 hours/i);

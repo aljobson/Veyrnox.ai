@@ -583,7 +583,7 @@ export default {
   "bestCut.limits": "총 10분, 각각 100 MB 이하인 동영상 1~10개를 선택하세요. 결과는 10개 구간, 60초로 제한됩니다.",
   "bestCut.replace": "적용하면 프로젝트의 타임라인이 교체됩니다. 실행 취소로 이전 타임라인을 복원할 수 있습니다.",
   "bestCut.consent": "동영상 전체를 Veyrnox.ai에 업로드하고 오디오를 읽는 음성 전사 서비스로 보냅니다.",
-  "bestCut.consentKept": "업로드는 24시간 후 삭제될 예정입니다. 전사 텍스트는 최대 30일 보관됩니다.",
+  "bestCut.consentKept": "임시 업로드는 24시간 후 삭제될 예정입니다. 전사 텍스트는 최대 30일 보관됩니다.",
   "bestCut.metadata": "동영상의 위치 정보는 제거되지 않습니다.",
   "bestCut.detailsSent": "각 파일의 길이, 크기, 유형과 선택한 언어, 계정 ID, 요청 키도 전송합니다. 위치 정보와 기타 EXIF 데이터는 파일에 그대로 남습니다.",
   "bestCut.detailsPhone": "대본과 메모는 이 휴대전화에 남습니다. iOS 음성 인식 권한은 필요하지 않습니다.",

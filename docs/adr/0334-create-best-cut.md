@@ -53,7 +53,7 @@ B-roll is design-only: local keyword/script matching against media metadata can 
 
 The owner asked for the consent text to be shorter. The facts are unchanged. They are split by what a person needs before agreeing.
 
-- **Always visible, on the entry screen and in the sheet:** the full video is uploaded and sent to a speech transcription service; uploads are scheduled for deletion after 24 hours; transcripts are kept for up to 30 days; location data is not removed.
+- **Always visible, on the entry screen and in the sheet:** the full video is uploaded and sent to a speech transcription service; temporary uploads are scheduled for deletion after 24 hours; transcripts are kept for up to 30 days; location data is not removed.
 - **Behind Show details, on the same screen:** the other data sent (file length, size and type, language, account ID, request keys) and that EXIF stays in the file; script and notes stay on the phone; cleanup may take longer than 24 hours; why transcripts are kept and that account deletion removes them; Library originals and project backups are kept separately; no speech means no charge.
 
 `BestCutConsentText` draws both places, so they cannot differ. The wording changed, so the stored agreement moves from `best-cut-2026-11-v1` to `best-cut-2026-12-v2` and each person is asked once more. Any later change to these words needs a new version. `longMessageCopy.test.ts` pins the version, the visible facts and a 45-word limit.
