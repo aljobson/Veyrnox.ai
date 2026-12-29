@@ -1,4 +1,5 @@
 import type { AudioAsset } from './labs';
+import { config, DEV_MOCK } from '../config';
 // @ts-ignore shared bounded streaming loader, including probe, frame count and checkDecoded
 import * as audioFetch from '../../../../../app/veyrnox/_lib/music/beat/beatAudioFetch.mjs';
 
@@ -38,8 +39,13 @@ export function secureRemoteSongUrl(value: unknown): string {
     if (typeof value !== 'string') throw invalidSignedUrl();
     try {
         const url = new URL(value);
-        const localDevelopment = typeof __DEV__ !== 'undefined' && __DEV__ && url.protocol === 'http:'
-            && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+        const loopback = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+        // Screenshot builds use a loopback API proxy and a separate local fixture port.
+        // Only the mock WAV is eligible there. Production and staging require HTTPS.
+        const mockAudio = DEV_MOCK && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(config.apiBase)
+            && url.pathname === '/audio.wav' && !url.search && !url.hash;
+        const localDevelopment = loopback && !url.username && !url.password
+            && ((typeof __DEV__ !== 'undefined' && __DEV__) || mockAudio);
         if (url.protocol !== 'https:' && !localDevelopment) throw invalidSignedUrl();
     }
     catch (error) { if ((error as { code?: string })?.code === 'invalid_signed_url') throw error; throw invalidSignedUrl(); }

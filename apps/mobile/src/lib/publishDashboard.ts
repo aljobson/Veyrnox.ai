@@ -54,7 +54,7 @@ export function nextUpTitle(next: Pick<PublishPost, 'text'> | null, noTextLabel:
 
 export function publishSummary(state: PublishAccountsState, posts: readonly PublishPost[], now: Date = new Date()): PublishSummary {
     const accounts = listedAccounts(state.accounts);
-    const connected = accounts.filter((account) => account.status === 'active').length;
+    const connected = accounts.filter((account) => effectiveAccountStatus(account, now.getTime()) === 'active').length;
     const attention = accounts.length - connected;
     const scheduled = posts.filter((post) => post.status === 'scheduled').length;
     const failed = posts.filter((post) => post.status === 'failed' || post.targets.some((target) => target.publishStatus === 'failed')).length;
@@ -71,3 +71,10 @@ export const accessNotice = (account: Pick<PublishAccount, 'network' | 'status' 
 
 export const accountsRenewingSoon = (accounts: readonly PublishAccount[], now: Date = new Date()): PublishAccount[] =>
     accounts.filter((account) => accessNotice(account, now) !== null);
+
+// A provider may still report active until the next sync. Respect each network's renewal policy.
+export function effectiveAccountStatus(account: Pick<PublishAccount, 'network' | 'status' | 'tokenExpiresAt'>, now = Date.now()): string {
+    if (account.status !== 'active') return account.status;
+    const notice = accessNoticeKey({ network: account.network, token_expires_at: account.tokenExpiresAt }, now);
+    return notice === 'app.publish.accessEnded' ? 'expired' : account.status;
+}
