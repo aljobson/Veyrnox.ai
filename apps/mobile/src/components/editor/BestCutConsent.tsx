@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, ScrollView, Switch, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { rawText, t } from '../../lib/i18n';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
@@ -22,8 +22,15 @@ export function BestCutConsent({ busy, onClose, onConfirm }: Props) {
                 <Text>{t('bestCut.intro')}</Text>
                 <Text>{brandText(t('bestCut.consent'))}</Text>
                 <Text>{t('bestCut.metadata')}</Text>
-                <Text>{t('bestCut.agree')}</Text>
-                <Switch accessibilityLabel={rawText(t('bestCut.agree'))} disabled={busy} value={agreed} onValueChange={setAgreed} />
+                <View style={s.agreement}>
+                    {/* Separate touch targets preserve native dragging and expose only the labelled switch to VoiceOver. */}
+                    <Pressable style={s.label} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                        disabled={busy} onPress={() => setAgreed(previous => !previous)}>
+                        <Text variant="bodyStrong">{t('bestCut.agree')}</Text>
+                    </Pressable>
+                    <Switch accessibilityLabel={rawText(t('bestCut.agree'))} disabled={busy} value={agreed}
+                        onValueChange={setAgreed} style={s.toggle} hitSlop={{ top: 10, bottom: 10 }} />
+                </View>
                 <Button label={t('bestCut.title')} disabled={!agreed || busy} onPress={() => { if (agreed && !busy) onConfirm(); }} />
                 <Button variant="tertiary" label={t('bestCut.notNow')} disabled={busy} onPress={close} />
             </ScrollView>
@@ -31,4 +38,9 @@ export function BestCutConsent({ busy, onClose, onConfirm }: Props) {
     </Modal>;
 }
 // This sheet opens from the project list, outside the always dark editor, so the page follows the phone like its words do.
-const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg } }));
+const sheets = themedStyles(p => ({
+    screen: { flex: 1, backgroundColor: p.bg },
+    agreement: { flexDirection: 'row', alignItems: 'center' },
+    label: { flex: 1, minHeight: 48, justifyContent: 'center', paddingEnd: 12 },
+    toggle: { alignSelf: 'center' },
+}));

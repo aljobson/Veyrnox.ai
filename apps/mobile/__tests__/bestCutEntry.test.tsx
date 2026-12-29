@@ -31,10 +31,20 @@ async function show() {
     await act(async () => root.render(<BestCutEntry />));
     await press(buttons(root.container, 'bestCut.title')[0]);
 }
+function consentSwitch() {
+    const controls = modals()[0].queryAll(n => n.props.accessibilityLabel === rawText(t('bestCut.agree')) && typeof n.props.onChange === 'function');
+    expect(controls).toHaveLength(1);
+    return controls[0];
+}
+function consentLabel() {
+    const label = modals()[0].queryAll(n => n.children.includes(t('bestCut.agree')))[0];
+    let target = label.parent;
+    while (target && typeof target.props.onClick !== 'function') target = target.parent;
+    if (!target) throw new Error('The consent label is not tappable');
+    return target;
+}
 async function agree() {
-    const control = root.container.queryAll(n => n.props.accessibilityLabel === rawText(t('bestCut.agree')) && typeof n.props.onChange === 'function')[0];
-    expect(control).toBeDefined();
-    await act(async () => control.props.onChange({ nativeEvent: { value: true } }));
+    await act(async () => consentSwitch().props.onChange({ nativeEvent: { value: true } }));
 }
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -82,6 +92,22 @@ test('confirmation is disabled until agreement; reopening starts with no agreeme
     expect(confirm().props.accessibilityState.disabled).toBe(true);
 });
 
+test('the consent label and native switch share a reversible choice without starting a project', async () => {
+    await show();
+    expect(consentSwitch().props.value).toBe(false);
+    await press(consentLabel());
+    expect(consentSwitch().props.value).toBe(true);
+    expect(confirm().props.accessibilityState.disabled).toBe(false);
+    await press(consentLabel());
+    expect(consentSwitch().props.value).toBe(false);
+    expect(confirm().props.accessibilityState.disabled).toBe(true);
+    await agree();
+    await press(consentLabel());
+    expect(confirm().props.accessibilityState.disabled).toBe(true);
+    expect(mockRequest).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+});
+
 test('the Editor-home entry consent creates exactly one project and routes into Best Cut', async () => {
     await show(); await agree(); await press(confirm());
     expect(creates()).toHaveLength(1);
@@ -98,6 +124,9 @@ test('pending confirmation ignores dismissals and repeated confirmation through 
     await show(); await agree(); await press(confirm());
     async function tryDismiss() {
         expect(confirm().props.accessibilityState.disabled).toBe(true);
+        expect(consentSwitch().props.disabled).toBe(true);
+        await press(consentLabel());
+        expect(consentSwitch().props.value).toBe(true);
         const cancel = buttons(modals()[0], 'bestCut.notNow')[0];
         expect(cancel.props.accessibilityState.disabled).toBe(true);
         await press(cancel); await act(async () => modals()[0].props.onRequestClose()); await press(confirm());
