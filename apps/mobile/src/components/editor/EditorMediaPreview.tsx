@@ -28,7 +28,6 @@ interface Props {
 }
 
 export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, standby, held, onDrawn, localUri, onPreviewError, onPreviewReady }: Props) {
-    useEffect(() => () => onDrawn?.(clip.id, false), [clip.id, onDrawn]);
     const localKind = media.kind === 'video' || media.kind === 'image' ? media.kind : null;
     const [state, setState] = useState<{ key: string; source: EditorMediaSource | null; error: boolean }>({ key: '', source: null, error: false });
     const sourceProjectId = media.assetSource?.projectId;
@@ -495,6 +494,8 @@ function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, pl
         };
     }, [player, clip.id, fps, frameStore, comparison, onFailure]);
     useLayoutEffect(() => { if (comparison) refresh.current(); }, [playing, standby, comparison]);
+    // A replaced player has to draw again.
+    useEffect(() => () => onDrawn?.(clip.id, false), [clip.id, onDrawn, player]);
     useEffect(() => {
         if (comparison) return;
         if (held) { player.volume = 0; player.pause(); return; }

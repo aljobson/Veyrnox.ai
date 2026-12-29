@@ -170,3 +170,16 @@ test('a gap between clips stays empty', async () => {
         expect(onScreen('a')).toBe(false);
     }
 });
+
+test('a clip whose video was replaced has to draw again before it takes over', async () => {
+    const store = createFrameStore();
+    const timeline = twoClips();
+    await show(timeline, store, true);
+    await draw('a');
+    await draw('b');
+    await show(timeline, store, true, { localMediaUris: { ...uris, b: 'file:///replaced.mp4' } });
+    await act(async () => store.set(60));
+    expect(onScreen('a')).toBe(true);
+    await act(async () => mockDraw.get('file:///replaced.mp4')!());
+    expect(onScreen('a')).toBe(false);
+});
