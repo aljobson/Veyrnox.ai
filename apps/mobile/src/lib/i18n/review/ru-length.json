@@ -930,6 +930,12 @@
     "ratio": 1.63
   },
   {
+    "id": "compose.untitled",
+    "english": "Untitled post",
+    "translation": "Публикация без названия",
+    "ratio": 1.77
+  },
+  {
     "id": "compose.queue",
     "english": "Next queue slot",
     "translation": "Следующее место в очереди",
