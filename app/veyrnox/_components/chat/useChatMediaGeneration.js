@@ -17,7 +17,7 @@ import {
   mediaGenerationCount,
   mediaGenerationSources,
   mediaOutputSettings,
-  mediaPromptIsMissing,
+  mediaPromptIsMissing, mediaPromptFits,
   supportedAspect,
   supportedDuration,
 } from '../../_lib/chatMedia';
@@ -193,7 +193,7 @@ export function useChatMediaGeneration({ kind, models, catalogLive, reloadCatalo
     if (needsReattach) { setError({ code: 'source_reattach_required' }); return false; }
     if (overLimit) { setError({ code: 'source_count_exceeded' }); return false; }
     const cleanPrompt = String(prompt || '').trim();
-    if (inFlight.current || sending || generating || !catalogLive || !model || model.gated || mediaPromptIsMissing(model, cleanPrompt) || balance == null
+    if (inFlight.current || sending || generating || !catalogLive || !model || model.gated || mediaPromptIsMissing(model, cleanPrompt) || !mediaPromptFits(model, cleanPrompt) || balance == null
       || cost > balance || missingSource || missingConsent || missingVoice || invalidAudioDuration) return false;
     inFlight.current = true;
     setSending(true);

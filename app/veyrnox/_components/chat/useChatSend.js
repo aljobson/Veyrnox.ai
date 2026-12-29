@@ -102,7 +102,10 @@ export function useChatSend({ text, setText, model, imagesBlocked, sendBlocked =
       if (left && !over) return;        // the chat page was left and this turn may still be saved: the text is not offered again. Its notice is kept, for when the chat is next opened
       // Straight into its chat's stored draft (New chat's, when its chat is gone), where it waits. In the box too when that
       // chat is the one shown. A chat that is not shown may have a draft of its own by now: the text goes above it.
-      if (showing) { saveDraft(home, content); setText(content); } else addDraft(home, content);
+      if (showing) {
+        saveDraft(home, content);
+        setText(current => current && current !== content ? `${content}\n\n${current}` : content);
+      } else addDraft(home, content);
       if (!here) att.clear();           // elsewhere, or leaving: the images cannot wait with it, and must not go out with another chat's message
     };
     let hadText = false; // some of the reply reached the screen
@@ -159,7 +162,10 @@ export function useChatSend({ text, setText, model, imagesBlocked, sendBlocked =
           if (ev === 'progress') setProgress(d);
           if (ev === 'delta') { hadText = true; setMessages((m) => m.map((x) => (x.id === pending ? { ...x, content: x.content + d.text } : x))); }
           if (ev === 'error') streamError = d.error;
-          if (ev === 'done') outcome = d;
+          if (ev === 'done') {
+            outcome = d;
+            if (d.message_id) setMessages(current => current.map(m => m.id === pending ? { ...m, id: d.message_id } : m));
+          }
         },
       }).catch(async (e) => {
         // The message's own request went out and no answer of ours came back, before `start` (chatApi.js: `send_unanswered`).

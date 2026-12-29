@@ -1,6 +1,10 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.composer.invalidContent": "Digite uma mensagem com texto visível e remova os caracteres inválidos.",
+  "chat.composer.draftTooLong": "O rascunho é longo demais para salvar. Copie-o antes de sair do chat.",
+  "chat.partialSave": "Só o início desta resposta é salvo. Copie a resposta completa antes de sair do chat.",
+  "chat.noText": "Esta resposta não tem texto para mostrar.",
     "onboarding.intro.step": "Etapa {current} de {total}",
     "onboarding.intro.creator": "Criador",
     "onboarding.intro.business": "Empresa",

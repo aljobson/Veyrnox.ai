@@ -1,6 +1,10 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.composer.invalidContent": "보이는 텍스트를 입력하고 잘못된 문자를 삭제하세요.",
+  "chat.composer.draftTooLong": "초안이 너무 길어 저장할 수 없습니다. 채팅을 나가기 전에 복사하세요.",
+  "chat.partialSave": "답변의 앞부분만 저장됩니다. 채팅을 나가기 전에 답변 전체를 복사하세요.",
+  "chat.noText": "이 응답에는 표시할 텍스트가 없습니다.",
     "onboarding.intro.step": "총 {total}단계 중 {current}단계",
     "onboarding.intro.creator": "크리에이터",
     "onboarding.intro.business": "비즈니스",

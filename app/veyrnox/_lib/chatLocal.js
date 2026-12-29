@@ -17,7 +17,8 @@ const NO_SKILL_PREFIX = 'veyrnox_chat_no_skill_v1:';
 // The v1 draft and star keys had no user id in them. They are never read, only removed.
 const ALL_PREFIXES = [DRAFT_PREFIX, STAR_PREFIX, NOTICE_PREFIX, TURNS_PREFIX, NO_SKILL_PREFIX, 'veyrnox_oddling_chat_thread_v2:', 'veyrnox_chat_draft_v1:', 'veyrnox_chat_stars_v1:'];
 export const NEW_CHAT = 'new';
-export const MAX_DRAFT = CHAT_USER_TEXT_MAX;
+// Allow room to edit an oversized paste or recover a failed send above another draft.
+export const MAX_DRAFT = CHAT_USER_TEXT_MAX * 2 + 2;
 export const MAX_STARS = 200;
 export const MAX_NO_SKILL = 200; // replies of one chat, the newest
 export const MAX_NOTICE = 120; // characters of one stored notice: a code, the number its words may need, and for a warning its one turn (95 at most)
@@ -58,7 +59,7 @@ export function readDraft(storage, userId, chatId) {
   if (!key) return '';
   try {
     const v = storage.getItem(key);
-    return typeof v === 'string' ? v.slice(0, MAX_DRAFT) : '';
+    return typeof v === 'string' && v.length <= MAX_DRAFT ? v : '';
   } catch {
     return '';
   }
@@ -70,8 +71,8 @@ export function writeDraft(storage, userId, chatId, text) {
   if (!key) return;
   try {
     const t = String(text ?? '');
-    if (t.trim() === '') storage.removeItem(key);
-    else storage.setItem(key, t.slice(0, MAX_DRAFT));
+    if (t.length > MAX_DRAFT || t.trim() === '') storage.removeItem(key);
+    else storage.setItem(key, t);
   } catch { /* blocked or full: the draft is a convenience */ }
 }
 
@@ -81,7 +82,8 @@ export function writeDraft(storage, userId, chatId, text) {
  */
 export function addToDraft(storage, userId, chatId, text) {
   const was = readDraft(storage, userId, chatId);
-  writeDraft(storage, userId, chatId, was.trim() && was !== text ? `${text}\n\n${was}` : text);
+  if (!text.trim() || was === text || (was && was.length + text.length + 2 > MAX_DRAFT)) return;
+  writeDraft(storage, userId, chatId, was.trim() ? `${text}\n\n${was}` : text);
 }
 
 /**

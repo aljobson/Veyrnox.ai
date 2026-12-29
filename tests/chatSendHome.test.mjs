@@ -231,7 +231,7 @@ test('opening a chat notes the press first, and a read that lands after another 
     // A dropped read of the chat that is still shown (the send's own reload, overtaken by a press) still refreshes its
     // messages in place: if the pressed chat then fails to load, the person is not left looking at a reply that says
     // it is still arriving.
-    assert.match(open[1], /const r = await chatApi\.get\(id\);\n {6}onRead\?\.\(r\.messages\);[^\n]*\n(?: {6}\/\/[^\n]*\n)? {6}if \(chatView\.current\.asked !== id\) \{ if \(chatView\.current\.shown === id\) setMessages\(r\.messages\); return false; \}/);
+    assert.match(open[1], /const r = await chatApi\.get\(id\);\n {6}onRead\?\.\(r\.messages\);[^\n]*\n(?: {6}\/\/[^\n]*\n)? {6}if \(chatView\.current\.asked !== id\) \{ if \(chatView\.current\.shown === id\) setMessages\(current => retainFullReplies\(r\.messages, current\)\); return false; \}/);
     assert.match(open[1], / land\(chatView\.current, id\); setError\(waiting\(id\)\);/, 'the chat arrives with the notice that is stored for it, or none');
     // The chat could not be read: the person is back on the chat that was shown, and the notice stored for it is
     // shown after the failure's own words, never dropped. That covers one raised while they were on their way out,
@@ -379,7 +379,7 @@ test('given-back text always goes into its chat\'s stored draft, and into the bo
     // own draft effect would store an empty box over it when a deleted chat's screen falls back to New chat, so the
     // box is filled whenever that chat is the one shown, even if the person has already pressed another.
     // A chat that is not shown may have a draft of its own by now: the text is added to it, not written over it.
-    assert.match(give[1], /\n {6}if \(showing\) \{ saveDraft\(home, content\); setText\(content\); \} else addDraft\(home, content\);[^\n]*\n {6}if \(!here\) att\.clear\(\);[^\n]*$/);
+    assert.match(give[1], /\n {6}if \(showing\) \{\n {8}saveDraft\(home, content\);\n {8}setText\(current => [^\n]+\);\n {6}\} else addDraft\(home, content\);[^\n]*\n {6}if \(!here\) att\.clear\(\);[^\n]*$/);
     // The money rule. A turn that may still be saved gives its text back together with a notice that says so. Once
     // the chat page has been left the text is not kept (as before this guard, when it was put in a box that was no
     // longer there). The notice is: it is stored, and shows when the chat is next opened.

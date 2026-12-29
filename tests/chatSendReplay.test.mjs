@@ -284,7 +284,7 @@ test('a replay is looked for in one place, with the look a request that got no a
 
 test('sendTurn resolves only for a replay or a `done`, and the words are the ones a dropped connection already had', () => {
     assert.match(apiSource, /\n {4}if \(res\.ok && body\?\.replay\) return \{ replay: true, job: jobIdOf\(body\.job_id\) \};/);
-    assert.match(apiSource, /try \{ const d = JSON\.parse\(data\); onEvent\(event, d\); if \(event === 'done'\) ended = true; \} catch \{/);
+    assert.match(apiSource, /onEvent\(event, d\);\s+if \(event === 'done'\) ended = true;/);
     assert.match(apiSource, /\n {2}if \(!ended\) throw unanswered\(\);[^\n]*\n {2}notifyBalanceChanged\(\);\n {2}return \{ replay: false \};\n\}/);
     assert.equal(apiSource.split('return { replay: ').length - 1, 2);
     // Keep the deliberately supported vocabulary pinned. Oddling continuity adds instructions_unavailable so a

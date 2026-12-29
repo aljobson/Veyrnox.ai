@@ -279,6 +279,18 @@ test('an empty provider completion is refunded but recorded as empty_completion,
     assert.equal(called(f, 'ledger_refund').length, 1); assert.equal(called(f, 'chat_complete_turn').length, 0);
 });
 
+test('unusable output never becomes a saved or charged reply', async () => {
+    for (const delta of [' \t\n\0\u200b', null, { text: 'bad chunk' }]) {
+        const f = fakes({ stream: async function* () { yield { delta }; } });
+        const evs = await events(await run(f));
+        assert.equal(evs.at(-1).data.credits_charged, 0);
+        assert.equal(evs.at(-2).event, 'error');
+        assert.equal(called(f, 'ledger_refund').length, 1);
+        assert.equal(called(f, 'chat_complete_turn').length, 0);
+        assert.ok(evs.filter(e => e.event === 'delta').every(e => typeof e.data.text === 'string' && !e.data.text.includes('\0')));
+    }
+});
+
 // Audit 2026-10-09 M-04: our own ceiling is not a provider failure once text is on screen.
 test('the ceiling fires after text: kept and charged as a stopped reply, and the user is told why', async () => {
     const f = fakes({ stream: async function* ({ signal }) {

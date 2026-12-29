@@ -21,6 +21,20 @@ test('the limits: 30,000 characters and 7,500 tokens in all, 8,000 and 2,000 bef
     assert.deepEqual(validateTurn({ text: '日'.repeat(7501), idempotency_key: SEND_ID }), { ok: false, error: 'invalid_text' }, 'CJK holds to the token cap');
 });
 
+test('composer prices the trimmed message and honours the research and absolute limits', () => {
+    const model = { max_message_chars: 40000, options: { long_text: { extra_credits: 2 } } };
+    assert.equal(messageLimit(model), 30000);
+    assert.equal(longTextState(model, '  ' + 'a'.repeat(8000) + '\n').extra, 0);
+    assert.equal(longTextState(model, '日'.repeat(2001), true).tooLong, true);
+    assert.equal(longTextState(model, 'a'.repeat(8001), true).extra, 0);
+    assert.equal(longTextState(model, '日'.repeat(2001)).tooLong, false);
+    assert.equal(longTextState(model, '日'.repeat(7501)).tooLong, true);
+    for (const text of ['\u200b', '\u200d \u200f', 'abc\0', '\ud83d']) {
+        assert.equal(validateTurn({ text, idempotency_key: SEND_ID }).error, 'invalid_text');
+    }
+    assert.equal(validateTurn({ text: '👩‍💻\nمرحبا', idempotency_key: SEND_ID }).ok, true);
+});
+
 test('isLongText: over 8,000 characters or over 2,000 estimated tokens', () => {
     assert.equal(isLongText('x'.repeat(8000)), false);
     assert.equal(isLongText('x'.repeat(8001)), true);

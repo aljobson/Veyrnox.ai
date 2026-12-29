@@ -15,9 +15,9 @@ import { takeTemplateChatDraft } from '../../_lib/chatTemplateDraft';
 import { withTemplateText } from '../../_lib/privateTemplatePrompt';
 import { TemplatePromptReady } from '../TemplatePromptReady';
 import { longTextState } from '../../_lib/chatLongText';
-import { CHAT_USER_TEXT_MAX } from '../../../../lib/chatLimits.js';
+import { CHAT_USER_TEXT_MAX, isChatText } from '../../../../lib/chatLimits.js';
 import { admitLibraryImage, attachmentLabel } from '../../_lib/chatImages';
-import { NEW_CHAT, addToDraft, clearNotice, readCreditsWarning, readDraft, readNotice, writeDraft, writeNotice, readStars, toggleStar, readNoSkill, keepNoSkill } from '../../_lib/chatLocal';
+import { MAX_DRAFT, NEW_CHAT, addToDraft, clearNotice, readCreditsWarning, readDraft, readNotice, writeDraft, writeNotice, readStars, toggleStar, readNoSkill, keepNoSkill } from '../../_lib/chatLocal';
 import { useFreeAllowance } from '../../_lib/useFreeAllowance';
 import { freeLeftFor } from '../../_lib/freeAllowance';
 import { researchProgressLabelDiagnostic as researchProgressLabel } from '../../_lib/chatResearchUi';
@@ -34,12 +34,13 @@ import { canFinishOddlingLaunch, oddlingCanonInstructions, oddlingHandoffName, o
 import { ChatText } from './ChatText';
 import { SettingsPanel } from './SettingsPanel';
 import { AgentComposerBar, ComposerControls, ComposerTypeTabs } from './ComposerControls';
-import { AGENT_MODES, agentMode as normalizeAgentMode } from '../../_lib/chatComposer';
+import { AGENT_MODES, agentMode as normalizeAgentMode, retainFullReplies } from '../../_lib/chatComposer';
 import { MediaComposer } from './MediaComposer';
 import { MediaCanvas } from './MediaCanvas';
 import { useChatMediaGeneration } from './useChatMediaGeneration';
 import { useChatMusicGeneration } from './useChatMusicGeneration';
 import { ThreadList } from './ThreadList';
+import { usePromptTextarea } from './usePromptTextarea';
 import { useChatSend } from './useChatSend';
 import { ALL_CHATS } from '../../_lib/chatFolders';
 import { defaultModel } from '../../_lib/chatModels';
@@ -60,7 +61,7 @@ function errorText(t, error) {
 }
 
 function credits(t, locale, n) { return t(pluralKey(t, locale, 'app.chat.settings.credits', n), { count: locale === 'en' ? String(n) : n.toLocaleString(localeTag(locale)) }); }
-const MAX_TEXT = CHAT_USER_TEXT_MAX; // the composer holds up to this; the model's own limit is checked before Send
+const MAX_TEXT = CHAT_USER_TEXT_MAX;
 const MAX_PROMPT = 4000;
 const store = () => { try { return window.localStorage; } catch { return null; } };
 const saveDraft = (chatId, text) => writeDraft(store(), getStoredUserId(), chatId, text);
@@ -90,6 +91,7 @@ function Footer({ m, models, rules, starred, onStar, onMusicReturn }) {
   const copy = async () => { const words = replyCopy(m.content, models, rules); try { await navigator.clipboard.writeText(words.trim() ? words : t('app.chat.workspace.noText')); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* blocked */ } };
   return (
     <p className="mt-2 flex flex-wrap items-center gap-3 font-vx-mono text-xs text-vx-fg-muted vx-num">
+      {m.partialSave && <span role="status" className="basis-full font-sans text-vx-fg">{t('app.chat.workspace.partialSave')}</span>}
       <span>{label}</span>
       <button type="button" onClick={copy} className="rounded-sm px-1.5 py-0.5 font-sans hover:text-vx-fg" aria-label={t("app.chat.workspace.copy")}>{copied ? t("common.copied") : t("common.copy")}</button>
       <button type="button" onClick={onStar} aria-pressed={starred} className="rounded-sm px-1.5 py-0.5 font-sans hover:text-vx-fg" aria-label={starred ? t("app.chat.workspace.unstar") : t("app.chat.workspace.starReply")}>{starred ? t("app.chat.workspace.starred") : t("app.chat.workspace.star")}</button>
@@ -104,11 +106,11 @@ function ReplyBody({ m, models, rules, thinking, hasNoCardLine }) {
   const { t } = useI18n();
   const shown = replyText(m.content, models, !isLive(m), rules);
   if (shown.trim()) return <ChatText text={shown} />;
-  if (m.content && !isLive(m) && !parseStudioDrafts(m.content, models, rules).length) {
+  if (!isLive(m) && !parseStudioDrafts(m.content, models, rules).length) {
     if (hasNoCardLine && hasBlockWithoutCard(m.content, models, rules)) return null;
     return <p className="text-vx-fg-muted">{t('app.chat.workspace.noText')}</p>;
   }
-  return !m.content || m.status === 'streaming' ? thinking : null;
+  return isLive(m) ? thinking : null;
 }
 
 export function ChatWorkspace() {
@@ -237,6 +239,7 @@ export function ChatWorkspace() {
   // A video template's own words stay off screen until Edit; any change makes them the customer's text.
   const [hiddenTemplateText, setHiddenTemplateText] = useState(null);
   const templateTextHidden = hiddenTemplateText !== null && text === hiddenTemplateText;
+  const messageInput = usePromptTextarea(text, ready && !templateTextHidden && composerKind === COMPOSER_KINDS.CHAT);
   useEffect(() => {
     // Keep the handoff queued while authentication is required; signing in may reload this page.
     if (templateDraftHandoff.current || active || !ready || signedOut) return;
@@ -265,7 +268,10 @@ export function ChatWorkspace() {
   const hasImages = att.items.length > 0;
   const imagesBlocked = hasImages && (!offer.images || researchOn); // images are chosen but this model or option cannot read them
   // A long message adds the model's catalog extra (ADR-0067 amendment 17); the server prices the turn the same way.
-  const longText = longTextState(model, text);
+  const longText = longTextState(model, text, researchOn);
+  const invalidContent = !!text.trim() && !isChatText(text);
+  const invalidMessage = invalidContent || longText.tooLong;
+  const showCount = longText.showCounter || invalidContent || text.length > MAX_DRAFT;
   const price = researchOn
     ? (model?.credits_per_reply ?? 0) + offer.research.extra_credits
     : (model?.credits_per_reply ?? 0) + (chosen.thinking ? offer.thinking.extra_credits : 0) + (chosen.web ? offer.web.extra_credits : 0)
@@ -286,7 +292,7 @@ export function ChatWorkspace() {
       const r = await chatApi.get(id);
       onRead?.(r.messages); addNoSkillIds(readNoSkill(store(), getStoredUserId(), id));
       // Another chat was pressed while this one was read: that one is the one to show. A re-read of the chat still on screen refreshes it in place.
-      if (chatView.current.asked !== id) { if (chatView.current.shown === id) setMessages(r.messages); return false; }
+      if (chatView.current.asked !== id) { if (chatView.current.shown === id) setMessages(current => retainFullReplies(r.messages, current)); return false; }
       settleKept(id, asked); // in the store, so the notice and the box read from it below are what the server now says
       // Images picked for the chat that was on screen stay with it: they must never go out with this chat's message.
       // A re-read of the same chat (after a send) keeps them.
@@ -296,8 +302,10 @@ export function ChatWorkspace() {
       const boundOddling = readOddlingThreadContext(store(), getStoredUserId(), id);
       setPersonaId(''); setActive(r.thread); setSkillIds([]); setOddlingLaunchId(''); setOddlingContext(boundOddling);
       setOddlingCanonBlocked(!!boundOddling && !oddlingThreadPromptMatches(boundOddling, r.thread.system_prompt || ''));
-      setMessages(r.messages); setInstr(r.thread.system_prompt || ''); land(chatView.current, id); setError(waiting(id)); setDrawer(false);
-      setText(readDraft(store(), getStoredUserId(), r.thread.id)); setStars(readStars(store(), getStoredUserId(), r.thread.id)); setStarredOnly(false); return true;
+      setMessages(current => retainFullReplies(r.messages, switched ? [] : current)); setInstr(r.thread.system_prompt || ''); land(chatView.current, id); setError(waiting(id)); setDrawer(false);
+      // A send refreshes the messages in place. The next draft can already be in the box, even when storage is full.
+      if (switched || !onRead) setText(readDraft(store(), getStoredUserId(), r.thread.id));
+      setStars(readStars(store(), getStoredUserId(), r.thread.id)); setStarredOnly(false); return true;
     } catch (e) { fail(e); if (giveUp(chatView.current, id)) { const kept = waiting(chatView.current.shown); if (kept) setError((was) => (was && was.code !== kept.code ? { ...was, following: kept } : kept)); } return false; }
   };
   // New chat has no chat to read, so what is kept for it is shown at once and its job is asked after. The screen changes only
@@ -412,7 +420,7 @@ export function ChatWorkspace() {
     const frame = window.requestAnimationFrame(() => {
       if (!wanted.length) return;
       setSkillIds(wanted); setPersonaId('');
-      try { const seed = window.sessionStorage.getItem(ENHANCE_HANDOFF_KEY); if (seed && wanted[0] === 'prompt-writer') { setText(seed.slice(0, MAX_TEXT)); } window.sessionStorage.removeItem(ENHANCE_HANDOFF_KEY); } catch { /* storage blocked */ }
+      try { const seed = window.sessionStorage.getItem(ENHANCE_HANDOFF_KEY); if (seed && wanted[0] === 'prompt-writer') { setText(seed); } window.sessionStorage.removeItem(ENHANCE_HANDOFF_KEY); } catch { /* storage blocked */ }
       setInstr(instructionsFor(wanted, oddlingContext));
       const first = skillById(wanted[0]);
       if (first && models.some((m) => m.id === first.model)) setDraftModel(first.model);
@@ -540,7 +548,7 @@ export function ChatWorkspace() {
 
   // Sending, and every way a send can end, is its own hook (useChatSend.js): this file is kept under 500 lines.
   const { send, stop, busy, stopping, checking, progress } = useChatSend({
-    text, setText, model, imagesBlocked, sendBlocked: oddlingSendPending, chosen, price: isFree ? 0 : price, active, setActive, messages, setMessages, setThreads, setError,
+    text, setText, model, imagesBlocked, sendBlocked: oddlingSendPending || invalidMessage, chosen, price: isFree ? 0 : price, active, setActive, messages, setMessages, setThreads, setError,
     att, limits, draftModel, folders, folder, instr, requiredInstructions: !active && !!oddlingContext, lockedInstructions: lockedOddlingInstructions,
     expectedSystemPrompt: oddlingContext ? lockedOddlingInstructions : '',
     onInstructionsReady: bindOddlingToThread, onThreadValidated: validateOddlingThread, open, refreshThreads, fail, chatView, saveDraft, addDraft, keepNotice, dropNotice, heldWarning, onNoSkill: noteNoSkill,
@@ -631,7 +639,7 @@ export function ChatWorkspace() {
                 <div className={m.role === 'user' ? 'max-w-[85%] rounded-2xl border border-vx-border bg-vx-panel px-5 py-3' : 'w-full'}>
                   {m.role === 'user' ? (
                     <>
-                      <p className="whitespace-pre-wrap wrap-break-word text-[15px]">{m.content}</p>
+                      <p className="whitespace-pre-wrap wrap-anywhere text-[15px]">{m.content}</p>
                       {m.attachments?.length > 0 && (
                         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={t("app.chat.workspace.attachments")}>
                           {m.attachments.map((a, i) => <li key={i} className="rounded-full border border-vx-border px-2 py-0.5 text-xs text-vx-fg-muted">{attachmentLabel(a)}</li>)}
@@ -706,26 +714,27 @@ export function ChatWorkspace() {
               )}
               <div className="px-3 pt-3">
                 <label className="sr-only" htmlFor="chat-msg">{t("app.chat.message")}</label>
-                {templateTextHidden ? <TemplatePromptReady onEdit={() => { setHiddenTemplateText(null); requestAnimationFrame(() => document.getElementById('chat-msg')?.focus()); }} /> : <textarea id="chat-msg" dir="auto" rows={3} value={text} maxLength={MAX_TEXT} placeholder={skillIds.length ? tOr(t, `app.chat.skill.${skillIds[0]}.starter`, skillById(skillIds[0])?.starter || t('app.chat.ask')) : t('app.chat.ask')} onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!oddlingSendPending && !longText.tooLong) send(); } }}
-                  className="max-h-56 min-h-[4.5rem] w-full resize-none bg-transparent px-1 py-1 text-[15px] text-vx-fg outline-hidden placeholder:text-vx-fg-faint" />}
-                {longText.showCounter && <p aria-live="polite" className={`px-1 pb-1 text-end text-xs ${longText.tooLong ? 'font-bold text-vx-danger' : 'text-vx-fg-muted'}`}>
+                {templateTextHidden ? <TemplatePromptReady onEdit={() => { setHiddenTemplateText(null); requestAnimationFrame(() => document.getElementById('chat-msg')?.focus()); }} /> : <textarea id="chat-msg" ref={messageInput} dir="auto" rows={3} value={text} aria-invalid={invalidMessage} aria-describedby={showCount ? 'chat-msg-count' : undefined} placeholder={skillIds.length ? tOr(t, `app.chat.skill.${skillIds[0]}.starter`, skillById(skillIds[0])?.starter || t('app.chat.ask')) : t('app.chat.ask')} onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } }}
+                  className="block field-sizing-content max-h-[min(14rem,28dvh)] min-h-[4.5rem] overflow-y-auto wrap-anywhere w-full resize-none bg-transparent px-1 py-1 text-[15px] text-vx-fg outline-hidden placeholder:text-vx-fg-faint" />}
+                {showCount && <p id="chat-msg-count" aria-live="polite" className={`px-1 pb-1 text-end text-xs ${invalidMessage ? 'font-bold text-vx-danger' : 'text-vx-fg-muted'}`}>
                   <span className="font-vx-mono vx-num">{longText.count}/{longText.limit}</span>
-                  {longText.extra > 0 && <>{' · '}{t('app.chat.workspace.longMessage', { price: credits(t, locale, longText.extra) })}</>}
-                  {longText.tooLong && <>{' · '}{t('app.chat.error.invalid_text')}</>}
+                  {!invalidMessage && longText.extra > 0 && <>{' · '}{t('app.chat.workspace.longMessage', { price: credits(t, locale, longText.extra) })}</>}
+                  {text.length > MAX_DRAFT && <>{' · '}{t('app.chat.workspace.draftTooLong')}</>}
+                  {invalidMessage && <>{' · '}{invalidContent ? t('app.chat.workspace.invalidContent') : t('app.chat.error.invalid_text')}</>}
                 </p>}
               </div>
               <div className="flex items-center gap-2 border-t border-vx-border/60 bg-vx-base/40 px-2 py-2">
                 {offer.images && <AttachButton onPick={att.add} onLibrary={() => { libraryStamp.current = att.stamp(); setPickingLibrary(true); }} disabled={busy} full={att.items.length >= limits.maxAttachments} />}
                 <ComposerControls compact models={models} model={model} offer={offer} opts={{ ...opts, research: researchOn }} busy={busy} onSelectModel={selectModel} onOpts={setOpts}
                   onLibrary={() => { libraryStamp.current = att.stamp(); setPickingLibrary(true); }} libraryDisabled={att.items.length >= limits.maxAttachments} onSettings={() => setSettingsOpen(true)} settingsOpen={settingsOpen} />
-                {!templateTextHidden && <DictateButton disabled={busy} onText={(spoken) => setText((current) => appendSpoken(current, spoken).slice(0, MAX_TEXT))} />}
+                {!templateTextHidden && <DictateButton disabled={busy} onText={(spoken) => setText((current) => appendSpoken(current, spoken))} />}
                 {!templateTextHidden && <EnhanceButton disabled={busy} text={text} />}
               </div>
               <AgentComposerBar agentMode={agentMode} onAgentMode={(value) => setOpts((current) => ({ ...current, agent_mode: normalizeAgentMode(value) }))}
                 skillIds={skillIds} onSkill={pickSkill} skillsDisabled={!!active || oddlingSendPending}
                 onSubject={() => { libraryStamp.current = att.stamp(); setPickingLibrary(true); }} subjectDisabled={!offer.images || att.items.length >= limits.maxAttachments}
-                busy={busy} canSend={!!text.trim() && !imagesBlocked && !oddlingSendPending && !longText.tooLong}
+                busy={busy} canSend={!!text.trim() && !imagesBlocked && !oddlingSendPending && !invalidMessage}
                 onSend={send} onStop={stop} stopping={stopping} checking={checking}
                 sendLabel={isFree ? t("app.chat.workspace.sendFree") : t('app.chat.workspace.send', { price: credits(t, locale, price) })} />
               </> : <MediaComposer kind={composerKind} media={mediaGeneration} prompt={mediaPrompt} onPrompt={setMediaPrompt} />}

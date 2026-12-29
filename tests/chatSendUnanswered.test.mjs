@@ -33,6 +33,15 @@ const refusal = (status, code) => async () => { throw Object.assign(new Error(co
 
 // ---- 1. sendTurn: which failures mean the request may be at the server ----
 
+test('malformed chunks never render as text or falsely end a stream', async () => {
+    const frames = [START, frame('delta', { text: {} }), frame('delta', { text: '\0' }), frame('delta', {}), frame('done', { status: 'unknown' })];
+    const cut = await sent(async () => stream(frames));
+    assert.deepEqual(cut.events, ['start']);
+    assert.ok(isUnanswered(cut.e));
+    const ok = await sent(async () => stream([...frames, frame('delta', { text: 'answer' }), DONE, frame('delta', { text: 'late' })]));
+    assert.deepEqual(ok.events, ['start', 'delta', 'done']);
+});
+
 test('the request failed after it went out: no answer, which is not "nothing was sent"', async () => {
     const lost = await sent(async () => { throw dropped(); });
     assert.ok(isUnanswered(lost.e), String(lost.e));

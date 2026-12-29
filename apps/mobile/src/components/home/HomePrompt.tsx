@@ -1,3 +1,5 @@
+import { usePromptHeight } from '../ui/usePromptHeight';
+import { isChatText } from '../../lib/chatLongText';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
@@ -29,6 +31,8 @@ export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly Ca
     const [type, setType] = useState<CreateType>('video');
     const choice = CHOICES.find((item) => item.type === type)!;
     const words = prompt.trim();
+    const input = usePromptHeight(prompt, 72, 200);
+    const invalidContent = !!words && !isChatText(words);
     const over = 'max' in choice ? Math.max(0, [...words].length - choice.max) : 0;
 
     function make() {
@@ -56,7 +60,10 @@ export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly Ca
                 <TextField
                     accessibilityLabel={t('explore.promptPlaceholder')}
                     placeholder={t('explore.promptPlaceholder')}
-                    style={styles.field}
+                    style={input.style}
+                    onContentSizeChange={input.onContentSizeChange}
+                    textAlignVertical="top" scrollEnabled
+                    error={invalidContent ? t('chat.composer.invalidContent') : false}
                     multiline
                     value={prompt}
                     onChangeText={setPrompt}
@@ -67,7 +74,7 @@ export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly Ca
                     {CHOICES.map((item) => <Chip key={item.type} label={t(item.chip)} selected={item.type === type} onPress={() => { setType(item.type); setNote(null); }} />)}
                 </View>
                 {over ? <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">{t('facelessReel.over', { over })}</Text> : null}
-                <Button variant="primary" size="md" label={t(choice.action)} disabled={!words || over > 0} onPress={make} />
+                <Button variant="primary" size="md" label={t(choice.action)} disabled={!words || invalidContent || over > 0} onPress={make} />
                 {note ? <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{note}</Text> : null}
             </Card>
         </PromptRing>
@@ -76,6 +83,5 @@ export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly Ca
 
 const sheets = themedStyles(() => ({
     card: { gap: ds.space.md, padding: ds.space.md },
-    field: { minHeight: 72, textAlignVertical: 'top' },
     choices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: ds.space.sm },
 }));

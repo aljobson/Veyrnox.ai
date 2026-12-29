@@ -1,4 +1,5 @@
 'use client';
+import { usePromptTextarea } from './usePromptTextarea';
 import { usePaidPress } from '../HardPaywallFlag';
 import { generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
 import { Icon } from '../Icon';
@@ -9,7 +10,7 @@ import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
 import { generationSlotKind, generationMimeTypes } from '../../../../lib/generationSourceSlots.mjs';
 import { ERROR_COPY } from '../../_lib/createErrors';
-import { mediaPromptIsMissing, outputDurationLabel, resolutionLabel, videoAudioLabelDiagnostic as videoAudioLabel } from '../../_lib/chatMedia';
+import { mediaPromptIsInvalid, mediaPromptIsMissing, outputDurationLabel, resolutionLabel, videoAudioLabelDiagnostic as videoAudioLabel } from '../../_lib/chatMedia';
 import { sourceDurationLimit } from '../../_lib/modelPricing';
 import { DictateButton, EnhanceButton, appendSpoken } from '../PromptTools';
 import { SourcePickers } from '../SourcePickers';
@@ -69,7 +70,7 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
         </label>
         {!controls.instrumental ? <label className="block text-sm font-bold text-vx-fg-body">
           <span className="flex items-center justify-between gap-3"><span>{t('app.music.suno.lyrics')}</span><span aria-live="polite" className="font-vx-mono text-xs font-normal text-vx-fg-faint">{Array.from(custom.draft.lyrics).length}/{lyricsMax}</span></span>
-          <textarea value={custom.draft.lyrics} onChange={(event) => updateDraft('lyrics', capSunoText(event.target.value, lyricsMax))} rows={4} className="mt-2 w-full resize-y rounded-xl border border-vx-border bg-vx-base px-3 py-2 font-vx-mono text-sm focus-visible:ring-2 focus-visible:ring-vx-accent" />
+          <textarea value={custom.draft.lyrics} onChange={(event) => updateDraft('lyrics', capSunoText(event.target.value, lyricsMax))} rows={4} className="mt-2 field-sizing-content min-h-24 max-h-56 overflow-y-auto w-full resize-y rounded-xl border border-vx-border bg-vx-base px-3 py-2 font-vx-mono text-sm focus-visible:ring-2 focus-visible:ring-vx-accent" />
         </label> : null}
         {!controls.instrumental ? <label className="flex min-h-11 items-start gap-3 text-sm text-vx-fg-body">
           <input type="checkbox" checked={controls.rightsConfirmed} onChange={(event) => updateControl('rightsConfirmed', event.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-vx-accent" />
@@ -92,7 +93,7 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
       <div className="flex min-w-0 items-end gap-2 px-3 py-3">
         <label className="min-w-0 flex-1">
           <span className="sr-only">{t(customMode ? 'app.music.suno.style' : 'app.music.suno.brief')}</span>
-          <textarea disabled={customMode && !custom.loaded} value={brief} onChange={(event) => updateBrief(capSunoText(event.target.value, briefMax))} rows={2} placeholder={t(customMode ? 'app.music.suno.stylePlaceholder' : 'app.music.suno.briefPlaceholder')} className="min-h-12 w-full resize-none rounded-2xl border border-vx-border-boost bg-vx-base px-4 py-3 text-sm text-vx-fg placeholder:text-vx-fg-faint focus-visible:ring-2 focus-visible:ring-vx-accent disabled:opacity-50" />
+          <textarea disabled={customMode && !custom.loaded} value={brief} onChange={(event) => updateBrief(capSunoText(event.target.value, briefMax))} rows={2} placeholder={t(customMode ? 'app.music.suno.stylePlaceholder' : 'app.music.suno.briefPlaceholder')} className="field-sizing-content max-h-56 min-h-16 overflow-y-auto w-full resize-none rounded-2xl border border-vx-border-boost bg-vx-base px-4 py-3 text-sm text-vx-fg placeholder:text-vx-fg-faint focus-visible:ring-2 focus-visible:ring-vx-accent disabled:opacity-50" />
           <span aria-live="polite" className="mt-1 block text-end font-vx-mono text-xs text-vx-fg-faint">{Array.from(brief).length}/{briefMax}</span>
         </label>
         <DictateButton disabled={disabled} onText={(spoken) => updateBrief(capSunoText(appendSpoken(brief, spoken), briefMax))} />
@@ -112,6 +113,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
   const guard = usePaidPress();
   const i18n = useI18n();
   const [addingFiles, setAddingFiles] = useState(false);
+  const mediaInput = usePromptTextarea(prompt, !media.suno);
   if (media.suno) return <ChatSunoComposer media={media} prompt={prompt} onPrompt={onPrompt} />;
   const { t, locale } = i18n;
   const number = n => locale === 'en' ? String(n) : n.toLocaleString(localeTag(locale));
@@ -129,9 +131,10 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
   const aspects = model?.aspects || [];
   const { hasSource } = generationSourceState(model?.media, sources);
   const missingPrompt = mediaPromptIsMissing(model, prompt);
+  const invalidPrompt = mediaPromptIsInvalid(model, prompt);
   const { used, max, over: promptTooLong } = promptUse(prompt, model);
   const canGenerate = catalogLive && model && !model.gated && !busy && !converting && !missingPrompt && !missingSource && !missingConsent
-    && !promptTooLong && !missingVoice && !invalidAudioDuration && balance != null;
+    && !promptTooLong && !invalidPrompt && !missingVoice && !invalidAudioDuration && balance != null;
   const create = guard({ kind, balance, price: cost }, () => generate(prompt));
   const resultReady = jobs.some((job) => job.state === 'succeeded');
   const errorCopy = error ? error.code === 'source_reattach_required' ? t('app.create.reattach') : tOr(t, `app.create.error.${error.code}`, ERROR_COPY[error.code] || t('app.chat.media.failed')) : '';
@@ -155,12 +158,13 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
         )}
         <div className="px-3 pt-3">
           <label className="sr-only" htmlFor="chat-media-prompt">{t("app.editor.generation.prompt")}</label>
-          <textarea id="chat-media-prompt" rows={3} value={prompt} placeholder={placeholder}
-            aria-describedby="chat-media-prompt-count" aria-invalid={promptTooLong}
+          <textarea id="chat-media-prompt" ref={mediaInput} dir="auto" rows={3} value={prompt} placeholder={placeholder}
+            aria-describedby={invalidPrompt ? 'chat-media-prompt-error' : 'chat-media-prompt-count'} aria-invalid={promptTooLong || invalidPrompt}
             onChange={(event) => onPrompt(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (canGenerate) create(event); } }}
-            className="max-h-56 min-h-[4.5rem] w-full resize-none bg-transparent px-1 py-1 text-[15px] text-vx-fg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-vx-accent placeholder:text-vx-fg-faint" />
+            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); if (canGenerate) create(event); } }}
+            className="block field-sizing-content max-h-[min(14rem,28dvh)] min-h-[4.5rem] overflow-y-auto wrap-anywhere w-full resize-none bg-transparent px-1 py-1 text-[15px] text-vx-fg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-vx-accent placeholder:text-vx-fg-faint" />
         </div>
+        {invalidPrompt && <p role="alert" id="chat-media-prompt-error" className="px-4 pb-2 text-xs text-vx-danger">{t('app.chat.workspace.invalidContent')}</p>}
         <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
         <PromptCount id="chat-media-prompt-count" t={t} locale={locale} used={used} max={max} className="px-4 pb-1 text-end" />
         <PromptOver t={t} locale={locale} used={used} max={max} className="px-4 pb-2 text-xs" />

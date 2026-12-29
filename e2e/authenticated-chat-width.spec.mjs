@@ -12,17 +12,73 @@ const MESSAGES = [
   { id: '00000000-0000-4000-8000-000000000079', role: 'assistant', status: 'complete', credits: 2, content: `Here is your idea.\n\n\`\`\`studio\n${JSON.stringify({ model: 'flux-2-pro', prompt: PROMPT })}\n\`\`\`` },
 ];
 
-async function openChat(page) {
-  const fixture = await installProductFixtures(page, { routes: async ({ url, origin, method, json }) => {
-    if (url.origin !== origin || method !== 'GET') return false;
+async function openChat(page, reply) {
+  let messages = reply ? [] : MESSAGES;
+  const fixture = await installProductFixtures(page, { routes: async ({ url, origin, method, json, route, body }) => {
+    if (url.origin !== origin) return false;
+    if (reply && method === 'POST' && url.pathname === '/api/v1/chat/threads') return json({ thread: CHAT });
+    if (reply && method === 'POST' && url.pathname === `/api/v1/chat/threads/${THREAD}/messages`) {
+      messages = [{ ...MESSAGES[0], content: body.text }, { ...MESSAGES[1], content: reply.slice(0, 32000) }];
+      const frame = (name, data) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+      await route.fulfill({ contentType: 'text/event-stream', body: frame('start', { job_id: THREAD })
+        + frame('delta', { text: reply }) + frame('done', { status: 'complete', message_id: messages[1].id, credits_charged: 2 }) });
+      return true;
+    }
+    if (method !== 'GET') return false;
     if (url.pathname === '/api/v1/chat/models') return json({ models: [MODEL], max_reply_tokens: 1024, max_attachments: 4, max_image_edge: 2048 });
-    if (url.pathname === '/api/v1/chat/threads') return json({ threads: [CHAT] });
-    if (url.pathname === `/api/v1/chat/threads/${THREAD}`) return json({ thread: CHAT, messages: MESSAGES });
+    if (url.pathname === '/api/v1/chat/threads') return json({ threads: messages.length ? [CHAT] : [] });
+    if (url.pathname === `/api/v1/chat/threads/${THREAD}`) return json({ thread: CHAT, messages });
     return false;
   } });
   expect((await fixture.open('/app/chat')).status()).toBe(200);
-  await expect(page.getByLabel('Message', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Message', { exact: true })).toBeVisible({ timeout: 20000 });
 }
+
+test('chat grows, scrolls to new text and keeps the entire draft when it cannot send', async ({ page }) => {
+  await openChat(page);
+  const box = page.getByLabel('Message', { exact: true });
+  const send = page.getByRole('button', { name: /^Send · / });
+  const height = () => box.evaluate(field => field.clientHeight);
+  const initial = await height();
+  await box.fill('one\ntwo\nthree\nfour\nfive');
+  await expect.poll(height).toBeGreaterThan(initial);
+  await box.press('Shift+Enter');
+  await box.press('End');
+  await page.keyboard.insertText('more\n'.repeat(50) + 'last');
+  await expect.poll(() => box.evaluate(field => field.scrollHeight - field.scrollTop - field.clientHeight)).toBeLessThanOrEqual(1);
+  expect(await box.evaluate(field => field.scrollHeight > field.clientHeight)).toBe(true);
+  const long = 'a'.repeat(30000) + ' still here';
+  await box.fill(long);
+  await expect(box).toHaveValue(long);
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  await expect(send).toBeDisabled();
+  await box.press('Enter');
+  await expect(box).toHaveValue(long);
+  await box.fill('\u200b');
+  await expect(send).toBeDisabled();
+  await box.fill('valid');
+  await expect(send).toBeEnabled();
+  await expect.poll(height).toBe(initial);
+  await box.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  await expect(box).toHaveValue('valid');
+  await page.getByRole('tab', { name: 'Image', exact: true }).click();
+  const media = page.locator('#chat-media-prompt');
+  await media.fill(long);
+  await expect(media).toHaveValue(long);
+  await expect(media).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('chat-media-generate')).toBeDisabled();
+  expect(await media.evaluate(field => field.clientHeight)).toBeGreaterThan(initial);
+});
+
+test('a streamed reply stays readable after the shorter saved version loads', async ({ page }) => {
+  await openChat(page, 'words '.repeat(5400) + 'final sentence');
+  const box = page.getByLabel('Message', { exact: true });
+  await box.fill('First line\nAdditional text');
+  await box.press('Enter');
+  await expect(page.getByText(/Only the beginning of this reply is saved/)).toBeVisible();
+  await expect(page.locator('article').first()).toContainText('Additional text');
+  await expect(page.locator('article').last()).toContainText('final sentence');
+});
 
 /** The button lies inside every box that cuts what sticks out, is at least `least` wide and high, and takes a press. */
 async function expectWhole(button, least, message) {

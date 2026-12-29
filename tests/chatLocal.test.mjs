@@ -53,10 +53,16 @@ test('an empty draft is forgotten, not stored', () => {
   assert.equal(s.size(), 0);
 });
 
-test('a draft is capped and a bad chat id is ignored', () => {
+test('oversized drafts are never restored as a shorter sendable message and a bad chat id is ignored', () => {
   const s = memory();
-  writeDraft(s, ME, 'thread-1', 'a'.repeat(MAX_DRAFT + 50));
+  writeDraft(s, ME, 'thread-1', 'a'.repeat(MAX_DRAFT));
+  addToDraft(s, ME, 'thread-1', 'returned');
   assert.equal(readDraft(s, ME, 'thread-1').length, MAX_DRAFT);
+  writeDraft(s, ME, 'thread-1', 'a'.repeat(MAX_DRAFT + 50));
+  assert.equal(readDraft(s, ME, 'thread-1'), '');
+  const over = 'a'.repeat(30000) + '😀';
+  writeDraft(s, ME, 'thread-1', over);
+  assert.equal(readDraft(s, ME, 'thread-1'), over);
   writeDraft(s, ME, '../evil key', 'x');
   assert.equal(readDraft(s, ME, '../evil key'), '');
   assert.equal(s.size(), 1);

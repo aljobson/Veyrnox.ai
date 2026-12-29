@@ -11,7 +11,8 @@ import { DraftCards } from './DraftCards';
 
 export const MessageBubble = memo(function MessageBubble({ message, sending, drafts, selected, onStar }: { message: ChatMessage; sending: boolean; drafts: readonly StudioDraft[]; selected?: boolean; onStar?: () => void }) {
     const styles = useThemedStyles(sheets);
-    const shown = message.role === 'assistant' ? withoutDrafts(message.content) : message.content;
+    const words = message.role === 'assistant' ? withoutDrafts(message.content) : message.content;
+    const shown = message.role === 'assistant' && !sending && !words.trim() && !drafts.length ? t('chat.noText') : words;
     const label = `${message.role === 'user' ? t('chat.speakerYou') : t('chat.speakerAssistant')}: ${shown || (sending ? t('chat.writing') : '')}`;
     const actions = replyActions(shown);
     return (
@@ -21,6 +22,7 @@ export const MessageBubble = memo(function MessageBubble({ message, sending, dra
                 onAccessibilityAction={event => { void actions.find(a => a.name === event.nativeEvent.actionName)?.run(); }}>
                 <ChatText content={shown || (sending && !message.content ? '…' : '')} />
             </View> : <Text accessible accessibilityLabel={rawText(label)} variant="body" style={[styles.text, styles.userText]}>{shown}</Text>}
+            {message.partialSave ? <Text variant="caption" tone="warning" accessibilityLiveRegion="polite">{t('chat.partialSave')}</Text> : null}
             {eligibleReply(message) ? <ReplyFooter message={message} selected={selected} onStar={onStar} /> : null}
             {drafts.length ? <DraftCards drafts={drafts} /> : null}
             {message.role === 'assistant' && !eligibleReply(message) && message.credits ? <Text variant="caption" style={styles.cost}>{plural('chat.replyCost', message.credits)}</Text> : null}

@@ -1,3 +1,5 @@
+import { usePromptHeight } from '../ui/usePromptHeight';
+import { isChatText } from '../../lib/chatLongText';
 import { isHardPaywallLocked } from '../../lib/hardPaywall';
 import { afterOfferDismissal } from '../../lib/offerDismissal';
 import { needsPlanForQuote, requestShortfall } from '../../lib/paywallPrompt';
@@ -96,6 +98,8 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const promptLimitKey = promptLimit < MAX_MEDIA_PROMPT ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong';
     const text = prompt.trim();
     const promptTooLong = text.length > promptLimit;
+    const invalidContent = !!text && !isChatText(text);
+    const input = usePromptHeight(prompt, 96, 200);
     const request = model && options ? {
         modelId: model.id, prompt: text, confirmedCredits: unit, durationSeconds: kindOf(model.modality) === 'video' ? length : null,
         references, sourceRights: references.length ? true : undefined, textKey: 'prompt',
@@ -106,7 +110,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const price = quote?.total ?? null;
     const missing = retry?.blocked ? 0 : shortfall(balance, price ?? 0);
     const waiting = Object.values(sending).some(Boolean);
-    const ready = !!model && !promptTooLong && makeReady(model, text, references, waiting, opts) && !state.submitting;
+    const ready = !!model && !promptTooLong && !invalidContent && makeReady(model, text, references, waiting, opts) && !state.submitting;
     const close = () => { epoch.current++; state.close(); onClose(); };
     // Keep the form mounted while iOS hands its presentation slot to the offer.
     const [yielding, setYielding] = useState(false);
@@ -177,7 +181,8 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
                         if (sourceEpoch !== epoch.current) return;
                         state.resetInputs(); setReferences(all => replaceSlotReferences(all, slot, files));
                     }} onBusy={(slot, busy) => { if (sourceEpoch === epoch.current) setSending(all => ({ ...all, [slot]: busy })); }} /> : null}
-                <TextField style={styles.input} value={prompt} onChangeText={value => { state.resetInputs(); setPrompt(value); }} multiline placeholder={t('chat.make.placeholder')} accessibilityLabel={t('chat.make.promptLabel')} />
+                <TextField style={input.style} onContentSizeChange={input.onContentSizeChange} textAlignVertical="top" scrollEnabled
+                    error={invalidContent ? t('chat.composer.invalidContent') : promptTooLong} value={prompt} onChangeText={value => { state.resetInputs(); setPrompt(value); }} multiline placeholder={t('chat.make.placeholder')} accessibilityLabel={t('chat.make.promptLabel')} />
                 {promptTooLong ? <Text tone="danger" accessibilityRole="alert">{t(promptLimitKey, { count: String(text.length), max: String(promptLimit) })}</Text> : null}
                 {balance !== null ? <Text variant="caption" tone="secondary">{t('create.workspace.balance', { credits: String(balance) })}</Text> : null}
                 {missing > 0 ? <Text accessibilityLiveRegion="polite">{plural('create.short', missing, { have: String(balance ?? 0), need: String(price) })}</Text> : null}
@@ -211,6 +216,5 @@ const sheets = themedStyles(p => ({
     content: { flexGrow: 1, padding: 16, paddingTop: 56, gap: 12 },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     models: { gap: 8 }, model: { minHeight: MIN_TARGET, padding: 12 },
-    input: { minHeight: 96, maxHeight: 200 },
     go: { minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
 }));

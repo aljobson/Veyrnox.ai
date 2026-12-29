@@ -3,7 +3,8 @@ import { useRef, useState } from 'react';
 import { useKeyboardOpen } from '../../lib/useKeyboardOpen';
 import { Keyboard, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { cleanOptions, thinkingExtra, webExtra, type AgentMode, type ChatModel, type ReplyOptions } from '../../lib/chat';
-import { CHAT_USER_TEXT_MAX, longTextState } from '../../lib/chatLongText';
+import { usePromptHeight } from '../ui/usePromptHeight';
+import { CHAT_DRAFT_MAX, isChatText, longTextState } from '../../lib/chatLongText';
 import type { ChatImage } from '../../lib/chatAttach';
 import { plural, t } from '../../lib/i18n';
 import type { Kind } from '../../lib/media';
@@ -79,6 +80,8 @@ export function ChatComposerDeck(props: Props) {
     const chosen = cleanOptions(props.model, props.options);
     // Long messages (ADR-0067 amendment 17): the count and the model's extra show next to Send once the text is long.
     const longText = longTextState(props.model, props.draft.trim());
+    const invalidContent = !!props.draft.trim() && !isChatText(props.draft);
+    const input = usePromptHeight(props.draft, COMPOSER_MIN_HEIGHT, composerMaxHeight(height, typing));
     const pick = (action: () => void) => () => { setSheet(false); action(); };
     // Photos, Files and video open a screen of the phone itself. An iPhone drops such a screen while this sheet is still
     // closing, so there it waits for onDismiss. Android never sends onDismiss and opens the screen at once.
@@ -109,11 +112,15 @@ export function ChatComposerDeck(props: Props) {
                     {web !== null ? <ReplyOptionChip label={t('chat.opt.web')} extra={web} selected={chosen.web} toggle disabled={props.sending} onPress={() => props.onOptions({ ...chosen, web: !chosen.web })} /> : null}
                 </ScrollView>}
                 <AttachThumbs items={props.images} disabled={props.sending} onRemove={props.onRemoveImage} />
-                <TextField containerStyle={styles.field} style={[styles.input, { maxHeight: composerMaxHeight(height, typing) }]}
+                <TextField containerStyle={styles.field} style={[styles.input, input.style]}
+                    onContentSizeChange={input.onContentSizeChange} error={invalidContent || longText.tooLong}
                     value={props.draft} onChangeText={props.onDraft} textAlignVertical="top" scrollEnabled
-                    placeholder={props.placeholder} accessibilityLabel={t('chat.composer.message')} multiline maxLength={CHAT_USER_TEXT_MAX} />
+                    placeholder={props.placeholder} accessibilityLabel={t('chat.composer.message')} multiline submitBehavior="newline" />
+                {invalidContent || props.draft.length > CHAT_DRAFT_MAX ? <Text variant="caption" tone="danger" style={styles.counter} accessibilityRole="alert">
+                    {t(props.draft.length > CHAT_DRAFT_MAX ? 'chat.composer.draftTooLong' : 'chat.composer.invalidContent')}
+                </Text> : null}
                 {longText.showCounter ? <Text variant="caption" tone={longText.tooLong ? 'danger' : 'secondary'} style={styles.counter} accessibilityLiveRegion="polite">
-                    {`${longText.count}/${longText.limit}`}{longText.extra > 0 ? ` · ${t('chat.composer.longMessage', { price: plural('chat.sendPriceShort', longText.extra) })}` : ''}{longText.tooLong ? ` · ${t('chat.composer.tooLong')}` : ''}
+                    {`${longText.count}/${longText.limit}`}{!longText.tooLong && longText.extra > 0 ? ` · ${t('chat.composer.longMessage', { price: plural('chat.sendPriceShort', longText.extra) })}` : ''}{longText.tooLong ? ` · ${t('chat.composer.tooLong')}` : ''}
                 </Text> : null}
                 <View style={styles.actionRow}>
                     <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.controlScroll} contentContainerStyle={styles.controlScrollContent}>
@@ -137,7 +144,7 @@ export function ChatComposerDeck(props: Props) {
                         <View style={styles.sendGroup}>
                             <Text variant="footnote" style={styles.sendPrice}>{props.free ? t('chatDepth.free') : plural('chat.sendPriceShort', props.price)}</Text>
                             <Button variant="primary" size="md" icon="arrowUp" iconOnly label={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} accessibilityRole="button" containerStyle={styles.sendAction} style={styles.iconButton}
-                                accessibilityLabel={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} disabled={!props.canSend} onPress={props.onSend} />
+                                accessibilityLabel={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} disabled={!props.canSend || invalidContent || longText.tooLong} onPress={props.onSend} />
                         </View>
                     )}
                 </View>

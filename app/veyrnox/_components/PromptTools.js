@@ -22,6 +22,8 @@ export function DictateButton({ onText, disabled = false }) {
   const recognition = useRef(null);
   // Support is a browser fact known only after mount.
   useEffect(() => { setSupported(Boolean(recognitionClass())); return () => recognition.current?.abort?.(); }, []);
+  const latestOnText = useRef(onText);
+  useEffect(() => { latestOnText.current = onText; }, [onText]);
   if (!supported) return null;
   const label = t(listening ? 'app.promptTools.stopDictation' : 'app.promptTools.dictate');
   const toggle = () => {
@@ -35,7 +37,7 @@ export function DictateButton({ onText, disabled = false }) {
     next.onresult = (event) => {
       let said = '';
       for (let i = event.resultIndex; i < event.results.length; i += 1) if (event.results[i].isFinal) said += event.results[i][0].transcript;
-      if (said.trim()) onText(said.trim());
+      if (said.trim()) latestOnText.current(said.trim());
     };
     next.onend = () => setListening(false);
     next.onerror = (event) => { setListening(false); setErrorKey(dictationErrorKey(event?.error)); };
@@ -59,7 +61,7 @@ export function EnhanceButton({ text, disabled = false }) {
   const router = useRouter();
   const label = t('app.promptTools.enhance');
   const go = () => {
-    try { window.sessionStorage.setItem(ENHANCE_HANDOFF_KEY, text.slice(0, 4000)); } catch { /* storage blocked: chat opens empty */ }
+    try { window.sessionStorage.setItem(ENHANCE_HANDOFF_KEY, text); } catch { /* storage blocked: chat opens empty */ }
     router.push('/app/chat?skill=prompt-writer');
   };
   return (

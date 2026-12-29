@@ -1,6 +1,6 @@
 import { appCache, getCacheUser, subscribeCacheUser } from './appCache';
 import { POLICIES, type Cache, type CachePolicy } from './cache';
-import { CHAT_USER_TEXT_MAX } from './chatLongText';
+import { CHAT_DRAFT_MAX } from './chatLongText';
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 let epoch = 0;
@@ -25,11 +25,11 @@ const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v ===
 function cleanDrafts(v: unknown): Drafts {
     if (!object(v) || !object(v.drafts) || !Array.isArray(v.deleted)) return { drafts: {}, deleted: [], order: [] };
     const deleted = v.deleted.filter((id): id is string => typeof id === 'string' && ID.test(id)).slice(0, 200);
-    const entries = Object.entries(v.drafts).filter(([id, text]) => ID.test(id) && typeof text === 'string' && text.trim() && !deleted.includes(id));
+    const entries = Object.entries(v.drafts).filter(([id, text]) => ID.test(id) && typeof text === 'string' && text.length <= CHAT_DRAFT_MAX && text.trim() && !deleted.includes(id));
     const valid = new Map(entries);
     // JSON objects enumerate integer-like ids numerically, so keep recency explicitly.
     const order = [...new Set([...(Array.isArray(v.order) ? v.order.filter((id): id is string => typeof id === 'string') : []), ...valid.keys()])].filter(id => valid.has(id)).slice(0, 50);
-    return { drafts: Object.fromEntries(order.map(id => [id, (valid.get(id) as string).slice(0, CHAT_USER_TEXT_MAX)])), deleted, order };
+    return { drafts: Object.fromEntries(order.map(id => [id, valid.get(id) as string])), deleted, order };
 }
 function cleanStars(v: unknown): Record<string, string[]> {
     if (!object(v)) return {};
@@ -66,11 +66,11 @@ function draftMutation(threadId: string, text: string, restore: boolean, cache: 
         if (!ID.test(threadId) || c.threadId !== threadId || !currentCapture(c, cache)) return null;
         const r = cleanDrafts(await readValue(cache, POLICIES.chatDrafts, c.owner));
         if (!currentCapture(c, cache) || r.deleted.includes(threadId)) return null;
-        let next = text.slice(0, CHAT_USER_TEXT_MAX);
+        let next = text.length <= CHAT_DRAFT_MAX ? text : '';
         if (restore) {
             const was = own(r.drafts, threadId) ?? '';
-            if (was === next || (was && CHAT_USER_TEXT_MAX - was.length - 2 <= 0)) return was;
-            if (was) next = `${next.slice(0, CHAT_USER_TEXT_MAX - was.length - 2)}\n\n${was}`;
+            if (was === next || !next || (was && was.length + next.length + 2 > CHAT_DRAFT_MAX)) return was;
+            if (was) next = `${next}\n\n${was}`;
         }
         delete r.drafts[threadId];
         r.order = [...next.trim() ? [threadId] : [], ...r.order.filter(id => id !== threadId)].slice(0, 50);

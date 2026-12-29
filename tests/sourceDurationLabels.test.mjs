@@ -1,3 +1,4 @@
+import { usePromptTextarea } from '../app/veyrnox/_components/chat/usePromptTextarea.js';
 import { promptCount } from './helpers/promptCount.mjs';
 import { fixture } from './helpers/publicSiteRender.mjs';
 import { englishAppImports } from './helpers/appI18nStub.mjs';
@@ -28,6 +29,7 @@ function component(path, name, stateValues) {
   }).outputText;
   let stateIndex = 0;
   const imports = {
+    './usePromptTextarea': { usePromptTextarea },
     '../HardPaywallFlag': { usePaidPress: () => (_, send) => send },
     '../../../lib/creditUnit.js': creditUnit,
     ...(stateValues ? { react: { ...require('react'), useState: initial => require('react').useState(stateIndex < stateValues.length ? stateValues[stateIndex++] : initial) } } : {}),
