@@ -55,6 +55,7 @@ export default function Compose() {
     const [step, setStep] = useState<'content' | 'post'>('content');
     // "Publish this" opens the second screen directly, so its Back leaves the page.
     const [handedOff, setHandedOff] = useState(false);
+    const [busy, setBusy] = useState(false);
     const posting = step === 'post' && chosen !== null;
     function showContent() {
         // Stay while a post is sending: its progress and any error show on this screen.
@@ -100,7 +101,6 @@ export default function Compose() {
     const [uploadsEnabled, setUploadsEnabled] = useState(false);
     const [preparing, setPreparing] = useState(false);
     const preparingRef = useRef(false);
-    const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     useAnnouncement(problem);
     useAnnouncement(posting ? t('publishParity.media.chosen') : null, { everywhere: true });
