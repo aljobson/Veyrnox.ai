@@ -50,6 +50,16 @@ describe('fetchReferrals', () => {
         expect(await fetchReferrals(apiWith({ enabled: true }).api)).toEqual({ enabled: false });
     });
 
+    test('a climbing share comes with its steps, and unusable steps leave the share alone', async () => {
+        const steps = [{ friends: 1, percent: 5 }, { friends: 3, percent: 10 }];
+        const program = async (value: unknown) => {
+            const info = await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3, program: value }).api);
+            return info.enabled ? info.program : undefined;
+        };
+        expect(await program({ percent: 10, months: 12, steps, paying: 4 })).toEqual({ percent: 10, months: 12, climb: { steps, paying: 4 } });
+        for (const bad of [[], [{ friends: 1 }], [null], 'x', null]) expect(await program({ percent: 10, months: 12, steps: bad, paying: 4 })).toEqual({ percent: 10, months: 12 });
+    });
+
     test('an older server, or the programme off, gives no terms', async () => {
         const none = { enabled: true, code: 'ABCDEFGH23', referred: 3, pending: 0, earned: 0, program: null };
         expect(await fetchReferrals(apiWith({ enabled: true, code: 'ABCDEFGH23', referred: 3 }).api)).toEqual(none);

@@ -4,7 +4,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
-import { attachMessage, attachReferral, fetchReferrals, friendsLine, referralLink, type ReferralInfo } from '../../lib/referrals';
+import { attachMessage, attachReferral, fetchReferrals, friendsLine, referralLink, type ReferralInfo, type ReferralTerms } from '../../lib/referrals';
 import { colors, vividHue } from '../../theme';
 import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../components/KeyboardFormScrollView';
@@ -15,6 +15,29 @@ function Total({ label, credits }: { readonly label: string; readonly credits: n
         <View accessible style={styles.total}>
             <UiText variant="footnote" tone="secondary">{label}</UiText>
             <UiText variant="bodyStrong" style={styles.totalValue}>{credits.toLocaleString(formatLocale())}</UiText>
+        </View>
+    );
+}
+
+function programLine(program: ReferralTerms | null): string {
+    if (!program) return t('referrals.whenafriendyoureferbuystheir');
+    if (program.climb) return t('referrals.climb', { months: program.months });
+    return t('referrals.program', { percent: program.percent, months: program.months });
+}
+
+function Climb({ percent, climb }: { readonly percent: number; readonly climb: NonNullable<ReferralTerms['climb']> }) {
+    return (
+        <View style={styles.climb}>
+            <UiText variant="footnote" tone="secondary">{t('referrals.paying')}</UiText>
+            <View style={styles.steps}>
+                {climb.steps.map((step) => (
+                    <View key={step.friends} accessible accessibilityLabel={`${t('referrals.paying')} ${step.friends.toLocaleString(formatLocale())}+, ${step.percent}%`} accessibilityState={{ selected: step.percent === percent }} style={[styles.step, step.percent === percent && styles.stepNow]}>
+                        <UiText variant="footnote" tone="secondary">{step.friends.toLocaleString(formatLocale())}+</UiText>
+                        <UiText variant="bodyStrong" style={styles.totalValue}>{step.percent}%</UiText>
+                    </View>
+                ))}
+            </View>
+            <UiText variant="footnote" tone="secondary">{t('referrals.now', { percent, count: climb.paying.toLocaleString(formatLocale()) })}</UiText>
         </View>
     );
 }
@@ -71,7 +94,8 @@ export default function Referrals() {
                     <Text style={styles.body1}>{t('referrals.referralsarenotavailablerightnow')}</Text>
                 ) : (
                     <>
-                        <Text style={styles.body1}>{info.program ? t('referrals.program', { percent: info.program.percent, months: info.program.months }) : t('referrals.whenafriendyoureferbuystheir')} {t('referrals.afriendwhousesyourcodegetsno')}</Text>
+                        <Text style={styles.body1}>{programLine(info.program)} {t('referrals.afriendwhousesyourcodegetsno')}</Text>
+                        {info.program?.climb ? <Climb percent={info.program.percent} climb={info.program.climb} /> : null}
                         <View style={[styles.codeBox, { backgroundColor: codeTone.fill, borderColor: codeTone.edge }]}>
                             <Text style={[styles.label, { color: codeTone.foregroundMuted }]}>{t('referrals.yourcode')}</Text>
                             <Text selectable style={[styles.code, { color: codeTone.foreground }]} accessibilityLabel={rawText(t('referrals.yourreferralcode', { value1: info.code.split('').join(' ') }))}>
@@ -125,6 +149,10 @@ const styles = StyleSheet.create({
     button: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingVertical: 16, alignItems: 'center' },
     buttonText: { color: colors.accentInk, fontWeight: '700', fontSize: 16 },
     muted: { color: colors.muted },
+    climb: { gap: 8 },
+    steps: { flexDirection: 'row', gap: 8 },
+    step: { flex: 1, gap: 2, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 12 },
+    stepNow: { borderColor: colors.accent, backgroundColor: colors.surface },
     totals: { flexDirection: 'row', flexWrap: 'wrap', gap: 32 },
     total: { gap: 2 },
     totalValue: { fontVariant: ['tabular-nums'] },

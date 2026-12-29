@@ -5400,6 +5400,12 @@
     "ratio": 1.84
   },
   {
+    "id": "referrals.paying",
+    "english": "Paying friends",
+    "translation": "Друзья, которые заплатили",
+    "ratio": 1.79
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Добавить",
