@@ -392,7 +392,7 @@ export default function Compose() {
                         onSelect={pickUploads} onBusyChange={value => { preparingRef.current = value; setPreparing(value); }} />
                 </KeyboardFormScrollView>
                 {chosen ? <View style={styles.next}>
-                    {carouselEnabled ? <Text style={styles.muted} accessibilityLiveRegion="polite">{t('app.publish.carousel.limit', { count: choices.length, max: maxMedia })}</Text> : null}
+                    {carouselEnabled ? <StatusText variant="inherit" style={styles.muted} accessibilityLiveRegion="polite">{t('app.publish.carousel.limit', { count: choices.length, max: maxMedia })}</StatusText> : null}
                     <Button label={t('publishCompose.next')} disabled={preparing || draftBusy} onPress={() => setStep('post')} />
                 </View> : null}
             </View>
