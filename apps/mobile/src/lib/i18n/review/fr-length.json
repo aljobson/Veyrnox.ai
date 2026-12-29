@@ -1686,6 +1686,36 @@
     "ratio": 1.71
   },
   {
+    "id": "compose.save",
+    "english": "Save private draft",
+    "translation": "Enregistrer un brouillon privé",
+    "ratio": 1.67
+  },
+  {
+    "id": "compose.open",
+    "english": "Open draft",
+    "translation": "Ouvrir le brouillon",
+    "ratio": 1.9
+  },
+  {
+    "id": "compose.untitled",
+    "english": "Untitled post",
+    "translation": "Publication sans titre",
+    "ratio": 1.69
+  },
+  {
+    "id": "compose.delete",
+    "english": "Delete draft",
+    "translation": "Supprimer le brouillon",
+    "ratio": 1.83
+  },
+  {
+    "id": "compose.unsaved",
+    "english": "Unsaved changes will be lost.",
+    "translation": "Les modifications non enregistrées seront perdues.",
+    "ratio": 1.72
+  },
+  {
     "id": "compose.queue",
     "english": "Next queue slot",
     "translation": "Prochain créneau de la file",

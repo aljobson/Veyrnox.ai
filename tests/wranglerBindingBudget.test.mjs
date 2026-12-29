@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseJsonc } from '../scripts/check-migration-ledger.mjs';
 import { cinemaFeatures } from '../lib/cinema/features.js';
 import { uploadSafetyHold } from '../lib/cinema/uploadPolicy.js';
+import { freeAllowanceOn } from '../lib/freeJob.js';
 
 const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
 
@@ -17,6 +18,12 @@ test('plain vars leave headroom under the 128 text-binding limit, so a deploy is
     const staging = Object.keys(config.env.staging.vars).length + SECRETS.staging;
     assert.ok(production <= TEXT_BINDING_LIMIT - HEADROOM, `production would use ${production} of ${TEXT_BINDING_LIMIT} text bindings; group or remove vars (see EDITOR_RUNTIME_FLAGS) before adding more`);
     assert.ok(staging <= TEXT_BINDING_LIMIT - HEADROOM, `staging would use ${staging} of ${TEXT_BINDING_LIMIT} text bindings; group or remove vars before adding more`);
+});
+
+// ADR-0108 amendment 16: the free allowance is off in code (lib/freeJob.js), so its var only used up the binding STORE_REVIEW_USER_ID needs.
+test('production spends no binding on the free allowance, which stays off whatever its var says', () => {
+    assert.equal(Object.hasOwn(config.vars, 'FREE_ALLOWANCE_ENABLED'), false);
+    assert.equal(freeAllowanceOn({ FREE_ALLOWANCE_ENABLED: 'true' }), false);
 });
 
 // 2026-10-17: these 14 vars were set to "false" and nothing else. Every reader treats only the exact string "true" as on, so deleting a
