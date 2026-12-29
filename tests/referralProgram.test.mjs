@@ -70,7 +70,7 @@ const render = (name) => renderToStaticMarkup(React.createElement(load(name), { 
 
 test('the page shows worked examples, every rule and no unfilled slot', () => {
   const hero = render('ReferralHero');
-  for (const text of ['href="/app/account#refer"', '>5%<', '>10%<', '>15%<', 'From your first paying friend', 'From 3 paying friends', 'From 10 paying friends']) assert.ok(hero.includes(text), text);
+  for (const text of ['A flat 15% applies unless your account shows the steps below.', 'href="/app/account#refer"', '>5%<', '>10%<', '>15%<', 'From your first paying friend', 'From 3 paying friends', 'From 10 paying friends']) assert.ok(hero.includes(text), text);
   const examples = render('ReferralExamples');
   for (const text of ['131 credits', '262 credits', '393 credits', '1,200 credits', '2,400 credits', '3,600 credits', 'These are examples, not a promise']) assert.ok(examples.includes(text), text);
   const steps = render('ReferralSteps');

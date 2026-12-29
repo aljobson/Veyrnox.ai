@@ -18,8 +18,8 @@ export async function generateMetadata() {
   const { t } = await getT();
   if (!referralProgramOpen()) return { title: t('notfound.meta.title'), robots: { index: false } };
   const say = referralProgramText(t);
-  const { steps, months } = REFERRAL_PROGRAM_TERMS;
-  const description = say('meta.description', { from: steps[0].percent, to: steps.at(-1).percent, months });
+  const { months } = REFERRAL_PROGRAM_TERMS;
+  const description = say('meta.description', { months });
   return {
     title: say('meta.title'),
     description,
