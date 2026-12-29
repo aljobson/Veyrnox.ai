@@ -1,7 +1,7 @@
 # ADR-0411 — Referral programme v2: a share of every payment for 12 months, in Credits
 
 - **Status**: Built 2026-12-26 (owner: "Build it"), shipped **off**. The page opens in production with the change that sets its key; the database switch goes first.
-- **Amended**: 2026-12-29, the share climbs (amendment 1). Until it is switched on, the flat 15% below is live.
+- **Amended**: 2026-12-29, the share climbs (amendment 1). Switched on in production the same day; it replaces the flat 15% below.
 - **Changes**: [ADR-0071](0071-referrals.md) decisions 1 and 2 and "What this deliberately does not do" (one reward per friend, no subscriptions).
 - **Related**: ADR-0064 (subscriptions), ADR-0115 (mobile screen), ADR-0386 (Credit unit).
 
