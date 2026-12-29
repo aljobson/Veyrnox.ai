@@ -7,7 +7,7 @@ import { holdSection, HOLD_MS } from '../app/veyrnox/_lib/holdSection.js';
 const LANDING = 80;
 
 /** A page with the packs `top` pixels down the document, and a scroll that lands them clear of the nav. */
-function page({ hash = '#credit-packs', top = 900, scrollY = 0, present = true } = {}) {
+function page({ hash = '#credit-packs', top = 900, scrollY = 0, present = true, entry, arrival = 'navigate', activated } = {}) {
   const listeners = new Map();
   const timers = [];
   const state = { top, scrollY, present, jumps: [], observing: false };
@@ -25,6 +25,8 @@ function page({ hash = '#credit-packs', top = 900, scrollY = 0, present = true }
     ResizeObserver,
     location: { hash },
     innerHeight: 844,
+    ...(entry && { navigation: { currentEntry: { key: entry }, activation: { entry: { key: activated } } } }),
+    performance: { getEntriesByType: () => [{ type: arrival }] },
     get scrollY() { return state.scrollY; },
     document: {
       body: {}, documentElement: {},
@@ -113,6 +115,39 @@ test('it lets go after a while, and when the page is left', () => {
   assert.equal(left.state.jumps.length, 1);
   assert.equal(left.listeners.size, 0);
 });
+
+test('a Back to a visit the visitor had moved on from is left alone, and a new press is not', () => {
+  const first = page({ entry: 'visit-1' });
+  holdSection(first.win);
+  first.listeners.get('wheel')();
+
+  const back = page({ entry: 'visit-1' });
+  holdSection(back.win);
+  back.grow(757);
+  assert.equal(back.state.scrollY, 0);
+
+  const pressed = page({ entry: 'visit-2' });
+  holdSection(pressed.win);
+  assert.equal(pressed.inView(), LANDING);
+});
+
+test('a visit nobody touched is still held when its page mounts again', () => {
+  holdSection(page({ entry: 'visit-3' }).win)();
+  const again = page({ entry: 'visit-3' });
+  holdSection(again.win);
+  assert.equal(again.inView(), LANDING);
+});
+
+for (const arrival of ['reload', 'back_forward']) {
+  test(`a ${arrival} keeps the browser's own position, but a link pressed after it is held`, () => {
+    const returned = page({ entry: `${arrival}-1`, arrival, activated: `${arrival}-1` });
+    holdSection(returned.win);
+    assert.equal(returned.state.scrollY, 0);
+    const pressed = page({ entry: `${arrival}-2`, arrival, activated: `${arrival}-1` });
+    holdSection(pressed.win);
+    assert.equal(pressed.inView(), LANDING);
+  });
+}
 
 test('no section named, an unknown one or a broken address does nothing', () => {
   for (const p of [page({ hash: '' }), page({ hash: '#%' }), page({ present: false })]) {
