@@ -19,7 +19,9 @@ export function friendsLine(count: number): string {
 }
 
 // The live ADR-0411 terms. Null while that programme is off: the first-Pack terms (ADR-0071) apply.
-export type ReferralTerms = { readonly percent: number; readonly months: number };
+// With steps, the share climbs with the friends who have paid and percent is the share now.
+export type ReferralStep = { readonly friends: number; readonly percent: number };
+export type ReferralTerms = { readonly percent: number; readonly months: number; readonly climb?: { readonly steps: readonly ReferralStep[]; readonly paying: number } };
 export type ReferralInfo =
     | { readonly enabled: false }
     | { readonly enabled: true; readonly code: string; readonly referred: number; readonly pending: number; readonly earned: number; readonly program: ReferralTerms | null };
@@ -27,8 +29,11 @@ export type ReferralInfo =
 const whole = (value: unknown): number => (Number.isSafeInteger(value) && (value as number) > 0 ? (value as number) : 0);
 
 function terms(value: unknown): ReferralTerms | null {
-    const { percent, months } = (value ?? {}) as { percent?: unknown; months?: unknown };
-    return whole(percent) && whole(months) ? { percent: whole(percent), months: whole(months) } : null;
+    const { percent, months, steps, paying } = (value ?? {}) as { percent?: unknown; months?: unknown; steps?: unknown; paying?: unknown };
+    if (!whole(percent) || !whole(months)) return null;
+    const climb = Array.isArray(steps) ? steps.map((s: { friends?: unknown; percent?: unknown } | null) => ({ friends: whole(s?.friends), percent: whole(s?.percent) })) : [];
+    const flat = { percent: whole(percent), months: whole(months) };
+    return climb.length && climb.every((s) => s.friends && s.percent) ? { ...flat, climb: { steps: climb, paying: whole(paying) } } : flat;
 }
 
 // Off means the server flag is off or the answer is unusable: show nothing rather than a broken screen.

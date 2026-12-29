@@ -24,6 +24,9 @@ export default {
     "referrals.friends.other": "{count} friends have joined through your link.",
     "referrals.alreadyAttached": "A code is already attached to this account.",
     "referrals.program": "When a friend you refer pays for Credits, you get {percent}% of the Credits they get. It counts for every Credit Pack, plan payment and renewal in their first {months} months. We add yours 14 days after theirs arrive, if the payment has not been refunded or disputed. Credits only; they never expire. Nothing is paid out as money.",
+    "referrals.climb": "When a friend you refer pays for Credits, you get a share of the Credits they get. Your share grows as more of your friends pay. It counts for every Credit Pack, plan payment and renewal in their first {months} months. We add yours 14 days after theirs arrive, if the payment has not been refunded or disputed. Credits only; they never expire. Nothing is paid out as money.",
+    "referrals.paying": "Paying friends",
+    "referrals.now": "Your share now: {percent}%. Paying friends: {count}.",
     "referrals.pending": "On the way",
     "referrals.earned": "Earned so far",
 } as const;

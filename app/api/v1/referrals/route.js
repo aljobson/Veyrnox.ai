@@ -2,13 +2,11 @@ import { NextResponse } from 'next/server';
 import { rpc, envConfig } from '../../../../packages/db/supabase-client.js';
 import { accountReadLimit } from '../../../../lib/accountReadLimit.js';
 import { referralsEnabled } from '../../../../lib/referrals.js';
-import { referralProgramOpen } from '../../../../lib/referralProgram.js';
+import { liveReferralTerms, referralProgramOpen } from '../../../../lib/referralProgram.js';
 
 // ADR-0071: the caller's own referral code (made on first use), how many people they have sent and the Credits that earned (ADR-0411). Never who.
 import { isUuidLoose } from '../../../../lib/validate.js';
 const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : 0);
-/** The live terms, or null while the programme is off or the database does not have it yet. */
-const program = (value) => (Number.isInteger(value?.percent) && Number.isInteger(value?.months) ? { percent: value.percent, months: value.months } : null);
 const json = (body, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 export async function GET(req) {
@@ -30,7 +28,7 @@ export async function GET(req) {
         }
         return json({
             enabled: true, code: made.code, referred: count(summary.referred),
-            pending: count(summary.pending_credits), earned: count(summary.earned_credits), program: program(summary.program),
+            pending: count(summary.pending_credits), earned: count(summary.earned_credits), program: liveReferralTerms(summary.program),
             guide: referralProgramOpen(), // the public page has its own switch
         });
     } catch {

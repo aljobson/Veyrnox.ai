@@ -6,6 +6,7 @@ import { getT } from '../../../lib/i18n/server';
 import { FooterForest } from '../_sections/footer';
 import { Main } from '../_components/Main';
 import { MarketingNav } from '../_components/NavBar';
+import { ReferralExamples } from './ReferralExamples';
 import { ReferralHero } from './ReferralHero';
 import { ReferralSteps } from './ReferralSteps';
 import { ReferralTerms } from './ReferralTerms';
@@ -17,7 +18,8 @@ export async function generateMetadata() {
   const { t } = await getT();
   if (!referralProgramOpen()) return { title: t('notfound.meta.title'), robots: { index: false } };
   const say = referralProgramText(t);
-  const description = say('meta.description', REFERRAL_PROGRAM_TERMS);
+  const { steps, months } = REFERRAL_PROGRAM_TERMS;
+  const description = say('meta.description', { from: steps[0].percent, to: steps.at(-1).percent, months });
   return {
     title: say('meta.title'),
     description,
@@ -35,6 +37,7 @@ export default async function ReferralProgramPage() {
       <MarketingNav />
       <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28">
         <ReferralHero say={say} t={t} />
+        <ReferralExamples say={say} />
         <ReferralSteps say={say} t={t} />
         <ReferralTerms say={say} t={t} />
       </Main>

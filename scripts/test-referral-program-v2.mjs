@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0751 (ADR-0411): 15% on every Pack, subscription payment and renewal for 12 months. Runs against the full migration replay
+// 0751 and 0782 (ADR-0411): a share of every Pack, subscription payment and renewal for 12 months, flat or climbing. Runs against the full migration replay
 // (ledger-tests.yml). Every fixture is rolled back.
 import assert from 'node:assert/strict';
 import { randomUUID, randomInt } from 'node:crypto';
@@ -84,6 +84,12 @@ async function storeCustomer(u) {
 try {
     const migration = await readFile(new URL('../packages/db/schema/supabase/0751_referral_program_v2.sql', import.meta.url), 'utf8');
     await c.query('BEGIN'); await c.query(migration); await c.query(migration); await c.query('ROLLBACK'); // safe to apply twice
+    const climb = await readFile(new URL('../packages/db/schema/supabase/0782_referral_climb.sql', import.meta.url), 'utf8');
+    await c.query('BEGIN');
+    await q('INSERT INTO public.referral_program_periods (steps) VALUES (NULL)');
+    await c.query(climb); await c.query(climb);
+    assert.deepEqual((await q('SELECT percent, steps FROM public.referral_program_periods')), [{ percent: 15, steps: null }], 'terms already running stay as they are');
+    await c.query('ROLLBACK');
 
     await c.query('BEGIN');
 
@@ -105,6 +111,7 @@ try {
     assert.equal((await rpc('public.set_referral_program(true)')).ok, true);
     await rpc('public.set_referral_program(true)');
     assert.equal((await q('SELECT 1 FROM public.referral_program_periods')).length, 1, 'switching on twice changes nothing');
+    await q('UPDATE public.referral_program_periods SET steps = NULL'); // the flat terms first; the climb has its own section
     await q(`UPDATE public.referral_program_periods SET started_at = now() + interval '1 second'`);
     assert.equal((await sweep()).qualified, 0, 'payments made before the switch are not picked up');
     await c.query('SAVEPOINT live');
@@ -274,6 +281,17 @@ try {
     await sweep();
     assert.equal(await balance(whale), 18000, 'and is paid when the month turns');
 
+    // ── Payments made under the flat terms keep them when the climb starts. ──
+    await c.query('SAVEPOINT climb');
+    const flatFriend = await friendOf(await account());
+    await buyPack(flatFriend, 1000); await sweep();
+    await rpc('public.set_referral_program(false)');
+    await rpc('public.set_referral_program(true)');
+    assert.deepEqual((await q('SELECT steps IS NULL AS flat FROM public.referral_program_periods ORDER BY started_at')).map((p) => p.flat), [true, false]);
+    await makeDue(flatFriend); await sweep();
+    assert.deepEqual((await earnings(flatFriend)).map((r) => [r.percent, r.credits, r.status]), [[15, 150, 'released']]);
+    await c.query('ROLLBACK TO SAVEPOINT climb');
+
     // ── Switched off: what was earned while on is still paid, new payments go back to the old programme. ──
     const o = await account(), of = await friendOf(o);
     await buyPack(of, 1000); await sweep();
@@ -322,9 +340,65 @@ try {
     for (const sig of ['set_referral_program(boolean)', 'referral_earnings_sweep(integer)', 'referral_sweep(integer)', 'reconcile_referrals()', 'referral_summary(text)', 'admin_referrals_summary(text,integer,integer)']) {
         assert.deepEqual(await access(sig), { anon: false, auth: false, svc: true }, sig);
     }
-    for (const sig of ['referral_referrer_ready(uuid)', 'referral_month_has_room(uuid,uuid,integer)', 'referral_payment_reversal(uuid,uuid)']) {
+    for (const sig of ['referral_referrer_ready(uuid)', 'referral_month_has_room(uuid,uuid,integer)', 'referral_payment_reversal(uuid,uuid)', 'referral_paying_friends(uuid,timestamp with time zone)', 'referral_step_percent(jsonb,integer)']) {
         assert.deepEqual(await access(sig), { anon: false, auth: false, svc: false }, sig);
     }
+    await c.query('ROLLBACK');
+
+    // ── The climb: 5%, 10% from the 3rd paying friend, 15% from the 10th. Its own transaction: nothing earned under flat terms. ──
+    await c.query('BEGIN');
+    await rpc('public.set_referral_program(true)');
+    await q('UPDATE public.referral_program_periods SET started_at = now()');
+    const steps = [{ friends: 1, percent: 5 }, { friends: 3, percent: 10 }, { friends: 10, percent: 15 }];
+    // Every payment in this transaction has the same time, so each test says how long ago its hold ended. Later payments get a smaller number.
+    const heldUntil = (friend, minutesAgo) => q(`UPDATE public.referral_earnings SET eligible_at = now() - make_interval(mins => $2) WHERE referee_user_id = $1 AND status = 'pending'`, [friend.id, minutesAgo]);
+    const terms = async (u) => (await summary(u)).program;
+    const rates = async (friends) => (await Promise.all(friends.map(earnings))).map((e) => e.map((r) => [r.percent, r.credits, r.status]));
+
+    const m = await account();
+    assert.deepEqual(await terms(m), { percent: 5, months: 12, steps, paying: 0 });
+    const ten = [];
+    for (let n = 0; n < 10; n += 1) { const f = await friendOf(m); await buyPack(f, 1000); ten.push(f); }
+    await sweep();
+    for (const [n, f] of ten.entries()) await heldUntil(f, 60 - n);
+    await sweep();
+    assert.deepEqual((await rates(ten)).map(([[percent, credits, status]]) => [percent, credits, status]),
+        [5, 5, 10, 10, 10, 10, 10, 10, 10, 15].map((percent) => [percent, percent * 10, 'released']));
+    assert.equal(await balance(m), 950);
+    assert.deepEqual(await terms(m), { percent: 15, months: 12, steps, paying: 10 });
+    // The rate is the referrer's, so the first friend's next payment earns it too. A paid reward never changes.
+    await buyPack(ten[0], 1000); await sweep(); await makeDue(ten[0]); await sweep();
+    assert.deepEqual(await rates([ten[0]]), [[[5, 50, 'released'], [15, 150, 'released']]]);
+    await sweep();
+    assert.equal(await balance(m), 1100, 'a replay pays nothing more');
+    assert.deepEqual(await problems(), []);
+
+    // One friend who pays three times is one paying friend. A Pack that would earn nothing at the first step is not a paying friend.
+    const solo = await account(), regular = await friendOf(solo), tiny = await friendOf(solo);
+    for (let n = 0; n < 3; n += 1) await buyPack(regular, 1000);
+    await buyPack(tiny, 19);
+    await sweep();
+    assert.deepEqual(await rates([regular, tiny]), [[[5, 50, 'pending'], [5, 50, 'pending'], [5, 50, 'pending']], []]);
+    assert.equal((await terms(solo)).paying, 1);
+
+    // A friend whose payment went back does not count, whether that was before the reward was paid or after.
+    const e = await account(), trio = [await friendOf(e), await friendOf(e), await friendOf(e)], packs = [];
+    for (const f of trio) packs.push(await buyPack(f, 1000));
+    await sweep();
+    assert.equal((await terms(e)).paying, 3);
+    assert.equal((await terms(e)).percent, 10);
+    for (const [n, f] of trio.entries()) await heldUntil(f, 60 - n);
+    await refundPack(packs[0], packs[0].price);
+    await sweep();
+    assert.deepEqual(await rates(trio), [[[10, 100, 'cancelled']], [[5, 50, 'released']], [[5, 50, 'released']]]);
+    await refundPack(packs[1], packs[1].price);
+    assert.equal((await sweep()).clawed_back, 50, 'what was paid, not the rate now');
+    assert.deepEqual([(await terms(e)).paying, (await terms(e)).percent, await balance(e)], [1, 5, 50]);
+    assert.deepEqual(await problems(), []);
+
+    // Reconcile sees a rate that is not one of the steps.
+    await q('UPDATE public.referral_earnings SET percent = 7, credits = 70 WHERE referee_user_id = $1 AND credits = 50 AND status = \'pending\'', [regular.id]);
+    assert.deepEqual([...new Set(await problems())], ['earning_not_its_share_of_the_payment']);
     await c.query('ROLLBACK');
     console.log('referral programme v2: ok');
 } finally {

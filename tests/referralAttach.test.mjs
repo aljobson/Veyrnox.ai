@@ -70,6 +70,18 @@ test('summary: a database without the programme, or with it off, shows zero tota
     }
 }));
 
+test('summary: a climbing share comes with its steps, and unusable steps leave a flat share', () => withFlag('true', async () => {
+    const steps = [{ friends: 1, percent: 5 }, { friends: 3, percent: 10 }];
+    const flat = { percent: 10, months: 12 };
+    for (const [program, expected] of [
+        [{ ...flat, steps: steps.map((s) => ({ ...s, extra: 1 })), paying: 4, other: 'x' }, { ...flat, steps, paying: 4 }],
+        [{ ...flat, steps, paying: -1 }, flat], [{ ...flat, steps: [], paying: 0 }, flat], [{ ...flat, steps: [{ friends: '1', percent: 5 }], paying: 0 }, flat],
+    ]) {
+        const net = network({ referral_code_for: { ok: true, code: CODE }, referral_summary: { ok: true, referred: 0, program } });
+        try { assert.deepEqual((await (await get()).json()).program, expected); } finally { net.restore(); }
+    }
+}));
+
 test('summary: says the public page is open only when its own switch is on', () => withFlag('true', async () => {
     const before = process.env.APP_RUNTIME_FLAGS;
     try {
