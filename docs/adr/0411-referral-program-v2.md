@@ -1,6 +1,7 @@
-# ADR-0411 — Referral programme v2: 15% of every payment for 12 months, in Credits
+# ADR-0411 — Referral programme v2: a share of every payment for 12 months, in Credits
 
 - **Status**: Built 2026-12-26 (owner: "Build it"), shipped **off**. The page opens in production with the change that sets its key; the database switch goes first.
+- **Amended**: 2026-12-29, the share climbs (amendment 1). Until it is switched on, the flat 15% below is live.
 - **Changes**: [ADR-0071](0071-referrals.md) decisions 1 and 2 and "What this deliberately does not do" (one reward per friend, no subscriptions).
 - **Related**: ADR-0064 (subscriptions), ADR-0115 (mobile screen), ADR-0386 (Credit unit).
 
@@ -58,3 +59,31 @@ without its ledger entry, a grant without an earning, an earning that is not its
 
 - The page is English only, like the Remake Challenge page. The account panel, the app screen and the legal pages are in all 11 languages.
 - A referrer with one friend can work out the size of a payment from their own total. The page says totals are shown and names are not.
+
+## Amendment 1 (2026-12-29): the share climbs with paying friends
+
+Owner: "Build the climb". Migration `0782`.
+
+| Paying friends | Share |
+|---|---|
+| 1 | 5% |
+| 3 | 10% |
+| 10 | 15% |
+
+1. **A paying friend** is a friend with a payment that earned and still stands. Refunded or disputed, even in part, does not count. Several payments by
+   one friend are one paying friend. A payment too small to earn a whole Credit at the first step earns nothing and does not count.
+2. **The share is the referrer's**, for every friend. A payment's share depends on how many friends had paid by then, that one included. Payments made
+   earlier are not raised when a later friend pays.
+3. **When it is set.** An estimate is stored when the payment qualifies. The share is worked out again when the reward is paid, so a refund during the
+   14 days lowers it. After that it does not change: a clawback takes back what was paid. A late sweep gives the same share, because it counts by
+   when each hold ended, not by when the sweep ran.
+4. **Terms already running are not changed.** `referral_program_periods.steps` is empty for the flat period. New periods start with the steps, so going
+   live is one transaction: `set_referral_program(false)`, then `set_referral_program(true)`. Payments made before it keep 15%.
+5. **Cost** is at most what it was: the top step is the old flat share. The monthly limits and the 12 months are unchanged.
+6. **Not done**: levels two and three (paying on friends of friends). See decision 4.
+
+`referral_summary` returns the caller's share now, the steps and their count of paying friends. The page states the steps from `lib/referralProgram.js`,
+and a test holds them to the migration. The Terms need no change: they point to the share shown next to the link. `reconcile_referrals()` also reports
+an earning whose share is not one its period offers.
+
+The page and the app build can go out before the switch: until then the account panel shows the flat 15% that is being paid.
