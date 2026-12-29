@@ -2,7 +2,7 @@ import LegalLink from '../../../components/LegalLink';
 import { REFERRAL_PROGRAM_TERMS } from '../../../lib/referralProgram.js';
 import { rich } from '../../../lib/i18n/rich';
 
-const RULES = ['rule.counts', 'rule.not', 'rule.credits', 'rule.limits', 'rule.refunds', 'rule.new', 'rule.privacy', 'rule.tell'];
+const RULES = ['rule.share', 'rule.counts', 'rule.not', 'rule.credits', 'rule.limits', 'rule.refunds', 'rule.new', 'rule.privacy', 'rule.tell'];
 
 export function ReferralTerms({ say, t }) {
   const vars = {

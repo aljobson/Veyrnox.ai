@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
 import { CopyButton } from './CopyButton';
 import { IconTile } from './Icon';
+import { ReferralClimb } from './ReferralClimb';
 
 const whole = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);
 
@@ -37,12 +38,13 @@ export function ReferralPanel() {
       <h2 id="refer-heading" className="mb-2 flex items-center gap-3 font-bold"><IconTile name="heart" />{t("app.account.referral.title")}</h2>
       {program ? (
         <p className="text-sm text-vx-fg-muted mb-4">
-          {t("app.account.referral.program", { percent: program.percent, months: program.months })} {t("app.account.referral.friend")}
+          {program.steps ? t("app.account.referral.climb", { months: program.months }) : t("app.account.referral.program", { percent: program.percent, months: program.months })} {t("app.account.referral.friend")}
           {guide ? <> <Link href="/referral-program" className="font-semibold text-vx-accent underline underline-offset-2">{t("app.account.referral.guide")}</Link></> : null}</p>
       ) : (
         <p className="text-sm text-vx-fg-muted mb-4">
           {t("app.account.referral.policy")} {t("app.account.referral.friend")}</p>
       )}
+      {program?.steps ? <ReferralClimb program={program} t={t} number={number} /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <input readOnly aria-label={t("app.account.referral.link")} value={link} onFocus={(e) => e.target.select()}
           className="min-w-0 flex-1 rounded-lg border border-vx-border bg-vx-panel p-3 text-sm" />
