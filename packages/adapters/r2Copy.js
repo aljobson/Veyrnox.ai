@@ -16,6 +16,7 @@ import { errorReason } from '../../lib/logReasons.js';
 // blindly, and each provider's copy may only fetch from that provider's CDN.
 // ponytail: kie's list is from its docs examples (tempfile/templateb
 // .aiquickdraw.com); confirm against a live output before activating a kie row.
+const CRUN_MEDIA_HOSTS = ['tempfile.mediaoss.bar', 'static.mediaoss.bar'];
 const SOURCE_HOSTS = {
     // Exact hosts observed on verified 2K GrsAI outputs (ADR-0020).
     grsai: { hosts: ['file1.aitohumanize.com', 'file2.aitohumanize.com', 'file3.aitohumanize.com', 'file4.aitohumanize.com', 'file5.aitohumanize.com', 'file6.aitohumanize.com', 'file7.aitohumanize.com', 'file8.aitohumanize.com'], suffixes: [] },
@@ -32,7 +33,9 @@ const SOURCE_HOSTS = {
     // tempfile.mediaoss.bar and the Seedance 2.0 Fast clip at static.mediaoss.bar. Crun keeps outputs 14 days, so
     // the sweep copies at once. Exact hosts only. Nothing fetches from them unless CRUN_ENABLED is "true" and a
     // Crun route is active.
-    crun: { hosts: ['tempfile.mediaoss.bar', 'static.mediaoss.bar'], suffixes: [] },
+    crun: { hosts: CRUN_MEDIA_HOSTS, suffixes: [] },
+    // The 2026-12-29 Muse 2 portrait test returned this exact host in Crun TaskInfo.
+    crunMuse: { hosts: [...CRUN_MEDIA_HOSTS, 'getapib.org'], suffixes: [] },
     // Suno audio is its own allowlist, separate from video. The paid probe (2026-11-23, task 838759d0) saw the MP3 served
     // straight from audiostream.kie.ai/stream/<id>.mp3: HTTP 200, no redirect, audio/mpeg, ID3 tag, no-store. Exact host only.
     crunAudio: { hosts: ['audiostream.kie.ai'], suffixes: [] },
@@ -107,6 +110,9 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
     // OWASP #10). The URL comes from a provider payload, so pin the host.
     let parsed;
     try { parsed = new URL(sourceUrl); } catch { return { ok: false, error: 'source url invalid' }; }
+    if (provider === 'crunMuse' && (!expectMp4 || parsed.port || parsed.username || parsed.password)) {
+        return { ok: false, error: 'source host not allowed' };
+    }
     if (parsed.protocol !== 'https:' || !isAllowedSourceHost(parsed.hostname, provider)) {
         if (provider === 'crunAudio') console.error('R2 copy audio source host not verified');
         else console.error('R2 copy source host not allowed:', parsed.hostname);
