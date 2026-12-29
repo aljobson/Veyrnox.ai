@@ -3,7 +3,7 @@
 **Status:** Release-gate baseline  
 **Owner:** QA Engineer Bot  
 **Approver:** Paul, CEO and CTO  
-**Last updated:** 13 December 2026  
+**Last updated:** 29 December 2026
 **Applies to:** `apps/mobile`, its APIs, mobile deep links, and mobile-to-web hand-offs
 
 ## 1. Purpose
@@ -150,6 +150,7 @@ Priority meanings: **P0** release blocking, **P1** critical journey, **P2** impo
 | QA-AUTH-008 | P1 | Background, terminate and relaunch | Session and safe in-progress state recover according to contract |
 | QA-AUTH-009 | P1 | Deep link while signed out | Target is preserved or an explicit limitation is shown after sign-in |
 | QA-AUTH-010 | P1 | Sign out | Tokens and account-specific UI disappear; public preview remains safe |
+| QA-AUTH-011 | P1 | Open email sign-in in a Debug build with both API and auth pointed at the same loopback mock server. Use a synthetic account. | The Cloudflare test widget reaches Ready and the mock session opens. Release builds and remote auth endpoints must use the production widget. |
 
 ### 10.2 Navigation and information architecture
 
@@ -192,6 +193,9 @@ Priority meanings: **P0** release blocking, **P1** critical journey, **P2** impo
 | QA-MEDIA-005 | P1 | Exercise each creative-tool upload contract | Required slots and examples match `creative-tools.e2e.ts` |
 | QA-MEDIA-006 | P1 | Camera/voice control when capability is unavailable | Honest disabled state; no crash or silent request |
 | QA-MEDIA-007 | P2 | Metadata/privacy inspection | Unneeded metadata is not exposed in logs or reports |
+| QA-MEDIA-008 | P1 | Open AI Lip Sync with the model missing, then with only a video slot. Wait for the catalog response and tap review. | The checking message clears. No partial input form or price appears. Review is disabled and stays on the tool. |
+| QA-MEDIA-009 | P1 | Return HTTP 503 for the catalog, type a note, restore the mock catalog and select Try again. | A recoverable error replaces the spinner. The note survives and both source pickers return. |
+| QA-MEDIA-010 | P1 | With the compatible mock model, attach a video and speech, replace the speech and open final review. | The selected sources reach review together. Cancel before generation. Record production model availability separately. |
 
 ### 10.5 Editor and Library
 
