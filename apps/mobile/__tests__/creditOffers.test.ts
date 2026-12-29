@@ -1,5 +1,6 @@
 import { cadenceLabel, cadenceSaving, creationExamples, bestPackId, packRates, packSavingPercent, subscriptionSavingPercent, typicalCosts } from '../src/lib/creditOffers';
 import { toDisplayPackages } from '../src/lib/billing';
+import { setLocaleFromDevice } from '../src/lib/i18n';
 import type { CatalogModel } from '../src/lib/media';
 const packs = toDisplayPackages([100, 300, 1000].map((credits, i) => ({ identifier: String(credits), product: { identifier: `ai.veyrnox.credits.${credits}`, title: 'Pack', priceString: 'store price', price: [10, 25, 70][i], currencyCode: 'GBP' } })),
     [100, 300, 1000].map(credits => ({ store_product_id: `ai.veyrnox.credits.${credits}`, credits })));
@@ -45,6 +46,12 @@ describe('with a weekly plan, monthly and yearly are compared with a year of wee
     });
     test('a tab can put the saving on its own line, and a tab without one stays a single line', () => {
         expect(['week', 'month', 'year'].map(i => cadenceLabel(i as 'week', null, plans, '\n'))).toEqual(['Weekly', 'Monthly\n\u221237%', 'Yearly\n\u221249%']);
+    });
+    test('right-to-left languages keep the minus sign in front of the number', () => {
+        setLocaleFromDevice(['ar']);
+        try {
+            expect(cadenceLabel('month', null, plans, '\n').split('\n')[1]).toMatch(/^\u2066\u2212\S+%\u2069$/);
+        } finally { setLocaleFromDevice(['en']); }
     });
     test('a longer plan that is not cheaper claims no saving', () => {
         expect(cadenceSaving(at('lite', 'month', 17.29), plans)).toBeNull();
