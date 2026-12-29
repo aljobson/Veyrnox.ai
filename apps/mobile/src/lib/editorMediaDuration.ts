@@ -6,7 +6,7 @@ const REMOTE_TIMEOUT_MS = 20_000;
 
 // SDK 58 sourceLoad reports seconds, including sources without video tracks.
 // An unreadable audio source fails closed; never substitute the editor's guessed length.
-export function probeDuration(uri: string, timeoutMs = uri.startsWith('https://') ? REMOTE_TIMEOUT_MS : LOCAL_TIMEOUT_MS): Promise<number | null> {
+export function probeDuration(uri: string, timeoutMs = /^https?:\/\//i.test(uri) ? REMOTE_TIMEOUT_MS : LOCAL_TIMEOUT_MS): Promise<number | null> {
     return new Promise(resolve => {
         let player: ReturnType<typeof createVideoPlayer> | undefined;
         let finished = false;
