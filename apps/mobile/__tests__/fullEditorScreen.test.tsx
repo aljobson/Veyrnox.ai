@@ -602,7 +602,7 @@ test('B1: flag off Export opens the private on-device MP4 flow without a server 
     await render(); await press('Export');
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(visible('Export on this device')).toBe(true);
-    expect(visible('On-device export costs 0 credits. A separate one-time fee of 5 credits may apply when you save or export an imported edit. You get a private MP4 for supported projects up to 30 seconds.')).toBe(true);
+    expect(visible('On-device export costs 0 credits and gives a private MP4, for supported projects up to 30 seconds. An imported edit may cost a one-time 5 credits to save or export.')).toBe(true);
     expect(visible('Use cloud export instead')).toBe(true);
     expect(mockRequest.mock.calls.some(([path]) => path.includes('/editor/server-render'))).toBe(false);
 });
