@@ -112,11 +112,14 @@ test('the saving sits centred on its own line under the period, and is read out 
     mockDimensions = { ...LARGE_TEXT, fontScale: 1 };
     await render();
     const tab = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0];
-    expect(textOf(tab)).toBe('Yearly\n\u221216%');
     expect(tab.props.accessibilityLabel).toBe('Yearly \u221216%');
-    const words = tab.queryAll(n => n.type === 'Text')[0];
-    expect(RN.StyleSheet.flatten(words.props.style)).toMatchObject({ textAlign: 'center' });
-    expect(words.props).toMatchObject({ numberOfLines: 2, adjustsFontSizeToFit: true });
+    // Each line is its own one-line text: a word that is too long shrinks and cannot push the saving out.
+    const lines = tab.queryAll(n => n.type === 'Text');
+    expect(lines.map(textOf)).toEqual(['Yearly', '\u221216%']);
+    for (const line of lines) {
+        expect(RN.StyleSheet.flatten(line.props.style)).toMatchObject({ textAlign: 'center' });
+        expect(line.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    }
 });
 
 test('at large text sizes the full-width period rows keep the saving on the same line and never shrink it', async () => {

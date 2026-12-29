@@ -6,7 +6,7 @@ import { formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import { CADENCE_COPY, offeredCadences } from '../../lib/planCadence';
 import { trialGrantLine } from '../../lib/trialCopy';
-import { fitLabel, Text, themedStyles, useThemedStyles } from '../ui';
+import { FittedLines, Text, themedStyles, useThemedStyles } from '../ui';
 import { OFFER, offerColors } from './offerPalette';
 
 interface PaidPlanCardsProps {
@@ -49,11 +49,12 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
             {offered.map(value => {
                 const on = value === cadence;
                 const label = cadenceLabel(value, chosenId, plans);
-                const shownLabel = stack ? label : cadenceLabel(value, chosenId, plans, '\n');
+                const ink = on ? styles.segmentOnInk : styles.fg;
                 return <Pressable key={value} testID={`cadence-${value}`} accessibilityRole="radio" accessibilityLabel={label}
                     accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={() => { if (!on) onCadence(value); }}
                     style={[styles.segment, stack && { flex: 0 }, on && styles.segmentOn]}>
-                    <Text maxFontSizeMultiplier={0} variant="callout" {...(stack ? {} : fitLabel(shownLabel))} style={[styles.segmentLabel, on ? styles.segmentOnInk : styles.fg]}>{shownLabel}</Text>
+                    {stack ? <Text maxFontSizeMultiplier={0} variant="callout" style={[styles.segmentLabel, ink]}>{label}</Text>
+                        : <FittedLines label={cadenceLabel(value, chosenId, plans, '\n')} maxFontSizeMultiplier={0} variant="callout" style={ink} />}
                 </Pressable>;
             })}
         </View> : null}
