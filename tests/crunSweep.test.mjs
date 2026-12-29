@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { sweepCrun, BATCH, TIMEOUT_MINUTES } from '../lib/crunSweep.js';
 import { providerFor } from '../packages/provider-sdk/registry.js';
 import { capabilityFor } from '../lib/modelCapabilities.js';
+import { copyUrlToR2, isAllowedSourceHost } from '../packages/adapters/r2Copy.js';
 
 const cfg = { supabaseUrl: 'https://db.test', serviceRoleKey: 'test-service' };
 const r2cfg = { accountId: 'acc', accessKeyId: 'key', secretAccessKey: 'secret', bucket: 'bucket' };
@@ -66,6 +67,54 @@ test('a finished clip completes through the shared path as an MP4 from source cr
   assert.equal(calls[0].copyOptions.expectMp4, true);
 });
 
+test('only Muse can store its alternate video output, including on a storage retry', async () => {
+  const model_id = 'muse-video-2';
+  const url = 'https://getapib.org/clip.mp4';
+  const calls = [];
+  await withRows([{ ...job('muse', 'SUCCEEDED'), model_id }, { ...job('veo'), model_id: ROUTES[0].model_id }], async () => {
+    await sweepCrun({ ...args, read: async () => ({ ok: true, state: 'success', outputUrl: url }),
+      complete: async (call) => { calls.push(call); return { status: 200, body: { ok: true } }; } });
+  }, [...ROUTES, { model_id, endpoint: 'crun:muse-video-2-t2v' }]);
+  const [muse, veo] = calls;
+  assert.equal(muse.source, 'crun');
+  const options = { provider: muse.source, ...muse.copyOptions };
+  assert.equal(options.expectMp4, true);
+  assert.equal(options.maxBytes, 60 * 1024 * 1024);
+  assert.equal(isAllowedSourceHost('getapib.org', veo.copyOptions.provider ?? veo.source), false);
+  for (const host of ['tempfile.mediaoss.bar', 'static.mediaoss.bar', 'getapib.org']) {
+    assert.equal(isAllowedSourceHost(host, options.provider), true, host);
+  }
+  const real = globalThis.fetch;
+  const requests = [];
+  try {
+    globalThis.fetch = async (target, init) => {
+      requests.push({ target, init });
+      return new Response('not video');
+    };
+    for (const origin of ['http://getapib.org', 'https://other.getapib.org', 'https://getapib.org.example',
+      'https://getapib.org:8443', 'https://user@getapib.org']) {
+      assert.equal((await copyUrlToR2(origin + '/clip.mp4', 'key', r2cfg, options)).error, 'source host not allowed');
+    }
+    assert.equal((await copyUrlToR2(url, 'key', r2cfg, { ...options, expectMp4: false })).ok, false);
+    assert.equal(requests.length, 0);
+    assert.equal((await copyUrlToR2(url, 'key', r2cfg, options)).error, 'source not mp4');
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].target, url);
+    assert.equal(requests[0].init.redirect, 'manual');
+    assert.equal(requests[0].init.headers, undefined);
+    const mp4 = Uint8Array.of(0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0);
+    globalThis.fetch = async (target, init) => {
+      if (String(target) === url) return new Response(mp4);
+      assert.equal(init.method, 'PUT');
+      assert.deepEqual(new Uint8Array(init.body), mp4);
+      return new Response(null, { status: 200 });
+    };
+    const stored = await copyUrlToR2(url, 'key', r2cfg, options);
+    assert.equal(stored.ok, true);
+    assert.equal(stored.mimeType, 'video/mp4');
+  } finally { globalThis.fetch = real; }
+});
+
 test('pending waits, a failure refunds through completeJob, a long pending job times out', async () => {
   const seen = [];
   await withRows([job('p'), job('f'), job('t', 'SUBMITTED', TIMEOUT_MINUTES + 5)], async () => {
@@ -116,7 +165,6 @@ test('every Crun endpoint has a capability record and the gateway check accepts 
 });
 
 test('the Suno audio allowlist is the one probed host: video hosts, lookalikes, subdomains and http are refused', async () => {
-  const { copyUrlToR2, isAllowedSourceHost } = await import('../packages/adapters/r2Copy.js');
   assert.equal(isAllowedSourceHost('audiostream.kie.ai', 'crunAudio'), true);
   assert.equal(isAllowedSourceHost('audiostream.kie.ai', 'crun'), false, 'audio host is not a video host');
   assert.equal(isAllowedSourceHost('static.mediaoss.bar', 'crunAudio'), false, 'video hosts are not audio hosts');
@@ -139,7 +187,8 @@ test('the cron runs the sweep only when CRUN_ENABLED is "true", and R2 copies on
   assert.match(worker, /env\.CRUN_ENABLED === 'true' \? \[sweepCrun\(/);
   assert.doesNotMatch(worker, /observeRecovery\('crun'/);
   const r2 = readFileSync(new URL('../packages/adapters/r2Copy.js', import.meta.url), 'utf8');
-  assert.match(r2, /crun: \{ hosts: \['tempfile\.mediaoss\.bar', 'static\.mediaoss\.bar'\], suffixes: \[\] \}/);
+  assert.match(r2, /const CRUN_MEDIA_HOSTS = \['tempfile\.mediaoss\.bar', 'static\.mediaoss\.bar'\]/);
+  assert.match(r2, /crun: \{ hosts: CRUN_MEDIA_HOSTS, suffixes: \[\] \}/);
 });
 
 test('an ambiguous Crun submit is held, never refunded: crun is in the guarded list', () => {
@@ -148,7 +197,6 @@ test('an ambiguous Crun submit is held, never refunded: crun is in the guarded l
 });
 
 test('the R2 copy accepts only Crun\'s two exact output hosts and refuses lookalikes, before any fetch', async () => {
-  const { copyUrlToR2 } = await import('../packages/adapters/r2Copy.js');
   const real = globalThis.fetch;
   let fetched = [];
   globalThis.fetch = async (url) => { fetched.push(String(url)); return new Response('x', { status: 403 }); };
