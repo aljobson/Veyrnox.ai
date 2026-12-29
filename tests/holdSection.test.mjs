@@ -149,6 +149,15 @@ for (const arrival of ['reload', 'back_forward']) {
   });
 }
 
+for (const arrival of ['reload', 'back_forward']) {
+  test(`a ${arrival} is left alone in a browser without the Navigation API`, () => {
+    const p = page({ arrival });
+    holdSection(p.win);
+    p.grow(757);
+    assert.equal(p.state.scrollY, 0);
+  });
+}
+
 test('no section named, an unknown one or a broken address does nothing', () => {
   for (const p of [page({ hash: '' }), page({ hash: '#%' }), page({ present: false })]) {
     holdSection(p.win)();

@@ -1,13 +1,12 @@
 // The subscribe pop-up also says a credit pack can be bought without a plan (ADR-0314 amendment 2).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { cheapestPackPrice } from '../app/veyrnox/_lib/creditValue.js';
-import { isOnboardingExempt } from '../app/veyrnox/_lib/hardPaywall.mjs';
 import { messagesFor } from '../lib/i18n/catalogs.mjs';
 import { LOCALES, localizedHref } from '../lib/i18n/locales.mjs';
 import { translator } from '../lib/i18n/translate.mjs';
@@ -69,7 +68,6 @@ test('it says the live price and leads to the packs, closing the pop-up on the w
   assert.match(html, /Credit packs from \$9\.99\. They never\sexpire\. No subscription needed\./);
   assert.match(html, /href="\/pricing#credit-packs"/);
   assert.match(html, /data-closes="true"/);
-  assert.equal(isOnboardingExempt('/app/credits'), true, 'the pop-up must not open again over the packs');
 });
 
 test('no price is quoted when none could be read, and nothing is claimed while reading', () => {
@@ -108,4 +106,11 @@ test('the packs it leads to need no sign-in, in the reader\'s language', () => {
   assert.match(render('$9.99'), /href="\/pricing#credit-packs"/);
   assert.match(render('$9.99', 'de'), /href="\/de\/pricing#credit-packs"/);
   assert.doesNotMatch(render('$9.99'), /href="\/app\//);
+});
+
+test('the pop-up cannot open again over the packs: nothing around pricing mounts it', () => {
+  const around = (dirs) => dirs.flatMap((dir) => ['layout.js', 'template.js'].map((file) => `${dir}/${file}`))
+    .filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8')).join('\n');
+  assert.match(around(['app/veyrnox/app']), /HardPaywallGate/, 'the signed-in app is where it lives');
+  assert.doesNotMatch(around(['app', 'app/veyrnox', 'app/veyrnox/pricing']) + readFileSync('app/veyrnox/pricing/page.js', 'utf8'), /HardPaywallGate/);
 });

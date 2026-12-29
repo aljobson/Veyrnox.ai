@@ -8,11 +8,12 @@ const taken = new Set();
 
 function isReturning(win) {
   const key = win.navigation?.currentEntry?.key;
-  if (!key) return false;
-  if (taken.has(key)) return true;
+  if (key && taken.has(key)) return true;
   // A reload or a Back from another site starts with an empty set, so the document's own arrival says it.
   const type = win.performance?.getEntriesByType?.('navigation')[0]?.type;
-  return (type === 'reload' || type === 'back_forward') && win.navigation.activation?.entry?.key === key;
+  if (type !== 'reload' && type !== 'back_forward') return false;
+  // Without the Navigation API a later press looks the same: it keeps the router's own jump.
+  return !key || win.navigation.activation?.entry?.key === key;
 }
 
 /**
