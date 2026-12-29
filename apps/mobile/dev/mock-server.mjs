@@ -4,7 +4,7 @@ import { mockInbox } from './mockInbox.mjs';
 // Local stand-in for Supabase Auth and the /api/v1 routes the app uses, so every signed-in screen can be
 // previewed in the simulator without an account. Development only: `node dev/mock-server.mjs` (port 8799).
 import { mockSocialUploads, uploadsEnabled, validateUploadMedia } from './mockSocialUploads.mjs';
-import { mockQaJobs, qaAsset, qaAssetKind } from './mockQaJobs.mjs';
+import { serveMedia, mockQaJobs, qaAsset, qaAssetKind } from './mockQaJobs.mjs';
 import { mockMusicRemix, mockMusicRemixSongs } from './mockMusicRemix.mjs';
 import { mockPlaylists } from './mockPlaylists.mjs';
 import { mockMusicVideo, musicVideoJob, musicVideoJobs } from './mockMusicVideo.mjs';
@@ -281,18 +281,14 @@ createServer(async (req, res) => {
     if (path === '/clip.mp4') {
         const file = ensureClip();
         if (!file) { res.writeHead(404); return res.end(); }
-        const buf = readFileSync(file);
-        const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-        if (range) {
-            const from = range[1] ? Number(range[1]) : 0;
-            const to = range[2] ? Math.min(Number(range[2]), buf.length - 1) : buf.length - 1;
-            res.writeHead(206, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${buf.length}`, 'content-length': to - from + 1 });
-            return res.end(buf.subarray(from, to + 1));
-        }
-        res.writeHead(200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-length': buf.length });
-        return res.end(buf);
+        return serveMedia(req, res, readFileSync(file), 'video/mp4');
     }
     if (path === '/asset.png') { res.writeHead(200, { 'content-type': 'image/png', 'content-length': PNG.length }); return res.end(PNG); }
+    // No cloud storage in the demo. Match the disabled library-save probe, keeping local WAV export available.
+    if (path === '/api/v1/music/mixdowns' && req.method === 'POST') return send(res, 404, { error: 'beat_library_save_unavailable' });
+    if (req.method === 'GET' && (m = path.match(/^\/api\/v1\/music\/songs\/([0-9a-f-]+)\/publication$/i))) {
+        return MUSIC_SONG_DETAILS.has(m[1].toLowerCase()) ? send(res, 200, { publication: null }) : send(res, 404, { error: 'not_found' });
+    }
     if (path === '/api/v1/music/songs' && req.method === 'GET') return send(res, 200, { songs: state.musicLibraryFixture === 'empty' ? [] : [...MUSIC_SONGS, ...mockMusicRemixSongs] });
     if ((m = path.match(/^\/api\/v1\/music\/songs\/([0-9a-f-]+)$/i)) && req.method === 'GET') {
         const song = MUSIC_SONG_DETAILS.get(m[1].toLowerCase());
