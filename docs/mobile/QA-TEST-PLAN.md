@@ -208,6 +208,7 @@ Priority meanings: **P0** release blocking, **P1** critical journey, **P2** impo
 | QA-EDIT-004 | P1 | Background/terminate with unsaved edits | Recovery contract is explicit; no silent data loss |
 | QA-EDIT-005 | P1 | Fixture export/save | One output returns to Library with correct metadata |
 | QA-EDIT-006 | P1 | Use result next steps | Edit, Publish and Make another carry the correct asset |
+| QA-EDIT-007 | P1 | In Editor, open Build a Smart Cut. Tap the consent label, then the switch. Enable consent again, choose Not Now and reopen. | Consent starts off. Either target toggles the same choice once. Build a Smart Cut follows that choice. Dismissing resets consent without creating a project or uploading media. |
 | QA-LIB-001 | P0 | Load populated and empty Library | Correct items or an actionable empty state appear |
 | QA-LIB-002 | P1 | Filter/search and reopen item | Stable result order and correct detail |
 | QA-LIB-003 | P1 | Offline cached Library | Cached data is labelled and billable actions remain unavailable |

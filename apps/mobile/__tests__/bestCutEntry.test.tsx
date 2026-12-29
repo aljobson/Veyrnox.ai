@@ -31,10 +31,13 @@ async function show() {
     await act(async () => root.render(<BestCutEntry />));
     await press(buttons(root.container, 'bestCut.title')[0]);
 }
+function consentSwitch() {
+    const controls = modals()[0].queryAll(n => n.props.accessibilityRole === 'switch' && n.props.accessibilityLabel === rawText(t('bestCut.agree')));
+    expect(controls).toHaveLength(1);
+    return controls[0];
+}
 async function agree() {
-    const control = root.container.queryAll(n => n.props.accessibilityLabel === rawText(t('bestCut.agree')) && typeof n.props.onChange === 'function')[0];
-    expect(control).toBeDefined();
-    await act(async () => control.props.onChange({ nativeEvent: { value: true } }));
+    await press(consentSwitch());
 }
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -98,6 +101,25 @@ test('confirmation is disabled until agreement; reopening starts with no agreeme
     expect(confirm().props.accessibilityState.disabled).toBe(true);
 });
 
+test('one consent row controls the label and indicator without starting a project', async () => {
+    await show();
+    function expectChoice(checked: boolean) {
+        const row = consentSwitch();
+        expect(row.props.accessibilityState).toMatchObject({ checked, disabled: false });
+        expect(row.queryAll(n => n.children.includes(t('bestCut.agree')))).toHaveLength(1);
+        const indicator = row.queryAll(n => n.props.pointerEvents === 'none' && n.props.accessibilityElementsHidden)[0];
+        expect(indicator.queryAll(n => n.props.value === checked)).toHaveLength(1);
+        expect(confirm().props.accessibilityState.disabled).toBe(!checked);
+    }
+    expectChoice(false);
+    await press(consentSwitch());
+    expectChoice(true);
+    await press(consentSwitch());
+    expectChoice(false);
+    expect(mockRequest).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+});
+
 test('the Editor-home entry consent creates exactly one project and routes into Best Cut', async () => {
     await show(); await agree(); await press(confirm());
     expect(creates()).toHaveLength(1);
@@ -114,6 +136,9 @@ test('pending confirmation ignores dismissals and repeated confirmation through 
     await show(); await agree(); await press(confirm());
     async function tryDismiss() {
         expect(confirm().props.accessibilityState.disabled).toBe(true);
+        expect(consentSwitch().props.accessibilityState.disabled).toBe(true);
+        await press(consentSwitch());
+        expect(consentSwitch().props.accessibilityState.checked).toBe(true);
         const cancel = buttons(modals()[0], 'bestCut.notNow')[0];
         expect(cancel.props.accessibilityState.disabled).toBe(true);
         await press(cancel); await act(async () => modals()[0].props.onRequestClose()); await press(confirm());
