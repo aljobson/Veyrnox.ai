@@ -1,6 +1,8 @@
 import { usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 
+// Longer than a screen transition, so a page that did leave is gone by then.
+const STAYED_MS = 1000;
 const BACK_ACTIONS = new Set(['GO_BACK', 'POP']);
 
 /**
@@ -18,6 +20,8 @@ export function useStepBack(active: boolean, onBack: () => void): (navigate: () 
         setLeaving(true);
         release();
         setTimeout(navigate, 0);
+        // If the page is still here (the navigation failed, or left it underneath), Back must be a step again.
+        setTimeout(() => setLeaving(false), STAYED_MS);
     }
     return leave;
 }

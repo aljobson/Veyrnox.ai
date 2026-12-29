@@ -95,6 +95,16 @@ test('leaving the screen any other way is let through', async () => {
     const repeat = await goBack('POP_TO_TOP');
     expect(repeat).toHaveBeenCalledTimes(1);
 });
+test('Back is a step again when the page did not leave after all', async () => {
+    await start(); await tap('Creation one');
+    jest.useFakeTimers();
+    try {
+        await act(async () => mockGuard.blocked({ data: { action: { type: 'REPLACE' } }, repeat: () => {} }));
+        expect(mockGuard.on).toBe(false);
+        await act(async () => { jest.advanceTimersByTime(1000); });
+        expect(mockGuard.on).toBe(true);
+    } finally { jest.useRealTimers(); }
+});
 test('several items wait for Next, and removing the last one returns to the content', async () => {
     mockState.carouselEnabled = true; await start();
     await tap('Creation one'); expect(setupShown()).toBe(false);
