@@ -229,6 +229,19 @@ Priority meanings: **P0** release blocking, **P1** critical journey, **P2** impo
 | QA-PUB-010 | P1 | M10. Attach Library media in New post, caption it and save a private draft. Relaunch, open, edit, update and reopen. Delete only the test draft. | The media and latest caption return together. The destination, queue and date are empty. Deleting the draft leaves media intact. No post, approval or schedule is created. |
 | QA-PUB-011 | P1 | On a fixture account save a mixed carousel. Switch brands, return and expire an attachment. Attempt to reopen. | No draft leaks to another brand. A missing file blocks restoration of the entire carousel and preserves the current composition. |
 
+### Focused iOS retest · 29 December 2026
+
+The iPhone 18 Pro Max simulator ran the PR JavaScript against the signed-in production API on iOS 27.2. The existing native shell was build 113. These checks do not certify the archived build 114.
+
+| Case | Result | Device evidence |
+|---|---|---|
+| P17 | PASS | Review stayed disabled with the model unavailable, including after pairing. |
+| P18 | PASS | Selected a Library video and speech together, removed speech, added it again and refreshed availability. Both labels and previews remained visible. No production model supported a paid render. |
+| M10 | PASS | Saved a private image post, relaunched and reopened it. An immediate caption update initially saved stale text. After the native edit fix, appending three characters and tapping Update immediately saved all 27 characters. Reopening restored the edited draft and original image. |
+
+No credits were spent and no post was sent, scheduled or submitted for approval. Test generation separately when a compatible provider is available.
+
+
 ### 10.7 Cinema, music and community
 
 | ID | Pri | Scenario | Expected result |
