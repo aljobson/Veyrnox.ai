@@ -173,6 +173,7 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
             // format is stored as a download rather than as something a
             // browser will render.
             contentType = sniffProviderOutputType(bytes) || 'application/octet-stream';
+            if (contentType === 'audio/wav') normalizeStreamingWav(bytes);
             if (convertFlac && looksLikeFlac(bytes)) {
                 try {
                     bytes = flacToWav(bytes).wav;
@@ -205,4 +206,22 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
     } finally {
         clearTimeout(timer);
     }
+}
+
+/** Finalize the streaming PCM header emitted by the stock speech provider.
+ * Only touch the known pair of placeholder lengths in a canonical 44-byte header.
+ * Run on the complete capped output before hashing, never on uploads or partial reads.
+ */
+function normalizeStreamingWav(bytes) {
+    const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes.length <= 44 || header.getUint32(0) !== 0x52494646 || header.getUint32(8) !== 0x57415645 ||
+        header.getUint32(12) !== 0x666d7420 || header.getUint32(36) !== 0x64617461) return;
+    if (header.getUint32(4, true) !== 0x7fffffbf || header.getUint32(40, true) !== 0x7fffff9b ||
+        header.getUint32(16, true) !== 16 || header.getUint16(20, true) !== 1 || header.getUint16(34, true) !== 16) return;
+    const align = header.getUint16(32, true);
+    const rate = header.getUint32(24, true);
+    if (!align || align !== 2 * header.getUint16(22, true) || !rate ||
+        rate * align !== header.getUint32(28, true) || (bytes.length - 44) % align) return;
+    header.setUint32(4, bytes.length - 8, true);
+    header.setUint32(40, bytes.length - 44, true);
 }

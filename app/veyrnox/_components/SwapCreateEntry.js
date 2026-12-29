@@ -2,6 +2,7 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useResolvedSwap, TemplateSwapBoundary, TemplateSwapSummary } from './TemplateSwapBoundary.js';
+import { ClipToolEntry } from './ClipToolEntry.js';
 import { SwapComposer } from './SwapComposer.js';
 import { SwapTemplatePreview } from './SwapTemplatePreview.js';
 import { SwapAttemptStatus } from './SwapAttemptStatus.js';
@@ -22,6 +23,11 @@ function Entry({ id, children }) {
 function QueryEntry({ children }) {
   const query = useSearchParams();
   const id = query.get('preset') || query.get('template') || query.get('template_id');
+  const model = query.get('model');
+  if (!id && !query.has('swap') && !query.has('videoFit') &&
+      (model === 'seedance-2.5-edit' || model === 'seedance-2.5-extend')) {
+    return <ClipToolEntry key={model} modelId={model} />;
+  }
   return id ? <TemplateSwapBoundary key={id} id={id}><Entry id={id}>{children}</Entry></TemplateSwapBoundary> : children;
 }
 export function SwapCreateEntry({ children }) {

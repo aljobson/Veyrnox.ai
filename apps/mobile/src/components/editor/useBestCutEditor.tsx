@@ -13,7 +13,7 @@ type Session = ReturnType<typeof useFullEditorSession>;
 export function useBestCutEditor(session: Session, projectId: string, autoOpen: boolean) {
     const router = useRouter();
     const { quote } = useBestCutAvailability(session.api);
-    const [open, setOpen] = useState(false), [initialNotes, setInitialNotes] = useState(''), [comparison, setComparison] = useState<{ token: symbol; event: number; owner: string | undefined; project: string; before: Timeline; plan: BestCutPlan | null; captionsOmitted?: boolean; refunded?: number } | null>(null);
+    const [open, setOpen] = useState(false), [revisionMode, setRevisionMode] = useState<'shorter' | 'educational' | 'vlog'>(), [comparison, setComparison] = useState<{ token: symbol; event: number; owner: string | undefined; project: string; before: Timeline; plan: BestCutPlan | null; captionsOmitted?: boolean; refunded?: number } | null>(null);
     const [focused, setFocused] = useState(false);
     const pendingFocus = useRef(false);
     const focusPlay = () => {
@@ -24,7 +24,7 @@ export function useBestCutEditor(session: Session, projectId: string, autoOpen: 
     const [refund, setRefund] = useState<number>();
     const active = useRef<symbol | null>(null);
     const opened = useRef(false), captured = useRef<{ revision: number; owner: string | undefined } | null>(null);
-    const launch = useCallback((notes = '') => { captured.current = { revision: session.getEditRevision(true), owner: getCacheUser() }; session.setPlaying(false); setInitialNotes(notes); setOpen(true); }, [session]);
+    const launch = useCallback((mode?: 'shorter' | 'educational' | 'vlog') => { captured.current = { revision: session.getEditRevision(true), owner: getCacheUser() }; session.setPlaying(false); setRevisionMode(mode); setOpen(true); }, [session]);
     useEffect(() => { if (autoOpen && quote && session.document && session.sync.draftDecided && !session.sync.sheet && !opened.current) { opened.current = true; launch(); } }, [autoOpen, quote, session.document, session.sync.draftDecided, session.sync.sheet, launch]);
     useEffect(() => {
         const clear = () => { captured.current = null; active.current = null; setOpen(false); setComparison(null); setRefund(undefined); };
@@ -61,7 +61,7 @@ export function useBestCutEditor(session: Session, projectId: string, autoOpen: 
         result: comparison && after && valid() && !session.sync.replacing ? <BestCutResult onBack={() => setFocused(false)} onUndo={undo} onOpen={() => session.setPlaying(false)} onCreateAnother={instruction => { setFocused(false); launch(instruction); }} problem={session.problem} saveError={session.sync.saveError}
             before={comparison.before} after={{ ...after, aspect: canvasOf(session.document?.canvas).aspect_ratio }} plan={comparison.plan} captionsOmitted={comparison.captionsOmitted} refunded={comparison.refunded} api={session.api} uris={session.localMediaUris} /> : null,
         sheet: open ? <BestCutSheet canvasAspect={canvasOf(session.document?.canvas).aspect_ratio} api={session.api} projectId={projectId} quote={quote}
-            timeline={after ?? undefined} localMediaUris={session.localMediaUris} initialNotes={initialNotes}
+            timeline={after ?? undefined} localMediaUris={session.localMediaUris} revisionMode={revisionMode}
             onOpenBatch={() => { setOpen(false); router.push({ pathname: '/editor', params: { batch: '1' } }); }}
             onClose={() => { captured.current = null; setOpen(false); }} onApply={value => {
             if (!request || captured.current !== request) return { status: 'stale' };

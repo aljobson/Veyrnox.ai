@@ -151,3 +151,25 @@ test('provider ID3-prefixed FLAC keeps exact bytes and digest, but is stored as 
         assert.equal(result.sha256, createHash('sha256').update(bytes).digest('hex'));
     } finally { globalThis.fetch = realFetch; }
 });
+
+test('speech copy finalizes streaming PCM lengths before storing and hashing', async () => {
+    const original = globalThis.fetch;
+    const wave = Buffer.from('52494646bfffff7f57415645666d74201000000001000100c05d000080bb000002001000646174619bffff7ffefffdff', 'hex');
+    const fixed = Buffer.from(wave);
+    fixed.writeUInt32LE(wave.length - 8, 4);
+    fixed.writeUInt32LE(wave.length - 44, 40);
+    for (const [input, expected] of [[wave, fixed], [fixed, fixed], [wave.subarray(0, 47), wave.subarray(0, 47)]]) {
+        let stored;
+        globalThis.fetch = async (url, options) => {
+            if (String(url).includes('fal.media')) return new Response(input);
+            stored = Buffer.from(options.body);
+            return new Response(null, { status: 200 });
+        };
+        try {
+            const result = await copyUrlToR2('https://v3.fal.media/test.wav', 'test.wav', cfg, { expectAudio: true });
+            assert.equal(result.mimeType, 'audio/wav');
+            assert.deepEqual(stored, expected);
+            assert.equal(result.sha256, createHash('sha256').update(expected).digest('hex'));
+        } finally { globalThis.fetch = original; }
+    }
+});

@@ -15,7 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { BestCutCanvas, PreviewPosition } from './BestCutCanvas';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
-export function BestCutResult({ saveError, problem, onUndo, onBack, before, after, plan, api, uris, onOpen, onCreateAnother, captionsOmitted, refunded }: { saveError?: string | null; problem?: string | null; onUndo(): void; onBack(): void; onOpen(): void; onCreateAnother(instruction?: string): void; before: Timeline; after: Timeline; plan: BestCutPlan | null; api: ApiClient; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number }) {
+export function BestCutResult({ saveError, problem, onUndo, onBack, before, after, plan, api, uris, onOpen, onCreateAnother, captionsOmitted, refunded }: { saveError?: string | null; problem?: string | null; onUndo(): void; onBack(): void; onOpen(): void; onCreateAnother(instruction?: 'shorter' | 'educational' | 'vlog'): void; before: Timeline; after: Timeline; plan: BestCutPlan | null; api: ApiClient; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number }) {
     const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
     const [open, setOpen] = useState(false), [view, setView] = useState<'before' | 'after'>('after');
@@ -74,10 +74,10 @@ export function BestCutResult({ saveError, problem, onUndo, onBack, before, afte
             {!!plan?.missingLines.length && <Text>{t('bestCut.missing', { lines: plan.missingLines.join(', ') })}</Text>}
             <Text variant="bodyStrong">{t('editorParity.tryDifferentCut')}</Text>
             <View style={styles.redoGrid}>
-                <Button variant="secondary" label={t('editorParity.shorter')} onPress={() => { setOpen(false); onCreateAnother('Shorten this cut and keep only the strongest moments.'); }} />
-                <Button variant="secondary" label={t('editorParity.longer')} onPress={() => { setOpen(false); onCreateAnother('Keep more context and lengthen this cut.'); }} />
-                <Button variant="secondary" label={t('editorParity.moreVisual')} onPress={() => { setOpen(false); onCreateAnother('Prioritise visually strong moments and reactions.'); }} />
-                <Button variant="secondary" label={t('editorParity.lessExpressive')} onPress={() => { setOpen(false); onCreateAnother('Use a calmer, less expressive edit.'); }} />
+                <Button variant="secondary" label={t('editorParity.shorter')} onPress={() => { setOpen(false); onCreateAnother('shorter'); }} />
+                <Button variant="secondary" label={t('editorParity.longer')} onPress={() => { setOpen(false); onCreateAnother('educational'); }} />
+                <Button variant="secondary" label={t('editorParity.moreVisual')} onPress={() => { setOpen(false); onCreateAnother('vlog'); }} />
+                <Button variant="secondary" label={t('editorParity.lessExpressive')} onPress={() => { setOpen(false); onCreateAnother('educational'); }} />
             </View>
             <Button label={t('editorParity.keepThisCut')} onPress={closeReview} />
         </ScrollView></Modal></View>;

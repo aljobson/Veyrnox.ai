@@ -1,3 +1,4 @@
+import { isDemoMedia } from './demoMedia';
 import { fetch as streamFetch } from 'expo/fetch';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import type { ApiClient, ClientTask } from './api';
@@ -149,11 +150,12 @@ function parseSigned(body: unknown, media: Media, now: number): SignedSource {
     if (!body || typeof body !== 'object') throw new SourceFailure('invalid-source');
     const value = body as Record<string, unknown>, url = typeof value.url === 'string' ? value.url : '';
     let parsed: URL; try { parsed = new URL(url); } catch { throw new SourceFailure('invalid-source'); }
-    if (parsed.protocol !== 'https:' || !SIGNED_STORAGE_HOSTS.has(parsed.hostname) || parsed.username || parsed.password || parsed.port) throw new SourceFailure('invalid-source');
+    const trusted = parsed.protocol === 'https:' && SIGNED_STORAGE_HOSTS.has(parsed.hostname)
+        && !parsed.username && !parsed.password && !parsed.port;
     const mimeType = String(value.content_type ?? value.mime_type ?? '').toLowerCase().split(';', 1)[0].trim();
     const sizeBytes = value.byte_size ?? value.size_bytes;
     const kind = sourceKind(media);
-    if (!kind || mimeKind(mimeType) !== kind || !Number.isSafeInteger(sizeBytes) || Number(sizeBytes) < 1) throw new SourceFailure('invalid-source');
+    if (!kind || (!trusted && !isDemoMedia(url, kind)) || mimeKind(mimeType) !== kind || !Number.isSafeInteger(sizeBytes) || Number(sizeBytes) < 1) throw new SourceFailure('invalid-source');
     if (Number(sizeBytes) > EDITOR_EXPORT_SOURCE_LIMITS.maximumBytes[kind]) throw new SourceFailure('source-too-large');
     if (typeof value.asset_expires_at === 'string') {
         const expiry = Date.parse(value.asset_expires_at);

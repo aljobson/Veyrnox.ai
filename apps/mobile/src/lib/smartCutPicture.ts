@@ -1,3 +1,4 @@
+import { isDemoMedia } from './demoMedia';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
 import type { Clip } from './clipEdit';
 import { MAX_CLIPS, MAX_OUTPUT_S, totalSeconds } from './clipEdit';
@@ -145,7 +146,7 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
     readonly signal?: AbortSignal;
     readonly onProgress?: (share: number) => void;
 }, deps: PictureSamplerDeps = nativeDeps()): Promise<{ frames: PictureFrame[]; step: number }> {
-    if (!(end - start > 0.5) || !url.startsWith('https://')) throw new Error('picture_unreadable');
+    if (!(end - start > 0.5) || (!url.startsWith('https://') && !isDemoMedia(url, 'video'))) throw new Error('picture_unreadable');
     const step = pictureStep(end - start);
     const count = Math.max(2, Math.floor((end - start) / step));
     const times = Array.from({ length: Math.min(count, MAX_FRAMES) }, (_, index) => Math.min(end - 0.05, start + index * step));

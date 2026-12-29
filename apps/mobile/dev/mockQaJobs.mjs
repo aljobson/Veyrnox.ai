@@ -34,21 +34,39 @@ export function audioFixture() {
     for (let i = 0; i < samples; i++) wav.writeInt16LE(Math.round(26000 * mix[i] / peak), 44 + i * 2);
     return wav;
 }
+// AVPlayer probes with a short byte range before fetching the rest of a track.
+export function serveMedia(req, res, bytes, type) {
+    const headers = { 'content-type': type, 'accept-ranges': 'bytes' };
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers?.range || '');
+    if (!range || req.method === 'HEAD' || (!range[1] && !range[2])) {
+        res.writeHead(200, { ...headers, 'content-length': bytes.length });
+        return res.end(req.method === 'HEAD' ? undefined : bytes);
+    }
+    const start = range[1] ? Number(range[1]) : Math.max(0, bytes.length - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;
+    if (start > end) {
+        res.writeHead(416, { ...headers, 'content-range': `bytes */${bytes.length}` });
+        return res.end();
+    }
+    res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${bytes.length}`, 'content-length': end - start + 1 });
+    return res.end(bytes.subarray(start, end + 1));
+}
+
 const audio = audioFixture();
 export function qaAssetKind(job) {
     const output = job.kind.split('-to-').at(-1);
     return /audio|speech|music/.test(output) ? 'audio' : output.includes('video') ? 'video' : 'image';
 }
-export function qaAsset(job, origin) {
+export function qaAsset(job, origin, includeSize = false) {
     const kind = qaAssetKind(job);
     const [file, mime_type] = { audio: ['audio.wav', 'audio/wav'], video: ['clip.mp4', 'video/mp4'], image: ['asset.png', 'image/png'] }[kind];
-    return { url: `${origin}/${file}`, mime_type, expires_in: 900 };
+    return { url: `${origin}/${file}`, mime_type, expires_in: 900, ...(includeSize && kind === 'audio' ? { size_bytes: audio.length } : {}) };
 }
 export function mockQaJobs(req, res, url, jobs, jobState, catalog) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
     if (url.pathname === '/audio.wav') {
-        res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': audio.length });
-        res.end(req.method === 'HEAD' ? undefined : audio); return true;
+        serveMedia(req, res, audio, 'audio/wav');
+        return true;
     }
     const match = url.pathname.match(/^\/api\/v1\/jobs\/([^/]+)\/provenance$/);
     if (!match) return false;

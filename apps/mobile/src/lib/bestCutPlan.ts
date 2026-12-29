@@ -71,7 +71,7 @@ function openingChoice(plan: BestCutPlan, inputs: BestCutInput[], first: Utteran
     return validateBestCutPlan(shorter, inputs) ? { first: first.text, second: second.text, plan: shorter } : undefined;
 }
 /** Deterministic local planner. Script and notes are never model inputs. All ranges use integer frames. */
-function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare?: (choice?: OpeningChoice) => void): BestCutPlan | null {
+function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare?: (choice?: OpeningChoice) => void, shorter = false): BestCutPlan | null {
     if (!inputs.length || inputs.length > 10 || script.length > 20000 || ![24, 25, 30, 60].includes(fps)
         || new Set(inputs.map(c => c.mediaId)).size !== inputs.length) return null;
     const parsed: BestCutInput[] = [];
@@ -136,7 +136,7 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
             if (!prev || u.quality > prev.quality || (u.quality === prev.quality && (preset === 'punchy' && u.end - u.start !== prev.end - prev.start ? u.end - u.start < prev.end - prev.start : u.index > prev.index))) winners.set(r, u);
         }
         chosen = [...winners.values()].sort((a, b) => a.index - b.index);
-        offer = !!compare && !inputs.some(input => input.comparisonBlocked) && preset === 'balanced' && !script.trim() && chosen.length >= 2
+        offer = !!compare && !inputs.some(input => input.comparisonBlocked) && (preset === 'balanced' || (shorter && preset === 'punchy')) && !script.trim() && chosen.length >= 2
             && chosen[0] === all[0] && chosen[1] === all[1] && root(1) === 1
             && !all.slice(2).some(u => root(u.index) < 2) && canCompareOpening(inputs[0].analysis);
         plan.removedRetakes = all.length - chosen.length;
@@ -157,6 +157,8 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
             const a = bestCutTokens(words[i - 1].text, u.language), b = bestCutTokens(word.text, u.language);
             if (a.length === 1 && !fillers.has(a[0]) && exact(a, b)) { plan.removedRepeats++; return false; } return true;
         });
+        // Shorter trims handles only. Keep every spoken word and leave coarse phrase timings alone.
+        const padding = shorter && preset === 'punchy' && parsed[u.clip].analysis.timingQuality === 'word' ? .06 : .12;
         const originalWords = parsed[u.clip].analysis.chunks;
         const keptWords = new Set(words);
         for (let i = 0; i < words.length; i++) {
@@ -167,8 +169,8 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
             // Padding never crosses the midpoint to a neighbouring word, so reordered neighbours cannot overlap in the source.
             const lower = previousWord ? (removedPrevious ? previousWord.end : (previousWord.end + word.start) / 2) : 0;
             const upper = nextWord ? (removedNext ? nextWord.start : (word.end + nextWord.start) / 2) : Infinity;
-            const from = Math.max(0, Math.ceil(Math.max(word.start - .12, lower) * fps));
-            const to = Math.min(Math.floor(durations.get(u.mediaId)! * fps), Math.floor(Math.min(word.end + .12, upper) * fps));
+            const from = Math.max(0, Math.ceil(Math.max(word.start - padding, lower) * fps));
+            const to = Math.min(Math.floor(durations.get(u.mediaId)! * fps), Math.floor(Math.min(word.end + padding, upper) * fps));
             if (to <= from) continue;
             // Never bridge a deliberately removed repeated word, a take boundary, or a script reorder.
             const contiguousWord = lastWord?.mediaId === u.mediaId && wordIndex === lastWord.index + 1 && word.start - lastWord.end < .75;
@@ -244,10 +246,10 @@ export function buildBestCutPlan(inputs: BestCutInput[], script = '', preset: Be
     const result = buildBestCutPlanResult(inputs, script, preset, fps);
     return result.ok ? result.plan : null;
 }
-export function buildBestCutPlanResult(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare = false): BestCutPlanResult {
+export function buildBestCutPlanResult(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare = false, shorter = false): BestCutPlanResult {
     try {
         let opening: OpeningChoice | undefined;
-        const plan = buildBestCutPlanInternal(inputs, script, preset, fps, compare ? choice => { opening = choice; } : undefined);
+        const plan = buildBestCutPlanInternal(inputs, script, preset, fps, compare ? choice => { opening = choice; } : undefined, shorter);
         return plan ? { ok: true, plan, ...(opening ? { opening } : {}) } : { ok: false, code: 'invalid_plan', parameters: {} };
     } catch (error) {
         return error instanceof BestCutPlanError

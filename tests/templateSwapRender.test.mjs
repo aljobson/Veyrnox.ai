@@ -76,7 +76,7 @@ test('complete public page replaces legacy notice, CTA, model and inputs only on
 test('Create preset and template query use shared availability and catalog-only presentation',()=>{
   for(const query of ['preset=test','template=test','template_id=test']){
     const entry=load('app/veyrnox/_components/SwapCreateEntry.js',{
-      'next/navigation':{useSearchParams:()=>new URLSearchParams(query)},'./TemplateSwapBoundary.js':boundary,'./SwapComposer.js':composer,'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},'./SwapTemplatePreview.js':{SwapTemplatePreview:()=>null},
+      'next/navigation':{useSearchParams:()=>new URLSearchParams(query)},'./ClipToolEntry.js':{ClipToolEntry:()=>null},'./TemplateSwapBoundary.js':boundary,'./SwapComposer.js':composer,'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},'./SwapTemplatePreview.js':{SwapTemplatePreview:()=>null},
     });
     for(const enabled of [false,true]){
       available=enabled;
@@ -90,7 +90,7 @@ test('an intentionally unlisted swap model keeps its reviewed template usable',(
   swapAttempts=[{key:'ready',state:'ready',files:[{},{}],urls:['blob:front','blob:crop']}];
   try {
     const entry=load('app/veyrnox/_components/SwapCreateEntry.js',{
-      'next/navigation':{useSearchParams:()=>new URLSearchParams('preset=test')},'./TemplateSwapBoundary.js':boundary,'./SwapComposer.js':composer,'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},'./SwapTemplatePreview.js':{SwapTemplatePreview:()=>null},
+      'next/navigation':{useSearchParams:()=>new URLSearchParams('preset=test')},'./ClipToolEntry.js':{ClipToolEntry:()=>null},'./TemplateSwapBoundary.js':boundary,'./SwapComposer.js':composer,'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},'./SwapTemplatePreview.js':{SwapTemplatePreview:()=>null},
     });
     const html=renderToStaticMarkup(React.createElement(entry.SwapCreateEntry,null,React.createElement('div',null,'Legacy Create')));
     assert.match(html,/Kling O1 · Reference/, 'the bundled swap name, the one the template card shows');
@@ -260,5 +260,34 @@ test('model choice locks through queued and running and unlocks once settled or 
       assert.equal(/\bdisabled(?:="")?\b/.test(button), shouldLock, `${state}: option disabled mismatch (${button})`);
     }
     assert.equal(html.replace(/&#x27;/g, "'").includes(note), shouldLock, `${state}: locked note presence mismatch`);
+  }
+});
+
+test('whole-clip model links require a video and never fall through to the image form', async () => {
+  const { appMessagesFor } = await import('../lib/i18n/appMessages.mjs');
+  const t = translator('en', await appMessagesFor('en'));
+  const actions = await import('../lib/seedance25Client.mjs');
+  const models = ['seedance-2.5-edit', 'seedance-2.5-extend'].map((id, index) => ({
+    id, credits: index ? 429 : 417, media: { video: { required: true, maxFiles: 1 } },
+  }));
+  const clip = load('app/veyrnox/_components/ClipToolEntry.js', {
+    'next/link': 'a', '../../../components/I18nProvider': { useI18n: () => ({ t }) },
+    '../../../lib/seedance25Client.mjs': actions,
+    '../_lib/useCatalog': { useCatalog: () => ({ models, loading: false }) },
+    '../_lib/useOwnerProofModels': { useOwnerProofCatalog: list => list },
+    './NavBar': { AppNav: () => null }, './Main': { Main: 'main' }, './Seedance25Actions': { Seedance25Actions: () => null },
+  });
+  for (const model of models) {
+    const entry = load('app/veyrnox/_components/SwapCreateEntry.js', {
+      'next/navigation': { useSearchParams: () => new URLSearchParams({ model: model.id }) },
+      './ClipToolEntry.js': clip, './TemplateSwapBoundary.js': boundary, './SwapComposer.js': composer,
+      './SwapAttemptStatus.js': attempts, './SwapTemplatePreview.js': {},
+    });
+    const render = () => renderToStaticMarkup(React.createElement(entry.SwapCreateEntry, null, 'Image form'));
+    assert.match(render(), /accept="video\/mp4"/);
+    assert.match(render(), new RegExp(String(model.credits)));
+    assert.match(render(), model.credits === 417 ? /Restyle<\/h1>/ : /Extend<\/h1>/);
+    model.gated = true;
+    assert.doesNotMatch(render(), /Image form|type="file"/);
   }
 });

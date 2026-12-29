@@ -393,7 +393,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
             <div className="flex gap-2" role="group" aria-label={t('app.smartCut.compare')}>
               {Object.keys({ raw: true, cut: true }).map((mode) => <button key={mode} type="button" disabled={disabled} aria-pressed={view === mode} onClick={() => setView(mode)} className="min-h-11 rounded-full border border-vx-border px-4 text-xs font-semibold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent aria-pressed:text-vx-accent-ink disabled:opacity-40">{t(`app.smartCut.view.${mode}`)}</button>)}
             </div>
-            <span className="font-vx-mono text-[11px] font-bold text-vx-fg-muted vx-num">{t('app.smartCut.planSummary', {
+            <span className="font-vx-mono text-[11px] font-bold text-vx-fg-muted vx-num">{t(plan.segments.length === 1 ? 'app.smartCut.planSummaryOne' : 'app.smartCut.planSummary', {
               duration: number(plan.totalDuration, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
               count: number(plan.segments.length),
               pacing: t(`app.smartCut.pacing.${plan.pacing}`),
