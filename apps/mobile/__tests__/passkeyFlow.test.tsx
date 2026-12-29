@@ -204,6 +204,31 @@ test('route asks for the captcha only after the server refuses, then spends it o
     expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(true);
 });
 
+test('a captcha that loads after the 15 second limit clears its error and asks for the tick', async () => {
+    jest.useFakeTimers();
+    try {
+        signIn.mockRejectedValueOnce(new AuthError(400, 'captcha_failed'));
+        await render(<PasskeyAuth />);
+        await press(t('passkey.continue'));
+        await act(async () => { jest.advanceTimersByTime(15000); });
+        expect(texts(t('email.captchaFailed'))).toHaveLength(1);
+        await act(async () => captchaProps().onMessage({ type: 'ready' }));
+        expect(texts(t('email.captchaFailed'))).toHaveLength(0);
+        expect(texts(t('email.checking'))).toHaveLength(1);
+        // Loaded but silent: the error comes back rather than waiting for ever.
+        await act(async () => { jest.advanceTimersByTime(30000); });
+        expect(texts(t('email.captchaFailed'))).toHaveLength(1);
+        await act(async () => captchaProps().onMessage({ type: 'interactive', on: true }));
+        expect(texts(t('email.securityFirst'))).toHaveLength(1);
+        expect(texts(t('email.checking'))).toHaveLength(0);
+        await token();
+        expect(texts(t('email.securityFirst'))).toHaveLength(0);
+        expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(false);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
 function Probe() { context = auth.useAuth(); return null; }
 async function provider() {
     authSpy.mockRestore();

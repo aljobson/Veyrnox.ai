@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { TurnstileView } from '../auth/TurnstileView';
+import { CAPTCHA_FINISH_LIMIT_MS, CAPTCHA_LOAD_LIMIT_MS, useCaptchaLimit } from '../auth/useCaptchaLimit';
 import { useAuth } from '../auth/AuthProvider';
 import { AuthError, resendSignupEmail } from '../lib/auth/supabaseAuth';
 import { emailAuthMessage, validateEmailForm } from '../lib/auth/emailForm';
@@ -30,6 +31,8 @@ export default function EmailAuth() {
     const [captchaError, setCaptchaError] = useState(false);
     // Cloudflare's own error code (or load_failed / timeout), shown so a failing check can be reported precisely.
     const [captchaCode, setCaptchaCode] = useState<string | null>(null);
+    // Cloudflare is showing its box and waits for the person to tick it.
+    const [captchaWaiting, setCaptchaWaiting] = useState(false);
     const [resetKey, setResetKey] = useState(0);
     const [busy, setBusy] = useState(false);
     const [providerBusy, setProviderBusy] = useState<'apple' | 'google' | null>(null);
@@ -86,20 +89,21 @@ export default function EmailAuth() {
     // The waves sit behind the heading and leave with it when the page scrolls. Their height follows the measured heading.
     const [headBottom, setHeadBottom] = useState(0);
     const [passwordVisible, setPasswordVisible] = useState(false);
-    const captchaReadyRef = useRef(false);
+    const { start: startCaptchaLimit, stop: stopCaptchaLimit } = useCaptchaLimit();
     const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
     // The check never reported in: the page or Cloudflare did not load.
     useEffect(() => {
-        captchaReadyRef.current = false;
+        setCaptchaWaiting(false);
         setCaptchaError(false);
         setCaptchaCode(null);
-        const t = setTimeout(() => {
-            if (!captchaReadyRef.current) setCaptchaCode((c) => c ?? 'no_response');
-            setCaptchaError((e) => e || !captchaReadyRef.current);
-        }, 15000);
-        return () => clearTimeout(t);
-    }, [resetKey]);
+        startCaptchaLimit(CAPTCHA_LOAD_LIMIT_MS, captchaWentQuiet);
+        return stopCaptchaLimit;
+    }, [resetKey, startCaptchaLimit, stopCaptchaLimit]);
+    function captchaWentQuiet() {
+        setCaptchaCode('no_response');
+        setCaptchaError(true);
+    }
 
     // Sign-in tapped before the check finished: it runs by itself the moment a token arrives.
     const queuedSubmit = useRef(false);
@@ -115,11 +119,18 @@ export default function EmailAuth() {
     if (status === 'signedIn') return <SignedInRedirect />;
 
     function onCaptcha(m: TurnstileMessage) {
-        if (m.type === 'interactive') return;
-        if (m.type === 'ready') {
-            captchaReadyRef.current = true;
+        if (m.type === 'ready' || m.type === 'interactive') {
+            // It can load after the time limit above, so an earlier "could not load" is no longer true.
+            const waiting = m.type === 'interactive' && m.on;
+            if (waiting) stopCaptchaLimit();
+            else startCaptchaLimit(CAPTCHA_FINISH_LIMIT_MS, captchaWentQuiet);
+            setCaptchaWaiting(waiting);
+            if (m.type === 'ready' || waiting) { setCaptchaError(false); setCaptchaCode(null); }
+            if (waiting) setMessage((current) => (current === t('email.checking') ? t('email.securityFirst') : current));
             return;
         }
+        stopCaptchaLimit();
+        setCaptchaWaiting(false);
         if (m.type === 'token') {
             setCaptcha(m.token);
             setCaptchaError(false);
@@ -129,8 +140,9 @@ export default function EmailAuth() {
         } else if (m.type === 'expired') {
             setCaptcha(null);
         } else {
+            const wasQueued = queuedSubmit.current;
             queuedSubmit.current = false;
-            setMessage((current) => (current === t('email.checking') ? null : current));
+            setMessage((current) => (current === t('email.checking') || (wasQueued && current === t('email.securityFirst')) ? null : current));
             setCaptcha(null);
             setCaptchaCode(m.code);
             setCaptchaError(true);
@@ -153,7 +165,7 @@ export default function EmailAuth() {
             if (!captchaError) {
                 queuedSubmit.current = true;
                 setMessageTone('success');
-                setMessage(t('email.checking'));
+                setMessage(t(captchaWaiting ? 'email.securityFirst' : 'email.checking'));
                 return;
             }
             setMessageTone('error');
@@ -195,6 +207,7 @@ export default function EmailAuth() {
     async function startProvider(provider: 'apple' | 'google') {
         if (busy || providerBusy || running.current) return;
         running.current = true;
+        queuedSubmit.current = false;
         void playSelection();
         setProviderBusy(provider);
         setMessage(null);
@@ -222,6 +235,12 @@ export default function EmailAuth() {
         void playSelection();
         setMode(next);
         setMessage(null);
+    }
+
+    function openCodeSignIn() {
+        queuedSubmit.current = false;
+        setMessage(null);
+        router.push('/email-code' as Href);
     }
 
     function retrySecurityCheck() {
@@ -329,7 +348,7 @@ export default function EmailAuth() {
                         </Text>
                         {!captcha && !captchaError ? (
                             <Text variant="footnote" tone="tertiary">
-                                {t('email.checking')}
+                                {t(captchaWaiting ? 'email.securityFirst' : 'email.checking')}
                             </Text>
                         ) : null}
                         {captcha ? (
@@ -348,7 +367,7 @@ export default function EmailAuth() {
                 {captchaError ? <Button variant="tertiary" label={t('email.securityRetry')} onPress={retrySecurityCheck} /> : null}
                 {!pendingEmail && <Button label={t(mode === 'signIn' ? 'email.signInCta' : 'email.signUpCta')} loading={busy} disabled={authBusy} onPress={submit} />}
                 {mode === 'signIn' && !pendingEmail ? <Button variant="secondary" label={t('email.codeCta')} disabled={authBusy}
-                    onPress={() => router.push('/email-code' as Href)} /> : null}
+                    onPress={openCodeSignIn} /> : null}
                 {message ? (
                     <Text
                         tone={messageTone === 'error' ? 'danger' : 'secondary'}

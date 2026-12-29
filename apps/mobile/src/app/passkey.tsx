@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { TurnstileView } from '../auth/TurnstileView';
+import { CAPTCHA_FINISH_LIMIT_MS, CAPTCHA_LOAD_LIMIT_MS, useCaptchaLimit } from '../auth/useCaptchaLimit';
 import type { TurnstileMessage } from '../lib/auth/turnstile';
 import { AuthError } from '../lib/auth/supabaseAuth';
 import { passkeyGate, passkeysServerAvailable, passkeySignInErrorKey } from '../lib/passkeys';
@@ -43,22 +44,32 @@ function PasskeyAttempt() {
     const [needCaptcha, setNeedCaptcha] = useState(false);
     const [captcha, setCaptcha] = useState<string | null>(null);
     const [captchaError, setCaptchaError] = useState(false);
+    // Cloudflare is showing its box and waits for the person to tick it.
+    const [captchaWaiting, setCaptchaWaiting] = useState(false);
     const [resetKey, setResetKey] = useState(0);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     const inFlight = useRef(false);
-    const captchaReady = useRef(false);
+    const { start: startCaptchaLimit, stop: stopCaptchaLimit } = useCaptchaLimit();
 
     useEffect(() => {
         if (!needCaptcha) return;
-        captchaReady.current = false;
-        const timer = setTimeout(() => { if (!captchaReady.current) setCaptchaError(true); }, 15000);
-        return () => clearTimeout(timer);
-    }, [needCaptcha, resetKey]);
+        startCaptchaLimit(CAPTCHA_LOAD_LIMIT_MS, () => setCaptchaError(true));
+        return stopCaptchaLimit;
+    }, [needCaptcha, resetKey, startCaptchaLimit, stopCaptchaLimit]);
 
     function onCaptcha(m: TurnstileMessage) {
-        if (m.type === 'interactive') return;
-        if (m.type === 'ready') { captchaReady.current = true; return; }
+        if (m.type === 'ready' || m.type === 'interactive') {
+            // It can load after the time limit above, so an earlier "could not load" is no longer true.
+            const waiting = m.type === 'interactive' && m.on;
+            if (waiting) stopCaptchaLimit();
+            else startCaptchaLimit(CAPTCHA_FINISH_LIMIT_MS, () => setCaptchaError(true));
+            setCaptchaWaiting(waiting);
+            if (m.type === 'ready' || waiting) setCaptchaError(false);
+            return;
+        }
+        stopCaptchaLimit();
+        setCaptchaWaiting(false);
         if (m.type === 'token') {
             setCaptcha(m.token);
             setCaptchaError(false);
@@ -102,7 +113,7 @@ function PasskeyAttempt() {
     const ready = !busy && (!needCaptcha || captcha !== null);
     return <>
         {needCaptcha ? <TurnstileView resetKey={resetKey} onMessage={onCaptcha} /> : null}
-        {needCaptcha && !captcha && !captchaError ? <Text style={styles.message}>{t('email.checking')}</Text> : null}
+        {needCaptcha && !captcha && !captchaError ? <Text style={styles.message}>{t(captchaWaiting ? 'email.securityFirst' : 'email.checking')}</Text> : null}
         {captchaError ? <StatusText variant="inherit" style={styles.error} accessibilityRole="alert">{t('email.captchaFailed')}</StatusText> : null}
         <Pressable accessibilityRole="button" accessibilityLabel={t('passkey.continue')} accessibilityState={{ busy, disabled: !ready }}
             disabled={!ready} style={[styles.submit, !ready && styles.off]} onPress={() => void submit()}>
