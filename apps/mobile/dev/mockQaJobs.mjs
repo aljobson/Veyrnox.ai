@@ -35,10 +35,14 @@ export function audioFixture() {
     return wav;
 }
 const audio = audioFixture();
-export function qaAsset(job, origin) {
+export function qaAssetKind(job) {
     const output = job.kind.split('-to-').at(-1);
-    const isAudio = /audio|speech|music/.test(output);
-    return { url: `${origin}/${isAudio ? 'audio.wav' : output.includes('video') ? 'clip.mp4' : 'asset.png'}`, mime_type: isAudio ? 'audio/wav' : output.includes('video') ? 'video/mp4' : 'image/png', expires_in: 900 };
+    return /audio|speech|music/.test(output) ? 'audio' : output.includes('video') ? 'video' : 'image';
+}
+export function qaAsset(job, origin) {
+    const kind = qaAssetKind(job);
+    const [file, mime_type] = { audio: ['audio.wav', 'audio/wav'], video: ['clip.mp4', 'video/mp4'], image: ['asset.png', 'image/png'] }[kind];
+    return { url: `${origin}/${file}`, mime_type, expires_in: 900 };
 }
 export function mockQaJobs(req, res, url, jobs, jobState, catalog) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;

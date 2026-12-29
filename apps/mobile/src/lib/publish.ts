@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { effectiveAccountStatus } from './publishDashboard';
 import { ApiError, type ApiClient } from './api';
 import { postFailureKey } from '../../../../lib/social/postNotices.js';
 
@@ -224,7 +225,11 @@ export function parseAnalytics(body: unknown): Analytics {
     };
 }
 
-export const fetchAccounts = async (api: ApiClient) => parseAccounts(await api.request('/api/v1/social/accounts'));
+export async function fetchAccounts(api: ApiClient): Promise<PublishAccountsState> {
+    const state = parseAccounts(await api.request('/api/v1/social/accounts'));
+    const now = Date.now();
+    return { ...state, accounts: state.accounts.map(account => ({ ...account, status: effectiveAccountStatus(account, now) })) };
+}
 
 export interface PostsCursor {
     readonly createdAt: string;
