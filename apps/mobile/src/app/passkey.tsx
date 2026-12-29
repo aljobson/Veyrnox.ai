@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { TurnstileView } from '../auth/TurnstileView';
+import { CAPTCHA_FINISH_LIMIT_MS, CAPTCHA_LOAD_LIMIT_MS, useCaptchaLimit } from '../auth/useCaptchaLimit';
 import type { TurnstileMessage } from '../lib/auth/turnstile';
 import { AuthError } from '../lib/auth/supabaseAuth';
 import { passkeyGate, passkeysServerAvailable, passkeySignInErrorKey } from '../lib/passkeys';
@@ -49,25 +50,25 @@ function PasskeyAttempt() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     const inFlight = useRef(false);
-    const captchaReady = useRef(false);
+    const { start: startCaptchaLimit, stop: stopCaptchaLimit } = useCaptchaLimit();
 
     useEffect(() => {
         if (!needCaptcha) return;
-        captchaReady.current = false;
-        setCaptchaWaiting(false);
-        const timer = setTimeout(() => { if (!captchaReady.current) setCaptchaError(true); }, 15000);
-        return () => clearTimeout(timer);
-    }, [needCaptcha, resetKey]);
+        startCaptchaLimit(CAPTCHA_LOAD_LIMIT_MS, () => setCaptchaError(true));
+        return stopCaptchaLimit;
+    }, [needCaptcha, resetKey, startCaptchaLimit, stopCaptchaLimit]);
 
     function onCaptcha(m: TurnstileMessage) {
         if (m.type === 'ready' || m.type === 'interactive') {
             // It can load after the time limit above, so an earlier "could not load" is no longer true.
             const waiting = m.type === 'interactive' && m.on;
-            captchaReady.current = true;
+            if (waiting) stopCaptchaLimit();
+            else startCaptchaLimit(CAPTCHA_FINISH_LIMIT_MS, () => setCaptchaError(true));
             setCaptchaWaiting(waiting);
             if (m.type === 'ready' || waiting) setCaptchaError(false);
             return;
         }
+        stopCaptchaLimit();
         setCaptchaWaiting(false);
         if (m.type === 'token') {
             setCaptcha(m.token);

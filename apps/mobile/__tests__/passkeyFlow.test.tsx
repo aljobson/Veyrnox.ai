@@ -215,6 +215,9 @@ test('a captcha that loads after the 15 second limit clears its error and asks f
         await act(async () => captchaProps().onMessage({ type: 'ready' }));
         expect(texts(t('email.captchaFailed'))).toHaveLength(0);
         expect(texts(t('email.checking'))).toHaveLength(1);
+        // Loaded but silent: the error comes back rather than waiting for ever.
+        await act(async () => { jest.advanceTimersByTime(30000); });
+        expect(texts(t('email.captchaFailed'))).toHaveLength(1);
         await act(async () => captchaProps().onMessage({ type: 'interactive', on: true }));
         expect(texts(t('email.securityFirst'))).toHaveLength(1);
         expect(texts(t('email.checking'))).toHaveLength(0);
