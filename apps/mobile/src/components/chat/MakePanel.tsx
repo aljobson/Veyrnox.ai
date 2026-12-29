@@ -181,7 +181,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
                         if (sourceEpoch !== epoch.current) return;
                         state.resetInputs(); setReferences(all => replaceSlotReferences(all, slot, files));
                     }} onBusy={(slot, busy) => { if (sourceEpoch === epoch.current) setSending(all => ({ ...all, [slot]: busy })); }} /> : null}
-                <TextField style={input.style} onContentSizeChange={input.onContentSizeChange} textAlignVertical="top" scrollEnabled
+                <TextField style={input.style} {...input.bindings} textAlignVertical="top" scrollEnabled
                     error={invalidContent ? t('chat.composer.invalidContent') : promptTooLong} value={prompt} onChangeText={value => { state.resetInputs(); setPrompt(value); }} multiline placeholder={t('chat.make.placeholder')} accessibilityLabel={t('chat.make.promptLabel')} />
                 {promptTooLong ? <Text tone="danger" accessibilityRole="alert">{t(promptLimitKey, { count: String(text.length), max: String(promptLimit) })}</Text> : null}
                 {balance !== null ? <Text variant="caption" tone="secondary">{t('create.workspace.balance', { credits: String(balance) })}</Text> : null}

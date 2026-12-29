@@ -61,7 +61,7 @@ export function HomePrompt({ catalog, onStart }: { readonly catalog: readonly Ca
                     accessibilityLabel={t('explore.promptPlaceholder')}
                     placeholder={t('explore.promptPlaceholder')}
                     style={input.style}
-                    onContentSizeChange={input.onContentSizeChange}
+                    {...input.bindings}
                     textAlignVertical="top" scrollEnabled
                     error={invalidContent ? t('chat.composer.invalidContent') : false}
                     multiline

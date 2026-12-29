@@ -113,7 +113,7 @@ export function ChatComposerDeck(props: Props) {
                 </ScrollView>}
                 <AttachThumbs items={props.images} disabled={props.sending} onRemove={props.onRemoveImage} />
                 <TextField containerStyle={styles.field} style={[styles.input, input.style]}
-                    onContentSizeChange={input.onContentSizeChange} error={invalidContent || longText.tooLong}
+                    {...input.bindings} error={invalidContent || longText.tooLong}
                     value={props.draft} onChangeText={props.onDraft} textAlignVertical="top" scrollEnabled
                     placeholder={props.placeholder} accessibilityLabel={t('chat.composer.message')} multiline submitBehavior="newline" />
                 {invalidContent || props.draft.length > CHAT_DRAFT_MAX ? <Text variant="caption" tone="danger" style={styles.counter} accessibilityRole="alert">
