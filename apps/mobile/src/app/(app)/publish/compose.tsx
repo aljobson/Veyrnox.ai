@@ -17,7 +17,7 @@ import { presetScopeToken } from '../../../lib/publishPresets';
 import { PublishMediaSelection } from '../../../components/PublishMediaSelection';
 import { PlanLocked } from '../../../components/publish/PlanLocked';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardScreen } from '../../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
@@ -62,8 +62,10 @@ export default function Compose() {
     const [text, renderText] = useState('');
     const [mode, setMode] = useState<'now' | 'schedule' | 'queue'>('schedule');
     const [networkText, renderNetworkText] = useState<Record<string, string>>({});
-    // Native text events can precede the next render. Save the latest input even if a
-    // quick tap still invokes the previous render's button handler.
+    // On a quick save the native input can still be ahead of JS. Finish editing and
+    // use the native final text before writing or telling the user the draft is saved.
+    const captionInput = useRef<ComponentRef<typeof TextInput>>(null);
+    const afterEditing = useRef<(() => void) | null>(null);
     const captions = useRef({ text: '', networkText: {} as Record<string, string> });
     function setText(value: string) {
         captions.current.text = value;
@@ -125,6 +127,16 @@ export default function Compose() {
     }
 
     function saveDraft() {
+        const input = captionInput.current;
+        if (input?.isFocused()) {
+            afterEditing.current = persistDraft;
+            input.blur();
+            return;
+        }
+        if (!afterEditing.current) persistDraft();
+    }
+
+    function persistDraft() {
         void draftAction(async () => {
             const item = await savePrivatePost(scope, editing, choices, captions.current.text, captions.current.networkText);
             if (!current()) return;
@@ -163,7 +175,7 @@ export default function Compose() {
     useEffect(() => {
         const reset = () => {
             scopeGeneration.current++; prefillAllowed.current = false;
-            working.current = false; setDraftBusy(false); setDrafts([]); setEditing(null);
+            afterEditing.current = null; working.current = false; setDraftBusy(false); setDrafts([]); setEditing(null);
             setLoadDraftError(false); setText(''); setNetworkText({}); setDate(''); setTime(''); setYtVisibility('private');
             setAccountIds([]); setChoices([]); setQueueId(null); setAccounts(null); setQueues([]); setGates(null); setFreePlan(false); setMode('schedule'); setPicks(null); setError(null); setProblem(null);
             if (presetScope.current) { presetScope.current = null; setScopeNote(true); }
@@ -364,7 +376,15 @@ export default function Compose() {
                                 if (scope !== presetScopeToken() || api !== currentApi.current) return;
                                 setText(value.text); setAccountIds(gates.multiAccount ? value.accountIds : value.accountIds.slice(0, 1)); setNetworkText({}); presetScope.current = scope; setScopeNote(false);
                             }} /> : null}
-                        <TextInput style={styles.input} multiline value={text} onChangeText={setText} placeholder={t('publish.writethecaption')} accessibilityLabel={t('publish.caption')} placeholderTextColor={colors.muted} maxLength={MAX_TEXT} />
+                        <TextInput ref={captionInput} style={styles.input} multiline value={text} onChangeText={setText}
+                            onEndEditing={event => {
+                                const pending = afterEditing.current;
+                                afterEditing.current = null;
+                                if (!current()) return;
+                                setText(event.nativeEvent.text);
+                                pending?.();
+                            }}
+                            placeholder={t('publish.writethecaption')} accessibilityLabel={t('publish.caption')} placeholderTextColor={colors.muted} maxLength={MAX_TEXT} />
                         <Text style={styles.muted}>{text.length} / {MAX_TEXT}</Text>
                         {warn ? <Text style={styles.warn}>{warn}</Text> : null}
                         {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText({ ...captions.current.networkText, [n]: v })} /> : freePlan ? <PlanLocked message={t('publishCompose.differenttextforeachnetworkneedsthe')} /> : <ThemedText tone="secondary">{t('publishLinks.variantsOffNote')}</ThemedText>}
