@@ -107,7 +107,7 @@ export function PriceSlip({ models, priceReady = true, onStart, mode, composer: 
         placeholder={t('slip.placeholder')}
         aria-describedby="slip-prompt-count"
         aria-invalid={promptTooLong}
-        className="block w-full resize-none rounded-xl border border-vx-field bg-vx-base px-4 py-3 text-base leading-normal text-vx-fg placeholder:text-vx-fg-muted focus:border-vx-accent"
+        className="block field-sizing-content min-h-[4.625rem] max-h-56 w-full resize-none overflow-y-auto rounded-xl border border-vx-field bg-vx-base px-4 py-3 text-base leading-normal text-vx-fg placeholder:text-vx-fg-muted focus:border-vx-accent"
       />
       <PromptOver t={t} locale={locale} used={used} max={max} className="mt-2 text-sm font-bold" />
 

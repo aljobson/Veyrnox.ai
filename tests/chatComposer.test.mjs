@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agentMode, AGENT_MODES, optionsForReplyMode, REPLY_MODES, replyMode } from '../app/veyrnox/_lib/chatComposer.js';
+import { agentMode, AGENT_MODES, optionsForReplyMode, REPLY_MODES, replyMode, retainFullReplies } from '../app/veyrnox/_lib/chatComposer.js';
+
+test('the full streamed answer survives rereads only for its own saved prefix', () => {
+  const saved = { id: 'id', role: 'assistant', content: 'x'.repeat(31999), credits: 3 };
+  const full = { ...saved, content: saved.content + '😀 more', credits: 0 };
+  const shown = retainFullReplies([saved], [full]);
+  assert.deepEqual(shown, [{ ...saved, content: full.content, partialSave: true }]);
+  assert.deepEqual(retainFullReplies([saved], shown), shown);
+  assert.equal(retainFullReplies([{ ...saved, content: {} }], [])[0].content, '');
+  for (const other of [{ id: 'different' }, { content: 'y'.repeat(32000) }, { role: 'user' }]) {
+    assert.deepEqual(retainFullReplies([saved], [{ ...full, ...other }]), [saved]);
+  }
+});
 
 test('the active reply mode has a stable priority', () => {
   assert.equal(replyMode({}), REPLY_MODES.STANDARD);

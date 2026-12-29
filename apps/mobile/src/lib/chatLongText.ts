@@ -4,6 +4,13 @@
 
 export const CHAT_USER_TEXT_STANDARD_MAX = 8000;
 export const CHAT_USER_TEXT_MAX = 30000;
+export const CHAT_DRAFT_MAX = 2 * CHAT_USER_TEXT_MAX + 2;
+
+// Match lib/chatLimits.js without relying on String.isWellFormed in Hermes.
+// In Unicode mode a valid surrogate pair is one code point outside this range.
+export function isChatText(text: string): boolean {
+    return /[^\s\p{Cc}\p{Cf}]/u.test(text) && !text.includes('\0') && !/[\uD800-\uDFFF]/u.test(text);
+}
 
 export interface LongTextModel {
     readonly max_message_chars?: number;
@@ -32,7 +39,7 @@ export const isLongText = (text: string): boolean =>
 
 export function messageLimit(model: LongTextModel | null | undefined): number {
     const max = model?.max_message_chars;
-    return Number.isInteger(max) && (max as number) > 0 ? (max as number) : CHAT_USER_TEXT_STANDARD_MAX;
+    return Number.isInteger(max) && (max as number) > 0 ? Math.min(max as number, CHAT_USER_TEXT_MAX) : CHAT_USER_TEXT_STANDARD_MAX;
 }
 
 export function longTextExtra(model: LongTextModel | null | undefined, text: string): number {
@@ -43,9 +50,16 @@ export function longTextExtra(model: LongTextModel | null | undefined, text: str
 // The counter shows once the text is long or close to the model's limit; over the limit (or long on a model without the
 // extra) the message cannot be sent.
 export function longTextState(model: LongTextModel | null | undefined, text: string): LongTextState {
-    const limit = messageLimit(model);
+    const offer = model?.options?.long_text;
+    const limit = offer && Number.isInteger(offer.extra_credits) && offer.extra_credits > 0
+        ? messageLimit(model) : Math.min(messageLimit(model), CHAT_USER_TEXT_STANDARD_MAX);
     const long = isLongText(text);
     const extra = longTextExtra(model, text);
     const tooLong = text.length > limit || estimateTokens(text) > limit / 4 || (long && extra === 0);
     return { limit, long, extra, tooLong, showCounter: long || tooLong || text.length > limit - 1000, count: text.length };
+}
+
+export function canSendText(model: LongTextModel | null, text: string): boolean {
+    const trimmed = text.trim();
+    return !!model && isChatText(trimmed) && !longTextState(model, trimmed).tooLong;
 }

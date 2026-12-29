@@ -56,6 +56,7 @@ export async function run({ active = null, turn, settle = 'pending', listDown = 
     // and a send can see it change mid-flight when the person switches accounts on a shared browser (F-05).
     let currentUser = ME;
     const person = {
+        type: (value) => log.box.push(value),
         press: (id) => ask(view, id),
         opens: (id) => { ask(view, id); land(view, id); onScreenMessages = []; },
         leavesThePage: () => leave(view),
@@ -85,10 +86,14 @@ export async function run({ active = null, turn, settle = 'pending', listDown = 
     };
     assert.deepEqual(imported.filter((n) => !(n in deps)), [], 'every name the hook imports is handed in here');
     // Only the names the hook imports are in scope: one it uses without importing throws here, as it would in the browser.
-    const useChatSend = new Function('deps', `const { ${imported.join(', ')} } = deps;\n${body}`)(deps);
-    const { send } = useChatSend({
+    const simulateChatSend = new Function('deps', `const { ${imported.join(', ')} } = deps;\n${body}`)(deps);
+    const { send } = simulateChatSend({
         // With `storage`, the box is stored under the chat on screen as it changes, as the screen's draft effect does.
-        text, setText: (t) => { log.box.push(t); if (storage) writeDraft(storage, ME, view.shown, t); }, model: { id: 'm' }, imagesBlocked: false, sendBlocked, chosen: {}, price: 2,
+        text, setText: (update) => {
+            const t = typeof update === 'function' ? update(log.box.at(-1)) : update;
+            log.box.push(t);
+            if (storage) writeDraft(storage, ME, view.shown, t);
+        }, model: { id: 'm' }, imagesBlocked: false, sendBlocked, chosen: {}, price: 2,
         active, setActive: (t) => log.activeSet.push(t ? t.id : null), messages: shown.map((id) => ({ id })),
         setMessages: (f) => { onScreenMessages = typeof f === 'function' ? f(onScreenMessages) : f; log.flagged.push(...onScreenMessages.filter((m) => 'withoutSkill' in m).map((m) => m.withoutSkill)); },
         setThreads: () => {}, setError: (n) => log.notices.push(n),

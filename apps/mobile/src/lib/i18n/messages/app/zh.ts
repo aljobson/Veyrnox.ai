@@ -1,6 +1,10 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.composer.invalidContent": "请输入可见文字，并移除无效字符。",
+  "chat.composer.draftTooLong": "草稿过长，无法保存。请在离开聊天前复制草稿。",
+  "chat.partialSave": "系统只保存了回复的开头。请在离开聊天前复制完整回复。",
+  "chat.noText": "此回复没有可显示的文字。",
     "onboarding.intro.step": "第 {current} 步，共 {total} 步",
     "onboarding.intro.creator": "创作者",
     "onboarding.intro.business": "企业",
