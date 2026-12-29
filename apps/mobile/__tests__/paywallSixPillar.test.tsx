@@ -43,6 +43,9 @@ jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilli
 jest.mock('../src/billing/useStorePurchase', () => ({ useStorePurchase: () => ({ busy: mockBusy, start: mockStart, operation: mockOperation,
     actions: { buy: true, restore: true, manage: true, retry: false, close: true } }) }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
+const LARGE_TEXT = { width: 750, height: 1334, scale: 2, fontScale: 2 };
+let mockDimensions = LARGE_TEXT;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: () => mockDimensions }));
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
 let mockRoute = '/';
 const mockNavigate = jest.fn();
@@ -62,6 +65,7 @@ beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     setLocaleFromDevice(['en']);
     mockPackages = [...MONTHLY, ...YEARLY];
+    mockDimensions = LARGE_TEXT;
     mockStart.mockReset();
     mockOperation = { phase: 'idle', kind: null, outcome: null };
     mockBusy = false;
@@ -102,6 +106,25 @@ test('three monthly cards show the store price verbatim and the server grant, wi
     // Only the period switch names the yearly saving; no monthly card claims one without a weekly plan.
     expect(all().replace('Yearly \u221216%', '')).not.toMatch(/save|saving|%/i);
     expect(textOf(cta())).toBe(t('paywallOffer.ctaMonthly', { plan: t('credits.plan.starter'), price: '£10.00' }));
+});
+
+test('the saving sits centred on its own line under the period, and is read out as one phrase', async () => {
+    mockDimensions = { ...LARGE_TEXT, fontScale: 1 };
+    await render();
+    const tab = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0];
+    expect(textOf(tab)).toBe('Yearly\n\u221216%');
+    expect(tab.props.accessibilityLabel).toBe('Yearly \u221216%');
+    const words = tab.queryAll(n => n.type === 'Text')[0];
+    expect(RN.StyleSheet.flatten(words.props.style)).toMatchObject({ textAlign: 'center' });
+    expect(words.props).toMatchObject({ numberOfLines: 2, adjustsFontSizeToFit: true });
+});
+
+test('at large text sizes the full-width period rows keep the saving on the same line and never shrink it', async () => {
+    mockDimensions = { ...LARGE_TEXT, fontScale: 2 };
+    await render();
+    const words = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0].queryAll(n => n.type === 'Text')[0];
+    expect(textOf(words)).toBe('Yearly \u221216%');
+    expect(words.props.adjustsFontSizeToFit).toBeFalsy();
 });
 
 test('selecting a card never charges; only the CTA starts the chosen package', async () => {

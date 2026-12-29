@@ -40,7 +40,8 @@ test.each(PRICES.plans)('$family shows the same credits, yearly price per month 
     expect(monthly).toContain(`${plan.creditsText} creation credits each month`);
     expect(monthly).toContain(`${usd(plan.monthlyCents)} / month`);
     // Only the period switch may name the yearly saving; the monthly card itself claims none.
-    expect(monthly.replaceAll(`Yearly \u2212${plan.savingOnMonthly}%`, '')).not.toContain('%');
+    expect(monthly.replaceAll(`Yearly\n\u2212${plan.savingOnMonthly}%`, '')).not.toContain('%');
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === `Yearly \u2212${plan.savingOnMonthly}%`).length).toBeGreaterThan(0);
 });
 
 test('weekly cards show the week\'s price, credits and expiry, and monthly and yearly name their saving against weekly', async () => {

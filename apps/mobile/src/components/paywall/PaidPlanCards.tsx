@@ -6,7 +6,7 @@ import { formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import { CADENCE_COPY, offeredCadences } from '../../lib/planCadence';
 import { trialGrantLine } from '../../lib/trialCopy';
-import { Text, themedStyles, useThemedStyles } from '../ui';
+import { fitLabel, Text, themedStyles, useThemedStyles } from '../ui';
 import { OFFER, offerColors } from './offerPalette';
 
 interface PaidPlanCardsProps {
@@ -49,10 +49,11 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
             {offered.map(value => {
                 const on = value === cadence;
                 const label = cadenceLabel(value, chosenId, plans);
+                const shownLabel = stack ? label : cadenceLabel(value, chosenId, plans, '\n');
                 return <Pressable key={value} testID={`cadence-${value}`} accessibilityRole="radio" accessibilityLabel={label}
                     accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={() => { if (!on) onCadence(value); }}
                     style={[styles.segment, stack && { flex: 0 }, on && styles.segmentOn]}>
-                    <Text maxFontSizeMultiplier={0} variant="callout" style={on ? styles.segmentOnInk : styles.fg}>{label}</Text>
+                    <Text maxFontSizeMultiplier={0} variant="callout" {...(stack ? {} : fitLabel(shownLabel))} style={[styles.segmentLabel, on ? styles.segmentOnInk : styles.fg]}>{shownLabel}</Text>
                 </Pressable>;
             })}
         </View> : null}
@@ -103,6 +104,7 @@ const sheets = themedStyles(p => {
         list: { gap: OFFER.gap },
         cadence: { flexDirection: 'row', gap: 8, borderRadius: OFFER.radius, borderWidth: OFFER.border, borderColor: c.outline, padding: 4 },
         segment: { flex: 1, minHeight: OFFER.target, borderRadius: OFFER.radius - 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+        segmentLabel: { textAlign: 'center' },
         segmentOn: { backgroundColor: c.accent },
         segmentOnInk: { color: c.ink, fontWeight: '700' },
         card: { minHeight: OFFER.target, gap: 4, padding: OFFER.inset, borderRadius: OFFER.radius, borderWidth: OFFER.border, borderColor: c.outline, backgroundColor: c.card },
