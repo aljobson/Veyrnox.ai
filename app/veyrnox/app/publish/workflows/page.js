@@ -44,10 +44,12 @@ function WorkflowManager() {
     try {
       const accountResult = await listSocialAccounts();
       setAccounts((accountResult.accounts || []).filter((item) => item.status === 'active'));
-      setPaid(accountResult.planTier === 'publish'); setEnabled(accountResult.inboxWorkflowsEnabled === true && accountResult.inboxEnabled === true);
-      if (accountResult.inboxWorkflowsEnabled && accountResult.inboxEnabled && accountResult.planTier === 'publish') {
+      const isPaid = accountResult.planTier === 'publish';
+      const isEnabled = accountResult.inboxWorkflowsEnabled === true && accountResult.inboxEnabled === true;
+      if (isEnabled && isPaid) {
         const result = await listSocialInboxWorkflows(); setItems(result.workflows || []); setRole(result.brandRole || accountResult.brandRole || 'viewer');
       }
+      setPaid(isPaid); setEnabled(isEnabled);
     } catch { setError(t("app.publish.workflows.loadFailed")); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
