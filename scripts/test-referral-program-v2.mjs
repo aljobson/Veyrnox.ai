@@ -89,6 +89,11 @@ try {
     await q('INSERT INTO public.referral_program_periods (steps) VALUES (NULL)');
     await c.query(climb); await c.query(climb);
     assert.deepEqual((await q('SELECT percent, steps FROM public.referral_program_periods')), [{ percent: 15, steps: null }], 'terms already running stay as they are');
+    for (const steps of ['[]', '[{"percent": 5}]', '[{"friends": 2, "percent": 5}]', '{}']) {
+        await c.query('SAVEPOINT bad_steps');
+        await assert.rejects(q('INSERT INTO public.referral_program_periods (steps) VALUES ($1::jsonb)', [steps]), { code: '23514' }, steps);
+        await c.query('ROLLBACK TO SAVEPOINT bad_steps');
+    }
     await c.query('ROLLBACK');
 
     await c.query('BEGIN');

@@ -17,6 +17,7 @@ import { TopUpPacks, TopUpReturn } from '../../_components/TopUpPacks';
 import { CreditStatement } from '../../_components/CreditStatement';
 import { CreditSubscriptions } from '../../_components/CreditSubscriptions';
 import { OfferHeader } from '../../_components/OfferHeader';
+import { SectionJump } from '../../_components/SectionJump';
 import { UsageMeters } from '../../_components/UsageMeters';
 import { TopUpHistory } from '../../_components/TopUpHistory';
 import { gatewayFetch, GatewayError } from '../../_lib/gateway';
@@ -265,6 +266,7 @@ export default function Credits() {
           </div>
         )}
       </section>
+      <SectionJump hold />
       </Main>
     </div>
   );

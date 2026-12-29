@@ -6,7 +6,7 @@
 -- referrer's, for every friend. It is set when the reward is paid, from the friends whose holds had ended by then, and never changes after.
 
 ALTER TABLE public.referral_program_periods ADD COLUMN IF NOT EXISTS steps JSONB NULL
-    CHECK (steps IS NULL OR (jsonb_typeof(steps) = 'array' AND steps->0->>'friends' = '1'));
+    CHECK (steps IS NULL OR COALESCE(jsonb_typeof(steps) = 'array' AND steps->0->>'friends' = '1' AND steps->0->>'percent' IS NOT NULL, false));
 ALTER TABLE public.referral_program_periods ALTER COLUMN steps
     SET DEFAULT '[{"friends": 1, "percent": 5}, {"friends": 3, "percent": 10}, {"friends": 10, "percent": 15}]'::jsonb;
 
