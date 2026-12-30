@@ -76,6 +76,7 @@ export default {
     'paywallOffer.restoring': 'Restoring purchases…',
     'paywallOffer.cancelled': 'Checkout cancelled.',
     'paywallOffer.pending': "Waiting for confirmation. Don't buy again.",
+    'paywallOffer.pendingUntil': "We're still waiting for the App Store to confirm your last plan purchase. If it doesn't go through, you can buy again after {time}.",
     'paywallOffer.restorePending': 'Waiting for the store to confirm your purchases.',
     'paywallOffer.none': 'No active subscription found.',
     'paywallOffer.active': 'Plan active.',

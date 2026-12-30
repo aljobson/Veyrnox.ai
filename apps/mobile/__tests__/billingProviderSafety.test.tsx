@@ -676,3 +676,75 @@ describe('a pack the App Store refused', () => {
         expect(ledger.blockingAttempt('alice', 'ai.veyrnox.credits.100')).not.toBeNull();
     });
 });
+
+describe('a plan purchase cut off while the App Store sheet was open', () => {
+    const plan = paid('ai.veyrnox.generation.starter.monthly'), lite = paid('ai.veyrnox.generation.lite.monthly');
+    const live = (active = {}) => ({ ...info(active), entitlements: { active, verification: 'NOT_REQUESTED' }, nonSubscriptionTransactions: [] }) as any;
+    let saved: string | null, clock: number, began: number;
+    const DAY = ledger.PENDING_ATTEMPT_TTL_MS;
+    async function relaunch() {
+        await act(async () => root.unmount());
+        ledger.resetPendingAttemptsForTests({ get: async () => saved, set: async value => { saved = value; } }, () => clock);
+        store.resetNativeLeaseForTests();
+        root = createRoot(); await act(async () => root.render(<BillingProvider><Probe /></BillingProvider>));
+    }
+    const press = async (pkg = plan) => {
+        const started = store.startPurchase({ kind: 'plan', pkg, accepted: accept(pkg)! }, { api: mockApi as any, billing, beginSessionTask: mockBeginSessionTask as any });
+        if (typeof started === 'string') throw Error(started);
+        await act(async () => { await started.completion; });
+        return store.getPurchaseSnapshot().outcome;
+    };
+    const sheets = () => jest.mocked(Purchases.purchasePackage).mock.calls.length;
+    // The app is closed before the store answers, then opened again.
+    async function cutOff() {
+        jest.mocked(Purchases.purchasePackage).mockImplementationOnce(() => new Promise(() => undefined));
+        await act(async () => { void buy(plan); });
+        expect(sheets()).toBe(1);
+        await relaunch();
+    }
+    beforeEach(async () => {
+        saved = null; began = clock = Date.now(); mockListed.mockReset().mockResolvedValue({ ids: [], unfinished: [] });
+        jest.mocked(Purchases.purchasePackage).mockReset(); await relaunch();
+        jest.mocked(Purchases.getCustomerInfo).mockResolvedValue(live());
+    });
+
+    test('stays locked for a day even when the phone lists no payment, because a request awaiting approval is not listed', async () => {
+        await cutOff(); clock = began + DAY;
+        expect(await press()).toEqual({ kind: 'pending', retryAt: began + DAY });
+        expect(await press(lite)).toEqual({ kind: 'pending', retryAt: began + DAY });
+        expect(sheets()).toBe(1);
+    });
+    test('killed before payment: the first press after the retry time opens the store, without another restart', async () => {
+        await cutOff(); clock = began + DAY + 1;
+        jest.mocked(Purchases.purchasePackage).mockRejectedValueOnce({ code: '1', userCancelled: true });
+        expect(await press()).toEqual({ kind: 'cancelled' });
+        expect(sheets()).toBe(2);
+        expect(Purchases.invalidateCustomerInfoCache).toHaveBeenCalled();
+    });
+    test('charged but not recorded: the plan found at the retry time is shown as active and never bought again', async () => {
+        await cutOff(); clock = began + DAY + 1;
+        jest.mocked(Purchases.getCustomerInfo).mockResolvedValue(live({ generation: { isActive: true, productIdentifier: plan.product.identifier } }));
+        expect(await press()).toMatchObject({ kind: 'pending' });
+        expect(sheets()).toBe(1); expect(billing.generationActive).toBe(true);
+    });
+    test('Ask to Buy pending: the request blocks for the same day, also after a restart', async () => {
+        jest.mocked(Purchases.purchasePackage).mockRejectedValueOnce(Object.assign(new Error('deferred'), { code: '20' }));
+        expect(await press()).toEqual({ kind: 'pending', retryAt: began + DAY });
+        await relaunch(); clock = began + DAY;
+        expect(await press()).toEqual({ kind: 'pending', retryAt: began + DAY });
+        expect(sheets()).toBe(1);
+    });
+    test('unreadable: past the retry time a record that cannot be read keeps the plan locked', async () => {
+        await cutOff(); clock = began + DAY + 1;
+        jest.mocked(Purchases.getCustomerInfo).mockRejectedValue(new Error('offline'));
+        expect(await press()).toMatchObject({ kind: 'pending' }); expect(sheets()).toBe(1);
+        expect(ledger.blockingAttempt('alice', plan.product.identifier)).not.toBeNull();
+    });
+    test('account switch: a record that lands for the next account releases nothing and opens nothing', async () => {
+        await cutOff(); clock = began + DAY + 1;
+        jest.mocked(Purchases.getCustomerInfo).mockImplementation(async () => { mockUser = 'bob'; return live(); });
+        await act(async () => { await expect(buy(plan)).resolves.toBe('cancelled'); });
+        expect(sheets()).toBe(1); expect(ledger.blockingAttempt('alice', plan.product.identifier)).not.toBeNull();
+        expect(ledger.blockingAttempt('bob', plan.product.identifier)).toBeNull();
+    });
+});

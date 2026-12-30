@@ -11,7 +11,8 @@ import { getCacheUser } from '../lib/appCache';
 import { confirmAccepted, matchesAccepted, type AcceptedOffer } from './acceptedOffer';
 import { storeChargedNothing, storeReportedFailure } from './storeErrors';
 import { applePurchases } from './applePurchases';
-import { useFailedPackRelease } from './useFailedPackRelease';
+import { planRetryDue, recheckPlan } from './planRetry';
+import { freshRecord, useFailedPackRelease } from './useFailedPackRelease';
 import { verifiedProduct, entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
 import {
     blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markAttemptFailed, markPackCharged, recordPendingAttempt,
@@ -216,6 +217,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         const subscription = AppState.addEventListener('change', state => {
             if (state !== 'active') return;
+            clearSettledPending();
             void refreshSales();
             void followCharged().catch(() => undefined);
         });
@@ -445,6 +447,12 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             if (stale(task, owner, bound.current)) return 'cancelled';
             await reconcilePendingAttempts(owner, history);
             if (stale(task, owner, bound.current)) return 'cancelled';
+        }
+        if (kind === 'plan' && planRetryDue(owner, productId)) {
+            const checked = await recheckPlan(owner, productId, freshRecord, () => !stale(task, owner, bound.current));
+            if (stale(task, owner, bound.current)) return 'cancelled';
+            if (checked.info) setStore(storeInfo(task.gen, checked.info));
+            if (!checked.free) return 'pending';
         }
         const blocking = blockingAttempt(owner, productId);
         if (blocking === 'unresolved') throw new Error('pending_unresolved');

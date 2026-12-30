@@ -32,7 +32,7 @@ import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
 import { Text, themedStyles, useThemedStyles } from './ui';
 import { OfferButton } from './paywall/OfferButton';
 import { OfferLinks, OfferNotes, OfferSummary, offerSummaryInline } from './paywall/OfferSummary';
-import { offerStatus } from './paywall/offerStatus';
+import { offerStatusText } from './paywall/offerStatus';
 import { OFFER, offerColors } from './paywall/offerPalette';
 import { PaidPlanCards } from './paywall/PaidPlanCards';
 import { SixPillarGuide } from './paywall/SixPillarGuide';
@@ -262,7 +262,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
     const showPlans = !checking && !unknown && plans.length > 0;
     const canBuy = billing.status === 'ready' && billing.canPurchase && billing.generationPurchaseReady && !!chosen && !changed && !purchase.busy;
     const notice = !showPlans ? null : !billing.canPurchase ? t('credits.notOpen') : changed ? t('paywallOffer.offerChanged') : !chosen ? t('paywallOffer.choose') : null;
-    const statusKey = billing.status === 'unavailable' ? 'paywallOffer.storeUnavailable' : offerStatus(purchase.operation);
+    const status = billing.status === 'unavailable' ? t('paywallOffer.storeUnavailable') : offerStatusText(purchase.operation);
     function buy() {
         const pkg = packageForPlan(packages, chosen);
         // Final handoff: the package must still be exactly the offer the person reviewed, including eligibility and renewal price.
@@ -286,7 +286,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
     }, [presented]);
     const summary = <OfferSummary inline={inline} chosen={showPlans ? chosen : null} showCta={showPlans}
         terms={showPlans && chosen ? renewalTerms(chosen.interval, chosen.priceString, Platform.OS === 'ios' ? 'ios' : 'android') : null}
-        notice={notice} status={statusKey ? t(statusKey) : null} canBuy={canBuy}
+        notice={notice} status={status} canBuy={canBuy}
         bottomInset={safe.paddingBottom} onBuy={buy}>
         {!unknown ? <OfferLinks canRestore={!purchase.busy && billing.canRestore} onRestore={() => purchase.start({ kind: 'restore' })} onLink={route => { onNavigate(); router.push(route); }} /> : null}
     </OfferSummary>;

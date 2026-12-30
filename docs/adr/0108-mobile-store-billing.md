@@ -224,3 +224,23 @@ The owner extends the weekly plans of amendment 13 to Android, with the same pri
 - Migrations 0772, 0773 and 0774, which the runbook requires first, are applied in production. Builds 17 to 19, which ignored the sales switch, are no longer in TestFlight.
 - Android stays unsold: its products and app are not released.
 - To close sales, set `storeSales` back to `false`. Recording must stay on for renewals and refunds.
+
+## Amendment 17 (2026-12-30): a plan purchase cut off while the App Store sheet was open
+
+On 2026-12-30 the app was closed while the App Store sheet was open. Every plan in that family then stayed locked on the phone for 24 hours, and the app said only "Waiting for confirmation. Don't buy again."
+
+**No early unlock.** The pack rule of amendment 7 does not carry over to plans. It starts only when the App Store reported the purchase as failed. A closed app reports nothing, and one possible reason for that is an Ask to Buy request still waiting for a parent. Such a request is not a transaction: developers report that it is missing from the phone's App Store list, and neither `Transaction.unfinished` nor the RevenueCat record holds it. "Killed before paying" and "waiting for approval" therefore look the same, and unlocking on an empty list could charge the buyer twice. The lock keeps its 24 hours, the time Apple gives for a request before the child has to ask again.
+
+**What changes on iOS.**
+
+- The app says what is happening and when to try again: "We're still waiting for the App Store to confirm your last plan purchase. If it doesn't go through, you can buy again after {time}." The time is 24 hours after the purchase began, rounded up to the minute. A restart does not move it.
+- The first press after that time works without restarting the app. It reads the RevenueCat record from the server, not from a cache, and opens the sheet only when that record shows no plan in the family. A plan found there switches on in the app and no sheet opens. A record that cannot be read, was worked out offline, failed its check, or arrives after an account change keeps the plan locked.
+
+Android keeps its wording and its behaviour. Packs are unchanged. The dashboard paywalls of amendment 4 follow the same retry time but keep their own shorter lines; no build profile turns them on.
+
+**Known limits.**
+
+- App Review can still meet the 24-hour lock if a reviewer closes the app during the sheet. The app now explains it. Another Veyrnox.ai account on the same phone is not locked.
+- The 24 hours count from just before the sheet opens. An Ask to Buy request is sent a little later, so it can outlive the lock by the time the sheet was open.
+- As before this amendment, the lock can also end when the app reads the store record on its own after 24 hours, and that record can come from RevenueCat's cache.
+- Unlocking the same plan sooner would need a sandbox test showing that Apple never charges twice for it, Ask to Buy included. That has not been tested.

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Linking, Platform, ScrollView, Switch, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
+import { heldPlanText } from '../../components/paywall/pendingPlanText';
 import { runExclusiveRestore } from '../../billing/storePurchaseStore';
 import { acceptOffer } from '../../billing/acceptedOffer';
 import { fetchProfile, type Profile } from '../../lib/auth/accountCalls';
@@ -110,7 +111,7 @@ export default function Account() {
             const accepted = acceptOffer(activePackage, 'stay', null);
             if (!accepted) throw new Error('stay_offer_unavailable');
             const result = await purchaseStayOffer(activePackage, undefined, accepted);
-            setStayNote(t(result === 'purchased' ? 'account.stayDone' : result === 'pending' ? 'paywallOffer.pending' : 'account.stayCancelled'));
+            setStayNote(result === 'pending' ? heldPlanText(activePackage.product.identifier) : t(result === 'purchased' ? 'account.stayDone' : 'account.stayCancelled'));
         } catch (error) {
             setStayNote(t(error instanceof Error && error.message === 'purchase_busy' ? 'paywallOffer.busy' : 'account.stayUnavailable'));
         } finally {

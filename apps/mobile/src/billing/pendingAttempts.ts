@@ -72,6 +72,8 @@ let readable = false;
 let writes: Promise<boolean> = Promise.resolve(true);
 let now: () => number = Date.now;
 let serial = 0;
+/** The ledger's own clock. */
+export const pendingNow = () => now();
 
 const text = (value: unknown): value is string => typeof value === 'string' && value !== '';
 const isKind = (value: unknown): value is IdKind => value === 'store' || value === 'rc';
@@ -331,7 +333,8 @@ interface ReconcileInfo {
     readonly nonSubscriptionTransactions?: readonly { readonly productIdentifier?: unknown; readonly transactionIdentifier?: unknown; readonly purchaseDate?: unknown }[] | null;
 }
 
-const familyEntitled = (info: ReconcileInfo, productId: string): boolean => {
+/** True when the record shows a plan in this product's family, or cannot say. */
+export const familyEntitled = (info: ReconcileInfo, productId: string): boolean => {
     const key = entitlementKey(productId);
     const active = info.entitlements?.active;
     return key === null || !active || typeof active !== 'object' || Object.prototype.hasOwnProperty.call(active, key);

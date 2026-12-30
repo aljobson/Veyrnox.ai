@@ -7,10 +7,9 @@ import { applePurchases } from './applePurchases';
 import { FAILED_PACK_RETRY_MAX_MS, releaseFailedPacks, type AppleRecord } from './failedPackRelease';
 import { clearSettledPending, getPurchaseSnapshot, subscribePurchase } from './storePurchaseStore';
 
-const apple: AppleRecord = {
-    purchases: applePurchases,
-    freshRecord: async () => { await Purchases.invalidateCustomerInfoCache(); return Purchases.getCustomerInfo(); },
-};
+/** The bound account's store record, read from the server and not from a cache. */
+export const freshRecord = async () => { await Purchases.invalidateCustomerInfoCache(); return Purchases.getCustomerInfo(); };
+const apple: AppleRecord = { purchases: applePurchases, freshRecord };
 
 /** Checks the account's failed packs when the store is ready, a pack purchase ends, the app returns, and each wait is over. */
 export function useFailedPackRelease(ready: boolean, bound: RefObject<{ gen: number } | null>, beginSessionTask: () => SessionTask) {

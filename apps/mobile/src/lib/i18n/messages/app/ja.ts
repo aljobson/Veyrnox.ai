@@ -9483,6 +9483,7 @@ export default {
     "paywallOffer.restoring": "購入を復元しています…",
     "paywallOffer.cancelled": "購入をキャンセルしました。",
     "paywallOffer.pending": "確認待ちです。再度購入しないでください。",
+    "paywallOffer.pendingUntil": "前回のプラン購入について、App Storeの確認を待っています。購入が完了しなかった場合は、{time}以降にもう一度購入できます。",
     "paywallOffer.restorePending": "ストアによる購入の確認を待っています。",
     "paywallOffer.none": "有効なサブスクリプションが見つかりません。",
     "paywallOffer.active": "プランは有効です。",

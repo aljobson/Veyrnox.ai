@@ -2,6 +2,7 @@ import { Text as StatusText } from './ui/Text';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useBilling } from '../billing/BillingProvider';
+import { heldPlanText } from './paywall/pendingPlanText';
 import { runExclusiveRestore } from '../billing/storePurchaseStore';
 import { paidPublishPackages, subscriptionDays } from '../billing/paidOffer';
 import { acceptOffer } from '../billing/acceptedOffer';
@@ -46,7 +47,7 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
                 setMessage(t('unlock.purchased'));
                 onUnlocked();
             } else if (result === 'pending') {
-                setMessage(t('paywallOffer.pending'));
+                setMessage(heldPlanText(pkg.product.identifier));
             }
         } catch (error) {
             setMessage(t(error instanceof Error && error.message === 'purchase_busy' ? 'paywallOffer.busy' : 'unlock.failed'));

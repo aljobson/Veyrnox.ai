@@ -1,4 +1,6 @@
 import type { PurchaseOperation } from '../../billing/storePurchaseStore';
+import { t } from '../../lib/i18n';
+import { pendingPlanText } from './pendingPlanText';
 
 export type OfferStatusKey =
     | 'paywallOffer.waitingStore' | 'paywallOffer.restoring' | 'paywallOffer.cancelled' | 'paywallOffer.pending'
@@ -20,4 +22,11 @@ export function offerStatus(operation: Pick<PurchaseOperation, 'phase' | 'kind' 
         case 'error': return 'credits.error';
         default: return null;
     }
+}
+
+/** The same, as the words shown. A held plan also says when it can be tried again. */
+export function offerStatusText(operation: Pick<PurchaseOperation, 'phase' | 'kind' | 'outcome'>): string | null {
+    const key = offerStatus(operation);
+    if (key === 'paywallOffer.pending' && operation.outcome?.kind === 'pending') return pendingPlanText(operation.outcome.retryAt);
+    return key ? t(key) : null;
 }

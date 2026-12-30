@@ -4,12 +4,14 @@ import { t } from '../../lib/i18n';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { ds } from '../../theme';
+import { pendingPlanText } from '../paywall/pendingPlanText';
 import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
 
 export function purchaseOutcomeText(outcome: PurchaseOutcome | null): string | null {
     if (!outcome) return null;
     if (outcome.kind === 'subscribed' && outcome.trial) return [t('paywallOffer.active'), t('credits.trial.grant')].join(' ');
     if (outcome.kind === 'credited') return t('credits.added', { balance: outcome.balance });
+    if (outcome.kind === 'pending' && outcome.retryAt) return pendingPlanText(outcome.retryAt);
     const keys = {
         subscribed: 'credits.subscriptions.started', restored: 'credits.restored', nothingToRestore: 'credits.nothingToRestore',
         cancelled: 'credits.cancelled', pending: 'credits.pending', error: 'credits.error', sales_closed: 'credits.notOpen',
