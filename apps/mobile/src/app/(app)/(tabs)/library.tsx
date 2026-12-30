@@ -83,9 +83,9 @@ export default function Library() {
     const [focused, setFocused] = useState(false);
     const [shapeRefreshKey, setShapeRefreshKey] = useState(0);
     const [active, setActive] = useState(AppState.currentState === 'active');
-    const measurementIds = shapeMeasurementIds(libraryItems(jobs ?? []), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, visibleShapeIds);
+    const measurementIds = shapeMeasurementIds(libraryItems(jobs ?? []), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, visibleShapeIds, models);
     const shapedJobs = useLibraryShapes(api, jobs ?? [], measurementIds, kinds, getCacheUser(), focused && active, shapeRefreshKey);
-    const shown = useMemo(() => filterJobs(libraryItems(shapedJobs.filter(job => !deleted.includes(job.job_id))), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds), [deleted, shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds]);
+    const shown = useMemo(() => filterJobs(libraryItems(shapedJobs.filter(job => !deleted.includes(job.job_id))), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, models), [deleted, shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds, models]);
 
     const [unreachable, setUnreachable] = useState(false);
     const [olderFailed, setOlderFailed] = useState(false);

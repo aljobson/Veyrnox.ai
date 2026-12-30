@@ -1,6 +1,5 @@
 import type { SlotKind, SlotName } from './sources';
-import { jobKind, jobModelName } from './jobKind';
-import { audioHalf } from '../../../../lib/audioHalf.mjs';
+import { jobAudioHalf, jobKind, jobModelName } from './jobKind';
 import { kindMap } from './libraryView';
 import type { CatalogModel, Job } from './media';
 import { t } from './i18n';
@@ -32,7 +31,7 @@ export function libraryChoices(jobs: readonly Job[], models: readonly CatalogMod
     const out: LibraryChoice[] = [];
     for (const j of jobs) {
         if (jobKind(j, kinds) !== libraryFileKind(kind)) continue;
-        if ((kind === 'music' || kind === 'sound') && audioHalf(j, models.find(m => m.id === j.model_id)?.modality) !== kind) continue;
+        if ((kind === 'music' || kind === 'sound') && jobAudioHalf(j, models) !== kind) continue;
         if (j.state !== 'succeeded' || !j.has_asset || j.held || j.music_song?.trashed || isExpired(j, now)) continue;
         out.push({ jobId: j.job_id, name: j.label || jobModelName(j, models) || t(kind === 'video' ? 'handoff.editedVideo' : 'job.title'), createdAt: j.created_at });
     }
