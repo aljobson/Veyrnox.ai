@@ -64,8 +64,8 @@ export const COMPOSER_LINE_HEIGHT = 22;
 export const COMPOSER_MIN_LINES = 4;
 export const COMPOSER_MIN_HEIGHT = COMPOSER_MIN_LINES * COMPOSER_LINE_HEIGHT + 2 * ds.space.md;
 // On a phone held sideways the keyboard leaves room for one row: a two-line box with Send beside it.
-const SIDEWAYS_LINES = 2;
-const COMPOSER_SIDEWAYS_HEIGHT = SIDEWAYS_LINES * COMPOSER_LINE_HEIGHT + 2 * ds.space.md;
+// A warning or the counter takes the second line.
+const sidewaysHeight = (lines: number) => lines * COMPOSER_LINE_HEIGHT + 2 * ds.space.md;
 export function composerMaxHeight(windowHeight: number, typing: boolean): number {
     return Math.max(COMPOSER_MIN_HEIGHT, Math.round(windowHeight * (typing ? 0.25 : 0.4)));
 }
@@ -84,8 +84,10 @@ export function ChatComposerDeck(props: Props) {
     // Long messages (ADR-0067 amendment 17): the count and the model's extra show next to Send once the text is long.
     const longText = longTextState(props.model, props.draft.trim());
     const invalidContent = !!props.draft.trim() && !isChatText(props.draft);
-    const input = usePromptHeight(props.draft, typingSideways ? COMPOSER_SIDEWAYS_HEIGHT : COMPOSER_MIN_HEIGHT,
-        typingSideways ? COMPOSER_SIDEWAYS_HEIGHT : composerMaxHeight(height, typing));
+    const draftTooLong = props.draft.length > CHAT_DRAFT_MAX, warned = invalidContent || draftTooLong;
+    const showCounter = longText.showCounter && !(typingSideways && warned);
+    const sideways = sidewaysHeight(warned || showCounter ? 1 : 2);
+    const input = usePromptHeight(props.draft, typingSideways ? sideways : COMPOSER_MIN_HEIGHT, typingSideways ? sideways : composerMaxHeight(height, typing));
     const pick = (action: () => void) => () => { setSheet(false); action(); };
     // Photos, Files and video open a screen of the phone itself. An iPhone drops such a screen while this sheet is still
     // closing, so there it waits for onDismiss. Android never sends onDismiss and opens the screen at once.
@@ -116,16 +118,18 @@ export function ChatComposerDeck(props: Props) {
                     {web !== null ? <ReplyOptionChip label={t('chat.opt.web')} extra={web} selected={chosen.web} toggle disabled={props.sending} onPress={() => props.onOptions({ ...chosen, web: !chosen.web })} /> : null}
                 </ScrollView>}
                 {typingSideways ? null : <AttachThumbs items={props.images} disabled={props.sending} onRemove={props.onRemoveImage} />}
-                <TextField containerStyle={[styles.field, typingSideways && styles.fieldSideways]} style={[styles.input, input.style]}
-                    {...input.bindings} error={invalidContent || longText.tooLong}
-                    value={props.draft} onChangeText={props.onDraft} textAlignVertical="top" scrollEnabled
-                    placeholder={props.placeholder} accessibilityLabel={t('chat.composer.message')} multiline submitBehavior="newline" />
-                {invalidContent || props.draft.length > CHAT_DRAFT_MAX ? <Text variant="caption" tone="danger" style={styles.counter} accessibilityRole="alert">
-                    {t(props.draft.length > CHAT_DRAFT_MAX ? 'chat.composer.draftTooLong' : 'chat.composer.invalidContent')}
-                </Text> : null}
-                {longText.showCounter ? <Text variant="caption" tone={longText.tooLong ? 'danger' : 'secondary'} style={styles.counter} accessibilityLiveRegion="polite">
-                    {`${longText.count}/${longText.limit}`}{!longText.tooLong && longText.extra > 0 ? ` · ${t('chat.composer.longMessage', { price: plural('chat.sendPriceShort', longText.extra) })}` : ''}{longText.tooLong ? ` · ${t('chat.composer.tooLong')}` : ''}
-                </Text> : null}
+                <View testID="chat-composer-column" style={typingSideways && styles.column}>
+                    <TextField containerStyle={[styles.field, typingSideways && styles.fieldSideways]} style={[styles.input, input.style]}
+                        {...input.bindings} error={invalidContent || longText.tooLong}
+                        value={props.draft} onChangeText={props.onDraft} textAlignVertical="top" scrollEnabled
+                        placeholder={props.placeholder} accessibilityLabel={t('chat.composer.message')} multiline submitBehavior="newline" />
+                    {warned ? <Text variant="caption" tone="danger" style={styles.counter} accessibilityRole="alert">
+                        {t(draftTooLong ? 'chat.composer.draftTooLong' : 'chat.composer.invalidContent')}
+                    </Text> : null}
+                    {showCounter ? <Text variant="caption" tone={longText.tooLong ? 'danger' : 'secondary'} style={styles.counter} accessibilityLiveRegion="polite">
+                        {`${longText.count}/${longText.limit}`}{!longText.tooLong && longText.extra > 0 ? ` · ${t('chat.composer.longMessage', { price: plural('chat.sendPriceShort', longText.extra) })}` : ''}{longText.tooLong ? ` · ${t('chat.composer.tooLong')}` : ''}
+                    </Text> : null}
+                </View>
                 <View style={styles.actionRow}>
                     {typingSideways ? null : <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.controlScroll} contentContainerStyle={styles.controlScrollContent}>
                         <Button variant="secondary" size="md" icon="plus" iconOnly label={t('chat.make.title')} accessibilityRole="button" accessibilityLabel={t('chat.make.title')}
@@ -184,7 +188,8 @@ const sheets = themedStyles((p) => ({
     deckSideways: { flexDirection: 'row', alignItems: 'center' },
     setupRow: { minHeight: 48, gap: 6, alignItems: 'center', paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: p.borderSubtle },
     field: { paddingHorizontal: ds.space.sm, paddingTop: ds.space.sm },
-    fieldSideways: { flex: 1, paddingTop: 0 },
+    column: { flex: 1 },
+    fieldSideways: { paddingTop: 0 },
     input: { fontSize: COMPOSER_FONT_SIZE, lineHeight: COMPOSER_LINE_HEIGHT, alignSelf: 'stretch' },
     actionRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs, paddingHorizontal: ds.space.xs, paddingVertical: ds.space.sm },
     controlScroll: { flex: 1 },

@@ -1,10 +1,11 @@
-import { act, createRef } from 'react';
+import { act, cloneElement, createRef } from 'react';
 import { createRoot } from 'test-renderer';
 import * as RN from 'react-native';
 import { SafeKeyboardFormScrollView } from '../src/components/SafeContentScrollView';
 import { CreateComposer } from '../src/components/create/CreateComposer';
 import { ChatComposerDeck, COMPOSER_MIN_HEIGHT, composerMaxHeight } from '../src/components/chat/ChatComposerDeck';
 import type { ChatModel } from '../src/lib/chat';
+import { CHAT_DRAFT_MAX } from '../src/lib/chatLongText';
 import { plural, t } from '../src/lib/i18n';
 
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: () => {} }) }));
@@ -81,6 +82,22 @@ describe('LLM Chat', () => {
         await keyboard('keyboardDidHide');
         expect(box().minHeight).toBe(COMPOSER_MIN_HEIGHT);
         expect(labelled(t('chat.make.title'))).toBeDefined();
+    });
+
+    test('puts a warning under the message box, not beside Send, on a phone held sideways', async () => {
+        windowHeight(PHONE_SIDEWAYS);
+        await act(async () => root.render(cloneElement(deck, { draft: 'a'.repeat(CHAT_DRAFT_MAX + 1) })));
+        await keyboard('keyboardDidShow');
+        const alerts = root.container.queryAll(n => n.type === 'Text' && n.props.accessibilityRole === 'alert');
+        expect(alerts).toHaveLength(1);
+        const inColumn = (node: any) => { for (; node; node = node.parent) if (node.props?.testID === 'chat-composer-column') return node; return null; };
+        expect(inColumn(alerts[0])).not.toBeNull();
+        expect(inColumn(alerts[0])).toBe(inColumn(labelled(t('chat.composer.message'))));
+        expect(inColumn(labelled(plural('chat.sendPrice', 1)))).toBeNull();
+        // One line of text and one line of warning share the space that two lines of text have without it.
+        expect(box().maxHeight).toBeLessThanOrEqual(48);
+        // The counter would be a second line, and there is no room for one.
+        expect(root.container.queryAll(n => n.type === 'Text' && n.props.accessibilityLiveRegion === 'polite')).toHaveLength(0);
     });
 
     test('keeps the full box and its tools on an upright phone', async () => {
