@@ -6,6 +6,8 @@ import { applyAnimationCatalog, resetAnimationCatalog } from '../../../../app/ve
 import { clipAt, type Selection, type TextClip, type Timeline } from './nativeEditorModel';
 export type TextStyleKey = 'color' | 'background' | 'backgroundOpacity' | 'stroke' | 'strokeWidth' | 'weight' | 'font' | 'align';
 export type TypographyKey = 'italic' | 'underline' | 'letterSpacing' | 'lineHeight' | 'shadowColor' | 'shadowOpacity' | 'shadowBlur' | 'shadowX' | 'shadowY';
+/** What a person picks first: the font, its emphasis and its colour. */
+export type TextLook = { font?: string; weight?: 'normal' | 'bold'; italic?: boolean; underline?: boolean; color?: string };
 export type AnimationMode = 'in' | 'out' | 'loop';
 export type AnimationOptions = { duration?: number; period?: number; amount?: number; restart?: boolean };
 export type TextEditResult = { timeline: Timeline } | { refused: 'locked' | 'select' | 'invalid' };
@@ -28,6 +30,9 @@ export function textStyleEdit(tl: Timeline, sel: Selection | null, key: TextStyl
         return updateSequenceClip(tl, 'text', selection.id, { style: { ...TEXT_DEFAULTS, ...item.style, [key]: value } }) as WebResult;
     });
 }
+export const styleWithLook = (style: TextClip['style'], change: TextLook) => ({ ...TEXT_DEFAULTS, ...style, ...change });
+export const textLookEdit = (tl: Timeline, sel: Selection | null, change: TextLook): TextEditResult => selectedEdit(tl, sel, true, selection =>
+    updateSequenceClip(tl, 'text', selection.id, { style: styleWithLook((clipAt(tl, selection) as TextClip).style, change) }) as WebResult);
 export function typographyEdit(tl: Timeline, sel: Selection | null, key: TypographyKey, value: string | number | boolean): TextEditResult {
     return selectedEdit(tl, sel, true, selection => {
         const item = clipAt(tl, selection) as TextClip;

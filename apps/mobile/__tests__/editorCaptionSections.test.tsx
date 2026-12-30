@@ -12,6 +12,7 @@ import { envelope, webSequenceV3 } from './fixtures/webSequenceV3';
 import { legacyPhoneCaptions } from './fixtures/legacyPhoneCaptions';
 import type { useFullEditorSession } from '../src/components/editor/useFullEditorSession';
 import { utf8Bytes, type ProjectDocument } from '../src/lib/editorBridge';
+import { TEXT_DEFAULTS } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 // Allow cold React Native module rendering on shared CI hosts; interactions still use act, not sleeps.
 jest.setTimeout(30000);
 const mockPick = jest.fn(), mockShare = jest.fn();
@@ -103,6 +104,30 @@ test('caption preset picker applies a visible preset to every caption in one edi
         expect.objectContaining({ color: '#32d6c5', background: '#101827', backgroundOpacity: .78 }),
     ]);
     expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Neon' && n.props.accessibilityState?.selected)).toHaveLength(1);
+});
+
+test('a font, emphasis or colour changes every caption at once and leaves the rest of its style alone', async () => {
+    timed(); const timeline = doc.timeline as Timeline, plain = { ...timeline.text[0], id: 't8', start: 200, caption: false, words: [], wordsEstimated: true };
+    timeline.text[0] = { ...timeline.text[0], style: { ...TEXT_DEFAULTS, backgroundOpacity: .7 } };
+    timeline.text.push({ ...timeline.text[0], id: 't2', start: 61, style: { ...TEXT_DEFAULTS, strokeWidth: 5 } }, plain);
+    await act(async () => root.render(<Harness />));
+    await press('Georgia'); expect(history).toHaveLength(1); await press('Italic'); await press('Bold'); await press('Colour #ffe66d');
+    const look = { font: 'Georgia', italic: true, weight: 'normal', color: '#ffe66d' }, text = (doc.timeline as Timeline).text;
+    expect(text[0].style).toMatchObject({ ...look, backgroundOpacity: .7 }); expect(text[1].style).toMatchObject({ ...look, strokeWidth: 5 });
+    expect(text[2].style).toEqual(plain.style);
+    expect(root.container.queryAll(n => n.props.accessibilityState?.selected && n.props.accessibilityLabel === 'Georgia')).toHaveLength(1);
+});
+
+test('captions that differ show no choice, and any choice then applies to all of them', async () => {
+    timed(); const timeline = doc.timeline as Timeline, first = timeline.text[0];
+    timeline.text = [{ ...first, style: { ...TEXT_DEFAULTS, italic: true } }, { ...first, id: 't2', start: 61, style: { ...TEXT_DEFAULTS, color: '#ffe66d', font: 'Georgia' } }];
+    await act(async () => root.render(<Harness />));
+    const chosen = (label: string) => root.container.queryAll(n => n.props.accessibilityState?.selected && n.props.accessibilityLabel === label).length;
+    expect(['Georgia', 'Italic', 'Colour #ffffff', 'Colour #ffe66d'].map(chosen)).toEqual([0, 0, 0, 0]);
+    await press('Colour #ffffff'); await press('Italic');
+    expect((doc.timeline as Timeline).text.map(item => item.style)).toEqual([expect.objectContaining({ color: '#ffffff', italic: true }), expect.objectContaining({ color: '#ffffff', italic: true })]);
+    expect(history).toHaveLength(2); await press('Colour #ffffff'); expect(history).toHaveLength(2);
+    expect(['Italic', 'Colour #ffffff'].map(chosen)).toEqual([1, 1]);
 });
 
 // Exercise the real session and command wiring in addition to the isolated asynchronous hook cases.

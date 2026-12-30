@@ -3,10 +3,11 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { mobileEditorAction } from '../../lib/editorIntentRouter';
 import { Icon, Text as UiText, TextField, Button as UiButton } from '../ui';
-import { Modal, Pressable, ScrollView, KeyboardAvoidingView, Platform, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Modal, Pressable, ScrollView, KeyboardAvoidingView, Platform, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { touchTarget } from '../../lib/a11y';
 import { runAfterSheetCloses } from './runAfterSheetCloses';
 import { rawText } from '../../lib/i18n/translate';
+import { peekWidth } from '../../lib/peekWidth';
 import { useDockInset } from '../../lib/bottomBar';
 import { t } from '../../lib/i18n';
 import { studioColors as colors, fonts } from '../../theme';
@@ -90,17 +91,19 @@ export function SimpleEditorBar({ active, trayOpen = false, onOpen }: {
     </View>;
 }
 
+const TRAY_BUTTON_WIDTH = 80, TRAY_GAP = 4, TRAY_PADDING = 8;
 // ByeCut keeps the active tool's shortcuts visible below the five-tab dock. This is deliberately
 // not a modal: editors can scrub the timeline and switch tools without dismissing anything.
 export function SimpleEditorTray({ rows }: { rows: readonly SheetRow[] }) {
     const bottom = useDockInset(useContext(SafeAreaInsetsContext)?.bottom ?? 0);
     const scroll = useRef<ScrollViewInstance>(null);
     const rowKey = rows.map(row => row.id).join('|');
+    const width = peekWidth(useWindowDimensions().width - TRAY_PADDING, TRAY_BUTTON_WIDTH, TRAY_GAP, rows.length);
     useEffect(() => { scroll.current?.scrollTo({ x: 0, animated: false }); }, [rowKey]);
     return <View style={[styles.tray, { paddingBottom: Math.max(10, bottom + 4) }]}>
         <ScrollView ref={scroll} testID="simple-editor-tool-tray" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trayContent}>
             {rows.map((row) => <Pressable key={row.id} accessibilityRole="button" accessibilityLabel={rawText(row.label)} accessibilityState={{ disabled: !!row.disabled }}
-                disabled={row.disabled} onPress={row.onPress} style={({ pressed }) => [styles.trayButton, row.disabled && styles.rowDisabled, pressed && styles.rowPressed]}>
+                disabled={row.disabled} onPress={row.onPress} style={({ pressed }) => [styles.trayButton, { width }, row.disabled && styles.rowDisabled, pressed && styles.rowPressed]}>
                 <View style={styles.trayIcon}><EditorToolIcon name={row.icon} size={20} /></View>
                 <Text numberOfLines={2} style={styles.trayLabel}>{row.label}</Text>
             </Pressable>)}
@@ -132,8 +135,8 @@ const styles = StyleSheet.create({
     mutedInk: { color: '#a0a0a7' },
     fallbackIcon: { color: '#f1f1f2', fontSize: 22, lineHeight: 26, fontWeight: '800', textAlign: 'center' },
     tray: { flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#2b2b2e', backgroundColor: '#1a1a1c' },
-    trayContent: { minWidth: '100%', paddingHorizontal: 8, paddingTop: 6, gap: 4 },
-    trayButton: { width: 80, minHeight: 48, alignItems: 'center', justifyContent: 'flex-start', gap: 3, paddingHorizontal: 3 },
+    trayContent: { minWidth: '100%', paddingHorizontal: TRAY_PADDING, paddingTop: 6, gap: TRAY_GAP },
+    trayButton: { minHeight: 48, alignItems: 'center', justifyContent: 'flex-start', gap: 3, paddingHorizontal: 3 },
     trayIcon: { height: 22, alignItems: 'center', justifyContent: 'center' },
     trayLabel: { color: '#f1f1f2', fontSize: 12, lineHeight: 15, fontWeight: '600', textAlign: 'center' },
 });
