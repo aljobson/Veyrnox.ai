@@ -72,3 +72,36 @@ test.each([0, 30])('split on a locked track reports the lock before checking fra
     expect(root.container.queryAll(node => node.props.testID === 'clip-v2')).toHaveLength(0);
     await act(async () => jest.advanceTimersByTimeAsync(900)); expect(puts()).toHaveLength(0);
 });
+
+test('splitting in the simple view keeps a clip selected, so Flip still works on it', async () => {
+    const timeline = emptyTimeline();
+    timeline.seq = 1;
+    timeline.media.m = { id: 'm', kind: 'video', name: 'Scene', frames: 60 };
+    timeline.video = [{ id: 'v1', mediaId: 'm', start: 0, in: 0, len: 60, trackId: 'video-0' }];
+    serverDocument = { ...envelope(timeline), project_id: projectId };
+    await act(async () => root.render(<FullEditorScreen projectId={projectId} />));
+    await act(async () => { mockSession.setSelection({ track: 'video', id: 'v1' }); mockSession.setFrame(30); });
+    await press(t('editor.split'));
+    await press(t('editorMotion.flipX'));
+    const video = (mockSession.document as any).timeline.video;
+    expect(video).toHaveLength(2);
+    expect(video.map((clip: any) => clip.transform?.flipX ?? false)).toEqual([false, true]);
+});
+
+test.each(['video', 'audio', 'text'] as const)('splitting a %s clip in the simple view selects the half under the playhead', async track => {
+    const timeline = emptyTimeline();
+    timeline.seq = 1;
+    const trackId = timeline.tracks.find(item => item.kind === track)!.id;
+    if (track === 'text') timeline.text = [{ id: 't1', trackId, start: 0, len: 60, text: 'Title', x: .5, y: .5, size: 6 }] as typeof timeline.text;
+    else {
+        timeline.media.m = { id: 'm', kind: track, name: 'Scene', frames: 60 };
+        timeline[track] = [{ id: `${track[0]}1`, mediaId: 'm', start: 0, in: 0, len: 60, trackId }];
+    }
+    serverDocument = { ...envelope(timeline), project_id: projectId };
+    await act(async () => root.render(<FullEditorScreen projectId={projectId} />));
+    await act(async () => { mockSession.setSelection({ track, id: `${track[0]}1` }); mockSession.setFrame(30); });
+    await press(t('editor.split'));
+    const halves = (mockSession.document as any).timeline[track];
+    expect(halves).toHaveLength(2);
+    expect(mockSession.selection).toEqual({ track, id: halves.find((clip: any) => clip.start === 30).id });
+});

@@ -62,3 +62,7 @@ The approved Instagram test Reel was published once and checked on its public pa
 ## Amendment 4 (2026-12-30): X video opened in production
 
 The approved Facebook test video was published once and checked on the public Page. The owner then turned on X video for all users: `xVideo` is `"true"` in the production `PUBLISH_RUNTIME_FLAGS`. LinkedIn and the shared `videoDestinations` switch stay off, and staging is unchanged. X's sender (amendment 1) had only run against test doubles when it was opened, so one approved post to an owned account is checked before LinkedIn opens and before the public site names X for video. To close it, set the key to `"false"`: a video not posted yet, even one already uploaded, then fails unsent, because X takes the file and the post in separate steps.
+
+## Amendment 5 (2026-12-30): LinkedIn video opened in production
+
+The approved X test video was published once and confirmed public through X's embed lookup. The owner then turned on LinkedIn video for all users: `linkedinVideo` is `"true"` in the production `PUBLISH_RUNTIME_FLAGS`. The shared `videoDestinations` switch stays off, and staging is unchanged. LinkedIn's sender (amendment 1) had only run against test doubles when it was opened, so one approved post to an owned profile is checked before the public site names LinkedIn for video. To close it, set the key to `"false"`: a video not posted yet, even one already uploaded, then fails unsent, because LinkedIn takes the file and the post in separate steps.

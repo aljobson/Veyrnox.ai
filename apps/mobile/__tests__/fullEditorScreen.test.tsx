@@ -39,6 +39,14 @@ import { createRoot, type Root } from 'test-renderer';
 import { FullEditorScreen } from '../src/components/editor/FullEditorScreen';
 import * as ImagePicker from 'expo-image-picker';
 import { ApiError } from '../src/lib/api';
+import { t } from '../src/lib/i18n';
+import { emptyTimeline } from '../src/lib/nativeEditorModel';
+import { envelope } from './fixtures/webSequenceV3';
+
+let mockSession: ReturnType<typeof import('../src/components/editor/useFullEditorSession').useFullEditorSession>;
+jest.mock('../src/components/editor/useFullEditorSession', () => ({ useFullEditorSession: (args: any) => {
+    mockSession = jest.requireActual('../src/components/editor/useFullEditorSession').useFullEditorSession(args); return mockSession;
+} }));
 
 void [ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View];
 
@@ -1069,4 +1077,43 @@ test('the simple timeline scrolls up and down to tracks past its height', async 
     const tracks = root.container.queryAll(node => node.props.testID === 'editor-timeline-tracks')[0];
     expect(tracks).toBeTruthy();
     expect(tracks.queryAll(node => node.props.testID === 'timeline-scroller')).toHaveLength(1);
+});
+
+describe('Replace in the simple view', () => {
+    const picked = (name: string) => ({ canceled: false, assets: [{ uri: `file:///picked/${name}.mp4`, name, mimeType: 'video/mp4' }] });
+    async function openWithSelectedClip() {
+        const timeline = emptyTimeline(); timeline.seq = 1;
+        timeline.media.m = { id: 'm', kind: 'video', name: 'Old take', frames: 60 };
+        timeline.video = [{ id: 'v1', mediaId: 'm', start: 0, in: 10, len: 50, trackId: 'video-0', volume: .4 }];
+        serverDocument = { ...envelope(timeline), project_id: projectId };
+        const { editorDeviceMedia } = require('../src/lib/editorDeviceMedia');
+        editorDeviceMedia.copy.mockResolvedValueOnce({ file: 'file:///durable/new.mp4', type: 'video/mp4', size: 100, seconds: 4, verified: true });
+        await renderSimple();
+        await act(async () => mockSession.setSelection({ track: 'video', id: 'v1' }));
+        await press(t('editorSimple.replace'));
+    }
+
+    test('a file that was unavailable still replaces the clip when it is retried', async () => {
+        const { waitForEditorPickedFile } = require('../src/lib/editorPickedFileReady');
+        waitForEditorPickedFile.mockResolvedValueOnce('unavailable').mockResolvedValueOnce('ready');
+        require('expo-document-picker').getDocumentAsync.mockResolvedValueOnce(picked('New take'));
+        await openWithSelectedClip();
+        await press(t('editor.files')); await act(async () => Promise.resolve());
+        await press(t('editor.retryNow')); await act(async () => Promise.resolve());
+        const saved = await savedTimeline();
+        expect(saved.video).toHaveLength(1);
+        expect(saved.video[0]).toMatchObject({ id: 'v1', mediaId: 'l-native-save-key', start: 0, in: 0, len: 50, volume: .4 });
+    });
+
+    test('choosing + on a track after Replace adds a clip and leaves the selected one alone', async () => {
+        require('expo-document-picker').getDocumentAsync.mockResolvedValueOnce(picked('Extra take'));
+        await openWithSelectedClip();
+        await act(async () => mockSession.setFrame(60)); // past the clip: an occupied spot is refused
+        const plus = root.container.queryAll(node => node.props.testID === 'track-add-video-video-0')[0];
+        await act(async () => plus.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        await press(t('editor.files')); await act(async () => Promise.resolve());
+        const saved = await savedTimeline();
+        expect(saved.video).toHaveLength(2);
+        expect(saved.video.find((clip: any) => clip.id === 'v1').mediaId).toBe('m');
+    });
 });

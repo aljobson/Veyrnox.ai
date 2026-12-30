@@ -194,3 +194,9 @@ test('structured 503 request_unavailable with confirmed 404 fails fast instead o
         .rejects.toMatchObject({ status: 503, code: 'request_unavailable' });
     expect(request.mock.calls.filter(call => call[0].includes('/by-key/'))).toHaveLength(1);
 });
+test('a project clip over the upload limit is refused with its size before anything is uploaded or priced', async () => {
+    const request = router(), big = clip(2, { file: { file: 'file:///big.mov', size: 214 * 1024 * 1024, type: 'video/mp4' } as never });
+    await expect(createBestCutFlow(api(request), 'acct', key).run([clip(1), big], quote, new AbortController().signal, () => {}))
+        .rejects.toMatchObject({ code: 'source_too_large', body: { size_mb: 214, max_mb: 100 } });
+    expect(mockUpload).not.toHaveBeenCalled(); expect(request).not.toHaveBeenCalled();
+});

@@ -1,7 +1,7 @@
 import { Seedance25EditorActions } from '../Seedance25Actions';
 import { MotionPanel } from './tools/MotionPanel'; import { MaskPanel } from './tools/MaskPanel';
 import { useMotionActions } from './tools/useMotionActions'; import { useMaskActions } from './tools/useMaskActions';
-import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
+import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
 import { useTextActions } from './tools/useTextActions'; import { createSpeedActions } from './tools/useSpeedActions';
 import type { VoiceoverProps } from './useVoiceoverRecorder';
@@ -69,7 +69,7 @@ import { exportUnavailable } from '../../lib/editorServerExport';
 import { EDITOR_EXPORT_GATE as exportGate } from '../../lib/editorExportGate';
 import { ServerExportSheet } from './ServerExportSheet';
 import { LocalExportSheet } from './LocalExportSheet';
-import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet';
+import { styles } from './fullEditorStyles'; import { EditorToolSheet, openPanelPreviewHeight } from './EditorToolSheet';
 import { SimpleEditorBar, SimpleEditorSheet, SimpleEditorTray, type SheetRow, type SimpleSheetName, type SimpleDockTab } from './SimpleEditorChrome';
 import { EditorTour } from './EditorTour';
 import { useFirstOpenNotices } from './useFirstOpenNotices';
@@ -118,7 +118,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const [timelineTouch, setTimelineTouch] = useState(false); useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     const [voiceoverAt, setVoiceoverAt] = useState<number | null>(null);
     const [assetPackAt, setAssetPackAt] = useState<number | null>(null);
-    const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
+    const [targetTrackId, setTargetTrackId] = useState<string | null>(null), [swapTarget, setSwapTarget] = useState<Selection | null>(null);
     const [voiceoverMessage, setVoiceoverMessage] = useState<string | null>(null); useAnnouncement(voiceoverMessage); const onVoiceoverAdded = () => {
         setVoiceoverMessage(t('editorVoiceover.added')); setVoiceoverAt(null); };
     const [exportVisible, setExportVisible] = useState(false);
@@ -134,7 +134,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const [coverRestoreFrame, setCoverRestoreFrame] = useState<number | null>(null);
     const [projectFileBusy, setProjectFileBusy] = useState(false);
     const fileWaitTicket = useRef(0);
-    const [fileImport, setFileImport] = useState<{ status: 'idle' | 'waiting' | 'unavailable'; asset?: PickedEditorAsset }>({ status: 'idle' });
+    const [fileImport, setFileImport] = useState<{ status: 'idle' | 'waiting' | 'unavailable'; asset?: PickedEditorAsset; swap?: Selection | null }>({ status: 'idle' });
     // Simple view is the default: preview, short timeline and Add / AI Edit / More. "All editing tools" opens the full set.
     const [advanced, setAdvanced] = useState(startAdvanced); const [sheet, setSheet] = useState<SimpleSheetName | null>(null); const [panelOpen, setPanelOpen] = useState(false);
     // The selection whose tool row the person closed with Cut; tapping any clip again makes a new selection and reopens it.
@@ -219,7 +219,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const topInset = editorTopInset(Platform.OS, insets?.top, windowHeight);
     const budget = editorLayoutBudget({ windowWidth, windowHeight, fontScale, topInset, bottomInset: barHeight || (insets?.bottom ?? 0),
         trackCount: document ? timelineOf(document.timeline).tracks.length : 1 });
-    const previewHeight = advanced ? budget.previewHeight : Math.max(72, Math.min(178, Math.round(windowHeight * (panelOpen ? 0.1 : 0.14))));
+    const previewHeight = advanced ? budget.previewHeight : openPanelPreviewHeight(windowHeight, topInset);
     const timeline = timelineOf(document?.timeline);
     const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris, session.generation, session.replacements);
     const fontActions = useEditorFonts({ projectId, timeline, ready, beginImport, currentTimeline: () => timelineOf(currentDocument()?.timeline),
@@ -378,7 +378,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const updateCanvas = (patch: Partial<Canvas>) => { const current = currentDocument() ?? document, liveCanvas = canvasOf(current.canvas), liveTimeline = timelineOf(current.timeline);
         const nextCanvas = { ...liveCanvas, ...patch }, nextTimeline = { ...liveTimeline, aspect: nextCanvas.aspect_ratio };
         markDocument({ ...current, schema_version: 3, canvas: nextCanvas, timeline: nextTimeline }); };
-    const selectClip = (next: Selection) => { setSelection(next); setSelections((current) => { if (!multiSelect) return [next];
+    const selectClip = (next: Selection) => { setSelection(next); if (swapTarget) { setSwapTarget(null); setSheet(null); } setSelections((current) => { if (!multiSelect) return [next];
             return current.some((item) => item.track === next.track && item.id === next.id) ? current.filter((item) => item.track !== next.track || item.id !== next.id) : [...current, next];
         }); };
     const canMove = (direction: -1 | 1) => !!selection && !timeline.tracks.find((track) => track.id === clipAt(timeline, selection)?.trackId)?.locked && moveClip(timeline, selection, direction)
@@ -414,59 +414,74 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const splitSelection = () => { if (!selection) return;
         if (selectedTrack?.locked) { setProblem(t('editor.unlockoraddatrackfirst', { value1: selection.track })); return; }
         const next = splitClip(timeline, selection, frameStore.get());
-        if (!next) { setProblem(t('editor.movetheplayheadinsidetheselectedclip')); return; } applyTimeline(next); };
+        if (!next) { setProblem(t('editor.movetheplayheadinsidetheselectedclip')); return; } if (!applyTimeline(next) || advanced) return;
+        // The simple view acts on what is on screen: the playhead now shows the second half. The full view keeps the first for copy and paste.
+        const before = new Set(timeline[selection.track].map(item => item.id)), half = next[selection.track].map(item => item.id).find(id => !before.has(id));
+        if (!half) return; const shown: Selection = { track: selection.track, id: half }; setSelection(shown); setSelections([shown]); };
     const paste = () => { const result = pasteClipboard(timeline, clipboard, frameStore.get(), advanced && ripple === 'all'); if (!result) return; if (!applyTimeline(result.timeline)) return;
         setSelections(result.selections); setSelection(result.selections.at(-1) ?? null); };
     const toggleMultiSelect = () => { setMultiSelect((value) => !value); if (multiSelect && selection) setSelections([selection]); };
     const setGrouped = (grouped: boolean) => { const targets = selections.length ? selections : selection ? [selection] : []; applyTimeline(groupSelections(timeline, targets, grouped)); };
     const addTimelineTrack = (kind: TrackKind) => applyTimeline(addTrack(timeline, kind)); const addTimelineMarker = () => applyTimeline(addMarker(timeline, frameStore.get()));
+    const swapMedia = (media: Media, target: Selection): InsertResult => {
+        const current = currentDocument(); if (!isReady() || !current || current.project_id !== projectId) return 'dropped';
+        const result = replaceClipMedia(timelineOf(current.timeline), target, media);
+        if ('timeline' in result) { const commit = markDocument({ ...current, schema_version: 3, timeline: result.timeline }); return commit.status === 'accepted' ? 'placed' : commit; }
+        setProblem(result.refused === 'full' ? t('editorAi.projectFull') : result.refused === 'locked' ? t('editor.unlockoraddatrackfirst', { value1: target.track })
+            : t(result.refused === 'short' ? 'editorSimple.replaceShort' : 'editorSimple.replaceKind'));
+        return 'dropped';
+    };
     const updateTrack = (track: EditorTrack, patch: Partial<EditorTrack>) => applyTimeline({ ...timeline, tracks: timeline.tracks.map((item) => item.id === track.id ? { ...item, ...patch, id:
-        item.id, kind: item.kind } : item) }); const addMediaToTimeline = (media: Media) => {
+        item.id, kind: item.kind } : item) }); // `swap` travels with each import, so a slow or retried one still replaces the clip it was started for.
+    const placeMedia = (media: Media, swap: Selection | null) => {
+        if (swap) return swapMedia(media, swap);
         const mediaTrackKind = media.kind === 'audio' ? 'audio' : 'video';
         const preferred = targetTrackId && timeline.tracks.some(track => track.id === targetTrackId && track.kind === mediaTrackKind) ? targetTrackId : undefined;
         const result = insertMedia(media, clampFrame(frameStore.get()), true, undefined, preferred);
         if (result === 'placed') setTargetTrackId(null);
         return result;
     };
-    const importLibrary = async (choice: LibraryChoice, kind: SlotKind) => { const token = beginImport(); if (!token) return; setLibraryKind(null); setLibraryPending(true); setProblem(null);
-        try { if (kind === 'audio') { const stems = await libraryStems(api, choice.jobId);
+    const addMediaToTimeline = (media: Media) => placeMedia(media, null);
+    const importLibrary = async (choice: LibraryChoice, kind: SlotKind) => { const swap = swapTarget, token = beginImport(); if (!token) return; setLibraryKind(null); setSwapTarget(null); setLibraryPending(true); setProblem(null);
+        try { if (kind === 'audio' && !swap) { const stems = await libraryStems(api, choice.jobId);
                 if (!mounted.current || !readiness.current || liveProject.current !== projectId || !token.valid()) return; if (stems.length) { setStemChoice({ choice, stems }); return; } }
             const media = await libraryMedia(api, choice, kind, () => token.valid()); if (media === LIBRARY_STOPPED || !token.valid()) return;
-            if (!media) { setProblem(t('editorCore.lengthUnknown')); return; } addMediaToTimeline(media);
+            if (!media) { setProblem(t('editorCore.lengthUnknown')); return; } placeMedia(media, swap);
         } catch (error) { if (isAccountChanged(error)) sync.accountChanged(); else if (token.valid()) setProblem(t('editorCore.lengthUnknown')); }
         finally { token.end(); if (mounted.current) setLibraryPending(false); } };
-    const importPicked = async (asset: PickedEditorAsset, requireCopy = false) => {
+    const importPicked = async (asset: PickedEditorAsset, requireCopy: boolean, swap: Selection | null) => {
         if (!editorImportHasSpace(asset.fileSize ?? asset.size)) { setProblem(t('editorClips.spaceError')); return false; }
         const token = beginImport(); if (!token) return false; try { const mime = String(asset.mimeType || '').toLowerCase();
             const kind = mime.startsWith('audio/') ? 'audio' : mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : null;
             if (!kind) { setProblem(t('editor.chooseavideoimageoraudiofile')); return false; } const id = `l-${randomUUID()}`; const durationSeconds = await preparePicked(asset, id, kind, requireCopy);
             if (!token.valid() || durationSeconds === null) return false; const media: Media = { id, name: String(asset.fileName || asset.name || `Device ${kind}`).slice(0, 120),
                 kind, frames: Math.max(1, Math.floor(durationSeconds * timeline.fps)), hasAudio: kind !== 'image',
-                width: Math.max(0, Math.round(asset.width || 0)), height: Math.max(0, Math.round(asset.height || 0)), }; addMediaToTimeline(media); return true; } finally { token.end(); } };
-    const choosePhotos = async () => { setProblem(null); try {
+                width: Math.max(0, Math.round(asset.width || 0)), height: Math.max(0, Math.round(asset.height || 0)), }; placeMedia(media, swap); return true; } finally { token.end(); } };
+    const choosePhotos = async () => { const swap = swapTarget; setSwapTarget(null); setProblem(null); try {
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ['images', 'videos'], allowsMultipleSelection: false, quality: 1,
                 // Keep the Photos asset in its current representation. `Compatible` asks iOS to convert HEVC/HEIF
                 // media before Veyrnox sees it, which silently loses the original bytes and may reduce quality.
                 preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
                 videoExportPreset: ImagePicker.VideoExportPreset.Passthrough,
-            }); if (!result.canceled && result.assets[0]) await importPicked(result.assets[0]);
+            }); if (!result.canceled && result.assets[0]) await importPicked(result.assets[0], false, swap);
         } catch { setProblem(t('editor.couldnotopenPhotosCheckVeyrnoxaccess')); } finally { setTargetTrackId(null); } };
-    const prepareFilesAsset = async (asset: PickedEditorAsset) => {
+    const prepareFilesAsset = async (asset: PickedEditorAsset, swap: Selection | null) => {
         const ticket = ++fileWaitTicket.current, owner = getCacheUser();
         const live = () => ticket === fileWaitTicket.current && mounted.current && readiness.current && liveProject.current === projectId && owner === getCacheUser() && sync.live();
-        setProblem(null); setFileImport({ status: 'waiting', asset });
+        setProblem(null); setFileImport({ status: 'waiting', asset, swap });
         const readinessResult = await waitForEditorPickedFile(asset.uri, { live });
         if (!live() || readinessResult === 'cancelled') return;
-        if (readinessResult === 'unavailable') { setFileImport({ status: 'unavailable', asset }); return; }
-        const imported = await importPicked(asset, true);
+        if (readinessResult === 'unavailable') { setFileImport({ status: 'unavailable', asset, swap }); return; }
+        const imported = await importPicked(asset, true, swap);
         if (!live()) return;
-        setFileImport(imported ? { status: 'idle' } : { status: 'unavailable', asset });
+        setFileImport(imported ? { status: 'idle' } : { status: 'unavailable', asset, swap });
     };
-    const chooseFiles = async () => { if (fileImport.status === 'waiting') return; setProblem(null); try {
+    const pickFiles = async (swap: Selection | null) => { if (fileImport.status === 'waiting') return; setSwapTarget(null); setProblem(null); try {
             const result = await DocumentPicker.getDocumentAsync({ type: ['video/*', 'audio/*', 'image/jpeg', 'image/png', 'image/webp'], copyToCacheDirectory: true });
-            if (!result.canceled && result.assets[0]) await prepareFilesAsset(result.assets[0]); } catch { setProblem(t('editor.couldnotopenFilesTryagain')); }
+            if (!result.canceled && result.assets[0]) await prepareFilesAsset(result.assets[0], swap); } catch { setProblem(t('editor.couldnotopenFilesTryagain')); }
         finally { setTargetTrackId(null); } };
+    const chooseFiles = () => pickFiles(swapTarget);
     const shareProjectFile = async () => {
         const current = currentDocument(), expected = editFreshness(); if (!current || projectFileBusy) return;
         setProjectFileBusy(true); setProblem(null);
@@ -519,7 +534,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     };
     const openWorkflow = async (path: string) => { setPlaying(false); const saved = await save(); if (saved) router.push(path as never); };
     const openSimpleEditorTool = (next: SimpleSheetName) => {
-        setTargetTrackId(null);
+        setTargetTrackId(null); setSwapTarget(null);
         if (next === 'cut' && selection && (sheet === null || sheet === 'cut')) { setSheet(null); setTrayClosedFor(trayClosedFor === selection ? null : selection); return; }
         if (next !== 'ai') { setSheet(current => current === next ? null : next); return; }
         setPlaying(false);
@@ -638,6 +653,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     ];
     const selectedCutRows: SheetRow[] = [
         { id: 'split', icon: 'scissors', label: t('editor.split'), onPress: splitSelection },
+        { id: 'replace', icon: 'folderPlus', label: t('editorSimple.replace'), disabled: selection?.track === 'text' || libraryPending || replacing || !selectedMedia,
+            onPress: () => { setSwapTarget(selection); setSheet('add'); } },
         { id: 'trim', icon: 'sliders', label: t('editorSimple.trim'), onPress: () => { setPanelOpen(false); setTrimVisible(true); } },
         { id: 'flip-x', icon: 'arrowsHorizontal', label: t('editorMotion.flipX'), disabled: selection?.track !== 'video',
             onPress: () => motionActions.transform('flipX', !((selected as Clip | undefined)?.transform?.flipX ?? false)) },
@@ -678,12 +695,13 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const simpleDockTab: SimpleDockTab | null = sheet === 'ai' ? 'ai' : sheet === 'cut' ? 'cut'
         : sheet === 'sound' ? 'audio' : sheet === 'text' ? 'text' : sheet === 'layers' ? 'media'
         : panelOpen && (tool === 'audio' || tool === 'text' || tool === 'media') ? tool : selectionTools ? 'cut' : null;
-    const simpleTrayRows = sheet === 'add' ? addRows : sheet === 'sound' ? soundRows : sheet === 'text' ? textRows : sheet === 'layers' ? layerRows
+    const swapRows = swapTarget && selectedMedia ? addRows.filter(row => row.id === `library-${selectedMedia.kind}` || row.id === 'files' || (row.id === 'photos' && selectedMedia.kind !== 'audio')) : null;
+    const simpleTrayRows = sheet === 'add' ? swapRows ?? addRows : sheet === 'sound' ? soundRows : sheet === 'text' ? textRows : sheet === 'layers' ? layerRows
         // The tool row waits for a tab tap; a selected clip shows its own tools straight away.
         : sheet === 'cut' ? selection ? selectedCutRows : cutRows : sheet === null && selectionTools ? selectedCutRows : null;
     const openVoiceover = () => { setPlaying(false); setVoiceoverAt(clampFrame(frameStore.get())); setVoiceoverMessage(null); };
     const addFromTimeline = (kind: TrackKind, trackId: string) => {
-        setPlaying(false);
+        setPlaying(false); setSwapTarget(null);
         const target = timeline.tracks.find(track => track.id === trackId && track.kind === kind && !track.locked);
         if (!target) { setProblem(t('editor.unlockoraddatrackfirst', { value1: kind })); return; }
         if (kind === 'text') { addTextToTrack(trackId); setPanelOpen(true); return; }
@@ -725,7 +743,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             available={!!selection && selection.track !== 'text' && (selection.track === 'audio' || !!selectedMedia?.hasAudio)} actions={audioActions} onClose={() => setCleanVoiceVisible(false)} />
         <EditorClipAudioSheet visible={clipAudioVisible !== null} clip={selected && selection?.track !== 'text' ? selected as Clip : null} fps={timeline.fps}
             focus={clipAudioVisible ?? 'volume'} onClose={() => setClipAudioVisible(null)} onPatch={patchSelected} />
-        <EditorFiltersSheet visible={filtersVisible} clip={selected && selection?.track === 'video' ? selected as Clip : null} onClose={() => setFiltersVisible(false)} onPatch={patchSelected} />
+        <EditorFiltersSheet visible={filtersVisible} clip={selected && selection?.track === 'video' ? selected as Clip : null} onClose={() => setFiltersVisible(false)} onPatch={patchSelected}
+            actions={lookActions} severalClips={timeline.video.length > 1} />
         {EDITOR_SERVER_EXPORT_ENABLED ? <ServerExportSheet api={api} router={router} now={Date.now} projectId={projectId} name={displayName} document={document} localMediaUris={localMediaUris} dirty={dirty} visible={exportVisible}
             onOpen={() => setExportVisible(true)} onClose={() => setExportVisible(false)} onFallback={() => { setExportVisible(false); setProblem(t('handoff.exportUnavailable')); }} /> : null}
         <Stack.Screen options={{ headerShown: false, gestureEnabled: !timelineTouch && !selection /* a selected clip is about to be dragged: swipe-back must not steal that drag; Done and the leave guard still exit */ }} />
@@ -751,8 +770,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         {fileImport.status !== 'idle' ? <View testID="editor-files-recovery" style={styles.workflowCard}>
             <StatusText variant="inherit" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.body}>{t(fileImport.status === 'waiting' ? 'files.preparing' : 'editor.filesUnavailable')}</StatusText>
             {fileImport.status === 'unavailable' && fileImport.asset ? <View style={styles.simpleActions}>
-                <Action label={t('editor.retryNow')} onPress={() => void prepareFilesAsset(fileImport.asset!)} />
-                <Action label={t('editor.files')} onPress={() => void chooseFiles()} />
+                <Action label={t('editor.retryNow')} onPress={() => void prepareFilesAsset(fileImport.asset!, fileImport.swap ?? null)} />
+                <Action label={t('editor.files')} onPress={() => void pickFiles(fileImport.swap ?? null)} />
             </View> : null}
         </View> : null}
         {advanced ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.commandStrip} contentContainerStyle={styles.commandContent}>
@@ -947,7 +966,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             preparePicked={preparePicked} insert={placeVoiceover} onAdded={onVoiceoverAdded} onClose={() => { setVoiceoverAt(null); setTargetTrackId(null); }} /> : null}
         <AssetPackLibrarySheet key={`asset-pack-${projectId}`} visible={assetPackAt !== null && ready} playhead={timecode(assetPackAt ?? 0, timeline.fps)} onClose={() => { setAssetPackAt(null); setTargetTrackId(null); }} onAdd={addPackAsset} />
         <EditorSaveSheets sync={sync} held={firstOpen.shown !== 'save'} /><EditorVersionsSheet sync={sync} api={api} projectId={projectId} />
-        {libraryKind ? <LibraryChooser editorSheet api={api} kind={libraryKind} onClose={() => { setLibraryKind(null); setTargetTrackId(null); }} onPick={(choice) => importLibrary(choice, libraryFileKind(libraryKind))} /> : null}
+        {libraryKind ? <LibraryChooser editorSheet api={api} kind={libraryKind} onClose={() => { setLibraryKind(null); setTargetTrackId(null); setSwapTarget(null); }} onPick={(choice) => importLibrary(choice, libraryFileKind(libraryKind))} /> : null}
         <Modal visible={renameOpen} transparent animationType={modalAnimationType(reducedMotion, 'fade')} onRequestClose={() => { if (!renameBusy) setRenameOpen(false); }} accessibilityViewIsModal>
             <View style={styles.noticeBackdrop}><View style={styles.renameCard}>
                 <Text accessibilityRole="header" style={styles.noticeTitle}>{t('projects.rename')}</Text>

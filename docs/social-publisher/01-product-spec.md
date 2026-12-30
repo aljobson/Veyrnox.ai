@@ -265,7 +265,7 @@ Still not built: competitor tracking, the hashtag tracker, AI caption suggestion
 | Network | Result |
 |---|---|
 | Instagram | One image post, with caption, or one video as a Reel (on in production since 2026-12-30, ADR-0093 amendment 2). With its switch off, a video selection fails that target. |
-| LinkedIn | One image post on the member's own profile. Video fails the target. |
+| LinkedIn | One image post, or one video post (on in production since 2026-12-30, ADR-0093 amendment 5), on the member's own profile. |
 | X | One image tweet (single upload, 5 MB limit), or one video tweet (on in production since 2026-12-30, ADR-0093 amendment 4). |
 | TikTok | One photo post sent as **MEDIA_UPLOAD**: it lands as a draft in the creator's TikTok inbox to finish there, and the target shows "delivered", not "published". Direct posting waits for TikTok's audit. There is no video path in code. |
 | YouTube | One video, uploaded in resumable chunks across sweep ticks, always **public**. The title is the caption text. The Pacific-day upload quota is enforced (0181). |

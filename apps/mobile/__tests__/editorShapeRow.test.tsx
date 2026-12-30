@@ -25,7 +25,7 @@ describe('the shape under the Simple editor preview', () => {
     }
     beforeEach(() => jest.clearAllMocks());
 
-    test('opens on the same line, says so, and changes the picture without a covering page', async () => {
+    test('drops a list open, says so, changes the picture without a covering page and closes on a choice', async () => {
         await act(async () => root.render(<Row />));
         expect(shapes()).toHaveLength(0);
         expect(button(`${t('editor.shape')} ·`).props.accessibilityState.expanded).toBe(false);
@@ -36,12 +36,23 @@ describe('the shape under the Simple editor preview', () => {
         expect(square().props.accessibilityState).toMatchObject({ checked: false });
         await press(square());
         expect(changed).toHaveBeenCalledWith({ aspect_ratio: '1:1' });
+        expect(shapes()).toHaveLength(0);
+        await press(button(`${t('editor.shape')} · 1:1`));
         expect(square().props.accessibilityState).toMatchObject({ checked: true });
         await press(square());
         expect(changed).toHaveBeenCalledTimes(1);
     });
 
-    test('Canvas settings stays beside the shapes, outside the part that scrolls', async () => {
+    test('Original is a row of its own that Canvas settings never covers', async () => {
+        const timeline = { ...emptyTimeline(), media: { a: { id: 'a', kind: 'video', name: 'Take', frames: 300, hasAudio: true, width: 603, height: 1311 } } } as unknown as Timeline;
+        await act(async () => root.render(<Row timeline={timeline} />)); await press(button(`${t('editor.shape')} ·`));
+        const original = shapes().find(n => n.props.accessibilityLabel === t('editorParity.original'))!;
+        await press(original);
+        expect(changed).toHaveBeenCalledWith({ aspect_ratio: 'custom:201x437' });
+        expect(button(`${t('editor.shape')} · ${t('editorParity.original')}`)).toBeTruthy();
+    });
+
+    test('Canvas settings stays under the shapes, outside the part that scrolls', async () => {
         await act(async () => root.render(<Row />)); await press(button(`${t('editor.shape')} ·`));
         const strip = all(p => p.testID === 'editor-shape-choices')[0];
         expect(strip.queryAll(n => n.props.accessibilityLabel === t('editorParity.canvasSettings'))).toHaveLength(0);

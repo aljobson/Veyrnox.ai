@@ -5406,6 +5406,30 @@
     "ratio": 1.79
   },
   {
+    "id": "editorCaptionTools.joinNext",
+    "english": "Join with next",
+    "translation": "Объединить со следующим",
+    "ratio": 1.64
+  },
+  {
+    "id": "editorCaptionTools.case.upper",
+    "english": "ALL CAPS",
+    "translation": "ВСЕ ЗАГЛАВНЫЕ",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorCaptionTools.case.title",
+    "english": "Title Case",
+    "translation": "Каждое Слово С Заглавной",
+    "ratio": 2.4
+  },
+  {
+    "id": "editorLook.copy",
+    "english": "Copy look",
+    "translation": "Копировать стиль",
+    "ratio": 1.78
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Добавить",
