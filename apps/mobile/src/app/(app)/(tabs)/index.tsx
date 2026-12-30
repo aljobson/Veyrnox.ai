@@ -1,4 +1,4 @@
-import { collapseMusicVideos, jobHref, withoutShots } from '../../../lib/music/video/library';
+import { libraryItems, jobHref, withoutShots } from '../../../lib/music/video/library';
 import { YourWinsCard } from '../../../components/wins/YourWinsCard';
 import { categoryLabel } from '../../../lib/presetCategoryLabel';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
@@ -139,7 +139,7 @@ export default function Explore() {
                     // A creation that finished while you were elsewhere gets its cheer and buzz now.
                     if (controller.signal.aborted) return;
                     celebrateFinished(withoutShots(page.jobs), (id) => media.getAsset(id), controller.signal);
-                    setJobs(collapseMusicVideos(page.jobs));
+                    setJobs(libraryItems(page.jobs));
                 })
                 .catch(() => {});
             return () => controller.abort();

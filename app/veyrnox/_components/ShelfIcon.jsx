@@ -13,8 +13,8 @@ const PATHS = {
   trash: 'M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z', // trash
   video: 'M251.77,73a8,8,0,0,0-8.21.39L208,97.05V72a16,16,0,0,0-16-16H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V159l35.56,23.71A8,8,0,0,0,248,184a8,8,0,0,0,8-8V80A8,8,0,0,0,251.77,73ZM192,184H32V72H192V184Zm48-22.95-32-21.33V116.28L240,95Z', // video-camera
 };
-const ALIAS = { image: 'covers', audio: 'songs' };
-const HUES = { all: '#2B6FCB', songs: '#6A4CDA', liked: '#C3446A', mixes: '#6A4CDA', uploads: '#167E8F', history: '#1C7B3A', hooks: '#167E8F', covers: '#2B6FCB', coverArt: '#2B6FCB', trash: '#52525b', audio: '#6A4CDA', video: '#C3446A', image: '#1C7B3A' };
+const ALIAS = { image: 'covers', music: 'songs', sound: 'hooks' };
+const HUES = { all: '#2B6FCB', songs: '#6A4CDA', liked: '#C3446A', mixes: '#6A4CDA', uploads: '#167E8F', history: '#1C7B3A', hooks: '#167E8F', covers: '#2B6FCB', coverArt: '#2B6FCB', trash: '#52525b', music: '#6A4CDA', sound: '#167E8F', video: '#C3446A', image: '#1C7B3A' };
 
 export function ShelfIcon({ name, size = 36, isSelected = false }) {
   const ring = isSelected ? ' ring-2 ring-vx-fg ring-offset-2 ring-offset-vx-panel-raised' : '';

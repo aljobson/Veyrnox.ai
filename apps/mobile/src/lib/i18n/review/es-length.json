@@ -1878,10 +1878,22 @@
     "ratio": 1.67
   },
   {
+    "id": "library.type.music",
+    "english": "Songs",
+    "translation": "Canciones",
+    "ratio": 1.8
+  },
+  {
     "id": "library.view.grid",
     "english": "Grid",
     "translation": "Cuadrícula",
     "ratio": 2.5
+  },
+  {
+    "id": "libsrc.title.music",
+    "english": "Songs",
+    "translation": "Canciones",
+    "ratio": 1.8
   },
   {
     "id": "menu.toolDirectory",
@@ -3612,6 +3624,12 @@
     "ratio": 1.67
   },
   {
+    "id": "music.title",
+    "english": "Songs",
+    "translation": "Canciones",
+    "ratio": 1.8
+  },
+  {
     "id": "music.tab.songs",
     "english": "Songs",
     "translation": "Canciones",
@@ -4338,10 +4356,10 @@
     "ratio": 1.63
   },
   {
-    "id": "beat.library.title",
-    "english": "Add from Music Library",
-    "translation": "Añadir desde la biblioteca de música",
-    "ratio": 1.64
+    "id": "beat.library.open",
+    "english": "Songs",
+    "translation": "Canciones",
+    "ratio": 1.8
   },
   {
     "id": "beat.library.retry",

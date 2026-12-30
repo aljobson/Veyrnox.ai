@@ -20,10 +20,9 @@ import { useCatalog } from '../../_lib/useCatalog';
 import { readOwnerProof } from '../../../../lib/ownerProofOverlay.mjs';
 import { useOwnerProofCatalogState } from '../../_lib/useOwnerProofModels.js';
 import { mergeHydrated, shouldPoll, withAccountList } from '../../_lib/jobWindow';
-import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
+import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, libraryItems, readView } from '../../_lib/libraryFilter';
 import { readFavourites, toggleFavourite, reconcileFavourites } from '../../_lib/favourites';
 import { fetchLibraryFavourites, pushFavourite } from '../../_lib/librarySync';
-import { collapseMusicVideos } from '../../_lib/musicVideoGroup.mjs';
 import { hydrateFromHistory, hydrateRows, hydrationLog, markHydrated, serverRow } from '../../_lib/libraryRows';
 import { useLibraryRefresh } from '../../_lib/useLibraryRefresh';
 import { FilmLibraryMasters } from '../../_components/film/FilmLibraryMasters';
@@ -171,7 +170,7 @@ export default function Library() {
     const log = hydratedRef.current;
     let cancelled = false;
     (async () => {
-      const window_ = collapseMusicVideos(rowsRef.current).slice(0, visible);
+      const window_ = libraryItems(rowsRef.current).slice(0, visible);
       const now = Date.now();
       const { results, done } = await hydrateRows(window_, log, {
         fetchJson: gatewayFetch,
@@ -191,7 +190,7 @@ export default function Library() {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
     if(!actor)return;
     // The shots of a music video are not shown here, so they are not polled here either.
-    const polled = new Set(collapseMusicVideos(rows).filter((r, i) => shouldPoll(r, i, visible)).map((r) => r.job_id));
+    const polled = new Set(libraryItems(rows).filter((r, i) => shouldPoll(r, i, visible)).map((r) => r.job_id));
     if (!polled.size) return;
     // Give up rather than hammer a server that is not answering. Every tick
     // costs one authenticated RPC per in-flight row plus an asset call for any
@@ -239,7 +238,7 @@ export default function Library() {
 
   const { loadOlder, loadingOlder, olderError } = useOlderLibraryJobs({ actor, nextCursor, setNextCursor, setRows, setVisible, pageSize: PAGE });
 
-  const items = collapseMusicVideos(rows);
+  const items = libraryItems(rows);
   // Kept apart from `rows`: a read already on its way back must not bring a deleted card back.
   const [deleted, setDeleted] = useState([]);
   const onDeleted = (id) => {
@@ -262,7 +261,7 @@ export default function Library() {
   const pickedClips = picked.filter(isVideo);
   const mixed = mixedShapes(pickedClips);
   // Audio the user ticked comes first in the picker, then the rest of the Library's.
-  const audios = [...picked.filter(isAudio), ...rows.filter((r) => r.state === 'succeeded' && isAudio(r) && !selected.includes(r.job_id))];
+  const audios = [...picked.filter(isAudio), ...items.filter((r) => r.state === 'succeeded' && isAudio(r) && !selected.includes(r.job_id))];
   const editCredits = models.find((m) => m.id === 'clip-edit')?.credits ?? null;
 
   function onEditSubmitted(job) {
@@ -361,7 +360,7 @@ export default function Library() {
       {mixed && <p role="alert" className="max-w-[1400px] mx-auto px-4 sm:px-8 pb-4 text-sm text-vx-danger">{t('app.editor.sheet.error.mixed_aspect')}</p>}
       <section id="library-assets" className="max-w-[1400px] mx-auto scroll-mt-24 px-4 sm:px-8 pb-12">
         {/* Nothing cached and the account list not answered yet is still loading, not an empty Library. */}
-        {!historyLoaded || (listLive === null && rows.length === 0) ? <LibrarySkeleton view={view} /> : list.length === 0 ? <LibraryEmpty models={models} fresh={shapedRows.length === 0} filtered={filtered} onClear={clearFilters} /> : (
+        {!historyLoaded || (listLive === null && rows.length === 0) ? <LibrarySkeleton view={view} /> : list.length === 0 ? <LibraryEmpty models={models} fresh={rows.length === 0 || (shapedRows.length === 0 && deleted.length > 0)} filtered={filtered} onClear={clearFilters} /> : (
           <div className={view === 'list' ? 'grid max-w-3xl grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 xl:gap-4'}>
             {list.map((r) => (
               <LibraryJobCard key={r.job_id} onDeleted={r.music_video ? undefined : onDeleted} list={view === 'list'} row={r} models={models} starred={favourites.includes(r.job_id) || !!r.member_ids?.some((id) => favourites.includes(id))} onStar={() => { const on = (r.member_ids ?? []).filter((id) => favourites.includes(id)); for (const id of on.length ? on : [r.job_id]) star(id); }}
@@ -388,7 +387,7 @@ export default function Library() {
       {/* What you made comes first; saved edits and this browser's own files follow it. */}
       <EditorLibraryRenders visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
       <FilmLibraryMasters visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
-      <DeviceLibrary visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && !favOnly} kind={kind} />
+      <DeviceLibrary visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && !favOnly} kind={kind === 'music' || kind === 'sound' ? 'audio' : kind} />
 
       {editorOn && selected.length > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-40 border-t border-vx-border bg-vx-panel sm:bottom-0">

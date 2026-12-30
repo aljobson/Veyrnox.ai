@@ -66,9 +66,13 @@ export interface Job {
     readonly asset_expires_at?: string | null;
     // The music video press this job belongs to (ADR-0381).
     readonly music_video?: { readonly id: string; readonly part: 'shot' | 'join'; readonly ordinal: number | null; readonly song_title: string | null };
+    // The song in the Music area this file belongs to. Songs owns it: it is opened and trashed there, not deleted here.
+    readonly music_song?: MusicSongRef;
     // Set on a music video's card: every job it stands for.
     readonly member_ids?: readonly string[];
 }
+
+export interface MusicSongRef { readonly id: string; readonly trashed: boolean }
 
 export interface JobPage {
     readonly jobs: Job[];
@@ -241,7 +245,7 @@ export const mediaApi = (api: ApiClient) => ({
         });
     },
     getJob: (id: string) =>
-        api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; output_type?: 'editor-render' | 'clip-edit'; render_id?: string | null; output_kind?: Kind; model_name?: string }>(`/api/v1/jobs/${encodeURIComponent(id)}`),
+        api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; music_song?: MusicSongRef; output_type?: 'editor-render' | 'clip-edit'; render_id?: string | null; output_kind?: Kind; model_name?: string }>(`/api/v1/jobs/${encodeURIComponent(id)}`),
     listJobs: (cursor?: JobPage['next']) => {
         const q = new URLSearchParams({ limit: '24' });
         if (cursor) {

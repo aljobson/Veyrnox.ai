@@ -6,7 +6,7 @@ import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import { mediaApi, type Job } from '../../lib/media';
-import { collapseMusicVideos, jobHref } from '../../lib/music/video/library';
+import { libraryItems, jobHref } from '../../lib/music/video/library';
 import { ds } from '../../theme';
 import { JobThumb, useAssetLinks } from '../JobThumb';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
@@ -26,7 +26,7 @@ export function LatestCreations() {
     useEffect(() => {
         let live = true;
         mediaApi(api).listJobs().then(
-            page => { if (live) setLatest({ owner, jobs: collapseMusicVideos(page.jobs).filter(hasPicture).slice(0, SHOWN) }); },
+            page => { if (live) setLatest({ owner, jobs: libraryItems(page.jobs).filter(hasPicture).slice(0, SHOWN) }); },
             () => { /* The figures above stand on their own. */ },
         );
         return () => { live = false; };

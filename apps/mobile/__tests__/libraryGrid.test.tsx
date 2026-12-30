@@ -159,11 +159,27 @@ test('a plain server error leaves Try again enabled at once', async () => {
     const retry = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('recovery.retry'))[0];
     expect(retry.props.accessibilityState.disabled).toBe(false);
 });
+test('songs and sounds filter apart, and a song in the Music Trash is not listed', async () => {
+    mockModality = 'text-to-audio';
+    const audio = (id: string, over: Partial<Job>): Job => ({ ...row(id, 'succeeded'), output_kind: 'audio', ...over });
+    await render([audio('song', { model_id: 'ace-step', music_song: { id: 's1', trashed: false } }), audio('effect', { model_id: 'elevenlabs-sfx-v2' }),
+        audio('gone', { model_id: 'ace-step', music_song: { id: 's2', trashed: true } })]);
+    const press = (label: string) => act(async () => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    const listed = () => mockList.data.map((j: Job) => j.job_id);
+    expect(listed()).toEqual(['song', 'effect']);
+    await press(t('library.type.music')); expect(listed()).toEqual(['song']);
+    await press(t('library.type.sound')); expect(listed()).toEqual(['effect']);
+});
+test('only trashed songs reads as an empty Library, not as filters that hide things', async () => {
+    await render([{ ...row('gone', 'succeeded'), output_kind: 'audio', music_song: { id: 's', trashed: true } }]);
+    expect(mockList.data).toHaveLength(0);
+    expect(mockList.ListEmptyComponent.type.name).toBe('LibraryEmpty');
+});
 test('switching to an empty type filter and back keeps today first after older pages load', async () => {
     const today = [row('today-running', 'running'), row('today-done', 'succeeded')];
     await render(today, { before: '2026-11-14', before_id: 'today-done' });
     const press = (label: string) => act(async () => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-    await press(t('library.type.audio'));
+    await press(t('library.type.music'));
     expect(mockList.data).toHaveLength(0);
     // An empty filtered list reaches its end at once, so older pages load while it is shown.
     mockMedia.listJobs.mockResolvedValueOnce({ jobs: [{ ...row('nov-10', 'succeeded'), created_at: '2026-11-10' }], next: null });

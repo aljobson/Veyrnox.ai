@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { kindOfRow, filterRows, readView, VIEW_KEY } from '../app/veyrnox/_lib/libraryFilter.js';
+import { kindOfRow, filterRows, libraryItems, readView, VIEW_KEY } from '../app/veyrnox/_lib/libraryFilter.js';
 
 const MODELS = [{ id: 'seedream-4', kind: 'image' }, { id: 'wan-2.5-kie', kind: 'video' }, { id: 'ace-step', kind: 'audio' }];
 const ROWS = [
@@ -26,6 +26,26 @@ test('state and type filters combine; an unknown type only shows under All types
     assert.equal(ids({ state: 'succeeded' }), 'ad');
     assert.equal(ids({ state: 'succeeded', kind: 'image' }), 'a');
     assert.equal(ids({ state: 'failed', kind: 'image' }), '');
+});
+
+test('Audio is told apart as songs, and as sounds and voices', () => {
+    const rows = [
+        { job_id: 'song', model_id: 'ace-step', mime_type: 'audio/mpeg' },
+        { job_id: 'effect', model_id: 'elevenlabs-sfx-v2', mime_type: 'audio/mpeg' },
+        { job_id: 'voice', model_id: 'reader-one', mime_type: 'audio/mpeg' },
+        { job_id: 'saved', model_id: 'suno-sounds', mime_type: 'audio/mpeg', music_song: { id: 's', trashed: false } },
+        { job_id: 'clip', model_id: 'wan-2.5-kie', mime_type: 'video/mp4' },
+    ];
+    const models = [...MODELS, { id: 'reader-one', kind: 'audio', modality: 'text-to-speech' }];
+    const ids = (kind) => filterRows(rows, { kind }, models).map((r) => r.job_id);
+    assert.deepEqual(ids('music'), ['song', 'saved'], 'a creation saved as a song is a song whatever made it');
+    assert.deepEqual(ids('sound'), ['effect', 'voice']);
+});
+
+test('a song in the Music Trash leaves the Library and comes back when it is restored', () => {
+    const row = (trashed) => ({ job_id: 'a', state: 'succeeded', model_id: 'ace-step', music_song: { id: 's', trashed } });
+    assert.deepEqual(libraryItems([row(true), ROWS[1]]).map((r) => r.job_id), ['b']);
+    assert.equal(libraryItems([row(false)]).length, 1);
 });
 
 test('the saved layout is read safely', () => {

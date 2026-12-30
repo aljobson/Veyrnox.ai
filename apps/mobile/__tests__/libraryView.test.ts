@@ -166,3 +166,11 @@ test('shape filter excludes unknown and ambiguous videos except under All shapes
     expect(filterJobs(jobs, { state: 'all', kind: 'video', shape: 'portrait', favourites: null }, kinds).map(j => j.job_id)).toEqual([A]);
     expect(filterJobs(jobs, { state: 'all', kind: 'video', shape: 'all', favourites: null }, kinds)).toHaveLength(3);
 });
+
+test('a voice whose model id does not say so is under Sounds & voices, by the catalog modality', () => {
+    const models = [model('reader-one', 'text-to-speech')];
+    const voice = job({ model_id: 'reader-one', output_kind: 'audio' });
+    const listed = (kind: 'music' | 'sound') => filterJobs([voice], { state: 'all', kind, favourites: null }, kindMap(models), models);
+    expect(listed('sound')).toHaveLength(1);
+    expect(listed('music')).toHaveLength(0);
+});

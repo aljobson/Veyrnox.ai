@@ -40,7 +40,7 @@ export default {
   "beatAi.placed": "AI parts added to your song.",
   "beatAi.failed": "This did not work. Your Credits will be returned.",
   "beatAi.held": "A result is held for review.",
-  "beatAi.library": "Results also stay in your Music library.",
+  "beatAi.library": "Results also stay in your Songs.",
   "beatAi.error": "Could not complete the request. Try again.",
   "beatAi.offline": "AI parts need a connection.",
   "beatAi.signedOut": "Sign in again to continue. Your request is kept here.",
