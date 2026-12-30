@@ -103,8 +103,8 @@ export function winsHighlights(data) {
     ];
 }
 
-/** Finished creations that have a real picture, clip or sound to show. Held and expired files are left out. */
-export const previewable = jobs => (Array.isArray(jobs) ? jobs.filter(job => job?.state === 'succeeded' && job.has_asset === true && !job.held) : []);
+/** Finished creations that have a real picture, clip or sound to show. Held and expired files, and songs in Trash, are left out. */
+export const previewable = jobs => (Array.isArray(jobs) ? jobs.filter(job => job?.state === 'succeeded' && job.has_asset === true && !job.held && !job.music_song?.trashed) : []);
 export const onDay = (jobs, date) => jobs.filter(job => typeof job.created_at === 'string' && new Date(job.created_at).toISOString().slice(0, 10) === date);
 // The list reads newest first from just before this moment; the zero id keeps the next day's first creation out.
 export const dayJobsPath = date => `/jobs?limit=50&before=${nextDay(date)}T00:00:00.000Z&before_id=00000000-0000-0000-0000-000000000000`;

@@ -248,7 +248,7 @@ export function MusicSongActions({
           ) : null}
           {canOrganize ? (
             <Link ref={!canViewLineage && !canShare && !canDownload && !canPublish && !canCover && !canExtend && !canReplace && !canAddSection && !canReuse && !canStems && !canTargetStem && !canAddTrack && !canCrop && !canRender && !canStudio && !canEditor ? firstItemRef : undefined} role="menuitem" href="/app/music/library" className={itemClass}>
-              Organize in Music Library
+              Organize in Songs
             </Link>
           ) : null}
           {typeof onSoundcloud === 'function' ? <button type="button" role="menuitem" onClick={() => { setOpen(false); onSoundcloud(); }} className={itemClass}>{t('app.music.soundcloud.menu')}</button> : null}

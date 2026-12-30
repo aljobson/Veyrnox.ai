@@ -1995,7 +1995,7 @@ test('F12-H2 private Library creates a workspace and moves two owned songs atomi
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/music/library');
-  await expect(page.getByRole('heading', { name: 'Music Library' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Songs', exact: true, level: 1 })).toBeVisible();
   const storageNotice = page.getByRole('region', { name: 'Browser storage notice' });
   await storageNotice.waitFor({ state: 'visible' });
   await storageNotice.locator('[data-storage-dismiss]').click();
@@ -2024,7 +2024,7 @@ test('F12-H2 private Library creates a workspace and moves two owned songs atomi
   await expect(page.getByRole('heading', { name: 'Trash is empty.' })).toBeVisible();
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(page.getByText(longTitle)).toBeVisible();
-  const search = page.getByRole('searchbox', { name: 'Search Music Library' });
+  const search = page.getByRole('searchbox', { name: 'Search songs' });
   await search.fill('missing title');
   await expect(page.getByText('Nothing matches this private view.')).toBeVisible();
   await search.fill('');
@@ -2334,7 +2334,7 @@ test('F06-H1 private song actions expose real lineage and organization only', as
   const actions = page.getByRole('button', { name: 'More actions for Night harbour lineage' });
   await actions.click();
   await expect(page.getByRole('menuitem', { name: 'View version lineage' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Organize in Music Library' })).toHaveAttribute('href', '/app/music/library');
+  await expect(page.getByRole('menuitem', { name: 'Organize in Songs' })).toHaveAttribute('href', '/app/music/library');
   await expect(page.getByRole('menuitem', { name: /cover|extend|share|download/i })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'View version lineage' }).click();
   const lineage = page.getByRole('region', { name: 'Version lineage' });
@@ -2392,7 +2392,7 @@ test('F06-E2 action menu arrows, outside click and long hash-linked history rema
   const trigger = page.getByRole('button', { name: 'More actions for Thirty recoverable branches ✨' });
   await trigger.click();
   const viewLineage = page.getByRole('menuitem', { name: 'View version lineage' });
-  const organize = page.getByRole('menuitem', { name: 'Organize in Music Library' });
+  const organize = page.getByRole('menuitem', { name: 'Organize in Songs' });
   await expect(viewLineage).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(organize).toBeFocused();

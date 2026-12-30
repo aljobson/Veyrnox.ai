@@ -29,15 +29,15 @@ export function MusicLibrary() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div><p className="text-sm font-semibold text-vx-accent">Persistent in this browser</p><h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Music Library</h1><p className="mt-3 text-vx-fg-body">Every candidate remains traceable to its original request and charge.</p></div>
+        <div><p className="text-sm font-semibold text-vx-accent">Persistent in this browser</p><h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Songs</h1><p className="mt-3 text-vx-fg-body">Every candidate remains traceable to its original request and charge.</p></div>
         <p className="font-vx-mono text-sm text-vx-money">{state?.credits ?? '—'} preview credits</p>
       </div>
 
       <div className="mt-8 flex flex-col gap-3 rounded-2xl border border-vx-border bg-vx-panel p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Filter music library">
+        <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Filter songs">
           {FILTERS.map((item) => <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)} className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold ${filter === item.value ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted hover:bg-vx-panel-raised hover:text-vx-fg'}`}>{item.label}</button>)}
         </div>
-        <label className="sr-only" htmlFor="music-library-search">Search Music Library</label>
+        <label className="sr-only" htmlFor="music-library-search">Search songs</label>
         <input id="music-library-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search titles and directions" className="min-h-11 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none sm:max-w-xs" />
       </div>
 

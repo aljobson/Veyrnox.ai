@@ -215,7 +215,7 @@ function useGenerated(signedIn) {
           const page = await gatewayFetch(started ? jobsPagePath(cursor, 48) : '/jobs?limit=48');
           if (cancelled) return;
           if (!Array.isArray(page.jobs)) throw new Error('invalid_page');
-          queue.push(...page.jobs.filter(job => job.state === 'succeeded' && job.has_asset && !job.held));
+          queue.push(...page.jobs.filter(job => job.state === 'succeeded' && job.has_asset && !job.held && !job.music_song?.trashed));
           cursor = page.next || null; started = true;
         }
         const found = [];

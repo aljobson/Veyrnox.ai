@@ -86,6 +86,14 @@ test.each([{ grid: true }, { kind: 'image' as const }, { kind: 'video' as const 
     await renderAudio(props); expect(text(t('library.useForLipSync'))).toHaveLength(0);
 });
 
+test.each([true, false])('a saved song has an Open in Songs button (grid=%s)', async grid => {
+    const onOpenSong = jest.fn();
+    await renderAudio({ grid, onOpenSong });
+    const button = root.container.queryAll(n => n.props.accessibilityLabel === `${t('library.openInSongs')}, Recording` && n.props.onClick)[0];
+    await act(async () => button.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(onOpenSong).toHaveBeenCalledTimes(1);
+});
+
 const picture = () => root.container.queryAll(n => (n.type as string) === 'LibraryMedia')[0];
 test('a grid tile runs its picture to the card edge and pads only the words', async () => {
     await render();

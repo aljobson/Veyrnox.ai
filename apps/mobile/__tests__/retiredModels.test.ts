@@ -1,4 +1,5 @@
 // @ts-ignore shared plain JavaScript
+import { audioHalf } from '../../../lib/audioHalf.mjs';
 import { RETIRED_MODELS } from '../../../lib/retiredModels.js';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
@@ -25,7 +26,8 @@ const all = { state: 'all', favourites: null } as const;
 describe.each(retired)('%s is retired', (id, { name, kind }) => {
     const job = old(id, name, kind);
     test('the Library keeps its filter and buttons', () => {
-        for (const k of ['image', 'video', 'audio'] as const) expect(filterJobs([job], { ...all, kind: k }, kinds)).toHaveLength(k === kind ? 1 : 0);
+        const shelf = kind === 'audio' ? audioHalf(job) : kind;
+        for (const k of ['image', 'video', 'music', 'sound'] as const) expect(filterJobs([job], { ...all, kind: k }, kinds)).toHaveLength(k === shelf ? 1 : 0);
         expect(canReuse(job, kinds)).toBe(true);
         expect(canSchedule(job, kinds)).toBe(kind !== 'audio');
         expect(canReuse({ ...job, held: true }, kinds)).toBe(false);

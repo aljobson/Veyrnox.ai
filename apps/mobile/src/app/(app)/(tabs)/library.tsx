@@ -1,7 +1,7 @@
 import { useOwnerProofCatalog } from '../../../lib/useOwnerProofModels';
 import { useLibraryShapes } from '../../../lib/useLibraryShapes';
 import { SHAPE_FILTERS, shapeMeasurementIds, type ShapeFilter } from '../../../lib/libraryView';
-import { collapseMusicVideos, jobHref } from '../../../lib/music/video/library';
+import { libraryItems, songHref, jobHref } from '../../../lib/music/video/library';
 import { MusicVideoFacts } from '../../../components/music/video/MusicVideoFacts';
 import { useMusicAvailable } from '../../../lib/music/useMusicAvailable';
 import { loadJobSongCovers } from '../../../lib/music/songCovers';
@@ -83,9 +83,9 @@ export default function Library() {
     const [focused, setFocused] = useState(false);
     const [shapeRefreshKey, setShapeRefreshKey] = useState(0);
     const [active, setActive] = useState(AppState.currentState === 'active');
-    const measurementIds = shapeMeasurementIds(collapseMusicVideos(jobs ?? []), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, visibleShapeIds);
+    const measurementIds = shapeMeasurementIds(libraryItems(jobs ?? []), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, visibleShapeIds, models);
     const shapedJobs = useLibraryShapes(api, jobs ?? [], measurementIds, kinds, getCacheUser(), focused && active, shapeRefreshKey);
-    const shown = useMemo(() => filterJobs(collapseMusicVideos(shapedJobs.filter(job => !deleted.includes(job.job_id))), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds), [deleted, shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds]);
+    const shown = useMemo(() => filterJobs(libraryItems(shapedJobs.filter(job => !deleted.includes(job.job_id))), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, models), [deleted, shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds, models]);
 
     const [unreachable, setUnreachable] = useState(false);
     const [olderFailed, setOlderFailed] = useState(false);
@@ -95,7 +95,7 @@ export default function Library() {
     const retentionPending = useRef(new Set<string>());
     const unresolved = useRef(new Map<string, number>());
     const [, wakePoll] = useState(0);
-    const hasWork = inFlightIds(collapseMusicVideos(jobs ?? [])).length > 0 || unresolved.current.size > 0;
+    const hasWork = inFlightIds(libraryItems(jobs ?? [])).length > 0 || unresolved.current.size > 0;
     const failures = useRef(0);
     const version = useRef(0);
     const jobsRef = useRef(jobs); jobsRef.current = jobs;
@@ -151,7 +151,7 @@ export default function Library() {
             let changed = false;
             try {
                 // One read for a music video, not one for each of its shots.
-                await Promise.all(inFlightIds(collapseMusicVideos(jobsRef.current ?? [])).map(async id => {
+                await Promise.all(inFlightIds(libraryItems(jobsRef.current ?? [])).map(async id => {
                     try {
                         const before = jobsRef.current?.find(j => j.job_id === id)?.state;
                         const status = await mediaApi(api).getJob(id);
@@ -325,7 +325,8 @@ export default function Library() {
     // Videos are small thumbnails, three across; everything else is two.
     const columns = view !== 'grid' ? 1 : kindFilter === 'video' ? 3 : 2;
     // Said once when the filters leave nothing to show.
-    const noMatch = !failed && !!jobs && jobs.length > 0 && shown.length === 0;
+    const narrowed = !!jobs && jobs.length > 0 && (activeFilters.length > 0 || !!next);
+    const noMatch = !failed && narrowed && shown.length === 0;
     useAnnouncement(noMatch ? t(next ? 'library.noMatchOlder' : 'library.noMatch') : null, { everywhere: true });
 
     return (
@@ -376,7 +377,7 @@ export default function Library() {
                     refreshing={refreshing}
                     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={styles.accentInk.color} colors={[styles.accentInk.color]} />}
                     ListEmptyComponent={
-                        jobs && jobs.length > 0 ? (
+                        narrowed ? (
                             <View style={styles.noMatch}>
                                 <Text variant="body" tone="tertiary">{next ? t('library.noMatchOlder') : t('library.noMatch')}</Text>
                                 {activeFilters.length > 0 ? <Text variant="footnote" tone="secondary">{activeFilters.join(' · ')}</Text> : null}
@@ -397,9 +398,12 @@ export default function Library() {
                         const name = video ? video.song_title || t('app.music.video.title') : item.label || names.get(item.model_id) || item.model_name || item.model_id;
                         // As on the creation's own screen (ADR-0119): only a finished creation that has a file.
                         // A music video's card stands for several jobs, so it is deleted on its own screen.
-                        const onDelete = !video && item.state === 'succeeded' && item.has_asset ? () => void confirmDelete(item.job_id) : undefined;
+                        // Songs owns a saved song, so it is trashed there: a Delete here would only be refused (used_by_music).
+                        const song = item.music_song;
+                        const onDelete = !video && !song && item.state === 'succeeded' && item.has_asset ? () => void confirmDelete(item.job_id) : undefined;
                         const row = <LibraryItem models={offers}
                             onDelete={onDelete}
+                            onOpenSong={song ? () => router.push(songHref(song.id)) : undefined}
                             job={item}
                             musicVideo={!!video}
                             facts={video && focused && active && visibleShapeIds.includes(item.job_id) ? <MusicVideoFacts id={video.id} done={video.part === 'join' && item.state === 'succeeded'} /> : undefined}

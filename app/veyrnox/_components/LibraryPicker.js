@@ -96,7 +96,7 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
     const nextPage = async () => {
       const page = await limitedFetch(started ? jobsPagePath(cursor, 48) : '/jobs?limit=48', closed.signal);
       if (!Array.isArray(page.jobs) || (cursor && page.next && jobsPagePath(cursor) === jobsPagePath(page.next))) throw new Error('invalid_page');
-      queue.push(...page.jobs.filter((j) => j.state === 'succeeded' && j.has_asset && !j.held
+      queue.push(...page.jobs.filter((j) => j.state === 'succeeded' && j.has_asset && !j.held && !j.music_song?.trashed
         && (!j.output_kind || j.output_kind === wanted)));
       cursor = page.next || null; started = true;
     };
