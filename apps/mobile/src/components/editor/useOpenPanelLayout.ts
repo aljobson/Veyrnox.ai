@@ -3,7 +3,7 @@ import { Keyboard, Platform, type LayoutChangeEvent, type View } from 'react-nat
 
 /** The panel's share of the space it splits with the picture, and its limits in points. */
 const SHEET_SHARE = 0.55, SHEET_MIN = 180, SHEET_MAX = 420;
-const PICTURE_MIN = 72, PICTURE_MAX = 240;
+const PICTURE_MIN = 56, PICTURE_MAX = 240;
 /** The picture gives up height for the playback row, but never below this. */
 const PICTURE_COMFORT = 160, PLAYBACK_ROW = 48;
 /** Used until the screen has been measured: header above the workspace, tool rows and tab bar below it. */

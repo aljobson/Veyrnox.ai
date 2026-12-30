@@ -69,7 +69,7 @@ import { exportUnavailable } from '../../lib/editorServerExport';
 import { EDITOR_EXPORT_GATE as exportGate } from '../../lib/editorExportGate';
 import { ServerExportSheet } from './ServerExportSheet';
 import { LocalExportSheet } from './LocalExportSheet';
-import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet'; import { useOpenPanelLayout } from './useOpenPanelLayout';
+import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet'; import { useOpenPanelLayout } from './useOpenPanelLayout'; import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 import { SimpleEditorBar, SimpleEditorSheet, SimpleEditorTray, type SheetRow, type SimpleSheetName, type SimpleDockTab } from './SimpleEditorChrome';
 import { EditorTour } from './EditorTour';
 import { useFirstOpenNotices } from './useFirstOpenNotices';
@@ -886,7 +886,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         {advanced || panelOpen ? <EditorToolSheet inline={advanced} wide={advanced && budget.wideShort} minHeight={budget.wideShort ? undefined : budget.panelMin} bottom={sheetBottom} height={sheetHeight}
             rail={advanced ? <ToolRail tool={tool} setTool={setTool} /> : undefined}>
         {!advanced && panelOpen ? <View style={styles.simplePanelHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('editorSimple.closePanel')} onPress={() => setPanelOpen(false)} style={({ pressed }) => [styles.simplePanelClose, pressed && styles.pressed]}><Icon name="close" size={24} tint={styles.headerActionText.color} /></Pressable></View> : null}
-        <ScrollView style={styles.inspector} contentContainerStyle={styles.inspectorContent} keyboardShouldPersistTaps="handled">
+        <KeyboardFormScrollView testID="editor-tool-panel" style={styles.inspector} contentContainerStyle={styles.inspectorContent}>
             {selectedMedia?.kind === 'video' && (tool === 'media' || tool === 'generate') ? <Seedance25EditorActions key={selectedMedia.id} uri={localMediaUris[selectedMedia.id]} assetId={selectedMedia.id.startsWith('j-') ? selectedMedia.id.slice(2) : undefined} /> : null}
             {tool === 'canvas' ? <AdjustPanel {...panelProps} /> : null}
             {tool === 'media' ? <MediaPanel {...panelProps} /> : null}
@@ -911,7 +911,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             {tool === 'brand' ? <WorkflowPanel {...brandProps} /> : null}
             {tool === 'markers' ? <MarkersPanel {...panelProps} /> : null}
             {tool === 'adjust' ? <AdjustPanel {...panelProps} /> : null}
-        </ScrollView>
+        </KeyboardFormScrollView>
         </EditorToolSheet> : null}
         </View>
         {firstOpen.shown === 'tour' ? <EditorTour onDone={firstOpen.finishTour} /> : null}

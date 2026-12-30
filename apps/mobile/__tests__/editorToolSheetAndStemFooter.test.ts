@@ -7,6 +7,9 @@ describe('editor tool panels sit in a bottom sheet', () => {
     it('renders the inspector inside EditorToolSheet, not as an inline flex sibling', () => {
         expect(screen).toMatch(/<EditorToolSheet[\s\S]*styles\.inspector[\s\S]*<\/EditorToolSheet>/);
     });
+    it('scrolls the field being typed in into view when the panel gets shorter', () => {
+        expect(screen).toMatch(/<KeyboardFormScrollView testID="editor-tool-panel"/);
+    });
     it('keeps the five-tab simple dock available while its tool panel is open', () => {
         expect(screen).toMatch(/\{advanced \? null : <SimpleEditorBar/);
         expect(screen).not.toMatch(/\{advanced \|\| panelOpen \? null : <SimpleEditorBar/);

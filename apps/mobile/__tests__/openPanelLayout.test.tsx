@@ -19,10 +19,10 @@ describe('the picture stays above an open tool panel', () => {
     it.each([
         ['a large iPhone', PRO_MAX], ['a small iPhone', SMALL],
         ['a large iPhone while typing', { ...PRO_MAX, keyboard: 346 }], ['a small iPhone while typing', { ...SMALL, keyboard: 260 }],
-        ['a tablet', { workspace: 1000, below: 190, pictureTop: 49, keyboard: 0 }],
+        ['a small iPhone while typing, with the save row showing', { ...SMALL, workspace: 369, keyboard: 260 }], ['a tablet', { workspace: 1000, below: 190, pictureTop: 49, keyboard: 0 }],
     ])('on %s', (_name, space) => {
         expect(pictureBottom(space)).toBeLessThanOrEqual(sheetTop(space) + 1);
-        expect(openPanelLayout(space).previewHeight).toBeGreaterThanOrEqual(90);
+        expect(openPanelLayout(space).previewHeight).toBeGreaterThanOrEqual(56);
         expect(openPanelLayout(space).sheetHeight).toBeGreaterThanOrEqual(180);
     });
     it('keeps the playback row in view as well when there is room', () => {
