@@ -5,6 +5,7 @@ import { SafeKeyboardFormScrollView } from '../src/components/SafeContentScrollV
 import { CreateComposer } from '../src/components/create/CreateComposer';
 import { ChatComposerDeck, COMPOSER_MIN_HEIGHT, composerMaxHeight } from '../src/components/chat/ChatComposerDeck';
 import type { ChatModel } from '../src/lib/chat';
+import type { ChatImage } from '../src/lib/chatAttach';
 import { CHAT_DRAFT_MAX } from '../src/lib/chatLongText';
 import { plural, t } from '../src/lib/i18n';
 
@@ -79,9 +80,24 @@ describe('LLM Chat', () => {
         expect(box().minHeight).toBeLessThanOrEqual(70);
         expect(labelled(plural('chat.sendPrice', 1))).toBeDefined();
         expect(labelled(t('chat.make.title'))).toBeUndefined();
-        await keyboard('keyboardDidHide');
-        expect(box().minHeight).toBe(COMPOSER_MIN_HEIGHT);
-        expect(labelled(t('chat.make.title'))).toBeDefined();
+    });
+
+    test('keeps Send in reach on a phone held sideways once the keyboard closes', async () => {
+        windowHeight(PHONE_SIDEWAYS);
+        const image = { id: 'i', assetId: 'a', preview: null } as unknown as ChatImage;
+        await act(async () => root.render(cloneElement(deck, { draft: '', images: [image] })));
+        const within = (node: any, testID: string) => { for (; node; node = node.parent) if (node.props?.testID === testID) return true; return false; };
+        const directionOf = (testID: string) => RN.StyleSheet.flatten(root.container.queryAll(n => n.props.testID === testID)[0]?.props.style)?.flexDirection;
+        // About 174 points are left between the chat's own bar and the app's tabs: one row of tools, then the box beside Send.
+        expect(box().maxHeight).toBeLessThanOrEqual(70);
+        expect(directionOf('chat-composer-main')).toBe('row');
+        expect(within(labelled(plural('chat.sendPrice', 1)), 'chat-composer-main')).toBe(true);
+        // Every tool stays, in the row above the box, and an attached picture shares that row.
+        expect(directionOf('chat-composer-setup')).toBe('row');
+        for (const label of [t('chat.make.title'), t('agentStudios.addSubject'), t('chat.attach.imageN', { n: '1' })])
+            expect(within(labelled(label), 'chat-composer-setup')).toBe(true);
+        // The line under the box would push it down, and the price is already beside Send.
+        expect(root.container.queryAll(n => n.type === 'Text' && n.children.includes(plural('chat.perReply', 1)))).toHaveLength(0);
     });
 
     test('puts a warning under the message box, not beside Send, on a phone held sideways', async () => {
