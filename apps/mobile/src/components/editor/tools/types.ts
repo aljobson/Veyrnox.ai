@@ -6,6 +6,7 @@ import type { OriginalAudioActions } from './useOriginalAudio';
 import type { CaptionActions } from './useCaptionActions';
 import type { TextActions } from './useTextActions';
 import type { SpeedActions } from './useSpeedActions';
+import type { ClipPictures } from '../useClipPicture';
 import type { DocumentCommitResult } from '../../../lib/editorDocumentGate';
 import type { Canvas, Clip, EditorTrack, Media, Selection, TextClip, Timeline, TrackKind } from '../../../lib/nativeEditorModel';
 import type { ProjectDocument } from '../../../lib/editorBridge';
@@ -23,7 +24,7 @@ export type ToolPanelProps = {
     textActions?: TextActions; captionActions?: CaptionActions;
     speechCaptionActions?: EditorSpeechCaptionActions;
     motionProcessingActions?: EditorMotionProcessingActions;
-    personMaskActions?: EditorPersonMaskActions;
+    personMaskActions?: EditorPersonMaskActions; pictures?: ClipPictures;
     timeline: Timeline; selection: Selection | null; selected: Clip | TextClip | undefined;
     selections: Selection[]; selectedMedia: Media | undefined; selectedTrack: EditorTrack | undefined;
     patchSelected(patch: Partial<Clip & TextClip>): void; applyTimeline(timeline: Timeline): boolean;

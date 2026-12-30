@@ -1,4 +1,4 @@
-import { shortLength, stripTiles, stripWindow, waveformBars } from '../src/lib/timelineStrip';
+import { pictureAt, shortLength, stripTiles, stripWindow, waveformBars } from '../src/lib/timelineStrip';
 import { pullTrimHandle } from '../src/lib/editorTimeline';
 import { emptyTimeline, type Clip, type Timeline } from '../src/lib/nativeEditorModel';
 
@@ -74,5 +74,26 @@ describe('waveformBars', () => {
         const bars = waveformBars([.5], 1000, 8000, { from: 3000, to: 3400 });
         expect([bars[0].left, bars.at(-1)!.left, bars.length]).toEqual([2000, 2396, 100]);
         expect(waveformBars([.5], 1000, 400, { from: 3000, to: 3400 })).toEqual([]);
+    });
+});
+
+describe('the picture behind a panel', () => {
+    const media = { a: { id: 'a', kind: 'video', frames: 300 }, b: { id: 'b', kind: 'video', frames: 300 } };
+    const project = (video: Clip[], hidden = false) => ({ fps: 30, media, video, tracks: [{ id: 'main', hidden }] }) as unknown as Timeline;
+    const first = clip({ mediaId: 'a', trackId: 'main', start: 0, len: 60, in: 30 }), second = clip({ mediaId: 'b', trackId: 'main', start: 90, len: 60, in: 0 });
+    test('is the clip under the playhead, at the moment of its file on screen', () => {
+        expect(pictureAt(project([first, second]), 15)).toEqual({ media: media.a, seconds: 1.5 });
+        expect(pictureAt(project([first, second]), 120)).toEqual({ media: media.b, seconds: 1 });
+    });
+    test('is the nearest clip in a gap or past the end, and nothing without a visible clip', () => {
+        expect(pictureAt(project([first, second]), 85)?.media).toBe(media.b);
+        expect(pictureAt(project([first, second]), 900)?.media).toBe(media.b);
+        expect(pictureAt(project([first], true), 10)).toBeNull(); expect(pictureAt(project([]), 0)).toBeNull();
+    });
+    test('is the video itself, not a picture or title laid over it', () => {
+        const over = clip({ mediaId: 'b', trackId: 'over', start: 0, len: 60, in: 0 }), tl = { ...project([over, first]), tracks: [{ id: 'main' }, { id: 'over' }] } as unknown as Timeline;
+        expect(pictureAt(tl, 15)?.media).toBe(media.a);
+        const title = { ...tl, media: { ...media, b: { ...media.b, kind: 'graphic' } }, tracks: [{ id: 'over' }, { id: 'main' }] } as unknown as Timeline;
+        expect(pictureAt(title, 15)?.media.id).toBe('a');
     });
 });

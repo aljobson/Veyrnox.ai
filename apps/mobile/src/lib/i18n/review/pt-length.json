@@ -4992,6 +4992,24 @@
     "ratio": 1.67
   },
   {
+    "id": "editorCaptionTools.tab.presets",
+    "english": "Presets",
+    "translation": "Predefinições",
+    "ratio": 1.86
+  },
+  {
+    "id": "editorCaptionTools.size",
+    "english": "Size",
+    "translation": "Tamanho",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorCaptionTools.style.typewriter",
+    "english": "Typewriter",
+    "translation": "Máquina de escrever",
+    "ratio": 1.9
+  },
+  {
     "id": "editorCover.textPlaceholder",
     "english": "Add text",
     "translation": "Adicionar texto",

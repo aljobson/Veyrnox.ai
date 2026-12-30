@@ -94,3 +94,12 @@ export function watchStrip(key: string, uri: string, listener: () => void, deps?
 
 /** Pictures of someone's files must not outlive their session, so an account change drops them. */
 export function clearStrips() { entries.clear(); }
+
+/** One moment of a file, sharp enough to fill a card. */
+export async function readPicture(uri: string, seconds: number, signal: AbortSignal, deps?: Deps): Promise<VideoThumbnail | undefined> {
+    const player = await loadVideo(uri, deps, signal);
+    try {
+        const at = Math.min(seconds, Math.max(0, player.duration - 0.05));
+        return (await timeout(player.generateThumbnailsAsync([at], { maxWidth: 640, maxHeight: 360 }), signal))[0];
+    } finally { player.release(); }
+}

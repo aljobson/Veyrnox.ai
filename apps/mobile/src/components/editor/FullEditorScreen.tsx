@@ -1,6 +1,7 @@
 import { Seedance25EditorActions } from '../Seedance25Actions';
 import { MotionPanel } from './tools/MotionPanel'; import { MaskPanel } from './tools/MaskPanel';
 import { useMotionActions } from './tools/useMotionActions'; import { useMaskActions } from './tools/useMaskActions';
+import { captionTextEdit } from '../../lib/editorCaptionEdit';
 import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
 import { useTextActions } from './tools/useTextActions'; import { createSpeedActions } from './tools/useSpeedActions';
@@ -421,9 +422,13 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             style: DEFAULT_TEXT_STYLE, ...(caption ? { caption: true } : {}) }; if (!applyTimeline({ ...timeline, seq, text: [...timeline.text, item] })) return;
         setSelection({ track: 'text', id: item.id });
         setSelections([{ track: 'text', id: item.id }]); setTool(caption ? 'captions' : 'text'); };
-    const addText = () => addOverlay('title'), addTextToTrack = (trackId: string) => addOverlay('title', trackId), addCaption = () => addOverlay('caption'); const updateSelectedText = (text: string) => { if (selection?.track !== 'text') return;
-        const value = text.slice(0, 1000);
-        applyTimeline(updateClip(timeline, selection, { text: value, ...(selected && 'text' in selected && value !== selected.text && selected.words?.length ? { words: [] } : {}) })); };
+    const addText = () => addOverlay('title'), addTextToTrack = (trackId: string) => addOverlay('title', trackId), addCaption = () => addOverlay('caption');
+    // Titles and captions share one edit, so timed words follow the new text whichever panel it is typed in.
+    const updateSelectedText = (text: string) => {
+        if (selection?.track !== 'text') return;
+        const edit = captionTextEdit(timeline, selection.id, text);
+        if ('refused' in edit) setProblem(t(edit.refused.key, edit.refused.params)); else applyTimeline(edit.timeline);
+    };
     const patchSelected = (patch: Partial<Clip & TextClip>) => { if (!selection) return; applyTimeline(updateClip(timeline, selection, patch)); };
     const adjustStart = (delta: number) => { if (selection) { const next = moveItems(timeline, [selection], selection, delta, undefined, false, frameStore.get()); if (next) applyTimeline(next);
         } };
@@ -759,7 +764,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         audioActions, originalAudio, timeline, selection, selected, textActions, captionActions, patchSelected, applyTimeline, availableMedia, addMediaToTimeline, libraryPending, replacing,
         setLibraryKind, choosePhotos, chooseFiles, filesPending: fileImport.status === 'waiting', openAssetPacks, selections, selectClip, openVoiceover, openGenerate, addTimelineTrack,
         addText, updateSelectedText, addCaption, setFrame, addTimelineMarker, setPlaying, currentDocument, selectedMedia, selectedTrack,
-        canMove, moveSelection, removeSelection, adjustStart, adjustLength, speedActions, document, markDocument, canvas, updateCanvas, updateTrack, };
+        canMove, moveSelection, removeSelection, adjustStart, adjustLength, speedActions, document, markDocument, canvas, updateCanvas, updateTrack,
+        pictures: { uris: localMediaUris, links: thumbLinks, cacheKey: projectId, playhead: frameStore.get } };
     // Account saving off or unreadable: the save button has its own row, so its longer text is never cut and Export never moves.
     // Until something is known to be saved it is a quiet Save, and in its own row it shows the same words as VoiceOver.
     const nothingToSay = !dirty && saveStatus === '';

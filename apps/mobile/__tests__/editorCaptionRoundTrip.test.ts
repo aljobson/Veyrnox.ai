@@ -30,7 +30,7 @@ test('project chain matches web after every atomic edit', () => {
     const range = { first: `${cutSource}:0`, last: `${cutSource}:1` };
     step(native.transcriptCut(tl, range, 'all'), cutTranscriptRange(web, range, 'all'));
     step(native.lyricsAlign(tl, 'Stay here', source), alignLyricCaptions(web, 'Stay here', source));
-    step(native.captionStyleAll(tl, 'web'), applyCaptionStyle(web, { ...TEXT_DEFAULTS, color: '#ffe66d', backgroundOpacity: .7 }));
+    step(native.captionStyleAll(tl, { color: '#ffe66d', backgroundOpacity: .7 }), applyCaptionStyle(web, { ...TEXT_DEFAULTS, color: '#ffe66d', backgroundOpacity: .7 }));
     for (const format of ['srt', 'vtt'] as const) expect(parseCaptions(exportCaptions(tl, format), format)).toEqual(parseCaptions(exportCaptions(web, format), format));
 });
 test('subtitle exports normalise word gaps and trimmed words exactly as web', () => {

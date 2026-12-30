@@ -5106,6 +5106,18 @@
     "ratio": 1.67
   },
   {
+    "id": "editorCaptionTools.style.glow",
+    "english": "Glow",
+    "translation": "Свечение",
+    "ratio": 2
+  },
+  {
+    "id": "editorCaptionTools.style.softGlow",
+    "english": "Soft glow",
+    "translation": "Мягкое свечение",
+    "ratio": 1.67
+  },
+  {
     "id": "editorCover.save",
     "english": "Save",
     "translation": "Сохранить",

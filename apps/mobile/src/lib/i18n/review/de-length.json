@@ -5376,6 +5376,18 @@
     "ratio": 2
   },
   {
+    "id": "editorCaptionTools.style.glow",
+    "english": "Glow",
+    "translation": "Leuchten",
+    "ratio": 2
+  },
+  {
+    "id": "editorCaptionTools.style.softGlow",
+    "english": "Soft glow",
+    "translation": "Sanftes Leuchten",
+    "ratio": 1.78
+  },
+  {
     "id": "editorCover.save",
     "english": "Save",
     "translation": "Speichern",

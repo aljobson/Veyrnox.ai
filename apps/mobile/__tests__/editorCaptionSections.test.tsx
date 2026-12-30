@@ -2,6 +2,7 @@ import { FullEditorScreen } from '../src/components/editor/FullEditorScreen';
 import { nearLimit } from './fixtures/editorNearLimit';
 import { documentProblem } from '../src/lib/editorDocumentGate';
 import { act, useLayoutEffect, useState } from 'react';
+import { t } from '../src/lib/i18n';
 import { createRoot, type Root } from 'test-renderer';
 import { CaptionsPanel, TranscriptPanel } from '../src/components/editor/tools/CaptionsPanels';
 import { useCaptionActions, type CaptionActions } from '../src/components/editor/tools/useCaptionActions';
@@ -86,7 +87,7 @@ test('transcript selection replaces video multiselection; refused cut keeps rang
 test('word section is caption-only, all buttons named, trimmed start increments one frame', async () => {
     timed(); const tl = doc.timeline as Timeline; selected = { track: 'text', id: tl.text[0].id };
     tl.text[0] = { ...tl.text[0], len: 30, text: 'Hello', words: [{ text: 'Hello', start: -270, len: 300 }] };
-    await act(async () => root.render(<Harness />)); await press('Word 1: Hello'); await press('Increase Word start');
+    await act(async () => root.render(<Harness />)); await press('Content'); await press('Word 1: Hello'); await press('Increase Word start');
     expect((doc.timeline as Timeline).text[0].words![0].start).toBe(-269);
     const controls = root.container.queryAll(n => typeof n.props.onClick === 'function');
     expect(controls.every(n => !!n.props.accessibilityLabel)).toBe(true);
@@ -94,40 +95,64 @@ test('word section is caption-only, all buttons named, trimmed start increments 
     expect(root.container.queryAll(n => n.children.includes('Word timing'))).toHaveLength(0);
 });
 
-test('caption styles come before automatic captions and the file buttons', async () => {
+const labels = () => root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string').map(n => n.props.accessibilityLabel as string);
+const chosen = (label: string) => root.container.queryAll(n => n.props.accessibilityState?.selected && n.props.accessibilityLabel === label).length;
+test('the words stay on top while the tabs swap between looks, details and content', async () => {
     timed(); const timeline = doc.timeline as Timeline; selected = { track: 'text', id: timeline.text[0].id };
-    const speech = { status: 'idle', error: null, added: 0, sourceLocale: 'en-US', targetLocale: 'es', boundedAudioReady: true,
-        capability: { platform: 'ios', automaticCaptions: true, onDeviceRecognition: true, translation: true },
-        setSourceLocale: () => {}, setTargetLocale: () => {}, generate: () => {}, translate: () => {}, cancel: () => {} } as unknown as EditorSpeechCaptionActions;
-    await act(async () => root.render(<Harness speech={speech} />));
-    const labels = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string').map(n => n.props.accessibilityLabel as string);
-    const at = (label: string) => { expect(labels).toContain(label); return labels.indexOf(label); };
-    expect(at('Words')).toBeLessThan(at('Neon'));
-    expect(at('Neon')).toBeLessThan(at('Serif'));
-    expect(at('Serif')).toBeLessThan(at('Import captions'));
-    const headings = root.container.queryAll(n => n.children.some(child => child === 'Automatic captions' || child === 'All captions')).map(n => n.children[0]);
-    expect(headings.indexOf('All captions')).toBeLessThan(headings.indexOf('Automatic captions'));
+    await act(async () => root.render(<Harness />));
+    expect(labels().indexOf('Words')).toBeLessThan(labels().indexOf('Neon')); expect(labels()).not.toContain('Import captions');
+    await press('Style'); expect(labels()).toEqual(expect.arrayContaining(['Words', 'Serif', 'Size', 'Outline width'])); expect(labels()).not.toContain('Neon');
+    await press('Content'); expect(labels()).toEqual(expect.arrayContaining(['Words', 'Import captions', 'Add caption at playhead'])); expect(labels()).not.toContain('Serif');
 });
 
-test('caption preset picker applies a visible preset to every caption in one edit', async () => {
+test('a project without captions opens on the ways to make them, and stays there when they arrive', async () => {
+    mockPick.mockResolvedValue({ text: body, name: 'a.srt' }); await act(async () => root.render(<Harness />));
+    expect(labels()).toContain('Import captions'); expect(labels()).not.toContain('Presets');
+    await press('Import captions'); expect(chosen('Content')).toBe(1); expect(labels()).toContain('Import captions');
+});
+
+test('one tap gives a whole look to every caption in one edit, and the card shows as chosen', async () => {
     timed(); const timeline = doc.timeline as Timeline;
     timeline.text.push({ ...timeline.text[0], id: 't2', start: 61 });
-    await act(async () => root.render(<Harness />));
+    await act(async () => root.render(<Harness />)); expect(chosen('Highlight')).toBe(0);
     await press('Neon');
     expect(history).toHaveLength(1);
-    expect((doc.timeline as Timeline).text.map(item => item.style)).toEqual([
-        expect.objectContaining({ color: '#32d6c5', background: '#101827', backgroundOpacity: .78 }),
-        expect.objectContaining({ color: '#32d6c5', background: '#101827', backgroundOpacity: .78 }),
-    ]);
-    expect(root.container.queryAll(n => n.props.accessibilityLabel === 'Neon' && n.props.accessibilityState?.selected)).toHaveLength(1);
+    const neon = expect.objectContaining({ style: expect.objectContaining({ color: '#32d6c5', background: '#101827', backgroundOpacity: .78 }), wordStyle: { mode: 'none', color: '#ffe66d' } });
+    expect((doc.timeline as Timeline).text).toEqual([neon, neon]); expect(chosen('Neon')).toBe(1);
+    await press('Neon'); expect(history).toHaveLength(1);
+    await press('Karaoke'); expect((doc.timeline as Timeline).text.map(item => item.wordStyle?.mode)).toEqual(['karaoke', 'karaoke']); expect([chosen('Neon'), chosen('Karaoke')]).toEqual([0, 1]);
+});
+
+test('size, height and word display change every caption, and each keeps the rest of its look', async () => {
+    timed(); const timeline = doc.timeline as Timeline;
+    timeline.text.push({ ...timeline.text[0], id: 't2', start: 61, words: [], wordsEstimated: true, style: { ...TEXT_DEFAULTS, color: '#ff8bd1' } });
+    await act(async () => root.render(<Harness />)); await press('Style');
+    const slide = (label: string) => act(async () => root.container.queryAll(n => n.props.accessibilityLabel === label && typeof n.props.onAccessibilityAction === 'function')[0]
+        .props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    const { size, y } = timeline.text[0]; await slide('Size'); await slide('Height on the picture'); await press('Karaoke');
+    const text = (doc.timeline as Timeline).text;
+    for (const item of text) { expect(item.size).toBe(size + 1); expect(item.y).toBeCloseTo(y - .01, 5); expect(item.wordStyle?.mode).toBe('karaoke'); expect(item.words).toHaveLength(2); }
+    expect(text[1].style).toMatchObject({ color: '#ff8bd1' }); expect(history).toHaveLength(3);
+});
+
+const swatch = (hex: string, field = t('editorText.color')) => root.container.queryAll(n => n.props.accessibilityLabel === `Colour ${hex}` && n.props.accessibilityHint === field && typeof n.props.onClick === 'function');
+const paint = async (hex: string) => { expect(swatch(hex)).toHaveLength(1); await act(async () => swatch(hex)[0].props.onClick({ nativeEvent: {} })); };
+const painted = (hex: string) => swatch(hex).filter(n => n.props.accessibilityState.selected).length;
+test('sliders show the spread of captions that differ, and the shared style button only appears then', async () => {
+    timed(); const timeline = doc.timeline as Timeline, first = { ...timeline.text[0], size: 6, style: { ...TEXT_DEFAULTS } }; selected = { track: 'text', id: first.id };
+    timeline.text = [first, { ...first, id: 't2', start: 61, size: 10, style: { ...TEXT_DEFAULTS, strokeWidth: 5 } }];
+    await act(async () => root.render(<Harness />)); await press('Style');
+    const reads = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.accessibilityRole === 'adjustable')[0].props.accessibilityValue.text;
+    expect(reads('Size')).toBe('6–10'); expect(reads('Height on the picture')).toMatch(/^\d+%$/); expect(labels()).toContain('Use this caption\'s style for all');
+    await press('Use this caption\'s style for all'); expect(labels()).not.toContain('Use this caption\'s style for all');
 });
 
 test('a font, emphasis or colour changes every caption at once and leaves the rest of its style alone', async () => {
     timed(); const timeline = doc.timeline as Timeline, plain = { ...timeline.text[0], id: 't8', start: 200, caption: false, words: [], wordsEstimated: true };
     timeline.text[0] = { ...timeline.text[0], style: { ...TEXT_DEFAULTS, backgroundOpacity: .7 } };
     timeline.text.push({ ...timeline.text[0], id: 't2', start: 61, style: { ...TEXT_DEFAULTS, strokeWidth: 5 } }, plain);
-    await act(async () => root.render(<Harness />));
-    await press('Georgia'); expect(history).toHaveLength(1); await press('Italic'); await press('Bold'); await press('Colour #ffe66d');
+    await act(async () => root.render(<Harness />)); await press('Style');
+    await press('Georgia'); expect(history).toHaveLength(1); await press('Italic'); await press('Bold'); await paint('#ffe66d');
     const look = { font: 'Georgia', italic: true, weight: 'normal', color: '#ffe66d' }, text = (doc.timeline as Timeline).text;
     expect(text[0].style).toMatchObject({ ...look, backgroundOpacity: .7 }); expect(text[1].style).toMatchObject({ ...look, strokeWidth: 5 });
     expect(text[2].style).toEqual(plain.style);
@@ -137,13 +162,12 @@ test('a font, emphasis or colour changes every caption at once and leaves the re
 test('captions that differ show no choice, and any choice then applies to all of them', async () => {
     timed(); const timeline = doc.timeline as Timeline, first = timeline.text[0];
     timeline.text = [{ ...first, style: { ...TEXT_DEFAULTS, italic: true } }, { ...first, id: 't2', start: 61, style: { ...TEXT_DEFAULTS, color: '#ffe66d', font: 'Georgia' } }];
-    await act(async () => root.render(<Harness />));
-    const chosen = (label: string) => root.container.queryAll(n => n.props.accessibilityState?.selected && n.props.accessibilityLabel === label).length;
-    expect(['Georgia', 'Italic', 'Colour #ffffff', 'Colour #ffe66d'].map(chosen)).toEqual([0, 0, 0, 0]);
-    await press('Colour #ffffff'); await press('Italic');
+    await act(async () => root.render(<Harness />)); await press('Style');
+    expect([...['Georgia', 'Italic'].map(chosen), ...['#ffffff', '#ffe66d'].map(painted)]).toEqual([0, 0, 0, 0]);
+    await paint('#ffffff'); await press('Italic');
     expect((doc.timeline as Timeline).text.map(item => item.style)).toEqual([expect.objectContaining({ color: '#ffffff', italic: true }), expect.objectContaining({ color: '#ffffff', italic: true })]);
-    expect(history).toHaveLength(2); await press('Colour #ffffff'); expect(history).toHaveLength(2);
-    expect(['Italic', 'Colour #ffffff'].map(chosen)).toEqual([1, 1]);
+    expect(history).toHaveLength(2); await paint('#ffffff'); expect(history).toHaveLength(2);
+    expect([chosen('Italic'), painted('#ffffff')]).toEqual([1, 1]);
 });
 
 // Exercise the real session and command wiring in addition to the isolated asynchronous hook cases.
@@ -229,7 +253,7 @@ test('multiword lyric refusal displays the actual token in a translated sentence
 
 test('share takes no import lock and a save completes while sharing is pending', async () => {
     let resolve!: () => void; mockShare.mockReturnValue(new Promise<void>(r => { resolve = r; }));
-    await screen(webSequenceV3()); await press('Captions');
+    await screen(webSequenceV3()); await press('Captions'); await press('Content');
     await act(async () => { button('Share SRT').props.onClick({ nativeEvent: {} }); });
     expect(mockSession.sync.imports).toBe(0);
     const snapshot = mockShare.mock.calls[0][0].body;
@@ -272,13 +296,13 @@ test('sharing disables Share and Import while caption editing controls remain en
     timeline.text.push(legacyPhoneCaptions().text[1]); timeline.seq = Math.max(timeline.seq, 2);
     expect(documentProblem(doc)).toBeNull();
     let resolve!: () => void; mockShare.mockReturnValue(new Promise<void>(r => { resolve = r; }));
-    await act(async () => root.render(<Harness />));
+    await act(async () => root.render(<Harness />)); await press('Content');
     const lyrics = root.container.queryAll(n => n.props.accessibilityLabel === 'Lyrics' && typeof n.props.onChangeText === 'function')[0];
     await act(async () => lyrics.props.onChangeText('Hello world'));
     let pending!: Promise<void>;
     await act(async () => { pending = actions.share('srt'); });
     for (const label of ['Share SRT', 'Share VTT', 'Import captions']) expect(button(label).props.accessibilityState.disabled).toBe(true);
-    for (const label of ['Align lyrics', 'Caption style for all']) expect(button(label).props.accessibilityState.disabled).toBe(false);
+    expect(button('Align lyrics').props.accessibilityState.disabled).toBe(false);
     expect(actions.sharing).toBe(true); expect(actions.busy).toBe(false);
     await act(async () => root.render(<Harness transcript />)); await press('Word 1: Hello');
     expect(button('Share transcript (.txt)').props.accessibilityState.disabled).toBe(true);
@@ -290,7 +314,7 @@ test('sharing disables Share and Import while caption editing controls remain en
     await act(async () => { resolve(); await pending; });
     expect(actions.sharing).toBe(false);
     expect(button('Share transcript (.txt)').props.accessibilityState.disabled).toBe(false);
-    await act(async () => root.render(<Harness />));
+    await act(async () => root.render(<Harness />)); await press('Content');
     for (const label of ['Share SRT', 'Share VTT', 'Import captions']) expect(button(label).props.accessibilityState.disabled).toBe(false);
 });
 test.each([undefined, false])('legacy rows with caption=%s can be converted one at a time alongside caption entries', async caption => {
@@ -337,13 +361,13 @@ test('legacy conversion is refused by the real S1 envelope gate without an undo 
     await press('Treat as captions');
     expect(mockSession.currentDocument()).toEqual(document); expect(mockSession.history.canUndo).toBe(false);
 });
-test('pasting long caption text keeps the 1000 character slice and clears stale words', async () => {
+test('pasting long caption text keeps the 1000 character slice and leaves no stale words', async () => {
     await screen(webSequenceV3()); await press('Captions');
     await act(async () => { mockSession.setSelection({ track: 'text', id: 't3' }); });
     const input = root.container.queryAll(n => n.props.accessibilityLabel === 'Words' && typeof n.props.onChangeText === 'function')[0];
     await act(async () => input.props.onChangeText('x'.repeat(1200)));
     const caption = (mockSession.currentDocument()!.timeline as Timeline).text[0];
-    expect(caption.text).toBe('x'.repeat(1000)); expect(caption.words).toEqual([]);
+    expect(caption.text).toBe('x'.repeat(1000)); expect(caption.words?.map(word => word.text)).toEqual(['x'.repeat(1000)]);
     await press('Undo'); expect((mockSession.currentDocument()!.timeline as Timeline).text[0].text).toBe('Hello world');
 });
 

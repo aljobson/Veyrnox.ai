@@ -2706,6 +2706,12 @@
     "ratio": 2.07
   },
   {
+    "id": "editorCaptionTools.tab.presets",
+    "english": "Presets",
+    "translation": "إعدادات مسبقة",
+    "ratio": 1.86
+  },
+  {
     "id": "projects.smartCutBatch.fail",
     "english": "Needs retry",
     "translation": "يحتاج إلى إعادة المحاولة",

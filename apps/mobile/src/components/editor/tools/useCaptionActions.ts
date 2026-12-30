@@ -6,8 +6,8 @@ import type { ProjectDocument } from '../../../lib/editorBridge';
 import type { FrameStore } from '../editorFrameStore';
 import { pickCaptionFile, shareCaptionFile } from '../../../lib/editorCaptionFiles';
 import { captionTextEdit, treatAsCaptions, importCaptionText, captionExport, wordEdit, wordStyleEdit, wordsDistribute, wordsClear, transcriptCut,
-    transcriptCorrect, lyricsAlign, captionStyleAll, captionsLook, type CaptionResult, type TranscriptSelection } from '../../../lib/editorCaptionEdit';
-import type { TextLook } from '../../../lib/editorTextEdit';
+    transcriptCorrect, lyricsAlign, captionStyleAll, captionsLook, captionsPlace, captionsPreset, captionsWords, type CaptionLook, type CaptionResult, type TranscriptSelection } from '../../../lib/editorCaptionEdit';
+import type { CaptionPreset } from '../../../lib/editorCaptionPresets';
 import { captionMerge, captionSplit, captionsCase, captionsRegroup, captionsWithoutPunctuation, type CaptionCase } from '../../../lib/editorCaptionShape';
 export function useCaptionActions({ timeline, selection, applyTimeline, setProblem, setSelection, setSelections, frameStore, beginImport, currentDocument, getEpoch }: {
     timeline: Timeline; selection: Selection | null; applyTimeline(tl: Timeline): boolean; setProblem(message: string | null): void;
@@ -82,8 +82,11 @@ export function useCaptionActions({ timeline, selection, applyTimeline, setProbl
         letterCase: (mode: CaptionCase) => { commit(captionsCase(current(), mode)); },
         withoutPunctuation: () => { commit(captionsWithoutPunctuation(current())); },
         regroup: (count: number) => { if (commit(captionsRegroup(current(), count))) { setSelection(null); setSelections([]); } },
-        look: (change: TextLook) => commit(captionsLook(current(), change)),
-        styleAll: (style: TextClip['style'] | 'web') => commit(captionStyleAll(current(), style)),
+        look: (change: CaptionLook) => commit(captionsLook(current(), change)),
+        place: (change: Partial<Pick<TextClip, 'size' | 'y'>>) => commit(captionsPlace(current(), change)),
+        words: (change: Partial<NonNullable<TextClip['wordStyle']>>) => commit(captionsWords(current(), change)),
+        preset: (preset: CaptionPreset) => commit(captionsPreset(current(), preset)),
+        styleAll: (style: TextClip['style']) => commit(captionStyleAll(current(), style)),
     };
 }
 export type CaptionActions = ReturnType<typeof useCaptionActions>;

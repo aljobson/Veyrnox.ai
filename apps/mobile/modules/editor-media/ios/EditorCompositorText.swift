@@ -91,7 +91,7 @@ extension EditorCompositor {
       .shadow: shadow, .strokeColor: color(style["stroke"] as? String ?? "#000000"), .strokeWidth: -CGFloat(strokeWidth),
       .underlineStyle: style["underline"] as? Bool == true ? NSUnderlineStyle.single.rawValue : 0])
     if let ranges = presentation["ranges"] as? [[String: Any]] {
-      let highlight = color((item["wordStyle"] as? [String: Any])?["color"] as? String ?? "#00e5ff")
+      let highlight = color((item["wordStyle"] as? [String: Any])?["color"] as? String ?? "#ffe66d")
       for range in ranges { if let from = range["from"] as? Int, let to = range["to"] as? Int, from >= 0, to > from, to <= attributed.length { attributed.addAttribute(.foregroundColor, value: highlight, range: NSRange(location: from, length: to - from)) } }
     }
     let lineHeight = size * CGFloat(number(style["lineHeight"]) ?? 1.2), maxWidth = CGFloat(width) * 0.92

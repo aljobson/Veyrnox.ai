@@ -1,5 +1,5 @@
 import { sourceFrame } from '../../../../app/veyrnox/_lib/editorSpeed.mjs';
-import type { Clip, Media } from './nativeEditorModel';
+import type { Clip, Media, Timeline } from './nativeEditorModel';
 
 /** One square picture on a clip: where it sits, and the moment of the source file it shows. */
 export type StripTile = { index: number; left: number; width: number; seconds: number };
@@ -24,6 +24,20 @@ export function stripTiles(clip: Clip, media: Pick<Media, 'frames'> | undefined,
         const frame = sourceFrame(source, Math.min(clip.len - 1, left / ppf));
         return { index, left, width: Math.min(STRIP_TILE, width - left), seconds: Math.min(end, Math.max(0, frame)) / fps };
     });
+}
+
+/** The clip seen at a frame, and the moment of its file on screen then. Between clips, the nearest one stands in. */
+export function pictureAt(timeline: Timeline, frame: number): { media: Media; seconds: number } | null {
+    const hidden = new Set(timeline.tracks.filter(track => track.hidden).map(track => track.id));
+    const away = (clip: Clip) => Math.max(0, clip.start - frame, frame - (clip.start + clip.len - 1));
+    // The lowest track is the video itself. Pictures and titles laid over it sit on the tracks above.
+    const level = (clip: Clip) => timeline.tracks.findIndex(track => track.id === clip.trackId);
+    const clip = timeline.video.filter(item => !!item.mediaId && !!timeline.media[item.mediaId] && timeline.media[item.mediaId].kind !== 'graphic' && !(item.trackId && hidden.has(item.trackId)))
+        .sort((a, b) => away(a) - away(b) || level(a) - level(b))[0];
+    if (!clip?.mediaId) return null;
+    const media = timeline.media[clip.mediaId], inside = Math.max(0, Math.min(clip.len - 1, frame - clip.start));
+    const source = sourceFrame({ ...clip, in: clip.in ?? 0 }, inside);
+    return { media, seconds: Math.min(Math.max(0, (media.frames ?? 1) - 1), Math.max(0, source)) / timeline.fps };
 }
 
 /** One bar of a clip's sound: where it sits on the clip, and how loud that moment is (0 to 1). */

@@ -5160,6 +5160,24 @@
     "ratio": 2.67
   },
   {
+    "id": "editorCaptionTools.style.glow",
+    "english": "Glow",
+    "translation": "Resplandor",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorCaptionTools.style.softGlow",
+    "english": "Soft glow",
+    "translation": "Resplandor suave",
+    "ratio": 1.78
+  },
+  {
+    "id": "editorCaptionTools.style.typewriter",
+    "english": "Typewriter",
+    "translation": "Máquina de escribir",
+    "ratio": 1.9
+  },
+  {
     "id": "editorCover.save",
     "english": "Save",
     "translation": "Guardar",

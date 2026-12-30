@@ -391,5 +391,8 @@
   "library.type.music": "Established German term or label: Songs.",
   "libsrc.title.music": "Established German term or label: Songs.",
   "music.title": "Established German term or label: Songs.",
-  "beat.library.open": "Established German term or label: Songs."
+  "beat.library.open": "Established German term or label: Songs.",
+  "editorCaptionTools.style.karaoke": "Established borrowed term, retained in this language.",
+  "editorCaptionTools.style.pop": "Pop is the established German style label.",
+  "editorCaptionTools.style.elegant": "Elegant is the same word in German."
 }

@@ -3,7 +3,7 @@ import type { TextStyle } from 'react-native';
 import { Platform, Text, useWindowDimensions, View } from 'react-native';
 import { BODY_MAX_FONT_SCALE } from '../../lib/a11y';
 import { captionPresentation, WORD_STYLE } from '../../../../../app/veyrnox/_lib/editorWords.mjs';
-import { editorTextOverlayStyles } from '../../lib/editorTextPreview';
+import { editorTextOverlayStyles, textLayers } from '../../lib/editorTextPreview';
 import type { TextClip, Timeline } from '../../lib/nativeEditorModel';
 import { styles } from './fullEditorStyles';
 const splitRows = (value: string) => value.split('\n');
@@ -309,9 +309,9 @@ export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = t
     },[timeline.text,timeline.tracks]);
     const upcoming = new Map<string,{line:string;style:TextStyle}>();
     if (warmAhead && canvas.width>0 && canvas.height>0) for (let ahead=1;ahead<=8 && upcoming.size<24;ahead++) {
-        for (const {item,value} of starts.get(frame+ahead) ?? []) {
-            const layout = editorTextOverlayStyles(item, Platform.OS, {outline:true,customFontReady:!!item.style?.font && !!fontReady?.(item.style.font)});
-            const {geometry,scaled}=geometryFor(item,canvas,layout.text,fontScale);
+        for (const {item,value} of starts.get(frame+ahead) ?? []) for (const layer of textLayers(item)) {
+            const layout = editorTextOverlayStyles(layer, Platform.OS, {outline:true,customFontReady:!!item.style?.font && !!fontReady?.(item.style.font)});
+            const {geometry,scaled}=geometryFor(layer,canvas,layout.text,fontScale);
             for (const line of splitRows(value)) {
                 if (upcoming.size >= 24) break;
                 if (line && !cache.has(geometry+line)) upcoming.set(geometry+line,{line,style:scaled});

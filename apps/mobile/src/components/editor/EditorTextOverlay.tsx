@@ -1,10 +1,19 @@
-import { Platform, Text, View } from 'react-native';
-import { editorTextOverlayStyles } from '../../lib/editorTextPreview';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { editorTextOverlayStyles, textLayers } from '../../lib/editorTextPreview';
 import type { TextClip } from '../../lib/nativeEditorModel';
 import { CaptionWords, CanvasText, type Canvas } from './CaptionWords';
 import { styles } from './fullEditorStyles';
 const captionStyle = { ...styles.previewCaption, position: undefined, bottom: undefined, maxWidth: undefined, fontSize: undefined };
-export function EditorTextOverlay({ item, frame, fontReady, canvas }: { canvas?: Canvas; item: TextClip; frame?: number; fontReady?(family: string): boolean }) {
+type OverlayProps = { canvas?: Canvas; item: TextClip; frame?: number; fontReady?(family: string): boolean };
+export function EditorTextOverlay({ item, ...rest }: OverlayProps) {
+    const layers = textLayers(item);
+    if (layers.length === 1) return <TextLayer item={item} {...rest} />;
+    return <>
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}><TextLayer item={layers[0]} {...rest} /></View>
+        <TextLayer item={layers[1]} {...rest} />
+    </>;
+}
+function TextLayer({ item, frame, fontReady, canvas }: OverlayProps) {
     if (item.caption && item.words?.length && frame !== undefined && frame >= item.start && frame < item.start + item.len) {
         return <CaptionWords canvas={canvas} item={item} frame={frame} fontReady={fontReady} />;
     }

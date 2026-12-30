@@ -29,6 +29,12 @@ export function editorTextPreviewStyle(style: TextClip['style'], size: number, o
         textShadowRadius: shadow ? s.shadowBlur * k : outline ? s.strokeWidth * k : 0,
     };
 }
+/** React Native draws one shadow per text, and the outline is one. A clip with both is drawn twice: its shadow below, its outline on top. */
+export function textLayers<T extends Pick<TextClip, 'style'>>(item: T): readonly T[] {
+    const s = mergedTextStyle(item);
+    if (!(s.shadowOpacity > 0 && s.strokeWidth > 0)) return [item];
+    return [{ ...item, style: { ...s, strokeWidth: 0 } }, { ...item, style: { ...s, shadowOpacity: 0, backgroundOpacity: 0 } }];
+}
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 /** Phone preview geometry for the canonical centre-anchored text coordinates. */
 export function editorTextOverlayStyles(item: Pick<TextClip, 'x' | 'y' | 'size' | 'style'>, os: string,
