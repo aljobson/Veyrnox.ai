@@ -74,7 +74,7 @@ export function ChatComposerDeck(props: Props) {
     const reducedMotion = useReducedMotionResolved();
     const styles = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets();
-    const typing = useKeyboardOpen(), sideways = useSidewaysPhone(), typingSideways = sideways && typing;
+    const typing = useKeyboardOpen(), sideways = useSidewaysPhone();
     const { height } = useWindowDimensions();
     const [deckHeight, setDeckHeight] = useState(0);
     const [sheet, setSheet] = useState(false);
@@ -118,22 +118,21 @@ export function ChatComposerDeck(props: Props) {
     return (
         <View onLayout={e => setDeckHeight(e.nativeEvent.layout.height)}>
             <View style={styles.deck} accessibilityLabel={t('chat.composer.label')}>
-                <View testID="chat-composer-setup" style={sideways && styles.row}>
-                    {typing ? null : <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.setupRow} accessibilityLabel={t('chat.composer.setup')}>
-                        {sideways ? tools : null}
-                        <Chip icon="cpu" trailingIcon="caretDown" label={props.model.name}
-                            accessibilityRole="button" accessibilityLabel={rawText(`${t('chat.model.change')}: ${props.model.name}, ${plural('chat.perReply', props.model.credits_per_reply)}`)}
-                            disabled={props.sending} onPress={props.onModel} />
-                        {thinking !== null ? (
-                            <>
-                                <ReplyOptionChip label={t('chat.opt.standard')} selected={!chosen.thinking} disabled={props.sending} onPress={() => props.onOptions({ ...chosen, thinking: false })} />
-                                <ReplyOptionChip label={t('chat.opt.thinking')} extra={thinking} selected={chosen.thinking} disabled={props.sending} onPress={() => props.onOptions({ ...chosen, thinking: true })} />
-                            </>
-                        ) : null}
-                        {web !== null ? <ReplyOptionChip label={t('chat.opt.web')} extra={web} selected={chosen.web} toggle disabled={props.sending} onPress={() => props.onOptions({ ...chosen, web: !chosen.web })} /> : null}
-                    </ScrollView>}
-                    {typingSideways || (sideways && props.images.length === 0) ? null : <AttachThumbs items={props.images} disabled={props.sending} onRemove={props.onRemoveImage} />}
-                </View>
+                {typing ? null : <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.setupRow} accessibilityLabel={t('chat.composer.setup')}>
+                    {sideways && props.images.length > 0 ? <AttachThumbs inline items={props.images} disabled={props.sending} onRemove={props.onRemoveImage} /> : null}
+                    {sideways ? tools : null}
+                    <Chip icon="cpu" trailingIcon="caretDown" label={props.model.name}
+                        accessibilityRole="button" accessibilityLabel={rawText(`${t('chat.model.change')}: ${props.model.name}, ${plural('chat.perReply', props.model.credits_per_reply)}`)}
+                        disabled={props.sending} onPress={props.onModel} />
+                    {thinking !== null ? (
+                        <>
+                            <ReplyOptionChip label={t('chat.opt.standard')} selected={!chosen.thinking} disabled={props.sending} onPress={() => props.onOptions({ ...chosen, thinking: false })} />
+                            <ReplyOptionChip label={t('chat.opt.thinking')} extra={thinking} selected={chosen.thinking} disabled={props.sending} onPress={() => props.onOptions({ ...chosen, thinking: true })} />
+                        </>
+                    ) : null}
+                    {web !== null ? <ReplyOptionChip label={t('chat.opt.web')} extra={web} selected={chosen.web} toggle disabled={props.sending} onPress={() => props.onOptions({ ...chosen, web: !chosen.web })} /> : null}
+                </ScrollView>}
+                {sideways ? null : <AttachThumbs items={props.images} disabled={props.sending} onRemove={props.onRemoveImage} />}
                 <View testID="chat-composer-main" style={sideways && styles.row}>
                     <View testID="chat-composer-column" style={sideways && styles.column}>
                         <TextField containerStyle={[styles.field, sideways && styles.fieldSideways]} style={[styles.input, input.style]}

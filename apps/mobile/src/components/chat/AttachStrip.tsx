@@ -45,21 +45,19 @@ export function AttachStrip({ items, extra, max = MAX_ATTACHMENTS, disabled, emb
     );
 }
 
-// The pictures chosen for the next reply, each with a remove button.
-export function AttachThumbs({ items, disabled, onRemove }: { readonly items: readonly ChatImage[]; readonly disabled?: boolean; readonly onRemove: (id: string) => void }) {
+// The pictures chosen for the next reply, each with a remove button. Inline, they scroll with the row they are put in.
+export function AttachThumbs({ items, disabled, inline, onRemove }: { readonly items: readonly ChatImage[]; readonly disabled?: boolean; readonly inline?: boolean; readonly onRemove: (id: string) => void }) {
     const styles = useThemedStyles(sheets);
-    return (
-        <ScrollView keyboardShouldPersistTaps="handled" horizontal contentContainerStyle={styles.thumbs}>
-            {items.map((it, i) => (
-                <View key={it.id} style={styles.thumb}>
-                    <Image source={it.preview ? { uri: it.preview } : undefined} style={styles.img} accessibilityLabel={rawText(t('chat.attach.imageN', { n: String(i + 1) }))} />
-                    <Button accessibilityRole="button" accessibilityLabel={rawText(t('chat.attach.removeN', { n: String(i + 1) }))} disabled={disabled} containerStyle={styles.x} style={styles.removeBadge} hitSlop={{ top: 0, right: 0, bottom: 20, left: 20 }} onPress={() => onRemove(it.id)} variant="secondary" size="md" label={t('chat.attach.removeN', { n: String(i + 1) })}>
-                        <Icon name="close" size={16} />
-                    </Button>
-                </View>
-            ))}
-        </ScrollView>
-    );
+    const thumbs = items.map((it, i) => (
+        <View key={it.id} style={styles.thumb}>
+            <Image source={it.preview ? { uri: it.preview } : undefined} style={styles.img} accessibilityLabel={rawText(t('chat.attach.imageN', { n: String(i + 1) }))} />
+            <Button accessibilityRole="button" accessibilityLabel={rawText(t('chat.attach.removeN', { n: String(i + 1) }))} disabled={disabled} containerStyle={styles.x} style={styles.removeBadge} hitSlop={{ top: 0, right: 0, bottom: 20, left: 20 }} onPress={() => onRemove(it.id)} variant="secondary" size="md" label={t('chat.attach.removeN', { n: String(i + 1) })}>
+                <Icon name="close" size={16} />
+            </Button>
+        </View>
+    ));
+    if (inline) return <View style={styles.inline}>{thumbs}</View>;
+    return <ScrollView keyboardShouldPersistTaps="handled" horizontal contentContainerStyle={styles.thumbs}>{thumbs}</ScrollView>;
 }
 
 const sheets = themedStyles((p) => ({
@@ -70,6 +68,7 @@ const sheets = themedStyles((p) => ({
     btnText: { color: p.textPrimary },
     note: { flexShrink: 1 },
     thumbs: { gap: 8, paddingVertical: 4 },
+    inline: { flexDirection: 'row', gap: 8 },
     thumb: { width: 48, height: 48, borderRadius: 8, backgroundColor: p.bgElevated1 },
     img: { width: 48, height: 48, borderRadius: 8 },
     x: { position: 'absolute', top: 0, end: 0, width: MIN_TARGET, height: MIN_TARGET, alignItems: 'flex-end', justifyContent: 'flex-start' },

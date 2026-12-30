@@ -92,10 +92,10 @@ describe('LLM Chat', () => {
         expect(box().maxHeight).toBeLessThanOrEqual(70);
         expect(directionOf('chat-composer-main')).toBe('row');
         expect(within(labelled(plural('chat.sendPrice', 1)), 'chat-composer-main')).toBe(true);
-        // Every tool stays, in the row above the box, and an attached picture shares that row.
-        expect(directionOf('chat-composer-setup')).toBe('row');
+        // Every tool stays, in one scrolling row above the box, and attached pictures scroll with them.
+        const scrollsAbove = (node: any) => { const found: string[] = []; for (node = node?.parent; node; node = node.parent) if (node.props?.horizontal) found.push(node.props.accessibilityLabel); return found; };
         for (const label of [t('chat.make.title'), t('agentStudios.addSubject'), t('chat.attach.imageN', { n: '1' })])
-            expect(within(labelled(label), 'chat-composer-setup')).toBe(true);
+            expect(scrollsAbove(labelled(label))).toEqual([t('chat.composer.setup')]);
         // The line under the box would push it down, and the price is already beside Send.
         expect(root.container.queryAll(n => n.type === 'Text' && n.children.includes(plural('chat.perReply', 1)))).toHaveLength(0);
     });
