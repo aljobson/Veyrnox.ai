@@ -87,3 +87,21 @@ test('splitting in the simple view keeps a clip selected, so Flip still works on
     expect(video).toHaveLength(2);
     expect(video.map((clip: any) => clip.transform?.flipX ?? false)).toEqual([false, true]);
 });
+
+test.each(['video', 'audio', 'text'] as const)('splitting a %s clip in the simple view selects the half under the playhead', async track => {
+    const timeline = emptyTimeline();
+    timeline.seq = 1;
+    const trackId = timeline.tracks.find(item => item.kind === track)!.id;
+    if (track === 'text') timeline.text = [{ id: 't1', trackId, start: 0, len: 60, text: 'Title', x: .5, y: .5, size: 6 }] as typeof timeline.text;
+    else {
+        timeline.media.m = { id: 'm', kind: track, name: 'Scene', frames: 60 };
+        timeline[track] = [{ id: `${track[0]}1`, mediaId: 'm', start: 0, in: 0, len: 60, trackId }];
+    }
+    serverDocument = { ...envelope(timeline), project_id: projectId };
+    await act(async () => root.render(<FullEditorScreen projectId={projectId} />));
+    await act(async () => { mockSession.setSelection({ track, id: `${track[0]}1` }); mockSession.setFrame(30); });
+    await press(t('editor.split'));
+    const halves = (mockSession.document as any).timeline[track];
+    expect(halves).toHaveLength(2);
+    expect(mockSession.selection).toEqual({ track, id: halves.find((clip: any) => clip.start === 30).id });
+});

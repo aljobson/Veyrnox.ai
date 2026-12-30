@@ -416,7 +416,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         const next = splitClip(timeline, selection, frameStore.get());
         if (!next) { setProblem(t('editor.movetheplayheadinsidetheselectedclip')); return; } if (!applyTimeline(next) || advanced) return;
         // The simple view acts on what is on screen: the playhead now shows the second half. The full view keeps the first for copy and paste.
-        const shown: Selection = { track: selection.track, id: `${selection.track[0]}${next.seq}` }; setSelection(shown); setSelections([shown]); };
+        const before = new Set(timeline[selection.track].map(item => item.id)), half = next[selection.track].map(item => item.id).find(id => !before.has(id));
+        if (!half) return; const shown: Selection = { track: selection.track, id: half }; setSelection(shown); setSelections([shown]); };
     const paste = () => { const result = pasteClipboard(timeline, clipboard, frameStore.get(), advanced && ripple === 'all'); if (!result) return; if (!applyTimeline(result.timeline)) return;
         setSelections(result.selections); setSelection(result.selections.at(-1) ?? null); };
     const toggleMultiSelect = () => { setMultiSelect((value) => !value); if (multiSelect && selection) setSelections([selection]); };
