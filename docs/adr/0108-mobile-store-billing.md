@@ -247,6 +247,6 @@ Android keeps its wording and its behaviour. Packs are unchanged. The dashboard 
 
 ## Amendment 18 (2026-12-30): who refunds a purchase made in the app
 
-Decided by the owner. The Refund Policy now says that Apple or Google handles refund requests for anything bought in the app, under its own rules, because it took the payment. It says where to ask, that a refund removes the paid features and unused Credits that came with the purchase, and that statutory rights are not affected. The 14-day steps on that page and in the Terms are for website purchases.
+Decided by the owner. The Refund Policy now says that Apple or Google handles refund requests for anything bought in the app, under its own rules, because it took the payment. It says where to ask, that a refund removes the paid features and unused Credits that came with the purchase, and that statutory rights are not affected. Our own refund steps on that page and in the Terms (packs, Credit Subscriptions, the Publish Plan and Cinema Pass) now start with "Website purchases", so the two never promise different refunds for one purchase.
 
 Only the wording changes. A store refund still reaches us through RevenueCat and settles as this ADR already describes.

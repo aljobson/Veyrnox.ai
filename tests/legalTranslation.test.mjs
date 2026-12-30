@@ -63,7 +63,7 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 26 December: website page views may be counted in hourly totals (privacy b078, b090-b092; ADR-0321 amendment 1).
 // 28 December: app purchase records go to the companies that process and measure app sales (privacy b078, b093, b094; ADR-0108 amendment 9). No supplier is named.
 // 30 December: Credit Subscriptions also cover weekly plans, and plans bought in the app are stopped in the app store (terms b019-b021, b024; refund b013; ADR-0108 amendments 13 and 15).
-// 30 December: Apple or Google handles refunds for purchases made in the app (refund b033-b038; ADR-0108 amendment 18).
+// 30 December: Apple or Google handles refunds for purchases made in the app and our own refund steps are for website purchases (refund b009, b015, b020, b023, b033-b038; terms b023, b049; ADR-0108 amendment 18).
 const amendments0317 = {
   terms: { keys: [], previousDate: '17 November 2026', currentDate: '30 December 2026' },
   refund: { keys: ['b033', 'b034', 'b035', 'b036', 'b037'], previousDate: '17 November 2026', currentDate: '30 December 2026' },
@@ -87,12 +87,17 @@ for (const document of LEGAL_DOCUMENTS) {
         b021: 'You can stop renewal at any time from {inline1}. You will not be charged for another cycle, and the current paid cycle continues until its displayed end date.',
         b023: 'For the initial paid cycle, you may request a full cooling-off refund within 14 days only while none of that cycle’s Subscription Credits has been used. If any of those Credits has been used, you can still stop the next renewal. The server checks eligibility and the refund status is not complete until it is confirmed.',
         b024: 'Before checkout you must expressly accept the recurring price and interval, the number of Credits supplied after each confirmed payment, and the no-rollover expiry. The final price including tax is shown before payment.',
+        b049: "If you cancel within 14 days of the first charge, the Pass ends immediately and the unused share of the current paid period is refunded to the original payment method. The page shows when this option is available and the refund is not complete until confirmed.",
       },
       refund: {
         b006: 'Free credits',
         b007: 'The 10 credits granted on sign-up have no cash value, are not refundable in money, and expire 90 days after they are granted if unused. Purchased credits never expire.',
         b011: 'If you joined through someone’s referral link, refunding your first credit pack also reverses the referral reward that purchase earned for them. It does not change your refund.',
         b013: 'You can stop renewal at any time from {inline1}. Your current Subscription Credits remain available only until the paid cycle ends; they do not roll over.',
+        b009: "You can request a full refund of a credit pack within 14 days of purchase, as long as you have not generated anything since that purchase. Once you generate after buying, that purchase can no longer be refunded. Refunds go back to the original payment method, and the credits from that pack are removed from your balance.",
+        b015: "Within 14 days of the initial subscription payment, you can request immediate cancellation and a full refund if none of that cycle’s Subscription Credits has been used. The cycle’s Credits are removed before the refund is sent to the original payment method.",
+        b020: "For a refund request, contact support with your account email and the payment reference. Your statutory rights are not affected.",
+        b023: "If you cancel within 14 days of the first charge, the Pass ends immediately and we refund the unused share of that paid period to the original payment method.",
         b032: 'Refund requests that indicate abuse of the free-credit grant or the service may be declined.',
       },
       privacy: {
@@ -315,5 +320,13 @@ test('refund: Apple or Google handles refunds for purchases made in the app, in 
     for (const part of ['reportaproblem.apple.com', 'Google Play']) assert.ok(messages.b035.includes(part), `${code}/b035: ${part}`);
     const keys = blocks.map(block => block.key);
     assert.equal(keys.indexOf('b033') + 2, keys.indexOf('b008'), `${code}: the section comes before the website refund steps`);
+  }
+});
+
+const websitePurchases = { "en": "Website purchases: ", "de": "Käufe auf der Website: ", "es": "Compras en el sitio web: ", "fr": "Achats sur le site web : ", "pt": "Compras no site: ", "ru": "Покупки на сайте: ", "zh": "网站购买：", "ja": "ウェブサイトでの購入：", "ko": "웹사이트 구매: ", "hi": "वेबसाइट पर की गई खरीद: ", "ar": "المشتريات من الموقع الإلكتروني: " };
+test('terms and refund: our own refund steps are for website purchases, in every language', async () => {
+  for (const { code } of LOCALES) for (const [document, keys] of [['refund', ['b009', 'b015', 'b020', 'b023']], ['terms', ['b023', 'b049']]]) {
+    const { messages } = await legalDocument(code, document);
+    for (const key of keys) assert.ok(messages[key].startsWith(websitePurchases[code]), `${code}/${document}/${key}`);
   }
 });
