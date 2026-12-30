@@ -3655,6 +3655,8 @@ export default {
   "menu.requestFeature": "Suggérer une fonction",
   "menu.featurePrompt": "Que souhaites-tu faire dans l’appli ?",
   "menu.home": "Accueil",
+  "menu.refer": "Parrainez et gagnez",
+  "menu.referHint": "Gagnez jusqu’à {percent}% en crédits",
   "menu.inspire": "Inspiration",
   "menu.library": "Bibliothèque",
   "menu.mcp": "MCP",

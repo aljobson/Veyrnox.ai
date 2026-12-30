@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { isAppLocalePath } from '../../../lib/i18n/localeCookie.mjs';
 import { ThemeToggle } from './ThemeToggle';
-import { Icon } from './Icon';
+import { Icon, IconCard } from './Icon';
 import { ToolIcon } from './ToolIcon';
 import { AllToolsView } from './AllToolsView';
 import { useOddlingsPublic } from './OddlingsPublicFlag';
@@ -16,7 +16,7 @@ import { LanguageMenu } from './LanguageMenu';
 import { useI18n } from '../../../components/I18nProvider';
 
 // A visible menu keeps every destination reachable on a narrow screen.
-export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Menu', buttonText = '', navLabel = 'Site', activeHref, grouped = false, sharedNav = false, languageMenu = false, feedback = false }) {
+export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Menu', buttonText = '', navLabel = 'Site', activeHref, grouped = false, sharedNav = false, refer = null, languageMenu = false, feedback = false }) {
   const pathname = usePathname() || '/';
   // A route listed twice (Models is primary and in More) appears once.
   const items = useMemo(() => [...new Map(allItems.map((it) => [it.href, it])).values()], [allItems]);
@@ -259,6 +259,7 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
                 ) : (
                   <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{renderLinks(toolItems.length > 0 ? otherItems : items)}</ul>
                 )}
+                {refer && <IconCard href={localHref(refer.href)} onClick={closeMenu} icon="gift" title={refer.label} hint={refer.hint} data-refer-card className="mt-3" />}
                 {/* Signed in: rate the app (only with a configured store listing) and request a feature. */}
                 {feedback && feedbackLinks().map((l) => (
                   <a
