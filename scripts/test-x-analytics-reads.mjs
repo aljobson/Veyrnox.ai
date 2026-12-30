@@ -38,6 +38,9 @@ try {
     await c.query('BEGIN');
     const migration = await readFile(new URL('../packages/db/schema/supabase/0784_x_analytics_reads.sql', import.meta.url), 'utf8');
     await c.query(migration); await c.query(migration);
+    // Accounts other suites left in this database are never due here.
+    await c.query(`INSERT INTO public.social_analytics_sync (account_id, next_sync_at) SELECT id, now() + interval '1 year' FROM public.social_accounts
+        ON CONFLICT (account_id) DO UPDATE SET next_sync_at = EXCLUDED.next_sync_at`);
 
     // A paid X account: everything once, then the last week, with the last month once a week.
     const paid = await connect('twitter', { paid: true });
@@ -72,11 +75,10 @@ try {
     // An unpaid X account waiting its turn never uses up the batch.
     const waiting = await connect('twitter');
     const instagram = await connect('instagram');
-    await claim([]);
+    await c.query(`INSERT INTO public.social_analytics_sync (account_id, next_sync_at) VALUES ($1, now() - interval '1 day')`, [waiting.id]);
     const batch = await claim(['twitter', 'instagram'], { limit: 1 });
     assert.deepEqual(batch.map(row => row.account_id), [instagram.id]);
     assert.equal(batch[0].read_since, null, 'other networks are read as before, with no plan and no start date');
-    assert.ok(waiting.id);
     await rewind(instagram, { okDaysAgo: 0.25, wideDaysAgo: null });
     assert.equal((await claimOne(instagram, 'instagram')).read_since, null);
     assert.equal(await scalar('SELECT wide_read_at AS r FROM public.social_analytics_sync WHERE account_id=$1', [instagram.id]), null);
