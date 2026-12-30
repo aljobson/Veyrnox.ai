@@ -269,7 +269,7 @@ Still not built: competitor tracking, the hashtag tracker, AI caption suggestion
 | X | One image tweet (single upload, 5 MB limit). Video fails the target. |
 | TikTok | One photo post sent as **MEDIA_UPLOAD**: it lands as a draft in the creator's TikTok inbox to finish there, and the target shows "delivered", not "published". Direct posting waits for TikTok's audit. There is no video path in code. |
 | YouTube | One video, uploaded in resumable chunks across sweep ticks, always **public**. The title is the caption text. The Pacific-day upload quota is enforced (0181). |
-| Facebook | One image on the chosen Page (Page token, not the personal profile). Caption up to 4,000 characters. |
+| Facebook | One image, or one video (on in production since 2026-12-30, ADR-0093 amendment 3), on the chosen Page (Page token, not the personal profile). Caption up to 4,000 characters. |
 | Threads | One image on the profile. Container processing is polled across cron ticks; the image is served through the signed media proxy (needs `SOCIAL_MEDIA_PROXY_SECRET`). Caption up to 500 characters. |
 | Pinterest | One image Pin on the chosen owned board. Caption up to 800 characters. |
 | Bluesky | One image post, up to 1,000,000 bytes, caption up to 300 graphemes. Connected with a handle and dedicated app password (not OAuth); Bluesky-hosted accounts only. |

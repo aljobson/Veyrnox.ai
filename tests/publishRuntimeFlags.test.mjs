@@ -101,12 +101,12 @@ test('production and staging expose the paid Publish suite with the shared video
     assert.equal(config.env.staging.vars.REPORT_EMAIL_REPLY_TO, 'support@veyrnox.ai');
 });
 
-// ADR-0093 amendment 2: each network's video is an owner decision, so opening another one has to change this list.
-test('Instagram video is open in production only, and no other network opened with it', () => {
+// ADR-0093 amendments 2 and 3: each network's video is an owner decision, so opening another one has to change this list.
+test('Instagram and Facebook video are open in production only, and no other network opened with them', () => {
     const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
     const networks = ['facebook', 'instagram', 'linkedin', 'tiktok', 'twitter', 'youtube'];
     for (const [vars, switches, open] of [
-        [config.vars, ['instagramVideo', 'tiktokVideo'], ['instagram', 'tiktok', 'youtube']],
+        [config.vars, ['facebookVideo', 'instagramVideo', 'tiktokVideo'], ['facebook', 'instagram', 'tiktok', 'youtube']],
         [config.env.staging.vars, ['tiktokVideo'], ['tiktok', 'youtube']],
     ]) {
         const flags = JSON.parse(vars.PUBLISH_RUNTIME_FLAGS);
