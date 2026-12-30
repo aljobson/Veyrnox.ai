@@ -1,16 +1,19 @@
 import { act, useState } from 'react';
+import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { BestCutSettings } from '../src/components/editor/BestCutSettings';
 import { AutomaticCaptionsSection } from '../src/components/editor/tools/AutomaticCaptionsSection';
 import type { EditorSpeechCaptionActions } from '../src/components/editor/tools/useEditorSpeechCaptions';
-import { Dropdown } from '../src/components/ui/Dropdown';
+import { Dropdown, menuPlacement } from '../src/components/ui/Dropdown';
 import { BEST_CUT_LANGUAGES } from '../src/lib/bestCutPlan';
 import { LANGUAGES } from '../src/lib/language';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
 jest.setTimeout(30000);
 jest.mock('../src/lib/bestCutSettings', () => ({ readBestCutSettings: async () => ({ captions: true, language: 'auto' }), writeBestCutSettings: async () => {} }));
 let root: Root;
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); root = createRoot(); });
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); root = createRoot();
+    // The test host has no layout, so the row reports where it sits on the owner's phone.
+    (RN.View as unknown as { prototype: Record<string, unknown> }).prototype.measureInWindow = (done: (x: number, y: number, w: number, h: number) => void) => done(11, 620, 418, 44); });
 afterEach(async () => { await act(async () => root.unmount()); });
 const controls = () => root.container.queryAll(n => typeof n.props.onClick === 'function' && typeof n.props.accessibilityLabel === 'string');
 const named = (label: string) => controls().filter(n => n.props.accessibilityLabel === label);
@@ -71,4 +74,27 @@ test('choosing the current value only closes the list, and a dropdown disabled w
     expect(rows()).toHaveLength(0);
     await act(async () => root.render(<Dropdown label="Pick" value="a" options={options} onChange={onChange} />));
     expect(rows()).toHaveLength(0);
+});
+
+const phone = { height: 956, top: 62, bottom: 34 };
+test('the list drops below its row and ends on half a language when it has to scroll', () => {
+    const { top, height } = menuPlacement({ x: 11, y: 620, width: 418, height: 44 }, 11, phone);
+    expect(top).toBe(668);
+    expect(height / 44 % 1).toBe(0.5);
+    expect(height / 44).toBeGreaterThan(4);
+    expect(top + height).toBeLessThanOrEqual(phone.height - phone.bottom);
+});
+test('near the bottom the list opens upwards and shows every language that fits', () => {
+    const { top, height } = menuPlacement({ x: 11, y: 800, width: 418, height: 44 }, 11, phone);
+    expect(height).toBe(11 * 44 + 2);
+    expect(top + height).toBe(796);
+});
+test('a short list takes only the height it needs', () => {
+    expect(menuPlacement({ x: 0, y: 200, width: 300, height: 44 }, 2, phone)).toEqual({ top: 248, height: 90 });
+});
+test('tapping outside closes the list without choosing', async () => {
+    const onChange = jest.fn();
+    await act(async () => root.render(<Dropdown label="Pick" value="a" options={[{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }]} onChange={onChange} />));
+    await press('Pick · Alpha'); expect(rows()).toHaveLength(2);
+    await press('Close'); expect(rows()).toHaveLength(0); expect(onChange).not.toHaveBeenCalled();
 });
