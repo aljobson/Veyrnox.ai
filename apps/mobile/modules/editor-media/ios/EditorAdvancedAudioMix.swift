@@ -76,7 +76,7 @@ enum EditorAdvancedAudioMix {
     defer { try? file.close() }
     var peak: Float = 1
     progress(0.02)
-    for start in stride(from: 0, to: frames, by: pieceFrames) {
+    for start in stride(from: 0, to: frames, by: pieceFrames) { try autoreleasepool {
       let end = min(frames, start + pieceFrames)
       var mixed = [Float](repeating: 0, count: (end - start) * 2)
       for stream in streams where stream.first < end && stream.first + stream.count > start {
@@ -92,7 +92,7 @@ enum EditorAdvancedAudioMix {
       do { try mixed.withUnsafeBytes { try file.write(contentsOf: Data($0)) } }
       catch { throw EditorMediaFailure.writing(error) }
       progress(0.02 + 0.93 * Double(end) / Double(frames))
-    }
+    } }
     return peak
   }
 

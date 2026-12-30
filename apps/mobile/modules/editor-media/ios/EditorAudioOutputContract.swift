@@ -13,12 +13,15 @@ enum EditorAudioOutputContract {
     let file = try FileHandle(forUpdating: url)
     defer { try? file.close() }
     var offset: UInt64 = 0
-    while let data = try file.read(upToCount: pieceBytes), !data.isEmpty {
+    // Each piece is let go before the next one: together they are the whole mix.
+    while try autoreleasepool(invoking: { () throws -> Bool in
+      guard let data = try file.read(upToCount: pieceBytes), !data.isEmpty else { return false }
       try check()
       let samples = data.withUnsafeBytes { $0.bindMemory(to: Float.self).map { $0 / peak } }
       try file.seek(toOffset: offset)
       try samples.withUnsafeBytes { try file.write(contentsOf: Data($0)) }
       offset += UInt64(data.count)
-    }
+      return true
+    }) {}
   }
 }

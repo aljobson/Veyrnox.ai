@@ -33,7 +33,7 @@ test('quality presets produce honest duration-based output estimates', () => {
     expect(LOCAL_EXPORT_QUALITY.standard).toEqual({ videoBitRate: 6_000_000, audioBitRate: 192_000 });
     expect(estimatedLocalExportBytes(timeline, 'compact')).toBe(3_910_000);
     expect(estimatedLocalExportBytes(timeline, 'standard')).toBe(7_740_000);
-    expect(estimatedLocalExportBytes(timeline, 'high')).toBe(8_388_608);
+    expect(estimatedLocalExportBytes(timeline, 'high')).toBe(8_320_000);
     for (const aspect_ratio of SHAPES) for (const quality of Object.keys(LOCAL_EXPORT_QUALITY) as LocalExportQuality[]) {
         const size = fittedLocalExportDimensions({ aspect_ratio, frame_rate: 30 }), rates = localExportRates(quality, size, 30, FIRST_EXPORT_LIMITS);
         expect(validateBeginEncodeRequest({ ...size, fps: 30, ...rates, audioArtifactId: `vx-pcm-${quality}` })).toBe(true);
@@ -58,7 +58,7 @@ test('a larger picture gets more detail, and a very long one still fits its file
     expect(localExportRates('standard', full, 60, LARGEST_EXPORT_LIMITS).videoBitRate).toBe(13_500_000);
     const longest = localExportRates('high', full, 600, LARGEST_EXPORT_LIMITS);
     expect(longest.videoBitRate).toBeLessThan(22_500_000);
-    expect((longest.videoBitRate + longest.audioBitRate) * 600 / 8).toBeLessThan(LARGEST_EXPORT_LIMITS.bytes);
+    expect((longest.videoBitRate + longest.audioBitRate) * 600 / 8).toBeLessThan(LARGEST_EXPORT_LIMITS.bytes * .91);
 });
 
 test('photo saving is permission-gated, exclusive and rejects stale artifacts', async () => {

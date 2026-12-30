@@ -61,4 +61,6 @@ The first limits (30 seconds, 720p, 25 MiB) stopped most real projects. Cloud ex
 - A video or sound that is already on the phone is read where it is, at any size. The 100 MB and 200 MB limits now hold for downloads only.
 - The module cache quota is 2 GiB: a ten-minute mix takes 230 MB and its video up to 1 GiB. Free space is still checked before each artifact.
 
+**Before the export fee is turned on.** `manualCommit` is off in the app and on the server. With it on, the fee is reserved before the first picture and its job stays `DEBITED` while the phone works. `sweep_stuck_jobs` refunds a `DEBITED` job after 15 minutes, so an export that takes longer would lose its reservation and its finished file could not be handed over. The sweeper must first give a `PENDING` row of `editor_manual_commit_operations` a longer time. Do not turn the fee on before that migration is applied.
+
 These numbers replace the 30-second, 720p, 16 MiB sound and 25 MiB MP4 values above for exports. Frame sampling and single PCM decodes keep theirs. No price changed. Native tests cover the joins between pieces of sound, picture order, 1080p, upright video, a held picture and an export over 30 seconds. A long export on a real iPhone, with its heat and battery use, is still to be measured.

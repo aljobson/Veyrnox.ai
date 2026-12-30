@@ -83,7 +83,7 @@ export function validateDecodePcmRequest(value: unknown): value is DecodePcmRequ
         && (value.mixMode === undefined || value.mixMode === 'web-average' && value.channels === 1);
 }
 export function validateAudioMixRequest(value: unknown, limits = FIRST_EXPORT_LIMITS): value is AudioMixRequest {
-    const longest = limits.seconds * 60;
+    const longest = limits.seconds * 60, furthestKey = Math.max(18000, longest);
     if (!object(value) || !exact(value, ['clips', 'sources', 'frames', 'fps']) || !Array.isArray(value.clips) || value.clips.length > 80
         || !object(value.sources) || Object.keys(value.sources).length > 40 || !positiveInteger(value.frames) || value.frames > longest
         || !positiveInteger(value.fps) || value.fps > 60 || value.frames > value.fps * limits.seconds) return false;
@@ -107,7 +107,7 @@ export function validateAudioMixRequest(value: unknown, limits = FIRST_EXPORT_LI
             || !['low', 'mid', 'high'].every(key => bounded(eq[key], -24, 24))) return false;
         if (clip.speedCurve !== undefined && (!Array.isArray(clip.speedCurve) || clip.speedCurve.length > 12 || clip.speedCurve.length === 1
             || clip.speedCurve.some((point, index, list) => !object(point) || !exact(point, ['frame', 'rate']) || !integer(point.frame)
-                || point.frame < -18000 || point.frame > 18000 || !bounded(point.rate, .1, 8) || index > 0 && point.frame <= Number((list[index - 1] as Record<string, unknown>).frame)))) return false;
+                || point.frame < -furthestKey || point.frame > furthestKey || !bounded(point.rate, .1, 8) || index > 0 && point.frame <= Number((list[index - 1] as Record<string, unknown>).frame)))) return false;
         const processing = clip.audioProcessing;
         if (!object(processing) || !exact(processing, ['pitch', 'voice', 'noiseReduction', 'noiseStart', 'noiseLength', 'gateDb'])
             || !bounded(processing.pitch, -12, 12) || !['none', 'deep', 'bright', 'radio', 'robot'].includes(String(processing.voice))
