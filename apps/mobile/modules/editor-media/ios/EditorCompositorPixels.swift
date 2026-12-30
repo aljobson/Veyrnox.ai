@@ -5,7 +5,8 @@ import UIKit
 /// Colour, effects and Smart Picture for one picture.
 extension EditorCompositor {
   static func filtered(_ image: CGImage, visual: [String: Any]) throws -> CGImage {
-    let processed = pixelAdjusted(image, visual: visual) ?? image
+    let picture = pixelAdjusted(image, smart: (visual["clip"] as? [String: Any])?["smartPicture"] as? [String: Any], colour: nil) ?? image
+    let processed = try colourGraded(picture, colour: visual["colour"] as? [String: Any])
     let special = try compositedEffect(processed, visual: visual)
     if !needsCoreImage(visual) { return special }
     var value = CIImage(cgImage: special)
@@ -104,9 +105,39 @@ extension EditorCompositor {
       && curves.allSatisfy { $0.allSatisfy { number($0["x"]) == number($0["y"]) } }
   }
 
-  private static func pixelAdjusted(_ image: CGImage, visual: [String: Any]) -> CGImage? {
-    let smart = (visual["clip"] as? [String: Any])?["smartPicture"] as? [String: Any]
-    let given = visual["colour"] as? [String: Any], colour = neutralColour(given) ? nil : given
+  private static let cubeSize = 33
+  private static let cubes: NSCache<NSDictionary, NSData> = { let cache = NSCache<NSDictionary, NSData>(); cache.countLimit = 8; return cache }()
+
+  /// The same sums as `pixelAdjusted`, worked out once for a grid of colours and looked up for each picture.
+  /// Doing them for every pixel took about two seconds for one 1080p frame, so an export took hours.
+  private static func colourGraded(_ image: CGImage, colour: [String: Any]?) throws -> CGImage {
+    guard let colour, !neutralColour(colour) else { return image }
+    let key = colour as NSDictionary, stored = cubes.object(forKey: key)
+    guard let data = stored ?? colourCube(colour), let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let filter = CIFilter(name: "CIColorCubeWithColorSpace") else {
+      throw EditorMediaFailure.result(.corruptMedia, "compositor-filter-failed")
+    }
+    if stored == nil { cubes.setObject(data, forKey: key) }
+    let value = CIImage(cgImage: image)
+    filter.setValue(value, forKey: kCIInputImageKey); filter.setValue(cubeSize, forKey: "inputCubeDimension")
+    filter.setValue(data, forKey: "inputCubeData"); filter.setValue(space, forKey: "inputColorSpace")
+    return try coreImage(filter.outputImage ?? value, from: value.extent)
+  }
+
+  private static func colourCube(_ colour: [String: Any]) -> NSData? {
+    let size = cubeSize, last = Double(size - 1), width = size * size
+    let step = (0..<size).map { UInt8((Double($0) * 255 / last).rounded()) }
+    var grid = Data(capacity: width * size * 4)
+    for blue in step { for green in step { for red in step { grid.append(contentsOf: [red, green, blue, 255]) } } }
+    let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: grid as CFData),
+          let image = CGImage(width: width, height: size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
+            bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent),
+          let graded = pixelAdjusted(image, smart: nil, colour: colour)?.dataProvider?.data as Data?, graded.count == grid.count else { return nil }
+    return graded.map { Float($0) / 255 }.withUnsafeBufferPointer { Data(buffer: $0) } as NSData
+  }
+
+  private static func pixelAdjusted(_ image: CGImage, smart: [String: Any]?, colour: [String: Any]?) -> CGImage? {
     let denoise = number(smart?["denoise"]) ?? 0, keyEnabled = smart?["keyEnabled"] as? Bool == true
     let light = number(smart?["light"]) ?? 0
     guard denoise != 0 || keyEnabled || light != 0 || colour != nil else { return image }
