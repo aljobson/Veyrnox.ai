@@ -2,6 +2,7 @@ import { act, useEffect } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import Publish from '../src/app/(app)/(tabs)/publish';
+import { UnlockCard } from '../src/components/UnlockCard';
 import { t } from '../src/lib/i18n';
 import { textOf } from './publishDepthTestHelpers';
 const mockBaseRequest = jest.fn(), mockBrandRequest = jest.fn();
@@ -63,4 +64,32 @@ test('a single Publish plan has nothing to be recommended over', async () => {
     await offerPublish([publishPkg('monthly', 10)]);
     expect(planCards()).toHaveLength(1);
     expect(textOf(root.container)).not.toContain(t('paywallOffer.recommended'));
+});
+
+const storePlans = [
+    { ...publishPkg('monthly', 14.99) },
+    { identifier: 'publish-weekly', product: { identifier: 'ai.veyrnox.publish.weekly', title: 'Publish', price: 4.99, priceString: '£4.99', currencyCode: 'GBP' } },
+    { identifier: 'publish-annual', product: { identifier: 'ai.veyrnox.publish.annual', title: 'Publish', price: 124.99, priceString: '£124.99', currencyCode: 'GBP', pricePerMonthString: '£10.41' } },
+];
+const saving = (pct: number) => t('creditsPage.saveVsWeekly', { pct });
+test('monthly and yearly Publish plans say what they save against paying weekly', async () => {
+    await offerPublish(storePlans);
+    const [weekly, monthly, yearly] = planCards().map(textOf);
+    expect(weekly).toContain('£4.99');
+    expect(weekly).not.toContain('%');
+    expect(monthly).toContain(saving(30));
+    expect(yearly).toContain(saving(51));
+    expect(yearly).toContain(t('creditsPage.yearlyMonthly', { amount: '£10.42' }));
+});
+test('without a weekly plan, only yearly shows a saving, against monthly', async () => {
+    await offerPublish(storePlans.filter(plan => plan.identifier !== 'publish-weekly'));
+    const [monthly, yearly] = planCards().map(textOf);
+    expect(monthly).not.toContain('%');
+    expect(yearly).toContain(t('creditsPage.yearlySave', { pct: 30 }));
+});
+test('the locked-feature card shows the same Publish savings', async () => {
+    mockOfferings = { all: { publish: { availablePackages: storePlans } } };
+    await act(async () => root.render(<UnlockCard feature="calendar" onUnlocked={() => {}} />));
+    const text = textOf(root.container);
+    for (const line of [saving(30), saving(51), t('creditsPage.yearlyMonthly', { amount: '£10.42' })]) expect(text).toContain(line);
 });

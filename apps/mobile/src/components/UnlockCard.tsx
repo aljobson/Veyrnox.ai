@@ -8,6 +8,7 @@ import { paidPublishPackages, subscriptionDays } from '../billing/paidOffer';
 import { acceptOffer } from '../billing/acceptedOffer';
 import { touchTarget } from '../lib/a11y';
 import { renewalTerms, toDisplayPackages } from '../lib/billing';
+import { cadenceValueLines } from '../lib/creditOffers';
 import { t } from '../lib/i18n';
 import { useAnnouncement } from '../lib/useAnnouncement';
 import { VeyCardPeek, peekRoom } from './VeyCardPeek';
@@ -93,7 +94,10 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
                         {plans.map((p) => (
                             <Pressable key={p.id} accessibilityRole="button" accessibilityState={{ selected: chosen?.id === p.id }} style={[styles.plan, touchTarget, chosen?.id === p.id && styles.planOn, selected === p.id && { marginTop: peekRoom(72) }]} onPress={() => setSelected(p.id)}>
                                 {selected === p.id ? <VeyCardPeek width={72} /> : null}
-                                <Text style={[styles.planName, chosen?.id === p.id && styles.planOnText]}>{p.interval ? t(`unlock.plan.${p.interval}`) : p.title}</Text>
+                                <View style={styles.planInfo}>
+                                    <Text style={[styles.planName, chosen?.id === p.id && styles.planOnText]}>{p.interval ? t(`unlock.plan.${p.interval}`) : p.title}</Text>
+                                    {cadenceValueLines(p, plans).map(line => <Text key={line} style={[styles.muted, chosen?.id === p.id && styles.planOnText]}>{line}</Text>)}
+                                </View>
                                 <Text style={[styles.planPrice, chosen?.id === p.id && styles.planOnText]}>{p.priceString}</Text>
                             </Pressable>
                         ))}
@@ -122,8 +126,9 @@ const styles = StyleSheet.create({
     body: { color: colors.body, fontSize: 15 },
     muted: { color: colors.muted, fontSize: 13 },
     plans: { gap: 8 },
-    plan: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
+    plan: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
     planOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    planInfo: { flex: 1, gap: 2 },
     planName: { color: colors.text, fontSize: 16, fontWeight: '600' },
     planPrice: { color: colors.money, fontSize: 16, fontWeight: '700' },
     planOnText: { color: colors.accentInk },

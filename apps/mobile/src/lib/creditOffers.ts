@@ -59,6 +59,12 @@ export function subscriptionSavingPercent(plan: DisplayPackage, credits: number 
     const allowance = credits * grantsPerCharge(plan.interval);
     return wholePercent(1 - plan.price! / allowance / Math.min(...rates.values()));
 }
+/** What a longer period is worth, for a plan list: the yearly price per month, then the saving. */
+export function cadenceValueLines(plan: DisplayPackage, plans: readonly DisplayPackage[]): string[] {
+    const perMonth = plan.interval === 'year' ? storePricePerMonth(plan) : null;
+    return [perMonth && t('creditsPage.yearlyMonthly', { amount: perMonth }), cadenceSavingLine(cadenceSaving(plan, plans))]
+        .filter((line): line is string => !!line);
+}
 /** The store cuts a yearly plan's price per month ($15.249 becomes $15.24). This rounds it to the nearest cent, as the
  *  website does, inside the store's own text, so its currency sign and separators stay. A text that does not match the
  *  yearly price stays untouched. */

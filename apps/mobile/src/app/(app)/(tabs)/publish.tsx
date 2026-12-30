@@ -15,6 +15,7 @@ import { paidPublishPackages, subscriptionDays } from '../../../billing/paidOffe
 import { acceptOffer } from '../../../billing/acceptedOffer';
 import { paywallsEnabled } from '../../../billing/paywallGate';
 import { renewalTerms, toDisplayPackages, type Interval } from '../../../lib/billing';
+import { cadenceValueLines } from '../../../lib/creditOffers';
 import { formatLocale, t } from '../../../lib/i18n';
 import { MENU_ICONS, type MenuIcon } from '../../../lib/menuIcons';
 import { fetchAccounts, fetchPosts, publishErrorMessage, type PublishAccountsState, type PublishPost } from '../../../lib/publish';
@@ -238,9 +239,12 @@ export default function Publish() {
                                         {plans.map((plan) => (
                                             <Card key={plan.id} accessibilityRole="radio" accessibilityState={{ selected: chosenPlan?.id === plan.id }} style={[styles.plan, chosenPlan?.id === plan.id && styles.planOn, selectedPlan === plan.id && { marginTop: peekRoom(72) }]} onPress={() => setSelectedPlan(plan.id)}>
                                                 {selectedPlan === plan.id ? <VeyCardPeek width={72} /> : null}
-                                                <View style={styles.planLabel}>
-                                                    <Text variant="bodyStrong" style={[styles.planName, chosenPlan?.id === plan.id && styles.planTextOn]}>{plan.interval ? t(PLAN_LABEL[plan.interval]) : plan.title}</Text>
-                                                    {plans.length > 1 && plan.interval === 'year' ? <View style={styles.recommended}><Text variant="caption" style={styles.recommendedText}>{t('paywallOffer.recommended')}</Text></View> : null}
+                                                <View style={styles.planInfo}>
+                                                    <View style={styles.planLabel}>
+                                                        <Text variant="bodyStrong" style={[styles.planName, chosenPlan?.id === plan.id && styles.planTextOn]}>{plan.interval ? t(PLAN_LABEL[plan.interval]) : plan.title}</Text>
+                                                        {plans.length > 1 && plan.interval === 'year' ? <View style={styles.recommended}><Text variant="caption" style={styles.recommendedText}>{t('paywallOffer.recommended')}</Text></View> : null}
+                                                    </View>
+                                                    {cadenceValueLines(plan, plans).map(line => <Text key={line} variant="caption" tone="secondary">{line}</Text>)}
                                                 </View>
                                                 <Text variant="bodyStrong" tone="warning">{plan.priceString}</Text>
                                             </Card>
@@ -342,9 +346,10 @@ const sheets = themedStyles((p) => ({
     planTitle: { color: p.textPrimary },
     planLead: { color: p.textSecondary },
     plans: { gap: 8 },
-    plan: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.sm, padding: ds.space.md },
+    plan: { flexDirection: 'row', justifyContent: 'space-between', gap: ds.space.md, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.sm, padding: ds.space.md },
     planOn: { backgroundColor: p.accentSubtle, borderColor: p.accent },
-    planLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ds.space.sm, flexShrink: 1 },
+    planInfo: { flex: 1, gap: ds.space.xs },
+    planLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ds.space.sm },
     recommended: { borderRadius: 999, backgroundColor: p.accent, paddingHorizontal: ds.space.sm, paddingVertical: 2 },
     recommendedText: { color: p.onAccent },
     planName: { color: p.textPrimary },
