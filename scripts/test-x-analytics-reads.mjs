@@ -48,6 +48,14 @@ try {
     assert.equal(first.read_since, null, 'the first read has no start date');
     assert.deepEqual(first.access_token_enc, Buffer.from('cipher'));
     assert.equal(await claimOne(paid), undefined, 'claimed once, not again until its next turn');
+    const dueAgain = () => c.query(`UPDATE public.social_analytics_sync SET next_sync_at = now() - interval '1 minute' WHERE account_id = $1`, [paid.id]);
+    await scalar('SELECT public.record_social_analytics_failure($1,$2) AS r', [paid.id, 'x_analytics_failed_503']);
+    await dueAgain();
+    assert.equal((await claimOne(paid)).read_since, null, 'a first read that failed is asked for again in full');
+    const stored = await scalar('SELECT public.record_social_analytics($1,$2,$3,$4) AS r', [paid.id, new Date().toISOString().slice(0, 10), '{"followers":1}', '[]']);
+    assert.equal(stored.ok, true);
+    await dueAgain();
+    assert.equal(windowDays(await claimOne(paid)), 7, 'and once it is stored, the next turn reads the last week');
     await rewind(paid, { okDaysAgo: 0.25, wideDaysAgo: 0.26 });
     assert.equal(windowDays(await claimOne(paid)), 7, 'an ordinary turn reads the last week');
     await rewind(paid, { okDaysAgo: 0.25, wideDaysAgo: 7.1 });
@@ -66,6 +74,9 @@ try {
     assert.equal(await claimOne(free), undefined, 'no plan, no read');
     await givePlan(free.auth);
     assert.ok(await claimOne(free), 'a new plan makes it due at once');
+    await c.query(`UPDATE public.social_publish_subscriptions SET status = 'past_due' WHERE user_id = (SELECT id FROM public.users WHERE auth_id = $1)`, [free.auth]);
+    await rewind(free, { okDaysAgo: 0.25, wideDaysAgo: 0.26 });
+    assert.ok(await claimOne(free), 'a late payment inside the paid period is still read');
     await c.query(`UPDATE public.social_publish_subscriptions SET current_period_end = now() - interval '1 minute'
         WHERE user_id = (SELECT id FROM public.users WHERE auth_id = $1)`, [free.auth]);
     await rewind(free, { okDaysAgo: 0.25, wideDaysAgo: 0.26 });

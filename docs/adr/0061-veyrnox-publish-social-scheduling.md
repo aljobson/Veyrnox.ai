@@ -478,6 +478,9 @@ Older posts keep their last stored numbers. Follower counts, the other networks,
 and best-time cells are unchanged. By the published prices, an account that posts once a day costs
 about $1.85 a month. That is an estimate: compare it with the X developer console after release.
 
+One consequence is accepted. The sweep also renewed X sign-ins, so an X account without a plan now renews
+its sign-in only when it posts. After months without a post its owner may have to reconnect it.
+
 Migration `0784_x_analytics_reads.sql` adds `social_analytics_sync.wide_read_at` and
 `claim_social_analytics_reads`, which returns the date to read from. The Worker uses the 0188 claim,
-and so the old behaviour, until 0784 is applied.
+and so the old behaviour, until 0784 is applied, and logs that it did.
