@@ -458,3 +458,29 @@ Existing accounts remain readable and disconnectable; queued targets keep
 finishing. Limited releases disable weekly draft generation and batch approval
 because the atomic batch RPC has no network filter; discard remains available.
 No migration, provider approval, billing activation or Publish launch is included.
+
+## Amendment 2026-12-30: X statistics read only what can have changed
+
+X charges for each post it returns ($0.005) and each profile ($0.010), normally once per UTC day per
+item ([pricing](https://docs.x.com/x-api/getting-started/pricing), read on 2026-12-30). The sweep asked
+for the latest 100 posts of every connected X account every six hours, so an account cost up to about
+$15 a month whether or not it had posted, and whether or not its owner could open the numbers.
+
+The owner approved these rules, for X only:
+
+- An ordinary turn, still every six hours, reads posts from the last 7 days.
+- Once a week a turn reads the last 30 days. If that read fails, the next turn repeats it.
+- An account that has never been read, or not for 30 days, gets the latest 100 posts once.
+- An account whose owner has no live Publish Plan is not read. It stays due, so a new plan is read
+  within minutes.
+
+Older posts keep their last stored numbers. Follower counts, the other networks, the dashboard, reports
+and best-time cells are unchanged. By the published prices, an account that posts once a day costs
+about $1.85 a month. That is an estimate: compare it with the X developer console after release.
+
+One consequence is accepted. The sweep also renewed X sign-ins, so an X account without a plan now renews
+its sign-in only when it posts. After months without a post its owner may have to reconnect it.
+
+Migration `0784_x_analytics_reads.sql` adds `social_analytics_sync.wide_read_at` and
+`claim_social_analytics_reads`, which returns the date to read from. The Worker uses the 0188 claim,
+and so the old behaviour, until 0784 is applied, and logs that it did.

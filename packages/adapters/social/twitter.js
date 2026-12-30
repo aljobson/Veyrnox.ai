@@ -144,10 +144,13 @@ export async function fetchConnectedAccount(accessToken, fetcher = fetch) {
  * video views), and reposts plus quotes are combined into the dashboard's
  * existing "shares" interaction bucket.
  *
+ * X charges for each post it returns. `since` leaves older posts out; without
+ * it the latest 100 are read.
+ *
  * References checked 2026-10-13: docs.x.com/x-api/users/get-my-user,
  * docs.x.com/x-api/users/get-posts and docs.x.com/x-api/fundamentals/metrics.
  */
-export async function fetchAnalytics(accessToken, { externalAccountId } = {}, fetcher = fetch) {
+export async function fetchAnalytics(accessToken, { externalAccountId, since } = {}, fetcher = fetch) {
     const profileUrl = new URL(`${API_BASE}/2/users/me`);
     profileUrl.searchParams.set('user.fields', 'public_metrics');
     const profile = await analyticsGet(profileUrl, accessToken, fetcher);
@@ -166,6 +169,8 @@ export async function fetchAnalytics(accessToken, { externalAccountId } = {}, fe
     postsUrl.searchParams.set('max_results', '100');
     postsUrl.searchParams.set('exclude', 'replies,retweets');
     postsUrl.searchParams.set('tweet.fields', 'created_at,public_metrics,text');
+    // Whole seconds: X documents start_time as YYYY-MM-DDTHH:mm:ssZ.
+    if (since) postsUrl.searchParams.set('start_time', `${new Date(since).toISOString().slice(0, 19)}Z`);
     const timeline = await analyticsGet(postsUrl, accessToken, fetcher);
     const source = Array.isArray(timeline?.data)
         ? timeline.data
