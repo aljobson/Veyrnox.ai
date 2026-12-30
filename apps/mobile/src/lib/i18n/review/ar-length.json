@@ -2916,6 +2916,24 @@
     "ratio": 1.63
   },
   {
+    "id": "editorCaptionTools.case.upper",
+    "english": "ALL CAPS",
+    "translation": "أحرف كبيرة بالكامل",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorCaptionTools.case.lower",
+    "english": "lower case",
+    "translation": "أحرف صغيرة بالكامل",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorCaptionTools.case.title",
+    "english": "Title Case",
+    "translation": "حرف كبير في بداية كل كلمة",
+    "ratio": 2.5
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "إضافة",

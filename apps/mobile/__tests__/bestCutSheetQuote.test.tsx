@@ -5,6 +5,7 @@ import type { ApiClient } from '../src/lib/api';
 import { BestCutSheet } from '../src/components/editor/BestCutSheet';
 import { useBestCutEditor } from '../src/components/editor/useBestCutEditor';
 import type { useFullEditorSession } from '../src/components/editor/useFullEditorSession';
+import { emptyTimeline, type Timeline } from '../src/lib/nativeEditorModel';
 import { t } from '../src/lib/i18n';
 
 void [ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View];
@@ -16,7 +17,8 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'test-key' }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn().mockResolvedValue(null), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
-jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: {} }));
+const mockFiles = jest.fn(async () => ({}));
+jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { files: () => mockFiles() } }));
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn() }));
 jest.mock('../src/components/JobThumb', () => ({ JobThumb: () => null, useAssetLinks: () => ({}) }));
 jest.mock('../src/components/LibraryChooser', () => ({ LibraryChooser: (props: any) => { mockPick = props.onPick; return null; } }));
@@ -104,4 +106,19 @@ test.each([
     await tap(t('bestCut.title'));
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(onApply.mock.calls[0][0].timeline.aspect).toBe(expected);
+});
+
+test('an upright recording in an unchosen 16:9 project starts on Original, and pause length leaves the style alone', async () => {
+    const base = emptyTimeline(), trackId = base.tracks.find(track => track.kind === 'video')!.id;
+    const upright = { ...base, aspect: '16:9', seq: 1, media: { m: { id: 'm', kind: 'video', name: 'Screen', frames: 300, hasAudio: true, width: 1320, height: 2868 } },
+        video: [{ id: 'v1', mediaId: 'm', start: 0, in: 0, len: 300, trackId, volume: 1, transition: 0 }] } as unknown as Timeline;
+    const api = { request: jest.fn(), getBalance: jest.fn().mockResolvedValue({ balance: 100 }) } as unknown as ApiClient;
+    await act(async () => root.render(<BestCutSheet api={api} projectId="project" quote={quote} timeline={upright} onClose={jest.fn()} onApply={jest.fn()} />));
+    const chip = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label && typeof n.props.onClick === 'function')[0];
+    const press = (label: string) => act(async () => chip(label).props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    const chosen = (label: string) => chip(label).props.accessibilityState?.selected;
+    await press(t('editorParity.moreAiEditSettings'));
+    expect(chosen('16:9')).toBe(false);
+    await press(t('bestCut.vlog')); await press(t('editorParity.relaxed'));
+    expect(chosen(t('bestCut.vlog'))).toBe(true); expect(chosen(t('editorParity.relaxed'))).toBe(true);
 });

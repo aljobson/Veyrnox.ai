@@ -27,6 +27,7 @@ export function EditorCleanVoiceSheet({ visible, clip, available, actions, onClo
         setEnabled(next.noiseReduction > 0 || next.gateDb > -96);
         setStrength(next.noiseReduction > 0 ? next.noiseReduction : .65);
     }, [clip?.id, clip?.audioProcessing?.noiseReduction, clip?.audioProcessing?.gateDb, visible]);
+    const wasOn = initial.noiseReduction > 0 || initial.gateDb > -96, unchanged = !enabled && !wasOn;
     const apply = () => {
         if (!available || !clip) return;
         const current = { ...AUDIO_DEFAULTS, ...clip.audioProcessing };
@@ -56,7 +57,7 @@ export function EditorCleanVoiceSheet({ visible, clip, available, actions, onClo
                     <Switch accessibilityLabel={t('editorParity.cleanUpVoice')} value={enabled} onValueChange={setEnabled} trackColor={{ false: '#45454b', true: colors.accentSoft }} thumbColor={enabled ? colors.accent : '#d6d6da'} />
                 </View>
                 <Slider inModal label={t('editorParity.strength')} value={strength} min={.15} max={1} step={.05} disabled={!enabled} format={value => `${Math.round(value * 100)}%`} onChange={setStrength} />
-                <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.applyCleanVoice')} onPress={apply} style={styles.primary}><Text style={styles.primaryText}>{t('editorParity.applyCleanVoice')}</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.applyCleanVoice')} accessibilityState={{ disabled: unchanged }} disabled={unchanged} onPress={apply} style={[styles.primary, unchanged && styles.primaryDisabled]}><Text style={styles.primaryText}>{t('editorParity.applyCleanVoice')}</Text></Pressable>
             </> : <>
                 <View style={styles.empty}><Text style={styles.emptyTitle}>{t('editorParity.selectVoiceClip')}</Text><Text style={styles.emptyBody}>{t('editorParity.selectVoiceClipHelp')}</Text></View>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorSimple.done')} onPress={onClose} style={styles.primary}><Text style={styles.primaryText}>{t('editorSimple.done')}</Text></Pressable>
@@ -82,5 +83,6 @@ const styles = StyleSheet.create({
     emptyTitle: { color: colors.text, fontSize: 18, fontWeight: '800', textAlign: 'center' },
     emptyBody: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' },
     primary: { minHeight: 58, alignItems: 'center', justifyContent: 'center', borderRadius: 29, backgroundColor: colors.accent },
+    primaryDisabled: { opacity: 0.4 },
     primaryText: { color: colors.accentInk, fontSize: 18, fontWeight: '900' },
 });

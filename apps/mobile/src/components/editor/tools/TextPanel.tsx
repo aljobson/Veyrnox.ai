@@ -24,9 +24,9 @@ export function TextPanel({ timeline, selection, selected, addText, updateSelect
         <PanelHeading title={t('editor.text2')} detail={selection?.track === 'text' ? t('editor.layerselected') : plural('editor.textLayersCount', timeline.text.length)} />
         <Pressable accessibilityRole="button" accessibilityLabel={t('editor.addText')} style={({ pressed }) => [styles.primary, touchTarget, pressed && styles.pressed]}
             onPress={addText}><Text style={styles.primaryText}>＋ {t('editor.addText')}</Text></Pressable>
+        {selection?.track === 'text' && selected && 'text' in selected ? <LabeledInput label={t('editor.words')} value={selected.text} onChangeText={updateSelectedText} /> : null}
         <TextStyleCatalog onInsert={name => textActions?.insertPreset(name)} />
         {selection?.track === 'text' && selected && 'text' in selected ? <>
-            <LabeledInput label={t('editor.words')} value={selected.text} onChangeText={updateSelectedText} />
             <Stepper label={t('editor.textsize')} value={selected.size} min={2} max={40} step={1} onChange={(size) => patchSelected({ size })} />
             <Stepper label={t('editor.horizontalposition')} value={selected.x * 100} min={0} max={100} step={5} suffix="%" onChange={(value) => patchSelected({ x: value / 100 })} />
             <Stepper label={t('editor.verticalposition')} value={selected.y * 100} min={0} max={100} step={5} suffix="%" onChange={(value) => patchSelected({ y: value / 100 })} />

@@ -6,7 +6,7 @@ import type { ApiClient } from '../lib/api';
 import { formatLocale, t } from '../lib/i18n';
 import { libraryChoices, type LibraryChoice, type LibraryKind } from '../lib/librarySource';
 import { fetchCatalogCached, mediaApi, type CatalogModel, type Job, type JobPage } from '../lib/media';
-import { colors } from '../theme';
+import { colors as pageColors, studioColors } from '../theme';
 import { JobThumb, useAssetLinks } from './JobThumb';
 
 interface Props {
@@ -19,6 +19,8 @@ interface Props {
 
 // The person's own finished creations of one kind, newest first, to use as a file without downloading it again.
 export function LibraryChooser({ api, kind, onPick, onClose, editorSheet }: Props) {
+    // The editor is always dark, whatever the phone's appearance.
+    const styles = editorSheet ? editorStyles : pageStyles, colors = editorSheet ? studioColors : pageColors;
     const [jobs, setJobs] = useState<Job[] | null>(null);
     const [next, setNext] = useState<JobPage['next']>(null);
     const [models, setModels] = useState<CatalogModel[]>([]);
@@ -82,7 +84,7 @@ export function LibraryChooser({ api, kind, onPick, onClose, editorSheet }: Prop
     return editorSheet ? <Modal visible presentationStyle="pageSheet" onRequestClose={onClose}>{content}</Modal> : content;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof studioColors) => StyleSheet.create({
     sheet: { backgroundColor: colors.background, padding: 16, gap: 8 },
     bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
     title: { color: colors.text, fontSize: 18, fontWeight: '700', flexShrink: 1 },
@@ -96,3 +98,4 @@ const styles = StyleSheet.create({
     moreText: { color: colors.accent, fontSize: 15, fontWeight: '600' },
     error: { color: colors.danger },
 });
+const pageStyles = makeStyles(pageColors), editorStyles = makeStyles(studioColors);

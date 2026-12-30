@@ -8,6 +8,12 @@ const SHEET_SHARE = 0.46, SHEET_MIN = 250, SHEET_MAX = 420, TOP_ROOM = 96;
 const INLINE_MIN = 160;
 export const toolSheetHeight = (windowHeight: number) => Math.round(Math.max(SHEET_MIN, Math.min(SHEET_MAX, windowHeight * SHEET_SHARE)));
 
+/** Header, playback row and a usable strip of timeline, which stay on screen with the preview while a panel is open. */
+const ABOVE_SHEET = 270, PREVIEW_MIN = 72, PREVIEW_MAX = 240;
+/** The preview takes whatever the sheet and those rows leave, instead of shrinking to a thumbnail on a tall phone. */
+export const openPanelPreviewHeight = (windowHeight: number, topInset: number) =>
+    Math.round(Math.max(PREVIEW_MIN, Math.min(PREVIEW_MAX, windowHeight - topInset - toolSheetHeight(windowHeight) - ABOVE_SHEET)));
+
 /** Props consumed by the native KeyboardAvoidingView; exported because the Jest RN host mock strips them. */
 export function editorToolKeyboardAvoidance(platform: string = Platform.OS) {
     return { behavior: platform === 'ios' ? 'padding' as const : 'height' as const, keyboardVerticalOffset: TOP_ROOM };

@@ -7,6 +7,7 @@ import type { FrameStore } from '../editorFrameStore';
 import { pickCaptionFile, shareCaptionFile } from '../../../lib/editorCaptionFiles';
 import { captionTextEdit, treatAsCaptions, importCaptionText, captionExport, wordEdit, wordStyleEdit, wordsDistribute, wordsClear, transcriptCut,
     transcriptCorrect, lyricsAlign, captionStyleAll, type CaptionResult, type TranscriptSelection } from '../../../lib/editorCaptionEdit';
+import { captionMerge, captionSplit, captionsCase, captionsRegroup, captionsWithoutPunctuation, type CaptionCase } from '../../../lib/editorCaptionShape';
 export function useCaptionActions({ timeline, selection, applyTimeline, setProblem, setSelection, setSelections, frameStore, beginImport, currentDocument, getEpoch }: {
     timeline: Timeline; selection: Selection | null; applyTimeline(tl: Timeline): boolean; setProblem(message: string | null): void;
     setSelection(next: Selection | null): void; setSelections(next: Selection[]): void; frameStore: FrameStore;
@@ -69,6 +70,17 @@ export function useCaptionActions({ timeline, selection, applyTimeline, setProbl
         cut: (range: TranscriptSelection, trackId: string) => commit(transcriptCut(current(), range, trackId)),
         correct: (key: string, text: string) => commit(transcriptCorrect(current(), key, text)),
         align: (lyrics: string, sourceId: string) => commit(lyricsAlign(current(), lyrics, sourceId)),
+        merge: (direction: 'up' | 'down') => {
+            if (selection?.track !== 'text') return;
+            const result = captionMerge(current(), selection.id, direction);
+            if (!commit(result) || !('timeline' in result) || result.timeline.text.some(item => item.id === selection.id)) return;
+            const joined = result.timeline.text.find(item => item.caption && item.start <= frameStore.get() && frameStore.get() < item.start + item.len);
+            if (joined) select(joined.id, joined.start); else { setSelection(null); setSelections([]); }
+        },
+        split: () => { if (selection?.track === 'text') commit(captionSplit(current(), selection.id, frameStore.get())); },
+        letterCase: (mode: CaptionCase) => { commit(captionsCase(current(), mode)); },
+        withoutPunctuation: () => { commit(captionsWithoutPunctuation(current())); },
+        regroup: (count: number) => { if (commit(captionsRegroup(current(), count))) { setSelection(null); setSelections([]); } },
         styleAll: (style: TextClip['style'] | 'web') => commit(captionStyleAll(current(), style)),
     };
 }

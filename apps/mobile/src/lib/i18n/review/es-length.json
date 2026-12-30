@@ -5388,6 +5388,24 @@
     "ratio": 3
   },
   {
+    "id": "editorCaptionTools.allCaptions",
+    "english": "All captions",
+    "translation": "Todos los subtítulos",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorCaptionTools.case.upper",
+    "english": "ALL CAPS",
+    "translation": "TODO MAYÚSCULAS",
+    "ratio": 1.88
+  },
+  {
+    "id": "editorCaptionTools.case.title",
+    "english": "Title Case",
+    "translation": "Cada Palabra En Mayúscula",
+    "ratio": 2.5
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Añadir",

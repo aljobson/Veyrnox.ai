@@ -91,6 +91,23 @@ export function normaliseWizperResult({ assetId, duration, result }) {
   }, { assetId, duration });
 }
 
+const MIN_WORD_SECONDS = 0.02;
+
+// Scribe now and then times a real word with no length, or a hair past the end of the clip. The word was spoken, so it
+// is kept with the shortest length the planner accepts; discarding the transcript for it made such a clip impossible to
+// cut (production, 2026-12-30). Words with no usable time are left alone, and so is a transcript where well-timed words
+// are not the majority: both still fail in parseSmartCutAnalysis.
+function repairWordTimes(words, duration) {
+  const usable = (word) => finite(word.start) && finite(word.end) && word.start >= 0 && word.start <= duration;
+  const sound = (word) => usable(word) && word.end - word.start >= MIN_WORD_SECONDS && word.end <= duration;
+  if (!finite(duration) || words.filter(sound).length * 2 <= words.length) return words;
+  return words.map((word) => {
+    if (!usable(word) || sound(word)) return word;
+    const start = Math.max(0, Math.min(word.start, duration - MIN_WORD_SECONDS));
+    return { ...word, start, end: Math.min(duration, Math.max(word.end, start + MIN_WORD_SECONDS)) };
+  });
+}
+
 export function normaliseScribeResult({ assetId, duration, result }) {
   if (!result || !Array.isArray(result.words)) return invalid('provider_result_invalid');
   // Scribe returns Japanese and Chinese punctuation ("。", "、", "，") as separate "words", often with zero
@@ -108,7 +125,7 @@ export function normaliseScribeResult({ assetId, duration, result }) {
     provider: 'fal-scribe-v2',
     transcript: result.text || '',
     language: result.language_code || null,
-    chunks: words.map((word) => ({ start: word.start, end: word.end, text: word.text })),
+    chunks: repairWordTimes(words, duration).map((word) => ({ start: word.start, end: word.end, text: word.text })),
   }, { assetId, duration });
 }
 
