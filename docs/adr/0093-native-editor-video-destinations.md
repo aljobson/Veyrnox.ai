@@ -54,3 +54,7 @@ Sources: [X media limits](https://docs.x.com/x-api/media/introduction), [X chunk
 ## Amendment 2 (2026-12-30): Instagram video opened in production
 
 The owner turned on Instagram video for all users: `instagramVideo` is `"true"` in the production `PUBLISH_RUNTIME_FLAGS`. Instagram carousels with a video open with it. Facebook, X, LinkedIn and the shared `videoDestinations` switch stay off, and staging is unchanged. No live Instagram video had been posted when it was opened, so one approved post to an owned account is checked before any other network opens. To close it, set the key to `"false"`: a video not posted yet, even one already uploaded, then fails unsent.
+
+## Amendment 3 (2026-12-30): Facebook video opened in production
+
+The approved Instagram test Reel was published once and checked on its public page. The owner then turned on Facebook Page video for all users: `facebookVideo` is `"true"` in the production `PUBLISH_RUNTIME_FLAGS`. X, LinkedIn and the shared `videoDestinations` switch stay off, and staging is unchanged. No live Facebook video had been posted when it was opened, so one approved post to an owned Page is checked before any other network opens. To close it, set the key to `"false"`.
