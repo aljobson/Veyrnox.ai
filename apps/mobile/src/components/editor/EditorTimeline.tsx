@@ -7,7 +7,7 @@ import { playSelection } from '../../lib/haptics';
 import { hiddenLabelIds, trimHandleWidth } from '../../lib/editorTimelineLayout';
 import { canTrim, formatTimecode, frameAtX, mainTrackId, moveItems, movingSelections, pullTrimHandle, snapTo } from '../../lib/editorTimeline';
 import { shortLength, stripTiles, stripWindow, type StripTile, waveformBars } from '../../lib/timelineStrip';
-import { clipAt, type Clip, type Selection, type TextClip, type Timeline, type TrackKind } from '../../lib/nativeEditorModel';
+import { clipAt, type Clip, type Selection, type TextClip, type Timeline, type EditorTrack, type TrackKind } from '../../lib/nativeEditorModel';
 import { studioColors as colors } from '../../theme';
 import { HEADER_MAX_FONT_SCALE } from '../../lib/a11y';
 import { Icon } from '../ui/Icon';
@@ -57,6 +57,8 @@ type Touch = {
     begin(event: GestureResponderEvent, selection: Selection, row: number, edge?: 'in' | 'out'): void;
     move(event: GestureResponderEvent): void; release(event: GestureResponderEvent): void; cancel(): void; active(): boolean;
     panStart(event: GestureResponderEvent): void; panMove(event: GestureResponderEvent): void; panEnd(): boolean;
+    /** True when the tap on an empty track opened its + action. A text track adds a title at once, so there only the + does it. */
+    addTo(track: EditorTrack): boolean;
     seek(frame: number): void; nudge(selection: Selection, seconds: number): void; trim(selection: Selection, edge: 'in' | 'out', frames: number): void;
 };
 // Playback ticks 30 times a second. Clips, pictures and waveforms do not depend on the playhead, so a tick must not
@@ -72,7 +74,7 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
             return <View key={track.id} testID={`lane-${track.id}`} style={local.row}
                 onStartShouldSetResponder={() => true} onResponderGrant={event => { emptyTap.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX, y: event.nativeEvent.pageY }; touch.current.panStart(event); }}
                 onResponderMove={event => touch.current.panMove(event)} onResponderTerminationRequest={() => true} onResponderTerminate={() => { emptyTap.current = null; touch.current.panEnd(); }}
-                onResponderRelease={event => { const tap = emptyTap.current, panned = touch.current.panEnd(); if (tap && !panned && Math.hypot(event.nativeEvent.pageX - tap.page, event.nativeEvent.pageY - tap.y) < 8) touch.current.seek(frameAtX(tap.x, ppf, total)); emptyTap.current = null; }}>
+                onResponderRelease={event => { const tap = emptyTap.current, panned = touch.current.panEnd(); if (tap && !panned && Math.hypot(event.nativeEvent.pageX - tap.page, event.nativeEvent.pageY - tap.y) < 8 && (items.length || !touch.current.addTo(track))) touch.current.seek(frameAtX(tap.x, ppf, total)); emptyTap.current = null; }}>
                 {!items.length ? <View pointerEvents="none" style={[styles.emptyTrack, centred && viewport > 0 && { width: viewport - 8, paddingLeft: 8 }]}>{centred ? null : <View style={styles.emptyTrackLine} />}<Text style={[styles.trackEmpty, centred && local.emptyCompact]} numberOfLines={centred ? 1 : undefined}>{t('editorParity.tapPlusAddClip')}</Text></View> : null}
                 {items.map(item => {
                     const selection: Selection = { track: track.kind, id: item.id };
@@ -228,7 +230,8 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     };
     const commit = (next: Timeline | null) => { if (next) onApply(next); };
     const seek = (value: number) => onSeek(Math.max(0, Math.min(Math.max(0, total - 1), value)));
-    const latest: Touch = { begin, move, release, cancel, seek, panStart, panMove, panEnd, active: () => !!gesture.current?.active,
+    const addTo = (track: EditorTrack) => { if (!onAddToTrack || track.locked || track.kind === 'text') return false; onAddToTrack(track.kind, track.id); return true; };
+    const latest: Touch = { begin, move, release, cancel, seek, addTo, panStart, panMove, panEnd, active: () => !!gesture.current?.active,
         nudge: (selection, seconds) => commit(moveItems(timeline, selections, selection, seconds * timeline.fps, undefined, snap, frame)),
         trim: (selection, edge, frames) => commit(pullTrimHandle(timeline, selection, edge, frames, false, frame, ripple ?? 'none', centred)?.saved ?? null) };
     const touch = useRef(latest); touch.current = latest;

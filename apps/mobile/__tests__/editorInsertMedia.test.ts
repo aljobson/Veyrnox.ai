@@ -40,6 +40,46 @@ test('a contextual plus never silently reroutes from a locked, wrong-kind, or oc
     expect(insertMediaAt(first.timeline, { ...media, id: 'second' }, 0, second.id)).toEqual({ error: 'occupied' });
 });
 
+describe('a + on a track that is busy at the playhead', () => {
+    const lane = (kind: 'video' | 'audio', spans: readonly (readonly [number, number])[]) => {
+        const timeline = emptyTimeline();
+        timeline.media.old = { ...media, id: 'old', kind };
+        timeline[kind] = spans.map(([start, len], n) => ({ id: `${kind[0]}${n}`, mediaId: 'old', start, in: 0, len, trackId: `${kind}-0`, volume: 1 }));
+        timeline.seq = 10;
+        return timeline;
+    };
+    const place = (timeline: ReturnType<typeof emptyTimeline>, item: typeof media, at: number, track: string) => {
+        const result = insertMediaAt(timeline, item, at, track, 'next');
+        if ('error' in result) throw new Error(result.error);
+        const kind = result.selection.track as 'video' | 'audio';
+        return { result, clip: result.timeline[kind].find(clip => clip.id === result.selection.id)! };
+    };
+
+    test('puts the clip straight after the one under the playhead and moves nothing else', () => {
+        const timeline = lane('video', [[0, 500]]);
+        const { result, clip } = place(timeline, { ...media, id: 'new', frames: 60 }, 40, 'video-0');
+        expect(clip).toMatchObject({ start: 500, len: 60, trackId: 'video-0' });
+        expect(result.timeline.video[0]).toEqual(timeline.video[0]);
+        expect(result.timeline.tracks).toHaveLength(timeline.tracks.length);
+    });
+
+    test('skips a gap that is too short', () => {
+        expect(place(lane('video', [[0, 100], [130, 100]]), { ...media, id: 'new', frames: 60 }, 40, 'video-0').clip.start).toBe(230);
+    });
+
+    test('uses a gap that is long enough', () => {
+        expect(place(lane('video', [[0, 100], [160, 100]]), { ...media, id: 'new', frames: 60 }, 40, 'video-0').clip.start).toBe(100);
+    });
+
+    test('sound with no room left before the video ends goes on another track at the playhead', () => {
+        const timeline = lane('audio', [[0, 300]]);
+        timeline.video = [{ id: 'v9', mediaId: 'old', start: 0, in: 0, len: 300, trackId: 'video-0', volume: 1 }];
+        const { clip } = place(timeline, { ...media, id: 'new', kind: 'audio', frames: 60 }, 40, 'audio-0');
+        expect(clip.start).toBe(40);
+        expect(clip.trackId).not.toBe('audio-0');
+    });
+});
+
 test('a locked-only kind gives track', () => {
     const timeline = emptyTimeline();
     timeline.tracks.forEach(track => { track.locked = true; });
@@ -117,9 +157,36 @@ describe('QA build 50 F10: a new clip never lands on top of another clip', () =>
         while (timeline.tracks.length < 16) timeline.tracks.push({
             ...timeline.tracks[0], id: `video-extra-${timeline.tracks.length}`, name: `Video ${timeline.tracks.length}`,
         });
-        timeline.video.push({ id: 'v1', mediaId: 'footage', start: 0, in: 0, len: 90, trackId: timeline.tracks[0].id, volume: 1, transition: 0, rate: 1 });
+        timeline.tracks.forEach((track, n) => timeline[track.kind].push({ id: `c${n}`, mediaId: 'footage', start: 0, in: 0, len: 90, trackId: track.id, volume: 1, transition: 0, rate: 1, text: '' } as never));
         timeline.media.footage = { id: 'footage', kind: 'video', frames: 90 };
         expect(insertMediaAt(timeline, { id: 'photo', kind: 'image', frames: 90 }, 0)).toEqual({ error: 'full' });
+    });
+
+    test('an empty layer above the picture is used instead of adding another', () => {
+        const first = addTrack(inserted(emptyTimeline(), media, 0).timeline, 'video');
+        const result = inserted(first, { id: 'photo', kind: 'image', frames: 90 }, 0);
+        expect(result.timeline.tracks).toEqual(first.tracks);
+        expect(result.timeline.video.at(-1)!.trackId).toBe(first.tracks.at(-1)!.id);
+    });
+
+    test('a hidden empty layer is not used, or the new clip would not show', () => {
+        const first = addTrack(inserted(emptyTimeline(), media, 0).timeline, 'video');
+        first.tracks.at(-1)!.hidden = true;
+        const result = inserted(first, { id: 'photo', kind: 'image', frames: 90 }, 0);
+        expect(result.timeline.video.at(-1)!.trackId).not.toBe(first.tracks.at(-1)!.id);
+    });
+
+    test('16 tracks with an empty one below the picture is not full: the new layer takes its place, on top', () => {
+        let timeline = emptyTimeline();
+        while (timeline.tracks.length < 16) timeline = addTrack(timeline, 'video');
+        const top = timeline.tracks.at(-1)!.id, kinds = new Set(timeline.tracks.map(track => track.kind));
+        timeline.media.footage = { id: 'footage', kind: 'video', frames: 90 };
+        timeline.video.push({ id: 'v1', mediaId: 'footage', start: 0, in: 0, len: 90, trackId: top, volume: 1, transition: 0, rate: 1 });
+        const result = inserted(timeline, { id: 'photo', kind: 'image', frames: 90 }, 0).timeline;
+        expect(result.tracks).toHaveLength(16);
+        expect(result.video.at(-1)!.trackId).toBe(result.tracks.at(-1)!.id);
+        expect(result.tracks.some(track => track.id === top)).toBe(true);
+        expect(new Set(result.tracks.map(track => track.kind))).toEqual(kinds);
     });
 
     test('audio over audio gets its own audio track; a clip that ends exactly at the playhead does not count as overlap', () => {

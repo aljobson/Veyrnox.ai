@@ -199,6 +199,23 @@ test('accessibility actions move one second and trim one frame, including freeze
     Object.assign(timeline.video[0], { words: [] }); await render(); expect(node('trim-v1-out')).toBeDefined();
     Object.assign(timeline.video[0], { freezeFrame: 0 }); await render(); expect(node('trim-v1-out')).toBeDefined();
 });
+test('tapping the words on an empty track does what its + does', async () => {
+    const onAddToTrack = jest.fn();
+    const tap = async (lane: string, to = 10) => { await call(lane, 'onResponderGrant', event(10, 10, 120)); await call(lane, 'onResponderRelease', event(to, 10)); };
+    const show = (value: typeof timeline) => act(async () => root.render(<EditorTimeline timeline={value} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} onAddToTrack={onAddToTrack} />));
+    const empty = { ...timeline, audio: [] };
+    await show(empty); await tap('lane-audio-0');
+    expect(onAddToTrack.mock.calls).toEqual([['audio', 'audio-0']]); expect(onSeek).not.toHaveBeenCalled();
+    await tap('lane-audio-0', 60); expect(onAddToTrack).toHaveBeenCalledTimes(1); // a drag still only moves the timeline
+    onSeek.mockClear(); await tap('lane-video-0'); expect(onAddToTrack).toHaveBeenCalledTimes(1); expect(onSeek).toHaveBeenCalledWith(60);
+    await show({ ...empty, tracks: empty.tracks.map(track => ({ ...track, locked: true })) }); await tap('lane-audio-0');
+    expect(onAddToTrack).toHaveBeenCalledTimes(1);
+    // A text track would add a title straight away, so a tap there only moves the playhead.
+    const text = empty.tracks.find(track => track.kind === 'text')!;
+    await show({ ...empty, text: [] }); onSeek.mockClear(); await tap(`lane-${text.id}`);
+    expect(onAddToTrack).toHaveBeenCalledTimes(1); expect(onSeek).toHaveBeenCalled();
+});
 test('tapping empty lane space seeks without an edit', async () => {
     await render(); await call('lane-audio-0', 'onResponderGrant', event(10, 10, 120)); await call('lane-audio-0', 'onResponderRelease', event(10, 10)); expect(onSeek).toHaveBeenCalledWith(60);
         expect(onApply).not.toHaveBeenCalled();
