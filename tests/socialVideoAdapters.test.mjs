@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { instagramVideoStep, facebookVideoStep, submitTiktokVideo } from '../packages/adapters/social/videoPublishing.js';
+// The shape TikTok returns for a video it fetches from our URL; the tilde is part of every inbox ID.
+const TIKTOK_PUBLISH_ID = 'v_inbox_url~v2.7697146209475561494';
 const now = Date.now(), start = new Date(now).toISOString();
 const input = { externalAccountId: '123456', mediaType: 'video', mediaUrl: 'https://veyrnox.test/media/social/owned', caption: 'Original edit', now };
 const respond = data => Response.json(data);
@@ -64,7 +66,7 @@ test('Facebook ambiguous submissions, invalid continuations and provider failure
 
 test('TikTok video uses only the documented video.upload inbox source envelope and sanitized errors', async () => {
     let sent;
-    assert.deepEqual(await submitTiktokVideo('token', input, async (url, init) => { sent = { url, init }; return respond({ data: { publish_id: 'video-publish:1' }, error: { code: 'ok' } }); }), { publishId: 'video-publish:1' });
+    assert.deepEqual(await submitTiktokVideo('token', input, async (url, init) => { sent = { url, init }; return respond({ data: { publish_id: TIKTOK_PUBLISH_ID }, error: { code: 'ok' } }); }), { publishId: TIKTOK_PUBLISH_ID });
     assert.equal(sent.url, 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/'); assert.equal(sent.init.headers.Authorization, 'Bearer token'); assert.equal(sent.init.redirect, 'manual');
     assert.deepEqual(JSON.parse(sent.init.body), { source_info: { source: 'PULL_FROM_URL', video_url: input.mediaUrl } });
     for (const data of [{ data: {}, error: { code: 'url_ownership_unverified', message: 'private media URL' } }, { data: { publish_id: 'bad?token=private' } }, null]) await assert.rejects(submitTiktokVideo('token', input, async () => respond(data)), error => !error.message.includes('private'));
