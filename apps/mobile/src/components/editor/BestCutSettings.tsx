@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Switch, View } from 'react-native';
-import { Text, Chip } from '../ui';
+import { Switch, View } from 'react-native';
+import { Text } from '../ui';
+import { Dropdown } from '../ui/Dropdown';
 import { BEST_CUT_LANGUAGES } from '../../lib/bestCutPlan';
 import { readBestCutSettings, writeBestCutSettings, type BestCutSettings as Settings } from '../../lib/bestCutSettings';
 import { t } from '../../lib/i18n';
@@ -11,16 +12,8 @@ export function BestCutSettings({ onChange, disabled = false, showTitle = true }
     const change = (v: Settings) => { setValue(v); onChange?.(v); void writeBestCutSettings(v).catch(() => {}); };
     return <View style={{ gap: 10 }}>{showTitle ? <Text variant="title3">{t('bestCut.settings')}</Text> : null}
         <Text>{t('bestCut.captions')}</Text><Switch disabled={disabled} accessibilityLabel={t('bestCut.captions')} value={value.captions} onValueChange={captions => change({ ...value, captions })} />
-        <Text>{t('bestCut.language')}</Text><ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
-            {['auto', ...BEST_CUT_LANGUAGES].map(language => {
-                const label = language === 'auto' ? t('bestCut.auto') : t(`bestCut.language.${language}`);
-                const flag = languageFlag(language);
-                const on = value.language === language;
-                // The flag is decoration: the chip's own label (the plain name) is what VoiceOver reads.
-                return <Chip disabled={disabled} key={language} selected={on} label={label} onPress={() => change({ ...value, language })}>
-                    {flag ? <Text variant="caption" testID={`best-cut-flag-${language}`} accessible={false} accessibilityElementsHidden importantForAccessibility="no">{flag}</Text> : null}
-                    <Text variant="caption" tone={on ? 'primary' : 'secondary'}>{label}</Text>
-                </Chip>;
-            })}
-        </ScrollView><Text variant="caption" tone="secondary">{t('bestCut.languageHelp')}</Text></View>;
+        <Dropdown testID="best-cut-language" disabled={disabled} label={t('bestCut.language')} value={value.language} onChange={language => change({ ...value, language })}
+            options={['auto', ...BEST_CUT_LANGUAGES].map(language => ({ value: language, flag: languageFlag(language),
+                label: language === 'auto' ? t('bestCut.auto') : t(`bestCut.language.${language}`) }))} />
+        <Text variant="caption" tone="secondary">{t('bestCut.languageHelp')}</Text></View>;
 }

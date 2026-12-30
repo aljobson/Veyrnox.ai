@@ -3,7 +3,7 @@ import { ds } from '../../../theme';
 import { plural, t } from '../../../lib/i18n';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { Action, PanelHeading } from '../EditorControls';
-import { SegmentedChoice } from './SegmentedChoice';
+import { Dropdown } from '../../ui/Dropdown';
 import type { EditorSpeechCaptionActions, EditorSpeechCaptionError } from './useEditorSpeechCaptions';
 import { styles } from '../fullEditorStyles';
 
@@ -27,10 +27,10 @@ export function AutomaticCaptionsSection({ actions }: { actions: EditorSpeechCap
     const available = actions.boundedAudioReady && actions.capability.platform === 'ios' && actions.capability.automaticCaptions && actions.capability.onDeviceRecognition;
     return <View style={{ gap: ds.space.sm }}>
         <PanelHeading title={t('editorSpeech.autoTitle')} detail={t('editorSpeech.autoHelp')} />
-        <SegmentedChoice label={t('editorSpeech.autoSourceLanguage')} value={language(actions.sourceLocale)}
+        <Dropdown label={t('editorSpeech.autoSourceLanguage')} value={language(actions.sourceLocale)}
             options={languages.map(value => ({ value, label: t(`bestCut.language.${value}`) }))}
             onChange={value => actions.setSourceLocale(locale(value as typeof languages[number]))} />
-        {actions.capability.translation ? <SegmentedChoice label={t('editorSpeech.autoTargetLanguage')} value={language(actions.targetLocale)}
+        {actions.capability.translation ? <Dropdown label={t('editorSpeech.autoTargetLanguage')} value={language(actions.targetLocale)}
             options={languages.filter(value => locale(value) !== actions.sourceLocale).map(value => ({ value, label: t(`bestCut.language.${value}`) }))}
             onChange={value => actions.setTargetLocale(locale(value as typeof languages[number]))} /> : null}
         {status ? <Text accessibilityRole="progressbar" style={styles.panelDetail}>{status}</Text> : null}
