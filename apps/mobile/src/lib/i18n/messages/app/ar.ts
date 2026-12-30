@@ -3856,6 +3856,8 @@ export default {
   "menu.requestFeature": "اطلب ميزة",
   "menu.featurePrompt": "ماذا تودّ أن تفعل في التطبيق؟",
   "menu.home": "الرئيسية",
+  "menu.refer": "ادعُ واكسب",
+  "menu.referHint": "اكسب حتى {percent}% رصيدًا",
   "menu.inspire": "إلهام",
   "menu.library": "المكتبة",
   "menu.mcp": "MCP",

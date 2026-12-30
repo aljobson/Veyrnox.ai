@@ -25,3 +25,19 @@ export function IconRow({ as: Tag = 'a', icon, children, ...props }) {
     </Tag>
   );
 }
+
+// A highlighted link: icon, title and one line under it. `compact` leaves only the icon, still named.
+export function IconCard({ as: Tag = 'a', icon, title, hint, compact = false, className = '', ...props }) {
+  const name = compact ? `${title}. ${hint}` : undefined;
+  return (
+    <Tag {...props} title={name} aria-label={name} className={`flex min-h-11 items-center gap-2.5 rounded-xl border border-vx-accent/40 bg-vx-accent/10 text-vx-fg transition-colors duration-150 hover:border-vx-accent hover:bg-vx-accent/20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vx-accent ${compact ? 'justify-center' : 'px-3 py-2.5'} ${className}`}>
+      <Icon name={icon} size={18} className="text-vx-accent" />
+      {!compact && (
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">{title}</span>
+          <span className="block text-xs text-vx-fg-muted">{hint}</span>
+        </span>
+      )}
+    </Tag>
+  );
+}

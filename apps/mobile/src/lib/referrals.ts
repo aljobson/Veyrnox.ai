@@ -36,6 +36,12 @@ function terms(value: unknown): ReferralTerms | null {
     return climb.length && climb.every((s) => s.friends && s.percent) ? { ...flat, climb: { steps: climb, paying: whole(paying) } } : flat;
 }
 
+// The best share a person can reach under the live terms; null while the programme is off.
+export function topPercent(info: ReferralInfo): number | null {
+    if (!info.enabled || !info.program) return null;
+    return Math.max(info.program.percent, ...(info.program.climb?.steps ?? []).map((s) => s.percent));
+}
+
 // Off means the server flag is off or the answer is unusable: show nothing rather than a broken screen.
 export async function fetchReferrals(api: ApiClient): Promise<ReferralInfo> {
     const r = await api.request<{ enabled?: boolean; code?: unknown; referred?: unknown; pending?: unknown; earned?: unknown; program?: unknown }>('/api/v1/referrals');

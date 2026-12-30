@@ -3653,6 +3653,8 @@ export default {
   "menu.requestFeature": "Sugerir um recurso",
   "menu.featurePrompt": "O que você gostaria de fazer no app?",
   "menu.home": "Início",
+  "menu.refer": "Indique e ganhe",
+  "menu.referHint": "Ganhe até {percent}% em créditos",
   "menu.inspire": "Inspirar",
   "menu.library": "Biblioteca",
   "menu.mcp": "MCP",
