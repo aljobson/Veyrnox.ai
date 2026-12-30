@@ -197,7 +197,7 @@ const sheets = themedStyles((p) => ({
     setupRow: { minHeight: 48, gap: 6, alignItems: 'center', paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: p.borderSubtle },
     field: { paddingHorizontal: ds.space.sm, paddingTop: ds.space.sm },
     column: { flex: 1 },
-    fieldSideways: { paddingTop: 0 },
+    fieldSideways: { paddingTop: ds.space.xs, paddingBottom: ds.space.xs },
     input: { fontSize: COMPOSER_FONT_SIZE, lineHeight: COMPOSER_LINE_HEIGHT, alignSelf: 'stretch' },
     actionRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs, paddingHorizontal: ds.space.xs, paddingVertical: ds.space.sm },
     controlScroll: { flex: 1 },
