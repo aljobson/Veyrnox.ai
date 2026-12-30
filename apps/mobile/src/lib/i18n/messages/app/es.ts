@@ -3658,6 +3658,8 @@ export default {
   "menu.requestFeature": "Pedir una función",
   "menu.featurePrompt": "¿Qué te gustaría hacer en la app?",
   "menu.home": "Inicio",
+  "menu.refer": "Invita y gana",
+  "menu.referHint": "Gana hasta un {percent}% en créditos",
   "menu.inspire": "Inspiración",
   "menu.library": "Biblioteca",
   "menu.mcp": "MCP",

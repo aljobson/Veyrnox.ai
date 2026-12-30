@@ -3519,6 +3519,8 @@ export default {
   "menu.requestFeature": "機能をリクエスト",
   "menu.featurePrompt": "アプリでどんなことをしたいですか？",
   "menu.home": "ホーム",
+  "menu.refer": "紹介して獲得",
+  "menu.referHint": "最大{percent}%のクレジットを獲得",
   "menu.inspire": "インスピレーション",
   "menu.library": "ライブラリ",
   "menu.mcp": "MCP",

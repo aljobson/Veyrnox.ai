@@ -3519,6 +3519,8 @@ export default {
   "menu.requestFeature": "请求新功能",
   "menu.featurePrompt": "你希望在应用中做什么？",
   "menu.home": "首页",
+  "menu.refer": "推荐有奖",
+  "menu.referHint": "最高可赚 {percent}% 积分",
   "menu.inspire": "灵感",
   "menu.library": "素材库",
   "menu.mcp": "MCP",

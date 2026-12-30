@@ -3588,6 +3588,8 @@ export default {
   "menu.requestFeature": "फ़ीचर का सुझाव दें",
   "menu.featurePrompt": "आप ऐप में क्या करना चाहेंगे?",
   "menu.home": "होम",
+  "menu.refer": "रेफ़र करें, कमाएँ",
+  "menu.referHint": "{percent}% तक क्रेडिट कमाएँ",
   "menu.inspire": "प्रेरणा",
   "menu.library": "लाइब्रेरी",
   "menu.mcp": "MCP",

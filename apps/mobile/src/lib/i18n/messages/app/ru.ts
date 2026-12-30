@@ -3723,6 +3723,8 @@ export default {
   "menu.requestFeature": "Предложить функцию",
   "menu.featurePrompt": "Что вы хотите делать в приложении?",
   "menu.home": "Главная",
+  "menu.refer": "Приглашайте друзей",
+  "menu.referHint": "Получайте до {percent}% в кредитах",
   "menu.inspire": "Вдохновение",
   "menu.library": "Библиотека",
   "menu.mcp": "MCP",

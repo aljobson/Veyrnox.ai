@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { fetchProfile, type Profile } from '../lib/auth/accountCalls';
 import { HEADER_MAX_FONT_SCALE, MIN_TARGET } from '../lib/a11y';
 import { t } from '../lib/i18n';
+import { fetchReferrals, topPercent } from '../lib/referrals';
 import { HOME_ICON, MENU_FOOTER, MENU_SECTIONS, activeItemKey } from '../lib/menu';
 import { SHARED_MENU_SECTIONS, sharedNavEnabled } from '../lib/sharedNav';
 import { ThemeButton } from './HeaderChips';
@@ -53,7 +54,7 @@ export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClos
     const palette = useToolColors();
     const pathname = usePathname();
     const insets = useSafeAreaInsets();
-    const { getAccessToken } = useAuth();
+    const { api, getAccessToken } = useAuth();
     const { width } = useWindowDimensions();
     const drawerWidth = Math.min(DRAWER_MAX, Math.round(width * 0.84));
     const slide = useRef(new Animated.Value(0)).current;
@@ -64,6 +65,7 @@ export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClos
     const drag = useRef(new Animated.Value(0)).current;
     const closeSign = I18nManager.isRTL ? 1 : -1;
     const [profile, setProfile] = useState<Profile | null>(null);
+    const [referPercent, setReferPercent] = useState<number | null>(null);
     const active = activeItemKey(pathname);
 
     useEffect(() => {
@@ -102,6 +104,16 @@ export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClos
             live = false;
         };
     }, [open, profile, getAccessToken]);
+
+    // The live referral terms (ADR-0411). The card stays hidden while the programme is off or the terms are unread.
+    useEffect(() => {
+        if (!open || referPercent) return;
+        let live = true;
+        fetchReferrals(api).then((info) => live && setReferPercent(topPercent(info)), () => undefined);
+        return () => {
+            live = false;
+        };
+    }, [open, referPercent, api]);
 
     const go = (href: string) => {
         onClose();
@@ -175,9 +187,25 @@ export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClos
                             ))}
                         </View>
                     </ScrollView>
+                    {referPercent ? <ReferCard percent={referPercent} onPress={() => go('/referrals')} /> : null}
                 </Animated.View>
             </View>
         </Modal>
+    );
+}
+
+function ReferCard({ percent, onPress }: { percent: number; onPress: () => void }) {
+    const styles = useThemedStyles(sheets);
+    const label = t('menu.refer');
+    const hint = t('menu.referHint', { percent });
+    return (
+        <Button label={label} variant="tertiary" accessibilityRole="link" accessibilityLabel={rawText(`${label}. ${hint}`)} style={styles.refer} onPress={onPress}>
+            <Icon name="gift" tint={styles.accentInk.color} />
+            <View style={styles.rowBody}>
+                <Text variant="bodyStrong" style={styles.referTitle}>{label}</Text>
+                <Text variant="caption" style={styles.rowHint}>{hint}</Text>
+            </View>
+        </Button>
     );
 }
 
@@ -224,4 +252,6 @@ const sheets = themedStyles((p) => ({
     rowText: { flexShrink: 1, color: p.textSecondary },
     rowHint: { color: p.textSecondary },
     rowTextActive: { color: p.accent },
+    refer: { justifyContent: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, marginHorizontal: 12, marginVertical: 8, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: p.accent, backgroundColor: p.accentSubtle },
+    referTitle: { color: p.textPrimary },
 }));
