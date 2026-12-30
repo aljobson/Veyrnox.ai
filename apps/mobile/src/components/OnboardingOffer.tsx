@@ -10,6 +10,8 @@ import { OfferButton } from './paywall/OfferButton';
 import { offerColors } from './paywall/offerPalette';
 import { Text, themedStyles, useThemedStyles } from './ui';
 
+const SIDE_MARGIN = 20;
+
 // Before authentication we can explain the plan, but only the signed-in
 // store screen can quote a product, restore a purchase or take payment.
 export function OnboardingOffer({ close, signIn, error }: { error?: string; close(): void; signIn(): void }) {
@@ -24,7 +26,7 @@ export function OnboardingOffer({ close, signIn, error }: { error?: string; clos
     return <Modal visible onRequestClose={back} onShow={() => setShown(true)}>
         {doc ? <LegalSheetContent doc={doc} onClose={back} /> : null}
         <View testID="onboarding-offer" accessibilityElementsHidden={!!doc} importantForAccessibility={doc ? 'no-hide-descendants' : 'auto'}
-            style={[styles.screen, { display: doc ? 'none' : 'flex', paddingTop: safe.top + 8 }]}
+            style={[styles.screen, { display: doc ? 'none' : 'flex', paddingTop: safe.top + 8, paddingLeft: safe.left + SIDE_MARGIN, paddingRight: safe.right + SIDE_MARGIN }]}
             accessibilityViewIsModal={!doc} onAccessibilityEscape={close}>
             {error ? <Text accessibilityRole="alert" style={styles.fg}>{error}</Text> : null}
             <OfferButton variant="link" label={t('credits.paywall.later')} onPress={close} />
@@ -46,5 +48,5 @@ export function OnboardingOffer({ close, signIn, error }: { error?: string; clos
 
 const sheets = themedStyles(p => {
     const c = offerColors(p);
-    return { screen: { flex: 1, backgroundColor: c.canvas, paddingHorizontal: 20 }, fg: { color: c.fg } };
+    return { screen: { flex: 1, backgroundColor: c.canvas }, fg: { color: c.fg } };
 });
