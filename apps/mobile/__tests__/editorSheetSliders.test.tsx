@@ -165,6 +165,10 @@ test('the highlighted filter is always the one on the clip: after a paste, an un
     await act(async () => warm.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     for (let i = 0; i < 20; i++) await act(async () => slider(t('editorParity.intensity')).props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }));
     expect(slider(t('editorParity.intensity')).props.accessibilityValue.now).toBe(0); expect(chosen()).toEqual(label('warm'));
+    const tap = (name: string) => act(async () => root.container.queryAll(n => typeof n.props.onClick === 'function' && n.props.accessibilityLabel === name)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    const fadeOut = async () => { await tap(label('warm')[0]); for (let i = 0; i < 20; i++) await act(async () => slider(t('editorParity.intensity')).props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } })); expect(chosen()).toEqual(label('warm')); };
+    await tap(t('editorLook.copy')); await tap(t('editorLook.paste')); expect(chosen()).toEqual(label('none'));
+    await fadeOut(); await tap(t('editorParity.closeFilters')); expect(chosen()).toEqual(label('none')); await fadeOut();
     await act(async () => open('another')); expect(chosen()).toEqual(label('none')); expect(slider(t('editorParity.intensity')).props.accessibilityValue.now).toBe(1);
     await act(async () => open('clip'));
     const mono = root.container.queryAll(n => typeof n.props.onClick === 'function' && n.props.accessibilityLabel === label('mono')[0])[0];

@@ -24,7 +24,7 @@ export function EditorFiltersSheet({ visible, clip, actions, severalClips, onClo
     const [last, setLast] = useState<FilterChoice & { clipId?: string }>(), choice = filterChoice(clip?.filter, last?.clipId === clip?.id ? last : undefined), strength = choice?.strength ?? 1;
     const [copied, setCopied] = useState<Look | null>(null), [note, setNote] = useState<string | null>(null);
     useAnnouncement(visible ? note : null, { everywhere: true });
-    const close = () => { setNote(null); onClose(); };
+    const close = () => { setNote(null); setLast(undefined); onClose(); };
     // A refusal is explained in the editor behind this sheet, so the sheet gets out of the way.
     const report = (done: boolean, message: string) => { if (done) setNote(message); else close(); };
     const apply = (id: FilterPreset, nextStrength: number) => { setLast({ id, strength: nextStrength, clipId: clip?.id }); onPatch({ filter: editorFilterPreset(id, nextStrength) }); };
@@ -40,7 +40,7 @@ export function EditorFiltersSheet({ visible, clip, actions, severalClips, onClo
                 <Slider inModal label={t('editorParity.intensity')} value={strength} min={0} max={1} step={FILTER_STRENGTH_STEP} disabled={!choice || choice.id === 'none'} format={value => `${Math.round(value * 100)}%`} onChange={value => { if (choice) apply(choice.id, value); }} />
                 <View style={styles.looks}>
                     <LookButton label={t('editorLook.copy')} onPress={() => { const look = actions.copyLook(); if (look) { setCopied(look); setNote(t('editorLook.copied')); } }} />
-                    <LookButton label={t('editorLook.paste')} disabled={!copied} onPress={() => { if (copied) report(actions.pasteLook(copied), t('editorLook.pasted')); }} />
+                    <LookButton label={t('editorLook.paste')} disabled={!copied} onPress={() => { if (!copied) return; const done = actions.pasteLook(copied); if (done) setLast(undefined); report(done, t('editorLook.pasted')); }} />
                     <LookButton label={t('editorLook.applyAll')} disabled={!severalClips} onPress={() => report(actions.lookToAll(), t('editorLook.appliedAll'))} />
                 </View>
                 <Text style={styles.note}>{note ?? t('editorLook.preview')}</Text>
