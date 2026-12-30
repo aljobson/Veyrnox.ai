@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import DeviceUploads from './DeviceUploads.js';
 import CarouselSelection from './CarouselSelection.js';
-import { orderedMediaSignature, selectionLimit, selectionBlocker, toggleMedia } from '../../../../lib/social/carouselSelection.js';
+import AccountChoices from './AccountChoices.js';
+import { accountMedia, orderedMediaSignature, selectionLimit, selectionBlocker, toggleMedia } from '../../../../lib/social/carouselSelection.js';
 import NetworkLogo from './NetworkLogo.js';
 import { JobThumb } from '../../_components/JobThumb.js';
 import { gatewayFetch } from '../../_lib/gateway.js';
@@ -51,7 +52,7 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
   const { t, locale } = useI18n();
     const number = value => locale === 'en' ? value : Number(value).toLocaleString(localeTag(locale));
     const networkName = key => tOr(t, `app.publish.network.${key}`, networkLabel(key));
-    const activeAccounts = (accounts || []).filter((a) => a.status === 'active' && a.publishingEnabled !== false && (a.supportedMedia || NETWORKS.find((n) => n.key === a.network)?.media.filter(type => type !== 'video' || a.network === 'youtube'))?.length);
+    const activeAccounts = (accounts || []).filter(a => a.status === 'active' && a.publishingEnabled !== false && accountMedia(a).length);
     const [selectedAccountIds, setSelectedAccountIds] = useState(() => new Set());
     const [caption, setCaption] = useState('');
     const [networkText, setNetworkText] = useState({});
@@ -207,7 +208,7 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
         if (!selectedMedia) { setError(t("app.publish.composer.pickMedia")); return; }
         for (const account of destinations) {
             const network = NETWORKS.find((n) => n.key === account?.network);
-            if (mediaItems.some(item => !(account?.supportedMedia || network?.media.filter(type => type !== 'video' || account?.network === 'youtube'))?.includes(item.mediaType))) { setError(t('app.publish.composer.unsupported', { network: network?.key ? networkName(network.key) : t('app.publish.composer.accountFallback') })); return; }
+            if (mediaItems.some(item => !accountMedia(account).includes(item.mediaType))) { setError(t('app.publish.composer.unsupported', { network: network?.key ? networkName(network.key) : t('app.publish.composer.accountFallback') })); return; }
             const effectiveCaption = networkText[network.key] || caption;
             const length = captionLength(network.key, effectiveCaption);
             if (length > network.captionLimit) { setError(t('app.publish.composer.captionLimit', { network: networkName(network.key), count: number(network.captionLimit) })); return; }
@@ -236,6 +237,8 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
             if (reservation) {
                 const reserved = reservation.account_ids.map(id => activeAccounts.find(account => account.id === id));
                 if (reserved.some(account => !account)) { setError(t('app.publish.composer.pickAccount')); return; }
+                const refused = reserved.find(account => mediaItems.some(item => !accountMedia(account).includes(item.mediaType)));
+                if (refused) { setError(t('app.publish.composer.unsupported', { network: networkName(refused.network) })); return; }
                 const blocked = selectionBlocker(reserved, mediaItems, carouselEnabled);
                 if (blocked) { setError(blocked.network ? t('app.publish.carousel.blocked', { network: networkName(blocked.network) }) : t('app.publish.carousel.closed')); return; }
             }
@@ -277,24 +280,7 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
             <div>
                 <div className="text-sm font-bold mb-2">{t("app.publish.composer.postTo")}</div>
                 {!activeAccounts.length && <p className="text-sm text-vx-fg-muted">{t("app.publish.composer.connectFirst")}</p>}
-                <ul className="flex flex-wrap gap-2">
-                    {activeAccounts.map((a) => {
-                        const on = selectedAccountIds.has(a.id);
-                        return (
-                            <li key={a.id}>
-                                <button
-                                    type="button"
-                                    aria-pressed={on}
-                                    data-testid={`publish-account-${a.id}`} onClick={() => toggleAccount(a.id)}
-                                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-bold ${on ? 'border-vx-accent text-vx-accent' : 'border-vx-border text-vx-fg'}`}
-                                >
-                                    <NetworkLogo network={a.network} className="h-4 w-4" />
-                                    {networkName(a.network)}: {a.display_name || a.external_account_id}
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
+                <AccountChoices accounts={accounts} items={mediaItems} carouselEnabled={carouselEnabled} selectedIds={selectedAccountIds} networkName={networkName} onToggle={toggleAccount} />
                 {!multiAccountEnabled && activeAccounts.length > 1 && <p className="mt-2 text-xs text-vx-fg-muted">{t("app.publish.composer.freeSingle")}{' '}<Link href="/app/publish/plan" className="font-bold text-vx-accent underline">{t("app.publish.composer.upgradeMulti")}</Link>.</p>}
             </div>
 

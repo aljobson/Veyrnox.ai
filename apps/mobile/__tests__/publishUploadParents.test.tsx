@@ -81,6 +81,22 @@ for (const approval of [false, true]) {
         expect(alert).not.toHaveBeenCalled();
         await act(async () => confirm()); expect(mockRequest).not.toHaveBeenCalled();
     });
+    test(`${name}: a chosen account that cannot take the video is never sent, and the same account sends an image`, async () => {
+        mockRequest.mockImplementation(async (path: string) => path.endsWith('/accounts') ? { brandRole: 'owner', uploadsEnabled: true, carouselEnabled: true, accounts: [
+            { id: 'a', network: 'instagram', display_name: 'Studio', status: 'active', publishingEnabled: true, supportedMedia: ['image'], carousel: { min: 2, max: 10, types: ['image'] } }] } : {});
+        await act(async () => root.render(approval ? <ApprovalNew /> : <Compose />));
+        await act(async () => mockPanel.onSelect([{ uploadId: 'u', mediaType: 'image' }]));
+        if (!approval) await press(t('publishCompose.next'));
+        await press('Studio'); await press('In 1 hour');
+        if (approval) await input(t('approvals.step.reviewers'), 'reviewer@example.test');
+        await act(async () => mockPanel.onSelect([{ uploadId: 'v', mediaType: 'video' }]));
+        expect(sendButton().props.accessibilityState.disabled).toBe(false); // the account is still chosen
+        mockRequest.mockClear(); await submit();
+        expect(alert).not.toHaveBeenCalled(); expect(mockRequest).not.toHaveBeenCalled();
+        expect(allText(root.container)).toContain(t('publishCompose.unsupportedMedia', { name: 'Instagram', kind: t('mediaKind.video') }));
+        await act(async () => mockPanel.onSelect([{ uploadId: 'u', mediaType: 'image' }])); await submit();
+        expect(alert).toHaveBeenCalledTimes(1);
+    });
 }
 
 test('queue reservation accounts block a carousel even when the configured queue allows it', async () => {

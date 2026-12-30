@@ -55,7 +55,7 @@ because every HTML response carries a per-request CSP nonce (ADR-0060).
 
 | package | role |
 |---|---|
-| `packages/adapters` | provider adapters, plain `fetch` + Web Crypto: `fal`, `kie`, `openrouter`, `grsai`, `byteplus`, `stripe`, `openrouterChat` (chat replies), `exa` (capped Web search), `resend` (email), `stripeCreditSubscriptions`, `stripePublishPlan`, `r2` (SigV4), `r2Copy` (SSRF-safe copy with host allowlist), `social/*` (instagram, linkedin, tiktok, twitter, youtube, facebook, threads, pinterest, bluesky, twitch, gmb, inbox, videoPublishing); `lemonsqueezy` was removed (0180, #424) |
+| `packages/adapters` | provider adapters, plain `fetch` + Web Crypto: `fal`, `kie`, `openrouter`, `grsai`, `byteplus`, `stripe`, `openrouterChat` (chat replies), `exa` (capped Web search), `resend` (email), `stripeCreditSubscriptions`, `stripePublishPlan`, `r2` (SigV4), `r2Copy` (SSRF-safe copy with host allowlist), `social/*` (instagram, linkedin, tiktok, twitter, youtube, facebook, threads, pinterest, bluesky, twitch, gmb, inbox, videoPublishing, videoUpload); `lemonsqueezy` was removed (0180, #424) |
 | `packages/provider-sdk` | server-only `PROVIDERS` registry (`registry.js`) used by `POST /api/v1/generations` (includes the `montage` runner) |
 | `packages/db` | `supabase-client.js` (service-role RPC), `tenant-client.js` (user JWT, RLS applies), ledger types, 75 acceptance tests, all migrations |
 | `packages/catalog` | CI-only margin-floor validator; runtime prices come from `model_catalog` |

@@ -3,14 +3,13 @@ import { publishPick, resolvePublishPick } from '../../../lib/publishHandoff';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { Text as StatusText } from '../../../components/ui/Text';
 import { Button, Text as ThemedText } from '../../../components/ui';
-import { NetworkLogo } from '../../../components/publish/NetworkLogo';
 import { MediaLibraryGrid } from '../../../components/publish/MediaLibraryGrid';
 import { ChosenMediaPreview } from '../../../components/publish/ChosenMediaPreview';
 import { NetworkPreviews } from '../../../components/publish/NetworkPreviews';
-import { networkName } from '../../../lib/networkLogos';
 import { usePublishRole } from '../../../lib/usePublishRole';
 import { canPublish } from '../../../lib/publishDashboard';
 import { composeGates, toggleAccount } from '../../../lib/publishComposeGates';
+import { AccountChoices } from '../../../components/publish/AccountChoices';
 import { ComposePresets } from '../../../components/publish/ComposePresets';
 import { brandStore } from '../../../lib/publishBrand';
 import { presetScopeToken } from '../../../lib/publishPresets';
@@ -23,7 +22,7 @@ import { KeyboardScreen } from '../../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
 import { fetchCatalog, mediaApi } from '../../../lib/media';
 import { fetchAccounts, publishErrorMessage, type PublishAccount } from '../../../lib/publish';
-import { MAX_TEXT, mediaBlocker, networkLabel, captionWarning, cleanNetworkText, composeErrorMessage, createBody, createPost, validateDraft, type Draft, type When, type YoutubeVisibility } from '../../../lib/publishCompose';
+import { MAX_TEXT, accountReason, blockerText, mediaBlocker, captionWarning, cleanNetworkText, composeErrorMessage, createBody, createPost, validateDraft, type Draft, type When, type YoutubeVisibility } from '../../../lib/publishCompose';
 import { confirmSlot, fetchQueues, queueErrorKey, reserveSlot, type PublishQueue } from '../../../lib/publishQueues';
 import { NetworkTextFields, QueuePicker, YoutubeVisibilityChips } from '../../../components/ComposeExtras';
 import { formatLocale, t } from '../../../lib/i18n';
@@ -242,14 +241,16 @@ export default function Compose() {
     }, [api, presetJobId, scopeVersion]);
 
     const eligible = (accounts || []).filter(a => a.status === 'active' && a.publishingEnabled && a.supportedMedia.length > 0);
+    const items = choiceMedia(choices);
+    const available = eligible.filter(a => accountReason(a, items) === null);
     const queue = gates?.queues && mode === 'queue' ? queues.find((q) => q.id === queueId) ?? null : null;
     const queueAccounts = queue && accounts ? accounts.filter((a) => queue.accountIds.includes(a.id)) : [];
     const queueUsable = !!queue && queueAccounts.length === queue.accountIds.length && queueAccounts.every((a) => eligible.some((e) => e.id === a.id));
     const selected = queue ? queueAccounts : eligible.filter((a) => accountIds.includes(a.id));
     const chosenAccounts = selected;
     const maxMedia = carouselEnabled ? Math.min(10, ...chosenAccounts.map(a => a.carousel?.max || 1)) : 1;
-    const blockedNetwork = mediaBlocker(choiceMedia(choices), chosenAccounts);
-    const blocker = choices.length > 1 && !carouselEnabled ? t('app.publish.carousel.closed') : blockedNetwork ? t('app.publish.carousel.blocked', { network: networkLabel(blockedNetwork) }) : null;
+    const blockedNetwork = mediaBlocker(items, chosenAccounts);
+    const blocker = choices.length > 1 && !carouselEnabled ? t('app.publish.carousel.closed') : blockedNetwork ? blockerText(items, blockedNetwork) : null;
     const when: When | null = !gates?.schedule || mode !== 'schedule' ? { kind: 'now' } : (() => { const d = whenFrom(date, time); return d ? { kind: 'at', at: d } : null; })();
     const networks = [...new Set(selected.map((a) => a.network))];
     const warn = captionWarning(text, networks);
@@ -338,7 +339,7 @@ export default function Compose() {
                 const reserved = slot.accountIds.map(id => accounts?.find(account => account.id === id));
                 if (reserved.some(account => !account)) { setProblem(t('compose.queueNoMatch')); return; }
                 const blocked = mediaBlocker(draft.media || [], reserved as PublishAccount[]);
-                if (blocked) { setProblem(t('app.publish.carousel.blocked', { network: networkLabel(blocked) })); return; }
+                if (blocked) { setProblem(blockerText(draft.media || [], blocked)); return; }
                 stage = 'post';
                 const made = await createPost(api, createBody({ ...draft, accountIds: slot.accountIds, when: { kind: 'at', at: slot.scheduledAt } }, key, now));
                 if (!stillCurrent()) return;
@@ -402,17 +403,11 @@ export default function Compose() {
                 <Button variant="secondary" label={t('publishCompose.changeContent')} disabled={busy || draftBusy} onPress={showContent} />
                 {blocker ? <StatusText variant="inherit" style={styles.error} accessibilityRole="alert">{blocker}</StatusText> : null}
                 <Text style={styles.heading} accessibilityRole="header">{t('publish.2Accounts')}</Text>
-                {eligible.length === 0 ? <><Text style={styles.muted}>{t('publish.noconnectedaccountcanpostayet', { value1: chosen.mediaType })}</Text><Button variant="secondary" label={t('connect.title')} onPress={() => router.push('/publish/connect')} /></> : null}
+                {available.length === 0 ? <><Text style={styles.muted}>{t('publish.noconnectedaccountcanpostayet', { value1: chosen.mediaType })}</Text><Button variant="secondary" label={t('connect.title')} onPress={() => router.push('/publish/connect')} /></> : null}
                 {queue ? <Text style={styles.muted}>{queueUsable ? t('compose.queueAccounts', { names: queueAccounts.map((a) => a.displayName).join(', ') }) : t('compose.queueNoMatch')}</Text> : null}
-                <View style={styles.chips}>
-                    {(queue ? [] : eligible).map((a) => (
-                        <Pressable key={a.id} accessibilityRole="button" accessibilityState={{ selected: accountIds.includes(a.id) }} style={[styles.chip, accountIds.includes(a.id) && styles.chipOn]} onPress={() => toggle(a.id)}>
-                            <Text style={[styles.chipText, accountIds.includes(a.id) && styles.chipTextOn]}>{a.displayName}</Text><NetworkLogo network={a.network} /><ThemedText>{networkName(a.network)}</ThemedText>
-                        </Pressable>
-                    ))}
-                </View>
+                {queue ? null : <AccountChoices accounts={accounts} items={items} selectedIds={accountIds} onToggle={toggle} />}
 
-                {!gates.multiAccount && eligible.length > 1 ? <ThemedText tone="secondary">{t('publishCompose.postingtomorethanoneaccountneeds')}</ThemedText> : null}
+                {!gates.multiAccount && available.length > 1 ? <ThemedText tone="secondary">{t('publishCompose.postingtomorethanoneaccountneeds')}</ThemedText> : null}
                 <Text style={styles.heading} accessibilityRole="header">{t('publish.3Text')}</Text>
                 {gates.presets ? <ComposePresets api={api} text={text} networkText={networkText} mode={mode} selected={selected} eligible={eligible} disabled={busy || preparing || !accounts}
                     onApply={(value, scope) => {

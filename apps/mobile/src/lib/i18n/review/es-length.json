@@ -5490,6 +5490,12 @@
     "ratio": 1.75
   },
   {
+    "id": "app.publish.accountReason.closed",
+    "english": "Posting is not open yet",
+    "translation": "La publicación aún no está disponible",
+    "ratio": 1.61
+  },
+  {
     "id": "cinema.type.FILM",
     "english": "Film",
     "translation": "Película",
