@@ -5,14 +5,14 @@ import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLook
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
 import { useTextActions } from './tools/useTextActions'; import { createSpeedActions } from './tools/useSpeedActions';
 import type { VoiceoverProps } from './useVoiceoverRecorder';
-import { ToolRail } from './tools/ToolRail'; import { tools, type Tool } from './tools/editorTools';
+import { ToolRail } from './tools/ToolRail'; import type { Tool } from './tools/editorTools'; import { clipToolRows, panelTitle } from './clipToolRows';
 import type { ToolPanelProps } from './tools/types';
 import { MediaPanel } from './tools/MediaPanel'; import { AudioPanel } from './tools/AudioPanel';
 import { TextPanel } from './tools/TextPanel';
 import { CaptionsPanel, TranscriptPanel } from './tools/CaptionsPanels';
 import { EffectsPanel, TransitionsPanel, FiltersPanel } from './tools/LookPanels';
 import { AnimationPanel } from './tools/AnimationPanel';
-import { MarkersPanel } from './tools/MarkersPanel'; import { AdjustPanel } from './tools/AdjustPanel';
+import { MarkersPanel } from './tools/MarkersPanel'; import { AdjustPanel } from './tools/AdjustPanel'; import { SpeedSection } from './tools/SpeedSection';
 import { ScenesPanel } from './tools/ScenesPanel'; import { sceneAnalysisBlocker, useEditorSceneAnalysis } from './tools/useEditorSceneAnalysis';
 import { ClipFinderPanel } from './tools/ClipFinderPanel'; import { clipFinderBlocker, useEditorClipFinder } from './tools/useEditorClipFinder';
 import { useBestCutEditor } from './useBestCutEditor';
@@ -686,8 +686,10 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         filtersRow,
         { id: 'transitions', icon: 'arrowsHorizontal', label: t('editor.transitions'), onPress: () => showPanel('transitions') },
         { id: 'polish', icon: 'magicWand', label: t('editorSimple.polish'), onPress: () => { setPanelOpen(false); setPolishVisible(true); } },
+        { id: 'more', icon: 'squares', label: t('editorSimple.more'), onPress: () => setSheet('more') },
     ];
     const selectedCutRows: SheetRow[] = [
+        ...(selection?.track === 'text' ? [{ id: 'clip-text', icon: 'penNib', label: t('editorSimple.editText'), onPress: () => showPanel('text') }] : []),
         { id: 'split', icon: 'scissors', label: t('editor.split'), onPress: splitSelection },
         { id: 'replace', icon: 'folderPlus', label: t('editorSimple.replace'), disabled: selection?.track === 'text' || libraryPending || replacing || !selectedMedia,
             onPress: () => { setSwapTarget(selection); setSheet('add'); } },
@@ -699,6 +701,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'volume', icon: 'speaker', label: t('editor.volume'), disabled: selection?.track === 'text', onPress: () => { setPanelOpen(false); setClipAudioVisible('volume'); } },
         { id: 'fade', icon: 'contrast', label: t('editorSimple.fade'), disabled: selection?.track === 'text', onPress: () => { setPanelOpen(false); setClipAudioVisible('fade'); } },
         ...(selection?.track === 'video' ? [filtersRow] : []),
+        ...clipToolRows({ timeline, selection, selected, showPanel }),
+        { id: 'duplicate', icon: 'duplicate', label: t('editor.duplicate'), onPress: duplicateSelection },
         { id: 'clip-ai', icon: 'sparkle', label: t('editorSimple.aiEdit'), onPress: () => { setPlaying(false); setAiAnnouncement(null); setSheet('ai'); } },
         { id: 'clip-transitions', icon: 'arrowsHorizontal', label: t('editor.transitions'), onPress: () => showPanel('transitions') },
         { id: 'delete', icon: 'close', label: t('editor.delete'), onPress: removeSelection },
@@ -924,7 +928,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         </View>
         {advanced || panelOpen ? <EditorToolSheet inline={advanced} wide={advanced && budget.wideShort} minHeight={budget.wideShort ? undefined : budget.panelMin} bottom={sheetBottom} height={sheetHeight}
             rail={advanced ? <ToolRail tool={tool} setTool={setTool} /> : undefined}>
-        {!advanced && panelOpen ? <EditorPanelHeader title={tools.find(item => item.id === tool)?.label ?? ''} onClose={() => setPanelOpen(false)} /> : null}
+        {!advanced && panelOpen ? <EditorPanelHeader title={panelTitle(tool)} onClose={() => setPanelOpen(false)} /> : null}
         <PanelNamed.Provider value={!advanced}>
         <KeyboardFormScrollView testID="editor-tool-panel" style={styles.inspector} contentContainerStyle={styles.inspectorContent}>
             {selectedMedia?.kind === 'video' && (tool === 'media' || tool === 'generate') ? <Seedance25EditorActions key={selectedMedia.id} uri={localMediaUris[selectedMedia.id]} assetId={selectedMedia.id.startsWith('j-') ? selectedMedia.id.slice(2) : undefined} /> : null}
@@ -951,6 +955,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             {tool === 'brand' ? <WorkflowPanel {...brandProps} /> : null}
             {tool === 'markers' ? <MarkersPanel {...panelProps} /> : null}
             {tool === 'adjust' ? <AdjustPanel {...panelProps} /> : null}
+            {tool === 'speed' ? <SpeedSection timeline={timeline} selection={selection} actions={panelProps.speedActions} /> : null}
         </KeyboardFormScrollView>
         </PanelNamed.Provider>
         </EditorToolSheet> : null}

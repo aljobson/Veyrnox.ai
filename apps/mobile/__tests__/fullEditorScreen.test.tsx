@@ -1042,7 +1042,7 @@ test('a selected clip uses the concise ByeCut contextual Cut controls in one row
     for (const label of ['Split', 'Trim', 'Volume', 'Fade', 'AI Edit', 'Transitions', 'Delete', 'Done']) {
         expect(labelled(label).length).toBeGreaterThan(0);
     }
-    for (const label of ['Close gaps', 'Duplicate', 'Move left', 'Move right']) expect(labelled(label)).toHaveLength(0);
+    for (const label of ['Close gaps', 'Move left', 'Move right']) expect(labelled(label)).toHaveLength(0);
     const tray = root.container.queryAll(node => node.props.testID === 'simple-editor-tool-tray')[0];
     expect(tray.props.horizontal).toBe(true);
     expect(root.container.queryAll(node => node.props.testID === 'simple-selection-actions')).toHaveLength(0);
@@ -1072,6 +1072,45 @@ test('Filters is in the tools of a selected video clip, and its strength slider 
     await act(async () => slider().props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }));
     const { filter } = (await savedTimeline()).video[0];
     expect(filter.hue).toBeCloseTo(7.6);
+});
+
+test('every clip tool has a button in the simple view that opens its own panel', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    for (const [label, inside] of [['Speed', 'Constant rate'], ['Adjust', 'Temperature'], ['Effects', 'Intensity'], ['Animation', 'Duration'], ['Motion', 'Scale'], ['Mask', 'Circle']]) {
+        await press(label);
+        expect(root.container.queryAll(node => String(node.props.accessibilityLabel).startsWith(inside)).length).toBeGreaterThan(0);
+        expect(visible(label)).toBe(true);
+    }
+});
+
+test('Adjust in the simple view changes the colour of the selected clip', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    await press('Adjust');
+    const slider = root.container.queryAll(node => node.props.accessibilityRole === 'adjustable' && node.props.accessibilityLabel === 'Temperature')[0];
+    await act(async () => slider.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    expect((await savedTimeline()).video[0].colourAdjustment.temperature).toBeGreaterThan(0);
+});
+
+test('Duplicate in the simple view adds a second copy of the selected clip', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    const before = (cutTimeline as any).video.length;
+    await press('Duplicate');
+    expect((await savedTimeline()).video).toHaveLength(before + 1);
+});
+
+test('More on the Cut row opens the list that leads to all editing tools', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await press('Cut');
+    await press('More');
+    await press('All editing tools');
+    expect(labelled('Simple view').length).toBeGreaterThan(0);
 });
 
 test('a selected audio clip has a Volume button in the simple view that opens its volume control', async () => {
