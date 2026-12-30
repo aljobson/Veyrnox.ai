@@ -71,8 +71,10 @@ test('renders decoded audio peaks behind clip labels without adding accessibilit
     const waveform = node('waveform-v1');
     expect(waveform.props.accessibilityElementsHidden).toBe(true);
     expect(waveform.props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(waveform.children).toHaveLength(3);
-    expect(waveform.children.map((bar: any) => StyleSheet.flatten(bar.props.style).height)).toEqual([2, 8, 30]);
+    const bars = waveform.children.map((bar: any) => StyleSheet.flatten(bar.props.style));
+    expect([...new Set(bars.map((bar: any) => bar.height))]).toEqual([2, 8, 30]);
+    // The clip is 178 points wide: the sound runs to its end, not to wherever the bars happen to stop.
+    expect(bars.at(-1).left).toBeGreaterThan(165);
 });
 test('scene suggestions render as transient non-document marks with an accessible ruler summary', async () => {
     await render([], false, undefined, [{ frame: 75, kind: 'hard', selected: true }, { frame: 90, kind: 'possible', selected: false }]);
@@ -267,4 +269,36 @@ test('a playhead tick moves the playhead without drawing the clips again, and a 
     await call('clip-v1', 'onResponderMove', event(200 - 76));
     await call('clip-v1', 'onResponderRelease', event(200 - 76));
     expect(onApply.mock.calls.at(-1)![0].video[0].start).toBe(20);
+});
+
+describe('simple view: dragging the timeline without a native scroll, as iPhone Mirroring does', () => {
+    const show = () => act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={2} total={300} frame={100} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    test.each(['timeline-ruler', 'clip-v1', 'lane-video-2'])('%s follows the pointer: left goes forward, right goes back', async id => {
+        await show();
+        await call(id, 'onResponderGrant', event(200));
+        await call(id, 'onResponderMove', event(180));
+        expect(onSeek).not.toHaveBeenCalled();
+        await call(id, 'onResponderMove', event(140)); await call(id, 'onResponderMove', event(220));
+        expect(onSeek.mock.calls).toEqual([[120], [80]]);
+        await call(id, 'onResponderRelease', event(220));
+        // Letting go stays where the drag ended: it is not a tap, so nothing jumps and nothing is selected.
+        expect(onSeek).toHaveBeenLastCalledWith(80); expect(onSelect).not.toHaveBeenCalled(); expect(onApply).not.toHaveBeenCalled();
+    });
+    test('a finger scroll that iOS takes over is not also followed here', async () => {
+        await show();
+        await call('clip-v1', 'onResponderGrant', event(200));
+        await act(async () => node('timeline-scroller').props.onScrollBeginDrag());
+        await call('clip-v1', 'onResponderMove', event(150)); await call('clip-v1', 'onResponderMove', event(100));
+        expect(onSeek).not.toHaveBeenCalled();
+        expect(node('timeline-ruler').props.onResponderTerminationRequest()).toBe(true);
+    });
+    test('a tap on the ruler still jumps there, and a held clip still moves instead of scrolling', async () => {
+        await show();
+        await call('timeline-ruler', 'onResponderGrant', event(100, 0, 120)); await call('timeline-ruler', 'onResponderRelease', event(102));
+        expect(onSeek.mock.calls).toEqual([[60]]);
+        await call('clip-v1', 'onResponderGrant', event(200)); await act(async () => { jest.advanceTimersByTime(300); });
+        await call('clip-v1', 'onResponderMove', event(240)); await call('clip-v1', 'onResponderRelease', event(240));
+        expect(onSeek).toHaveBeenCalledTimes(1); expect(onApply.mock.calls.at(-1)![0].video[0].start).toBe(80);
+    });
 });

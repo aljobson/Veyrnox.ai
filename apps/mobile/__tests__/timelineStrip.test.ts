@@ -1,4 +1,4 @@
-import { shortLength, stripTiles, stripWindow } from '../src/lib/timelineStrip';
+import { shortLength, stripTiles, stripWindow, waveformBars } from '../src/lib/timelineStrip';
 import { pullTrimHandle } from '../src/lib/editorTimeline';
 import { emptyTimeline, type Clip, type Timeline } from '../src/lib/nativeEditorModel';
 
@@ -56,5 +56,23 @@ describe('pulling a trim handle', () => {
     });
     test('the end handle moves the clips after it either way', () => {
         expect(places(pull(film(), 'out', -20)?.saved)).toEqual([[0, 30, 40], [40, 30, 60]]);
+    });
+});
+
+describe('waveformBars', () => {
+    const all = { from: 0, to: 100_000 };
+    test('runs the full width of a long clip, with the loud part over the loud moment', () => {
+        const peaks = [0, 0, 1, 0], bars = waveformBars(peaks, 0, 4000, all);
+        expect(bars.at(-1)!.left).toBe(3996);
+        const loud = bars.filter(bar => bar.peak === 1);
+        expect([loud[0].left, loud.at(-1)!.left]).toEqual([2000, 2996]);
+    });
+    test('keeps the loudest moment when there are more peaks than bars', () => {
+        expect(waveformBars([0, .9, 0, 0, 0, .3, 0, 0], 0, 8, all).map(bar => bar.peak)).toEqual([.9, .3]);
+    });
+    test('draws only the bars near the screen, wherever the clip starts', () => {
+        const bars = waveformBars([.5], 1000, 8000, { from: 3000, to: 3400 });
+        expect([bars[0].left, bars.at(-1)!.left, bars.length]).toEqual([2000, 2396, 100]);
+        expect(waveformBars([.5], 1000, 400, { from: 3000, to: 3400 })).toEqual([]);
     });
 });

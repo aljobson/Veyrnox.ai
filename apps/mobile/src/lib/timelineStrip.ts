@@ -26,6 +26,22 @@ export function stripTiles(clip: Clip, media: Pick<Media, 'frames'> | undefined,
     });
 }
 
+/** One bar of a clip's sound: where it sits on the clip, and how loud that moment is (0 to 1). */
+export type WaveformBar = { left: number; peak: number };
+const BAR_PITCH = 4;
+
+/** The bars that fall inside the window. They run the clip's whole width, so a loud bar stands over the loud moment at any zoom. */
+export function waveformBars(peaks: readonly number[], start: number, width: number, window: StripWindow): readonly WaveformBar[] {
+    const count = Math.max(1, Math.floor(width / BAR_PITCH));
+    const first = Math.max(0, Math.floor((window.from - start) / BAR_PITCH));
+    const last = Math.min(count, Math.ceil((window.to - start) / BAR_PITCH));
+    return Array.from({ length: Math.max(0, last - first) }, (_, offset) => {
+        const index = first + offset, from = Math.floor(index * peaks.length / count);
+        const to = Math.max(from + 1, Math.floor((index + 1) * peaks.length / count));
+        return { left: index * BAR_PITCH, peak: Math.max(0, ...peaks.slice(from, to)) };
+    });
+}
+
 /** A clip's length as the timeline prints it: tenths under a minute, then minutes and seconds. */
 export function shortLength(frames: number, fps: number): { seconds: number } | { clock: string } {
     const seconds = frames / fps;
