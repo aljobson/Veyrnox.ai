@@ -17,7 +17,7 @@ import { visibleHubStudios } from '../app/veyrnox/_lib/audioStudios.mjs';
 
 const { WEB_MENU_TOOL_KEY_SET } = toolIcons;
 const en = await appMessagesFor('en');
-const t = Object.assign((key) => en[key] ?? key, { label: (name) => site[`label.${name}`] ?? name });
+const t = Object.assign((key, vars = {}) => (en[key] ?? key).replace(/\{(\w+)\}/g, (slot, name) => vars[name] ?? slot), { label: (name) => site[`label.${name}`] ?? name });
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 // Written from main at 69f17b779, before this phase: what every menu showed for each flag combination.
 const OFF = JSON.parse(read('tests/fixtures/studioMenusOff.json'));
@@ -103,7 +103,7 @@ test('the switch is the sharedNav runtime key alone: first run neither turns it 
   assert.equal(appRuntimeFlag('sharedNav', env({ firstRun: true })), false);
   assert.equal(appRuntimeFlag('firstRun', env({ sharedNav: true })), false);
   assert.equal(appRuntimeFlag('sharedNav', env({ sharedNav: 'true' })), false);
-  assert.match(read('app/veyrnox/layout.js'), /<SharedNavProvider enabled=\{appRuntimeFlag\('sharedNav'\)\} music=\{musicUiEnabled\(\)\}>/);
+  assert.match(read('app/veyrnox/layout.js'), /<SharedNavProvider enabled=\{appRuntimeFlag\('sharedNav'\)\} music=\{musicUiEnabled\(\)\} refer=\{referralProgramOpen\(\) \? REFERRAL_PROGRAM_TERMS\.steps\.at\(-1\)\.percent : 0\}>/);
   assert.doesNotMatch(read('wrangler.jsonc'), /sharedNav/, 'this phase turns nothing on');
 });
 
@@ -141,6 +141,7 @@ function load(path, mocks) {
   new Function('require', 'module', 'exports', js)((id) => mocks[id] ?? (id.startsWith('.') ? new Proxy({}, { get: (_, k) => (k === '__esModule' ? true : () => null) }) : require(id)), output, output.exports);
   return output.exports;
 }
+const { IconCard } = load('app/veyrnox/_components/Icon.js', { './phosphorIcons.mjs': { PHOSPHOR } });
 // MobileMenu opened, with useState answering true for `open` only.
 function renderMenu(props) {
   let calls = 0;
@@ -148,7 +149,7 @@ function renderMenu(props) {
     react: { ...React, useState: (initial) => React.useState(calls++ === 0 ? true : initial) },
     'next/link': { __esModule: true, default: ({ href, children, ...p }) => React.createElement('a', { href, ...p }, children) },
     'next/navigation': { usePathname: () => '/app/library' },
-    './Icon': { Icon: ({ name }) => React.createElement('i', { 'data-icon': name }) },
+    './Icon': { Icon: ({ name }) => React.createElement('i', { 'data-icon': name }), IconCard },
     './ToolIcon': { ToolIcon: ({ name }) => React.createElement('i', { 'data-tool': name }) },
     './OddlingsPublicFlag': { useOddlingsPublic: () => true },
     '../_lib/tokens': { navHref, SUPPORT_EMAIL: 'support@example.test' },
@@ -166,6 +167,7 @@ function renderNav(value, pathname = '/app/music/create', active = 'music', bar 
     'next/link': { __esModule: true, default: ({ href, children, ...p }) => React.createElement('a', { href, ...p }, children) },
     'next/navigation': { usePathname: () => pathname },
     './FirstRunFlag': flag,
+    './Icon': { Icon: () => null, IconCard },
     './ProjectsFlag': { useProjectsEnabled: () => true }, './PublishFlag': { usePublishEnabled: () => true }, './EditorFlag': { useEditorEnabled: () => true },
     './MobileMenu': { MobileMenu: (props) => { menu = props; return null; } },
     '../_lib/tokens': { NAV_CATEGORIES, PRIMARY_NAV_CATEGORIES: [] },
@@ -283,4 +285,24 @@ test('a page listed in both phone menus has the same icon in each', () => {
   const studio = renderNav({ enabled: false, music: true }, '/app/library', 'library').menu.items.filter((x) => site.has(x.href));
   assert.ok(studio.length > 8);
   for (const { href, glyph } of studio) assert.equal(site.get(href), glyph, href);
+});
+
+test('Refer & Earn: one card in the sidebar and one in the phone menu, only while the programme is open', () => {
+  for (const enabled of [true, false]) {
+    const { aside, menu } = renderNav({ enabled, music: true, refer: 15 });
+    const cards = [...aside.matchAll(/<a href="([^"]+)"[^>]*data-refer-card[^>]*>(.*?)<\/a>/g)];
+    assert.deepEqual(cards.map((m) => m[1]), ['/app/account#refer']);
+    assert.match(cards[0][2], /Refer &amp; Earn/);
+    assert.match(cards[0][2], /Earn up to 15% in Credits/);
+    const phone = renderMenu(menu);
+    assert.equal(phone.match(/data-refer-card/g).length, 1);
+    assert.match(phone, /href="\/app\/account#refer"[^>]*data-refer-card/);
+    assert.match(phone, /Earn up to 15% in Credits/);
+  }
+  for (const refer of [0, undefined, '15']) {
+    const { aside, menu } = renderNav({ enabled: true, music: true, refer });
+    assert.doesNotMatch(aside, /data-refer-card/);
+    assert.equal(menu.refer, null);
+    assert.doesNotMatch(renderMenu(menu), /data-refer-card/);
+  }
 });

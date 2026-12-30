@@ -4,6 +4,8 @@ export default {
     'menu.close': 'Close menu',
     'menu.title': 'Menu',
     'menu.home': 'Home',
+    'menu.refer': 'Refer & Earn',
+    'menu.referHint': 'Earn up to {percent}% in Credits',
     'menu.account': 'Account',
     'menu.agents': 'Agents',
     'menu.tools': 'Tools',

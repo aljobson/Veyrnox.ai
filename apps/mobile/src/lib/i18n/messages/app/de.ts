@@ -3586,6 +3586,8 @@ export default {
   "menu.requestFeature": "Funktion vorschlagen",
   "menu.featurePrompt": "Was möchtest du in der App tun?",
   "menu.home": "Startseite",
+  "menu.refer": "Freunde werben",
+  "menu.referHint": "Bis zu {percent}% in Credits verdienen",
   "menu.inspire": "Inspiration",
   "menu.library": "Bibliothek",
   "menu.mcp": "MCP",
