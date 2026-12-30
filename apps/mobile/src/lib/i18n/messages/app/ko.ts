@@ -3516,6 +3516,8 @@ export default {
   "menu.requestFeature": "기능 요청하기",
   "menu.featurePrompt": "앱에서 어떤 작업을 하고 싶으신가요?",
   "menu.home": "홈",
+  "menu.refer": "추천하고 받기",
+  "menu.referHint": "최대 {percent}% 크레딧 받기",
   "menu.inspire": "영감",
   "menu.library": "라이브러리",
   "menu.mcp": "MCP",

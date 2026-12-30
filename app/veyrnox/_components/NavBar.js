@@ -1,5 +1,5 @@
 'use client';
-import { Icon as SharedIcon } from './Icon';
+import { Icon as SharedIcon, IconCard } from './Icon';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -163,7 +163,7 @@ function featuredClasses(current) {
 // OpenArt-style left rail: home, then Agents / Tools / Assets / Inspire. Fixed
 // beside the page on desktop; the Studio menu keeps carrying phones.
 // veyrnox.css pads .vx-root by the rail's width while this is mounted.
-function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref, activeKey, activeHref, 'aria-label': label, collapseLabel, expandLabel }) {
+function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref, activeKey, activeHref, 'aria-label': label, collapseLabel, expandLabel, refer }) {
   const compact = activeKey === 'templates';
   const [rail, setRail] = useState(compact);
   const [closed, setClosed] = useState({});
@@ -281,6 +281,7 @@ function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref,
           );
         })}
       </nav>
+      {refer && <IconCard as={Link} href={refer.href} icon="gift" title={refer.label} hint={refer.hint} compact={rail} data-refer-card className="m-1.5 shrink-0" />}
     </aside>
   );
 }
@@ -301,7 +302,8 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
   const projectsEnabled = useProjectsEnabled();
   const publishEnabled = usePublishEnabled();
   const editorEnabled = useEditorEnabled();
-  const { enabled: sharedNav } = useSharedNav();
+  const { enabled: sharedNav, refer: referPercent } = useSharedNav();
+  const refer = referPercent ? { href: '/app/account#refer', label: t('app.nav.refer'), hint: t('app.nav.referHint', { percent: referPercent }) } : null;
   const flags = { projects: projectsEnabled, publish: publishEnabled, editor: editorEnabled };
   const activeCandidates = studioActiveCandidates(flags);
   const activeKey = sharedNav ? sharedActiveKey(active, pathname, activeCandidates) : active ?? activeStudioDestination(pathname, activeCandidates);
@@ -393,6 +395,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
       aria-label={t("app.nav.studio")}
       collapseLabel={t('app.nav.side.collapse')}
       expandLabel={t('app.nav.side.expand')}
+      refer={refer}
     />}
     <header data-print="hide" className={`sticky top-0 z-40 flex h-16 items-center justify-between gap-1.5 px-2 min-[430px]:gap-2 min-[430px]:px-3 ${immersive ? 'bg-[#111216] text-vx-fg' : 'border-b border-vx-border bg-vx-base/88 backdrop-blur-sm sm:px-8'}`}>
       <Link
@@ -414,6 +417,7 @@ export function AppNav({ balance, active, readAccount = true, hideBalance = fals
         buttonLabel={t("app.nav.menu")}
         navLabel={t('app.nav.menu')}
         feedback={Boolean(account)}
+        refer={refer}
         className={immersive ? '' : 'lg:hidden'}
       />
       {immersive ? <div id={APP_NAV_SLOT} className="h-full min-w-0 flex-1" /> : <span aria-hidden="true" className="flex-1" />}
