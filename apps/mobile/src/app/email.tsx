@@ -184,7 +184,6 @@ export default function EmailAuth() {
             } else if (!(await signUpWithEmail(email.trim(), password, token))) {
                 setMessageTone('success');
                 setMessage(t('email.checkInbox'));
-                setMode('signIn');
                 setPassword(''); setPasswordVisible(false);
                 setPendingEmail(email.trim()); resendCount.current = 0; setResends(0); startCooldown();
                 void playSuccess();

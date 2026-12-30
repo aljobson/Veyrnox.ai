@@ -49,7 +49,8 @@ jest.mock('../src/components/ui', () => {
         Button: control,
         AuthProviderButton: control,
         TextField: control,
-        SegmentedControl: control,
+        // The real tabs: they ignore a tap on the side that is already chosen, which a stand-in would hide.
+        SegmentedControl: jest.requireActual('../src/components/ui/SegmentedControl').SegmentedControl,
         Icon: () => null,
         themedStyles: (fn: Function) => fn(theme.tokensForScheme('dark'), theme.text, 'dark'),
         useThemedStyles: (s: object) => s,
@@ -181,6 +182,7 @@ jest.mock('../src/lib/auth/supabaseAuth', () => ({
 const { resendSignupEmail: mockResend, AuthError: MockAuthError } = require('../src/lib/auth/supabaseAuth');
 const { t: translate } = require('../src/lib/i18n');
 const emailControl = (key: string) => root.container.queryAll(n => n.props.testID === translate(key))[0];
+const tapTab = async (key: string) => act(async () => root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === translate(key) && typeof n.props.onClick === 'function')[0].props.onClick({ nativeEvent: {} }));
 const resendControl = () => root.container.queryAll(n => n.props.accessibilityLabel === translate('email.resendEmailTo', { email: 'person@example.test' }))[0];
 const token = async (value = 'fresh') => act(async () => root.container.queryAll(n => n.props.testID === 'captcha')[0].props.onMessage({ type: 'token', token: value }));
 const waitCooldown = async () => act(async () => { jest.advanceTimersByTime(60000); });
@@ -255,6 +257,27 @@ test('change address returns to signup with an empty password and creates the co
     expect(mockEmail).toHaveBeenLastCalledWith('correct@example.test', 'new-password', 'new-signup-token');
     expect(mockResend).not.toHaveBeenCalled();
 });
+test.each([
+    ['the Sign in tab', () => tapTab('oauth.signIn')],
+    ['the link at the bottom', () => act(async () => emailControl('authGate.haveAnAccountSignIn').props.onPress())],
+])('%s leaves the check-your-email view for a working sign-in form', async (_name, openSignIn) => {
+    await signupPending();
+    await token('left-over');
+    await openSignIn();
+    expect(resendControl()).toBeUndefined();
+    expect(emailControl('email.changeAddress')).toBeUndefined();
+    expect(texts()).not.toContain(translate('email.checkInbox'));
+    expect(emailControl('authGate.email').props).toMatchObject({ value: 'person@example.test', editable: true });
+    expect(emailControl('email.passwordTitle').props.value).toBe('');
+    await act(async () => emailControl('email.passwordTitle').props.onChangeText('password123'));
+    mockEmail.mockClear();
+    // The earlier check is dropped, so sign-in waits for a new one and is then sent by itself.
+    await act(async () => emailControl('email.signInCta').props.onPress());
+    expect(mockEmail).not.toHaveBeenCalled();
+    await token('sign-in-token');
+    expect(mockEmail).toHaveBeenCalledTimes(1);
+    expect(mockEmail).toHaveBeenCalledWith('person@example.test', 'password123', 'sign-in-token');
+});
 test('cooldown announces its start and zero, not every second', async () => {
     const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     await signupPending();
@@ -290,8 +313,8 @@ test('the sign-in screen makes no free-credit offer', async () => {
 test('the email screen makes no free-credit offer in either mode', async () => {
     await act(async () => root.render(<EmailAuth />));
     expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);
-    const modes = () => root.container.queryAll((n) => Array.isArray(n.props.options))[0];
-    await act(async () => modes().props.onChange('signUp'));
+    await tapTab('authGate.createAccount');
+    expect(emailControl('email.signUpCta')).toBeDefined();
     expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);
 });
 describe('a security check that arrives after the 15 second limit', () => {
