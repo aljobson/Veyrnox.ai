@@ -188,7 +188,8 @@ test('the page promises video posting only where production allows it', async ()
   // The media proxy key is a Worker secret, so the test supplies one.
   const env = { PUBLISH_RUNTIME_FLAGS: JSON.parse(flags), PUBLIC_HOST: 'https://veyrnox.ai', SOCIAL_MEDIA_PROXY_SECRET: 'test' };
   for (const network of ['youtube', 'tiktok', 'instagram', 'facebook', 'twitter']) assert.ok(networkMedia(network, env).includes('video'), network);
-  for (const network of ['linkedin']) assert.deepEqual(networkMedia(network, env), ['image'], network);
+  // LinkedIn video is on, but the page names it only after a checked live post (ADR-0093 amendment 5).
+  assert.ok(networkMedia('linkedin', env).includes('image'));
   const released = read('wrangler.jsonc').match(/"PUBLISH_RELEASED_NETWORKS": "([^"]*)"/)[1].split(',');
   assert.ok(!released.includes('threads'));
   const text = visibleText(await render());
