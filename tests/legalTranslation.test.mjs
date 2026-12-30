@@ -63,9 +63,10 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 26 December: website page views may be counted in hourly totals (privacy b078, b090-b092; ADR-0321 amendment 1).
 // 28 December: app purchase records go to the companies that process and measure app sales (privacy b078, b093, b094; ADR-0108 amendment 9). No supplier is named.
 // 30 December: Credit Subscriptions also cover weekly plans, and plans bought in the app are stopped in the app store (terms b019-b021, b024; refund b013; ADR-0108 amendments 13 and 15).
+// 30 December: Apple or Google handles refunds for purchases made in the app (refund b033-b038; ADR-0108 amendment 18).
 const amendments0317 = {
   terms: { keys: [], previousDate: '17 November 2026', currentDate: '30 December 2026' },
-  refund: { keys: [], previousDate: '17 November 2026', currentDate: '30 December 2026' },
+  refund: { keys: ['b033', 'b034', 'b035', 'b036', 'b037'], previousDate: '17 November 2026', currentDate: '30 December 2026' },
   privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087', 'b088', 'b089', 'b090', 'b092', 'b094'], previousDate: '28 October 2026', currentDate: '28 December 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
   aup: { keys: ['b034', 'b035', 'b036', 'b037', 'b038', 'b039', 'b040', 'b041'], previousDate: '7 November 2026', currentDate: '23 December 2026' },
@@ -304,5 +305,15 @@ test('binding wrappers retain every baseline version identifier and gateway requ
     }
     visit(tree);
     assert.deepEqual({ calls, versions }, expected, file);
+  }
+});
+
+test('refund: Apple or Google handles refunds for purchases made in the app, in every language', async () => {
+  for (const { code } of LOCALES) {
+    const { messages, blocks } = await legalDocument(code, 'refund');
+    for (const part of [/App Store/, /Google Play/, /Apple/, /Google(?! Play)/]) assert.match(messages.b034, part, `${code}/b034`);
+    for (const part of ['reportaproblem.apple.com', 'Google Play']) assert.ok(messages.b035.includes(part), `${code}/b035: ${part}`);
+    const keys = blocks.map(block => block.key);
+    assert.equal(keys.indexOf('b033') + 2, keys.indexOf('b008'), `${code}: the section comes before the website refund steps`);
   }
 });

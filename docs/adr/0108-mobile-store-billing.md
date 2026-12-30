@@ -244,3 +244,9 @@ Android keeps its wording and its behaviour. Packs are unchanged. The dashboard 
 - The 24 hours count from just before the sheet opens. An Ask to Buy request is sent a little later, so it can outlive the lock by the time the sheet was open.
 - As before this amendment, the lock can also end when the app reads the store record on its own after 24 hours, and that record can come from RevenueCat's cache.
 - Unlocking the same plan sooner would need a sandbox test showing that Apple never charges twice for it, Ask to Buy included. That has not been tested.
+
+## Amendment 18 (2026-12-30): who refunds a purchase made in the app
+
+Decided by the owner. The Refund Policy now says that Apple or Google handles refund requests for anything bought in the app, under its own rules, because it took the payment. It says where to ask, that a refund removes the paid features and unused Credits that came with the purchase, and that statutory rights are not affected. The 14-day steps on that page and in the Terms are for website purchases.
+
+Only the wording changes. A store refund still reaches us through RevenueCat and settles as this ADR already describes.
