@@ -24,7 +24,7 @@ function xServer(log, { status = { state: 'succeeded' }, override = () => undefi
     return async (url, init = {}) => {
         const u = new URL(url), method = init.method || 'GET';
         assert.equal(init.redirect, 'manual');
-        if (u.hostname.endsWith('r2.cloudflarestorage.com')) { assert.equal(init.headers.Authorization, undefined); return sourcePart(init); }
+        if (u.hostname === new URL(source).hostname) { assert.equal(init.headers.Authorization, undefined); return sourcePart(init); }
         assert.equal(u.hostname, 'api.x.com'); assert.equal(init.headers.Authorization, 'Bearer x-token');
         log.push(`${method} ${u.pathname}`);
         const replaced = override(u, init, log); if (replaced) return replaced;
@@ -44,7 +44,7 @@ function linkedinServer(log, { status = 'AVAILABLE', override = () => undefined 
     return async (url, init = {}) => {
         const u = new URL(url), method = init.method || 'GET';
         assert.equal(init.redirect, 'manual');
-        if (u.hostname.endsWith('r2.cloudflarestorage.com')) return sourcePart(init);
+        if (u.hostname === new URL(source).hostname) return sourcePart(init);
         log.push(`${method} ${u.pathname}${u.search}`);
         const replaced = override(u, init, log); if (replaced) return replaced;
         if (u.pathname.startsWith('/dms-uploads/')) {
