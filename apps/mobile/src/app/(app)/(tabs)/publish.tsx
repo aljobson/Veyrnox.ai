@@ -237,8 +237,8 @@ export default function Publish() {
                                 <>
                                     <View style={styles.plans}>
                                         {plans.map((plan) => (
-                                            <Card key={plan.id} accessibilityRole="radio" accessibilityState={{ selected: chosenPlan?.id === plan.id }} style={[styles.plan, chosenPlan?.id === plan.id && styles.planOn, selectedPlan === plan.id && { marginTop: peekRoom(72) }]} onPress={() => setSelectedPlan(plan.id)}>
-                                                {selectedPlan === plan.id ? <VeyCardPeek width={72} /> : null}
+                                            <Card key={plan.id} accessibilityRole="radio" accessibilityState={{ selected: chosenPlan?.id === plan.id }} style={[styles.plan, chosenPlan?.id === plan.id && [styles.planOn, { marginTop: peekRoom(72) }]]} onPress={() => setSelectedPlan(plan.id)}>
+                                                {chosenPlan?.id === plan.id ? <VeyCardPeek width={72} /> : null}
                                                 <View style={styles.planInfo}>
                                                     <View style={styles.planLabel}>
                                                         <Text variant="bodyStrong" style={[styles.planName, chosenPlan?.id === plan.id && styles.planTextOn]}>{plan.interval ? t(PLAN_LABEL[plan.interval]) : plan.title}</Text>
