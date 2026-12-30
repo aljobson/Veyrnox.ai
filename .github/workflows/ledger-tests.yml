@@ -316,6 +316,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-publish-calendar-open.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-publish-reviews-feeds.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-publish-comp-grant.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-x-analytics-reads.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-plan-pass.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-recovery-health.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-video-agent-sweep-health.mjs
