@@ -143,6 +143,15 @@ test('fetchAnalytics accepts an empty X timeline and the former tweet_count acco
     });
 });
 
+test('fetchAnalytics refuses an unreadable start date before it asks for any post', async () => {
+    const paths = [];
+    await assert.rejects(fetchAnalytics('token', { externalAccountId: '123', since: 'last week' }, async (url) => {
+        paths.push(new URL(url).pathname);
+        return jsonRes({ data: { id: '123', public_metrics: {} } });
+    }));
+    assert.ok(!paths.some((path) => path.endsWith('/tweets')), 'an unbounded read is never the fallback');
+});
+
 test('fetchAnalytics rejects an account mismatch, invalid response and upstream failure', async () => {
     await assert.rejects(fetchAnalytics('token', { externalAccountId: 'expected' }, async () =>
         jsonRes({ data: { id: 'other', public_metrics: {} } })), /x_account_mismatch/);

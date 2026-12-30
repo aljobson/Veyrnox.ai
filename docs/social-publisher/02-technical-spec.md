@@ -120,6 +120,7 @@ ownership (`social_brands.owner_user_id`). Migrations are in `packages/db/schema
 | 0228 | `social_connection_selections` (the only table 0228 creates); `prepare_social_connection_selection`, `consume_social_connection_selection`, `rotate_extended_social_tokens`, `mark_social_provider_submission` (all `service_role` only). Table and function details below. |
 | 0293 | $15/month Publish Plan catalogue, user subscription and append-only event tables; service-only start/read/bind/cancel/end functions. |
 | 0298 | Free remains one connected account plus Post now; paid grants five accounts, scheduling, 366-day analytics and best-time recommendations. |
+| 0784 | `social_analytics_sync.wide_read_at`; `claim_social_analytics_reads` (how far back to read X, paid plans only) |
 
 (0176 added the missing foreign-key lookup indexes; 0177 added the append-only truncate guard.)
 
@@ -203,7 +204,7 @@ social_post_write_rate_limits (user_id pk, window_started_at, request_count)   -
 youtube_upload_daily_quota (quota_date date pk, upload_count int)              -- 0161, keyed Pacific date (0181)
 
 social_analytics_sync (     -- 0188: when each account is next due and how its last fetch went
-  account_id pk, next_sync_at, last_ok_at, last_error (<= 200 chars), last_error_at)
+  account_id pk, next_sync_at, last_ok_at, last_error (<= 200 chars), last_error_at, wide_read_at (0784))
 social_analytics_snapshots (account_id, connector check ('evolution'), metric_date, metrics jsonb, fetched_at)
 social_analytics_posts (    -- one row per post the network reports, Veyrnox-published or not
   account_id, platform_post_id, published_at, post_type, permalink, caption (<= 500), metrics jsonb, fetched_at)
@@ -403,6 +404,12 @@ are refreshed here when expired or expiring, encrypted and persisted before the 
 (disconnect during refresh, or a competing rotation) stops that account's fetch. The analytics sweep is
 not wrapped in `observeRecovery` because `worker_task_health.task` has a CHECK list of names (0157);
 wrapping it needs a migration that widens the list.
+
+**X reads are limited (0784, ADR-0061 amendment 2026-12-30).** X charges for every post it returns, so
+the sweep claims through `claim_social_analytics_reads`, whose `read_since` tells the X fetcher how far
+back to ask: 7 days on an ordinary turn, 30 days once a week, no limit on a first read or after 30 days
+without one. While Publish Plans are switched on, an X account whose owner has no live plan is not
+claimed. `read_since` is null for every other network.
 
 | Network | Account numbers | Per-post numbers | Needs |
 |---|---|---|---|
