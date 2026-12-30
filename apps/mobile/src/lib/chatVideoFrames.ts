@@ -22,7 +22,7 @@ function abortError() {
     error.name = 'AbortError';
     return error;
 }
-function timeout<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+export function timeout<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
     return new Promise((resolve, reject) => {
         let settled = false;
         const clear = () => {

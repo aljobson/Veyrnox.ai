@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { EditorTimeline, type ClipRangeBand } from '../src/components/editor/EditorTimeline';
@@ -71,8 +71,10 @@ test('renders decoded audio peaks behind clip labels without adding accessibilit
     const waveform = node('waveform-v1');
     expect(waveform.props.accessibilityElementsHidden).toBe(true);
     expect(waveform.props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(waveform.children).toHaveLength(3);
-    expect(waveform.children.map((bar: any) => StyleSheet.flatten(bar.props.style).height)).toEqual([2, 8, 30]);
+    const bars = waveform.children.map((bar: any) => StyleSheet.flatten(bar.props.style));
+    expect([...new Set(bars.map((bar: any) => bar.height))]).toEqual([2, 8, 30]);
+    // The clip is 178 points wide: the sound runs to its end, not to wherever the bars happen to stop.
+    expect(bars.at(-1).left).toBeGreaterThan(165);
 });
 test('scene suggestions render as transient non-document marks with an accessible ruler summary', async () => {
     await render([], false, undefined, [{ frame: 75, kind: 'hard', selected: true }, { frame: 90, kind: 'possible', selected: false }]);
@@ -139,12 +141,50 @@ test('each trim bar sits on its own edge of the clip, not 20 pt inside it', asyn
     expect(StyleSheet.flatten(node('trim-v1-in').props.style)).toMatchObject({ alignItems: 'flex-start' });
     expect(StyleSheet.flatten(node('trim-v1-out').props.style)).toMatchObject({ alignItems: 'flex-end' });
 });
-test('trim gestures commit once and cancel discards the ghost', async () => {
+test('a trimmed clip changes size under the finger, is saved once, and goes back if the pull is interrupted', async () => {
+    const width = () => StyleSheet.flatten(node('clip-v1').props.style).width;
     await render(); await call('trim-v1-in', 'onResponderGrant'); await call('trim-v1-in', 'onResponderMove', event(20));
+    expect(width()).toBe(158); expect(node('timeline-ghost')).toBeUndefined();
     expect(onApply).not.toHaveBeenCalled(); await call('trim-v1-in', 'onResponderRelease', event(20));
     expect(onApply).toHaveBeenCalledTimes(1); expect(onApply.mock.calls[0][0].video[0]).toMatchObject({ start: 70, in: 40, len: 80 });
-    onApply.mockClear(); await call('trim-v1-out', 'onResponderGrant'); await call('trim-v1-out', 'onResponderMove', event(20)); await call('trim-v1-out', 'onResponderTerminate');
-        expect(onApply).not.toHaveBeenCalled();
+    onApply.mockClear(); await call('trim-v1-out', 'onResponderGrant'); await call('trim-v1-out', 'onResponderMove', event(20));
+    expect(width()).toBe(198); await call('trim-v1-out', 'onResponderTerminate');
+    expect(width()).toBe(178); expect(onApply).not.toHaveBeenCalled();
+});
+test('touching a trim handle without pulling it saves nothing and keeps the selection', async () => {
+    await render(); await call('trim-v1-out', 'onResponderGrant'); await call('trim-v1-out', 'onResponderRelease');
+    expect(onApply).not.toHaveBeenCalled(); expect(onSelect).not.toHaveBeenCalled();
+});
+test('in the simple view, pulling the start of a film clip closes the gap when the finger lifts', async () => {
+    timeline.video = [{ ...timeline.video[0], start: 0 }, { ...timeline.video[0], id: 'v2', start: 90 }];
+    await act(async () => root.render(<EditorTimeline centred ripple="lane" timeline={timeline} selections={[selected]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    await call('trim-v1-in', 'onResponderGrant'); await call('trim-v1-in', 'onResponderMove', event(20));
+    expect(StyleSheet.flatten(node('clip-v1').props.style).left).toBe(20);
+    await call('trim-v1-in', 'onResponderRelease', event(20));
+    expect(onApply.mock.calls[0][0].video.map((c: any) => [c.start, c.in, c.len])).toEqual([[0, 40, 80], [80, 30, 90]]);
+});
+test('a video clip shows its pictures and length instead of its file name; without pictures the name stays', async () => {
+    const strip = jest.fn((_media: string, _tiles: readonly unknown[], words: { plain: ReactNode; over: ReactNode }) => <>{words.over}</>);
+    const show = (clipStrip?: typeof strip) => act(async () => root.render(<EditorTimeline timeline={timeline} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} clipStrip={clipStrip}
+        onSeek={onSeek} onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    const says = (text: string) => node('clip-v1').queryAll(n => n.children.includes(text)).length > 0;
+    await show(strip);
+    expect(strip.mock.calls[0][0]).toBe('m'); expect(strip.mock.calls[0][1]).toHaveLength(5);
+    expect(says('3.0s')).toBe(true); expect(says('Shot')).toBe(false);
+    expect(node('clip-v1').props.accessibilityLabel).toContain('Shot');
+    await show(); expect(says('Shot')).toBe(true);
+});
+test('scrolling a long clip asks for the pictures near the screen, never for all of them', async () => {
+    timeline.media.m.frames = 9000; Object.assign(timeline.video[0], { start: 0, in: 0, len: 9000 });
+    const strip = jest.fn((_media: string, _tiles: readonly { left: number }[]) => null);
+    await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={8} total={9000} frame={0} playing={false} snap={false} clipStrip={strip}
+        onSeek={onSeek} onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    await call('timeline-scroller', 'onLayout', { nativeEvent: { layout: { width: 300 } } } as any);
+    await call('timeline-scroller', 'onScroll', { nativeEvent: { contentOffset: { x: 30000 } } } as any);
+    const lefts = strip.mock.calls.at(-1)![1].map(tile => tile.left);
+    expect(lefts.length).toBeLessThan(30);
+    expect(Math.min(...lefts)).toBeLessThanOrEqual(30000); expect(Math.max(...lefts) + 44).toBeGreaterThanOrEqual(30300);
 });
 test('locked tracks can select but have no trim handles or hold move', async () => {
     timeline.tracks[0].locked = true; await render(); expect(node('trim-v1-in')).toBeUndefined();
@@ -229,4 +269,36 @@ test('a playhead tick moves the playhead without drawing the clips again, and a 
     await call('clip-v1', 'onResponderMove', event(200 - 76));
     await call('clip-v1', 'onResponderRelease', event(200 - 76));
     expect(onApply.mock.calls.at(-1)![0].video[0].start).toBe(20);
+});
+
+describe('simple view: dragging the timeline without a native scroll, as iPhone Mirroring does', () => {
+    const show = () => act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={2} total={300} frame={100} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    test.each(['timeline-ruler', 'clip-v1', 'lane-video-2'])('%s follows the pointer: left goes forward, right goes back', async id => {
+        await show();
+        await call(id, 'onResponderGrant', event(200));
+        await call(id, 'onResponderMove', event(180));
+        expect(onSeek).not.toHaveBeenCalled();
+        await call(id, 'onResponderMove', event(140)); await call(id, 'onResponderMove', event(220));
+        expect(onSeek.mock.calls).toEqual([[120], [80]]);
+        await call(id, 'onResponderRelease', event(220));
+        // Letting go stays where the drag ended: it is not a tap, so nothing jumps and nothing is selected.
+        expect(onSeek).toHaveBeenLastCalledWith(80); expect(onSelect).not.toHaveBeenCalled(); expect(onApply).not.toHaveBeenCalled();
+    });
+    test('a finger scroll that iOS takes over is not also followed here', async () => {
+        await show();
+        await call('clip-v1', 'onResponderGrant', event(200));
+        await act(async () => node('timeline-scroller').props.onScrollBeginDrag());
+        await call('clip-v1', 'onResponderMove', event(150)); await call('clip-v1', 'onResponderMove', event(100));
+        expect(onSeek).not.toHaveBeenCalled();
+        expect(node('timeline-ruler').props.onResponderTerminationRequest()).toBe(true);
+    });
+    test('a tap on the ruler still jumps there, and a held clip still moves instead of scrolling', async () => {
+        await show();
+        await call('timeline-ruler', 'onResponderGrant', event(100, 0, 120)); await call('timeline-ruler', 'onResponderRelease', event(102));
+        expect(onSeek.mock.calls).toEqual([[60]]);
+        await call('clip-v1', 'onResponderGrant', event(200)); await act(async () => { jest.advanceTimersByTime(300); });
+        await call('clip-v1', 'onResponderMove', event(240)); await call('clip-v1', 'onResponderRelease', event(240));
+        expect(onSeek).toHaveBeenCalledTimes(1); expect(onApply.mock.calls.at(-1)![0].video[0].start).toBe(80);
+    });
 });

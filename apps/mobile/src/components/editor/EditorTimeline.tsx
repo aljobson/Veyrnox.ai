@@ -2,10 +2,11 @@ import { editorTrackLabel } from '../../lib/editorTrackLabel';
 import { rawText } from '../../lib/i18n/translate';
 import { memo, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
-import { plural, t } from '../../lib/i18n';
+import { formatNumber, plural, t } from '../../lib/i18n';
 import { playSelection } from '../../lib/haptics';
 import { hiddenLabelIds, trimHandleWidth } from '../../lib/editorTimelineLayout';
-import { canTrim, formatTimecode, frameAtX, moveItems, movingSelections, snapTo, trimItem } from '../../lib/editorTimeline';
+import { canTrim, formatTimecode, frameAtX, mainTrackId, moveItems, movingSelections, pullTrimHandle, snapTo } from '../../lib/editorTimeline';
+import { shortLength, stripTiles, stripWindow, type StripTile, waveformBars } from '../../lib/timelineStrip';
 import { clipAt, type Clip, type Selection, type TextClip, type Timeline, type TrackKind } from '../../lib/nativeEditorModel';
 import { studioColors as colors } from '../../theme';
 import { HEADER_MAX_FONT_SCALE } from '../../lib/a11y';
@@ -18,8 +19,11 @@ type Props = {
     analysisMarks?: readonly AnalysisMark[];
     clipRanges?: readonly ClipRangeBand[];
     onGestureActive?(active: boolean): void;
-    // A picture of the clip's source, shown at the start of the clip block. Absent: text only.
+    // A sound's cover, shown at the start of its block. Absent: text only.
     clipThumb?(mediaId: string): ReactNode;
+    // The pictures of a clip on a video track, laid along it. Absent: text only.
+    // `plain` is what the block says without pictures, `over` what it says on top of them.
+    clipStrip?(mediaId: string, tiles: readonly StripTile[], words: { plain: ReactNode; over: ReactNode }): ReactNode;
     waveforms?: Readonly<Record<string, readonly number[]>>;
     // Tapping a track name; the screen decides what that does (remove an empty extra track).
     onTrackPress?(trackId: string): void;
@@ -36,39 +40,52 @@ export type ClipRangeBand = { id: string; startFrame: number; endFrame: number; 
 type Gesture = {
     selection: Selection; timeline: Timeline; selections: readonly Selection[]; edge?: 'in' | 'out';
     x: number; y: number; offset: number; row: number; active: boolean; abandoned: boolean; snapped: boolean;
-    timer?: ReturnType<typeof setTimeout>; preview?: Timeline | null;
+    timer?: ReturnType<typeof setTimeout>; preview?: Timeline | null; saved?: Timeline | null;
 };
 const ROW = 56;
 // Simple view: the track buttons are a fixed column at the left edge and the fixed playhead stands just after them.
 const LEAD = 76;
+// The solid part of a trim handle. The touch area around it is wider (trimHandleWidth).
+const GRIP = 16;
 // Shared, so a missing prop does not look like a new one on every tick.
 const NO_MARKS: readonly AnalysisMark[] = [], NO_RANGES: readonly ClipRangeBand[] = [], NO_WAVEFORMS: NonNullable<Props['waveforms']> = {};
 const position = (item: Clip | TextClip, ppf: number) => ({ position: 'absolute' as const, left: item.start * ppf, top: 6, width: Math.max(8, item.len * ppf - 2), height: 44 });
 
+// Further than iOS lets a finger go before it scrolls by itself, so the two never both move the timeline.
+const PAN_SLOP = 16;
 type Touch = {
     begin(event: GestureResponderEvent, selection: Selection, row: number, edge?: 'in' | 'out'): void;
     move(event: GestureResponderEvent): void; release(event: GestureResponderEvent): void; cancel(): void; active(): boolean;
+    panStart(event: GestureResponderEvent): void; panMove(event: GestureResponderEvent): void; panEnd(): boolean;
     seek(frame: number): void; nudge(selection: Selection, seconds: number): void; trim(selection: Selection, edge: 'in' | 'out', frames: number): void;
 };
 // Playback ticks 30 times a second. Clips, pictures and waveforms do not depend on the playhead, so a tick must not
 // draw them again. `touch` always holds the latest handlers, which do need the playhead.
-const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, total, centred, viewport, clipThumb, waveforms, onSelect, touch }:
-    Pick<Props, 'timeline' | 'selections' | 'ppf' | 'total' | 'clipThumb' | 'onSelect'> & Required<Pick<Props, 'centred' | 'waveforms'>> & { viewport: number; touch: { readonly current: Touch } }) {
+const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, total, centred, viewport, page, clipThumb, clipStrip, waveforms, onSelect, touch }:
+    Pick<Props, 'timeline' | 'selections' | 'ppf' | 'total' | 'clipThumb' | 'clipStrip' | 'onSelect'> & Required<Pick<Props, 'centred' | 'waveforms'>> & { viewport: number; page: number; touch: { readonly current: Touch } }) {
     const emptyTap = useRef<{ x: number; page: number; y: number } | null>(null);
+    const shown = stripWindow(page, viewport);
     return <>
         {timeline.tracks.map((track, row) => {
             const items = timeline[track.kind].filter(item => item.trackId === track.id);
             const coveredLabels = hiddenLabelIds(items);
             return <View key={track.id} testID={`lane-${track.id}`} style={local.row}
-                onStartShouldSetResponder={() => true} onResponderGrant={event => { emptyTap.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX, y: event.nativeEvent.pageY }; }}
-                onResponderTerminationRequest={() => true} onResponderTerminate={() => { emptyTap.current = null; }}
-                onResponderRelease={event => { const tap = emptyTap.current; if (tap && Math.hypot(event.nativeEvent.pageX - tap.page, event.nativeEvent.pageY - tap.y) < 8) touch.current.seek(frameAtX(tap.x, ppf, total)); emptyTap.current = null; }}>
+                onStartShouldSetResponder={() => true} onResponderGrant={event => { emptyTap.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX, y: event.nativeEvent.pageY }; touch.current.panStart(event); }}
+                onResponderMove={event => touch.current.panMove(event)} onResponderTerminationRequest={() => true} onResponderTerminate={() => { emptyTap.current = null; touch.current.panEnd(); }}
+                onResponderRelease={event => { const tap = emptyTap.current, panned = touch.current.panEnd(); if (tap && !panned && Math.hypot(event.nativeEvent.pageX - tap.page, event.nativeEvent.pageY - tap.y) < 8) touch.current.seek(frameAtX(tap.x, ppf, total)); emptyTap.current = null; }}>
                 {!items.length ? <View pointerEvents="none" style={[styles.emptyTrack, centred && viewport > 0 && { width: viewport - 8, paddingLeft: 8 }]}>{centred ? null : <View style={styles.emptyTrackLine} />}<Text style={[styles.trackEmpty, centred && local.emptyCompact]} numberOfLines={centred ? 1 : undefined}>{t('editorParity.tapPlusAddClip')}</Text></View> : null}
                 {items.map(item => {
                     const selection: Selection = { track: track.kind, id: item.id };
                     const active = selections.some(s => s.track === track.kind && s.id === item.id);
                     const name = track.kind === 'text' ? (item as TextClip).text : timeline.media[(item as Clip).mediaId ?? '']?.name || item.id;
                     const size = Math.max(8, item.len * ppf - 2);
+                    const mediaId = track.kind === 'text' ? undefined : (item as Clip).mediaId;
+                    const pictured = track.kind === 'video' && !!mediaId && !!clipStrip;
+                    const length = shortLength(item.len, timeline.fps), covered = coveredLabels.has(item.id);
+                    const plain = <View pointerEvents="none" style={[local.clipBody, active && size >= 96 && local.clipBodySelected]}>{pictured || !mediaId || size < 96 ? null : clipThumb?.(mediaId)}
+                        {covered ? null : <View style={local.clipText}><Text style={styles.clipTitle} numberOfLines={1}>{name}</Text><Text style={styles.clipMeta} numberOfLines={1}>{formatTimecode(item.len, timeline.fps)}</Text></View>}</View>;
+                    const over = covered || size < 72 ? null : <View pointerEvents="none" style={[local.clipBody, active && local.clipBodySelected]}><Text testID={`length-${item.id}`} style={local.length} numberOfLines={1}
+                        maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{'clock' in length ? length.clock : t('editorCore.rulerSeconds', { value1: formatNumber(length.seconds, 1) })}</Text></View>;
                     return <View key={item.id} testID={`clip-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), active && styles.clipSelected]}
                         hitSlop={{ left: Math.max(0, (44 - size) / 2), right: Math.max(0, (44 - size) / 2) }} accessibilityRole="button"
                         accessibilityLabel={rawText(t('editorCore.clipLabel', { name, track: editorTrackLabel(track), start: formatTimecode(item.start, timeline.fps), duration: formatTimecode(item.len, timeline.fps) }))}
@@ -77,10 +94,9 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
                         onAccessibilityAction={event => { if (['moveEarlier', 'moveLater'].includes(event.nativeEvent.actionName)) touch.current.nudge(selection, event.nativeEvent.actionName === 'moveLater' ? 1 : -1); }}
                         onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
                         onResponderTerminationRequest={() => !touch.current.active()} onResponderTerminate={() => touch.current.cancel()}>
-                        <View pointerEvents="none" style={local.clipBody}>{track.kind === 'text' || !(item as Clip).mediaId || size < 96 ? null : clipThumb?.((item as Clip).mediaId as string)}
-                            {track.kind !== 'text' && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-                                style={local.waveform}>{waveforms[item.id].map((peak, index) => <View key={index} style={[local.waveformBar, { height: Math.max(2, Math.round(30 * peak)) }]} />)}</View> : null}
-                            {coveredLabels.has(item.id) ? null : <View style={local.clipText}><Text style={styles.clipTitle} numberOfLines={1}>{name}</Text><Text style={styles.clipMeta} numberOfLines={1}>{formatTimecode(item.len, timeline.fps)}</Text></View>}</View>
+                        {pictured ? clipStrip(mediaId, stripTiles(item as Clip, timeline.media[mediaId], ppf, size, timeline.fps, shown), { plain, over }) : plain}
+                        {track.kind !== 'text' && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                            style={[local.waveform, pictured && local.waveformLow]}>{waveformBars(waveforms[item.id], item.start * ppf, size - 4, shown).map(bar => <View key={bar.left} style={[local.waveformBar, { left: bar.left, height: Math.max(2, Math.round((pictured ? 12 : 30) * bar.peak)) }]} />)}</View> : null}
                     </View>;
                 })}
                 {items.map(item => {
@@ -91,10 +107,11 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
                     return (['in', 'out'] as const).map(edge => <View key={`${item.id}-${edge}`} testID={`trim-${item.id}-${edge}`}
                         style={[local.handle, { width: handleWidth, left: item.start * ppf + (edge === 'in' ? 0 : body - handleWidth), alignItems: edge === 'in' ? 'flex-start' : 'flex-end' }]}
                         accessibilityRole="adjustable" accessibilityLabel={rawText(edge === 'in' ? t('editorCore.trimStart', { name }) : t('editorCore.trimEnd', { name }))}
-                        accessibilityValue={{ text: formatTimecode(edge === 'in' ? item.start : item.start + item.len, timeline.fps) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+                        // A film clip closes up when its start is trimmed, so its place never changes: say where in its file it starts.
+                        accessibilityValue={{ text: formatTimecode(edge === 'out' ? item.start + item.len : centred && track.id === mainTrackId(timeline) ? (item as Clip).in ?? 0 : item.start, timeline.fps) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                         onAccessibilityAction={event => touch.current.trim(selection, edge, event.nativeEvent.actionName === 'increment' ? 1 : -1)}
                         onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row, edge)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
-                        onResponderTerminationRequest={() => false} onResponderTerminate={() => touch.current.cancel()}><View pointerEvents="none" style={local.handleLine} /></View>);
+                        onResponderTerminationRequest={() => false} onResponderTerminate={() => touch.current.cancel()}><View pointerEvents="none" testID={`grip-${item.id}-${edge}`} style={[local.grip, edge === 'in' ? local.gripIn : local.gripOut, { width: Math.min(GRIP, handleWidth) }]}><View style={local.gripLine} /></View></View>);
                 })}
             </View>;
         })}
@@ -102,18 +119,24 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
 });
 
 export function EditorTimeline({ timeline, selections, ppf, total, frame, playing, snap, ripple, analysisMarks = NO_MARKS, clipRanges = NO_RANGES, onSeek, onSelect, onApply, onViewport, onGestureActive, onTrackPress, onToggleTrackMute, onAddToTrack,
-    clipThumb, waveforms = NO_WAVEFORMS, centred = false, onNewLayer }: Props) {
+    clipThumb, clipStrip, waveforms = NO_WAVEFORMS, centred = false, onNewLayer }: Props) {
     const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
     const gesture = useRef<Gesture | null>(null);
     const sentActive = useRef(false), gestureCallback = useRef(onGestureActive); gestureCallback.current = onGestureActive;
     const sendActive = (active: boolean) => { if (sentActive.current !== active) { sentActive.current = active; gestureCallback.current?.(active); } };
     const scrub = useRef<{ x: number; page: number } | null>(null);
     const scrollX = useRef(0);
+    // A finger scrolls the timeline natively. A mouse drag (iPhone Mirroring, an iPad pointer) does not, so it is followed here.
+    const pan = useRef<{ x: number; frame: number; on: boolean } | null>(null);
     // Only a finger-driven scroll moves the playhead; our own scrollTo must not seek back.
     const dragging = useRef(false);
     const [viewport, setViewport] = useState(0);
     const [scrollEnabled, setScrollEnabled] = useState(true);
+    // Which screenful the scroller is on, so a long clip draws only the pictures near it.
+    const [page, setPage] = useState(0);
     const [ghost, setGhost] = useState<Timeline | null>(null);
+    // A trimmed clip changes size under the finger; a moved clip leaves a ghost where it would land.
+    const [trimmed, setTrimmed] = useState<Timeline | null>(null);
     const reducedMotion = useReducedMotion();
     // Simple view ends where the last frame meets the playhead, so a drag cannot run on past the footage.
     const width = centred ? Math.max(0, total - 1) * ppf + viewport : Math.max(viewport, (total + 150) * ppf);
@@ -140,13 +163,23 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     }, [centred, frame, playing, ppf, reducedMotion, viewport]);
     const cancel = () => {
         if (gesture.current?.timer) clearTimeout(gesture.current.timer);
-        gesture.current = null; setGhost(null); setScrollEnabled(true); sendActive(false);
+        gesture.current = null; pan.current = null; setGhost(null); setTrimmed(null); setScrollEnabled(true); sendActive(false);
     };
+    const panStart = (event: GestureResponderEvent) => { pan.current = centred ? { x: event.nativeEvent.pageX, frame, on: false } : null; };
+    const panMove = (event: GestureResponderEvent) => {
+        const p = pan.current, x = event.nativeEvent.pageX;
+        if (!p) return;
+        if (!p.on) { if (Math.abs(x - p.x) >= PAN_SLOP) pan.current = { ...p, x, on: true }; return; }
+        // The footage follows the finger under a playhead that stands still, so dragging left goes forward.
+        seek(Math.round(p.frame - (x - p.x) / ppf));
+    };
+    const panEnd = () => { const panned = !!pan.current?.on; pan.current = null; return panned; };
     const begin = (event: GestureResponderEvent, selection: Selection, row: number, edge?: 'in' | 'out') => {
         cancel();
         const { pageX, pageY, locationY } = event.nativeEvent;
         const g: Gesture = { selection, timeline, selections, edge, x: pageX, y: pageY, offset: locationY + 6, row, active: !!edge, abandoned: false, snapped: false };
         gesture.current = g; sendActive(true);
+        if (!edge) panStart(event);
         if (edge) { setScrollEnabled(false); return; }
         if (timeline.tracks[row].locked) return;
         g.timer = setTimeout(() => {
@@ -161,16 +194,20 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
         const dx = event.nativeEvent.pageX - g.x, dy = event.nativeEvent.pageY - g.y;
         if (!g.active) {
             if (Math.hypot(dx, dy) > 8) { g.abandoned = true; if (g.timer) clearTimeout(g.timer); }
+            if (g.abandoned) panMove(event);
             return;
         }
         const delta = Math.round(dx / ppf);
         const item = clipAt(g.timeline, g.selection)!;
-        if (g.edge) g.preview = trimItem(g.timeline, g.selection, g.edge, delta, snap, frame, ripple);
-        else {
+        if (g.edge) {
+            const pulled = delta ? pullTrimHandle(g.timeline, g.selection, g.edge, delta, snap, frame, ripple ?? 'none', centred) : null;
+            g.preview = pulled?.preview; g.saved = pulled?.saved;
+        } else {
             const row = Math.floor((g.row * ROW + g.offset + dy) / ROW);
             const target = g.timeline.tracks[row];
             const trackId = target?.kind === g.selection.track && !target.locked ? target.id : item.trackId;
             g.preview = moveItems(g.timeline, g.selections, g.selection, delta, trackId, snap, frame);
+            g.saved = g.preview;
         }
         const excluded = g.edge ? [item.id] : movingSelections(g.selections, g.selection).map(s => s.id);
         const at = g.edge === 'out' ? item.start + item.len + delta : item.start + delta;
@@ -180,20 +217,20 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
         const snapped = snap && candidate.snapped && appliedEdge === candidate.at;
         if (snapped && !g.snapped) void playSelection();
         g.snapped = snapped;
-        setGhost(g.preview ?? null);
+        (g.edge ? setTrimmed : setGhost)(g.preview ?? null);
     };
     const release = (event: GestureResponderEvent) => {
         move(event);
         const g = gesture.current;
-        if (g?.active && g.preview) onApply(g.preview);
-        else if (g && !g.abandoned && Math.hypot(event.nativeEvent.pageX - g.x, event.nativeEvent.pageY - g.y) < 8) onSelect(g.selection);
+        if (g?.active && g.saved) onApply(g.saved);
+        else if (g && !g.edge && !g.abandoned && Math.hypot(event.nativeEvent.pageX - g.x, event.nativeEvent.pageY - g.y) < 8) onSelect(g.selection);
         cancel();
     };
     const commit = (next: Timeline | null) => { if (next) onApply(next); };
     const seek = (value: number) => onSeek(Math.max(0, Math.min(Math.max(0, total - 1), value)));
-    const latest: Touch = { begin, move, release, cancel, seek, active: () => !!gesture.current?.active,
+    const latest: Touch = { begin, move, release, cancel, seek, panStart, panMove, panEnd, active: () => !!gesture.current?.active,
         nudge: (selection, seconds) => commit(moveItems(timeline, selections, selection, seconds * timeline.fps, undefined, snap, frame)),
-        trim: (selection, edge, frames) => commit(trimItem(timeline, selection, edge, frames, false, frame, ripple)) };
+        trim: (selection, edge, frames) => commit(pullTrimHandle(timeline, selection, edge, frames, false, frame, ripple ?? 'none', centred)?.saved ?? null) };
     const touch = useRef(latest); touch.current = latest;
     const { fps } = timeline, tickSeconds = ppf < 1 ? 5 : 1;
     const ticks = Math.floor(width / (fps * ppf * tickSeconds));
@@ -228,20 +265,26 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
         <View style={[local.scroller, centred && { height: 32 + timeline.tracks.length * ROW }]}>
         <ScrollView ref={scroller} testID="timeline-scroller" horizontal scrollEnabled={scrollEnabled} style={local.scroller} showsHorizontalScrollIndicator={!centred}
             contentContainerStyle={{ width, flexDirection: 'row', direction: 'ltr' }}
-            onScrollBeginDrag={() => { dragging.current = centred; }} onScrollEndDrag={() => { dragging.current = false; }}
+            onScrollBeginDrag={() => { dragging.current = centred; pan.current = null; }} onScrollEndDrag={() => { dragging.current = false; }}
             onMomentumScrollBegin={() => { dragging.current = centred; }} onMomentumScrollEnd={() => { dragging.current = false; }}
             onLayout={event => { const size = event.nativeEvent.layout.width; setViewport(size); onViewport(size); }}
-            onScroll={event => { scrollX.current = event.nativeEvent.contentOffset.x; if (dragging.current) seek(Math.round(scrollX.current / ppf)); }} scrollEventThrottle={16}>
+            onScroll={event => { scrollX.current = event.nativeEvent.contentOffset.x; if (viewport > 0) setPage(Math.max(0, Math.floor(scrollX.current / viewport))); if (dragging.current) seek(Math.round(scrollX.current / ppf)); }} scrollEventThrottle={16}>
             <View style={{ width, direction: 'ltr' }}>
                 <View testID="timeline-ruler" style={local.ruler} accessibilityRole="adjustable" accessibilityLabel={t('editor.playheadtimecode')}
                     accessibilityHint={rulerHint}
                     accessibilityValue={{ text: formatTimecode(frame, timeline.fps) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                     onAccessibilityAction={event => seek(frame + (event.nativeEvent.actionName === 'increment' ? 1 : -1))}
                     onStartShouldSetResponder={() => true} onResponderGrant={event => {
-                        scrub.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX }; setScrollEnabled(false);
+                        scrub.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX };
+                        if (centred) { panStart(event); return; }
+                        setScrollEnabled(false);
                         seek(frameAtX(scrub.current.x, ppf, total));
-                    }} onResponderMove={event => { if (scrub.current) seek(frameAtX(scrub.current.x + event.nativeEvent.pageX - scrub.current.page, ppf, total)); }}
-                    onResponderTerminationRequest={() => false} onResponderRelease={() => { scrub.current = null; setScrollEnabled(true); }} onResponderTerminate={() => { scrub.current = null; setScrollEnabled(true); }}>
+                    }} onResponderMove={event => { if (centred) panMove(event); else if (scrub.current) seek(frameAtX(scrub.current.x + event.nativeEvent.pageX - scrub.current.page, ppf, total)); }}
+                    onResponderTerminationRequest={() => centred} onResponderRelease={event => {
+                        const tap = scrub.current, panned = panEnd();
+                        if (centred && tap && !panned && Math.abs(event.nativeEvent.pageX - tap.page) < 8) seek(frameAtX(tap.x, ppf, total));
+                        scrub.current = null; setScrollEnabled(true);
+                    }} onResponderTerminate={() => { scrub.current = null; panEnd(); setScrollEnabled(true); }}>
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                         {rulerTicks}
                     </View>
@@ -269,7 +312,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
                         })}
                     </View>
                 </View>
-                <TimelineLanes timeline={timeline} selections={selections} ppf={ppf} total={total} centred={centred} viewport={viewport} clipThumb={clipThumb} waveforms={waveforms} onSelect={onSelect} touch={touch} />
+                <TimelineLanes timeline={trimmed ?? timeline} selections={selections} ppf={ppf} total={total} centred={centred} viewport={viewport} page={page} clipThumb={clipThumb} clipStrip={clipStrip} waveforms={waveforms} onSelect={onSelect} touch={touch} />
                 {ghost ? <View pointerEvents="none" testID="timeline-ghost" style={StyleSheet.absoluteFill}>{ghost.tracks.flatMap((track, row) => ghost[track.kind].filter(item => item.trackId === track.id && item !== clipAt(timeline, { track: track.kind, id: item.id })).map(item => <View key={`${track.id}-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), local.ghost, { top: 32 + row * ROW + 6 }]} />))}</View> : null}
                 {centred ? null : <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: frame * ppf, height: 32 + timeline.tracks.length * ROW }]} />}
             </View>
@@ -279,9 +322,11 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     </View>;
 }
 const local = StyleSheet.create({
-    clipBody: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }, clipText: { flexShrink: 1 },
-    waveform: { position: 'absolute', left: 2, right: 2, top: 5, bottom: 5, flexDirection: 'row', alignItems: 'center', gap: 1, opacity: .45, overflow: 'hidden' },
-    waveformBar: { flex: 1, minWidth: 1, maxWidth: 3, borderRadius: 1, backgroundColor: colors.text },
+    clipBody: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }, clipBodySelected: { paddingLeft: GRIP }, clipText: { flexShrink: 1 },
+    waveform: { position: 'absolute', left: 2, right: 2, top: 5, bottom: 5, justifyContent: 'center', opacity: .45, overflow: 'hidden' },
+    // Under the pictures' lower edge, so the sound can still be cut by eye without hiding them.
+    waveformLow: { top: undefined, bottom: 1, height: 14, justifyContent: 'flex-end', opacity: .8 },
+    waveformBar: { position: 'absolute', width: 3, borderRadius: 1, backgroundColor: colors.text },
     container: { flexDirection: 'row', direction: 'ltr' }, headers: { width: 116 }, headersCompact: { width: LEAD, paddingEnd: 4 }, newLayerRow: { alignItems: 'flex-end', justifyContent: 'center' },
     newLayer: { height: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, marginEnd: 4, borderRadius: 14, backgroundColor: colors.surface },
     addDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }, emptyCompact: { flexShrink: 1, marginStart: 12, textTransform: 'none', letterSpacing: 0 }, header: { height: ROW, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 1 }, headerCopy: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }, muteButton: { width: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, kindIcon: { width: 24, alignItems: 'center' }, kindButton: { minHeight: 44, justifyContent: 'center' }, muted: { opacity: .55 },
@@ -297,5 +342,8 @@ const local = StyleSheet.create({
     clipRangeCap: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: colors.accent },
     clipRangeCapStart: { left: 0 }, clipRangeCapEnd: { right: 0 }, clipRangeRankRow: { flexDirection: 'row', alignItems: 'center', gap: 2 }, clipRangeRank: { color: colors.accent, fontSize: 12, fontWeight: '700', lineHeight: 14 },
     playhead: { position: 'absolute', top: 0, width: 2, backgroundColor: colors.accent }, ghost: { opacity: 0.6, borderColor: colors.accent, borderWidth: 2 },
-    handle: { position: 'absolute', height: 44, top: 6, zIndex: 2, alignItems: 'center', justifyContent: 'center' }, handleLine: { width: 3, height: 24, borderRadius: 2, backgroundColor: colors.accent },
+    handle: { position: 'absolute', height: 44, top: 6, zIndex: 2, alignItems: 'center', justifyContent: 'center' }, grip: { height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    gripIn: { borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }, gripOut: { borderTopRightRadius: 6, borderBottomRightRadius: 6 },
+    gripLine: { width: 2, height: 16, borderRadius: 1, backgroundColor: colors.accentInk },
+    length: { color: '#ffffff', fontSize: 12, fontWeight: '600', paddingHorizontal: 5, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(0, 0, 0, 0.6)' },
 });
