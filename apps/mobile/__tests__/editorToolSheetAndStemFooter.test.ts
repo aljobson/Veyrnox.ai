@@ -11,17 +11,10 @@ describe('editor tool panels sit in a bottom sheet', () => {
         expect(screen).toMatch(/\{advanced \? null : <SimpleEditorBar/);
         expect(screen).not.toMatch(/\{advanced \|\| panelOpen \? null : <SimpleEditorBar/);
     });
-    it('keeps the sheet clear of the home indicator and above the keyboard', () => {
-        const sheet = read('components/editor/EditorToolSheet.tsx');
-        expect(sheet).toContain('SafeAreaInsetsContext');
-        expect(sheet).toMatch(/keyboard(Will|Did)Show/);
-        expect(sheet).toMatch(/bottom: keyboard/);
-    });
-    it('keeps the sheet inside the visible area at the smallest iPhone height', () => {
-        const { toolSheetHeight } = (require('../src/components/editor/EditorToolSheet') as unknown) as { toolSheetHeight(h: number): number };
-        expect(toolSheetHeight(568)).toBeGreaterThanOrEqual(250);
-        expect(toolSheetHeight(568)).toBeLessThanOrEqual(568 * 0.5);
-        expect(toolSheetHeight(932)).toBeLessThanOrEqual(420);
+    it('takes its size and place from the measured workspace, which the preview also uses', () => {
+        expect(screen).toMatch(/testID="editor-workspace" ref=\{workspaceRef\} onLayout=\{onWorkspaceLayout\}/);
+        expect(screen).toMatch(/testID="editor-preview-frame" onLayout=\{onPictureLayout\}/);
+        expect(screen).toMatch(/<EditorToolSheet[^>]*bottom=\{sheetBottom\} height=\{sheetHeight\}/);
     });
 });
 

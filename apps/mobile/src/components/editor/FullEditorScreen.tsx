@@ -69,7 +69,7 @@ import { exportUnavailable } from '../../lib/editorServerExport';
 import { EDITOR_EXPORT_GATE as exportGate } from '../../lib/editorExportGate';
 import { ServerExportSheet } from './ServerExportSheet';
 import { LocalExportSheet } from './LocalExportSheet';
-import { styles } from './fullEditorStyles'; import { EditorToolSheet, openPanelPreviewHeight } from './EditorToolSheet';
+import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet'; import { useOpenPanelLayout } from './useOpenPanelLayout';
 import { SimpleEditorBar, SimpleEditorSheet, SimpleEditorTray, type SheetRow, type SimpleSheetName, type SimpleDockTab } from './SimpleEditorChrome';
 import { EditorTour } from './EditorTour';
 import { useFirstOpenNotices } from './useFirstOpenNotices';
@@ -219,7 +219,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const topInset = editorTopInset(Platform.OS, insets?.top, windowHeight);
     const budget = editorLayoutBudget({ windowWidth, windowHeight, fontScale, topInset, bottomInset: barHeight || (insets?.bottom ?? 0),
         trackCount: document ? timelineOf(document.timeline).tracks.length : 1 });
-    const previewHeight = advanced ? budget.previewHeight : openPanelPreviewHeight(windowHeight, topInset);
+    const { sheetBottom, sheetHeight, previewHeight: openPanelPreview, workspaceRef, onWorkspaceLayout, onPictureLayout } = useOpenPanelLayout(windowHeight, topInset);
+    const previewHeight = advanced ? budget.previewHeight : openPanelPreview;
     const timeline = timelineOf(document?.timeline);
     const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris, session.generation, session.replacements);
     const fontActions = useEditorFonts({ projectId, timeline, ready, beginImport, currentTimeline: () => timelineOf(currentDocument()?.timeline),
@@ -812,7 +813,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             <Action label={t('editorCore.zoomIn')} disabled={zoom >= PPF_MAX} onPress={() => setZoom(value => Math.min(PPF_MAX, value * 2))} compact />
             <Action label={t('editorCore.fit')} onPress={() => setZoom(fitPpf(viewport, total))} compact />
         </ScrollView> : null}
-        <View testID="editor-workspace" style={[styles.editorWorkspace, advanced && budget.wideShort && styles.editorWorkspaceWide]}>
+        <View testID="editor-workspace" ref={workspaceRef} onLayout={onWorkspaceLayout} style={[styles.editorWorkspace, advanced && budget.wideShort && styles.editorWorkspaceWide]}>
         <View style={[styles.previewArea, !advanced && styles.simplePreviewArea, !advanced && !panelOpen && styles.simpleFill, advanced && budget.wideShort && styles.previewAreaWide]}>
             {bestCut.result ? <Action label={t('bestCut.result')} onPress={bestCut.review} /> : null}
             {bestCut.refund && bestCut.refund > 0 ? <Text style={styles.optionLabel}>{bestCut.refund === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: bestCut.refund })}</Text> : null}
@@ -826,7 +827,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                     onPress={() => setSafeAreaGuideId(guide.id)} compact />)}
             </ScrollView> : null}
             {safeGuideFrame ? <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.safeAreaHelp}>{t('editor.safeArea.help')}</Text> : null}
-            <View testID="editor-preview-frame" style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame, sync.phoneOnly && styles.simplePreviewBelowSave]]}>
+            <View testID="editor-preview-frame" onLayout={onPictureLayout} style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame, sync.phoneOnly && styles.simplePreviewBelowSave]]}>
                 <View style={[styles.canvas, { aspectRatio: previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height }]}>
                     <View style={previewTurned ? styles.previewTurned : styles.previewUpright}>
                     <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing && !previewFullscreen} localMediaUris={localMediaUris} fontReady={fontActions.has}
@@ -882,7 +883,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 setPlaying(false); setFrame(value); }} onSelect={selectClip} onApply={applyTimeline} />
             </ScrollView>}
         </View>
-        {advanced || panelOpen ? <EditorToolSheet inline={advanced} wide={advanced && budget.wideShort} minHeight={budget.wideShort ? undefined : budget.panelMin}
+        {advanced || panelOpen ? <EditorToolSheet inline={advanced} wide={advanced && budget.wideShort} minHeight={budget.wideShort ? undefined : budget.panelMin} bottom={sheetBottom} height={sheetHeight}
             rail={advanced ? <ToolRail tool={tool} setTool={setTool} /> : undefined}>
         {!advanced && panelOpen ? <View style={styles.simplePanelHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('editorSimple.closePanel')} onPress={() => setPanelOpen(false)} style={({ pressed }) => [styles.simplePanelClose, pressed && styles.pressed]}><Icon name="close" size={24} tint={styles.headerActionText.color} /></Pressable></View> : null}
         <ScrollView style={styles.inspector} contentContainerStyle={styles.inspectorContent} keyboardShouldPersistTaps="handled">
