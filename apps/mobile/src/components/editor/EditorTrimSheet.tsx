@@ -4,6 +4,7 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { clipAt, splitClip, updateClip, type Clip, type Selection, type Timeline } from '../../lib/nativeEditorModel';
 import { studioColors as colors, fonts } from '../../theme';
 import { t } from '../../lib/i18n';
+import { useHoldRepeat } from './useHoldRepeat';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
@@ -54,16 +55,17 @@ export function EditorTrimSheet({ visible, timeline, selection, playhead, onClos
             {/* The sheet covers the timeline, so this line is what shows that a move happened. */}
             {positionText ? <Text style={styles.position}>{positionText}</Text> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.splitAtPlayhead')} onPress={() => { const next = splitClip(timeline, selection, playhead); if (next) { onApply(next); onClose(); } }} style={styles.split}><Text style={styles.splitText}>{t('editorParity.splitAtPlayhead')}</Text></Pressable>
-            <Stepper label={t('editorParity.inPoint')} value={display(from)} onMinus={() => adjustIn(-1)} onPlus={() => adjustIn(1)} />
-            <Stepper label={t('editorParity.outPoint')} value={display(from + length)} onMinus={() => adjustOut(-1)} onPlus={() => adjustOut(1)} />
+            <Stepper label={t('editorParity.inPoint')} value={display(from)} onStep={adjustIn} />
+            <Stepper label={t('editorParity.outPoint')} value={display(from + length)} onStep={adjustOut} />
             <View style={styles.duration}><Text style={styles.durationLabel}>{t('editorParity.duration')}</Text><Text style={styles.durationValue}>{display(length)}</Text></View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.applyTrim')} onPress={() => { onApply(updateClip(timeline, selection, { in: from, len: length })); onClose(); }} style={styles.primary}><Text style={styles.primaryText}>{t('editorParity.applyTrim')}</Text></Pressable>
         </View>
     </Modal>;
 }
 
-function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus(): void; onPlus(): void }) {
-    return <View style={styles.stepper}><Text style={styles.stepperLabel}>{label}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.decreaseValue', { name: label })} onPress={onMinus} style={styles.stepButton}><Text style={styles.stepButtonText}>−</Text></Pressable><Text style={styles.stepValue}>{value}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.increaseValue', { name: label })} onPress={onPlus} style={styles.stepButton}><Text style={styles.stepButtonText}>+</Text></Pressable></View>;
+function Stepper({ label, value, onStep }: { label: string; value: string; onStep(delta: number): void }) {
+    const minus = useHoldRepeat(amount => onStep(-amount)), plus = useHoldRepeat(onStep);
+    return <View style={styles.stepper}><Text style={styles.stepperLabel}>{label}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.decreaseValue', { name: label })} {...minus} style={styles.stepButton}><Text style={styles.stepButtonText}>−</Text></Pressable><Text style={styles.stepValue}>{value}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.increaseValue', { name: label })} {...plus} style={styles.stepButton}><Text style={styles.stepButtonText}>+</Text></Pressable></View>;
 }
 
 const styles = StyleSheet.create({

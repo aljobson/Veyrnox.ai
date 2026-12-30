@@ -1,4 +1,5 @@
 import { CaptionFileSection } from './CaptionFileSection';
+import { CaptionShapeSection } from './CaptionShapeSection';
 import { WordTimingSection } from './WordTimingSection';
 import { TranscriptSection } from './TranscriptSection';
 import { LyricSection } from './LyricSection';
@@ -21,6 +22,7 @@ export function CaptionsPanel({ timeline, selection, selected, captionActions, s
         {captionActions ? <CaptionFileSection timeline={timeline} selected={selected && 'text' in selected ? selected : undefined} actions={captionActions} /> : null}
         {selection?.track === 'text' && selected && 'text' in selected ? <LabeledInput label={t('editor.words')} value={selected.text}
             onChangeText={selected.caption && captionActions ? captionActions.text : updateSelectedText} /> : null}
+        {captionActions ? <CaptionShapeSection timeline={timeline} selected={selected && 'text' in selected ? selected : undefined} actions={captionActions} /> : null}
         {captionActions && selected && 'text' in selected && selected.caption ?
             <WordTimingSection key={selected.id} item={selected} fps={timeline.fps} actions={captionActions} /> : null}
         {captionActions ? <LyricSection timeline={timeline} actions={captionActions} /> : null}

@@ -124,5 +124,10 @@ export default {
     "editorLook.background.none": "None",
     "editorLook.background.solid": "Solid",
     "editorLook.background.blur": "Blur",
-    "editorLook.background.image": "Image"
+    "editorLook.background.image": "Image",
+    "editorLook.copy": "Copy look",
+    "editorLook.paste": "Paste look",
+    "editorLook.copied": "Look copied. Select another clip to paste it.",
+    "editorLook.pasted": "Look pasted",
+    "editorLook.appliedAll": "Look applied to all clips"
 } as const;

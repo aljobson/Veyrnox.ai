@@ -12,6 +12,7 @@ export type BestCutClip = { media: Media; duration: number; file?: DeviceFile; s
 export type BestCutPhase = 'ready' | 'uploading' | 'preflight' | 'transcribing' | 'no-speech' | 'complete';
 export type BestCutPrice = { cached: boolean; credits: number; free?: boolean; paidCredits?: number };
 export const BEST_CUT_MAX_SECONDS = BEST_CUT_SOURCE_MAX_SECONDS;
+const MIB = 1024 * 1024, BEST_CUT_MAX_MB = 100;
 const SPEECH_SOURCE_MAX_BYTES_PER_SECOND = 8 * 1024 * 1024;
 type SpeechStage = 'queued' | 'transcribing' | 'retrying';
 export type BestCutProgress = { stage?: SpeechStage; checkStatus?: () => void; phase: BestCutPhase; index: number; fraction: number; refunded: number; prices?: BestCutPrice[] };
@@ -49,6 +50,16 @@ export function bestCutProgressFraction(clipCount: number, index: number, phase:
     return Math.min(0.95, slotStart + slotSpan * creep);
 }
 
+/** The refusal the server gives a file over its upload limit, known before anything is uploaded. Library clips are never uploaded. */
+export function bestCutSizeProblem(size: number | null | undefined): ApiError | null {
+    return size && size > BEST_CUT_MAX_MB * MIB ? new ApiError(400, 'source_too_large', { size_mb: Math.round(size / MIB * 10) / 10, max_mb: BEST_CUT_MAX_MB }) : null;
+}
+export const bestCutOversized = (clips: readonly BestCutClip[]) => clips.find(clip => !clip.source && bestCutSizeProblem(clip.file?.size));
+/** What the server charges for: every started minute of each clip (one per clip when the quote has no minute rate). */
+export function bestCutBlocks(quote: SpeechQuote, clips: readonly { duration: number }[]) {
+    const seconds = quote.billing_block_seconds;
+    return clips.reduce((n, clip) => n + (seconds ? Math.max(1, Math.ceil(clip.duration / seconds)) : 1), 0);
+}
 export function bestCutPrice(quote: SpeechQuote, count: number, balance: number, prices?: BestCutPrice[]) {
     const total = prices ? prices.reduce((n, p) => n + p.credits, 0) : quote.credits * count;
     return { total, remaining: balance - total, maximum: !prices };
@@ -62,6 +73,8 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
     async function run(clips: BestCutClip[], quote: SpeechQuote, signal: AbortSignal, report: (value: BestCutProgress) => void, language = 'auto', askConsent?: () => Promise<boolean>): Promise<{ inputs: BestCutInput[]; silent: string[]; refunded: number }> {
         if (!clips.length || clips.length > 10 || clips.some(c => c.duration < .5 || c.duration > BEST_CUT_MAX_SECONDS)
             || clips.reduce((total, clip) => total + clip.duration, 0) > BEST_CUT_MAX_SECONDS) throw new ApiError(400, 'source_too_long');
+        const oversized = bestCutOversized(clips);
+        if (oversized) throw bestCutSizeProblem(oversized.file?.size)!;
         live(signal); await aiConsent.ensure(SPEECH_PATH, 'POST', askConsent); live(signal);
         const control: { wake?: () => void } = {};
         const checkStatus = () => control.wake?.();

@@ -3012,6 +3012,18 @@
     "ratio": 2
   },
   {
+    "id": "editorCaptionTools.case.upper",
+    "english": "ALL CAPS",
+    "translation": "सभी बड़े अक्षर",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorCaptionTools.case.title",
+    "english": "Title Case",
+    "translation": "हर शब्द का पहला अक्षर बड़ा",
+    "ratio": 2.6
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "जोड़ें",

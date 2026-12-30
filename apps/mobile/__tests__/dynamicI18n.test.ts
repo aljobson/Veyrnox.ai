@@ -40,6 +40,8 @@ const domains: Record<string, readonly string[]> = {
         'auth', 'missing', 'editingOff', 'reverseOff', 'service', 'uncertain', 'request', 'fadeRange', 'speedRange', 'splitRange',
         'peakRange', 'conflict', 'changed', 'format', 'wav', 'size', 'duration', 'source', 'silence', 'storage', 'measure', 'offline', 'refreshFailed'],
     'editorLook.{}': ['locked', 'lockedAll', 'notAdjacent'],
+    'editorCaptionTools.case.{}': ['upper', 'lower', 'title'],
+    'editorParity.{}': ['snappy', 'natural', 'relaxed'],
     'editor.{}': ['filters', 'effects', 'transitions'],
     'editorLook.parameter.{}': ['brightness', 'contrast', 'saturate', 'hue', 'blur', 'exposure',
         'temperature', 'tint', 'shadows', 'highlights', 'gamma', 'saturation', 'luminance'],

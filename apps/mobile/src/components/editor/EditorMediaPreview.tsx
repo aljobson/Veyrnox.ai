@@ -507,7 +507,8 @@ function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, pl
     }, [clip, fps, at, player, playing, standby, held, comparison]);
 
     if (comparison && covered) return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#000'}]} />;
-    return <VideoView onFirstFrameRender={comparison ? () => { displayed.current = true; refresh.current(); } : () => onDrawn?.(clip.id, true)} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
+    // iOS scans a paused video for text by laying its own still, at its own size, over ours: the picture looked doubled.
+    return <VideoView allowsVideoFrameAnalysis={false} onFirstFrameRender={comparison ? () => { displayed.current = true; refresh.current(); } : () => onDrawn?.(clip.id, true)} accessibilityLabel={rawText(t('editor.preview2', { value1: label }))} player={player} contentFit={contentFit} nativeControls={false}
         surfaceType="textureView" style={StyleSheet.absoluteFill} />;
 }
 
