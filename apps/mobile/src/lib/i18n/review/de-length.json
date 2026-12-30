@@ -5682,6 +5682,12 @@
     "ratio": 1.65
   },
   {
+    "id": "bestCut.addScript",
+    "english": "Add script",
+    "translation": "Skript hinzufügen",
+    "ratio": 1.7
+  },
+  {
     "id": "paywallOffer.guide.toolsNote",
     "english": "Costs vary by action.",
     "translation": "Die Kosten hängen von der Aktion ab.",

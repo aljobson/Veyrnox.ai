@@ -5352,6 +5352,12 @@
     "ratio": 1.67
   },
   {
+    "id": "bestCut.addScript",
+    "english": "Add script",
+    "translation": "Добавить сценарий",
+    "ratio": 1.7
+  },
+  {
     "id": "paywallOffer.guide.image",
     "english": "AI Image",
     "translation": "ИИ-изображения",

@@ -1,11 +1,13 @@
 import { act } from 'react';
 import { OpeningComparison } from '../src/components/editor/OpeningComparison';
 import { webSequenceV3 } from './fixtures/webSequenceV3';
-import { AccessibilityInfo, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import type { ApiClient } from '../src/lib/api';
+import * as Clipboard from 'expo-clipboard';
+import * as SecureStore from 'expo-secure-store';
+import { ApiError, type ApiClient } from '../src/lib/api';
 import { BestCutSheet } from '../src/components/editor/BestCutSheet';
 import { probeDuration } from '../src/lib/editorMediaDuration';
 import { t } from '../src/lib/i18n';
@@ -22,6 +24,7 @@ let mockPick: (value: any) => void, mockTail = false;
 const mockMedia = { id: 'j-33333333-3333-4333-8333-333333333333', kind: 'video', name: 'Take', frames: 300, hasAudio: true, width: 640, height: 360 };
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'test-key' }));
+jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn(), setStringAsync: jest.fn() }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), VideoExportPreset: { Passthrough: 0 } }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn().mockResolvedValue(null), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
@@ -113,11 +116,87 @@ test('advanced settings expose Music Video, Multiple Reels, output count and Ori
     const reels = root.container.queryAll(node => node.props.accessibilityLabel === 'Multiple Reels');
     expect(music).toHaveLength(1);
     expect(reels).toHaveLength(1);
+    const count = () => root.container.queryAll(node => node.props.accessibilityLabel === 'Videos from this recording' && !!node.props.accessibilityValue)[0];
+    expect(count().props.accessibilityValue).toMatchObject({ min: 1, max: 5, now: 1 });
+    // The switch and the slider are one choice: each moves the other.
     await act(async () => reels[0].props.onChange({ nativeEvent: { value: true } }));
-    expect(visible('Videos from this recording')).toBe(true);
-    expect(nodes('2')).toHaveLength(1);
-    expect(nodes('5')).toHaveLength(1);
+    expect(count().props.accessibilityValue).toMatchObject({ now: 2 });
+    await act(async () => count().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    expect(count().props.accessibilityValue).toMatchObject({ now: 3 });
+    await act(async () => reels[0].props.onChange({ nativeEvent: { value: false } }));
+    expect(count().props.accessibilityValue).toMatchObject({ now: 1 });
     expect(nodes('Original')).toHaveLength(1);
+});
+test('Add script opens the settings page on an empty script box, and Back keeps the words', async () => {
+    const api = { getBalance: jest.fn().mockResolvedValue({ balance: 100 }) } as unknown as ApiClient;
+    await act(async () => root.render(<BestCutSheet api={api} projectId="project" quote={{ credits: 1, max_seconds: 60, languages: ['en'] }} onClose={mockClose} onApply={mockApply} />));
+    const box = () => root.container.queryAll(node => node.props.accessibilityLabel === t('bestCut.script') && node.props.maxLength === 20000);
+    expect(box()).toHaveLength(0);
+    await press(t('bestCut.addScript'));
+    expect(box()).toHaveLength(1);
+    expect(nodes(t('bestCut.library'))).toHaveLength(0);
+    jest.mocked(Clipboard.getStringAsync).mockResolvedValueOnce('').mockResolvedValueOnce('Hello there.');
+    await press(t('bestCut.paste'));
+    expect(visible(t('bestCut.pasteEmpty'))).toBe(true);
+    await press(t('bestCut.paste'));
+    expect(visible(t('bestCut.pasteEmpty'))).toBe(false);
+    expect(box()[0].props.value).toBe('Hello there.');
+    await press(t('common.back'));
+    expect(nodes(t('bestCut.library'))).toHaveLength(1);
+    // A written script is ticked, not offered again as "Add script".
+    expect(nodes(t('bestCut.addScript'))).toHaveLength(0);
+    await press(t('bestCut.script'));
+    expect(box()[0].props.value).toBe('Hello there.');
+    expect(mockClose).not.toHaveBeenCalled();
+});
+test('the fixed buttons step aside while a box is being typed in', async () => {
+    const heard: [string, () => void][] = [];
+    const say = (name: string) => act(async () => { for (const [event, call] of [...heard]) if (event === name) call(); });
+    const listen = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, call: () => void) => { heard.push([name, call]); return { remove() {} }; }) as never);
+    try {
+        const api = { getBalance: jest.fn().mockResolvedValue({ balance: 100 }) } as unknown as ApiClient;
+        await act(async () => root.render(<BestCutSheet api={api} projectId="project" quote={{ credits: 1, max_seconds: 60, languages: ['en'] }} onClose={mockClose} onApply={mockApply} />));
+        const footer = () => root.container.queryAll(node => node.props.testID === 'best-cut-footer');
+        await press(t('bestCut.addScript'));
+        expect(footer()).toHaveLength(1);
+        await say('keyboardDidShow');
+        expect(footer()).toHaveLength(0);
+        await say('keyboardDidHide');
+        expect(footer()).toHaveLength(1);
+    } finally { listen.mockRestore(); }
+});
+test('a failed run explains itself beside the button, and Create fills its row', async () => {
+    mockRun.mockRejectedValueOnce(new ApiError(503, 'provider_unavailable'));
+    await run(false);
+    const footer = root.container.queryAll(node => node.props.testID === 'best-cut-footer')[0];
+    expect(footer.queryAll(node => node.props.accessibilityLiveRegion === 'polite' && node.children.length > 0).length).toBeGreaterThan(0);
+    let row = nodes(t('bestCut.title'))[0].parent;
+    while (row && StyleSheet.flatten(row.props.style)?.flex !== 1) row = row.parent;
+    expect(row?.parent?.props.style).toMatchObject({ flexDirection: 'row' });
+});
+test('a cancelled run asks for agreement again before Restart can spend', async () => {
+    mockRun.mockImplementationOnce((_clips, _quote, signal: AbortSignal) => new Promise((_done, fail) => signal.addEventListener('abort', () => fail(new ApiError(499, 'cancelled')))));
+    await run(false);
+    await press(t('bestCut.cancel'));
+    const restart = () => root.container.queryAll(node => node.props.accessibilityLabel === t('editorParity.restartAiEdit') && !!node.props.accessibilityState)[0];
+    expect(restart().props.accessibilityState.disabled).toBe(false);
+    const agree = root.container.queryAll(node => node.props.accessibilityLabel === t('bestCut.agree') && typeof node.props.onChange === 'function')[0];
+    await act(async () => agree.props.onChange({ nativeEvent: { value: false } }));
+    expect(restart().props.accessibilityState.disabled).toBe(true);
+});
+test('a saved language is used even when the settings page was never opened', async () => {
+    jest.mocked(SecureStore.getItemAsync).mockImplementation(async key => key === 'veyrnox.bestCut.settings.v1' ? JSON.stringify({ captions: true, language: 'fr' }) : null);
+    try { await run(false); } finally { jest.mocked(SecureStore.getItemAsync).mockResolvedValue(null); }
+    expect(mockRun.mock.calls[0][4]).toBe('fr');
+});
+test('only the progress shows while a cut is running, and Pause and add notes opens the notes box', async () => {
+    mockRun.mockImplementationOnce((_clips, _quote, signal: AbortSignal) => new Promise((_done, fail) => signal.addEventListener('abort', () => fail(new ApiError(499, 'cancelled')))));
+    await run(false);
+    expect(nodes(t('bestCut.library'))).toHaveLength(0);
+    expect(nodes(t('bestCut.title'))).toHaveLength(0);
+    await press(t('editorParity.pauseAddNotes'));
+    expect(root.container.queryAll(node => node.props.accessibilityLabel === t('bestCut.notes') && node.props.maxLength === 2000)).toHaveLength(1);
+    expect(nodes(t('bestCut.title'))).toHaveLength(1);
 });
 test('Multiple Reels saves each additional validated output as a separate project', async () => {
     const analysis = { version: 1 as const, assetId: mockMedia.id, duration: 130, provider: 'fal-scribe-v2' as const, transcript: 'first second', language: 'en', chunks: [
@@ -166,7 +245,7 @@ test.each([false, true])('Best Cut gate refusal retains preview and offers no pa
     expect(nodes(t('bestCut.apply'))).toHaveLength(1); expect(nodes(t('bestCut.title'))).toHaveLength(0);
     expect(nodes(t('bestCut.library'))[0].props.accessibilityState.disabled).toBe(true);
     expect(mockRun).toHaveBeenCalledTimes(1);
-    await press(t('bestCut.notNow')); expect(mockClose).toHaveBeenCalledTimes(1);
+    await press(t('bestCut.close')); expect(mockClose).toHaveBeenCalledTimes(1);
 });
 test.each(['stale', 'not-live'])('Best Cut only uses stale wording for a changed revision (%s)', async status => {
     mockApply.mockReturnValue({ status }); await run(false);
@@ -182,7 +261,7 @@ test('Best Cut keeps a refused no-speech preview without restarting analysis', a
     expect(visible(t('editorEditGate.tooLarge'))).toBe(true);
     expect(nodes(t('bestCut.apply'))).toHaveLength(1); expect(nodes(t('bestCut.title'))).toHaveLength(0);
     expect(nodes(t('bestCut.chooseAnother'))).toHaveLength(0); expect(mockRun).toHaveBeenCalledTimes(1);
-    await press(t('bestCut.notNow')); expect(mockClose).toHaveBeenCalledTimes(1);
+    await press(t('bestCut.close')); expect(mockClose).toHaveBeenCalledTimes(1);
 });
 test('a no-speech result can be discarded to choose different clips without another paid request', async () => {
     mockRun.mockImplementationOnce(async (_clips, _quote, _signal, progress) => {

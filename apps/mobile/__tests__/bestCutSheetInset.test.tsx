@@ -26,6 +26,7 @@ afterEach(async () => { await act(async () => root.unmount()); });
 function scroll() {
     return root.container.queryAll(n => n.props.keyboardShouldPersistTaps === 'handled')[0];
 }
+const footerStyle = () => StyleSheet.flatten(root.container.queryAll(n => n.props.testID === 'best-cut-footer')[0].props.style);
 function ancestorStyle(node: NonNullable<ReturnType<typeof scroll>>, predicate: (style: Record<string, unknown>) => boolean) {
     let parent = node.parent;
     while (parent) {
@@ -52,7 +53,9 @@ function expectKeyboardSafeLandscapeContent() {
     const content = StyleSheet.flatten(form.props.contentContainerStyle);
     expect(content.paddingLeft).toBe(75);
     expect(content.paddingRight).toBe(75);
-    expect(content.paddingBottom).toBe(37);
+    // The buttons below the form stay on screen, so they carry the bottom safe area.
+    expect(content.paddingBottom).toBe(16);
+    expect(footerStyle()).toMatchObject({ paddingLeft: 75, paddingRight: 75, paddingBottom: 29 });
     expect(content.paddingTop).toBe(16);
     expect(form.props.keyboardDismissMode).toBe('on-drag');
 }
@@ -76,5 +79,6 @@ test('full-screen Best Cut keeps portrait content below the status area while th
     const wrapper = ancestorStyle(form, style => style.paddingTop === 62);
     expect(wrapper.paddingTop).toBe(62);
     const content = StyleSheet.flatten(form.props.contentContainerStyle);
-    expect(content).toMatchObject({ paddingTop: 16, paddingLeft: 16, paddingRight: 16, paddingBottom: 50 });
+    expect(content).toMatchObject({ paddingTop: 16, paddingLeft: 16, paddingRight: 16, paddingBottom: 16 });
+    expect(footerStyle()).toMatchObject({ paddingLeft: 16, paddingRight: 16, paddingBottom: 42 });
 });

@@ -8106,6 +8106,12 @@
     "ratio": 2
   },
   {
+    "id": "bestCut.addScript",
+    "english": "Add script",
+    "translation": "Ajouter un script",
+    "ratio": 1.7
+  },
+  {
     "id": "paywallOffer.terms",
     "english": "Terms of Use",
     "translation": "Conditions d’utilisation",
