@@ -132,6 +132,17 @@ test('text controls have names, and a disabled custom-font feature explains the 
         'Shadow opacity', 'Shadow blur', 'Shadow X', 'Shadow Y']) expect(labelled(label).length).toBeGreaterThan(0);
     expect(visible('This title uses a custom font from the website. The phone shows a standard font.')).toBe(true);
 });
+test('font styles sit under the words box, draw each font in itself, and change the title in one undoable step', async () => {
+    const tl = webSequenceV3(); serverDocument = { ...envelope(tl), project_id: projectId }; await render(); await press('Text'); await press('Lower third');
+    const order = root.container.queryAll(n => ['Words', 'Impact', 'Clean title'].includes(n.props.accessibilityLabel)).map(n => n.props.accessibilityLabel);
+    expect([...new Set(order)]).toEqual(['Words', 'Impact', 'Clean title']);
+    const samples = root.container.queryAll(n => n.children.includes('Aa')).map(n => StyleSheet.flatten(n.props.style).fontFamily);
+    expect(samples).toEqual(expect.arrayContaining(['Georgia', 'Impact', 'Courier New', 'Verdana']));
+    const title = () => (mockSession.currentDocument()!.timeline as any).text.at(-1).style, before = title();
+    await press('Impact'); expect(title()).toEqual({ ...before, font: 'Impact' });
+    await press('Underline'); expect(title()).toMatchObject({ font: 'Impact', underline: true });
+    await press('Undo'); expect(title()).toEqual({ ...before, font: 'Impact' });
+});
 test('text guide controls align the selected layer to shared safe-edge and centre anchors', async () => {
     const tl = webSequenceV3(), patchSelected = jest.fn();
     await act(async () => root.render(<TextPanel timeline={tl} selection={{ track: 'text', id: 't3' }} selected={tl.text[0]}

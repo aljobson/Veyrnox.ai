@@ -4,17 +4,22 @@ import { WordTimingSection } from './WordTimingSection';
 import { TranscriptSection } from './TranscriptSection';
 import { LyricSection } from './LyricSection';
 
+import { Text } from 'react-native';
 import { t } from '../../../lib/i18n';
+import { validCustomFonts } from '../../../lib/nativeEditorModel';
+import { styles } from '../fullEditorStyles';
+import { FontStyleSection } from './FontStyleSection';
 
 import { Action, LabeledInput, PanelHeading, EmptyPanel } from '../EditorControls';
 
 import { TranscriptRow } from './EditorRows';
 import type { ToolPanelProps } from './types';
 import { AutomaticCaptionsSection } from './AutomaticCaptionsSection';
-export function CaptionsPanel({ timeline, selection, selected, captionActions, speechCaptionActions, addCaption, updateSelectedText, selectClip, setFrame }: Pick<ToolPanelProps, 'timeline' | 'selection' |
+export function CaptionsPanel({ timeline, selection, selected, captionActions, speechCaptionActions, fontActions, addCaption, updateSelectedText, selectClip, setFrame }: Pick<ToolPanelProps, 'timeline' | 'selection' |
     'selected' | 'addCaption' |
     'updateSelectedText' |
-    'selectClip' | 'setFrame' | 'captionActions' | 'speechCaptionActions'>) {
+    'selectClip' | 'setFrame' | 'captionActions' | 'speechCaptionActions' | 'fontActions'>) {
+    const captions = timeline.text.filter(item => item.caption);
     return <>
         <PanelHeading title={t('editor.captions')} detail={timeline.text.length ? t('editor.textcues', { value1: timeline.text.length }) : t('editor.nocues')} />
         <Action label={t('editor.addcaptionatplayhead')} onPress={addCaption} />
@@ -22,6 +27,10 @@ export function CaptionsPanel({ timeline, selection, selected, captionActions, s
         {captionActions ? <CaptionFileSection timeline={timeline} selected={selected && 'text' in selected ? selected : undefined} actions={captionActions} /> : null}
         {selection?.track === 'text' && selected && 'text' in selected ? <LabeledInput label={t('editor.words')} value={selected.text}
             onChangeText={selected.caption && captionActions ? captionActions.text : updateSelectedText} /> : null}
+        {captionActions && captions.length ? <>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>{t('editorCaptionTools.allCaptions')}</Text>
+            <FontStyleSection items={captions} fonts={validCustomFonts(timeline)} fontActions={fontActions} onChange={captionActions.look} />
+        </> : null}
         {captionActions ? <CaptionShapeSection timeline={timeline} selected={selected && 'text' in selected ? selected : undefined} actions={captionActions} /> : null}
         {captionActions && selected && 'text' in selected && selected.caption ?
             <WordTimingSection key={selected.id} item={selected} fps={timeline.fps} actions={captionActions} /> : null}

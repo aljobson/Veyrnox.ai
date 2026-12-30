@@ -6,7 +6,8 @@ import type { ProjectDocument } from '../../../lib/editorBridge';
 import type { FrameStore } from '../editorFrameStore';
 import { pickCaptionFile, shareCaptionFile } from '../../../lib/editorCaptionFiles';
 import { captionTextEdit, treatAsCaptions, importCaptionText, captionExport, wordEdit, wordStyleEdit, wordsDistribute, wordsClear, transcriptCut,
-    transcriptCorrect, lyricsAlign, captionStyleAll, type CaptionResult, type TranscriptSelection } from '../../../lib/editorCaptionEdit';
+    transcriptCorrect, lyricsAlign, captionStyleAll, captionsLook, type CaptionResult, type TranscriptSelection } from '../../../lib/editorCaptionEdit';
+import type { TextLook } from '../../../lib/editorTextEdit';
 import { captionMerge, captionSplit, captionsCase, captionsRegroup, captionsWithoutPunctuation, type CaptionCase } from '../../../lib/editorCaptionShape';
 export function useCaptionActions({ timeline, selection, applyTimeline, setProblem, setSelection, setSelections, frameStore, beginImport, currentDocument, getEpoch }: {
     timeline: Timeline; selection: Selection | null; applyTimeline(tl: Timeline): boolean; setProblem(message: string | null): void;
@@ -81,6 +82,7 @@ export function useCaptionActions({ timeline, selection, applyTimeline, setProbl
         letterCase: (mode: CaptionCase) => { commit(captionsCase(current(), mode)); },
         withoutPunctuation: () => { commit(captionsWithoutPunctuation(current())); },
         regroup: (count: number) => { if (commit(captionsRegroup(current(), count))) { setSelection(null); setSelections([]); } },
+        look: (change: TextLook) => commit(captionsLook(current(), change)),
         styleAll: (style: TextClip['style'] | 'web') => commit(captionStyleAll(current(), style)),
     };
 }

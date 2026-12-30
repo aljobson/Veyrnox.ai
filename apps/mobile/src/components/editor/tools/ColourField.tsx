@@ -4,21 +4,25 @@ import type { ScrollViewInstance } from 'react-native';
 import { studioColors as colors, ds, type } from '../../../theme';
 import { touchTarget } from '../../../lib/a11y';
 import { t, rawText } from '../../../lib/i18n';
+import { nativeColorPickerAvailable, pickNativeColor } from '../../../lib/nativeColorPicker';
 import { Text as AnnouncedText } from '../../ui/Text';
-export function ColourField({ label, value, swatches, onChange, presentation = 'grid', commitValidOnChange = false, onOpenPicker }: {
+/** `mixed` says the things being coloured differ, so no colour shows as chosen and every swatch or code applies. */
+export function ColourField({ label, value, swatches, onChange, presentation = 'grid', commitValidOnChange = false, mixed = false }: {
     label: string; value: string; swatches: readonly string[]; onChange(hex: string): void;
-    presentation?: 'grid' | 'horizontal'; commitValidOnChange?: boolean; onOpenPicker?(): Promise<string | null>;
+    presentation?: 'grid' | 'horizontal'; commitValidOnChange?: boolean; mixed?: boolean;
 }) {
-    const [draft, setDraft] = useState(value), [invalid, setInvalid] = useState(false);
-    const [pickerPending, setPickerPending] = useState(false);
-    const mounted = useRef(true), currentValue = useRef(value);
+    const shown = mixed ? '' : value, isShown = (hex: string) => hex.toLowerCase() === shown.toLowerCase();
+    const [draft, setDraft] = useState(shown), [invalid, setInvalid] = useState(false);
+    const [pickerPending, setPickerPending] = useState(false), hasPicker = nativeColorPickerAvailable();
+    const mounted = useRef(true), currentValue = useRef(value), latestChange = useRef(onChange);
     const scroll = useRef<ScrollViewInstance>(null);
     const scrollOffset = useRef(0), viewportWidth = useRef(0);
     const palette = useMemo(() => {
         const seen = new Set<string>();
         return swatches.filter(hex => { const key = hex.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; });
     }, [swatches]);
-    useEffect(() => { currentValue.current = value; setDraft(value); setInvalid(false); }, [value]);
+    useEffect(() => { currentValue.current = value; setDraft(shown); setInvalid(false); }, [value, shown]);
+    useEffect(() => { latestChange.current = onChange; }, [onChange]);
     useEffect(() => () => { mounted.current = false; }, []);
     useEffect(() => {
         if (presentation !== 'horizontal') return;
@@ -35,22 +39,21 @@ export function ColourField({ label, value, swatches, onChange, presentation = '
             scroll.current?.scrollTo?.({ x, animated: false });
         });
     }, [palette, presentation, value]);
-    const enhancedPresentation = presentation === 'horizontal' || Boolean(onOpenPicker);
     const choices = palette.map(hex => <Pressable key={hex.toLowerCase()} accessibilityRole="button"
-        accessibilityLabel={rawText(t('editorTools.colourSwatch', { hex }))} accessibilityState={{ selected: value.toLowerCase() === hex.toLowerCase() }}
-        onPress={() => { setDraft(hex); setInvalid(false); if (hex.toLowerCase() !== value.toLowerCase()) onChange(hex); }}
+        accessibilityLabel={rawText(t('editorTools.colourSwatch', { hex }))} accessibilityState={{ selected: isShown(hex) }}
+        onPress={() => { setDraft(hex); setInvalid(false); if (!isShown(hex)) onChange(hex); }}
         style={[touchTarget, styles.swatch, presentation === 'horizontal' && styles.swatchCircle,
-            { backgroundColor: hex }, value.toLowerCase() === hex.toLowerCase() ? styles.swatchSelected : styles.swatchIdle,
-            value.toLowerCase() === hex.toLowerCase() && presentation === 'horizontal' && styles.swatchSelectedHorizontal]} />);
+            { backgroundColor: hex }, isShown(hex) ? styles.swatchSelected : styles.swatchIdle,
+            isShown(hex) && presentation === 'horizontal' && styles.swatchSelectedHorizontal]} />);
     return <View style={styles.field}>
-        <View style={enhancedPresentation ? styles.labelRow : undefined}>
+        <View style={presentation === 'horizontal' || hasPicker ? styles.labelRow : undefined}>
             <Text style={styles.label}>{label}</Text>
-            {onOpenPicker ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('editorTools.colourPicker', { label }))} disabled={pickerPending}
+            {hasPicker ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('editorTools.colourPicker', { label }))} disabled={pickerPending}
                 onPress={async () => {
                     const openedValue = currentValue.current; setPickerPending(true);
                     try {
-                        const selected = await onOpenPicker();
-                        if (mounted.current && currentValue.current === openedValue && selected && selected.toLowerCase() !== openedValue.toLowerCase()) onChange(selected);
+                        const selected = await pickNativeColor(openedValue);
+                        if (mounted.current && currentValue.current === openedValue && selected && selected.toLowerCase() !== openedValue.toLowerCase()) latestChange.current(selected);
                     } finally { if (mounted.current) setPickerPending(false); }
                 }} style={[touchTarget, styles.pickerButton, pickerPending && styles.pickerPending]}>
                 <View pointerEvents="none" style={styles.colorWheel}><View style={styles.colorWheelCenter} /></View>
@@ -71,11 +74,12 @@ export function ColourField({ label, value, swatches, onChange, presentation = '
         <TextInput accessibilityLabel={rawText(t('editorTools.colourHex', { label }))} value={draft} autoCapitalize="none" maxLength={7}
             onChangeText={hex => {
                 setDraft(hex);
-                if (commitValidOnChange && /^#[0-9a-fA-F]{6}$/.test(hex)) { setInvalid(false); if (hex.toLowerCase() !== value.toLowerCase()) onChange(hex.toUpperCase()); }
+                if (commitValidOnChange && /^#[0-9a-fA-F]{6}$/.test(hex)) { setInvalid(false); if (!isShown(hex)) onChange(hex.toUpperCase()); }
             }} onEndEditing={event => {
                 const hex = event.nativeEvent.text;
+                if (mixed && !hex) { setInvalid(false); return; }
                 const valid = /^#[0-9a-fA-F]{6}$/.test(hex); setInvalid(!valid);
-                if (valid && hex.toLowerCase() !== value.toLowerCase()) onChange(commitValidOnChange ? hex.toUpperCase() : hex);
+                if (valid && !isShown(hex)) onChange(commitValidOnChange ? hex.toUpperCase() : hex);
             }} style={[touchTarget, styles.input]} />
         {invalid ? <AnnouncedText variant="inherit" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{t('editorTools.colourError')}</AnnouncedText> : null}
     </View>;
