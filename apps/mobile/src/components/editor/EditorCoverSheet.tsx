@@ -5,7 +5,6 @@ import type { ApiClient } from '../../lib/api';
 import { touchTarget } from '../../lib/a11y';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
-import { nativeColorPickerAvailable, pickNativeColor } from '../../lib/nativeColorPicker';
 import type { Timeline } from '../../lib/nativeEditorModel';
 import { studioColors as colors, ds, fonts } from '../../theme';
 import { PlaybackPreview } from './EditorPlayback';
@@ -86,7 +85,6 @@ export function EditorCoverSheet({ initial, frameStore, total, timeline, aspectR
     const [frame, setFrame] = useState(Math.max(0, Math.min(maxFrame, initial.frame)));
     const [text, setText] = useState(initial.text);
     const [textColor, setTextColor] = useState(initial.text_color);
-    const hasNativeColorPicker = nativeColorPickerAvailable();
     const chooseFrame = (value: number) => {
         const next = Math.max(0, Math.min(maxFrame, Math.round(value)));
         setFrame(next); onFrame(next);
@@ -116,7 +114,7 @@ export function EditorCoverSheet({ initial, frameStore, total, timeline, aspectR
                         placeholderTextColor={colors.muted} style={styles.input} returnKeyType="done" />
                 </View>
                 <ColourField label={t('editorCover.textColor')} value={textColor} swatches={COVER_SWATCHES} onChange={setTextColor}
-                    presentation="horizontal" commitValidOnChange onOpenPicker={hasNativeColorPicker ? () => pickNativeColor(textColor) : undefined} />
+                    presentation="horizontal" commitValidOnChange />
                 <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('editorCover.hideText'))} accessibilityState={{ disabled: !text }}
                     disabled={!text} onPress={() => setText('')} style={[touchTarget, styles.hideText, !text && styles.hideTextDisabled]}>
                     <Text style={styles.hideTextLabel}>{t('editorCover.hideText')}</Text>

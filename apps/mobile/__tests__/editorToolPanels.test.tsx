@@ -77,10 +77,10 @@ const labelled = (label: string) => root.container.queryAll((node) => node.props
 
 
 async function savedTimeline() { await act(async () => jest.advanceTimersByTimeAsync(900)); return JSON.parse(puts().at(-1)![1].body).document.timeline; }
-test.each(['normal', 'left'])('style-less web text accepts %s with complete web defaults', async value => {
+test.each([['Bold', { weight: 'normal' }], ['left', { align: 'left' }]])('style-less web text accepts %s with complete web defaults', async (value, change) => {
     const tl = webSequenceV3(); delete tl.text[0].style; serverDocument = { ...envelope(tl), project_id: projectId }; await render();
     await press('Captions'); await press('00:00:00:00 Hello world'); await press('Text'); await press(value);
-    const next = await savedTimeline(); expect(validateSequence(next)).toBeNull(); expect(next.text[0].style.strokeWidth).toBe(2);
+    const next = await savedTimeline(); expect(validateSequence(next)).toBeNull(); expect(next.text[0].style).toMatchObject({ ...change, strokeWidth: 2 });
 });
 test('animation edits keep combo and timing extras', async () => {
     const tl = webSequenceV3(); serverDocument = { ...envelope(tl), project_id: projectId }; await render();
