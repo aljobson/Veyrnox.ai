@@ -11,7 +11,7 @@ import { ICON_BUTTON } from './CanvasV2Popover';
 const TABS = ['canvas', 'creations'];
 const PAGE = 24; // each preview is one link request, and an account may make 120 a minute
 
-const isUsable = job => job.state === 'succeeded' && job.has_asset && !job.held;
+const isUsable = job => job.state === 'succeeded' && job.has_asset && !job.held && !job.music_song?.trashed;
 
 /** The person's finished creations, a page at a time. Reads only; `on` keeps it quiet until its tab is open. */
 function useCreations(on, models) {

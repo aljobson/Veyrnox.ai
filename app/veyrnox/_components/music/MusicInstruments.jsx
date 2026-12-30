@@ -165,7 +165,7 @@ export function MusicInstruments() {
   function sendToStudio(item) {
     const clip = trimSamples(item.samples, item.sampleRate, item.start, item.end);
     addShelfTake({ label: item.label, samples: clip, sampleRate: item.sampleRate });
-    setMessage('Sent to the Studio shelf. Open a song in Studio (Music Library, More Actions) to play it against the track.');
+    setMessage('Sent to the Studio shelf. Open a song in Studio (Songs, More Actions) to play it against the track.');
   }
 
   function download(item) {

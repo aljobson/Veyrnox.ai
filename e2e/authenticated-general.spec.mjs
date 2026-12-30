@@ -134,7 +134,7 @@ test('Library empty inventory supports all type/state/favourite filters and reme
     await button.click(); await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
   const types = page.getByTestId('library-types');
-  for (const kind of ['image', 'video', 'audio', 'all', 'favourites']) {
+  for (const kind of ['image', 'video', 'music', 'sound', 'all', 'favourites']) {
     const button = types.getByTestId(kind === 'favourites' ? 'library-favourites' : `library-kind-${kind}`);
     await button.click(); await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
@@ -143,6 +143,36 @@ test('Library empty inventory supports all type/state/favourite filters and reme
   await expect(layouts.getByTestId('library-view-list')).toHaveAttribute('aria-pressed', 'true');
   await fixture.reload();
   await expect(page.getByTestId('library-layout').getByTestId('library-view-list')).toHaveAttribute('aria-pressed', 'true');
+  expect(writes(fixture)).toEqual([]);
+});
+
+test('Library opens a saved song in Songs, tells songs from sounds, and leaves out a song in Trash', async ({ page }) => {
+  const song = (n, trashed) => ({ id: `00000000-0000-4000-8000-0000000000${n}`, trashed });
+  const jobs = [
+    { job_id: '00000000-0000-4000-8000-000000000091', model_id: 'ace-step-1.5', music_title: 'Harbour Lights', music_song: song('a1', false) },
+    { job_id: '00000000-0000-4000-8000-000000000092', model_id: 'ace-step-1.5', music_title: 'Binned Demo', music_song: song('a2', true) },
+    { job_id: '00000000-0000-4000-8000-000000000093', model_id: 'elevenlabs-sfx-v2', label: 'Rain on a window' },
+  ].map(row => ({ ...row, credits: 3, created_at: '2026-10-16T00:00:00Z', state: 'succeeded', refunded: false, has_asset: true, output_kind: 'audio' }));
+  const fixture = await fixtureFor(page, { routes: ({ url, method, json }) => {
+    if (method !== 'GET') return false;
+    if (url.pathname === '/api/v1/jobs') return json({ jobs, next: null });
+    if (jobs.some(row => url.pathname === `/api/v1/jobs/${row.job_id}/asset`)) return json({ error: 'not_found' }, 404);
+    const job = jobs.find(row => url.pathname === `/api/v1/jobs/${row.job_id}`);
+    return job ? json(job) : false;
+  } });
+  await open(fixture, page, '/app/library', 'Everything you’ve made');
+  const saved = page.getByText('Harbour Lights', { exact: true }).first(), effect = page.getByText('Rain on a window', { exact: true }).first();
+  await expect(saved).toBeVisible();
+  await expect(effect).toBeVisible();
+  await expect(page.getByText('Binned Demo')).toHaveCount(0);
+  await page.getByTestId('library-kind-sound').click();
+  await expect(saved).toHaveCount(0);
+  await expect(effect).toBeVisible();
+  await page.getByTestId('library-kind-music').click();
+  await expect(effect).toHaveCount(0);
+  await page.getByTestId('library-more').click();
+  await expect(page.getByTestId('library-open-song')).toHaveAttribute('href', '/app/music/songs/00000000-0000-4000-8000-0000000000a1');
+  if (process.env.QA_SHOT) await page.screenshot({ path: `${process.env.QA_SHOT}-${page.viewportSize().width}.png` });
   expect(writes(fixture)).toEqual([]);
 });
 
@@ -166,7 +196,7 @@ test('Library server rows filter by real catalog type and local favourites witho
   await types.getByTestId('library-kind-image').click();
   await expect(page.getByText('Synthetic failed audio', { exact: true })).toHaveCount(0);
   await page.getByTestId('library-favourite').click();
-  await types.getByTestId('library-kind-audio').click();
+  await types.getByTestId('library-kind-music').click();
   await expect(page.getByText('Synthetic failed audio', { exact: true })).toBeVisible();
   await expect(page.getByText('Synthetic failed image', { exact: true })).toHaveCount(0);
   await types.getByTestId('library-kind-all').click();

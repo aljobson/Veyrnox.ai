@@ -196,7 +196,7 @@ function MusicPreviewCreateStudio({ initialMode = 'simple', sampleSeed, sampleMi
           {!state ? (
             <div aria-busy="true" className="space-y-3"><div className="vx-shimmer h-28 rounded-2xl bg-vx-panel"/><div className="vx-shimmer h-28 rounded-2xl bg-vx-panel"/></div>
           ) : rows.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-vx-border p-8 sm:p-12"><p className="font-vx text-2xl font-black">Your first track will land here.</p><p className="mt-3 max-w-xl text-vx-fg-muted">It stays private. Listen here, then reopen the finished track from Music Library.</p></div>
+            <div className="rounded-2xl border border-dashed border-vx-border p-8 sm:p-12"><p className="font-vx text-2xl font-black">Your first track will land here.</p><p className="mt-3 max-w-xl text-vx-fg-muted">It stays private. Listen here, then reopen the finished track from Songs.</p></div>
           ) : (
             <div className="space-y-3">{rows.map((song) => <MusicCandidateCard key={song.id} song={song} onCancel={cancel} />)}</div>
           )}

@@ -6858,22 +6858,10 @@
     "ratio": 1.63
   },
   {
-    "id": "beat.library.open",
-    "english": "Music Library",
-    "translation": "Bibliothèque musicale",
-    "ratio": 1.62
-  },
-  {
     "id": "beat.library.title",
-    "english": "Add from Music Library",
-    "translation": "Ajouter depuis la bibliothèque musicale",
-    "ratio": 1.77
-  },
-  {
-    "id": "beat.library.close",
-    "english": "Close Music Library",
-    "translation": "Fermer la bibliothèque musicale",
-    "ratio": 1.63
+    "english": "Add from Songs",
+    "translation": "Ajouter depuis Chansons",
+    "ratio": 1.64
   },
   {
     "id": "beat.library.clear",

@@ -5,7 +5,7 @@ import { gatewayFetch } from '../../_lib/gateway';
 
 function libraryError(error) {
   const copy = {
-    no_token: 'Sign in to open your private Music Library.',
+    no_token: 'Sign in to open your private songs.',
     unauthenticated: 'Your session ended. Sign in again to reload your Library.',
     music_library_unavailable: 'Private Music organization is paused. Nothing was moved.',
     name_taken: 'A workspace with that name already exists.',
@@ -14,7 +14,7 @@ function libraryError(error) {
     not_found: 'One selected song or workspace is no longer available. Reload the Library.',
     network_error: 'The Library could not reach the server. Your selection remains here.',
   };
-  return copy[error?.code] || 'The private Music Library is temporarily unavailable.';
+  return copy[error?.code] || 'Your private songs are temporarily unavailable.';
 }
 
 export function useMusicLibraryState() {

@@ -53,7 +53,7 @@ test('Discover and both Library modes expose save, edit, listen and reuse paths'
     readFile(new URL('../app/veyrnox/_components/music/MusicServerLibrary.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../app/veyrnox/_components/music/MusicLibrary.jsx', import.meta.url), 'utf8'),
   ]);
-  assert.match(discover, /Save to Music Library/);
+  assert.match(discover, /Save to Songs/);
   assert.match(discover, /Update saved mix/);
   assert.match(discover, /saveMusicSavedMix/);
   assert.match(page, /initialSavedMixId/);

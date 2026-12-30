@@ -76,6 +76,7 @@ test('a day shows only its own finished results and reads from just before the n
     const jobs = [job('a', '2026-12-02T23:59:59.999Z'), job('b', '2026-12-03T00:00:00Z'), job('c', '2026-12-02T01:00:00Z', { held: true }), job('d', '2026-12-02T01:00:00Z', { state: 'failed' }), job('e', '2026-12-02T01:00:00Z', { has_asset: false })];
     assert.deepEqual(year.onDay(year.previewable(jobs), '2026-12-02').map(j => j.job_id), ['a']);
     assert.match(year.dayJobsPath('2026-12-31'), /before=2027-01-01T00:00:00\.000Z&/);
+    assert.deepEqual(year.previewable([job('s', '2026-12-02T01:00:00Z', { music_song: { id: 'x', trashed: true } })]), []);
     assert.deepEqual(year.previewable(undefined), []);
 });
 
