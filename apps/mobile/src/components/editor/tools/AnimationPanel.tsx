@@ -64,7 +64,6 @@ export function AnimationPanel({ selection, selected, textActions }: Pick<ToolPa
             <Action label={t('editorText.apply')} onPress={() => textActions?.applyAnimation(mode, chosen[mode], { duration, period, amount: amount / 100, restart })} />
             <Action label={t('editorText.clear')} onPress={() => textActions?.resetAnimation()} />
         </> : <Text style={styles.body}>{t('editorText.visualSelection')}</Text>}
-        <Text style={styles.panelDetail}>{t('editorText.previewAnimation')}</Text>
     </>;
 }
 const local = StyleSheet.create({ row: { gap: ds.space.xs } });

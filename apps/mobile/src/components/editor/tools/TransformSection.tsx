@@ -1,9 +1,8 @@
 import { Text, View } from 'react-native';
 import { ds } from '../../../theme';
 import { t, formatNumber } from '../../../lib/i18n';
-import { evaluatedAt, TRANSFORM_DEFAULTS, type Transform } from '../../../lib/editorMotionEdit';
+import { evaluatedAt, type Transform } from '../../../lib/editorMotionEdit';
 import type { Clip } from '../../../lib/nativeEditorModel';
-import { exportRefusal } from '../../../lib/editorExportRefusal';
 import { Action, Choice, PanelHeading } from '../EditorControls';
 import { styles } from '../fullEditorStyles';
 import { useEditorFrame } from '../editorFrameStore';
@@ -40,14 +39,10 @@ export function TransformQuickActions({ clip, actions }: { clip: Clip; actions: 
 }
 export function TransformSection({ clip, actions }: { clip: Clip; actions: MotionActions }) {
     const frame = useEditorFrame(actions.frameStore), value = evaluatedAt(clip, Math.max(clip.start, frame)).transform;
-    const active = !!clip.keyframes?.length || Object.entries(TRANSFORM_DEFAULTS).some(([key, v]) => clip.transform?.[key as keyof Transform] !== undefined
-        && clip.transform[key as keyof Transform] !== v);
     return <View style={{ gap: ds.space.sm }}>
         <PanelHeading detail="" title={t('editorMotion.transform')} />
         <TransformQuickActions clip={clip} actions={actions} />
         <TransformSliders value={value} onChange={actions.transform} />
         {clip.keyframes?.length ? <Text style={styles.muted}>{t('editorMotion.replaces')}</Text> : null}
-        {active ? <Text style={styles.muted}>{exportRefusal('transform')}</Text> : null}
-        <Text style={styles.muted}>{t('editorMotion.layersNote')}</Text>
     </View>;
 }

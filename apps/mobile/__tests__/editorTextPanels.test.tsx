@@ -6,10 +6,8 @@ import { webSequenceV3, envelope } from './fixtures/webSequenceV3';
 import { TEXT_DEFAULTS, validateSequence } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { TITLE_STYLES, insertTitlePreset } from '../../../app/veyrnox/_lib/editorPresets.mjs';
 import { ANIMATION_CATALOG, LOOP_CATALOG, resetAnimationCatalog } from '../../../app/veyrnox/_lib/editorAnimationCatalog.mjs';
-import { SERVER_PLAIN_TEXT_STYLE } from '../src/lib/editorServerExport';
 import { TextPanel } from '../src/components/editor/tools/TextPanel';
 import { AnimationPanel } from '../src/components/editor/tools/AnimationPanel';
-import { exportRefusal } from '../src/lib/editorExportRefusal';
 import { useFullEditorSession } from '../src/components/editor/useFullEditorSession';
 jest.mock('../src/lib/voiceoverRecorder', () => ({ VOICEOVER_AVAILABLE: false }));
 
@@ -121,10 +119,6 @@ async function textPanel(style: any) {
     await act(async () => root.render(<TextPanel timeline={tl} selection={{ track: 'text', id: 't3' }} selected={tl.text[0]}
         addText={jest.fn()} updateSelectedText={jest.fn()} patchSelected={jest.fn()} />));
 }
-test.each([undefined, SERVER_PLAIN_TEXT_STYLE, TEXT_DEFAULTS])('warning uses stored structural identity: %j', async style => {
-    await textPanel(style);
-    expect(visible(exportRefusal('text.style'))).toBe(style === TEXT_DEFAULTS);
-});
 test('text controls have names, and a disabled custom-font feature explains the fallback', async () => {
     await textPanel({ ...TEXT_DEFAULTS, font: `VXFont_${'a'.repeat(64)}` });
     for (const label of ['Font', 'Text colour hex colour', 'Outline colour hex colour', 'Outline width', 'Background colour hex colour',

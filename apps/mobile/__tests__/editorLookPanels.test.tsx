@@ -34,7 +34,7 @@ test('look panels show video-only controls; evaluated readouts follow a paused s
         for (const control of root.container.queryAll(n => ['button', 'adjustable', 'radiogroup'].includes(n.props.accessibilityRole))) {
             expect(typeof control.props.accessibilityLabel).toBe('string'); expect(control.props.accessibilityLabel.length).toBeGreaterThan(0);
         }
-        expect(root.container.queryAll(n => n.children.includes("The phone preview doesn't show looks yet. They are kept in your project.")).length).toBeGreaterThan(0);
+        expect(root.container.queryAll(n => n.children.includes("The phone preview doesn't show looks yet. They are kept in your project."))).toHaveLength(0);
         expect(root.container.queryAll(n => n.children.includes(t('editor.videoclipselected'))).length).toBeGreaterThan(0);
         expect(root.container.queryAll(n => n.children.includes(t('editor.selectavideoclip')))).toHaveLength(0);
         await act(async () => root.render(<Harness Panel={Panel} audio />));

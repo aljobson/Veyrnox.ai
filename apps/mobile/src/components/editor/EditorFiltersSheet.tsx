@@ -43,7 +43,7 @@ export function EditorFiltersSheet({ visible, clip, actions, severalClips, onClo
                     <LookButton label={t('editorLook.paste')} disabled={!copied} onPress={() => { if (!copied) return; const done = actions.pasteLook(copied); if (done) setLast(undefined); report(done, t('editorLook.pasted')); }} />
                     <LookButton label={t('editorLook.applyAll')} disabled={!severalClips} onPress={() => report(actions.lookToAll(), t('editorLook.appliedAll'))} />
                 </View>
-                <Text style={styles.note}>{note ?? t('editorLook.preview')}</Text>
+                {note ? <Text style={styles.note}>{note}</Text> : null}
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorSimple.done')} onPress={close} style={styles.primary}><Text style={styles.primaryText}>{t('editorSimple.done')}</Text></Pressable></>
                 : <View style={styles.empty}><Text style={styles.emptyTitle}>{t('editorParity.selectVideoClip')}</Text><Text style={styles.emptyBody}>{t('editorParity.selectVideoClipFilterHelp')}</Text></View>}
         </View>

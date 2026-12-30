@@ -4,7 +4,6 @@ import { ds } from '../../../theme';
 import { t, rawText, formatNumber } from '../../../lib/i18n';
 import { EASINGS, type Transform } from '../../../lib/editorMotionEdit';
 import type { Clip, TextClip } from '../../../lib/nativeEditorModel';
-import { exportRefusal } from '../../../lib/editorExportRefusal';
 import { Action, Choice, PanelHeading } from '../EditorControls';
 import { styles } from '../fullEditorStyles';
 import { useEditorFrame } from '../editorFrameStore';
@@ -60,7 +59,5 @@ export function MotionPathSection({ clip, fps, actions, text }: { clip: Clip | T
         </View>)}
         <Action label={t('editorMotion.clear')} disabled={!keys.length} onPress={actions.clear} />
         <Text style={styles.muted}>{t('editorMotion.pathHelp')}</Text>
-        {text ? <Text style={styles.muted}>{t('editorMotion.textNote')}</Text> : null}
-        {keys.length ? <Text style={styles.muted}>{exportRefusal('keyframes')}</Text> : null}
     </View>;
 }
