@@ -3,7 +3,7 @@ import { touchTarget } from '../../lib/a11y';
 import { t } from '../../lib/i18n';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { GenerationProgress } from '../GenerationProgress';
-import { Action, PanelHeading } from './EditorControls';
+import { Action, ToolHeading } from './EditorControls';
 import { styles } from './fullEditorStyles';
 import type { GenerationRow } from './useEditorGenerationReturns';
 
@@ -13,7 +13,7 @@ export function EditorGeneratePanel({ rows, note, onOpen, onAdd, onDismiss }: {
 }) {
     useAnnouncement(note);
     return <>
-        <PanelHeading title={t('editor.generate')} detail="" />
+        <ToolHeading title={t('editor.generate')} detail="" />
         <Text style={styles.body}>{t('editorAi.body')}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('editor.generate')} style={[styles.primary, touchTarget]} onPress={onOpen}><Text style={styles.primaryText}>{t('editor.generate')}</Text></Pressable>
         {rows.map(row => <View key={row.jobId} style={styles.workflowCard}>

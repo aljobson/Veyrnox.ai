@@ -218,6 +218,61 @@ test('AI Edit opens the project Best Cut sheet while Cut, Sound, Text and Layers
     expect(labelled('Add')).toHaveLength(1);
 });
 
+test('an open tool panel shows its name once, and another tab closes it to bring up that tab\'s tools', async () => {
+    await renderSimple();
+    const panel = () => root.container.queryAll(node => node.props.testID === 'editor-tool-panel');
+    await press('Text'); await press('Captions');
+    expect(panel()).toHaveLength(1);
+    expect(root.container.queryAll(node => node.props.accessibilityRole === 'header' && node.children.includes('Captions'))).toHaveLength(1);
+    await press('Sound');
+    expect(panel()).toHaveLength(0);
+    expect(labelled('Music')).toHaveLength(1);
+});
+
+test('Cut over an open Text panel brings up the tools of the selected clip', async () => {
+    await renderSimple();
+    await press('Text'); await press('Title');
+    expect(root.container.queryAll(node => node.props.testID === 'editor-tool-panel')).toHaveLength(1);
+    await press('Cut');
+    expect(root.container.queryAll(node => node.props.testID === 'editor-tool-panel')).toHaveLength(0);
+    expect(labelled('Split')).toHaveLength(1);
+});
+
+test('closing a panel from its own tab also drops a Replace that was waiting for a file', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => mockSession.setSelection({ track: 'video', id: 'v1' }));
+    await press('Transitions'); await press('Replace');
+    expect(labelled('Library video')).toHaveLength(1);
+    await press('Cut');
+    expect(labelled('Library video')).toHaveLength(0);
+    expect(labelled('Split')).toHaveLength(1);
+});
+
+test('a problem message stays until it is closed', async () => {
+    await renderSimple();
+    await act(async () => mockSession.setProblem('That did not work.'));
+    expect(visible('That did not work.')).toBe(true);
+    await press('Close');
+    expect(visible('That did not work.')).toBe(false);
+});
+
+test('moving the In point in Trim leaves the end of the clip where it was', async () => {
+    const timeline = emptyTimeline(); timeline.seq = 1;
+    timeline.media.m = { id: 'm', kind: 'video', name: 'Take', frames: 300 };
+    timeline.video = [{ id: 'v1', mediaId: 'm', start: 0, in: 30, len: 60, trackId: 'video-0' }];
+    serverDocument = { ...envelope(timeline), project_id: projectId };
+    await renderSimple();
+    await act(async () => mockSession.setSelection({ track: 'video', id: 'v1' }));
+    await press('Trim');
+    const plus = labelled('Increase In')[0];
+    await act(async () => { plus.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+    await press('Apply Trim');
+    const [clip] = (await savedTimeline()).video;
+    expect(clip.in).toBeGreaterThan(30);
+    expect(clip.in + clip.len).toBe(90);
+});
+
 test.each([['Add sound', 'sound'], ['Music', 'music']])('%s opens its own Library list and adds the pick as audio', async (button, kind) => {
     const previous = mockRequest.getMockImplementation()!;
     mockRequest.mockImplementation((path, init) => path.endsWith('/asset') ? Promise.resolve({ url: 'https://example.com/song.wav', mime_type: 'audio/wav' }) : previous(path, init));

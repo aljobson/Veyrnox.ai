@@ -6,7 +6,7 @@ import { touchTarget } from '../../../lib/a11y';
 import type { AnimationMode } from '../../../lib/editorTextEdit';
 import { ds } from '../../../theme';
 import { styles } from '../fullEditorStyles';
-import { Action, Choice, PanelHeading } from '../EditorControls';
+import { Action, Choice, ToolHeading } from '../EditorControls';
 import { SegmentedChoice } from './SegmentedChoice';
 import { Slider } from './Slider';
 import type { ToolPanelProps } from './types';
@@ -43,7 +43,7 @@ export function AnimationPanel({ selection, selected, textActions }: Pick<ToolPa
     const current = selected?.animation?.[mode === 'loop' ? 'combo' : mode] ?? 'none';
     const timing = (frames: number) => plural('editorText.framesSeconds', frames, { seconds: formatNumber(frames / 30, 2) });
     return <>
-        <PanelHeading title={t('editor.animation')} detail={selection ? t('editor.layermotion') : t('editor.selectalayer')} />
+        <ToolHeading title={t('editor.animation')} detail={selection ? t('editor.layermotion') : t('editor.selectalayer')} />
         {selected && (selection?.track === 'text' || selection?.track === 'video') ? <>
             <SegmentedChoice label={t('editorText.mode')} value={mode} options={[
                 { value: 'in', label: t('editorText.in') }, { value: 'out', label: t('editorText.out') }, { value: 'loop', label: t('editorText.loop') },

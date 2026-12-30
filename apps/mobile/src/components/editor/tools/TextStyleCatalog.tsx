@@ -32,7 +32,7 @@ export function TextStyleCatalog({ onInsert }: { onInsert(name: string): void })
     return <>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{t('editorText.catalog')}</Text>
         <View style={local.grid}>{TITLE_STYLES.map(preset => <Pressable key={preset.name} accessibilityRole="button"
-            accessibilityLabel={rawText(labels[preset.name])} onPress={() => onInsert(preset.name)} style={[touchTarget, local.tile]}>
+            accessibilityLabel={rawText(labels[preset.name])} onPress={() => onInsert(preset.name)} style={({ pressed }) => [touchTarget, local.tile, pressed && styles.pressed]}>
             <View style={[local.sample, { backgroundColor: sampleSurface(preset.style.color) }]}>
                 <Text style={editorTextPreviewStyle(preset.style, preset.size, Platform.OS, { outline: true })}>{rawText('Aa')}</Text>
             </View>
@@ -41,9 +41,8 @@ export function TextStyleCatalog({ onInsert }: { onInsert(name: string): void })
     </>;
 }
 const local = StyleSheet.create({
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
-    tile: { flexBasis: '45%', flexGrow: 1, padding: ds.space.sm, gap: ds.space.sm, borderRadius: ds.space.xs,
-        borderWidth: 1, borderColor: colors.border },
-    sample: { padding: ds.space.sm, alignItems: 'center', justifyContent: 'center', borderRadius: ds.space.xs },
-    label: { ...type.label, color: colors.text },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.md },
+    tile: { flexBasis: '30%', flexGrow: 1, gap: ds.space.xs },
+    sample: { minHeight: 56, padding: ds.space.sm, alignItems: 'center', justifyContent: 'center', borderRadius: ds.radius.sm },
+    label: { ...type.caption, color: colors.body, textAlign: 'center' },
 });

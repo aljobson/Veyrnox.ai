@@ -30,8 +30,8 @@ describe('editor export gate (QA build 50, F09)', () => {
 describe('editor export banner is never cut off', () => {
     it('does not cap the problem banner height in the editor', () => {
         // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const source: string = require('fs').readFileSync(require('path').join(__dirname, '../src/components/editor/FullEditorScreen.tsx'), 'utf8');
-        const banner = source.split('\n').find(line => line.includes('styles.problem}'));
+        const source: string = require('fs').readFileSync(require('path').join(__dirname, '../src/components/editor/EditorPanelHeader.tsx'), 'utf8');
+        const banner = source.split('\n').find(line => line.includes('styles.problemText}'));
         expect(banner).toBeDefined();
         expect(banner).not.toMatch(/numberOfLines/);
     });

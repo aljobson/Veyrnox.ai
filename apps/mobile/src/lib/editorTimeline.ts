@@ -92,7 +92,14 @@ export function fitToMedia(timeline: Timeline): Timeline {
     });
     return { ...timeline, video: fit(timeline.video), audio: fit(timeline.audio) };
 }
-export function trimItem(timeline: Timeline, selection: Selection, edge: 'in' | 'out', deltaFrames: number, snap: boolean, playhead: number, ripple: 'none' | 'lane' | 'all' = 'none'): Timeline |
+type Ripple = 'none' | 'lane' | 'all';
+/** The unlocked clips that move when this clip's end moves. */
+function clipsAfter(timeline: Timeline, selection: Selection, item: Clip | TextClip, ripple: Ripple) {
+    const kinds: readonly ('video' | 'audio' | 'text')[] = ripple === 'all' ? ['video', 'audio', 'text'] : ripple === 'lane' ? [selection.track] : [];
+    return kinds.flatMap(track => timeline[track].filter(other => other.id !== item.id && (ripple === 'all' || other.trackId === item.trackId) && other.start >= item.start + item.len
+        && !locked(timeline, other)).map(other => ({ track, other })));
+}
+export function trimItem(timeline: Timeline, selection: Selection, edge: 'in' | 'out', deltaFrames: number, snap: boolean, playhead: number, ripple: Ripple = 'none'): Timeline |
     null {
     const item = clipAt(timeline, selection);
     if (!item || locked(timeline, item) || !canTrim(item)) return null;
@@ -126,10 +133,7 @@ export function trimItem(timeline: Timeline, selection: Selection, edge: 'in' | 
         else high = Math.min(high, (clip.reverse ? Math.floor(sourceIn / rate) + 1 : Math.floor((media.frames - sourceIn) / rate)) - item.len);
     }
     // Ripple (off by default): trimming an end closes or opens the gap for the clips after it, on the same track or on every track.
-    const oldEnd = item.start + item.len;
-    const kinds: readonly ('video' | 'audio' | 'text')[] = ripple === 'all' ? ['video', 'audio', 'text'] : ripple === 'lane' ? [selection.track] : [];
-    const followers = fromStart ? [] : kinds.flatMap(track => timeline[track].filter(other => other.id !== item.id && (ripple === 'all' || other.trackId === item.trackId) && other.start >=
-        oldEnd && !locked(timeline, other)).map(other => ({ track, other })));
+    const followers = fromStart ? [] : clipsAfter(timeline, selection, item, ripple);
     if (followers.length) high = Math.min(high, SEQUENCE_MAX - Math.max(...followers.map(({ other }) => other.start + other.len)));
     if (low > high) return null;
     const oldEdge = fromStart ? item.start : item.start + item.len;
@@ -148,4 +152,24 @@ export function trimItem(timeline: Timeline, selection: Selection, edge: 'in' | 
         ...(fromStart ? { start: item.start + delta, ...(selection.track !== 'text' ? { in: sourceFrame(clip, delta) } : {}) } : {}),
         ...(selection.track !== 'text' ? { fadeIn: Math.min(clip.fadeIn ?? 0, fitted), fadeOut: Math.min(clip.fadeOut ?? 0, fitted) } : {}),
     });
+}
+/**
+ * Trims both ends while the clip keeps its place: the clips after it close up or make room, as `ripple` says.
+ * `in` and `out` are how far each end moves from where it is now; the result holds how far each could go.
+ */
+export function trimInPlace(timeline: Timeline, selection: Selection, edges: { in: number; out: number }, ripple: Ripple): { timeline: Timeline; in: number; out: number } | null {
+    const item = clipAt(timeline, selection);
+    if (!item) return null;
+    const tailed = trimItem(timeline, selection, 'out', Math.max(edges.out, edges.in + 1 - item.len), false, 0, ripple);
+    const tail = tailed && clipAt(tailed, selection);
+    if (!tailed || !tail) return null;
+    // trimItem moves the start with the in edge, which a clip at 0 has no room for. Give it room, then put the clip back.
+    const roomy = updateClip(tailed, selection, { start: tail.start + Math.max(0, -edges.in) });
+    const trimmed = trimItem(roomy, selection, 'in', edges.in, false, 0);
+    const clip = trimmed && clipAt(trimmed, selection);
+    if (!trimmed || !clip) return null;
+    const change = clip.len - tail.len, followers = clipsAfter(tailed, selection, tail, ripple);
+    if (change > 0 && Math.max(item.start + clip.len, ...followers.map(({ other }) => other.start + other.len + change)) > SEQUENCE_MAX) return null;
+    const placed = followers.reduce((next, { track, other }) => updateClip(next, { track, id: other.id }, { start: other.start + change }), updateClip(trimmed, selection, { start: item.start }));
+    return { timeline: placed, in: -change, out: tail.len - item.len };
 }

@@ -5,7 +5,7 @@ import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLook
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
 import { useTextActions } from './tools/useTextActions'; import { createSpeedActions } from './tools/useSpeedActions';
 import type { VoiceoverProps } from './useVoiceoverRecorder';
-import { ToolRail } from './tools/ToolRail'; import type { Tool } from './tools/editorTools';
+import { ToolRail } from './tools/ToolRail'; import { tools, type Tool } from './tools/editorTools';
 import type { ToolPanelProps } from './tools/types';
 import { MediaPanel } from './tools/MediaPanel'; import { AudioPanel } from './tools/AudioPanel';
 import { TextPanel } from './tools/TextPanel';
@@ -34,7 +34,7 @@ import { EditorGeneratePanel } from './EditorGeneratePanel';
 import { EditorStemSheet } from './EditorStemSheet';
 import { useEditorGenerationReturns, type InsertResult } from './useEditorGenerationReturns';
 import { Text as StatusText } from '../ui/Text';
-import { Command, Action, Choice, WorkflowPanel } from './EditorControls';
+import { Command, Action, Choice, PanelNamed, WorkflowPanel } from './EditorControls'; import { EditorPanelHeader, EditorProblemBar } from './EditorPanelHeader';
 import { createEditorTrackActions } from './useEditorTrackActions';
 import { PlaybackPreview, PlaybackTimeline, PlaybackTransport } from './EditorPlayback';
 import { EditorSafeAreaOverlay } from './EditorSafeAreaOverlay';
@@ -70,7 +70,7 @@ import { EDITOR_EXPORT_GATE as exportGate } from '../../lib/editorExportGate';
 import { ServerExportSheet } from './ServerExportSheet';
 import { LocalExportSheet } from './LocalExportSheet';
 import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet'; import { useOpenPanelLayout } from './useOpenPanelLayout'; import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
-import { SimpleEditorBar, SimpleEditorSheet, SimpleEditorTray, type SheetRow, type SimpleSheetName, type SimpleDockTab } from './SimpleEditorChrome';
+import { DOCK_TAB, SimpleEditorBar, SimpleEditorSheet, SimpleEditorTray, type SheetRow, type SimpleSheetName, type SimpleDockTab } from './SimpleEditorChrome';
 import { EditorTour } from './EditorTour';
 import { useFirstOpenNotices } from './useFirstOpenNotices';
 import { randomUUID } from 'expo-crypto';
@@ -535,7 +535,13 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     };
     const openWorkflow = async (path: string) => { setPlaying(false); const saved = await save(); if (saved) router.push(path as never); };
     const openSimpleEditorTool = (next: SimpleSheetName) => {
-        setTargetTrackId(null); setSwapTarget(null);
+        setTargetTrackId(null); setSwapTarget(null); setProblem(null);
+        // Another tab closes the open panel, which would otherwise cover the tools it brings up. The same tab only closes the panel.
+        if (panelOpen) {
+            setPanelOpen(false);
+            if (simpleDockTab === DOCK_TAB[next]) { if (sheet === 'add') setSheet(null); return; }
+            if (next === 'cut' && selection) { setSheet(null); setTrayClosedFor(null); return; }
+        }
         if (next === 'cut' && selection && (sheet === null || sheet === 'cut')) { setSheet(null); setTrayClosedFor(trayClosedFor === selection ? null : selection); return; }
         if (next !== 'ai') { setSheet(current => current === next ? null : next); return; }
         setPlaying(false);
@@ -738,7 +744,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             onFinalize={key => key ? sync.finishExport(key) : sync.finalizePaid()} onCancel={key => key ? sync.returnExport(key) : sync.cancelPaid()} />
         <EditorCanvasSheet visible={canvasVisible} canvas={canvas} timeline={timeline} onClose={() => setCanvasVisible(false)} onCanvas={updateCanvas} onTimeline={applyTimeline} />
         <EditorPolishSheet visible={polishVisible} timeline={timeline} onClose={() => setPolishVisible(false)} onApply={applyTimeline} />
-        <EditorTrimSheet visible={trimVisible} timeline={timeline} selection={selection} playhead={frameStore.get()} onClose={() => setTrimVisible(false)} onApply={applyTimeline}
+        <EditorTrimSheet visible={trimVisible} timeline={timeline} selection={selection} playhead={frameStore.get()} onClose={() => setTrimVisible(false)} onApply={applyTimeline} ripple={advanced ? ripple : 'lane'}
             canMove={canMove} onMove={moveSelection} />
         <EditorCleanVoiceSheet visible={cleanVoiceVisible} clip={selected && selection?.track !== 'text' ? selected as Clip : null}
             available={!!selection && selection.track !== 'text' && (selection.track === 'audio' || !!selectedMedia?.hasAudio)} actions={audioActions} onClose={() => setCleanVoiceVisible(false)} />
@@ -767,7 +773,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 style={({ pressed }) => [styles.headerAction, !advanced && styles.simpleHeaderAction, pressed && styles.pressed]}><Text numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.headerActionText}>{advanced ? t('editor.done') : t('editor.export')}</Text></Pressable>
         </View>
         {!advanced && sync.phoneOnly ? <View testID="editor-save-state" style={styles.simpleSaveRow}>{saveButton}</View> : null}
-        {problem ? <StatusText key={placement} variant="inherit" accessibilityRole="alert" style={styles.problem}>{problem}</StatusText> : null}
+        {problem ? <EditorProblemBar key={placement} message={problem} onClose={() => setProblem(null)} /> : null}
         {fileImport.status !== 'idle' ? <View testID="editor-files-recovery" style={styles.workflowCard}>
             <StatusText variant="inherit" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.body}>{t(fileImport.status === 'waiting' ? 'files.preparing' : 'editor.filesUnavailable')}</StatusText>
             {fileImport.status === 'unavailable' && fileImport.asset ? <View style={styles.simpleActions}>
@@ -821,12 +827,12 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.eyebrow}>{t('editor.pREVIEW')}</Text>
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.previewMeta}>{clipCount ? plural('editor.clipsOnTimelineCount', clipCount) : t('editor.emptysequence')}</Text>
             </View> : null}
-            {safeGuideSize.height > safeGuideSize.width ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.safeAreaStrip} contentContainerStyle={styles.safeAreaControls}>
+            {safeGuideSize.height > safeGuideSize.width && (advanced || !panelOpen) ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.safeAreaStrip} contentContainerStyle={[styles.safeAreaControls, !advanced && styles.simpleSafeAreaControls]}>
                 <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.optionLabel}>{t('editor.safeArea')}</Text>
                 {SAFE_AREA_GUIDES.map(guide => <Choice key={guide.id} label={t(guide.labelKey.replace('app.editor.safeArea.', 'editor.safeArea.'))} selected={safeAreaGuideId === guide.id}
                     onPress={() => setSafeAreaGuideId(guide.id)} compact />)}
             </ScrollView> : null}
-            {safeGuideFrame ? <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.safeAreaHelp}>{t('editor.safeArea.help')}</Text> : null}
+            {safeGuideFrame && (advanced || !panelOpen) ? <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.safeAreaHelp}>{t('editor.safeArea.help')}</Text> : null}
             <View testID="editor-preview-frame" onLayout={onPictureLayout} style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame, sync.phoneOnly && styles.simplePreviewBelowSave]]}>
                 <View style={[styles.canvas, { aspectRatio: previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height }]}>
                     <View style={previewTurned ? styles.previewTurned : styles.previewUpright}>
@@ -885,7 +891,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         </View>
         {advanced || panelOpen ? <EditorToolSheet inline={advanced} wide={advanced && budget.wideShort} minHeight={budget.wideShort ? undefined : budget.panelMin} bottom={sheetBottom} height={sheetHeight}
             rail={advanced ? <ToolRail tool={tool} setTool={setTool} /> : undefined}>
-        {!advanced && panelOpen ? <View style={styles.simplePanelHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('editorSimple.closePanel')} onPress={() => setPanelOpen(false)} style={({ pressed }) => [styles.simplePanelClose, pressed && styles.pressed]}><Icon name="close" size={24} tint={styles.headerActionText.color} /></Pressable></View> : null}
+        {!advanced && panelOpen ? <EditorPanelHeader title={tools.find(item => item.id === tool)?.label ?? ''} onClose={() => setPanelOpen(false)} /> : null}
+        <PanelNamed.Provider value={!advanced}>
         <KeyboardFormScrollView testID="editor-tool-panel" style={styles.inspector} contentContainerStyle={styles.inspectorContent}>
             {selectedMedia?.kind === 'video' && (tool === 'media' || tool === 'generate') ? <Seedance25EditorActions key={selectedMedia.id} uri={localMediaUris[selectedMedia.id]} assetId={selectedMedia.id.startsWith('j-') ? selectedMedia.id.slice(2) : undefined} /> : null}
             {tool === 'canvas' ? <AdjustPanel {...panelProps} /> : null}
@@ -912,6 +919,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             {tool === 'markers' ? <MarkersPanel {...panelProps} /> : null}
             {tool === 'adjust' ? <AdjustPanel {...panelProps} /> : null}
         </KeyboardFormScrollView>
+        </PanelNamed.Provider>
         </EditorToolSheet> : null}
         </View>
         {firstOpen.shown === 'tour' ? <EditorTour onDone={firstOpen.finishTour} /> : null}

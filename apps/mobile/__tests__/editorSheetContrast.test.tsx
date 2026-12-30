@@ -88,7 +88,7 @@ const places: Record<string, Place> = {
     'server export, refused': server({ phase: 'failed', job: { phase: 'failed', refunded: true } }),
     'separated sounds': { file: 'EditorStemSheet.tsx', show: () => <EditorStemSheet api={api} choice={{ jobId: 'j', name: 'Song' } as any} stems={['vocals', 'drums']} ready beginImport={() => ({ valid: () => true, end: fn }) as any} onAdd={fn} onClose={fn} />,
         then: () => press(t('editorAi.addStem', { stem: t('stem.vocals') })) },
-    trim: { file: 'EditorTrimSheet.tsx', show: () => <EditorTrimSheet visible timeline={timeline} selection={{ track: 'video', id: 'v1' }} playhead={30} onClose={fn} onApply={fn} canMove={() => true} onMove={fn} /> },
+    trim: { file: 'EditorTrimSheet.tsx', show: () => <EditorTrimSheet visible ripple="lane" timeline={timeline} selection={{ track: 'video', id: 'v1' }} playhead={30} onClose={fn} onApply={fn} canMove={() => true} onMove={fn} /> },
     'saved versions': versions({ problem, imports: 1, restoreUnknown: true }, [{ revision: 4, created_at: '2026-10-02T00:00:00Z', restored_from: 2 }, { revision: 3, created_at: '2026-10-01T00:00:00Z' }]),
     'one saved version': versions({}, [{ revision: 3, created_at: '2026-10-01T00:00:00Z' }], () => press(t('editorSave.versionRow', { value1: 3 }))),
     'saved versions, none yet': versions({ dirty: true }, []),

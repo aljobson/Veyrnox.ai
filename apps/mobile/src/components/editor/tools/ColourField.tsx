@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { studioColors as colors, ds, type } from '../../../theme';
+import { CONTROL_FILL } from '../fullEditorStyles';
 import { touchTarget } from '../../../lib/a11y';
 import { t, rawText } from '../../../lib/i18n';
 import { nativeColorPickerAvailable, pickNativeColor } from '../../../lib/nativeColorPicker';
@@ -86,17 +87,17 @@ export function ColourField({ label, value, swatches, onChange, presentation = '
 }
 const styles = StyleSheet.create({
     field: { gap: ds.space.sm }, labelRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    label: { ...type.label, color: colors.text },
+    label: { ...type.caption, color: colors.body },
     pickerButton: { alignItems: 'center', justifyContent: 'center' }, pickerPending: { opacity: .45 },
     colorWheel: { width: 34, height: 34, borderRadius: 17, borderWidth: 5, borderTopColor: '#FF453A', borderRightColor: '#FFD60A', borderBottomColor: '#34C759', borderLeftColor: '#0A84FF', alignItems: 'center', justifyContent: 'center' },
     colorWheelCenter: { width: 13, height: 13, borderRadius: 7, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
     swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     swatchesHorizontal: { gap: 10, paddingHorizontal: 1, paddingVertical: 3 },
-    swatch: { borderWidth: 2, borderRadius: ds.space.xs },
+    swatch: { borderWidth: 2, borderRadius: ds.radius.sm },
     swatchCircle: { width: 44, height: 44, minWidth: 44, minHeight: 44, borderRadius: 22 },
     swatchIdle: { borderColor: colors.border },
     swatchSelected: { borderColor: colors.accent },
     swatchSelectedHorizontal: { borderWidth: 3 },
-    input: { ...type.body, color: colors.text, borderColor: colors.border, borderWidth: 1, borderRadius: ds.space.xs, padding: ds.space.sm },
+    input: { ...type.body, color: colors.text, backgroundColor: CONTROL_FILL, borderRadius: ds.radius.sm, paddingVertical: ds.space.sm, paddingHorizontal: ds.space.md },
     error: { ...type.body, color: colors.danger },
 });

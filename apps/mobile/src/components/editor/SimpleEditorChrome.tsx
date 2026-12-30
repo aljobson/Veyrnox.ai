@@ -16,11 +16,13 @@ import { MENU_ICONS, type MenuIcon } from '../../lib/menuIcons';
 export interface SheetRow { id: string; icon: MenuIcon | string; label: string; hint?: string; disabled?: boolean; afterClose?: boolean; onPress(): void }
 export type SimpleSheetName = 'add' | 'ai' | 'cut' | 'sound' | 'text' | 'layers' | 'more';
 export type SimpleDockTab = 'ai' | 'cut' | 'audio' | 'text' | 'media';
+/** The tab each tool row belongs to. */
+export const DOCK_TAB: Partial<Record<SimpleSheetName, SimpleDockTab>> = { ai: 'ai', cut: 'cut', sound: 'audio', text: 'text', layers: 'media' };
 
-function EditorToolIcon({ name, size = 24, active = false, filled = false, muted = false }: { name: MenuIcon | string; size?: 20 | 24 | 28; active?: boolean; filled?: boolean; muted?: boolean }) {
-    const tint = filled ? colors.accentInk : active ? colors.accent : muted ? '#a0a0a7' : '#f1f1f2';
+function EditorToolIcon({ name, size = 24, active = false, muted = false }: { name: MenuIcon | string; size?: 20 | 24 | 28; active?: boolean; muted?: boolean }) {
+    const tint = active ? colors.accent : muted ? '#a0a0a7' : '#f1f1f2';
     if (name in MENU_ICONS) return <Icon name={name as MenuIcon} size={size} tint={tint} />;
-    return <Text style={[styles.fallbackIcon, muted && styles.mutedInk, active && styles.activeInk, filled && styles.filledInk]}>{name}</Text>;
+    return <Text style={[styles.fallbackIcon, muted && styles.mutedInk, active && styles.activeInk]}>{name}</Text>;
 }
 
 // One bottom sheet for all three entries. Choosing a row closes the sheet first, then runs the action;
@@ -81,11 +83,10 @@ export function SimpleEditorBar({ active, trayOpen = false, onOpen }: {
     return <View style={[styles.bar, { paddingBottom: trayOpen ? 7 : bottom > 0 ? Math.max(22, bottom + 8) : 8 }]}>
         {items.map((item) => {
             const selected = active === item.id;
-            const filled = selected && item.id !== 'ai';
             return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={rawText(item.label)} accessibilityState={{ selected }} onPress={item.onPress}
-                style={({ pressed }) => [styles.barButton, item.id === 'ai' && styles.aiButton, filled && styles.barPrimary, pressed && styles.rowPressed]}>
-                <EditorToolIcon name={item.icon} size={20} active={selected} filled={filled} muted={!selected && item.id !== 'ai'} />
-                <Text style={[styles.barLabel, item.id === 'ai' && styles.aiLabel, selected && !filled && styles.activeInk, filled && styles.filledInk]}>{item.label}</Text>
+                style={({ pressed }) => [styles.barButton, selected && styles.barSelected, pressed && styles.rowPressed]}>
+                <EditorToolIcon name={item.icon} size={20} active={selected || item.id === 'ai'} muted={!selected} />
+                <Text style={[styles.barLabel, item.id === 'ai' && styles.aiLabel, selected && styles.activeInk]}>{item.label}</Text>
             </Pressable>;
         })}
     </View>;
@@ -122,18 +123,16 @@ const styles = StyleSheet.create({
     rowPressed: { opacity: 0.65 },
     rowIcon: { width: 34, alignItems: 'center', justifyContent: 'center' },
     rowCopy: { flex: 1, minWidth: 0 },
-    rowLabel: { color: colors.text, fontSize: 16, fontWeight: '700' },
+    rowLabel: { color: colors.text, fontSize: 16, fontWeight: '600' },
     rowHint: { color: colors.muted, fontSize: 12, marginTop: 2 },
     bar: { flexShrink: 0, flexDirection: 'row', gap: 5, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 5, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#29292c', backgroundColor: '#171719' },
-    barButton: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14, borderWidth: 1, borderColor: 'transparent', backgroundColor: 'transparent' },
-    aiButton: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    barButton: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14 },
     aiLabel: { color: '#f1f1f2' },
-    barPrimary: { borderColor: colors.accent, backgroundColor: colors.accent },
-    barLabel: { color: '#a0a0a7', fontSize: 12, fontWeight: '700' },
+    barSelected: { backgroundColor: colors.accentSoft },
+    barLabel: { color: '#a0a0a7', fontSize: 12, fontWeight: '600' },
     activeInk: { color: colors.accent },
-    filledInk: { color: colors.accentInk },
     mutedInk: { color: '#a0a0a7' },
-    fallbackIcon: { color: '#f1f1f2', fontSize: 22, lineHeight: 26, fontWeight: '800', textAlign: 'center' },
+    fallbackIcon: { color: '#f1f1f2', fontSize: 22, lineHeight: 26, fontWeight: '700', textAlign: 'center' },
     tray: { flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#2b2b2e', backgroundColor: '#1a1a1c' },
     trayContent: { minWidth: '100%', paddingHorizontal: TRAY_PADDING, paddingTop: 6, gap: TRAY_GAP },
     trayButton: { minHeight: 48, alignItems: 'center', justifyContent: 'flex-start', gap: 3, paddingHorizontal: 3 },

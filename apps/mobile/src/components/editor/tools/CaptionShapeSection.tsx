@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 import { t } from '../../../lib/i18n';
-import { captionNeighbour, type CaptionCase } from '../../../lib/editorCaptionShape';
+import { captionCanSplit, captionNeighbour, type CaptionCase } from '../../../lib/editorCaptionShape';
 import type { TextClip, Timeline } from '../../../lib/nativeEditorModel';
 import { Action } from '../EditorControls';
 import { styles } from '../fullEditorStyles';
@@ -13,11 +13,11 @@ const WORD_COUNTS = [1, 2, 3, 4, 5, 6] as const;
 export function CaptionShapeSection({ timeline, selected, actions }: { timeline: Timeline; selected?: TextClip; actions: CaptionActions }) {
     if (!timeline.text.some(item => item.caption)) return null;
     const cue = selected?.caption ? selected : undefined;
-    return <View style={{ gap: 11 }}>
+    return <View style={{ gap: 12 }}>
         {cue ? <View style={styles.choices}>
             <Action label={t('editorCaptionTools.joinPrevious')} disabled={!captionNeighbour(timeline, cue.id, 'up')} onPress={() => actions.merge('up')} />
             <Action label={t('editorCaptionTools.joinNext')} disabled={!captionNeighbour(timeline, cue.id, 'down')} onPress={() => actions.merge('down')} />
-            <Action label={t('editorCaptionTools.splitCaption')} onPress={actions.split} />
+            <Action label={t('editorCaptionTools.splitCaption')} disabled={!captionCanSplit(cue)} onPress={actions.split} />
         </View> : null}
         <Text style={styles.fieldLabel}>{t('editorCaptionTools.wordsPerCaption')}</Text>
         <View style={styles.choices}>{WORD_COUNTS.map(count => <Action key={count} label={String(count)}

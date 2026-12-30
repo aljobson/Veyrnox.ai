@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
     title: { flex: 1, color: colors.text, fontFamily: fonts.display, fontSize: 19, textAlign: 'center' },
     headerAction: { minWidth: 66, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-    headerActionText: { color: colors.accent, fontSize: 16, fontWeight: '800' },
+    headerActionText: { color: colors.accent, fontSize: 16, fontWeight: '700' },
     content: { alignItems: 'stretch', gap: ds.space.lg, paddingTop: ds.space.lg },
     preview: { width: '100%', maxWidth: 560, maxHeight: 520, alignSelf: 'center', overflow: 'hidden', borderRadius: 18, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: '#050506' },
     coverText: { position: 'absolute', left: 24, right: 24, bottom: 28, fontFamily: fonts.displayHeavy, fontSize: 29, fontWeight: '900', textAlign: 'center', textShadowColor: 'rgba(0,0,0,.9)', textShadowRadius: 5 },
@@ -142,5 +142,5 @@ const styles = StyleSheet.create({
     field: { gap: 8 },
     input: { minHeight: 50, color: colors.text, fontSize: 16, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
     hideText: { alignSelf: 'flex-start', justifyContent: 'center' }, hideTextDisabled: { opacity: .45 },
-    hideTextLabel: { color: colors.accent, fontSize: 15, fontWeight: '800' },
+    hideTextLabel: { color: colors.accent, fontSize: 15, fontWeight: '700' },
 });

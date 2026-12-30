@@ -97,11 +97,11 @@ function OptionText({ option, chosen = false }: { option?: DropdownOption; chose
 
 const sheets = themedStyles(p => ({
     field: { gap: ds.space.xs },
-    button: { minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm, paddingHorizontal: ds.space.md, borderRadius: 10, borderWidth: 1, borderColor: p.borderStrong, backgroundColor: p.bgElevated1 },
+    button: { minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm, paddingHorizontal: ds.space.lg, borderRadius: ds.radius.md, backgroundColor: p.surfacePressed },
     disabled: { opacity: 0.4 },
     caretOpen: { transform: [{ rotate: '180deg' }] },
     backdrop: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: p.scrim },
-    menu: { position: 'absolute', overflow: 'hidden', borderRadius: 10, borderWidth: 1, borderColor: p.borderStrong, backgroundColor: p.bgElevated2 },
+    menu: { position: 'absolute', overflow: 'hidden', borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderStrong, backgroundColor: p.bgElevated2 },
     row: { minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm, paddingHorizontal: ds.space.md },
     option: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
     optionLabel: { flexShrink: 1 },

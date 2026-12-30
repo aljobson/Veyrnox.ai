@@ -59,8 +59,7 @@ export function Slider(props: SliderProps) {
     }));
     const percent = max > min ? Math.max(0, Math.min(100, (live - min) / (max - min) * 100)) : 0;
     return <View style={styles.field}>
-        <Text style={styles.label}>{label}</Text>
-        <Text style={styles.value}>{format(live)}</Text>
+        <View style={styles.heading}><Text style={styles.label}>{label}</Text><Text style={styles.value}>{format(live)}</Text></View>
         <View {...responder.panHandlers} onLayout={event => { width.current = event.nativeEvent.layout.width; }}
             accessible accessibilityRole="adjustable" accessibilityLabel={rawText(label)} accessibilityState={{ disabled }}
             accessibilityValue={{ min, max, now: live, text: rawText(format(live)) }}
@@ -78,8 +77,9 @@ export function Slider(props: SliderProps) {
     </View>;
 }
 const styles = StyleSheet.create({
-    field: { gap: ds.space.xs }, label: { ...type.label, color: colors.text }, value: { ...type.body, color: colors.text },
+    field: { gap: ds.space.xs }, heading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: ds.space.md },
+    label: { ...type.label, flexShrink: 1, color: colors.text }, value: { ...type.label, color: colors.body, fontVariant: ['tabular-nums'] },
     track: { justifyContent: 'center', marginHorizontal: ds.space.sm }, rail: { height: 4, backgroundColor: colors.border, borderRadius: 2 },
-    thumb: { position: 'absolute', width: 16, height: 16, marginLeft: -8, borderRadius: 8, backgroundColor: colors.accent },
+    thumb: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: colors.accent },
     disabled: { opacity: .4 },
 });

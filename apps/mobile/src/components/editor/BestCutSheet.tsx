@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
     heroTitle: { textAlign: 'center' },
     statusCard: { gap: 14, padding: 18, borderRadius: 24, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft },
     balanceHero: { alignItems: 'center', gap: 3 },
-    balanceNumber: { color: colors.accent, fontSize: 54, lineHeight: 58, fontWeight: '900', fontVariant: ['tabular-nums'] },
+    balanceNumber: { color: colors.accent, fontSize: 54, lineHeight: 58, fontWeight: '700', fontVariant: ['tabular-nums'] },
     statusRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong },
     metrics: { flexDirection: 'row' },
     metric: { flex: 1, alignItems: 'center', gap: 2 },

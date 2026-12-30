@@ -1,4 +1,5 @@
 import { rawText } from '../../lib/i18n/translate';
+import { createContext, useContext } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { HEADER_MAX_FONT_SCALE, touchTarget } from '../../lib/a11y';
 import { formatNumber, t } from '../../lib/i18n';
@@ -20,7 +21,14 @@ export function Stepper({ label, value, min, max, step, suffix = '', onChange }:
 export function LabeledInput({ label, value, multiline = false, onChangeText }: { label: string; value: string; multiline?: boolean; onChangeText(value: string): void }) { return <View style={styles.field}><Text style={styles.fieldLabel}>{label}</Text><TextInput accessibilityLabel={rawText(label)} value={value} multiline={multiline} maxLength={multiline ? 6000 : 120} style={[styles.input, multiline && styles.inputMultiline]} placeholderTextColor={colors.muted} onChangeText={onChangeText} /></View>; }
 
 export function PanelHeading({ title, detail }: { title: string; detail: string }) { return <View style={styles.panelHeading}><Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text><Text style={styles.panelDetail}>{detail}</Text></View>; }
+/** True inside a panel whose own header already shows its name, so the name is not shown twice. */
+export const PanelNamed = createContext(false);
+/** Heading of a whole tool panel. */
+export function ToolHeading({ title, detail }: { title: string; detail: string }) {
+    if (!useContext(PanelNamed)) return <PanelHeading title={title} detail={detail} />;
+    return detail ? <Text style={styles.panelDetail}>{detail}</Text> : null;
+}
 export function EmptyPanel({ title, body }: { title: string; body: string }) { return <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>{title}</Text><Text style={styles.emptyBody}>{body}</Text></View>; }
 export function WorkflowPanel({ title, body, action, onPress }: { title: string; body: string; action: string; onPress(): void }) {
-    return <><PanelHeading title={title} detail={t('editor.nativeworkflow')} /><View style={styles.workflowCard}><Text style={styles.body}>{body}</Text><Pressable accessibilityRole="button" accessibilityLabel={rawText(action)} style={({ pressed }) => [styles.primary, touchTarget, pressed && styles.pressed]} onPress={onPress}><Text style={styles.primaryText}>{action}</Text></Pressable></View></>;
+    return <><ToolHeading title={title} detail={t('editor.nativeworkflow')} /><View style={styles.workflowCard}><Text style={styles.body}>{body}</Text><Pressable accessibilityRole="button" accessibilityLabel={rawText(action)} style={({ pressed }) => [styles.primary, touchTarget, pressed && styles.pressed]} onPress={onPress}><Text style={styles.primaryText}>{action}</Text></Pressable></View></>;
 }

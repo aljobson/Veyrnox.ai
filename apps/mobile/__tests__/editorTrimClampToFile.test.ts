@@ -1,4 +1,4 @@
-import { fitToMedia, maxClipLength, trimItem } from '../src/lib/editorTimeline';
+import { fitToMedia, maxClipLength, trimInPlace, trimItem } from '../src/lib/editorTimeline';
 import { emptyTimeline, type Clip, type Media, type Timeline } from '../src/lib/nativeEditorModel';
 
 // QA 6.2: a video or audio clip must never read past the end of its file, and `in` never goes below 0.
@@ -95,4 +95,41 @@ test.each([false, true])('curve maximum keeps its one-frame floor with an out-of
         expect(maxClipLength(media(), { in: sourceIn, reverse,
             speedCurve: [{ frame: 0, rate: .5 }, { frame: 90, rate: 2 }] })).toBe(1);
     }
+});
+
+describe('the Trim sheet trims in place', () => {
+    /** The clip from frame 0, with another right behind it on the same track. */
+    const pair = (clip: Partial<Clip> = {}) => {
+        const tl = make({ start: 0, in: 30, len: 60, ...clip });
+        const first = tl.video[0];
+        return { ...tl, video: [first, { ...first, id: 'c2', start: first.len }] };
+    };
+    const places = (tl: Timeline) => tl.video.map(c => [c.start, c.len]);
+
+    test('moving In keeps the source end and the clip after it stays right behind', () => {
+        const later = trimInPlace(pair(), sel, { in: 10, out: 0 }, 'lane')!, earlier = trimInPlace(pair(), sel, { in: -10, out: 0 }, 'lane')!;
+        expect(places(later.timeline)).toEqual([[0, 50], [50, 60]]);
+        expect(places(earlier.timeline)).toEqual([[0, 70], [70, 60]]);
+        for (const { timeline } of [later, earlier]) expect(reads(timeline.video[0])).toBe(90);
+    });
+    test('both ends can move, and reports how far each really went', () => {
+        const both = trimInPlace(pair(), sel, { in: -5000, out: 5000 }, 'lane')!;
+        expect(both).toMatchObject({ in: -30, out: 210 });
+        expect(both.timeline.video[0]).toMatchObject({ start: 0, in: 0, len: FILE });
+        expect(places(both.timeline)[1]).toEqual([FILE, 60]);
+    });
+    test('the ends never cross: whichever moves stops one frame short', () => {
+        expect(trimInPlace(pair(), sel, { in: 500, out: -20 }, 'lane')!.timeline.video[0].len).toBe(1);
+        expect(trimInPlace(pair(), sel, { in: 20, out: -500 }, 'lane')!).toMatchObject({ in: 20, out: -39 });
+    });
+    test('a sped-up or reversed clip keeps the same source end', () => {
+        const fast = trimInPlace(pair({ rate: 2 }), sel, { in: 10, out: 0 }, 'lane')!.timeline.video[0];
+        expect([fast.in, fast.len]).toEqual([50, 50]);
+        const back = trimInPlace(pair({ in: 200, reverse: true }), sel, { in: 10, out: 0 }, 'lane')!.timeline.video[0];
+        expect([back.in, back.len]).toEqual([190, 50]);
+    });
+    test('a locked track is left alone', () => {
+        const tl = pair(), locked = { ...tl, tracks: tl.tracks.map(track => ({ ...track, locked: true })) };
+        expect(trimInPlace(locked, sel, { in: 10, out: 0 }, 'lane')).toBeNull();
+    });
 });

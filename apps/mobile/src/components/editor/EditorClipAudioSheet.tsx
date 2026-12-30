@@ -45,5 +45,5 @@ const styles = StyleSheet.create({
     closeText: { color: colors.accent, fontSize: 16, fontWeight: '700' },
     title: { color: colors.text, fontFamily: fonts.display, fontSize: 20 },
     primary: { minHeight: 58, alignItems: 'center', justifyContent: 'center', borderRadius: 29, backgroundColor: colors.accent },
-    primaryText: { color: colors.accentInk, fontSize: 18, fontWeight: '900' },
+    primaryText: { color: colors.accentInk, fontSize: 18, fontWeight: '700' },
 });
