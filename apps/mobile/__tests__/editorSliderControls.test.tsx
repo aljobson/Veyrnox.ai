@@ -4,6 +4,9 @@ import { AccessibilityInfo, PanResponder, TextInput } from 'react-native';
 import { Slider } from '../src/components/editor/tools/Slider';
 import { ColourField } from '../src/components/editor/tools/ColourField';
 import { sliderValue, stepValue } from '../src/components/editor/tools/sliderMath';
+const mockPicker = jest.fn();
+jest.mock('../src/lib/nativeColorPicker', () => ({ nativeColorPickerAvailable: () => true, pickNativeColor: (...args: unknown[]) => mockPicker(...args) }));
+beforeEach(() => { mockPicker.mockReset(); });
 void TextInput;
 test('slider clamps, rounds without drift and snaps only within distance', () => {
     expect(sliderValue(-20, 100, 0, 8, .1)).toBe(0);
@@ -58,9 +61,9 @@ test('colour commits only valid end edits and swatch presses', async () => {
 });
 
 test('horizontal colour palette deduplicates choices and commits a complete valid hex while typing', async () => {
-    const onChange = jest.fn(), onOpenPicker = jest.fn().mockResolvedValue('#34C759');
+    const onChange = jest.fn(); mockPicker.mockResolvedValue('#34C759');
     await act(async () => root.render(<ColourField label="Text Color" value="#000000"
-        swatches={['#000000', '#000000', '#AF52DE']} presentation="horizontal" commitValidOnChange onChange={onChange} onOpenPicker={onOpenPicker} />));
+        swatches={['#000000', '#000000', '#AF52DE']} presentation="horizontal" commitValidOnChange onChange={onChange} />));
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'button')).toHaveLength(3);
     const selected = root.container.queryAll(n => n.props.accessibilityLabel === 'Colour #000000')[0];
     expect(selected.props.accessibilityState).toEqual({ selected: true });
@@ -74,8 +77,19 @@ test('horizontal colour palette deduplicates choices and commits a complete vali
     onChange.mockClear();
     const picker = root.container.queryAll(n => n.props.accessibilityLabel === 'Open Text Color picker')[0];
     await act(async () => picker.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-    expect(onOpenPicker).toHaveBeenCalledTimes(1);
+    expect(mockPicker).toHaveBeenCalledTimes(1); expect(mockPicker).toHaveBeenCalledWith('#000000');
     expect(onChange).toHaveBeenCalledWith('#34C759');
+});
+test('every colour field has the colour circle, and its answer goes to the current handler', async () => {
+    const first = jest.fn(), second = jest.fn(); let answer!: (hex: string) => void;
+    mockPicker.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+    const field = (onChange: (hex: string) => void) => <ColourField label="Outline colour" value="#000000" swatches={['#ffffff']} onChange={onChange} />;
+    await act(async () => root.render(field(first)));
+    const circle = root.container.queryAll(n => n.props.accessibilityLabel === 'Open Outline colour picker')[0];
+    await act(async () => circle.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    await act(async () => root.render(field(second)));
+    await act(async () => answer('#0A84FF'));
+    expect(first).not.toHaveBeenCalled(); expect(second).toHaveBeenCalledWith('#0A84FF');
 });
 
 test('horizontal drag keeps a live value, refuses termination and commits once on release', async () => {

@@ -5,6 +5,7 @@ import { cutTranscriptRange, correctTranscriptWord, transcriptText } from '../..
 import { alignLyricCaptions } from '../../../../app/veyrnox/_lib/editorLyrics.mjs';
 import { TEXT_DEFAULTS } from '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { captionRefusal, type CaptionRefusal } from './editorCaptionErrors';
+import { styleWithLook, type TextLook } from './editorTextEdit';
 import type { Timeline, TextClip } from './nativeEditorModel';
 export type CaptionResult = { timeline: Timeline; count?: number } | { refused: CaptionRefusal };
 export type TranscriptSelection = { first: string; last: string } | null;
@@ -92,3 +93,6 @@ export function lyricsAlign(tl: Timeline, lyrics: string, sourceId = 'all'): Cap
 }
 export const captionStyleAll = (tl: Timeline, style: TextClip['style'] | 'web') => run(() => applyCaptionStyle(tl,
     { ...TEXT_DEFAULTS, ...(style === 'web' ? { color: '#ffe66d', backgroundOpacity: .7 } : style) }) as WebResult);
+/** Changes only the font, emphasis or colour of every caption. The rest of each caption's style stays its own. */
+export const captionsLook = (tl: Timeline, change: TextLook) => run(() => tl.text.filter(item => item.caption).reduce<WebResult>((next, item) =>
+    'error' in next ? next : updateSequenceClip(next, 'text', item.id, { style: styleWithLook(item.style, change) }) as WebResult, tl));
