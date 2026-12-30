@@ -44,7 +44,9 @@ import { EditorPolishSheet } from './EditorPolishSheet';
 import { EditorZoomSlider } from './EditorZoomSlider';
 import { EditorTrimSheet } from './EditorTrimSheet';
 import { EditorCleanVoiceSheet } from './EditorCleanVoiceSheet';
+import { EditorClipStrip } from './EditorClipStrip';
 import { EditorClipThumb } from './EditorClipThumb';
+import type { StripTile } from '../../lib/timelineStrip';
 import { EditorClipAudioSheet } from './EditorClipAudioSheet';
 import { EditorFiltersSheet } from './EditorFiltersSheet';
 import { SAFE_AREA_GUIDES, safeAreaPercentStyle, type SafeAreaGuideId } from '../../lib/editorSafeArea';
@@ -367,6 +369,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         return mediaId.startsWith('j-') ? <JobThumb links={thumbLinks} jobId={mediaId.slice(2)} size={36} />
             : <EditorClipThumb media={media} uri={localMediaUris[mediaId]} cacheKey={projectId} />;
     };
+    const clipStrip = (mediaId: string, tiles: readonly StripTile[]) => timeline.media[mediaId]
+        ? <EditorClipStrip media={timeline.media[mediaId]} uri={localMediaUris[mediaId]} cacheKey={projectId} tiles={tiles} links={thumbLinks} /> : null;
     const placeVoiceover: VoiceoverProps['insert'] = media => {
         const liveTimeline = timelineOf(currentDocument()?.timeline);
         const preferred = targetTrackId && liveTimeline.tracks.some(track => track.id === targetTrackId && track.kind === 'audio') ? targetTrackId : undefined;
@@ -874,14 +878,14 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             </View>
             {advanced ? <ScrollView testID="editor-timeline-scroll" nestedScrollEnabled scrollEnabled={!timelineTouch} style={{ maxHeight: budget.timelineScrollMax }}
                 showsVerticalScrollIndicator>
-                <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb} onGestureActive={(active:
+                <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb} clipStrip={clipStrip} onGestureActive={(active:
                     boolean) => { setTimelineTouch(active); returns.gestureActive(active); }} timeline={timeline} selections={selections} ppf={zoom} total={total} frameStore={frameStore}
                     playing={playing} snap={snap} ripple={advanced ? ripple : 'lane'} analysisMarks={tool === 'scenes' ? sceneMarks : []}
                     clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
                     onTrackPress={trackActions.pressTrack} onToggleTrackMute={toggleTrackMute} onAddToTrack={addFromTimeline} onViewport={setViewport} onSeek={value => { setPlaying(false);
                     setFrame(value); }} onSelect={selectClip} onApply={applyTimeline} />
             </ScrollView> : <ScrollView testID="editor-timeline-tracks" nestedScrollEnabled scrollEnabled={!timelineTouch} style={styles.simpleTracks} showsVerticalScrollIndicator>
-                <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb}
+                <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb} clipStrip={clipStrip}
                 onGestureActive={(active: boolean) => { setTimelineTouch(active); returns.gestureActive(active); }} timeline={timeline} selections={selections} ppf={zoom} total={total}
                 frameStore={frameStore} playing={playing} snap={snap} ripple={advanced ? ripple : 'lane'} analysisMarks={tool === 'scenes' ? sceneMarks : []}
                 centred onNewLayer={() => { setTargetTrackId(null); addTimelineTrack('video'); }} clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}

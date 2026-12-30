@@ -173,3 +173,23 @@ export function trimInPlace(timeline: Timeline, selection: Selection, edges: { i
     const placed = followers.reduce((next, { track, other }) => updateClip(next, { track, id: other.id }, { start: other.start + change }), updateClip(trimmed, selection, { start: item.start }));
     return { timeline: placed, in: -change, out: tail.len - item.len };
 }
+/** The first video track carries the film. The other tracks lie over it, so their clips keep their own times. */
+const isMainTrack = (timeline: Timeline, item: Clip | TextClip) => timeline.tracks.find(track => track.kind === 'video')?.id === item.trackId;
+/**
+ * A trim handle being pulled: what to draw while the finger is down, and what to save when it lifts.
+ * With `closeUp`, pulling the start of a clip on the main track leaves no hole: the clips after it follow, and a
+ * clip already at the start of the film can still be pulled back out.
+ */
+export function pullTrimHandle(timeline: Timeline, selection: Selection, edge: 'in' | 'out', deltaFrames: number, snap: boolean, playhead: number, ripple: Ripple, closeUp: boolean):
+    { preview: Timeline; saved: Timeline } | null {
+    const item = clipAt(timeline, selection);
+    if (!item) return null;
+    const pulled = trimItem(timeline, selection, edge, deltaFrames, snap, playhead, ripple);
+    if (edge === 'out' || !closeUp || !isMainTrack(timeline, item)) return pulled && { preview: pulled, saved: pulled };
+    const moved = (pulled ? clipAt(pulled, selection)?.start ?? item.start : item.start) - item.start;
+    const inward = moved > 0;
+    const placed = trimInPlace(timeline, selection, { in: inward ? moved : Math.min(0, Math.round(deltaFrames)), out: 0 }, ripple);
+    if (!placed) return null;
+    // Inward, the edge stays under the finger until it lifts. Outward, the footage slides out from the edge.
+    return { preview: inward && pulled ? pulled : placed.timeline, saved: placed.timeline };
+}
