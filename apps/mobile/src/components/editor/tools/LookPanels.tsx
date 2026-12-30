@@ -5,7 +5,7 @@ import { t, rawText, formatNumber } from '../../../lib/i18n';
 import { studioColors as colors, ds, type } from '../../../theme';
 import { touchTarget } from '../../../lib/a11y';
 import { styles } from '../fullEditorStyles';
-import { EmptyPanel, PanelHeading } from '../EditorControls';
+import { EmptyPanel, ToolHeading } from '../EditorControls';
 import { createFrameStore } from '../editorFrameStore';
 import { SegmentedChoice } from './SegmentedChoice';
 import { useLookActions, type LookActions } from './useLookActions';
@@ -42,7 +42,7 @@ function LookPanel({ props, kind }: { props: ToolPanelProps; kind: 'filters' | '
     const disabled = !!props.timeline.tracks.find(track => track.id === clip?.trackId)?.locked;
     const Content = kind === 'filters' ? Filters : kind === 'effects' ? Effects : Transitions;
     return <View style={{ gap: ds.space.md }}>
-        <PanelHeading title={t(`editor.${kind}`)} detail={t(clip ? 'editor.videoclipselected' : 'editor.selectavideoclip')} />
+        <ToolHeading title={t(`editor.${kind}`)} detail={t(clip ? 'editor.videoclipselected' : 'editor.selectavideoclip')} />
         {clip ? <><LookMessage>{t('editorLook.preview')}</LookMessage>
             {disabled ? <LookMessage>{t('editorLook.locked')}</LookMessage> : null}
             <Content timeline={props.timeline} clip={clip} actions={actions} disabled={disabled} />

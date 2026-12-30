@@ -206,6 +206,7 @@ test.each(ACCENTS)('legacy mapping follows %s', (accent) => {
         expect(paletteForScheme(scheme, settings)).toEqual({
             background: p.bg,
             surface: p.bgElevated1,
+            raised: p.bgElevated2,
             border: p.borderSubtle,
             borderStrong: p.borderStrong,
             text: p.textPrimary,

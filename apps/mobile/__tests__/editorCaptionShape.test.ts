@@ -1,4 +1,4 @@
-import { captionMerge, captionNeighbour, captionSplit, captionsCase, captionsRegroup, captionsWithoutPunctuation } from '../src/lib/editorCaptionShape';
+import { captionCanSplit, captionMerge, captionNeighbour, captionSplit, captionsCase, captionsRegroup, captionsWithoutPunctuation } from '../src/lib/editorCaptionShape';
 import type { CaptionResult } from '../src/lib/editorCaptionEdit';
 import { emptyTimeline, splitClip, type TextClip, type Timeline } from '../src/lib/nativeEditorModel';
 
@@ -71,4 +71,8 @@ test('a caption already split on the timeline is reshaped from the words in each
     expect(wordsAt(ok(captionsRegroup(halves, 2)))).toEqual(wordsAt(whole));
     const again = ok(captionSplit(halves, second, 40));
     expect(again.text.filter(c => c.id !== 't1').map(c => c.text)).toEqual(['four', 'five six']);
+});
+
+test('Split is offered only for a caption with two or more words', () => {
+    expect(start.text.map(captionCanSplit)).toEqual([true, true, false]);
 });

@@ -7,7 +7,7 @@ import { LyricSection } from './LyricSection';
 import { t } from '../../../lib/i18n';
 import { CaptionStyleSection } from './CaptionStyleSection';
 
-import { Action, LabeledInput, PanelHeading, EmptyPanel } from '../EditorControls';
+import { Action, LabeledInput, ToolHeading, EmptyPanel } from '../EditorControls';
 
 import { TranscriptRow } from './EditorRows';
 import type { ToolPanelProps } from './types';
@@ -18,7 +18,7 @@ export function CaptionsPanel({ timeline, selection, selected, captionActions, s
     'selectClip' | 'setFrame' | 'captionActions' | 'speechCaptionActions' | 'fontActions'>) {
     const selectedText = selected && 'text' in selected ? selected : undefined;
     return <>
-        <PanelHeading title={t('editor.captions')} detail={timeline.text.length ? t('editor.textcues', { value1: timeline.text.length }) : t('editor.nocues')} />
+        <ToolHeading title={t('editor.captions')} detail={timeline.text.length ? t('editor.textcues', { value1: timeline.text.length }) : t('editor.nocues')} />
         <Action label={t('editor.addcaptionatplayhead')} onPress={addCaption} />
         {selection?.track === 'text' && selectedText ? <LabeledInput label={t('editor.words')} value={selectedText.text}
             onChangeText={selectedText.caption && captionActions ? captionActions.text : updateSelectedText} /> : null}
@@ -39,7 +39,7 @@ export function TranscriptPanel({ timeline, selection, selections, selectClip, s
     const rows = captionActions ? legacy : timeline.text;
     const chosen = (selections.length ? selections : selection ? [selection] : []).filter(c => c.track === 'text' && legacy.some(item => item.id === c.id)).map(c => c.id);
     return <>
-        <PanelHeading title={t('editor.transcript')} detail={t('editor.cues', { value1: timeline.text.length })} />
+        <ToolHeading title={t('editor.transcript')} detail={t('editor.cues', { value1: timeline.text.length })} />
         {captionActions && timeline.text.some(c => c.caption) ? <TranscriptSection timeline={timeline} actions={captionActions} /> : null}
         {[...rows].sort((a, b) => a.start - b.start).map((item) => <TranscriptRow key={item.id} item={item} fps={timeline.fps}
             selected={selection?.track

@@ -8,12 +8,12 @@ import { platformFontFamily } from '../../../lib/editorTextPreview';
 import { peekWidth } from '../../../lib/peekWidth';
 import type { CustomFont, TextClip } from '../../../lib/nativeEditorModel';
 import { studioColors as colors } from '../../../theme';
-import { styles } from '../fullEditorStyles';
+import { CONTROL_FILL, styles } from '../fullEditorStyles';
 import { ColourField } from './ColourField';
 import { TEXT_SWATCHES } from './TextStyleSection';
 import type { ToolPanelProps } from './types';
 
-const CARD_WIDTH = 88, CARD_GAP = 8, PANEL_PADDING = 24;
+const CARD_WIDTH = 88, CARD_GAP = 8, PANEL_PADDING = 32;
 const fontLabel = (font: string) => font === 'sans-serif' ? t('editorText.sansSerif')
     : font === 'serif' ? t('editorText.serif') : font === 'monospace' ? t('editorText.monospace') : rawText(font);
 
@@ -32,7 +32,7 @@ export function FontStyleSection({ items, fonts = [], fontActions, onChange }: {
         : customReady ? t('editorFont.ready') : t('editorFont.relinkNeeded');
     const customNote = fontActions?.available && custom ? customStatus : t('editorText.customFontNote');
     const emphasis: readonly { label: string; mark: string; on: boolean; look: TextStyle; change: TextLook }[] = [
-        { label: t('brand.style.bold'), mark: 'B', on: bold, look: { fontWeight: '900' }, change: { weight: bold ? 'normal' : 'bold' } },
+        { label: t('brand.style.bold'), mark: 'B', on: bold, look: { fontWeight: '700' }, change: { weight: bold ? 'normal' : 'bold' } },
         { label: t('editorText.italic'), mark: 'I', on: italic, look: { fontStyle: 'italic' }, change: { italic: !italic } },
         { label: t('editorText.underline'), mark: 'U', on: underline, look: { textDecorationLine: 'underline' }, change: { underline: !underline } },
     ];
@@ -63,7 +63,7 @@ export function FontStyleSection({ items, fonts = [], fontActions, onChange }: {
 }
 const local = StyleSheet.create({
     row: { gap: CARD_GAP },
-    card: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 10, borderWidth: 1, borderColor: colors.borderStrong },
+    card: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 14, borderWidth: 1, borderColor: 'transparent', backgroundColor: CONTROL_FILL },
     sample: { color: colors.text, fontSize: 24 },
     name: { color: colors.body, fontSize: 12, fontWeight: '600' }, nameSelected: { color: colors.accent },
     mark: { color: colors.text, fontSize: 18 },

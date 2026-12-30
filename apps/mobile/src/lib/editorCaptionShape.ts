@@ -65,6 +65,9 @@ const cueFrom = (source: TextClip, id: string, words: readonly Word[], start: nu
     words: words.map(word => ({ ...word, start: word.start - start })), wordsEstimated: estimated,
 }) as TextClip;
 
+/** A caption needs two words before it can be split. */
+export const captionCanSplit = (cue: TextClip) => (timedWords(cue)?.length ?? 0) > 1;
+
 /** Splits at the word under the playhead, or at the middle word when the playhead is outside the caption. */
 export function captionSplit(tl: Timeline, id: string, frame: number): CaptionResult {
     const cue = tl.text.find(c => c.id === id && c.caption), words = cue && timedWords(cue);

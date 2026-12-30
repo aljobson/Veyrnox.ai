@@ -247,13 +247,14 @@ export function vividFromFeatureHue(hue: FeatureHue): VividHue {
     return 'orange';
 }
 export type Palette = {
-    readonly [K in 'background' | 'surface' | 'border' | 'borderStrong' | 'text' | 'body' | 'muted' | 'accent' | 'accentInk' | 'accentSoft' | 'money' | 'danger']: string;
+    readonly [K in 'background' | 'surface' | 'raised' | 'border' | 'borderStrong' | 'text' | 'body' | 'muted' | 'accent' | 'accentInk' | 'accentSoft' | 'money' | 'danger']: string;
 };
 export function paletteForScheme(value: Scheme, settings: AppearanceSettings = current): Palette {
     const p = tokensForScheme(value, settings);
     return {
         background: p.bg,
         surface: p.bgElevated1,
+        raised: p.bgElevated2,
         border: p.borderSubtle,
         borderStrong: p.borderStrong,
         text: p.textPrimary,

@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { t, plural } from '../../../lib/i18n';
 import { touchTarget } from '../../../lib/a11y';
 import { styles } from '../fullEditorStyles';
-import { Action, Choice, Stepper, LabeledInput, PanelHeading } from '../EditorControls';
+import { Action, Choice, Stepper, LabeledInput, ToolHeading } from '../EditorControls';
 
 import type { ToolPanelProps } from './types';
 import { TextStyleCatalog } from './TextStyleCatalog';
@@ -22,7 +22,7 @@ export function TextPanel({ timeline, selection, selected, addText, updateSelect
     const [fontsOpen, setFontsOpen] = useState(false);
     const customFonts = validCustomFonts(timeline);
     return <>
-        <PanelHeading title={t('editor.text2')} detail={selection?.track === 'text' ? t('editor.layerselected') : plural('editor.textLayersCount', timeline.text.length)} />
+        <ToolHeading title={t('editor.text2')} detail={selection?.track === 'text' ? t('editor.layerselected') : plural('editor.textLayersCount', timeline.text.length)} />
         <Pressable accessibilityRole="button" accessibilityLabel={t('editor.addText')} style={({ pressed }) => [styles.primary, touchTarget, pressed && styles.pressed]}
             onPress={addText}><Text style={styles.primaryText}>＋ {t('editor.addText')}</Text></Pressable>
         {selection?.track === 'text' && selected && 'text' in selected ? <>

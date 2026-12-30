@@ -2,7 +2,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { rawText, t } from '../../../lib/i18n';
 
 import { styles } from '../fullEditorStyles';
-import { Action, PanelHeading } from '../EditorControls';
+import { Action, ToolHeading } from '../EditorControls';
 import { formatTimecode as timecode } from '../../../lib/editorTimeline';
 import { timelineOf } from '../../../lib/nativeEditorModel';
 
@@ -10,7 +10,7 @@ import type { ToolPanelProps } from './types';
 export function MarkersPanel({ timeline, addTimelineMarker, setPlaying, setFrame, currentDocument, applyTimeline }: Pick<ToolPanelProps, 'timeline' | 'addTimelineMarker' | 'setPlaying' |
     'setFrame' | 'currentDocument' | 'applyTimeline'>) {
     return <>
-        <PanelHeading title={t('editorCore.markersTool')} detail={t('editor.markers', { value1: timeline.markers.length })} />
+        <ToolHeading title={t('editorCore.markersTool')} detail={t('editor.markers', { value1: timeline.markers.length })} />
         <Action label={t('editor.addmarker')} onPress={addTimelineMarker} />
         {timeline.markers.map(marker => <View key={marker.id} style={styles.markerRow}><Pressable accessibilityRole="button" accessibilityLabel={rawText(t('editor.goto', { value1:
             marker.label }))} onPress={() => { setPlaying(false); setFrame(marker.frame); }} style={styles.markerJump}><Text style={styles.markerTime}>{timecode(marker.frame,
