@@ -40,11 +40,12 @@ async function drag(label: string, points: readonly (readonly [number, number])[
     await act(async () => { node.props.onResponderRelease(at(...before, before, time + 1)); });
 }
 
+const looks = { copyLook: jest.fn(() => ({ effect: { type: 'grain', intensity: .5 } })), pasteLook: jest.fn(() => true), lookToAll: jest.fn(() => false) } as any;
 const sheets: Record<string, () => React.ReactElement> = {
     'clip sound': () => <EditorClipAudioSheet visible clip={clip} fps={30} focus="volume" onClose={jest.fn()} onPatch={jest.fn()} />,
     'canvas blur': () => <EditorCanvasSheet visible canvas={canvas} timeline={timeline({ type: 'blur', color: '#000000', blur: 24, mediaId: '' })} onClose={jest.fn()} onCanvas={jest.fn()} onTimeline={jest.fn()} />,
     'canvas gradient': () => <EditorCanvasSheet visible canvas={canvas} timeline={timeline({ type: 'gradient', color: '#000000', blur: 0, mediaId: '', angle: 135 })} onClose={jest.fn()} onCanvas={jest.fn()} onTimeline={jest.fn()} />,
-    filters: () => <EditorFiltersSheet visible clip={clip} onClose={jest.fn()} onPatch={jest.fn()} />,
+    filters: () => <EditorFiltersSheet visible clip={clip} actions={looks} severalClips onClose={jest.fn()} onPatch={jest.fn()} />,
     'clean voice': () => <EditorCleanVoiceSheet visible available clip={{ ...clip, audioProcessing: { noiseReduction: .5 } }} actions={{ patch: jest.fn() } as any} onClose={jest.fn()} />,
 };
 test.each(Object.keys(sheets))('every slider in the %s sheet takes the touch when the finger goes down', async name => {
@@ -59,7 +60,7 @@ test.each(Object.keys(sheets))('every slider in the %s sheet takes the touch whe
 
 test('choosing a filter saves a visible picture and says the phone preview does not show it', async () => {
     const onPatch = jest.fn();
-    await act(async () => root.render(<EditorFiltersSheet visible clip={clip} onClose={jest.fn()} onPatch={onPatch} />));
+    await act(async () => root.render(<EditorFiltersSheet visible clip={clip} actions={looks} severalClips onClose={jest.fn()} onPatch={onPatch} />));
     const mono = root.container.queryAll(node => typeof node.props.onClick === 'function' && /mono/i.test(node.props.accessibilityLabel ?? ''))[0];
     await act(async () => mono.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     expect(onPatch).toHaveBeenCalledWith({ filter: { brightness: 1, contrast: 1.16, saturate: 0, hue: 0, blur: 0 } });
@@ -136,4 +137,15 @@ test('every editor sheet that holds a slider says so to the slider', () => {
     const sheetsWithSliders = files(folder).map(file => [file, readFileSync(file, 'utf8')] as const).filter(([, text]) => /<Modal\b/.test(text) && /<Slider\b/.test(text));
     expect(sheetsWithSliders.length).toBeGreaterThanOrEqual(4);
     for (const [file, text] of sheetsWithSliders) expect({ file, missing: text.match(/<Slider\b(?! inModal\b)/g) ?? [] }).toEqual({ file, missing: [] });
+});
+
+test('a look can be pasted only after copying one, and a refusal closes the sheet so its reason is visible', async () => {
+    const onClose = jest.fn();
+    await act(async () => root.render(<EditorFiltersSheet visible clip={clip} actions={looks} severalClips onClose={onClose} onPatch={jest.fn()} />));
+    const press = async (label: string) => { const node = root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.accessibilityState)[0];
+        if (!node.props.accessibilityState.disabled) await act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); };
+    await press(t('editorLook.paste')); expect(looks.pasteLook).not.toHaveBeenCalled();
+    await press(t('editorLook.copy')); await press(t('editorLook.paste'));
+    expect(looks.pasteLook).toHaveBeenCalledWith({ effect: { type: 'grain', intensity: .5 } }); expect(onClose).not.toHaveBeenCalled();
+    await press(t('editorLook.applyAll')); expect(onClose).toHaveBeenCalledTimes(1);
 });

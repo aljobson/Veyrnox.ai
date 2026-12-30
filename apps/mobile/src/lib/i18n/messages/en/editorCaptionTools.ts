@@ -72,5 +72,15 @@ export default {
     "editorCaptionTools.lyrics": "Lyrics",
     "editorCaptionTools.sources.one": "{count} caption has word timing",
     "editorCaptionTools.sources.other": "{count} captions have word timing",
-    "editorCaptionTools.lyricsHelp": "Up to 150 lines and 1000 words. Each line can have up to 100 words; total size must be under 16 KB."
+    "editorCaptionTools.lyricsHelp": "Up to 150 lines and 1000 words. Each line can have up to 100 words; total size must be under 16 KB.",
+    "editorCaptionTools.joinPrevious": "Join with previous",
+    "editorCaptionTools.joinNext": "Join with next",
+    "editorCaptionTools.splitCaption": "Split caption",
+    "editorCaptionTools.wordsPerCaption": "Words per caption",
+    "editorCaptionTools.regroupLabel": "{n} words per caption",
+    "editorCaptionTools.allCaptions": "All captions",
+    "editorCaptionTools.case.upper": "ALL CAPS",
+    "editorCaptionTools.case.lower": "lower case",
+    "editorCaptionTools.case.title": "Title Case",
+    "editorCaptionTools.noPunctuation": "Remove punctuation"
 } as const;

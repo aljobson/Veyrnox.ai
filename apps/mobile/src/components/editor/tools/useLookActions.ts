@@ -5,6 +5,7 @@ import { t } from '../../../lib/i18n';
 import * as edit from '../../../lib/editorLookEdit';
 import type { Selection, Timeline } from '../../../lib/nativeEditorModel';
 import type { FrameStore } from '../editorFrameStore';
+import { lookOf, lookPaste, lookToAll, type Look } from '../../../lib/editorLookShare';
 export function useLookActions({ timeline, selection, applyTimeline, setProblem, frameStore }: {
     timeline: Timeline; selection: Selection | null; applyTimeline(next: Timeline): boolean;
     setProblem(message: string | null): void; frameStore: FrameStore;
@@ -39,6 +40,9 @@ export function useLookActions({ timeline, selection, applyTimeline, setProblem,
                 : commit(edit.filterReset(timeline, id, offset())); },
         effect: (type: string) => commit(edit.effectSet(timeline, id, type, timeline.video.find(c => c.id === id)?.effect?.intensity ?? .5)),
         intensity: (value: number) => commit(edit.effectIntensity(timeline, id, value)),
+        copyLook: () => { const c = timeline.video.find(c => c.id === id); return c ? lookOf(c, offset()) : null; },
+        pasteLook: (look: Look) => commit(lookPaste(timeline, [id], look)),
+        lookToAll: () => commit(lookToAll(timeline, id, offset())),
         blend: (value: string) => commit(edit.blendSet(timeline, id, value)),
         crop: (value: edit.Crop) => commit(edit.cropSet(timeline, id, value)),
         resetCrop: () => commit(edit.cropReset(timeline, id)),

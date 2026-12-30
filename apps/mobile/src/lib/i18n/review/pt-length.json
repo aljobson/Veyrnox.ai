@@ -5226,6 +5226,24 @@
     "ratio": 3
   },
   {
+    "id": "editorCaptionTools.case.upper",
+    "english": "ALL CAPS",
+    "translation": "TUDO EM MAIÚSCULAS",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorCaptionTools.case.lower",
+    "english": "lower case",
+    "translation": "tudo em minúsculas",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorCaptionTools.case.title",
+    "english": "Title Case",
+    "translation": "Iniciais Maiúsculas",
+    "ratio": 1.9
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Adicionar",

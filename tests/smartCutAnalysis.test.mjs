@@ -657,7 +657,47 @@ test('Japanese and Chinese punctuation tokens are dropped, so those clips parse'
   // A result that is only punctuation has no speech.
   const marks = { text: '。', language_code: 'jpn', words: [{ type: 'word', text: '。', start: 1, end: 1 }] };
   assert.deepEqual(normaliseScribeResult({ assetId: clip.job_id, duration: 3, result: marks }), { ok: false, error: 'analysis_no_speech' });
-  // A real word with zero length is still rejected, not silently repaired.
+  // With no well-timed word to trust, a zero-length word is still rejected, not silently repaired.
   const zero = { text: 'hi', language_code: 'eng', words: [{ type: 'word', text: 'hi', start: 1, end: 1 }] };
   assert.equal(normaliseScribeResult({ assetId: clip.job_id, duration: 3, result: zero }).error, 'analysis_timestamp_invalid');
+});
+
+// Production 2026-12-30: one word with no measurable length failed a whole 79 s transcript as analysis_timestamp_invalid,
+// so the clip could never be cut however often it was retried.
+test('one oddly timed Scribe word is repaired instead of discarding the whole transcript', () => {
+  const words = [
+    { type: 'word', text: 'so', start: 0.1, end: 0.4 },
+    { type: 'word', text: 'I', start: 0.5, end: 0.5 },
+    { type: 'word', text: 'was', start: 0.8, end: 0.7 },
+    { type: 'word', text: 'really', start: 1.001, end: 1.004 },
+    { type: 'word', text: 'late', start: 9.8, end: 10.4 },
+    { type: 'word', text: 'end', start: 10, end: 10 },
+    ...['one', 'two', 'three', 'four', 'five', 'six'].map((text, i) => ({ type: 'word', text, start: 2 + i, end: 2.5 + i })),
+  ];
+  const parsed = normaliseScribeResult({ assetId: clip.job_id, duration: 10, result: { language_code: 'eng', text: 'so I was really late end', words } });
+  assert.equal(parsed.ok, true, parsed.error);
+  assert.equal(parsed.analysis.chunks.length, words.length, 'no spoken word is lost');
+  for (const chunk of parsed.analysis.chunks) {
+    assert.ok(chunk.start >= 0 && chunk.end > chunk.start && chunk.end <= 10, JSON.stringify(chunk));
+  }
+  assert.deepEqual(parsed.analysis.chunks[0], { start: 0.1, end: 0.4, text: 'so' });
+});
+
+test('a transcript that is mostly mistimed is still refused, not repaired', () => {
+  const words = [
+    { type: 'word', text: 'fine', start: 0.1, end: 0.4 },
+    { type: 'word', text: 'a', start: 1, end: 1 },
+    { type: 'word', text: 'b', start: 2, end: 2 },
+  ];
+  const parsed = normaliseScribeResult({ assetId: clip.job_id, duration: 10, result: { language_code: 'eng', text: 'fine a b', words } });
+  assert.equal(parsed.error, 'analysis_timestamp_invalid');
+});
+
+test('a Scribe word with no usable time still fails closed', () => {
+  for (const bad of [{ start: null, end: 1 }, { start: 1, end: undefined }, { start: Number.NaN, end: 2 }, { start: -3, end: -1 }, { start: 14, end: 15 }]) {
+    const good = ['a', 'b', 'c'].map((text, i) => ({ type: 'word', text, start: 0.1 + i, end: 0.4 + i }));
+    const words = [...good, { type: 'word', text: 'bad', ...bad }];
+    const parsed = normaliseScribeResult({ assetId: clip.job_id, duration: 10, result: { language_code: 'eng', text: 'a b c bad', words } });
+    assert.equal(parsed.error, 'analysis_timestamp_invalid', JSON.stringify(bad));
+  }
 });

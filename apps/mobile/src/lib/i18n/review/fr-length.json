@@ -8214,6 +8214,42 @@
     "ratio": 3
   },
   {
+    "id": "editorCaptionTools.splitCaption",
+    "english": "Split caption",
+    "translation": "Diviser le sous-titre",
+    "ratio": 1.62
+  },
+  {
+    "id": "editorCaptionTools.allCaptions",
+    "english": "All captions",
+    "translation": "Tous les sous-titres",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorCaptionTools.case.upper",
+    "english": "ALL CAPS",
+    "translation": "TOUT EN MAJUSCULES",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorCaptionTools.case.lower",
+    "english": "lower case",
+    "translation": "tout en minuscules",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorCaptionTools.case.title",
+    "english": "Title Case",
+    "translation": "Majuscule À Chaque Mot",
+    "ratio": 2.2
+  },
+  {
+    "id": "editorLook.copy",
+    "english": "Copy look",
+    "translation": "Copier le style",
+    "ratio": 1.67
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Ajouter",

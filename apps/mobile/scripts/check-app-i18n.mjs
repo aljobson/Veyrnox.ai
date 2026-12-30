@@ -54,9 +54,9 @@ const sourceFor = (key) => {
 };
 for (const file of readdirSync(join(root, 'messages', 'app')).filter(f => f.endsWith('.ts'))) {
     const locale = file.slice(0, -3);
-    // App catalogs are data-only JSON objects with a TypeScript assertion.
+    // App catalogs are data-only object literals with a TypeScript assertion.
     const source = readFileSync(join(root, 'messages', 'app', file), 'utf8');
-    const app = JSON.parse(source.split('export default ')[1].replace(/ as const;\s*$/, '').replace(/,(\s*})\s*$/, '$1'));
+    const app = new Function(`return ${source.split('export default ')[1].replace(/ as const;\s*$/, ';')}`)();
     const webSource = readFileSync(join(root, 'messages', `${locale}.ts`), 'utf8');
     const web = new Function(webSource.replace(/ as const;/, ';').replace(/export default (\w+);/, 'return $1;'))();
     const catalog = { ...app, ...musicAlbumsByLocale[locale], ...musicDailyChallengeByLocale[locale],

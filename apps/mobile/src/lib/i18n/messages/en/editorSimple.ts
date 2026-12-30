@@ -58,5 +58,8 @@ export default {
     "editorSimple.projectFileOpenHint": "Replace this edit from a Veyrnox.ai project file",
     "editorSimple.projectFileOpened": "Project backup opened. Relink any unavailable original media and fonts. Undo returns to the previous edit.",
     "editorSimple.projectFileOpenFailed": "This is not a valid Veyrnox.ai project backup. Nothing was changed.",
-    "editorSimple.projectFileTooLarge": "Choose a Veyrnox.ai project backup up to 32 KiB."
+    "editorSimple.projectFileTooLarge": "Choose a Veyrnox.ai project backup up to 32 KiB.",
+    "editorSimple.replace": "Replace",
+    "editorSimple.replaceKind": "Choose the same kind of file as this clip.",
+    "editorSimple.replaceShort": "That file is too short for this clip. Trim the clip first or choose a longer file."
 } as const;

@@ -25,9 +25,9 @@ import { JobThumb, useAssetLinks } from '../JobThumb';
 import { fetchSpeechQuote, speechMessage, type SpeechQuote } from '../../lib/speechAnalysis';
 import { fetchBestCutQuote } from './useBestCutAvailability';
 import { LegalSheetContent } from '../legal/LegalSheet';
-import { BEST_CUT_MAX_SECONDS, createBestCutFlow, bestCutPrice, type BestCutClip, type BestCutProgress } from '../../lib/bestCutFlow';
+import { BEST_CUT_MAX_SECONDS, createBestCutFlow, bestCutBlocks, bestCutOversized, bestCutPrice, bestCutSizeProblem, type BestCutClip, type BestCutProgress } from '../../lib/bestCutFlow';
 import { bestCutProjectClips } from '../../lib/bestCutProjectClips';
-import { bestCutWarningKey, buildBestCutPlanResult, type BestCutPlan, type BestCutPreset } from '../../lib/bestCutPlan';
+import { bestCutWarningKey, buildBestCutPlanResult, type BestCutPauses, type BestCutPlan, type BestCutPreset } from '../../lib/bestCutPlan';
 import { bestCutOutputPlans, musicVideoPlan } from '../../lib/bestCutOutputs';
 import { applyBestCut, bestCutBefore } from '../../lib/applyBestCut';
 import type { Timeline } from '../../lib/nativeEditorModel';
@@ -65,7 +65,10 @@ const messageParameters = (parameters: Readonly<Record<string, unknown>>): Recor
 /** A new edit is stored as 16:9 although nobody chose it, so an untouched empty edit starts on "Original". */
 function startingShape(timeline: Timeline | undefined, canvasAspect: Timeline['aspect']): Timeline['aspect'] {
     if (!timeline) return '9:16';
-    if (timeline.video.length) return timeline.aspect || '9:16';
+    const footage = timeline.media[timeline.video[0]?.mediaId ?? ''], stored = timeline.aspect || '9:16';
+    // The same unchosen 16:9 would crop an upright recording to a strip, so upright footage keeps its own shape.
+    if (stored === '16:9' && Number(footage?.height) > Number(footage?.width)) return 'source';
+    if (timeline.video.length) return stored;
     return canvasAspect === '16:9' ? 'source' : canvasAspect;
 }
 export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: initialQuote, timeline, localMediaUris = {}, revisionMode, onClose, onOpenBatch, onApply }: Props) {
@@ -78,6 +81,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
     const [clips, setClips] = useState<BestCutClip[]>([]), [libraryOpen, setLibraryOpen] = useState(false);
     const [quote, setQuote] = useState(initialQuote), [balance, setBalance] = useState<number | null>(null);
     const [script, setScript] = useState(''), [notes, setNotes] = useState(''), [preset, setPreset] = useState<BestCutPreset>(revisionMode === 'shorter' ? 'punchy' : revisionMode ?? 'balanced');
+    const [pauses, setPauses] = useState<BestCutPauses>('natural');
     const [shape, setShape] = useState<Timeline['aspect']>(() => startingShape(timeline, canvasAspect));
     const [musicVideo, setMusicVideo] = useState(false), [multipleReels, setMultipleReels] = useState(false), [outputCount, setOutputCount] = useState(2);
     const notificationRequested = useRef(false);
@@ -89,7 +93,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
     const [result, setResult] = useState<Result | null>(null), [applyBlocked, setApplyBlocked] = useState(false);
     const [scriptOpen, setScriptOpen] = useState(false), [notesOpen, setNotesOpen] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
     const [choice, setChoice] = useState<{ both: Result; shorter: Result; first: string; second: string; valid(): boolean } | null>(null);
-    const selection = JSON.stringify([projectId, clips.map(c => [c.media.id,c.source,c.file?.file,c.duration]), settings, shape, preset, script, notes, musicVideo, multipleReels]);
+    const selection = JSON.stringify([projectId, clips.map(c => [c.media.id,c.source,c.file?.file,c.duration]), settings, shape, preset, pauses, script, notes, musicVideo, multipleReels]);
     const currentSelection = useRef(selection);
     useEffect(() => { currentSelection.current = selection; }, [selection]);
     const committed = useRef(false);
@@ -129,14 +133,15 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         }).catch(() => {});
         return () => { active = false; };
     }, [live, projectId, timeline]);
-    const editClips = (next: BestCutClip[]) => { clipsChanged.current = true; setClips(next); setResult(null); setProgress({ phase: 'ready', index: 0, fraction: 0, refunded: 0 }); };
+    const editClips = (next: BestCutClip[]) => { clipsChanged.current = true; setClips(next); setResult(null); setMessage(''); setProgress({ phase: 'ready', index: 0, fraction: 0, refunded: 0 }); };
     async function importLocalVideos(assets: LocalVideo[]) {
         const pickedAssets = assets.slice(0, 10 - clips.length);
         const pickedBytes = pickedAssets.reduce((total, asset) => total + (typeof asset.size === 'number' && Number.isFinite(asset.size) && asset.size > 0 ? asset.size : 0), 0);
         if (!editorImportHasSpace(pickedBytes)) { setMessage(t('editorClips.spaceError')); return; }
         const next = [...clips];
         for (const asset of pickedAssets) {
-            if (asset.size && asset.size > 100 * 1024 * 1024) throw new ApiError(400, 'source_too_large', { size_mb: Math.round(asset.size / 104857.6) / 10, max_mb: 100 });
+            const pickedProblem = bestCutSizeProblem(asset.size);
+            if (pickedProblem) throw pickedProblem;
             const duration = asset.durationSeconds || await probeDuration(asset.uri);
             if (!duration || duration < .5 || duration > BEST_CUT_MAX_SECONDS) throw new ApiError(400, 'source_too_long');
             const id = `l-${randomUUID()}`;
@@ -146,9 +151,10 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             const file = await editorDeviceMedia.copy(projectId, id, asset.uri, type, duration);
             if (!live()) return;
             if (!file) throw new ApiError(400, 'source_unreadable');
-            if (file.size > 100 * 1024 * 1024) {
+            const copiedProblem = bestCutSizeProblem(file.size);
+            if (copiedProblem) {
                 void editorDeviceMedia.remove?.(projectId, id);
-                throw new ApiError(400, 'source_too_large', { size_mb: Math.round(file.size / 104857.6) / 10, max_mb: 100 });
+                throw copiedProblem;
             }
             const cleanName = String(asset.name || t('bestCut.camera')).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60) || t('bestCut.camera');
             const media = {
@@ -257,9 +263,9 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             const musicPlan = musicVideo ? musicVideoPlan(inputs) : null;
             const compare = !musicVideo && !multipleReels && !script.trim() && !notes.trim()
                 && ((!revisionMode && preset === 'balanced') || (revisionMode === 'shorter' && preset === 'punchy'))
-                && ['auto', 'en'].includes(settings.language)
+                && pauses === 'natural' && ['auto', 'en'].includes(settings.language)
                 && new Set(clips.map(c => c.media.id)).size === clips.length;
-            const planned = musicPlan ? { ok: true as const, plan: musicPlan } : buildBestCutPlanResult(inputs, script, preset, 30, compare, revisionMode === 'shorter');
+            const planned = musicPlan ? { ok: true as const, plan: musicPlan } : buildBestCutPlanResult(inputs, script, preset, 30, compare, revisionMode === 'shorter', pauses);
             if (!planned.ok) {
                 setMessage(planned.code === 'unit_exceeds_budget'
                     ? t('app.smartCut.error.unitExceedsBudget', messageParameters(planned.parameters))
@@ -309,7 +315,8 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             }
         } finally { working.current = false; if (live()) setBusy(false); }
     }
-    const price = quote ? bestCutPrice(quote, clips.length, balance ?? 0, progress.prices) : { total: 0, remaining: balance ?? 0, maximum: false };
+    const blocks = quote ? bestCutBlocks(quote, clips) : 0;
+    const price = quote ? bestCutPrice(quote, blocks, balance ?? 0, progress.prices) : { total: 0, remaining: balance ?? 0, maximum: false };
     const apply = (value: Result) => {
         if (committed.current || !live()) return;
         committed.current = true;
@@ -320,7 +327,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         if (outcome.status === 'refused') setMessage(t(`editorEditGate.${outcome.reason}`));
         else if (outcome.status === 'stale') setMessage(t('bestCut.stale'));
     };
-    const locked = busy || applyBlocked;
+    const locked = busy || applyBlocked, oversized = bestCutOversized(clips);
     const contentInsets = { paddingTop: 16, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: insets.bottom + 16 };
     const seconds = Math.round(clips.reduce((n, c) => n + c.duration, 0));
     const closeSheet = () => { abort.current.abort(); onClose(); };
@@ -353,13 +360,14 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
                 <View style={styles.metric}><Text variant="bodyStrong">{seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '0:00'}</Text><Text variant="caption" tone="secondary">{t('editorParity.length')}</Text></View>
                 <View style={styles.metric}><Text variant="bodyStrong">{t('editorParity.minutesApprox', { n: Math.max(1, Math.ceil(seconds / 120)) })}</Text><Text variant="caption" tone="secondary">{t('editorParity.readyIn')}</Text></View>
             </View>
-            {quote ? <Text variant="caption" tone="secondary">{price.maximum ? t('bestCut.priceMax', { n: clips.length, price: quote.credits, total: price.total }) : t('bestCut.priceExact', { total: price.total })}</Text> : null}
+            {quote ? <Text variant="caption" tone="secondary">{price.maximum ? t('bestCut.priceMax', { n: blocks, price: quote.credits, total: price.total }) : t('bestCut.priceExact', { total: price.total })}</Text> : null}
             {balance !== null && price.maximum && balance < price.total ? <Text accessibilityLiveRegion="polite" tone="warning">{t('editorAi.balance')}</Text> : null}
         </View>
 
         <View style={styles.sourceCard}>
             <View style={styles.sectionHeading}><View><Text variant="bodyStrong">{t('editorParity.sourceVideos')}</Text><Text variant="caption" tone="secondary">{plural('bestCut.clips', clips.length)} · {t('bestCut.seconds', { n: seconds })}</Text></View><Text variant="caption" tone="secondary">{t('editorParity.tenMax')}</Text></View>
             {clips.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.clipStrip}>{clips.map((c, i) => <View key={c.media.id} style={styles.clipPill}>{c.media.id.startsWith('j-') ? <JobThumb links={links} jobId={c.media.id.slice(2)} /> : <Icon name="video" size={20} tint={colors.accent} />}<View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} variant="caption">{c.media.name || t('editorParity.videoNumber', { n: i + 1 })}</Text>{progress.prices?.[i]?.cached ? <Text variant="caption" tone="secondary">{t('bestCut.cached')}</Text> : null}</View><Button iconOnly size="sm" variant="tertiary" icon="close" label={t('bestCut.remove')} onPress={() => editClips(clips.filter(v => v !== c))} disabled={locked} /></View>)}</ScrollView> : <Text variant="caption" tone="secondary">{t('editorParity.addRawTakes')}</Text>}
+            {oversized ? <Text accessibilityLiveRegion="polite" tone="warning">{`${oversized.media.name}: ${speechMessage(bestCutSizeProblem(oversized.file?.size))}`}</Text> : null}
             <View style={styles.iconActions}>
                 <SourceAction icon="image" label={t('bestCut.camera')} disabled={locked || clips.length >= 10} onPress={() => void pick()} />
                 <SourceAction icon="folder" label={t('bestCut.files')} disabled={locked || clips.length >= 10} onPress={() => void pickFiles()} />
@@ -386,9 +394,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             {multipleReels ? <><Text variant="bodyStrong">{t('editorParity.videosFromRecording')}</Text><View style={styles.optionRow}>{([2, 3, 4, 5] as const).map(value => <Chip disabled={locked} key={value} label={String(value)} selected={outputCount === value} onPress={() => { setOutputCount(value); setResult(null); }} />)}</View></> : null}
             <Text variant="bodyStrong">{t('editorParity.videoShape')}</Text><View style={styles.optionRow}>{(['source', '9:16', '16:9', '1:1', '4:5'] as const).map(value => <Chip disabled={locked} key={value} label={value === 'source' ? t('editorParity.original') : value} selected={shape === value} onPress={() => { setShape(value); setResult(null); }} />)}</View>
             <Text variant="bodyStrong">{t('editorParity.pausesBetweenCuts')}</Text><View style={styles.optionRow}>
-                <Chip disabled={locked} label={t('editorParity.snappy')} selected={preset === 'punchy'} onPress={() => { setPreset('punchy'); setResult(null); }} />
-                <Chip disabled={locked} label={t('editorParity.natural')} selected={preset === 'balanced'} onPress={() => { setPreset('balanced'); setResult(null); }} />
-                <Chip disabled={locked} label={t('editorParity.relaxed')} selected={preset === 'educational'} onPress={() => { setPreset('educational'); setResult(null); }} />
+                {(['snappy', 'natural', 'relaxed'] as const).map(value => <Chip disabled={locked} key={value} label={t(`editorParity.${value}`)} selected={pauses === value} onPress={() => { setPauses(value); setResult(null); }} />)}
             </View>
             {!musicVideo ? <BestCutSettings disabled={locked} showTitle={false} onChange={onSettingsChange} /> : null}
             <Text variant="caption" tone="secondary">{t('editorParity.shapeAppliedHelp')}</Text>
@@ -422,7 +428,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         }} /></> : result ? <>{result.plan ? <><Text>{t('bestCut.summary', { pauses: result.plan.removedPauses, retakes: result.plan.removedRetakes, matched: result.plan.matchedLines })}</Text>
             {result.plan.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
             {!!result.plan.missingLines.length && <Text>{t('bestCut.missing', { lines: result.plan.missingLines.join(', ') })}</Text>}
-            </> : null}<Button label={t('bestCut.apply')} onPress={() => apply(result)} /></> : <><Button label={t('bestCut.title')} accessibilityHint={!consent && !busy ? t('bestCut.needsAgree') : undefined} onPress={() => void run()} disabled={busy || !clips.length || !consent} style={styles.createButton}><Icon name="sparkle" size={24} tint={colors.accentInk} /><Text variant="bodyStrong" tone="onAccent">{t('editorParity.createBestCut')}</Text></Button>{!consent && !busy ? <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t('bestCut.needsAgree')}</Text> : null}</>}
+            </> : null}<Button label={t('bestCut.apply')} onPress={() => apply(result)} /></> : <><Button label={t('bestCut.title')} accessibilityHint={!consent && !busy ? t('bestCut.needsAgree') : undefined} onPress={() => void run()} disabled={busy || !clips.length || !consent || !!oversized} style={styles.createButton}><Icon name="sparkle" size={24} tint={colors.accentInk} /><Text variant="bodyStrong" tone="onAccent">{t('editorParity.createBestCut')}</Text></Button>{!consent && !busy ? <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t('bestCut.needsAgree')}</Text> : null}</>}
         <Button variant="tertiary" label={t('bestCut.notNow')} onPress={closeSheet} />
     </KeyboardFormScrollView></KeyboardScreen></View>{libraryOpen ? <LibraryChooser editorSheet api={api} kind="video" onClose={() => setLibraryOpen(false)} onPick={choice => { setLibraryOpen(false); void select(choice); }} /> : null}</Modal>;
 }

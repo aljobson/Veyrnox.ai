@@ -1,7 +1,7 @@
 import { buildBestCutPlanResult, buildBestCutPlan, bestCutTokens, validateBestCutPlan, BEST_CUT_LANGUAGES, type BestCutInput } from '../src/lib/bestCutPlan';
 import { bestCutCaptions, sameRetainedCaptions } from '../src/lib/bestCutCaptions';
 import { applyBestCut, bestCutBefore } from '../src/lib/applyBestCut';
-import { bestCutPrice } from '../src/lib/bestCutFlow';
+import { bestCutBlocks, bestCutPrice } from '../src/lib/bestCutFlow';
 import { parseSmartCutAnalysis, type SpeechAnalysis } from '../src/lib/speechCut';
 
 // Each utterance: [text, startSeconds]; words last 0.3 s with 0.05 s gaps, so one utterance is one planner utterance.
@@ -150,6 +150,14 @@ describe('best cut price display', () => {
     test('before preflight shows the maximum from the catalog quote only', () => {
         expect(bestCutPrice(quote, 4, 20)).toEqual({ total: 12, remaining: 8, maximum: true });
     });
+    test('the quote counts every started minute of every clip, as the server charges it', () => {
+        const priced = { credits: 5, max_seconds: 600, billing_block_seconds: 60, languages: [] };
+        expect(bestCutBlocks(priced, [])).toBe(0);
+        expect(bestCutBlocks(priced, [{ duration: 60 }])).toBe(1);
+        expect(bestCutPrice(priced, bestCutBlocks(priced, [{ duration: 78.6 }]), 100).total).toBe(10);
+        expect(bestCutPrice(priced, bestCutBlocks(priced, [{ duration: 78.6 }, { duration: 8 }]), 100).total).toBe(15);
+        expect(bestCutBlocks(quote, [{ duration: 78.6 }, { duration: 8 }])).toBe(2);
+    });
     test('after preflight cache hits are free and totals are exact', () => {
         expect(bestCutPrice(quote, 3, 20, [{ cached: true, credits: 0 }, { cached: false, credits: 3 }, { cached: false, credits: 3 }])).toEqual({ total: 6, remaining: 14, maximum: false });
     });
@@ -288,4 +296,15 @@ test('the caption grouping boundary cannot silently change the rest of an edit',
     expect(alt).toHaveLength(145);
     expect(sameRetainedCaptions(cues, alt, 90)).toBe(false);
     expect(sameRetainedCaptions(cues, cues.slice(3).map(c => ({ ...c, start:c.start-90 })),90)).toBe(true);
+});
+
+test('pause length decides which silences go, without changing the editing style', () => {
+    // "one two" then a 1.0 s silence, then "three four".
+    const inputs = [input('a', [['one two', 1], ['three four.', 2.65]])];
+    const cuts = (pauses: 'snappy' | 'natural' | 'relaxed') => { const result = buildBestCutPlanResult(inputs, '', 'balanced', 30, false, false, pauses);
+        if (!result.ok) throw new Error(result.code); return [result.plan.ranges.length, result.plan.removedPauses]; };
+    expect(cuts('relaxed')).toEqual([1, 0]);
+    expect(cuts('natural')).toEqual([2, 1]);
+    expect(cuts('snappy')).toEqual([2, 1]);
+    expect(buildBestCutPlanResult(inputs, '', 'balanced')).toEqual(buildBestCutPlanResult(inputs, '', 'balanced', 30, false, false, 'natural'));
 });

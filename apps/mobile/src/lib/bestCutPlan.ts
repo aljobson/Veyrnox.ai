@@ -3,6 +3,9 @@ import { parseSmartCutAnalysis, type SpeechAnalysis, type SpeechChunk } from './
 export const BEST_CUT_LANGUAGES = ['en', 'es', 'zh', 'hi', 'ar', 'fr', 'pt', 'ru', 'ja', 'de', 'ko'] as const;
 /** Maximum admitted source duration. The generated edit remains capped at 60 seconds below. */
 export const BEST_CUT_SOURCE_MAX_SECONDS = 600;
+/** How long a silence may be before it is cut out. Separate from the editing style, which decides which takes stay. */
+export const BEST_CUT_PAUSES = Object.freeze({ snappy: .35, natural: .75, relaxed: 1.5 });
+export type BestCutPauses = keyof typeof BEST_CUT_PAUSES;
 export type BestCutPreset = 'balanced' | 'vlog' | 'educational' | 'punchy' | 'steps';
 export type BestCutInput = { comparisonBlocked?: boolean; mediaId: string; analysis: SpeechAnalysis };
 export type BestCutRange = { mediaId: string; from: number; to: number; start: number; label: string };
@@ -71,7 +74,7 @@ function openingChoice(plan: BestCutPlan, inputs: BestCutInput[], first: Utteran
     return validateBestCutPlan(shorter, inputs) ? { first: first.text, second: second.text, plan: shorter } : undefined;
 }
 /** Deterministic local planner. Script and notes are never model inputs. All ranges use integer frames. */
-function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare?: (choice?: OpeningChoice) => void, shorter = false): BestCutPlan | null {
+function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare?: (choice?: OpeningChoice) => void, shorter = false, keepPause: number = BEST_CUT_PAUSES.natural): BestCutPlan | null {
     if (!inputs.length || inputs.length > 10 || script.length > 20000 || ![24, 25, 30, 60].includes(fps)
         || new Set(inputs.map(c => c.mediaId)).size !== inputs.length) return null;
     const parsed: BestCutInput[] = [];
@@ -173,19 +176,19 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
             const to = Math.min(Math.floor(durations.get(u.mediaId)! * fps), Math.floor(Math.min(word.end + padding, upper) * fps));
             if (to <= from) continue;
             // Never bridge a deliberately removed repeated word, a take boundary, or a script reorder.
-            const contiguousWord = lastWord?.mediaId === u.mediaId && wordIndex === lastWord.index + 1 && word.start - lastWord.end < .75;
+            const contiguousWord = lastWord?.mediaId === u.mediaId && wordIndex === lastWord.index + 1 && word.start - lastWord.end < keepPause;
             if (previous && previous.mediaId === u.mediaId && from >= previous.from
                 && (contiguousWord || from <= previous.to)) {
                 previous.to = Math.max(previous.to, to); previous.label += ` ${word.text}`;
             } else {
-                if (i > 0 && word.start - words[i - 1].end >= .75) plan.removedPauses++;
+                if (i > 0 && word.start - words[i - 1].end >= keepPause) plan.removedPauses++;
                 plan.ranges.push({ mediaId: u.mediaId, from, to, start: 0, label: word.text });
             }
             lastWord = { mediaId: u.mediaId, index: wordIndex, end: word.end };
         }
     }
     // Count long pauses between utterances too, including ones removed by selection.
-    plan.removedPauses += all.filter((u, i) => i > 0 && u.clip === all[i - 1].clip && u.start - all[i - 1].end >= .75).length;
+    plan.removedPauses += all.filter((u, i) => i > 0 && u.clip === all[i - 1].clip && u.start - all[i - 1].end >= keepPause).length;
     // Merge adjacent output sections only when doing so preserves script order and does not reuse source frames.
     while (plan.ranges.length > 10) {
         let at = -1, gap = Infinity;
@@ -234,7 +237,7 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
         plan.warningDetails.push({ code: 'output_limit_reached', parameters: { count: omitted.length, omitted } });
     }
     plan.removedPauses = parsed.reduce((count, input) => count + input.analysis.chunks.filter((word, i, words) => {
-        if (!i || word.start - words[i - 1].end < .75) return false;
+        if (!i || word.start - words[i - 1].end < keepPause) return false;
         const middle = (word.start + words[i - 1].end) * fps / 2;
         return !plan.ranges.some(range => range.mediaId === input.mediaId && range.from <= middle && range.to >= middle);
     }).length, 0);
@@ -246,10 +249,10 @@ export function buildBestCutPlan(inputs: BestCutInput[], script = '', preset: Be
     const result = buildBestCutPlanResult(inputs, script, preset, fps);
     return result.ok ? result.plan : null;
 }
-export function buildBestCutPlanResult(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare = false, shorter = false): BestCutPlanResult {
+export function buildBestCutPlanResult(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare = false, shorter = false, pauses: BestCutPauses = 'natural'): BestCutPlanResult {
     try {
         let opening: OpeningChoice | undefined;
-        const plan = buildBestCutPlanInternal(inputs, script, preset, fps, compare ? choice => { opening = choice; } : undefined, shorter);
+        const plan = buildBestCutPlanInternal(inputs, script, preset, fps, compare ? choice => { opening = choice; } : undefined, shorter, BEST_CUT_PAUSES[pauses]);
         return plan ? { ok: true, plan, ...(opening ? { opening } : {}) } : { ok: false, code: 'invalid_plan', parameters: {} };
     } catch (error) {
         return error instanceof BestCutPlanError
