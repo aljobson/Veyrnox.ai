@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 import type { ReactNode, Ref, ComponentRef } from 'react';
 import type { ScreenInsets } from '../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
+import { useTypingSideways } from '../lib/useKeyboardOpen';
 import { KeyboardFormScrollView } from './KeyboardFormScrollView';
 import { KeyboardScreen } from './KeyboardScreen';
 
@@ -33,10 +34,11 @@ export function SafeContentScrollView({ contentContainerStyle, gutter, includeTo
 }
 
 // `footer` stays pinned under the scrolling form and above the keyboard; it then owns the bottom safe area.
+// It steps aside while a person types on a phone held sideways, where it would cover the text.
 export function SafeKeyboardFormScrollView({ contentContainerStyle, gutter, includeTopInset = false, style, footer, ...props }: SafeContentProps & { footer?: ReactNode; ref?: Ref<ComponentRef<typeof ScrollView>> }) {
-    const insets = usePageInsets();
+    const insets = usePageInsets(), typingSideways = useTypingSideways();
     return <KeyboardScreen style={style as StyleProp<ViewStyle>}>
         <KeyboardFormScrollView {...props} contentContainerStyle={[contentContainerStyle, screenSafePadding(footer ? { ...insets, bottom: 0 } : insets, gutter, includeTopInset)]} />
-        {footer ? <View style={{ paddingTop: gutter / 2, paddingRight: gutter + insets.right, paddingBottom: gutter / 2 + insets.bottom, paddingLeft: gutter + insets.left }}>{footer}</View> : null}
+        {footer ? <View style={[{ paddingTop: gutter / 2, paddingRight: gutter + insets.right, paddingBottom: gutter / 2 + insets.bottom, paddingLeft: gutter + insets.left }, typingSideways && { display: 'none' }]}>{footer}</View> : null}
     </KeyboardScreen>;
 }
