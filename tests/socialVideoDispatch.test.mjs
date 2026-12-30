@@ -7,6 +7,8 @@ import { networkReadiness } from '../lib/social/networkReadiness.js';
 import { networkMedia } from '../lib/social/networks.js';
 import { postCapabilityError } from '../lib/social/postCapabilities.js';
 import { editorDestinations } from '../app/veyrnox/_lib/editorDelivery.mjs';
+// The shape TikTok returns for a video it fetches from our URL; the tilde is part of every inbox ID.
+const TIKTOK_PUBLISH_ID = 'v_inbox_url~v2.7697146209475561494';
 const cfg = { supabaseUrl: 'https://db.test', serviceRoleKey: 'service-test' };
 const cryptoCfg = tokenCryptoConfig({ SOCIAL_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64') });
 const r2cfg = { accountId: 'acct', accessKeyId: 'key', secretAccessKey: 'secret', bucket: 'bucket' };
@@ -70,9 +72,9 @@ test('TikTok marks once before inbox initialization and checkpoints the verified
         const body = JSON.parse(init.body), proxy = new URL(body.source_info.video_url); assert.equal(proxy.origin, deps.publicHost);
         const token = proxy.pathname.split('/').pop(); assert.equal(await verifyMediaProxyToken(token, deps.mediaProxySecret), row.r2_key);
         const payload = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString()); assert.ok(payload.e - Date.now() / 1000 >= 3600);
-        assert.deepEqual(Object.keys(body), ['source_info']); return Response.json({ data: { publish_id: 'video-publish:1' } });
+        assert.deepEqual(Object.keys(body), ['source_info']); return Response.json({ data: { publish_id: TIKTOK_PUBLISH_ID } });
     });
-    assert.equal(sent.report.p_provider_state.publish_id, 'video-publish:1'); assert.equal(sent.report.p_provider_state.submission_started, true); assert.equal(sent.result.published, 0);
+    assert.equal(sent.report.p_provider_state.publish_id, TIKTOK_PUBLISH_ID); assert.equal(sent.report.p_provider_state.submission_started, true); assert.equal(sent.result.published, 0);
     row.provider_state = sent.report.p_provider_state;
     const complete = await drive(row, async u => { assert.equal(u.pathname, '/v2/post/publish/status/fetch/'); return Response.json({ data: { status: 'SEND_TO_USER_INBOX' } }); }, { ...deps, env: {} });
     assert.equal(complete.terminal.p_ok, true); assert.equal(complete.terminal.p_delivered, true); assert.equal(complete.terminal.p_platform_post_url, null);
@@ -95,8 +97,8 @@ test('Instagram and Facebook checkpoint/poll preserve live claim and never retry
 });
 
 test('TikTok poll keeps progress distinct from failed, invalid and timed-out provider states', async () => {
-    const row = await target('tiktok', { publish_id: 'video-publish:1', started_at: started, submission_started: true });
-    assert.equal((await drive(row, async () => Response.json({ data: { status: 'PROCESSING_DOWNLOAD' } }))).report.p_provider_state.publish_id, 'video-publish:1');
+    const row = await target('tiktok', { publish_id: TIKTOK_PUBLISH_ID, started_at: started, submission_started: true });
+    assert.equal((await drive(row, async () => Response.json({ data: { status: 'PROCESSING_DOWNLOAD' } }))).report.p_provider_state.publish_id, TIKTOK_PUBLISH_ID);
     for (const [status, error] of [['FAILED', 'tiktok_video_failed'], ['unexpected', 'invalid_publish_status']]) assert.equal((await drive(row, async () => Response.json({ data: { status } }))).terminal.p_error, error);
     assert.equal((await drive(row, async () => Response.json({ error: { code: 'bad', message: 'private signed URL' } }))).terminal.p_error, 'tiktok_status_failed');
     row.provider_state.started_at = new Date(Date.now() - 3 * 3600000).toISOString(); assert.equal((await drive(row, () => assert.fail('expired poll'))).terminal.p_error, 'poll_timeout');
@@ -122,7 +124,7 @@ test('lost result checkpoints after accepted video submissions cannot cause dupl
 
 
 test('TikTok status polling also refuses redirects without forwarding the account token', async () => {
-    const row = await target('tiktok', { publish_id: 'video-publish:1', started_at: started, submission_started: true }); let polls = 0;
+    const row = await target('tiktok', { publish_id: TIKTOK_PUBLISH_ID, started_at: started, submission_started: true }); let polls = 0;
     const result = await drive(row, async (_url, init) => { polls++; assert.equal(init.redirect, 'manual'); return new Response(null, { status: 302, headers: { location: 'https://attacker.test/token' } }); });
     assert.equal(polls, 1); assert.equal(result.terminal.p_error, 'tiktok_status_failed');
 });

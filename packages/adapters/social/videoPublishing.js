@@ -17,6 +17,9 @@ const IG = 'https://graph.instagram.com/v25.0';
 const FB = 'https://graph.facebook.com/v23.0';
 const TT = 'https://open.tiktokapis.com';
 const ID = /^\d{3,32}$/;
+// TikTok inbox IDs carry a tilde, as in v_inbox_url~v2.123456789.
+const TIKTOK_PUBLISH_ID = /^[A-Za-z0-9_:.\-/~]{1,200}$/;
+export const isTiktokPublishId = value => typeof value === 'string' && TIKTOK_PUBLISH_ID.test(value);
 const POLL_MS = 60000, MAX_POLL_MS = 2 * 60 * 60 * 1000;
 const validateId = value => { if (typeof value !== 'string' || !ID.test(value)) throw new Error('invalid_provider_id'); return value; };
 function videoInput(mediaType, mediaUrl) {
@@ -92,6 +95,6 @@ export async function submitTiktokVideo(token, { mediaType, mediaUrl }, fetcher 
         body: JSON.stringify({ source_info: { source: 'PULL_FROM_URL', video_url: mediaUrl } }), signal: AbortSignal.timeout(15000),
     });
     const data = await response.json().catch(() => null);
-    if (!response.ok || (data?.error?.code && data.error.code !== 'ok') || typeof data?.data?.publish_id !== 'string' || !/^[A-Za-z0-9_:.\-/]{1,200}$/.test(data.data.publish_id)) throw new Error(`tiktok_video_init_failed_${response.status}`);
+    if (!response.ok || (data?.error?.code && data.error.code !== 'ok') || !isTiktokPublishId(data?.data?.publish_id)) throw new Error(`tiktok_video_init_failed_${response.status}`);
     return { publishId: data.data.publish_id };
 }
