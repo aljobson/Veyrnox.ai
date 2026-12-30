@@ -187,12 +187,12 @@ test('the page promises video posting only where production allows it', async ()
   const flags = read('wrangler.jsonc').match(/"PUBLISH_RUNTIME_FLAGS": ("(?:[^"\\]|\\.)*")/)[1];
   // The media proxy key is a Worker secret, so the test supplies one.
   const env = { PUBLISH_RUNTIME_FLAGS: JSON.parse(flags), PUBLIC_HOST: 'https://veyrnox.ai', SOCIAL_MEDIA_PROXY_SECRET: 'test' };
-  for (const network of ['youtube', 'tiktok', 'instagram']) assert.ok(networkMedia(network, env).includes('video'), network);
-  for (const network of ['linkedin', 'twitter']) assert.deepEqual(networkMedia(network, env), ['image'], network);
+  for (const network of ['youtube', 'tiktok', 'instagram', 'facebook', 'twitter']) assert.ok(networkMedia(network, env).includes('video'), network);
+  for (const network of ['linkedin']) assert.deepEqual(networkMedia(network, env), ['image'], network);
   const released = read('wrangler.jsonc').match(/"PUBLISH_RELEASED_NETWORKS": "([^"]*)"/)[1].split(',');
   assert.ok(!released.includes('threads'));
   const text = visibleText(await render());
-  assert.match(text, /Video to YouTube, TikTok and Instagram\. Pictures to LinkedIn and X\./);
+  assert.match(text, /Video to YouTube, TikTok, Instagram, Facebook and X\. Pictures to LinkedIn\./);
   assert.match(text, /We do not post to Threads yet/);
 });
 

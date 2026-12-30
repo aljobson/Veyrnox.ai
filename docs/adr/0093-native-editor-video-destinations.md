@@ -58,3 +58,7 @@ The owner turned on Instagram video for all users: `instagramVideo` is `"true"` 
 ## Amendment 3 (2026-12-30): Facebook video opened in production
 
 The approved Instagram test Reel was published once and checked on its public page. The owner then turned on Facebook Page video for all users: `facebookVideo` is `"true"` in the production `PUBLISH_RUNTIME_FLAGS`. X, LinkedIn and the shared `videoDestinations` switch stay off, and staging is unchanged. No live Facebook video had been posted when it was opened, so one approved post to an owned Page is checked before any other network opens. To close it, set the key to `"false"`: a video not sent yet, scheduled ones included, then fails unsent. Unlike Instagram, one already handed to Facebook still goes out, because Facebook takes the file and the public post in one request (`facebookVideoStep`); delete it on the Page.
+
+## Amendment 4 (2026-12-30): X video opened in production
+
+The approved Facebook test video was published once and checked on the public Page. The owner then turned on X video for all users: `xVideo` is `"true"` in the production `PUBLISH_RUNTIME_FLAGS`. LinkedIn and the shared `videoDestinations` switch stay off, and staging is unchanged. X's sender (amendment 1) had only run against test doubles when it was opened, so one approved post to an owned account is checked before LinkedIn opens. To close it, set the key to `"false"`: a video not posted yet, even one already uploaded, then fails unsent, because X takes the file and the post in separate steps.
