@@ -1,7 +1,7 @@
 import { filterJobs } from '../../src/lib/libraryView';
 import { inFlightIds, mergePage, appendPage } from '../../src/lib/libraryPoll';
 import type { Job } from '../../src/lib/media';
-import { collapseMusicVideos, jobHref, withoutShots } from '../../src/lib/music/video/library';
+import { collapseMusicVideos, jobHref, libraryItems, withoutShots } from '../../src/lib/music/video/library';
 import { findJoinedVideo } from '../../src/lib/music/video/jobLookup';
 import { describeVideo } from '../../src/lib/music/video/shared';
 import { outcomeLines, shotNames, timeText } from '../../src/lib/music/video/text';
@@ -131,4 +131,9 @@ test('no screen of music video holds a price or a credit amount', () => {
         const text: string = fs.readFileSync(file, 'utf8');
         expect([file, /credits\(\s*\d/.test(text), /_credits\s*[-+*/](?!\/)/.test(text), /(credits|price|total)\w*\s*[:=]\s*\d{2,}/i.test(text)]).toEqual([file, false, false, false]);
     }
+});
+test('the Library list still groups a music video into one card, and leaves out a song in Trash', () => {
+    const song = (job_id: string, trashed: boolean) => ({ ...plain, job_id, music_song: { id: `song-${job_id}`, trashed } });
+    const rows = [row('shot', 1, 'succeeded'), row('join', null, 'queued'), song('kept', false), song('binned', true)];
+    expect(libraryItems(rows).map(c => c.job_id)).toEqual([...collapseMusicVideos(rows.slice(0, 2)).map(c => c.job_id), 'kept']);
 });
