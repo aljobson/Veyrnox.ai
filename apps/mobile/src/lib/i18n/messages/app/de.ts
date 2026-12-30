@@ -9603,6 +9603,7 @@ export default {
     "paywallOffer.restoring": "Käufe werden wiederhergestellt…",
     "paywallOffer.cancelled": "Kauf abgebrochen.",
     "paywallOffer.pending": "Warte auf Bestätigung. Kauf nicht wiederholen.",
+    "paywallOffer.pendingUntil": "Wir warten noch darauf, dass der App Store deinen letzten Plan-Kauf bestätigt. Falls er nicht zustande kommt, kannst du ab {time} erneut kaufen.",
     "paywallOffer.restorePending": "Warte, bis der Store deine Käufe bestätigt.",
     "paywallOffer.none": "Kein aktives Abo gefunden.",
     "paywallOffer.active": "Plan aktiv.",

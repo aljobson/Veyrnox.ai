@@ -21,7 +21,7 @@ export interface AppleRecord {
 export interface FailedPackCheck { readonly released: number; readonly nextCheckMs: number | null }
 
 const LIVE_RECORD = new Set<unknown>(['NOT_REQUESTED', 'VERIFIED']);
-const isLiveRecord = (info: CustomerInfo) => LIVE_RECORD.has(info?.entitlements?.verification) && Array.isArray(info.nonSubscriptionTransactions);
+export const isLiveRecord = (info: CustomerInfo) => LIVE_RECORD.has(info?.entitlements?.verification) && Array.isArray(info.nonSubscriptionTransactions);
 
 async function releaseDue(owner: string, due: readonly FailedPack[], apple: AppleRecord, stillCurrent: () => boolean): Promise<void> {
     const unpaid = async (pack: FailedPack) => !hasNewApplePurchase(owner, pack.attemptId, await apple.purchases(pack.productId));

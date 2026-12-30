@@ -9,6 +9,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useBilling } from '../../../billing/BillingProvider';
+import { heldPlanText } from '../../../components/paywall/pendingPlanText';
 import { runExclusiveRestore } from '../../../billing/storePurchaseStore';
 import { paidPublishPackages, subscriptionDays } from '../../../billing/paidOffer';
 import { acceptOffer } from '../../../billing/acceptedOffer';
@@ -133,7 +134,7 @@ export default function Publish() {
                 setMessage(t('plan.thanks'));
                 await load();
             } else if (result === 'pending') {
-                setMessage(t('paywallOffer.pending'));
+                setMessage(heldPlanText(pkg.product.identifier));
             }
         } catch (error) {
             setMessage(t(error instanceof Error && error.message === 'purchase_busy' ? 'paywallOffer.busy' : 'plan.notCompleted'));

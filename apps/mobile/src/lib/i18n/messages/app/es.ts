@@ -9724,6 +9724,7 @@ export default {
     "paywallOffer.restoring": "Restaurando compras…",
     "paywallOffer.cancelled": "Compra cancelada.",
     "paywallOffer.pending": "Esperando confirmación. No vuelvas a comprar.",
+    "paywallOffer.pendingUntil": "Seguimos esperando a que App Store confirme tu última compra de un plan. Si no se completa, podrás volver a comprar a partir de: {time}.",
     "paywallOffer.restorePending": "Esperando a que la tienda confirme tus compras.",
     "paywallOffer.none": "No se encontró ninguna suscripción activa.",
     "paywallOffer.active": "Plan activo.",

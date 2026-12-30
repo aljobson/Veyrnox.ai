@@ -9602,6 +9602,7 @@ export default {
     "paywallOffer.restoring": "खरीदारी बहाल की जा रही है…",
     "paywallOffer.cancelled": "खरीदारी रद्द हुई।",
     "paywallOffer.pending": "पुष्टि का इंतज़ार है। दोबारा न खरीदें।",
+    "paywallOffer.pendingUntil": "App Store से आपकी पिछली प्लान खरीदारी की पुष्टि का अभी इंतज़ार है। अगर वह पूरी नहीं होती, तो आप {time} के बाद फिर से खरीद सकते हैं।",
     "paywallOffer.restorePending": "स्टोर द्वारा आपकी खरीदारी की पुष्टि का इंतज़ार है।",
     "paywallOffer.none": "कोई सक्रिय सब्सक्रिप्शन नहीं मिला।",
     "paywallOffer.active": "प्लान सक्रिय है।",

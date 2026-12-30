@@ -10078,6 +10078,7 @@ export default {
     "paywallOffer.restoring": "جارٍ استعادة المشتريات…",
     "paywallOffer.cancelled": "تم إلغاء الشراء.",
     "paywallOffer.pending": "بانتظار التأكيد. لا تشترِ مرة أخرى.",
+    "paywallOffer.pendingUntil": "ما زلنا ننتظر تأكيد App Store لآخر عملية شراء لخطة. إذا لم تتم، يمكنك الشراء مجددًا بعد {time}.",
     "paywallOffer.restorePending": "بانتظار تأكيد المتجر لمشترياتك.",
     "paywallOffer.none": "لم يتم العثور على اشتراك نشط.",
     "paywallOffer.active": "الخطة نشطة.",

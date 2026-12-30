@@ -9840,6 +9840,7 @@ export default {
     "paywallOffer.restoring": "Восстанавливаем покупки…",
     "paywallOffer.cancelled": "Покупка отменена.",
     "paywallOffer.pending": "Ждём подтверждения. Не покупайте повторно.",
+    "paywallOffer.pendingUntil": "Мы всё ещё ждём, пока App Store подтвердит вашу последнюю покупку тарифа. Если она не завершится, купить снова можно будет после {time}.",
     "paywallOffer.restorePending": "Ждём, пока магазин подтвердит ваши покупки.",
     "paywallOffer.none": "Активная подписка не найдена.",
     "paywallOffer.active": "Тариф активен.",

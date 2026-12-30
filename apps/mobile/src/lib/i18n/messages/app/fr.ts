@@ -9724,6 +9724,7 @@ export default {
     "paywallOffer.restoring": "Restauration des achats…",
     "paywallOffer.cancelled": "Achat annulé.",
     "paywallOffer.pending": "En attente de confirmation. N’achetez pas à nouveau.",
+    "paywallOffer.pendingUntil": "Nous attendons encore que l’App Store confirme votre dernier achat de forfait. S’il n’aboutit pas, vous pourrez réessayer à partir du {time}.",
     "paywallOffer.restorePending": "En attente de la confirmation de vos achats par le store.",
     "paywallOffer.none": "Aucun abonnement actif trouvé.",
     "paywallOffer.active": "Forfait actif.",

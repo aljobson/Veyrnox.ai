@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import type { SessionTask } from '../auth/sessionTask';
 import type { PurchaseResult } from './BillingProvider';
@@ -6,6 +7,7 @@ import { publishBalance } from '../lib/balanceEvents';
 import { generationPlanFor, waitForBalanceChange } from '../lib/billing';
 import type { AcceptedOffer } from './acceptedOffer';
 import { subscriptionDays, planEntitled, type RestoreVerdict } from './paidOffer';
+import { planRetryAt, planRetryDue } from './planRetry';
 import { readPackStatus, type PackStatusClient } from './packCredit';
 import { blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markAttemptFailed, markPackCharged, pendingAttemptId, settleCreditedPackDurably,
     transactionIdsFor } from './pendingAttempts';
@@ -14,7 +16,9 @@ import { blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts
 // needs the server's own answer for this pack's exact store transaction; a risen balance alone ends 'pending'.
 export type PurchaseOutcome = { kind: 'credited'; balance: number; credits: number; price: string }
     | { kind: 'subscribed'; trial?: true }
-    | { kind: 'restored' | 'nothingToRestore' | 'cancelled' | 'pending' | 'error' | 'sales_closed' };
+    // `retryAt`: when a held plan can be tried again, where that is known.
+    | { kind: 'pending'; retryAt?: number }
+    | { kind: 'restored' | 'nothingToRestore' | 'cancelled' | 'error' | 'sales_closed' };
 export type PurchasePhase = 'idle' | 'preparing' | 'store' | 'confirming' | 'done';
 export interface PurchaseOperation {
     readonly opId: number;
@@ -158,11 +162,11 @@ export function consumeClaim(claim: StoreClaim | null | undefined): PurchaseOrig
 export function abortPreparing(opId: number) {
     if (current.opId === opId && current.phase === 'preparing') reset();
 }
-/** A pack that ended unconfirmed and has since been released by the server's answer no longer blocks the store. */
+/** A pack released by the server's answer, or on iOS a plan released or past its retry time, no longer blocks the store. */
 export function clearSettledPending() {
     const { phase, kind, owner, productId, outcome } = current;
-    if (phase !== 'done' || kind !== 'pack' || outcome?.kind !== 'pending' || !owner || !productId || owner !== getCacheUser()) return;
-    if (blockingAttempt(owner, productId) !== null) return;
+    if (phase !== 'done' || (kind !== 'pack' && !(kind === 'plan' && Platform.OS === 'ios')) || outcome?.kind !== 'pending' || !owner || !productId || owner !== getCacheUser()) return;
+    if (blockingAttempt(owner, productId) !== null && !planRetryDue(owner, productId)) return;
     current = empty(); emit();
 }
 export function settleExternalUnmount(operation: ExternalPurchaseOperation) {
@@ -244,11 +248,16 @@ function beginOperation(request: PurchaseRequest, deps: GuardDependencies, paren
         if (!active()) return false;
         current = { ...current, phase: value }; emit(); return true;
     };
+    const withRetryTime = (outcome: PurchaseOutcome): PurchaseOutcome => {
+        const retryAt = outcome.kind === 'pending' && request.kind === 'plan' ? planRetryAt(owner, request.pkg.product.identifier) : null;
+        return retryAt === null ? outcome : { kind: 'pending', retryAt };
+    };
     const finish = (outcome: PurchaseOutcome): PurchaseOutcome | null => {
         if (!live()) return null;
         if (current.phase === 'done') return current.outcome;
         controller.abort();
-        current = { ...current, phase: 'done', outcome }; emit(); return outcome;
+        const settled = withRetryTime(outcome);
+        current = { ...current, phase: 'done', outcome: settled }; emit(); return settled;
     };
     const core: OperationCore = {
         opId, owner, origin: { owner, opId, gen: task.gen, epoch }, lease, ownsLease, controller, live, active, phase, finish,
@@ -387,7 +396,8 @@ export function startExternalPurchase(request: PurchaseRequest, deps: Pick<Depen
                 // An unreadable ledger, or an unreconciled attempt for this account, blocks a duplicate: no store sheet.
                 const blocking = readable ? blockingAttempt(core.owner, productId) : 'unresolved';
                 if (blocking === 'unresolved') { finish({ kind: 'error' }); return false; }
-                if (blocking) { finish({ kind: 'pending' }); return false; }
+                // Past its retry time a plan goes on to the handoff, which reads the store record before any sheet opens.
+                if (blocking && !planRetryDue(core.owner, productId)) { finish({ kind: 'pending' }); return false; }
             }
             if (request.kind === 'pack') before = (await within(deps.api.getBalance(), EXTERNAL_PREPARE_TIMEOUT_MS)).balance;
             prepared = core.active();

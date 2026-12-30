@@ -9483,6 +9483,7 @@ export default {
     "paywallOffer.restoring": "正在恢复购买…",
     "paywallOffer.cancelled": "已取消购买。",
     "paywallOffer.pending": "正在等待确认。请勿重复购买。",
+    "paywallOffer.pendingUntil": "我们仍在等待 App Store 确认你上次的套餐购买。如果购买未完成，你可以在 {time} 之后再次购买。",
     "paywallOffer.restorePending": "正在等待商店确认你的购买。",
     "paywallOffer.none": "未找到有效订阅。",
     "paywallOffer.active": "套餐已生效。",

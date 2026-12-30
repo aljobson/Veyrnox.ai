@@ -1,9 +1,10 @@
-import { consumeClaim, resetNativeLeaseForTests, reserveNative, releaseNative, nativeHeld, transactionMatches, runExclusiveRestore, EXTERNAL_PREPARE_TIMEOUT_MS, settleExternalUnmount, startExternalPurchase, startPurchase, getPurchaseSnapshot, abortPreparing, purchaseBusy, syncPurchaseSession, acquirePurchaseAuxiliary } from '../src/billing/storePurchaseStore';
+import { Platform } from 'react-native';
+import { clearSettledPending, consumeClaim, resetNativeLeaseForTests, reserveNative, releaseNative, nativeHeld, transactionMatches, runExclusiveRestore, EXTERNAL_PREPARE_TIMEOUT_MS, settleExternalUnmount, startExternalPurchase, startPurchase, getPurchaseSnapshot, abortPreparing, purchaseBusy, syncPurchaseSession, acquirePurchaseAuxiliary } from '../src/billing/storePurchaseStore';
 import { bindCacheUser, getCacheUser, wipeCache } from '../src/lib/appCache';
 import { subscribeBalance } from '../src/lib/balanceEvents';
 import { waitForBalanceChange } from '../src/lib/billing';
 import { purchaseActionPolicy, selectPurchaseViewState } from '../src/billing/purchaseViewState';
-import { blockingAttempt, consumedTransactionsSnapshot, failedPacks, markPackCharged, pendingAttemptsSnapshot, reconcilePendingAttempts, recordPendingAttempt, resetPendingAttemptsForTests } from '../src/billing/pendingAttempts';
+import { blockingAttempt, consumedTransactionsSnapshot, failedPacks, markPackCharged, PENDING_ATTEMPT_TTL_MS, pendingAttemptsSnapshot, reconcilePendingAttempts, recordPendingAttempt, resetPendingAttemptsForTests } from '../src/billing/pendingAttempts';
 function deferred<T>() {
     let resolve!: (value: T) => void, reject!: (error: Error) => void;
     const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
@@ -403,7 +404,7 @@ test.each([
     const op = external(plan(publishPkg)); expect(await op.ready).toBe(true); await op.markStore();
     const evidence = info === 'weekly' ? entitled('ai.veyrnox.publish.weekly') : info;
     expect(await op.claim({ productId: publishPkg.product.identifier, info: evidence as any })).toBe('unproven');
-    expect(op.finish({ kind: 'pending' })).toEqual({ kind: 'pending' });
+    expect(op.finish({ kind: 'pending' })).toEqual({ kind: 'pending', retryAt: expect.any(Number) });
     expect(blockingAttempt('buyer', publishPkg.product.identifier)).not.toBeNull();
 });
 
@@ -642,5 +643,41 @@ describe('terminal events are bound to the one live attempt (CWE-362)', () => {
         expect(await op.claim({ productId: pkg.product.identifier, transactionId: 'tx-9' })).toBe('unproven');
         expect(op.finish({ kind: 'pending' })).toEqual({ kind: 'pending' });
         expect(blockingAttempt('buyer', pkg.product.identifier)).not.toBeNull();
+    });
+});
+
+describe('a held plan purchase and its retry time', () => {
+    let clock: number, began: number;
+    beforeEach(async () => {
+        began = clock = 1_800_000_000_000;
+        resetPendingAttemptsForTests({ get: async () => null, set: async () => undefined }, () => clock);
+        await recordPendingAttempt('buyer', planPkg.product.identifier, 'plan');
+    });
+    const retryAt = () => began + PENDING_ATTEMPT_TTL_MS;
+
+    test('a dashboard paywall says when to try again and reaches the final checks only after that time', async () => {
+        const held = external(plan(planPkg)); clock = retryAt(); expect(await held.ready).toBe(false);
+        expect(getPurchaseSnapshot().outcome).toEqual({ kind: 'pending', retryAt: retryAt() });
+        clock = retryAt() + 1;
+        // The provider's handoff reads the store record there; it found the attempt still unresolved.
+        billing.prepareStoreHandoff.mockImplementationOnce(async () => 'pending' as any);
+        const due = external(plan(planPkg)); expect(await due.ready).toBe(true); expect(await due.markStore()).toBe(false);
+        expect(billing.prepareStoreHandoff).toHaveBeenCalledTimes(1);
+        expect(getPurchaseSnapshot()).toMatchObject({ phase: 'done', outcome: { kind: 'pending' } });
+    });
+    test('Buy comes back once the retry time has passed, without a restart, and not before', async () => {
+        const held = external(plan(planPkg)); await held.ready;
+        const canPress = () => purchaseActionPolicy(selectPurchaseViewState(getPurchaseSnapshot(), 'ready', true)).buy;
+        clock = retryAt(); clearSettledPending(); expect(canPress()).toBe(false);
+        clock = retryAt() + 1; clearSettledPending(); expect(canPress()).toBe(true);
+        expect(blockingAttempt('buyer', planPkg.product.identifier)).not.toBeNull();
+    });
+    test('Android keeps its own message and its own rules', async () => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        const held = external(plan(planPkg)); await held.ready;
+        expect(getPurchaseSnapshot().outcome).toEqual({ kind: 'pending' });
+        clock = retryAt() + 1; clearSettledPending(); expect(getPurchaseSnapshot().phase).toBe('done');
+        const again = external(plan(planPkg)); expect(await again.ready).toBe(false);
+        jest.restoreAllMocks();
     });
 });

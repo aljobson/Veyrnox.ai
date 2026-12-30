@@ -5,6 +5,8 @@ import Account from '../src/app/(app)/account';
 import Publish from '../src/app/(app)/(tabs)/publish';
 import { UnlockCard } from '../src/components/UnlockCard';
 import { t } from '../src/lib/i18n';
+import { planRetryAt } from '../src/billing/planRetry';
+import { pendingPlanText } from '../src/components/paywall/pendingPlanText';
 const mockFocus = new Set<() => void>();
 const mockBilling = { status: 'ready', offerings: null, canPurchase: false, canRestore: true,
     publishActive: false, paidAccess: false, activeProductIds: [], managementURL: null,
@@ -80,4 +82,25 @@ test.each([
     expect(all).toContain(expected);
     for (const other of [restoredText(name), t('paywallOffer.none'), t('paywallOffer.restorePending')].filter(s => s !== expected)) expect(all).not.toContain(other);
     if (name === 'UnlockCard') expect(unlocked).toHaveBeenCalledTimes(expected === restoredText(name) ? 1 : 0);
+});
+test.each(['Account', 'Publish', 'UnlockCard'] as const)('%s says when a held plan can be bought again', async name => {
+    const ledger = require('../src/billing/pendingAttempts');
+    const product = { identifier: 'ai.veyrnox.publish.monthly', price: 10, priceString: '$10.00', currencyCode: 'USD', introPrice: null,
+        discounts: [{ identifier: 'stay15', price: 8.5, priceString: '$8.50', cycles: 1, period: 'P1M' }] };
+    ledger.resetPendingAttemptsForTests();
+    await ledger.recordPendingAttempt('sales-user', product.identifier, 'plan');
+    const held = pendingPlanText(planRetryAt('sales-user', product.identifier));
+    expect(held).not.toBe(t('paywallOffer.pending'));
+    const publish = { identifier: 'publish', availablePackages: [{ identifier: '$rc_monthly', product }] };
+    const plain = { ...mockBilling }, pending = jest.fn(async () => 'pending');
+    Object.assign(mockBilling, { offerings: { all: { publish }, current: null }, canPurchase: true, purchase: pending, purchaseStayOffer: pending,
+        ...(name === 'Account' ? { paidAccess: true, activeProductIds: [product.identifier] } : {}) });
+    try {
+        await act(async () => root.render(name === 'Account' ? <Account /> : name === 'Publish' ? <Publish /> : <UnlockCard feature="calendar" onUnlocked={() => {}} />));
+        const label = name === 'Account' ? t('account.stay', { price: '$8.50', cycles: 1 }) : t('unlock.subscribe');
+        const control = root.container.queryAll(n => (n.props.label === label || n.props.title === label || n.props.title?.props?.text === label || text(n) === label)
+            && (n.props.onPress || n.props.onClick))[0];
+        await act(async () => { (control.props.onPress ?? control.props.onClick)({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
+        expect(pending).toHaveBeenCalledTimes(1); expect(text(root.container)).toContain(held);
+    } finally { Object.assign(mockBilling, plain); ledger.resetPendingAttemptsForTests(); }
 });
