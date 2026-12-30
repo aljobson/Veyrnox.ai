@@ -187,12 +187,13 @@ test('the page promises video posting only where production allows it', async ()
   const flags = read('wrangler.jsonc').match(/"PUBLISH_RUNTIME_FLAGS": ("(?:[^"\\]|\\.)*")/)[1];
   // The media proxy key is a Worker secret, so the test supplies one.
   const env = { PUBLISH_RUNTIME_FLAGS: JSON.parse(flags), PUBLIC_HOST: 'https://veyrnox.ai', SOCIAL_MEDIA_PROXY_SECRET: 'test' };
-  for (const network of ['youtube', 'tiktok']) assert.ok(networkMedia(network, env).includes('video'), network);
+  for (const network of ['youtube', 'tiktok', 'instagram']) assert.ok(networkMedia(network, env).includes('video'), network);
   for (const network of ['linkedin', 'twitter']) assert.deepEqual(networkMedia(network, env), ['image'], network);
-  assert.ok(!networkMedia('instagram', env).includes('video'));
+  const released = read('wrangler.jsonc').match(/"PUBLISH_RELEASED_NETWORKS": "([^"]*)"/)[1].split(',');
+  assert.ok(!released.includes('threads'));
   const text = visibleText(await render());
-  assert.match(text, /Video to YouTube and TikTok\. Pictures to LinkedIn and X\./);
-  assert.match(text, /We do not post video to Instagram yet/);
+  assert.match(text, /Video to YouTube, TikTok and Instagram\. Pictures to LinkedIn and X\./);
+  assert.match(text, /We do not post to Threads yet/);
 });
 
 test('the route is public, in the sitemap, and English only', () => {

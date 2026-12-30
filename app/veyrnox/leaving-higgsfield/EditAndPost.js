@@ -23,7 +23,7 @@ const services = [
     title: 'Post it',
     lead: `Connect your accounts and post now for free. Scheduling needs the Publish Plan, ${formatCents(PUBLISH_MONTHLY_CENTS)} a month, and uses no credits.`,
     points: [
-      'Video to YouTube and TikTok. Pictures to LinkedIn and X.',
+      'Video to YouTube, TikTok and Instagram. Pictures to LinkedIn and X.',
       'A calendar where you drag a post to a new day.',
       'Approval links, so a client can say yes without an account.',
       'TikTok posts arrive in your TikTok inbox, and you finish them in the app.',
@@ -48,7 +48,7 @@ export function EditAndPost({ linkClass }) {
         ))}
       </div>
       <p className="mt-10 max-w-[78ch] text-vx-fg-body">
-        <strong className="text-vx-fg">Higgsfield can edit and post too.</strong> Its <a href={HIGGSFIELD.sources.editing} className={linkClass}>Editing Room</a> uses AI to change a moment you pick in a clip. Its paid plans can <a href={HIGGSFIELD.sources.posting} className={linkClass}>post on a schedule</a> to TikTok, Instagram, LinkedIn, Threads and X. We do not post video to Instagram yet, so stay there if you need that.
+        <strong className="text-vx-fg">Higgsfield can edit and post too.</strong> Its <a href={HIGGSFIELD.sources.editing} className={linkClass}>Editing Room</a> uses AI to change a moment you pick in a clip. Its paid plans can <a href={HIGGSFIELD.sources.posting} className={linkClass}>post on a schedule</a> to TikTok, Instagram, LinkedIn, Threads and X. We do not post to Threads yet, so stay there if you need that.
       </p>
     </>
   );
