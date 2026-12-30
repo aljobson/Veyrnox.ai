@@ -62,9 +62,10 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 26 December: referral rewards cover every payment for credits, not only the first pack (terms b014, refund b011, privacy b067; ADR-0411).
 // 26 December: website page views may be counted in hourly totals (privacy b078, b090-b092; ADR-0321 amendment 1).
 // 28 December: app purchase records go to the companies that process and measure app sales (privacy b078, b093, b094; ADR-0108 amendment 9). No supplier is named.
+// 30 December: Credit Subscriptions also cover weekly plans, and plans bought in the app are stopped in the app store (terms b019-b021, b024; refund b013; ADR-0108 amendments 13 and 15).
 const amendments0317 = {
-  terms: { keys: [], previousDate: '17 November 2026', currentDate: '26 December 2026' },
-  refund: { keys: [], previousDate: '17 November 2026', currentDate: '26 December 2026' },
+  terms: { keys: [], previousDate: '17 November 2026', currentDate: '30 December 2026' },
+  refund: { keys: [], previousDate: '17 November 2026', currentDate: '30 December 2026' },
   privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087', 'b088', 'b089', 'b090', 'b092', 'b094'], previousDate: '28 October 2026', currentDate: '28 December 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
   aup: { keys: ['b034', 'b035', 'b036', 'b037', 'b038', 'b039', 'b040', 'b041'], previousDate: '7 November 2026', currentDate: '23 December 2026' },
@@ -82,6 +83,7 @@ for (const document of LEGAL_DOCUMENTS) {
         b014: 'Referral rewards: if a friend joins through your referral link and buys their first credit pack, you may earn credits worth 10% of that pack, added to your balance 14 days after their purchase if it has not been refunded or disputed. Referral credits have no cash value, never expire and are never paid out as money. If that purchase is refunded or disputed after the reward was added, the reward is taken back, up to the purchased credits you still hold. Rewards are limited to 20 and 13,400 credits per calendar month, and we may withhold or reverse a reward for self-referral or abuse.',
         b019: 'A Credit Subscription supplies the number of Subscription Credits and charges the monthly USD price displayed when you subscribe, plus any tax shown at checkout. It renews automatically every month until you cancel.',
         b020: 'Subscription Credits are added only after each recurring payment is confirmed. They are used before Free Credits and Credit Pack credits, expire at the end of that paid cycle, and do not roll over. Cancelling renewal does not extend their expiry.',
+        b021: 'You can stop renewal at any time from {inline1}. You will not be charged for another cycle, and the current paid cycle continues until its displayed end date.',
         b023: 'For the initial paid cycle, you may request a full cooling-off refund within 14 days only while none of that cycle’s Subscription Credits has been used. If any of those Credits has been used, you can still stop the next renewal. The server checks eligibility and the refund status is not complete until it is confirmed.',
         b024: 'Before checkout you must expressly accept the recurring price and interval, the number of Credits supplied after each confirmed payment, and the no-rollover expiry. The final price including tax is shown before payment.',
       },
@@ -89,6 +91,7 @@ for (const document of LEGAL_DOCUMENTS) {
         b006: 'Free credits',
         b007: 'The 10 credits granted on sign-up have no cash value, are not refundable in money, and expire 90 days after they are granted if unused. Purchased credits never expire.',
         b011: 'If you joined through someone’s referral link, refunding your first credit pack also reverses the referral reward that purchase earned for them. It does not change your refund.',
+        b013: 'You can stop renewal at any time from {inline1}. Your current Subscription Credits remain available only until the paid cycle ends; they do not roll over.',
         b032: 'Refund requests that indicate abuse of the free-credit grant or the service may be declined.',
       },
       privacy: {
@@ -180,21 +183,33 @@ for (const document of LEGAL_DOCUMENTS) for (const { code } of LOCALES.filter(it
 
 // The word each language uses for a yearly plan, in the blocks of section 3A that name it.
 const yearlyWords = { en: /yearly/, de: /jährlich|Jahres/, es: /anual/, fr: /annuel/, pt: /anual/, ru: /годов/, zh: /每年|年度/, ja: /年額/, ko: /연간/, hi: /वार्षिक/, ar: /السنوي/ };
-// b020: Credits last until the end of the monthly period they were added for.
-const monthlyPeriod = { en: 'monthly period', de: 'monatlichen Zeitraums', es: 'período mensual', fr: 'période mensuelle', pt: 'período mensal', ru: 'месячного периода', zh: '月度周期', ja: '月単位の期間', ko: '월간 기간', hi: 'मासिक अवधि', ar: 'الفترة الشهرية' };
-// b024: the number of Credits is given per month.
-const eachMonth = { en: 'each month', de: 'jeden Monat', es: 'cada mes', fr: 'chaque mois', pt: 'cada mês', ru: 'каждый месяц', zh: '每月', ja: '毎月', ko: '매월', hi: 'हर महीने', ar: 'كل شهر' };
-test('terms: section 3A describes monthly and yearly plans in every language', async () => {
+// The word each language uses for a weekly plan.
+const weeklyWords = { en: /weekly/i, de: /wöchentlich|Wochen/, es: /semanal/, fr: /hebdomadaire/, pt: /semanal/, ru: /недел/, zh: /每周|周度/, ja: /週額|毎週/, ko: /주간|매주/, hi: /साप्ताहिक/, ar: /الأسبوعي/ };
+// b020: Credits last until the end of the weekly or monthly period they were added for.
+const creditPeriod = { en: 'weekly or monthly period', de: 'wöchentlichen oder monatlichen Zeitraums', es: 'período semanal o mensual', fr: 'période hebdomadaire ou mensuelle', pt: 'período semanal ou mensal', ru: 'недельного или месячного периода', zh: '周度或月度周期', ja: '週単位または月単位の期間', ko: '주간 또는 월간 기간', hi: 'साप्ताहिक या मासिक अवधि', ar: 'الفترة الأسبوعية أو الشهرية' };
+// b024: the number of Credits is given per week or month.
+const eachPeriod = { en: 'each week or month', de: 'jede Woche oder jeden Monat', es: 'cada semana o cada mes', fr: 'chaque semaine ou chaque mois', pt: 'cada semana ou em cada mês', ru: 'каждую неделю или каждый месяц', zh: '每周或每月', ja: '毎週または毎月', ko: '매주 또는 매월', hi: 'हर सप्ताह या हर महीने', ar: 'كل أسبوع أو كل شهر' };
+test('terms: section 3A describes weekly, monthly and yearly plans in every language', async () => {
   assert.deepEqual(Object.keys(yearlyWords).sort(), LOCALES.map(locale => locale.code).sort());
   for (const { code } of LOCALES) {
     const { messages } = await legalDocument(code, 'terms');
     for (const key of ['b019', 'b020', 'b023']) assert.match(messages[key], yearlyWords[code], `${code}/${key}`);
-    assert.ok(messages.b020.includes(monthlyPeriod[code]), `${code}/b020`);
-    assert.ok(messages.b024.includes(eachMonth[code]), `${code}/b024`);
+    for (const key of ['b019', 'b020']) assert.match(messages[key], weeklyWords[code], `${code}/${key}`);
+    assert.ok(messages.b020.includes(creditPeriod[code]), `${code}/b020`);
+    assert.ok(messages.b024.includes(eachPeriod[code]), `${code}/b024`);
   }
   const { messages } = await legalDocument('en', 'terms');
   assert.match(messages.b020, /the monthly number of Credits is added at the start of each month of that year/);
   assert.match(messages.b023, /On a yearly plan, this refunds the whole yearly payment\./);
+  assert.match(messages.b019, /Weekly plans are sold only in our mobile app, not on our website\./);
+  assert.match(messages.b020, /that week’s Subscription Credits are added once.*expire at the end of that week/);
+});
+
+test('terms and refund: a plan bought in the app is stopped in the app store, in every language', async () => {
+  for (const { code } of LOCALES) for (const [document, key] of [['terms', 'b021'], ['refund', 'b013']]) {
+    const text = (await legalDocument(code, document)).messages[key];
+    for (const part of ['{inline1}', 'App Store', 'Google Play']) assert.ok(text.includes(part), `${code}/${document}: ${part}`);
+  }
 });
 
 test('binding and chrome catalogs have identical keys/slots/numbers and no duplicates', () => {
