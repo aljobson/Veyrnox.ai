@@ -22,7 +22,7 @@ describe('strip pictures', () => {
         expect(Math.max(...seconds(clip({ in: 290 })))).toBe(299);
     });
     test('lengths read as tenths of a second, then minutes', () => {
-        expect(shortLength(84, 30)).toEqual({ seconds: '2.8' });
+        expect(shortLength(84, 30)).toEqual({ seconds: 2.8 });
         expect(shortLength(30 * 190, 30)).toEqual({ clock: '3:10' });
         expect(shortLength(1799, 30)).toEqual({ clock: '1:00' });
     });
@@ -49,6 +49,10 @@ describe('pulling a trim handle', () => {
         const over = film({ start: 40 }); over.tracks.push({ ...over.tracks[0], id: 'video-9' }); over.video[0].trackId = 'video-9';
         expect(places(pull(over, 'in', 10)?.saved)?.[0]).toEqual([50, 40, 50]);
         expect(places(pull(film(), 'in', 10, false)?.saved)).toEqual([[10, 40, 50], [60, 30, 60]]);
+    });
+    test('a handle already at its limit changes nothing, so there is nothing to undo', () => {
+        expect(pull(film({ in: 0, len: 300 }), 'out', 50)).toBeNull();
+        expect(pull(film({ in: 0 }), 'in', -50)).toBeNull();
     });
     test('the end handle moves the clips after it either way', () => {
         expect(places(pull(film(), 'out', -20)?.saved)).toEqual([[0, 30, 40], [40, 30, 60]]);

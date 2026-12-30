@@ -56,3 +56,26 @@ test('another account never sees the last one\'s pictures', async () => {
     accountChanged();
     expect(stripFrames('f')).toEqual([]);
 });
+test('a strip left half read is finished next time, even if its last turn came and went unread', async () => {
+    let stop = () => {};
+    stop = watchStrip('g', 'file:///g.mp4', () => stop(), player()); await settle();
+    const unread = jest.fn(() => { throw new Error('offline'); });
+    watchStrip('g', 'file:///g.mp4', () => {}, { createPlayer: unread as any })(); await settle();
+    watchStrip('g', 'file:///g.mp4', () => {}, { createPlayer: unread as any })(); await settle();
+    expect(stripFrames('g')).toHaveLength(8);
+    watchStrip('g', 'file:///g.mp4', () => {}, player()); await settle();
+    expect(stripFrames('g')).toHaveLength(40);
+});
+test('a fresher address that arrives while waiting is the one that is read', async () => {
+    let finish = (_: any[]) => {};
+    const slow = player(jest.fn(() => new Promise(resolve => { finish = resolve; })) as any, 0.5), next = player();
+    watchStrip('h', 'file:///h.mp4', () => {}, slow);
+    watchStrip('i', 'https://old', () => {}, next)(); watchStrip('i', 'file:///i.mp4', () => {}, next);
+    await settle(); finish([{}]); await settle();
+    expect(next.createPlayer.mock.calls).toEqual([['file:///i.mp4']]);
+});
+test('pictures that come back in another order still land on their own moments', async () => {
+    const shuffled: Generate = jest.fn(async times => times.map(at => ({ at, requestedTime: at })).reverse());
+    watchStrip('j', 'file:///j.mp4', () => {}, player(shuffled)); await settle();
+    expect(stripFrames('j').every(frame => (frame.image as any).at === frame.seconds)).toBe(true);
+});

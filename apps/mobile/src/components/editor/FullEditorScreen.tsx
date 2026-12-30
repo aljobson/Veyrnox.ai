@@ -59,7 +59,7 @@ import { EditorVersionsSheet } from './EditorVersionsSheet';
 import { Button } from '../ui/Button'; import { AppearanceContext, useAppearance } from '../ui/AppearanceContext';
 import { Icon } from '../ui/Icon';
 import { EditorLoadState, useOpening } from './EditorLoadState';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { BottomBarHeight } from '../../lib/bottomBar';
 import { editorLayoutBudget } from '../../lib/editorLayoutBudget';
@@ -369,8 +369,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         return mediaId.startsWith('j-') ? <JobThumb links={thumbLinks} jobId={mediaId.slice(2)} size={36} />
             : <EditorClipThumb media={media} uri={localMediaUris[mediaId]} cacheKey={projectId} />;
     };
-    const clipStrip = (mediaId: string, tiles: readonly StripTile[]) => timeline.media[mediaId]
-        ? <EditorClipStrip media={timeline.media[mediaId]} uri={localMediaUris[mediaId]} cacheKey={projectId} tiles={tiles} links={thumbLinks} /> : null;
+    const clipStrip = (mediaId: string, tiles: readonly StripTile[], words: { plain: ReactNode; over: ReactNode }) => timeline.media[mediaId]
+        ? <EditorClipStrip media={timeline.media[mediaId]} uri={localMediaUris[mediaId]} cacheKey={projectId} tiles={tiles} links={thumbLinks} {...words} /> : words.plain;
     const placeVoiceover: VoiceoverProps['insert'] = media => {
         const liveTimeline = timelineOf(currentDocument()?.timeline);
         const preferred = targetTrackId && liveTimeline.tracks.some(track => track.id === targetTrackId && track.kind === 'audio') ? targetTrackId : undefined;

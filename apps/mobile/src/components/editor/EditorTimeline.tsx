@@ -2,10 +2,10 @@ import { editorTrackLabel } from '../../lib/editorTrackLabel';
 import { rawText } from '../../lib/i18n/translate';
 import { memo, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
-import { plural, t } from '../../lib/i18n';
+import { formatNumber, plural, t } from '../../lib/i18n';
 import { playSelection } from '../../lib/haptics';
 import { hiddenLabelIds, trimHandleWidth } from '../../lib/editorTimelineLayout';
-import { canTrim, formatTimecode, frameAtX, moveItems, movingSelections, pullTrimHandle, snapTo } from '../../lib/editorTimeline';
+import { canTrim, formatTimecode, frameAtX, mainTrackId, moveItems, movingSelections, pullTrimHandle, snapTo } from '../../lib/editorTimeline';
 import { shortLength, stripTiles, stripWindow, type StripTile } from '../../lib/timelineStrip';
 import { clipAt, type Clip, type Selection, type TextClip, type Timeline, type TrackKind } from '../../lib/nativeEditorModel';
 import { studioColors as colors } from '../../theme';
@@ -22,7 +22,8 @@ type Props = {
     // A sound's cover, shown at the start of its block. Absent: text only.
     clipThumb?(mediaId: string): ReactNode;
     // The pictures of a clip on a video track, laid along it. Absent: text only.
-    clipStrip?(mediaId: string, tiles: readonly StripTile[]): ReactNode;
+    // `plain` is what the block says without pictures, `over` what it says on top of them.
+    clipStrip?(mediaId: string, tiles: readonly StripTile[], words: { plain: ReactNode; over: ReactNode }): ReactNode;
     waveforms?: Readonly<Record<string, readonly number[]>>;
     // Tapping a track name; the screen decides what that does (remove an empty extra track).
     onTrackPress?(trackId: string): void;
@@ -76,8 +77,12 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
                     const name = track.kind === 'text' ? (item as TextClip).text : timeline.media[(item as Clip).mediaId ?? '']?.name || item.id;
                     const size = Math.max(8, item.len * ppf - 2);
                     const mediaId = track.kind === 'text' ? undefined : (item as Clip).mediaId;
-                    const strip = track.kind === 'video' && mediaId ? clipStrip?.(mediaId, stripTiles(item as Clip, timeline.media[mediaId], ppf, size, timeline.fps, shown)) : null;
-                    const length = shortLength(item.len, timeline.fps);
+                    const pictured = track.kind === 'video' && !!mediaId && !!clipStrip;
+                    const length = shortLength(item.len, timeline.fps), covered = coveredLabels.has(item.id);
+                    const plain = <View pointerEvents="none" style={[local.clipBody, active && size >= 96 && local.clipBodySelected]}>{pictured || !mediaId || size < 96 ? null : clipThumb?.(mediaId)}
+                        {covered ? null : <View style={local.clipText}><Text style={styles.clipTitle} numberOfLines={1}>{name}</Text><Text style={styles.clipMeta} numberOfLines={1}>{formatTimecode(item.len, timeline.fps)}</Text></View>}</View>;
+                    const over = covered || size < 72 ? null : <View pointerEvents="none" style={[local.clipBody, active && local.clipBodySelected]}><Text testID={`length-${item.id}`} style={local.length} numberOfLines={1}
+                        maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{'clock' in length ? length.clock : t('editorCore.rulerSeconds', { value1: formatNumber(length.seconds, 1) })}</Text></View>;
                     return <View key={item.id} testID={`clip-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), active && styles.clipSelected]}
                         hitSlop={{ left: Math.max(0, (44 - size) / 2), right: Math.max(0, (44 - size) / 2) }} accessibilityRole="button"
                         accessibilityLabel={rawText(t('editorCore.clipLabel', { name, track: editorTrackLabel(track), start: formatTimecode(item.start, timeline.fps), duration: formatTimecode(item.len, timeline.fps) }))}
@@ -86,11 +91,9 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
                         onAccessibilityAction={event => { if (['moveEarlier', 'moveLater'].includes(event.nativeEvent.actionName)) touch.current.nudge(selection, event.nativeEvent.actionName === 'moveLater' ? 1 : -1); }}
                         onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
                         onResponderTerminationRequest={() => !touch.current.active()} onResponderTerminate={() => touch.current.cancel()}>
-                        {strip}
-                        <View pointerEvents="none" style={[local.clipBody, active && size >= 96 && local.clipBodySelected]}>{strip || !mediaId || size < 96 ? null : clipThumb?.(mediaId)}
-                            {track.kind !== 'text' && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-                                style={local.waveform}>{waveforms[item.id].map((peak, index) => <View key={index} style={[local.waveformBar, { height: Math.max(2, Math.round(30 * peak)) }]} />)}</View> : null}
-                            {coveredLabels.has(item.id) ? null : strip ? size < 72 ? null : <Text testID={`length-${item.id}`} style={local.length} numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{'clock' in length ? length.clock : t('editorCore.rulerSeconds', { value1: length.seconds })}</Text> : <View style={local.clipText}><Text style={styles.clipTitle} numberOfLines={1}>{name}</Text><Text style={styles.clipMeta} numberOfLines={1}>{formatTimecode(item.len, timeline.fps)}</Text></View>}</View>
+                        {pictured ? clipStrip(mediaId, stripTiles(item as Clip, timeline.media[mediaId], ppf, size, timeline.fps, shown), { plain, over }) : plain}
+                        {track.kind !== 'text' && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                            style={[local.waveform, pictured && local.waveformLow]}>{waveforms[item.id].map((peak, index) => <View key={index} style={[local.waveformBar, { height: Math.max(2, Math.round((pictured ? 12 : 30) * peak)) }]} />)}</View> : null}
                     </View>;
                 })}
                 {items.map(item => {
@@ -101,7 +104,8 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
                     return (['in', 'out'] as const).map(edge => <View key={`${item.id}-${edge}`} testID={`trim-${item.id}-${edge}`}
                         style={[local.handle, { width: handleWidth, left: item.start * ppf + (edge === 'in' ? 0 : body - handleWidth), alignItems: edge === 'in' ? 'flex-start' : 'flex-end' }]}
                         accessibilityRole="adjustable" accessibilityLabel={rawText(edge === 'in' ? t('editorCore.trimStart', { name }) : t('editorCore.trimEnd', { name }))}
-                        accessibilityValue={{ text: formatTimecode(edge === 'in' ? item.start : item.start + item.len, timeline.fps) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+                        // A film clip closes up when its start is trimmed, so its place never changes: say where in its file it starts.
+                        accessibilityValue={{ text: formatTimecode(edge === 'out' ? item.start + item.len : centred && track.id === mainTrackId(timeline) ? (item as Clip).in ?? 0 : item.start, timeline.fps) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                         onAccessibilityAction={event => touch.current.trim(selection, edge, event.nativeEvent.actionName === 'increment' ? 1 : -1)}
                         onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row, edge)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
                         onResponderTerminationRequest={() => false} onResponderTerminate={() => touch.current.cancel()}><View pointerEvents="none" testID={`grip-${item.id}-${edge}`} style={[local.grip, edge === 'in' ? local.gripIn : local.gripOut, { width: Math.min(GRIP, handleWidth) }]}><View style={local.gripLine} /></View></View>);
@@ -203,7 +207,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
         move(event);
         const g = gesture.current;
         if (g?.active && g.saved) onApply(g.saved);
-        else if (g && !g.abandoned && Math.hypot(event.nativeEvent.pageX - g.x, event.nativeEvent.pageY - g.y) < 8) onSelect(g.selection);
+        else if (g && !g.edge && !g.abandoned && Math.hypot(event.nativeEvent.pageX - g.x, event.nativeEvent.pageY - g.y) < 8) onSelect(g.selection);
         cancel();
     };
     const commit = (next: Timeline | null) => { if (next) onApply(next); };
@@ -298,6 +302,8 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
 const local = StyleSheet.create({
     clipBody: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }, clipBodySelected: { paddingLeft: GRIP }, clipText: { flexShrink: 1 },
     waveform: { position: 'absolute', left: 2, right: 2, top: 5, bottom: 5, flexDirection: 'row', alignItems: 'center', gap: 1, opacity: .45, overflow: 'hidden' },
+    // Under the pictures' lower edge, so the sound can still be cut by eye without hiding them.
+    waveformLow: { top: undefined, bottom: 1, height: 14, alignItems: 'flex-end', opacity: .8 },
     waveformBar: { flex: 1, minWidth: 1, maxWidth: 3, borderRadius: 1, backgroundColor: colors.text },
     container: { flexDirection: 'row', direction: 'ltr' }, headers: { width: 116 }, headersCompact: { width: LEAD, paddingEnd: 4 }, newLayerRow: { alignItems: 'flex-end', justifyContent: 'center' },
     newLayer: { height: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, marginEnd: 4, borderRadius: 14, backgroundColor: colors.surface },

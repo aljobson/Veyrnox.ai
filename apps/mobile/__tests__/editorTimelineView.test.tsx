@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { EditorTimeline, type ClipRangeBand } from '../src/components/editor/EditorTimeline';
@@ -149,9 +149,9 @@ test('a trimmed clip changes size under the finger, is saved once, and goes back
     expect(width()).toBe(198); await call('trim-v1-out', 'onResponderTerminate');
     expect(width()).toBe(178); expect(onApply).not.toHaveBeenCalled();
 });
-test('touching a trim handle without pulling it saves nothing', async () => {
+test('touching a trim handle without pulling it saves nothing and keeps the selection', async () => {
     await render(); await call('trim-v1-out', 'onResponderGrant'); await call('trim-v1-out', 'onResponderRelease');
-    expect(onApply).not.toHaveBeenCalled();
+    expect(onApply).not.toHaveBeenCalled(); expect(onSelect).not.toHaveBeenCalled();
 });
 test('in the simple view, pulling the start of a film clip closes the gap when the finger lifts', async () => {
     timeline.video = [{ ...timeline.video[0], start: 0 }, { ...timeline.video[0], id: 'v2', start: 90 }];
@@ -163,7 +163,7 @@ test('in the simple view, pulling the start of a film clip closes the gap when t
     expect(onApply.mock.calls[0][0].video.map((c: any) => [c.start, c.in, c.len])).toEqual([[0, 40, 80], [80, 30, 90]]);
 });
 test('a video clip shows its pictures and length instead of its file name; without pictures the name stays', async () => {
-    const strip = jest.fn((_media: string, _tiles: readonly unknown[]) => <View testID="strip" />);
+    const strip = jest.fn((_media: string, _tiles: readonly unknown[], words: { plain: ReactNode; over: ReactNode }) => <>{words.over}</>);
     const show = (clipStrip?: typeof strip) => act(async () => root.render(<EditorTimeline timeline={timeline} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} clipStrip={clipStrip}
         onSeek={onSeek} onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
     const says = (text: string) => node('clip-v1').queryAll(n => n.children.includes(text)).length > 0;

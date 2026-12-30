@@ -3,7 +3,7 @@ import { subscribeCacheUser } from './appCache';
 import { loadVideo, timeout, type FrameDeps } from './chatVideoFrames';
 
 export type StripFrame = { seconds: number; image: VideoThumbnail };
-type Entry = { frames: readonly StripFrame[]; listeners: Set<() => void>; state: 'idle' | 'queued' | 'done' };
+type Entry = { frames: readonly StripFrame[]; listeners: Set<() => void>; state: 'idle' | 'queued' | 'done'; uri: string };
 type Deps = Pick<FrameDeps, 'createPlayer'>;
 
 const MAX_FRAMES = 96, MIN_SPACING = 0.5, BATCH = 8, KEPT_FILES = 6;
@@ -37,29 +37,42 @@ export function nearestFrame(frames: readonly StripFrame[], seconds: number): St
 
 const publish = (entry: Entry, frames: readonly StripFrame[]) => { entry.frames = frames; entry.listeners.forEach(listener => listener()); };
 
-async function read(entry: Entry, uri: string, deps?: Deps) {
+/** The moment a picture was asked for. Pictures may come back in another order than asked. */
+const momentOf = (image: VideoThumbnail, index: number, batch: readonly number[]) => Number.isFinite(image.requestedTime)
+    ? batch.reduce((best, at) => Math.abs(at - image.requestedTime) < Math.abs(best - image.requestedTime) ? at : best) : batch[index];
+
+async function read(entry: Entry, deps?: Deps) {
+    // The newest address: a local copy or a fresh link may have arrived while this waited its turn.
+    const { uri } = entry;
     let player: Awaited<ReturnType<typeof loadVideo>> | undefined;
-    let left = 0;
+    let complete = false;
     try {
         if (!entry.listeners.size) return;
         player = await loadVideo(uri, deps);
         const have = new Set(entry.frames.map(frame => frame.seconds));
         const times = stripTimes(player.duration).filter(seconds => !have.has(seconds));
-        left = times.length;
         for (let at = 0; at < times.length; at += BATCH) {
             // Nobody is looking any more. What was read is kept, and the rest is read next time.
             if (!entry.listeners.size) return;
-            const batch = times.slice(at, at + BATCH);
+            const batch = times.slice(at, at + BATCH).sort((a, b) => a - b);
             // One unreadable moment fails its whole batch; the others still fill the strip.
-            const images = await timeout(player.generateThumbnailsAsync([...batch], { maxWidth: 132, maxHeight: 132 })).catch(() => []);
-            left -= batch.length;
-            if (images.length === batch.length) publish(entry, [...entry.frames, ...images.map((image, index) => ({ seconds: batch[index], image }))]);
+            const images = await timeout(player.generateThumbnailsAsync(batch, { maxWidth: 132, maxHeight: 132 })).catch(() => []);
+            if (images.length === batch.length) publish(entry, [...entry.frames, ...images.map((image, index) => ({ seconds: momentOf(image, index, batch), image }))]);
         }
-    } catch { /* The clip keeps its plain block; opening the project again retries. */ }
+        const read = new Set(entry.frames.map(frame => frame.seconds));
+        complete = read.size > 0 && times.every(seconds => read.has(seconds));
+    } catch { /* The clip keeps its name; the next look at it tries again. */ }
     finally {
         player?.release();
-        entry.state = left === 0 && entry.frames.length ? 'done' : 'idle';
+        entry.state = complete ? 'done' : 'idle';
+        if (!complete && entry.uri !== uri && entry.listeners.size) enqueue(entry, deps);
     }
+}
+
+function enqueue(entry: Entry, deps?: Deps) {
+    entry.state = 'queued';
+    queue.push(() => read(entry, deps));
+    void drain();
 }
 
 function forgetOld() {
@@ -71,14 +84,11 @@ export const stripFrames = (key: string): readonly StripFrame[] => entries.get(k
 
 export function watchStrip(key: string, uri: string, listener: () => void, deps?: Deps): () => void {
     if (!watchingAccount) { watchingAccount = true; subscribeCacheUser(clearStrips); }
-    const entry: Entry = entries.get(key) ?? { frames: NONE, listeners: new Set(), state: 'idle' };
+    const entry: Entry = entries.get(key) ?? { frames: NONE, listeners: new Set(), state: 'idle', uri };
+    entry.uri = uri;
     entries.delete(key); entries.set(key, entry);
     entry.listeners.add(listener);
-    if (entry.state === 'idle') {
-        entry.state = 'queued';
-        queue.push(() => read(entry, uri, deps));
-        void drain();
-    }
+    if (entry.state === 'idle') enqueue(entry, deps);
     return () => { entry.listeners.delete(listener); forgetOld(); };
 }
 

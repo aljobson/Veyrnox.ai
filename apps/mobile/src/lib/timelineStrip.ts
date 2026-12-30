@@ -27,9 +27,9 @@ export function stripTiles(clip: Clip, media: Pick<Media, 'frames'> | undefined,
 }
 
 /** A clip's length as the timeline prints it: tenths under a minute, then minutes and seconds. */
-export function shortLength(frames: number, fps: number): { seconds: string } | { clock: string } {
+export function shortLength(frames: number, fps: number): { seconds: number } | { clock: string } {
     const seconds = frames / fps;
-    if (seconds < 59.95) return { seconds: seconds.toFixed(1) };
+    if (seconds < 59.95) return { seconds: Math.round(seconds * 10) / 10 };
     const whole = Math.round(seconds);
     return { clock: `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}` };
 }
