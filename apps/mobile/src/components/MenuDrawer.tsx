@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { fetchProfile, type Profile } from '../lib/auth/accountCalls';
 import { HEADER_MAX_FONT_SCALE, MIN_TARGET } from '../lib/a11y';
 import { t } from '../lib/i18n';
+import { fetchReferrals, topPercent } from '../lib/referrals';
 import { HOME_ICON, MENU_FOOTER, MENU_SECTIONS, activeItemKey } from '../lib/menu';
 import { SHARED_MENU_SECTIONS, sharedNavEnabled } from '../lib/sharedNav';
 import { ThemeButton } from './HeaderChips';
@@ -20,8 +21,6 @@ import { type Palette } from '../theme';
 import { Logo } from './Logo';
 
 const DRAWER_MAX = 320;
-// The top step of the referral share (ADR-0411); the screen it opens shows the live terms.
-const REFER_TOP_PERCENT = 15;
 
 // The hamburger in the tab header. It opens a left drawer shaped like the web app's sidebar: your account on top, then
 // the grouped menu with an icon on every row and the current screen lit. Plain React Native (Modal and Animated) and
@@ -55,7 +54,7 @@ export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClos
     const palette = useToolColors();
     const pathname = usePathname();
     const insets = useSafeAreaInsets();
-    const { getAccessToken } = useAuth();
+    const { api, getAccessToken } = useAuth();
     const { width } = useWindowDimensions();
     const drawerWidth = Math.min(DRAWER_MAX, Math.round(width * 0.84));
     const slide = useRef(new Animated.Value(0)).current;
@@ -66,6 +65,7 @@ export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClos
     const drag = useRef(new Animated.Value(0)).current;
     const closeSign = I18nManager.isRTL ? 1 : -1;
     const [profile, setProfile] = useState<Profile | null>(null);
+    const [referPercent, setReferPercent] = useState<number | null>(null);
     const active = activeItemKey(pathname);
 
     useEffect(() => {
@@ -104,6 +104,16 @@ export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClos
             live = false;
         };
     }, [open, profile, getAccessToken]);
+
+    // The live referral terms (ADR-0411). The card stays hidden while the programme is off or the terms are unread.
+    useEffect(() => {
+        if (!open || referPercent) return;
+        let live = true;
+        fetchReferrals(api).then((info) => live && setReferPercent(topPercent(info)), () => undefined);
+        return () => {
+            live = false;
+        };
+    }, [open, referPercent, api]);
 
     const go = (href: string) => {
         onClose();
@@ -177,17 +187,17 @@ export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClos
                             ))}
                         </View>
                     </ScrollView>
-                    <ReferCard onPress={() => go('/referrals')} />
+                    {referPercent ? <ReferCard percent={referPercent} onPress={() => go('/referrals')} /> : null}
                 </Animated.View>
             </View>
         </Modal>
     );
 }
 
-function ReferCard({ onPress }: { onPress: () => void }) {
+function ReferCard({ percent, onPress }: { percent: number; onPress: () => void }) {
     const styles = useThemedStyles(sheets);
     const label = t('menu.refer');
-    const hint = t('menu.referHint', { percent: REFER_TOP_PERCENT });
+    const hint = t('menu.referHint', { percent });
     return (
         <Button label={label} variant="tertiary" accessibilityRole="link" accessibilityLabel={rawText(`${label}. ${hint}`)} style={styles.refer} onPress={onPress}>
             <Icon name="gift" tint={styles.accentInk.color} />
