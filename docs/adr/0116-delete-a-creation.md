@@ -103,3 +103,17 @@ Proof: `scripts/test-job-deletion.mjs` now deletes settled jobs whose request is
 the Music checks. Run on staging inside a transaction that rolled back: a stored image job with an
 accepted request deleted and queued its file; a Music job answered `USED_BY_MUSIC`; `UNKNOWN` still
 answered `IN_PROGRESS`; `REJECTED` deleted.
+
+## Amendment (2026-12-30): the Library is the record, Songs owns the song
+
+The Music area's own library is now called **Songs**. The main Library stays the full list of what an account
+made and what it cost, songs included. So the two agree:
+
+- `GET /api/v1/jobs` and `/jobs/:id` add `music_song: { id, trashed }` to a job that is a saved song version or
+  a split of a song. When two songs share one file, one that is not in Trash wins.
+- A job with `music_song` shows "Open in Songs" where Delete was. `used_by_music` still guards the server.
+- A song in the Songs Trash is left out of the Library and of every "choose from Library" list, and returns when
+  it is restored. Trash changes no file, job or ledger row; the charge stays in the credit history.
+- The Audio filter is two: Songs, and Sounds & voices (`lib/audioHalf.mjs`, shared by the web and the app).
+
+The Library star and the Songs like stay separate: one song can be several Library cards.

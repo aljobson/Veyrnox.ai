@@ -19,7 +19,7 @@ const LINKS = [
   { href: '/app/music/create', labelKey: 'app.create.workflow.song.label', key: 'create', icon: 'song' },
   { href: '/app/music/videos/new', labelKey: 'app.music.video.new.title', key: 'videos', icon: 'video', videos: true },
   { href: '/app/music/beats', labelKey: 'app.music.beat.shell.editor', key: 'editor', icon: 'studio', editor: true },
-  { href: '/app/music/library', labelKey: 'app.music.beat.ui.library', key: 'library', icon: 'library', library: true },
+  { href: '/app/music/library', labelKey: 'app.music.beat.shell.library', key: 'library', icon: 'library', library: true },
 ];
 
 // The pages the one Create box is drawn on (ADR-0406): its own choices replace the first two links here.

@@ -42,6 +42,8 @@ interface Props {
     readonly onReuse: () => void;
     /** Given only for a finished creation: the Delete button, a long-press and the VoiceOver action all ask before deleting. */
     readonly onDelete?: () => void;
+    /** Given for a saved song in place of Delete: it is managed in Songs. */
+    readonly onOpenSong?: () => void;
 }
 
 // One pulse when a creation becomes a favourite: up to this scale and back.
@@ -49,7 +51,7 @@ const STAR_PULSE = 1.06;
 
 // One creation in the Library: what it is, its state, its price, when its file goes, and the actions that apply.
 // A failed job says how many credits came back; a file near the end of its life says when.
-export function LibraryItem({ models = [], job, musicVideo = false, facts, retentionKnown, now, name, kind, grid, columns = 2, starred, canSchedule, canReuse, canAsk, onAsk, onOpen, onStar, onSchedule, onReuse, media, audioSeek, onDelete }: Props) {
+export function LibraryItem({ models = [], job, musicVideo = false, facts, retentionKnown, now, name, kind, grid, columns = 2, starred, canSchedule, canReuse, canAsk, onAsk, onOpen, onStar, onSchedule, onReuse, media, audioSeek, onDelete, onOpenSong }: Props) {
     const styles = useThemedStyles(sheets);
     const status = rowStatus(job);
     const shotOnly = musicVideo && job.music_video?.part === 'shot';
@@ -111,7 +113,8 @@ export function LibraryItem({ models = [], job, musicVideo = false, facts, reten
                     <Button variant="tertiary" accessibilityRole="button" accessibilityLabel={rawText(t('library.favouriteLabel', { name }))} accessibilityState={{ selected: starred }} onPress={toggleStar} label={t('library.favouriteLabel', { name })} icon={starred ? 'starFill' : 'star'} iconOnly style={columns > 2 && grid ? styles.tight : undefined} />
                 </Animated.View>
                 {onDelete ? <Button variant="tertiary" accessibilityLabel={rawText(`${t('job.delete')} ${name}`)} onPress={onDelete} label={t('job.delete')} icon="trash" iconOnly style={columns > 2 && grid ? styles.tight : undefined} /> : null}
-                {/* A half-width tile keeps the star and Delete only; Schedule, Ask and Reuse are on the creation's own screen. */}
+                {onOpenSong ? <Button variant={grid ? 'tertiary' : 'secondary'} accessibilityLabel={rawText(`${t('library.openInSongs')}, ${name}`)} onPress={onOpenSong} label={t('library.openInSongs')} icon="vinylRecord" iconOnly={grid} style={columns > 2 && grid ? styles.tight : undefined} /> : null}
+                {/* A half-width tile keeps the star and Delete (or Songs) only; Schedule, Ask and Reuse are on the creation's own screen. */}
                 {canSchedule && !grid ? (
                     <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('library.scheduleLabel', { name }))} onPress={onSchedule} label={t('library.schedule')} />
                 ) : null}

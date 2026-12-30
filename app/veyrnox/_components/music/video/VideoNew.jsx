@@ -407,7 +407,7 @@ function VideoForm({ account, initialSong, beats, speech, models, ownAudio, onSt
           <PromptAssetPicker
             accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
             assets={visualReference ? [{ id: 'visual-reference', kind: 'image', label: visualReference.label, fromLibrary: visualReference.fromLibrary, detail: 'Authorised visual reference', previewUrl: visualReference.url }] : []}
-            hint="Attach an image you own or may use beside the prompt. It stays in this browser draft; paid rendering still uses the written direction and selected Music Library song."
+            hint="Attach an image you own or may use beside the prompt. It stays in this browser draft; paid rendering still uses the written direction and the song you selected."
             label={visualReference ? 'Replace visual reference' : 'Attach your visual'}
             onChoose={chooseVisualReference}
             onLibrary={() => setPickingVisual(true)}

@@ -2,7 +2,7 @@ import type { AssetLink } from './libraryMedia';
 import { shapeOrientation } from './videoShape';
 import { formatNumber } from './i18n';
 import { POLICIES, type Cache } from './cache';
-import { jobKind } from './jobKind';
+import { jobAudioHalf, jobKind } from './jobKind';
 import { publicModelId, publicModelName } from './publicModelIds';
 import { kindOf, type CatalogModel, type Job, type JobState, type Kind } from './media';
 
@@ -11,7 +11,7 @@ import { kindOf, type CatalogModel, type Job, type JobState, type Kind } from '.
 
 export const STATE_FILTERS = ['all', 'succeeded', 'running', 'queued', 'failed'] as const;
 export type StateFilter = (typeof STATE_FILTERS)[number];
-export const KIND_FILTERS = ['all', 'image', 'video', 'audio'] as const;
+export const KIND_FILTERS = ['all', 'image', 'video', 'music', 'sound'] as const;
 export type KindFilter = (typeof KIND_FILTERS)[number];
 export const VIEWS = ['grid', 'list'] as const;
 export type View = (typeof VIEWS)[number];
@@ -36,18 +36,24 @@ export interface Filters {
     readonly favourites: readonly string[] | null;
 }
 
-export function filterJobs(jobs: readonly Job[], f: Filters, kinds: ReadonlyMap<string, Kind>): Job[] {
+// The type filter a creation answers to: its kind, with audio told apart as songs or as sound effects and voices.
+function filterKind(job: Job, kinds: ReadonlyMap<string, Kind>, models: readonly CatalogModel[]): KindFilter | undefined {
+    const kind = jobKind(job, kinds);
+    return kind === 'audio' ? jobAudioHalf(job, models) : kind;
+}
+
+export function filterJobs(jobs: readonly Job[], f: Filters, kinds: ReadonlyMap<string, Kind>, models: readonly CatalogModel[] = []): Job[] {
     return jobs.filter(
         (j) => (f.state === 'all' || (j.state === (f.state as JobState)
             // A video's card that only a shot stands for: one finished or failed shot is not the video's state.
-            && !(j.member_ids && j.music_video?.part === 'shot' && (j.state === 'succeeded' || j.state === 'failed')))) && (f.kind === 'all' || jobKind(j, kinds) === f.kind) && (f.kind !== 'video' || !f.shape || f.shape === 'all' || shapeOrientation(j) === f.shape) && (!f.favourites || (j.member_ids ?? [j.job_id]).some(id => f.favourites!.includes(id))),
+            && !(j.member_ids && j.music_video?.part === 'shot' && (j.state === 'succeeded' || j.state === 'failed')))) && (f.kind === 'all' || filterKind(j, kinds, models) === f.kind) && (f.kind !== 'video' || !f.shape || f.shape === 'all' || shapeOrientation(j) === f.shape) && (!f.favourites || (j.member_ids ?? [j.job_id]).some(id => f.favourites!.includes(id))),
     );
 }
 
 // A shape filter hides unknown rows, so measure the loaded window before applying it.
-export function shapeMeasurementIds(jobs: readonly Job[], filters: Filters, kinds: ReadonlyMap<string, Kind>, visibleIds: readonly string[]): string[] {
+export function shapeMeasurementIds(jobs: readonly Job[], filters: Filters, kinds: ReadonlyMap<string, Kind>, visibleIds: readonly string[], models: readonly CatalogModel[] = []): string[] {
     const shapeActive = filters.kind === 'video' && filters.shape && filters.shape !== 'all';
-    return filterJobs(jobs, { ...filters, shape: 'all' }, kinds)
+    return filterJobs(jobs, { ...filters, shape: 'all' }, kinds, models)
         .filter(job => shapeActive || visibleIds.includes(job.job_id)).map(job => job.job_id);
 }
 

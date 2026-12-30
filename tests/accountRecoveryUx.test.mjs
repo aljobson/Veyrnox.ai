@@ -101,7 +101,7 @@ function libraryHtml({ hydrated, actor }) {
   mocks['../../_lib/useOwnerProofModels.js'].useOwnerProofCatalogState = models => ({ models, canReview: false });
   mocks['../../_lib/useOlderLibraryJobs'].useOlderLibraryJobs = () => ({});
   mocks['../../_lib/libraryFilter'].filterRows = () => [];
-  mocks['../../_lib/musicVideoGroup.mjs'].collapseMusicVideos = rows => rows;
+  mocks['../../_lib/libraryFilter'].libraryItems = rows => rows;
   mocks['../../_lib/useLibraryShapes'].useLibraryShapes = rows => rows;
   const { default: Library } = component(path, mocks);
   const previous = globalThis.window;

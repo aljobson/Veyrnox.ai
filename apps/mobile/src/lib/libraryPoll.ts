@@ -8,7 +8,7 @@ export function applyStatus(jobs: Job[], id: string, status: Awaited<ReturnType<
     const next = jobs.map(j => {
         if (j.job_id !== id || keys.every(k => j[k] === status[k])) return j;
         changed = true;
-        return { ...j, state: status.state, credits: status.credits, refunded: status.refunded, error_code: status.error_code };
+        return { ...j, state: status.state, credits: status.credits, refunded: status.refunded, error_code: status.error_code, ...(status.music_song ? { music_song: status.music_song } : {}) };
     });
     return changed ? next : jobs;
 }

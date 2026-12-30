@@ -9,7 +9,7 @@ const kindOf = mime => (mime?.startsWith('video/') ? 'video' : mime?.startsWith(
 /** The account's generated videos and sounds, newest first: [{ jobId, label, kind }]. */
 export async function listLibraryMedia(fetcher, { limit = 30, concurrency = 6, includeImages = false, onUnavailable = () => {} } = {}) {
     const page = await fetcher(`/jobs?limit=${limit}`);
-    const jobs = (Array.isArray(page?.jobs) ? page.jobs : []).filter(j => j && j.has_asset && typeof j.job_id === 'string');
+    const jobs = (Array.isArray(page?.jobs) ? page.jobs : []).filter(j => j && j.has_asset && !j.music_song?.trashed && typeof j.job_id === 'string');
     const found = new Array(jobs.length).fill(null);
     let next = 0;
     async function worker() {

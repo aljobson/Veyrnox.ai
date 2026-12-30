@@ -19,6 +19,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { VeyCharacter } from '../../../components/VeyCharacter';
 import { JobProvenance } from '../../../components/JobProvenance';
 import { StemList } from '../../../components/StemList';
+import { songHref } from '../../../lib/music/video/library';
 import { videoGateway } from '../../../lib/music/video/client';
 import { findJoinedVideo, JOIN_MODEL_ID } from '../../../lib/music/video/jobLookup';
 import { deleteConfirmMessage, editsUsing } from '../../../lib/editsUsing';
@@ -86,6 +87,8 @@ export default function JobScreen() {
     // A stem-splitting job has six tracks instead of one file.
     const [stems, setStems] = useState<string[]>([]);
     const [modelId, setModelId] = useState<string | null>(null);
+    // Songs owns a saved song: it is opened there, and Delete here would only be refused (used_by_music).
+    const [song, setSong] = useState<string | null>(null);
     const [retired, setRetired] = useState<RetiredModel | undefined>(undefined);
     const [lookup, setLookup] = useState<'pending' | 'file' | 'held' | 'missing' | 'failed'>('pending');
     const [now, setNow] = useState(Date.now);
@@ -133,7 +136,7 @@ export default function JobScreen() {
     useEffect(() => {
         setError(false); setPollEnded(false); setJoinUnsure(false);
         joinedVideo.current = null;
-        setVideoOf(null);
+        setVideoOf(null); setSong(null);
         setFailedJob(null);
         setHeld(false); setAsset(null); setStems([]); setExpiresAt(null); setLookup('pending');
         setResultReady(false);
@@ -188,6 +191,7 @@ export default function JobScreen() {
                 }
                 if (job) {
                     setModelId(job.model_id);
+                    setSong(job.music_song?.id ?? null);
                     setRetired(job.model_name && job.output_kind ? { name: job.model_name, kind: job.output_kind } : undefined);
                     if (final === 'failed' && job.error_code !== 'user_cancelled') setFailedJob(job);
                     if (job.error_code === 'user_cancelled' && job.refunded === true) {
@@ -426,6 +430,7 @@ export default function JobScreen() {
                         </>
                     ) : null}
                     {videoOf ? <Button variant="secondary" label={t('app.music.video.library.open')} onPress={() => router.push({ pathname: '/music/videos/[id]', params: { id: videoOf } })} /> : null}
+                    {song ? <Button variant="secondary" icon="vinylRecord" label={t('library.openInSongs')} onPress={() => router.push(songHref(song))} /> : null}
                     {next.edit || next.publish || next.makeAnother || next.reuse
                         ? <Text variant="title3" tone="primary" style={styles.nextTitle} accessibilityRole="header">{t('job.next.title')}</Text> : null}
                     <ToolGrid items={[
@@ -443,8 +448,8 @@ export default function JobScreen() {
                     <Link href={{ pathname: '/report', params: { kind: 'job', id } }} asChild>
                         <Button variant="tertiary" accessibilityRole="button" icon="flag" label={t('job.report')} />
                     </Link>
-                    <HoldToConfirmButton icon="trash" disabled={deleting} label={deleting ? t('job.deleting') : t('job.holdToDelete')} hint={t('job.holdToDeleteHint')}
-                        onConfirm={() => void confirmDelete(true)} onTap={() => setNote(t('job.holdToDeleteTap'))} onAccessibilityActivate={() => void confirmDelete()} />
+                    {song ? null : <HoldToConfirmButton icon="trash" disabled={deleting} label={deleting ? t('job.deleting') : t('job.holdToDelete')} hint={t('job.holdToDeleteHint')}
+                        onConfirm={() => void confirmDelete(true)} onTap={() => setNote(t('job.holdToDeleteTap'))} onAccessibilityActivate={() => void confirmDelete()} />}
                 </ScrollView>
             ) : null}
         </View>

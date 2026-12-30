@@ -3,7 +3,7 @@ export default {
     'libsrc.choose': 'Choose from Library',
     'libsrc.chooseLabel': 'Choose {kind} from your Library for {slot}',
     'libsrc.title': 'Your Library',
-    'libsrc.title.music': 'Your music',
+    'libsrc.title.music': 'Songs',
     'libsrc.title.sound': 'Your sounds',
     'libsrc.older': 'Show older creations',
     'libsrc.empty': 'You have no finished {kind} in your Library yet.',

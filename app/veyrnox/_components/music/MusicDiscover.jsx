@@ -135,10 +135,10 @@ function SampleMixLab({ beat, mix, mixName, savedMixId, saveNotice, playing, pro
           <label htmlFor="sample-mix-name" className="min-w-0 flex-1 text-xs font-bold text-vx-fg-muted">Mix name
             <input id="sample-mix-name" value={mixName} onChange={(event) => onNameChange(event.target.value)} maxLength={64} placeholder={`${beat.title} mix`} className="mt-2 min-h-12 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" />
           </label>
-          <button type="button" onClick={onSave} className="min-h-12 shrink-0 rounded-full border border-vx-accent px-5 font-extrabold text-vx-accent hover:bg-vx-accent/10">{savedMixId ? 'Update saved mix' : 'Save to Music Library'}</button>
+          <button type="button" onClick={onSave} className="min-h-12 shrink-0 rounded-full border border-vx-accent px-5 font-extrabold text-vx-accent hover:bg-vx-accent/10">{savedMixId ? 'Update saved mix' : 'Save to Songs'}</button>
           <Link href={{ pathname: '/app/music/create', query }} className="vx-press inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-vx-accent px-6 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover">Use this mix</Link>
         </div>
-        {saveNotice ? <p role={saveNotice.kind === 'error' ? 'alert' : 'status'} className={`mt-3 text-sm font-bold ${saveNotice.kind === 'error' ? 'text-vx-danger' : 'text-vx-accent'}`}>{saveNotice.text}{saveNotice.kind === 'success' ? <> · <Link href="/app/music/library" className="underline underline-offset-4">Open Music Library</Link></> : null}</p> : null}
+        {saveNotice ? <p role={saveNotice.kind === 'error' ? 'alert' : 'status'} className={`mt-3 text-sm font-bold ${saveNotice.kind === 'error' ? 'text-vx-danger' : 'text-vx-accent'}`}>{saveNotice.text}{saveNotice.kind === 'success' ? <> · <Link href="/app/music/library" className="underline underline-offset-4">Open Songs</Link></> : null}</p> : null}
       </div>
     </section>
   );
@@ -236,7 +236,7 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
       if (!saved) throw new Error('invalid_mix');
       setActiveSavedMixId(saved.id);
       setMixName(saved.name);
-      setSaveNotice({ kind: 'success', text: 'Saved. You can reopen, edit, or use this recipe from Music Library' });
+      setSaveNotice({ kind: 'success', text: 'Saved. You can reopen, edit, or use this recipe from Songs' });
       window.dispatchEvent(new Event(MUSIC_SAVED_MIXES_CHANGED));
     } catch {
       setSaveNotice({ kind: 'error', text: 'This mix could not be saved in this browser. Your current settings are still here.' });

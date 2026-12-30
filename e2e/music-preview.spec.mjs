@@ -94,7 +94,7 @@ test('F02-H1 enables the preview, creates a track, plays and reopens it', async 
   await audio.evaluate((element) => element.pause());
 
   await musicLibraryNavLink(page).click();
-  await expect(page.getByRole('heading', { name: 'Music Library' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Songs', exact: true, level: 1 })).toBeVisible();
   await expect(page.getByText('45 preview credits')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Music versions' }).getByRole('article')).toHaveCount(1);
   await accessibility(page);
@@ -236,7 +236,7 @@ test('F03-H1 Lyrics preserves lyrics, style and title through Library search', a
   await page.getByRole('button', { name: /create music · 5 cr/i }).click();
   await expect(page.getByTestId('music-candidate-Track')).toHaveAttribute('data-status', 'ready', { timeout: 8_000 });
   await musicLibraryNavLink(page).click();
-  await page.getByRole('searchbox', { name: 'Search Music Library' }).fill('Harbour');
+  await page.getByRole('searchbox', { name: 'Search songs' }).fill('Harbour');
   await expect(page.getByRole('link', { name: 'Harbour Frame' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Ready' }).click();
   await expect(page.getByRole('region', { name: 'Music versions' }).getByRole('article')).toHaveCount(1);
@@ -256,7 +256,7 @@ test('F12-E1 Library filters, empty search and unknown detail are honest', async
   await freshPreview(page);
   await page.goto('/app/music/library');
   await expect(page.getByRole('heading', { name: 'No private tracks yet.' })).toBeVisible();
-  await page.getByRole('searchbox', { name: 'Search Music Library' }).fill('nothing');
+  await page.getByRole('searchbox', { name: 'Search songs' }).fill('nothing');
   await expect(page.getByRole('heading', { name: 'No private tracks yet.' })).toBeVisible();
   await page.goto('/app/music/songs/not-here');
   await expect(page.getByRole('heading', { name: 'This version is not in this browser.' })).toBeVisible();
