@@ -202,7 +202,9 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
               <AskAboutThis row={row} className={MENU_ITEM} />
               {row.mime_type?.startsWith('video/') && <Seedance25Actions models={models} assetId={row.job_id} />}
               <ReportAsset row={row} className={MENU_ITEM} />
-              {onDeleted ? <DeleteCreation row={row} name={title} onDeleted={onDeleted} bare /> : null}
+              {/* Songs owns a saved song, so it is trashed there: a Delete here would only be refused (used_by_music). */}
+              {row.music_song ? <Link href={`/app/music/songs/${row.music_song.id}`} data-testid="library-open-song" className={MENU_ITEM}>{t('app.library.openInSongs')}</Link>
+                : onDeleted ? <DeleteCreation row={row} name={title} onDeleted={onDeleted} bare /> : null}
               {retention && !retentionOnCard ? <p className="mt-1 border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{retention.text}</p> : null}
             </LibraryCardMenu>
           ) : row.state === 'failed' && (retryHref || failedDelete) ? (

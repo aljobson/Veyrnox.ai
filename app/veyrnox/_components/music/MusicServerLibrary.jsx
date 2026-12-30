@@ -200,8 +200,8 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-semibold text-vx-accent">Private server Library</p>
-          <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Music Library</h1>
+          <p className="text-sm font-semibold text-vx-accent">Private to you</p>
+          <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Songs</h1>
           <p className="mt-3 max-w-2xl text-vx-fg-body">Find, play and organize every completed private version.</p>
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end"><p className="font-vx-mono text-sm text-vx-fg-muted">{library.songs.length} owned {library.songs.length === 1 ? 'version' : 'versions'}</p>{voicesEnabled ? <Link data-testid="music-voices-link" href="/app/music/voices" className="min-h-10 rounded-full border border-vx-accent px-4 py-2 text-sm font-bold text-vx-accent">Verify your voice</Link> : null}</div>
@@ -245,7 +245,7 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
             <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} className={`rounded-full px-3 py-2 ${view === 'grid' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Grid</button>
             {tabsEnabled ? <button type="button" aria-pressed={view === 'waveform'} onClick={() => setView('waveform')} className={`rounded-full px-3 py-2 ${view === 'waveform' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Waveform</button> : null}
           </div></> : null}
-          {!['uploads', 'history', 'hooks', 'covers'].includes(collection) ? <><label className="sr-only" htmlFor="server-music-library-search">Search Music Library</label><input id="server-music-library-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={collection === 'mixes' ? 'Search saved mixes' : 'Search owned titles'} className="min-h-11 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none sm:max-w-xs" /></> : null}
+          {!['uploads', 'history', 'hooks', 'covers'].includes(collection) ? <><label className="sr-only" htmlFor="server-music-library-search">Search songs</label><input id="server-music-library-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={collection === 'mixes' ? 'Search saved mixes' : 'Search owned titles'} className="min-h-11 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none sm:max-w-xs" /></> : null}
         </div>
       </div>
 

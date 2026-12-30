@@ -5,11 +5,12 @@ import Library from '../src/app/(app)/(tabs)/library';
 import { editsUsing } from '../src/lib/editsUsing';
 
 const mockMedia = { listJobs: jest.fn(), getJob: jest.fn(), getAsset: jest.fn() };
+const mockPush = jest.fn();
 const mockBlur: (() => void)[] = [];
 const mockApi = { request: jest.fn(async () => { throw new Error('offline'); }) };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
 // Keeps each focus cleanup, so a test can leave the tab while the screen stays mounted.
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: jest.fn() }),
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush }),
     useFocusEffect: (cb: any) => require('react').useEffect(() => { const leave = cb(); if (leave) mockBlur.push(leave); return leave; }, [cb]) }));
 const mockPlayer = { addListener: () => ({ remove: jest.fn() }), pause: jest.fn(), play: jest.fn(), replaceAsync: jest.fn().mockResolvedValue(undefined), muted: true };
 jest.mock('expo-video', () => ({ useVideoPlayer: () => mockPlayer }));
@@ -49,4 +50,13 @@ test('does not ask after the person has left the tab', async () => {
     await act(async () => mockBlur.forEach(leave => leave()));
     await act(async () => finish(0));
     expect(alert).not.toHaveBeenCalled();
+});
+test('a saved song is opened in Songs and not deleted here', async () => {
+    mockMedia.listJobs.mockResolvedValue({ jobs: [{ job_id: 'b', state: 'succeeded', has_asset: true, credits: 3, model_id: 'm', created_at: '2026-10-28', output_kind: 'audio', music_song: { id: 's1', trashed: false } }], next: null });
+    await act(async () => root.unmount()); root = createRoot();
+    await act(async () => root.render(<Library />));
+    expect(item().props.job.job_id).toBe('b');
+    expect(item().props.onDelete).toBeUndefined();
+    await act(async () => item().props.onOpenSong());
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/music/[id]', params: { id: 's1' } });
 });

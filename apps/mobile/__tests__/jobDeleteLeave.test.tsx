@@ -1,13 +1,15 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
+import { t } from '../src/lib/i18n';
 import JobScreen from '../src/app/(app)/job/[id]';
 import { mediaApi, waitForJob } from '../src/lib/media';
 import { editsUsing } from '../src/lib/editsUsing';
 import { deleteCreation } from '../src/lib/deleteCreation';
 
+const mockPush = jest.fn();
 const mockApi = { request: jest.fn(async () => ({ cancellable: false })) };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: () => null, useLocalSearchParams: () => ({ id: 'job' }), useRouter: () => ({ replace: jest.fn(), push: jest.fn() }) }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: () => null, useLocalSearchParams: () => ({ id: 'job' }), useRouter: () => ({ replace: jest.fn(), push: mockPush }) }));
 jest.mock('expo-image', () => ({ Image: jest.requireActual('react-native').Image }));
 jest.mock('../src/components/JobProvenance', () => ({ JobProvenance: () => null }));
 jest.mock('../src/components/StemList', () => ({ StemList: () => null }));
@@ -47,4 +49,14 @@ test('leaving while the edits are being checked deletes nothing', async () => {
     await act(async () => root.unmount()); mounted = false;
     await act(async () => finish(0));
     expect(deleteCreation).not.toHaveBeenCalled();
+});
+test('a saved song is opened in Songs and has no Delete', async () => {
+    const getJob = jest.fn(async () => ({ state: 'succeeded', model_id: 'model', music_song: { id: 's1', trashed: false } }));
+    jest.mocked(mediaApi).mockReturnValue({ getJob, getAsset: jest.fn(async () => ({ url: 'https://file', mime_type: 'audio/mpeg' })) } as unknown as ReturnType<typeof mediaApi>);
+    await act(async () => root.unmount()); root = createRoot();
+    await act(async () => root.render(<JobScreen />));
+    expect(hold()).toBeUndefined();
+    const open = root.container.queryAll(n => n.props.accessibilityLabel === t('library.openInSongs') && n.props.onClick)[0];
+    await act(async () => open.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/music/[id]', params: { id: 's1' } });
 });

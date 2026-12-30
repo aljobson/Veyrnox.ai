@@ -20,6 +20,7 @@ describe('Library creations offered as a file', () => {
         expect(libraryChoices([job({ held: true })], models, 'image', NOW)).toEqual([]);
         expect(libraryChoices([job({ asset_expires_at: '2026-10-01T00:00:00Z' })], models, 'image', NOW)).toEqual([]);
         expect(libraryChoices([job({ model_id: 'gone' })], models, 'image', NOW)).toEqual([]);
+        expect(libraryChoices([job({ model_id: 'aud', music_song: { id: 's', trashed: true } })], models, 'audio', NOW)).toEqual([]);
     });
     test('an Editor export is offered as a video, and only as a video', () => {
         const edited = job({ job_id: 'e', model_id: 'editor-server-render', output_type: 'editor-render' });

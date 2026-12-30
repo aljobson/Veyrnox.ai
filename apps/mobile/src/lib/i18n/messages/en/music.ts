@@ -1,5 +1,5 @@
 export default {
-    'music.title': 'Your music',
+    'music.title': 'Songs',
     'music.entryBody': 'Listen to your saved songs and hooks.',
     'music.tab.songs': 'Songs',
     'music.tab.history': 'History',
@@ -14,7 +14,7 @@ export default {
     'music.empty.hooks': 'Hooks saved on the web appear here. Pull down to refresh.',
     'music.noResults': 'No songs found for “{query}”. Try fewer words or a different title, or clear your search.',
     'music.off': 'Music is not available yet',
-    'music.offBody': 'Your music library will appear here when it is available.',
+    'music.offBody': 'Your songs will appear here when they are available.',
     'music.back': 'Go back',
     'music.loaded': 'Music items loaded: {count}.',
     'music.refresh': 'Refresh music',

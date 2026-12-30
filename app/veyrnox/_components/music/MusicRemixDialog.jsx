@@ -177,7 +177,7 @@ export function MusicRemixDialog({ kind, song, onClose }) {
           <section aria-live="polite" className="mt-6">
             <p className="font-bold text-vx-fg">{terminal ? copy.done : copy.working}</p>
             <ul className="mt-4 space-y-3">{candidates.map((candidate) => <li key={candidate.job_id || candidate.ordinal} className="rounded-2xl border border-vx-border bg-vx-base p-4"><div className="flex items-center justify-between gap-3"><strong>Result {candidate.label || candidate.ordinal}</strong><span className="text-sm capitalize text-vx-fg-muted">{candidate.state}</span></div>{candidate.audio_url ? <MusicPrivateAudio controls preload="none" src={candidate.audio_url} aria-label={`Play result ${candidate.label || candidate.ordinal}`} className="mt-3 w-full" /> : null}</li>)}</ul>
-            {terminal ? <p className="mt-4 text-sm text-vx-fg-muted">New songs appear in your Music Library.</p> : null}
+            {terminal ? <p className="mt-4 text-sm text-vx-fg-muted">Find the results in Songs.</p> : null}
             {terminal ? <button type="button" onClick={onClose} className="mt-5 min-h-11 w-full rounded-full border border-vx-border px-5 font-bold">Close</button> : null}
           </section>
         )}

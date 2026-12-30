@@ -12,6 +12,7 @@ register('data:text/javascript,' + encodeURIComponent(
 Object.assign(process.env, { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service-role-test' });
 const { RETIRED_MODELS, retiredModel } = await import('../lib/retiredModels.js');
 const { MODELS } = await import('../app/veyrnox/_lib/tokens.js');
+const { audioHalf } = await import('../lib/audioHalf.mjs');
 const { kindOfRow, filterRows } = await import('../app/veyrnox/_lib/libraryFilter.js');
 const { serverRow, hydrateFromHistory } = await import('../app/veyrnox/_lib/libraryRows.js');
 const list = await import('../app/api/v1/jobs/route.js');
@@ -85,7 +86,7 @@ for (const [model, { name, kind }] of Object.entries(RETIRED_MODELS)) {
             assert.deepEqual([one.output_kind, one.model_name, one.model_id], [kind, name, model]);
             // Before the browser has read the file's own type.
             const shown = jobs.map((job) => serverRow(job, {}));
-            assert.equal(filterRows(shown, { kind }, []).length, 2);
+            assert.equal(filterRows(shown, { kind: kind === 'audio' ? audioHalf({ model_id: model }) : kind }, []).length, 2);
             assert.equal(shown[0].model_name, name);
         }
         // A row known only to this browser, without the account list.
@@ -200,6 +201,31 @@ test('a song saved on the Music page carries its saved title and the name Music 
     calls = database({ jobs: [row(2, 'a')], assets: [{ job_id: id(2), mime_type: 'image/png', output_label: null }] });
     await readList();
     assert.equal(read('music_song_versions').length, 0);
+});
+
+test('a saved song or its split says which song it is, and whether that song is in Trash', async () => {
+    const song = row(1, 'ace-step-1.5'), split = row(2, 'mureka-stems-v3');
+    const assets = [{ job_id: id(1), mime_type: 'audio/wav', output_label: null }, { job_id: id(2), mime_type: 'application/zip', output_label: null }];
+    const known = (status) => ({ versions: [{ job_id: id(1), song_id: id(7) }], splits: [{ job_id: id(2), song_id: id(7) }], songs: [{ id: id(7), title: 'Harbour Lights', status }] });
+    for (const [status, trashed] of [['active', false], ['trashed', true]]) {
+        database({ jobs: [song, split], job: song, assets, ...known(status) });
+        const jobs = await readList();
+        assert.deepEqual(jobs.map((job) => job.music_song), [{ id: id(7), trashed }, { id: id(7), trashed }]);
+        assert.deepEqual(serverRow(jobs[0], {}).music_song, { id: id(7), trashed });
+        assert.deepEqual((await readJob(1)).music_song, { id: id(7), trashed });
+    }
+    // Two songs use one file (a crop keeps its source's): it stays listed while either is out of Trash, in any order.
+    const pair = [{ job_id: id(1), song_id: id(7) }, { job_id: id(1), song_id: id(8) }];
+    for (const versions of [pair, [...pair].reverse()]) {
+        database({ jobs: [song], assets, versions, songs: [{ id: id(7), title: 'Harbour Lights', status: 'trashed' }, { id: id(8), title: 'Harbour crop', status: 'active' }] });
+        assert.deepEqual((await readList())[0].music_song, { id: id(8), trashed: false });
+    }
+});
+
+test('the Library card of a saved song offers Open in Songs in the place of Delete', () => {
+    // The menu draws its entries once it is opened (e2e/authenticated-general.spec.mjs opens it).
+    const card = readFileSync(new URL('../app/veyrnox/_components/LibraryJobCard.js', import.meta.url), 'utf8');
+    assert.match(card, /\{row\.music_song \? <Link href=\{`\/app\/music\/songs\/\$\{row\.music_song\.id\}`\}[^>]*>\{t\('app\.library\.openInSongs'\)\}<\/Link>\s*: onDeleted \? <DeleteCreation /);
 });
 
 test('the Library card of a saved Music song shows its title and Veyrnox Music Pro, not the brief and the engine', async () => {

@@ -142,7 +142,7 @@ export function MusicVoices({ enrollmentInitiallyAvailable = false }) {
       <div><p className="text-sm font-semibold text-vx-accent">Private voice ownership</p>
         <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Verify your music voice</h1>
         <p className="mt-3 max-w-2xl text-vx-fg-body">Prove that a reusable singing or rap voice belongs to you. Veyrnox.ai reviews two private recordings; this does not create a provider persona.</p></div>
-      <Link href="/app/music/library" className="text-sm font-bold text-vx-accent underline underline-offset-4">Back to Music Library</Link>
+      <Link href="/app/music/library" className="text-sm font-bold text-vx-accent underline underline-offset-4">Back to Songs</Link>
     </header>
 
     <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">

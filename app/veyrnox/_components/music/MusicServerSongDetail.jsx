@@ -124,12 +124,12 @@ export function MusicServerSongDetail({ id, beatEditor = false, musicVideo = fal
   if (loading) return <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6" aria-busy="true"><div className="vx-shimmer h-96 rounded-2xl bg-vx-panel" /></div>;
   if (!song) return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-      <section role="alert" className="rounded-2xl border border-vx-border bg-vx-panel p-8"><p className="text-sm font-semibold text-vx-danger">Private version unavailable</p><h1 className="mt-3 font-vx text-4xl font-black">This version cannot be opened.</h1><p className="mt-4 text-vx-fg-body">{error}</p><div className="mt-6 flex flex-wrap gap-3"><button type="button" onClick={load} className="min-h-11 rounded-full border border-vx-border px-5 font-bold">Retry</button><Link href="/app/music/library" className="inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink">Open Music Library</Link></div></section>
+      <section role="alert" className="rounded-2xl border border-vx-border bg-vx-panel p-8"><p className="text-sm font-semibold text-vx-danger">Private version unavailable</p><h1 className="mt-3 font-vx text-4xl font-black">This version cannot be opened.</h1><p className="mt-4 text-vx-fg-body">{error}</p><div className="mt-6 flex flex-wrap gap-3"><button type="button" onClick={load} className="min-h-11 rounded-full border border-vx-border px-5 font-bold">Retry</button><Link href="/app/music/library" className="inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink">Open Songs</Link></div></section>
     </div>
   );
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      <Link href="/app/music/library" className="text-sm font-bold text-vx-fg-muted underline-offset-4 hover:text-vx-fg hover:underline"><Icon name="arrowLeft" size={14} className="me-1 inline-block align-[-2px] rtl:-scale-x-100" />Music Library</Link>
+      <Link href="/app/music/library" className="text-sm font-bold text-vx-fg-muted underline-offset-4 hover:text-vx-fg hover:underline"><Icon name="arrowLeft" size={14} className="me-1 inline-block align-[-2px] rtl:-scale-x-100" />Songs</Link>
       <article className="mt-6 overflow-hidden rounded-2xl border border-vx-border bg-vx-panel shadow-2xl">
         <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-2">
           <div className="grid min-h-72 place-items-center rounded-2xl border border-vx-border bg-vx-panel-raised"><div className="text-center"><span className="inline-block text-vx-accent"><Icon name="musicNote" size={96} /></span><p className="mt-3 text-xs font-semibold text-vx-fg-muted">Private server version</p></div></div>

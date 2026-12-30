@@ -4302,16 +4302,16 @@
     "ratio": 1.61
   },
   {
-    "id": "beat.library.open",
-    "english": "Music Library",
-    "translation": "Biblioteca de músicas",
-    "ratio": 1.62
-  },
-  {
     "id": "beat.library.retry",
     "english": "Retry",
     "translation": "Tentar novamente",
     "ratio": 3.2
+  },
+  {
+    "id": "beat.library.error.service",
+    "english": "Your songs could not load. Retry when ready.",
+    "translation": "Suas músicas não puderam ser carregadas. Tente novamente quando quiser.",
+    "ratio": 1.61
   },
   {
     "id": "beat.snap.label",

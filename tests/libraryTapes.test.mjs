@@ -39,7 +39,7 @@ test('no song surface draws a cassette, reel or meter, and nothing spins', () =>
 test('audio and video never share an icon', () => {
   assert.doesNotMatch(html(VideoCover), /<line/);
   const icons = read('app/veyrnox/_components/ShelfIcon.jsx');
-  assert.match(icons, /audio: 'songs'/);
+  assert.match(icons, /music: 'songs', sound: 'hooks'/);
   assert.doesNotMatch(icons.match(/  video: .*/)[0], /circle/);
 });
 
