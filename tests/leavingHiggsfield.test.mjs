@@ -192,7 +192,7 @@ test('the page promises video posting only where production allows it', async ()
   const released = read('wrangler.jsonc').match(/"PUBLISH_RELEASED_NETWORKS": "([^"]*)"/)[1].split(',');
   assert.ok(!released.includes('threads'));
   const text = visibleText(await render());
-  assert.match(text, /Video to YouTube, TikTok, Instagram, Facebook and X\. Pictures to LinkedIn\./);
+  assert.match(text, /Video to YouTube, TikTok, Instagram and Facebook\. Pictures to LinkedIn and X\./);
   assert.match(text, /We do not post to Threads yet/);
 });
 

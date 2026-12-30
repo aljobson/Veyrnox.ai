@@ -23,7 +23,7 @@ const services = [
     title: 'Post it',
     lead: `Connect your accounts and post now for free. Scheduling needs the Publish Plan, ${formatCents(PUBLISH_MONTHLY_CENTS)} a month, and uses no credits.`,
     points: [
-      'Video to YouTube, TikTok, Instagram, Facebook and X. Pictures to LinkedIn.',
+      'Video to YouTube, TikTok, Instagram and Facebook. Pictures to LinkedIn and X.',
       'A calendar where you drag a post to a new day.',
       'Approval links, so a client can say yes without an account.',
       'TikTok posts arrive in your TikTok inbox, and you finish them in the app.',
