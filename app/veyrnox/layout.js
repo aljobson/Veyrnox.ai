@@ -10,6 +10,7 @@ import {
 import { firstRunSince } from '../../lib/firstResult.js';
 import { appRuntimeFlag } from '../../lib/appRuntime.js';
 import { musicUiEnabled } from '../../lib/musicBackend.js';
+import { REFERRAL_PROGRAM_TERMS, referralProgramOpen } from '../../lib/referralProgram.js';
 import MascotAssistant from './_components/MascotAssistant';
 import { publishEnabled, publishShellAvailable } from '../../lib/social/publishFeature.js';
 import { oddlingsPublicEnabled } from './_lib/oddlingsPublicFlag';
@@ -38,7 +39,7 @@ export default function VeyrnoxLayout({ children }) {
             <OddlingsPublicFlagProvider enabled={oddlingsPublicEnabled()}>
               <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}>
               <FirstRunSinceProvider since={firstRunSince()}>
-              <SharedNavProvider enabled={appRuntimeFlag('sharedNav')} music={musicUiEnabled()}>
+              <SharedNavProvider enabled={appRuntimeFlag('sharedNav')} music={musicUiEnabled()} refer={referralProgramOpen() ? REFERRAL_PROGRAM_TERMS.steps.at(-1).percent : 0}>
               <AccountBoundary>
                 <MusicQueueProvider publicEnabled={musicRailsEnabled()} ownedEnabled={musicRuntimeFlag('persistentQueue')}>
                 <ReadyCelebration />

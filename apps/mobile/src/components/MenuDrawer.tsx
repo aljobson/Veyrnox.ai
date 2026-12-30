@@ -20,6 +20,8 @@ import { type Palette } from '../theme';
 import { Logo } from './Logo';
 
 const DRAWER_MAX = 320;
+// The top step of the referral share (ADR-0411); the screen it opens shows the live terms.
+const REFER_TOP_PERCENT = 15;
 
 // The hamburger in the tab header. It opens a left drawer shaped like the web app's sidebar: your account on top, then
 // the grouped menu with an icon on every row and the current screen lit. Plain React Native (Modal and Animated) and
@@ -175,9 +177,25 @@ export function MenuDrawer({ open, onClose, onDismiss }: { open: boolean; onClos
                             ))}
                         </View>
                     </ScrollView>
+                    <ReferCard onPress={() => go('/referrals')} />
                 </Animated.View>
             </View>
         </Modal>
+    );
+}
+
+function ReferCard({ onPress }: { onPress: () => void }) {
+    const styles = useThemedStyles(sheets);
+    const label = t('menu.refer');
+    const hint = t('menu.referHint', { percent: REFER_TOP_PERCENT });
+    return (
+        <Button label={label} variant="tertiary" accessibilityRole="link" accessibilityLabel={rawText(`${label}. ${hint}`)} style={styles.refer} onPress={onPress}>
+            <Icon name="gift" tint={styles.accentInk.color} />
+            <View style={styles.rowBody}>
+                <Text variant="bodyStrong" style={styles.referTitle}>{label}</Text>
+                <Text variant="caption" style={styles.rowHint}>{hint}</Text>
+            </View>
+        </Button>
     );
 }
 
@@ -224,4 +242,6 @@ const sheets = themedStyles((p) => ({
     rowText: { flexShrink: 1, color: p.textSecondary },
     rowHint: { color: p.textSecondary },
     rowTextActive: { color: p.accent },
+    refer: { justifyContent: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, marginHorizontal: 12, marginVertical: 8, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: p.accent, backgroundColor: p.accentSubtle },
+    referTitle: { color: p.textPrimary },
 }));
