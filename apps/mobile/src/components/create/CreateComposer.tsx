@@ -8,7 +8,7 @@ import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 import { KeyboardScreen } from '../KeyboardScreen';
 import { themedStyles, useThemedStyles } from '../ui';
 import { t } from '../../lib/i18n';
-import { useKeyboardOpen } from '../../lib/useKeyboardOpen';
+import { useKeyboardOpen, useTypingSideways } from '../../lib/useKeyboardOpen';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 
 /** Less free height than this and the result panel would only be a cut-off picture. */
@@ -25,7 +25,7 @@ export function CreateComposer({ children, footer, result, below, inTab = false,
 }) {
     const s = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets(), dockInset = useDockInset(insets.bottom);
-    const typing = useKeyboardOpen();
+    const typing = useKeyboardOpen(), typingSideways = useTypingSideways();
     const [room, setRoom] = useState(0);
     // In the tab the bar below owns the bottom of the screen, and its scene already keeps clear of the sides.
     const side = { paddingLeft: ds.space.gutter + (inTab ? 0 : insets.left), paddingRight: ds.space.gutter + (inTab ? 0 : insets.right) };
@@ -34,7 +34,7 @@ export function CreateComposer({ children, footer, result, below, inTab = false,
             : { title: t('label.Create'), headerLeft: undefined, headerBackVisible: true, gestureEnabled: true, ...headerCreditsOptions() }} />
         <KeyboardScreen style={s.screen}>
             <KeyboardFormScrollView ref={scrollRef} style={s.form} contentContainerStyle={[s.body, side]} keyboardShouldPersistTaps="handled">{children}</KeyboardFormScrollView>
-            <View testID="create-action" style={[s.action, side]}>{footer}</View>
+            <View testID="create-action" style={[s.action, side, typingSideways && s.away]}>{footer}</View>
             <View testID="create-result-room" style={s.room} onLayout={event => setRoom(event.nativeEvent.layout.height)}>
                 {result && room >= RESULT_ROOM ? <View style={[s.result, side]}>{result}</View> : null}
             </View>
@@ -48,6 +48,7 @@ const sheets = themedStyles(p => ({
     form: { flexGrow: 0, flexShrink: 1 },
     body: { gap: ds.space.md, paddingVertical: ds.space.gutter },
     action: { paddingVertical: ds.space.gutter / 2 },
+    away: { display: 'none' },
     room: { flex: 1, minHeight: 0, overflow: 'hidden' },
     result: { flex: 1, paddingVertical: ds.space.sm },
 }));
