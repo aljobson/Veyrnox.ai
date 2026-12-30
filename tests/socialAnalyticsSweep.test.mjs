@@ -34,11 +34,59 @@ test('refuses to run without a supabase config or a valid encryption key', async
 });
 
 test('claims only networks it has a fetcher for; nothing due is a clean no-op', async () => {
-    await withRpc({ claim_social_analytics_accounts: async () => [] }, async (calls) => {
+    await withRpc({ claim_social_analytics_reads: async () => [] }, async (calls) => {
         const out = await runAnalyticsSweep({ cfg, cryptoCfg, fetchers: { instagram: async () => ({}) }, now });
         assert.deepEqual(out, { ok: true, claimed: 0, synced: 0, failed: 0, errors: 0 });
-        assert.deepEqual(calls, [{ name: 'claim_social_analytics_accounts', args: { p_limit: BATCH, p_networks: ['instagram'] } }]);
+        assert.deepEqual(calls, [{ name: 'claim_social_analytics_reads', args: { p_limit: BATCH, p_networks: ['instagram'], p_paid_only: false } }]);
     });
+});
+
+test('asks for paid X accounts only while Publish Plans are switched on', async () => {
+    await withRpc({ claim_social_analytics_reads: async () => [] }, async (calls) => {
+        await runAnalyticsSweep({ cfg, cryptoCfg, now, env: { PUBLISH_RUNTIME_FLAGS: '{"plans":"true"}' } });
+        assert.equal(calls[0].args.p_paid_only, true);
+    });
+});
+
+test('uses the earlier claim until the database has the new one, and only for that reason', async () => {
+    const real = globalThis.fetch;
+    const run = async (refusal) => {
+        const names = [];
+        globalThis.fetch = async (url, init) => {
+            const name = new URL(url).pathname.split('/').pop();
+            names.push([name, JSON.parse(init.body)]);
+            return name === 'claim_social_analytics_reads' ? refusal() : Response.json([]);
+        };
+        try { return { out: await runAnalyticsSweep({ cfg, cryptoCfg, now, fetchers: { twitter: async () => ({}) } }), names }; }
+        finally { globalThis.fetch = real; }
+    };
+    const missing = await run(() => Response.json({ code: 'PGRST202',
+        message: 'Could not find the function public.claim_social_analytics_reads(p_limit, p_networks, p_paid_only) in the schema cache' }, { status: 404 }));
+    assert.equal(missing.out.ok, true);
+    assert.deepEqual(missing.names[1], ['claim_social_analytics_accounts', { p_limit: BATCH, p_networks: ['twitter'] }]);
+    const broken = await run(() => Response.json({ message: 'boom' }, { status: 500 }));
+    assert.deepEqual(broken.out, { ok: false, error: 'claim_failed' });
+    assert.equal(broken.names.length, 1, 'an outage never falls back to reading everything');
+});
+
+test('X is asked only for posts since the date the claim gives, and for everything without one', async () => {
+    const real = globalThis.fetch;
+    const rows = [
+        await account({ account_id: 'a-week', network: 'twitter', external_account_id: '1', token_expires_at: '2026-10-04T23:30:00Z', read_since: '2026-09-26T23:30:00.123456+00:00' }),
+        await account({ account_id: 'a-first', network: 'twitter', external_account_id: '2', token_expires_at: '2026-10-04T23:30:00Z', read_since: null }),
+    ];
+    const ids = ['1', '2'], starts = {};
+    globalThis.fetch = async (url) => {
+        const u = new URL(url);
+        if (u.hostname !== 'api.x.com') return Response.json(u.pathname.endsWith('claim_social_analytics_reads') ? rows : { ok: true, posts: 0 });
+        if (u.pathname === '/2/users/me') return Response.json({ data: { id: ids.shift(), public_metrics: { followers_count: 1 } } });
+        starts[u.pathname] = u.searchParams.get('start_time');
+        return Response.json({ meta: { result_count: 0 } });
+    };
+    try {
+        assert.equal((await runAnalyticsSweep({ cfg, cryptoCfg, now })).synced, 2);
+        assert.deepEqual(starts, { '/2/users/1/tweets': '2026-09-26T23:30:00Z', '/2/users/2/tweets': null });
+    } finally { globalThis.fetch = real; }
 });
 
 test('a failed claim is reported, not thrown', async () => {
@@ -51,7 +99,7 @@ test('decrypts the token, fetches, and records the result under the UTC date', a
     const row = await account();
     const seen = [];
     await withRpc({
-        claim_social_analytics_accounts: async () => [row],
+        claim_social_analytics_reads: async () => [row],
         record_social_analytics: async () => ({ ok: true, posts: 1 }),
     }, async (calls) => {
         const out = await runAnalyticsSweep({
@@ -80,7 +128,7 @@ test('asks Instagram for insights only for an account that was granted the permi
             return Response.json(u.pathname.endsWith('/media') ? { data: [] } : u.pathname.endsWith('/insights') ? { data: [] } : { followers_count: 1 });
         }
         const name = u.pathname.split('/').pop();
-        return Response.json(name === 'claim_social_analytics_accounts' ? rows : { ok: true, posts: 0 });
+        return Response.json(name === 'claim_social_analytics_reads' ? rows : { ok: true, posts: 0 });
     };
     try {
         const out = await runAnalyticsSweep({ cfg, cryptoCfg, now });
@@ -92,7 +140,7 @@ test('asks Instagram for insights only for an account that was granted the permi
 test('one account failing is recorded on that account and does not stop the next', async () => {
     const rows = [await account({ account_id: 'a-bad' }), await account({ account_id: 'a-undecryptable', access_token_enc: '\\x00' }), await account({ account_id: 'a-good' })];
     await withRpc({
-        claim_social_analytics_accounts: async () => rows,
+        claim_social_analytics_reads: async () => rows,
         record_social_analytics_failure: async () => ({ ok: true }),
         record_social_analytics: async () => ({ ok: true, posts: 0 }),
     }, async (calls) => {
@@ -114,7 +162,7 @@ test('one account failing is recorded on that account and does not stop the next
 test('an account disconnected mid-fetch counts as failed; a report that throws counts as an error', async () => {
     const rows = [await account({ account_id: 'a-gone' }), await account({ account_id: 'a-db-down' })];
     await withRpc({
-        claim_social_analytics_accounts: async () => rows,
+        claim_social_analytics_reads: async () => rows,
         record_social_analytics: async (args) => {
             if (args.p_account_id === 'a-db-down') throw new Error('db down');
             return { ok: false, code: 'ACCOUNT_NOT_FOUND' };
@@ -126,7 +174,7 @@ test('an account disconnected mid-fetch counts as failed; a report that throws c
 });
 
 test('the default claim includes every built-in analytics adapter', async () => {
-    await withRpc({ claim_social_analytics_accounts: async () => [] }, async (calls) => {
+    await withRpc({ claim_social_analytics_reads: async () => [] }, async (calls) => {
         await runAnalyticsSweep({ cfg, cryptoCfg, now });
         assert.deepEqual(new Set(calls[0].args.p_networks), new Set(['instagram', 'youtube', 'tiktok', 'twitter']));
     });
@@ -137,7 +185,7 @@ test('YouTube refresh encrypts and persists the access token before analytics, p
     const row = await account({ network: 'youtube', token_expires_at: '2026-10-03T23:00:00Z', refresh_token_enc: await encryptToken('refresh-token', cryptoCfg) });
     const events = [];
     await withRpc({
-        claim_social_analytics_accounts: async () => [row],
+        claim_social_analytics_reads: async () => [row],
         update_social_account_token: async (args) => {
             events.push('persist');
             assert.equal(await decryptToken(args.p_access_token_enc, cryptoCfg), 'new-access');
@@ -158,7 +206,7 @@ test('YouTube refresh encrypts and persists the access token before analytics, p
 
 test('a still-valid YouTube token needs no refresh configuration or update', async () => {
     const row = await account({ network: 'youtube', token_expires_at: '2026-10-04T00:30:00Z' });
-    await withRpc({ claim_social_analytics_accounts: async () => [row], record_social_analytics: async () => ({ ok: true }) }, async () => {
+    await withRpc({ claim_social_analytics_reads: async () => [row], record_social_analytics: async () => ({ ok: true }) }, async () => {
         const out = await runAnalyticsSweep({ cfg, cryptoCfg, now, youtubeCfg: null, fetchers: { youtube: async (token) => { assert.equal(token, 'plain-token'); return {}; } } });
         assert.equal(out.synced, 1);
     });
@@ -170,7 +218,7 @@ test('X refresh atomically persists the rotated encrypted token pair before anal
         refresh_token_enc: await encryptToken('old-refresh', cryptoCfg) });
     const events = [];
     await withRpc({
-        claim_social_analytics_accounts: async () => [row],
+        claim_social_analytics_reads: async () => [row],
         rotate_extended_social_tokens: async (args) => {
             events.push('persist');
             assert.equal(args.p_network, 'twitter');
@@ -199,7 +247,7 @@ for (const failure of ['missing-refresh', 'missing-config', 'refresh-rejected', 
             refresh_token_enc: failure === 'missing-refresh' ? null : await encryptToken('refresh', cryptoCfg) });
         const good = await account({ account_id: 'good', network: 'twitter', token_expires_at: '2026-10-04T01:30:00Z' });
         let fetched = 0;
-        await withRpc({ claim_social_analytics_accounts: async () => [row, good],
+        await withRpc({ claim_social_analytics_reads: async () => [row, good],
             rotate_extended_social_tokens: async () => null,
             record_social_analytics_failure: async (args) => { assert.equal(args.p_account_id, row.account_id); assert.ok(!args.p_error.includes('private')); return { ok: true }; },
             record_social_analytics: async () => ({ ok: true }),
@@ -220,7 +268,7 @@ for (const failure of ['missing-refresh', 'missing-config', 'refresh-rejected', 
         const good = await account({ account_id: 'good', network: 'youtube', token_expires_at: '2026-10-04T00:30:00Z' });
         let fetched = 0;
         await withRpc({
-            claim_social_analytics_accounts: async () => [row, good],
+            claim_social_analytics_reads: async () => [row, good],
             update_social_account_token: async () => { if (failure === 'persist-error') throw new Error('db down'); return null; },
             record_social_analytics_failure: async (args) => { assert.equal(args.p_account_id, row.account_id); assert.ok(!args.p_error.includes('upstream private')); return { ok: true }; },
             record_social_analytics: async () => ({ ok: true }),
@@ -243,7 +291,7 @@ test('TikTok refresh atomically persists encrypted token pair, identity and actu
         token_expires_at: '2026-10-03T23:00:00Z', refresh_token_enc: await encryptToken('old-refresh', cryptoCfg) });
     const events = [];
     await withRpc({
-        claim_social_analytics_accounts: async () => [row],
+        claim_social_analytics_reads: async () => [row],
         rotate_tiktok_account_tokens: async (args) => {
             events.push('persist');
             assert.equal(args.p_expected_access_token_enc, row.access_token_enc);
@@ -270,7 +318,7 @@ for (const failure of ['missing-grant', 'missing-refresh', 'missing-config', 're
             token_expires_at: '2026-10-03T23:00:00Z', refresh_token_enc: failure === 'missing-refresh' ? null : await encryptToken('refresh', cryptoCfg) });
         const good = await account({ account_id: 'good', network: 'tiktok', scopes_granted: ['video.list'], token_expires_at: '2026-10-04T23:30:00Z' });
         let fetched = 0;
-        await withRpc({ claim_social_analytics_accounts: async () => [row, good], rotate_tiktok_account_tokens: async () => null,
+        await withRpc({ claim_social_analytics_reads: async () => [row, good], rotate_tiktok_account_tokens: async () => null,
             record_social_analytics_failure: async (args) => { assert.equal(args.p_account_id, row.account_id); assert.ok(!args.p_error.includes('private')); return { ok: true }; },
             record_social_analytics: async () => ({ ok: true }),
         }, async () => {
@@ -287,7 +335,7 @@ for (const failure of ['missing-grant', 'missing-refresh', 'missing-config', 're
 test('posting cache is refreshed only when enabled and metrics recorded, and cache failure preserves ingestion', async () => {
     const row = await account();
     for (const enabled of [false, true]) {
-        await withRpc({ claim_social_analytics_accounts: async () => [row], record_social_analytics: async () => ({ ok: true }),
+        await withRpc({ claim_social_analytics_reads: async () => [row], record_social_analytics: async () => ({ ok: true }),
             refresh_social_posting_insights: async () => { throw new Error('cache down'); },
         }, async (calls) => {
             const out = await runAnalyticsSweep({ cfg, cryptoCfg, now, postingInsightsOn: enabled,
@@ -302,7 +350,7 @@ test('posting cache is refreshed only when enabled and metrics recorded, and cac
 test('mixed accounts retain counters and record before insights even when failure reporting rejects', async () => {
     const rows = await Promise.all(['bad', 'good-1', 'good-2'].map(account_id => account({ account_id })));
     await withRpc({
-        claim_social_analytics_accounts: async () => rows,
+        claim_social_analytics_reads: async () => rows,
         record_social_analytics_failure: async () => { throw new Error('report failure'); },
         record_social_analytics: async () => ({ ok: true }),
         refresh_social_posting_insights: async () => ({ ok: true }),
@@ -324,7 +372,7 @@ test('starts another account while the first provider read is blocked', { timeou
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const started = [];
-    await withRpc({ claim_social_analytics_accounts: async () => rows, record_social_analytics: async () => ({ ok: true }) }, async () => {
+    await withRpc({ claim_social_analytics_reads: async () => rows, record_social_analytics: async () => ({ ok: true }) }, async () => {
         const out = await runAnalyticsSweep({ cfg, cryptoCfg, now, fetchers: { instagram: async (_, row) => {
             started.push(row.account_id);
             if (row.account_id === 'first') await gate;
