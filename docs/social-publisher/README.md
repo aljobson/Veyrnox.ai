@@ -22,7 +22,7 @@ plus Facebook, Threads, Pinterest, Bluesky, Twitch and Google Business Profile f
 ones stay behind `PUBLISH_EXTENDED_NETWORKS_ENABLED` (off in production, on in staging) and Instagram needs its
 provider review. Device uploads (`PUBLISH_UPLOADS_ENABLED`) and native video destinations
 (`PUBLISH_RUNTIME_FLAGS.videoDestinations`) are off in production; since ADR-0093 amendment 1 each network's
-video also has its own key (`tiktokVideo`, on; `instagramVideo`, `facebookVideo`, `xVideo`, `linkedinVideo`, off). Free keeps one connected account and Post now;
+video also has its own key (`tiktokVideo` and, in production, `instagramVideo`, on; `facebookVideo`, `xVideo`, `linkedinVideo`, off). Free keeps one connected account and Post now;
 the $4.99/week, $15/month or $125.99/year Publish Plan (0293, 0298, 0340, 0341; new interval migrations pending deployment) allows five accounts, scheduling, 366-day analytics and best-time
 recommendations. The grouped `PUBLISH_RUNTIME_FLAGS` binding also turns on, in production, the management suite built
 in migrations 0299 to 0326: unified inbox and inbox workflows, SmartLinks, content library and presets, queues,

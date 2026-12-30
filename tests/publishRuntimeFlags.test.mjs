@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { publishRuntimeFeatureEnabled } from '../lib/social/runtimeFlags.js';
+import { networkMedia } from '../lib/social/networks.js';
 import { freeSocialAccountLimit, socialAccountLimitForTier, socialConnectionWriter } from '../lib/social/accountAllowance.js';
 import { parseJsonc } from '../scripts/check-migration-ledger.mjs';
 
@@ -58,7 +59,7 @@ test('malformed, incomplete and unknown grouped Publish controls fail closed', (
     assert.equal(publishRuntimeFeatureEnabled('UNKNOWN', grouped('true', 'true')), false);
 });
 
-test('production and staging expose the paid Publish suite with TikTok video only', () => {
+test('production and staging expose the paid Publish suite with the shared video switch off', () => {
     const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
     const advanced = ['PUBLISH_INBOX_ENABLED', 'PUBLISH_SMARTLINKS_ENABLED', 'PUBLISH_CONTENT_PRESETS_ENABLED',
         'PUBLISH_QUEUES_ENABLED', 'PUBLISH_APPROVALS_ENABLED', 'PUBLISH_TEAMS_ENABLED',
@@ -98,4 +99,14 @@ test('production and staging expose the paid Publish suite with TikTok video onl
     }
     assert.equal(config.env.staging.vars.REPORT_EMAIL_FROM, 'Veyrnox Reports <support@veyrnox.ai>');
     assert.equal(config.env.staging.vars.REPORT_EMAIL_REPLY_TO, 'support@veyrnox.ai');
+});
+
+// ADR-0093 amendment 2: each network's video is an owner decision, so opening another one has to change this list.
+test('production opens video for YouTube, TikTok and Instagram only', () => {
+    const { vars } = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+    // Both are Worker secrets in production, so the settings file does not hold them.
+    const env = { ...vars, PUBLIC_HOST: 'https://veyrnox.test', SOCIAL_MEDIA_PROXY_SECRET: 'test-proxy' };
+    const released = vars.PUBLISH_RELEASED_NETWORKS.split(',');
+    assert.deepEqual(released.filter(key => networkMedia(key, env).includes('video')).sort(), ['instagram', 'tiktok', 'youtube']);
+    assert.ok(released.filter(key => key !== 'youtube').every(key => networkMedia(key, env).includes('image')));
 });

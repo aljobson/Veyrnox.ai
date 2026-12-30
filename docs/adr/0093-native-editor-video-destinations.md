@@ -50,3 +50,7 @@ On 11 October 2026, 118 focused/native and existing publishing regression tests 
 **Opening a network** is an owner decision, one at a time: set its switch, post one approved video to an owned account, and check the live post before the next. Nothing was opened and nothing was posted for this change.
 
 Sources: [X media limits](https://docs.x.com/x-api/media/introduction), [X chunked upload](https://docs.x.com/x-api/media/quickstart/media-upload-chunked), [LinkedIn Videos API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api), [Meta Page videos](https://developers.facebook.com/docs/graph-api/reference/page/videos/), [Instagram content publishing](https://developers.facebook.com/docs/instagram-platform/content-publishing/).
+
+## Amendment 2 (2026-12-30): Instagram video opened in production
+
+The owner turned on Instagram video for all users: `instagramVideo` is `"true"` in the production `PUBLISH_RUNTIME_FLAGS`. Instagram carousels with a video open with it. Facebook, X, LinkedIn and the shared `videoDestinations` switch stay off, and staging is unchanged. No live Instagram video had been posted when it was opened, so one approved post to an owned account is checked before any other network opens. To close it, set the key to `"false"`: a video not posted yet, even one already uploaded, then fails unsent.
