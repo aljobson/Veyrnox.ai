@@ -4,8 +4,9 @@ import { useI18n } from '../../../components/I18nProvider';
 import Link from 'next/link';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
+import { holdSection } from '../_lib/holdSection.js';
 import { CopyButton } from './CopyButton';
 import { IconTile } from './Icon';
 import { ReferralClimb } from './ReferralClimb';
@@ -24,17 +25,14 @@ export function ReferralPanel() {
       .catch(() => {}); // no panel is the safe answer
     return () => { live = false; };
   }, []);
-  const section = useRef(null);
-  // /app/account#refer opens before the panel exists, so go to it once it does, unless the reader has already moved.
-  useEffect(() => {
-    if (info && window.location.hash === '#refer' && window.scrollY < 1) section.current?.scrollIntoView({ block: 'start' });
-  }, [info]);
+  // /app/account#refer opens before the panel exists, so go to it once it does and stay on it while the sections above load.
+  useEffect(() => (info && window.location.hash === '#refer' ? holdSection(window) : undefined), [info]);
   if (!info) return null;
   const link = `${window.location.origin}/?ref=${info.code}`;
   const { program, guide, pending, earned } = info;
   const number = (value) => value.toLocaleString(localeTag(locale));
   return (
-    <section ref={section} id="refer" className="scroll-mt-24 rounded-2xl border border-vx-border p-5" aria-labelledby="refer-heading">
+    <section id="refer" className="rounded-2xl border border-vx-border p-5" aria-labelledby="refer-heading">
       <h2 id="refer-heading" className="mb-2 flex items-center gap-3 font-bold"><IconTile name="heart" />{t("app.account.referral.title")}</h2>
       {program ? (
         <p className="text-sm text-vx-fg-muted mb-4">

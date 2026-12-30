@@ -86,21 +86,32 @@ test('the panel promises Credits only, never money, and the account page mounts 
     assert.match(read('../app/veyrnox/app/account/page.js'), /<ReferralPanel \/>/);
 });
 
-test('/app/account#refer goes to the panel once it has loaded, and never moves a reader who has scrolled', async () => {
+test('/app/account#refer jumps to the panel once it has loaded and stays on it while the page grows, and never moves a reader who has scrolled', async () => {
     const saved = globalThis.window;
-    for (const [hash, scrollY, moves] of [['#refer', 0, 1], ['#refer', 300, 0], ['', 0, 0]]) {
-        let info = null; let scrolled = 0; const effects = [];
-        const hooks = { ...React, useState: () => [info, (value) => { info = value; }], useRef: () => ({ current: { scrollIntoView: () => { scrolled += 1; } } }), useEffect: (run) => { effects.push(run); } };
-        globalThis.window = { location: { origin: 'https://v.test', hash }, scrollY };
+    const LANDING = 80;
+    for (const [hash, startY, moves] of [['#refer', 0, true], ['#refer', 300, false], ['#passkeys', 0, false], ['', 0, false]]) {
+        const where = `${hash || 'no hash'} at ${startY}`;
+        let info = null; let panelTop = 1966; let scrollY = startY; let resized = () => {}; const jumps = []; const effects = [];
+        const target = { getBoundingClientRect: () => ({ top: panelTop - scrollY }), scrollIntoView: (options) => { jumps.push(options); scrollY = panelTop - LANDING; } };
+        const hooks = { ...React, useState: () => [info, (value) => { info = value; }], useRef: () => ({ current: target }), useEffect: (run) => { effects.push(run); } };
+        globalThis.window = {
+            location: { origin: 'https://v.test', hash }, innerHeight: 900, get scrollY() { return scrollY; },
+            document: { body: {}, documentElement: {}, getElementById: () => target }, getComputedStyle: () => ({ scrollPaddingTop: `${LANDING}px` }),
+            ResizeObserver: class { constructor(run) { resized = run; } observe() {} disconnect() { resized = () => {}; } },
+            addEventListener() {}, removeEventListener() {}, setTimeout: () => 1, clearTimeout() {},
+        };
         try {
             const { ReferralPanel } = fixture('en', '/app/account', { moduleMocks: { react: hooks, '../../../components/I18nProvider': { useI18n: () => ({ t: Object.assign((key) => key, { messages: {} }), locale: 'en' }) }, '../_lib/gateway': { gatewayFetch: async () => ({ enabled: true, code: 'ABCDEFGHJK' }) } } }).load('app/veyrnox/_components/ReferralPanel.js');
             assert.equal(ReferralPanel(), null);
             effects.splice(0).forEach((run) => run());
-            assert.equal(scrolled, 0, 'nothing to go to before the panel exists');
+            assert.equal(jumps.length, 0, 'nothing to go to before the panel exists');
             await new Promise((done) => { setImmediate(done); });
             assert.ok(ReferralPanel());
             effects.at(-1)();
-            assert.equal(scrolled, moves, `${hash || 'no hash'} at ${scrollY}`);
+            assert.equal(scrollY, moves ? 1966 - LANDING : startY, where);
+            panelTop += 600; resized();
+            assert.equal(scrollY, moves ? 2566 - LANDING : startY, `${where}, after the sections above load`);
+            assert.ok(jumps.every((options) => options.behavior === 'instant'), 'a smooth glide is cut short while the page loads');
         } finally { globalThis.window = saved; }
     }
 });
