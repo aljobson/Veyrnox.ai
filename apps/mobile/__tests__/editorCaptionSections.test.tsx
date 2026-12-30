@@ -10,6 +10,7 @@ import { emptyTimeline, duplicateSelections, removeSelections, type Selection, t
 import { importCaptionText } from '../src/lib/editorCaptionEdit';
 import { envelope, webSequenceV3 } from './fixtures/webSequenceV3';
 import { legacyPhoneCaptions } from './fixtures/legacyPhoneCaptions';
+import type { EditorSpeechCaptionActions } from '../src/components/editor/tools/useEditorSpeechCaptions';
 import type { useFullEditorSession } from '../src/components/editor/useFullEditorSession';
 import { utf8Bytes, type ProjectDocument } from '../src/lib/editorBridge';
 import { TEXT_DEFAULTS } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
@@ -25,7 +26,7 @@ let epoch = 0;
 let tokenLive = true, accept = true, actions: CaptionActions, refresh: () => void, root: Root;
 const store = createFrameStore();
 const body = '1\n00:00:00,000 --> 00:00:02,000\nHello world';
-function Harness({ transcript = false }: { transcript?: boolean }) {
+function Harness({ transcript = false, speech }: { transcript?: boolean; speech?: EditorSpeechCaptionActions }) {
     const [, render] = useState(0);
     useLayoutEffect(() => { refresh = () => render(n => n + 1); });
     const timeline = doc.timeline as Timeline;
@@ -38,7 +39,7 @@ function Harness({ transcript = false }: { transcript?: boolean }) {
     useLayoutEffect(() => { actions = handlers; });
     const props = { timeline, selection: selected, selections, selected: timeline.text.find(c => c.id === selected?.id), captionActions: handlers,
         addCaption: () => {}, updateSelectedText: () => {}, selectClip: (next: Selection) => { selected = next; selections = [next]; refresh(); }, setFrame: store.set };
-    return transcript ? <TranscriptPanel {...props} /> : <CaptionsPanel {...props} />;
+    return transcript ? <TranscriptPanel {...props} /> : <CaptionsPanel {...props} speechCaptionActions={speech} />;
 }
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); doc = envelope(emptyTimeline()); history = []; selected = null;
     epoch = 0; selections = []; message = null; tokenLive = true; accept = true; mockOwner = 'owner'; mockPick.mockReset(); mockShare.mockReset(); root = createRoot(); });
@@ -91,6 +92,21 @@ test('word section is caption-only, all buttons named, trimmed start increments 
     expect(controls.every(n => !!n.props.accessibilityLabel)).toBe(true);
     (doc.timeline as Timeline).text[0].caption = false; await act(async () => refresh());
     expect(root.container.queryAll(n => n.children.includes('Word timing'))).toHaveLength(0);
+});
+
+test('caption styles come before automatic captions and the file buttons', async () => {
+    timed(); const timeline = doc.timeline as Timeline; selected = { track: 'text', id: timeline.text[0].id };
+    const speech = { status: 'idle', error: null, added: 0, sourceLocale: 'en-US', targetLocale: 'es', boundedAudioReady: true,
+        capability: { platform: 'ios', automaticCaptions: true, onDeviceRecognition: true, translation: true },
+        setSourceLocale: () => {}, setTargetLocale: () => {}, generate: () => {}, translate: () => {}, cancel: () => {} } as unknown as EditorSpeechCaptionActions;
+    await act(async () => root.render(<Harness speech={speech} />));
+    const labels = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string').map(n => n.props.accessibilityLabel as string);
+    const at = (label: string) => { expect(labels).toContain(label); return labels.indexOf(label); };
+    expect(at('Words')).toBeLessThan(at('Neon'));
+    expect(at('Neon')).toBeLessThan(at('Serif'));
+    expect(at('Serif')).toBeLessThan(at('Import captions'));
+    const headings = root.container.queryAll(n => n.children.some(child => child === 'Automatic captions' || child === 'All captions')).map(n => n.children[0]);
+    expect(headings.indexOf('All captions')).toBeLessThan(headings.indexOf('Automatic captions'));
 });
 
 test('caption preset picker applies a visible preset to every caption in one edit', async () => {
