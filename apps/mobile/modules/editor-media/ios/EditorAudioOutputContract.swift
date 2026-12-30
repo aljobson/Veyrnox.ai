@@ -3,9 +3,22 @@ import Foundation
 /// Match the web editor's schema-v3 output stage: preserve channel balance by normalizing one
 /// shared peak only when the mixed signal exceeds full scale.
 enum EditorAudioOutputContract {
-  static func peakNormalize(_ samples: inout [Float]) {
-    var peak: Float = 1
-    for sample in samples { peak = max(peak, abs(sample)) }
-    if peak > 1 { for index in samples.indices { samples[index] /= peak } }
+  static func peak(_ samples: [Float], atLeast floor: Float) -> Float {
+    samples.reduce(floor) { max($0, abs($1)) }
+  }
+
+  /// Turns the whole file down by the same amount, a piece at a time.
+  static func normalize(_ url: URL, peak: Float, pieceBytes: Int, check: () throws -> Void) throws {
+    guard peak > 1 else { return }
+    let file = try FileHandle(forUpdating: url)
+    defer { try? file.close() }
+    var offset: UInt64 = 0
+    while let data = try file.read(upToCount: pieceBytes), !data.isEmpty {
+      try check()
+      let samples = data.withUnsafeBytes { $0.bindMemory(to: Float.self).map { $0 / peak } }
+      try file.seek(toOffset: offset)
+      try samples.withUnsafeBytes { try file.write(contentsOf: Data($0)) }
+      offset += UInt64(data.count)
+    }
   }
 }

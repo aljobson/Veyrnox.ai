@@ -1,6 +1,6 @@
 export default {
     'editorLocalExport.title': 'Export on this device',
-    'editorLocalExport.help': 'On-device export costs 0 credits and gives a private MP4, for supported projects up to 30 seconds. An imported edit may cost a one-time 5 credits to save or export.',
+    'editorLocalExport.help': 'On-device export costs 0 credits and gives a private MP4, for supported projects. An imported edit may cost a one-time 5 credits to save or export.',
     'editorLocalExport.start': 'Export on this device',
     'editorLocalExport.quality': 'Quality',
     'editorLocalExport.quality.compact': 'Compact',
@@ -35,7 +35,7 @@ export default {
     'editorLocalExport.invalid-source': 'One of this project’s source files could not be verified safely. Refresh the project or use cloud export.',
     'editorLocalExport.source-too-large': 'This project has too many or oversized source files for export on this device. Use cloud export instead.',
     'editorLocalExport.download-failed': 'A project source could not be downloaded. Check your connection and try again.',
-    'editorLocalExport.invalid-timeline': 'This project is longer than 30 seconds or outside the supported local export size.',
+    'editorLocalExport.invalid-timeline': 'This project is too long to export on this device, or its shape is outside the supported size.',
     'editorLocalExport.unsupported-frame': 'This project uses an edit that local export cannot reproduce yet. Use cloud export for the exact result.',
     'editorLocalExport.picture-failed': 'We could not create this video on your phone. Your edit is safe. Try again, or contact support with the code below.',
     'editorLocalExport.sound-failed': 'We could not prepare the sound for this video. Your edit is safe. Try again, or contact support with the code below.',
@@ -49,6 +49,6 @@ export default {
     'editorLocalExport.save-failed': 'The MP4 is ready, but it could not be saved to your photo library. Try again.',
     'editorLocalExport.share-unavailable': 'Sharing is not available on this device.',
     'editorLocalExport.credit-check-failed': 'The manual-edit credit check could not start. Nothing was rendered or exported. Check your connection and try again.',
-    'editorLocalExport.stillsPhoneOnly': 'This project has a picture, so it exports on this device at 720p. Cloud export can’t include pictures yet.',
+    'editorLocalExport.stillsPhoneOnly': 'This project has a picture, so it exports on this device. Cloud export can’t include pictures yet.',
     'editorLocalExport.credit-failed': 'The edit was rendered, but it could not be saved because the manual-edit credit check did not complete. Nothing was exported.',
 } as const;

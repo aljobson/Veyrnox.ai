@@ -1,9 +1,8 @@
 import { editorExportFailureDetail, editorExportUnasked, type EditorExportFailureDetail, type EditorExportStage } from './editorExportFailure';
 import { framesIn, type Timeline } from './nativeEditorModel';
 import { editorPreviewPlan, type EditorPreviewCapability, type EditorPreviewPlan } from './editorPreviewPlan';
-import {
-    EDITOR_MEDIA_LIMITS, frameTimestampUs, type EncodeSession, type FrameDescriptor, type Mp4Artifact,
-} from './editorMedia/protocol';
+import { exportBatchFrames, frameTimestampUs, type EncodeSession, type FrameDescriptor, type Mp4Artifact } from './editorMedia/protocol';
+import { allowsExportSize, exportsThroughMemory, FIRST_EXPORT_LIMITS, type EditorExportLimits } from './editorMedia/exportLimits';
 
 /**
  * The capability surface shared by continuous preview and local export. A renderer must implement
@@ -17,12 +16,6 @@ export const CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES = Object.freeze([
     'advanced-colour', 'effect', 'text-layer', 'caption-words', 'custom-font', 'behind-subject',
     'semantic-mask', 'semantic-mask-dynamic', 'audio-mix',
 ] as const satisfies readonly EditorPreviewCapability[]);
-
-export const EDITOR_LOCAL_EXPORT_LIMITS = Object.freeze({
-    maximumFrames: EDITOR_MEDIA_LIMITS.durationSeconds * 60,
-    maximumBatchFrames: EDITOR_MEDIA_LIMITS.batchFrames,
-    maximumDurationSeconds: EDITOR_MEDIA_LIMITS.durationSeconds,
-});
 
 export type EditorCompositorFrame = {
     readonly plan: EditorPreviewPlan;
@@ -55,7 +48,7 @@ export type EditorLocalExportDependencies = {
     /** Build the canonical 48 kHz stereo mix. Ownership transfers to the exporter until release. */
     prepareAudio(timeline: Timeline, signal: AbortSignal, progress: (value: number) => void): Promise<NativeResult<{ artifactId: string }>>;
     begin(request: { width: number; height: number; fps: number; videoBitRate: number; audioBitRate: number; audioArtifactId: string;
-        codec?: 'h264' | 'hevc'; alpha?: boolean }): Promise<NativeResult<EncodeSession>>;
+        codec?: 'h264' | 'hevc'; alpha?: boolean; frames?: number }): Promise<NativeResult<EncodeSession>>;
     append(session: EncodeSession, frames: readonly FrameDescriptor[]): Promise<NativeResult<EncodeSession>>;
     finish(session: EncodeSession, audioArtifactId: string): Promise<NativeResult<Mp4Artifact>>;
     cancel(session: EncodeSession): void;
@@ -73,6 +66,8 @@ export type EditorLocalExportRequest = {
     readonly codec?: 'h264' | 'hevc';
     readonly preserveAlpha?: boolean;
     readonly transparentBackground?: boolean;
+    /** What the installed app can export. Without it, the first limits hold. */
+    readonly limits?: EditorExportLimits;
     readonly signal?: AbortSignal;
     readonly onProgress?: (progress: EditorLocalExportProgress) => void;
 };
@@ -83,12 +78,10 @@ export const editorLocalExportFrameCount = (timeline: Timeline, fps: number) =>
 export const editorLocalExportSourceFrame = (timeline: Timeline, outputFrame: number, outputFps: number) =>
     Math.min(Math.max(0, framesIn(timeline) - 1), Math.floor(outputFrame * timeline.fps / outputFps));
 
-const validOutput = (request: EditorLocalExportRequest, frames: number, fps: number) => Number.isSafeInteger(request.width) && request.width > 0
-    && request.width <= 1280 && Number.isSafeInteger(request.height) && request.height > 0 && request.height <= 1280
-    && request.width * request.height <= 1280 * 720 && [24, 25, 30, 60].includes(fps)
+const validOutput = (request: EditorLocalExportRequest, frames: number, fps: number, limits: EditorExportLimits) =>
+    allowsExportSize(limits, request.width, request.height) && [24, 25, 30, 60].includes(fps)
     && Number.isSafeInteger(request.timeline.fps) && request.timeline.fps > 0 && request.timeline.fps <= 60
-    && frames > 0 && frames <= EDITOR_LOCAL_EXPORT_LIMITS.maximumFrames
-    && frames <= fps * EDITOR_LOCAL_EXPORT_LIMITS.maximumDurationSeconds;
+    && frames > 0 && frames <= fps * limits.seconds;
 
 function cancelled(signal: AbortSignal | undefined) {
     return signal?.aborted === true;
@@ -101,7 +94,8 @@ function cancelled(signal: AbortSignal | undefined) {
  */
 export async function exportEditorMp4(request: EditorLocalExportRequest, dependencies: EditorLocalExportDependencies): Promise<EditorLocalExportResult> {
     const fps = editorLocalExportFps(request), frames = editorLocalExportFrameCount(request.timeline, fps);
-    if (!validOutput(request, frames, fps)) return { ok: false, code: 'invalid-timeline' };
+    const limits = request.limits ?? FIRST_EXPORT_LIMITS;
+    if (!validOutput(request, frames, fps, limits)) return { ok: false, code: 'invalid-timeline' };
     if (cancelled(request.signal)) return { ok: false, code: 'cancelled' };
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -123,14 +117,16 @@ export async function exportEditorMp4(request: EditorLocalExportRequest, depende
         const begun = await dependencies.begin({ width: request.width, height: request.height, fps,
             videoBitRate: request.videoBitRate, audioBitRate: request.audioBitRate ?? 192_000, audioArtifactId,
             ...(request.codec ? { codec: request.codec } : {}),
-            ...(request.preserveAlpha ? { alpha: true } : {}) });
+            ...(request.preserveAlpha ? { alpha: true } : {}),
+            ...(exportsThroughMemory(limits) ? { frames } : {}) });
         if (!begun.ok) return stopped('start', begun);
         session = begun.value;
         if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
-        for (let start = 0; start < frames; start += EDITOR_LOCAL_EXPORT_LIMITS.maximumBatchFrames) {
+        const batchFrames = exportBatchFrames(request.width, request.height);
+        for (let start = 0; start < frames; start += batchFrames) {
             const batch: FrameDescriptor[] = [];
             let appendedBatch = false; step = 'picture';
-            try { for (let index = start; index < Math.min(frames, start + EDITOR_LOCAL_EXPORT_LIMITS.maximumBatchFrames); index += 1) {
+            try { for (let index = start; index < Math.min(frames, start + batchFrames); index += 1) {
                 if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
                 const sourceFrame = editorLocalExportSourceFrame(request.timeline, index, fps);
                 const plan = editorPreviewPlan(request.timeline, sourceFrame, CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES,

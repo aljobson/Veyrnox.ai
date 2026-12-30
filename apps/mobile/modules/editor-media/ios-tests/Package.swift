@@ -15,6 +15,7 @@ let package = Package(
       "EditorCompositorPixels.swift", "EditorCompositorText.swift",
       "EditorMediaPaths.swift", "EditorMediaProtocol.swift", "EditorMp4Encoder.swift",
       "EditorAdvancedAudioMix.swift", "EditorPcmDecoder.swift", "EditorAudioOutputContract.swift",
+      "EditorAudioClipStream.swift", "EditorExportLimits.swift", "EditorFrameStore.swift", "EditorVideoCursor.swift",
       "EditorSemanticMaskContract.swift"
     ]),
     .testTarget(name: "EditorMediaTests", dependencies: ["EditorMedia", "ExpoModulesCore"], path: "EditorMediaTests")

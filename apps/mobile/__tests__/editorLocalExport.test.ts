@@ -1,6 +1,7 @@
 import { exportEditorMp4, CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES, type EditorLocalExportDependencies } from '../src/lib/editorLocalExport';
 import { EditorFrameError } from '../src/lib/editorExportFailure';
 import { frameTimestampUs, type EncodeSession, type FrameDescriptor, type Mp4Artifact } from '../src/lib/editorMedia/protocol';
+import { FIRST_EXPORT_LIMITS, LARGEST_EXPORT_LIMITS } from '../src/lib/editorMedia/exportLimits';
 import { webSequenceV3 } from './fixtures/webSequenceV3';
 
 function exactTimeline(frames = 17) {
@@ -72,6 +73,12 @@ test('passes an explicit HEVC request to the native writer', async () => {
     expect(run.begin).toHaveBeenCalledWith(expect.objectContaining({ codec: 'hevc' }));
 });
 
+test('an older app gets the request that it always got', async () => {
+    const run = harness();
+    await exportEditorMp4({ timeline: exactTimeline(2), width: 640, height: 360, videoBitRate: 6_000_000, limits: FIRST_EXPORT_LIMITS }, run);
+    expect(jest.mocked(run.begin).mock.calls[0][0]).not.toHaveProperty('frames');
+});
+
 test('resamples project frames to a selected export cadence without changing duration', async () => {
     const timeline = exactTimeline(15), run = harness();
     const result = await exportEditorMp4({ timeline, fps: 60, width: 640, height: 360, videoBitRate: 6_000_000 }, run);
@@ -102,6 +109,16 @@ test('refuses timelines beyond the qualified S9 duration before allocating media
     await expect(exportEditorMp4({ timeline, width: 640, height: 360, videoBitRate: 6_000_000 }, run))
         .resolves.toEqual({ ok: false, code: 'invalid-timeline' });
     expect(run.prepareAudio).not.toHaveBeenCalled();
+});
+
+test('a phone that can takes a longer project, and hears how long it is', async () => {
+    const timeline = exactTimeline(901), run = harness();
+    const result = await exportEditorMp4({ timeline, width: 1920, height: 1080, videoBitRate: 6_000_000, limits: LARGEST_EXPORT_LIMITS }, run);
+    expect(result).toMatchObject({ ok: true, artifact: { frames: 901, width: 1920, height: 1080 } });
+    expect(run.begin).toHaveBeenCalledWith(expect.objectContaining({ frames: 901 }));
+    // Full-size pictures are 8 MB each, so fewer of them wait in memory at once.
+    expect(run.batches.flat()).toEqual(Array.from({ length: 901 }, (_, index) => index));
+    expect(Math.max(...run.batches.map(batch => batch.length))).toBeLessThan(8);
 });
 
 describe('a failed export says which step stopped and why', () => {

@@ -36,7 +36,9 @@ final class EditorMediaWorker {
       "finishEncode", "cancel", "cancelProject", "release"]
     let operations = names.reduce(into: [String: Bool]()) { $0[$1] = true }
     promise.resolve(["ok": true, "available": true, "platform": "ios", "protocolVersion": 1,
-      "operations": operations])
+      "operations": operations, "export": ["seconds": EditorExportLimits.seconds,
+        "side": EditorExportLimits.side, "pixels": EditorExportLimits.pixels,
+        "bytes": EditorExportLimits.fileBytes]])
   }
 
   func setOwner(_ next: String?, clientOwner: String, clientEpoch: Int, promise: Promise) {

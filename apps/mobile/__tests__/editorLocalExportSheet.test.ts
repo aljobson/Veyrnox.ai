@@ -1,7 +1,12 @@
-import { estimatedLocalExportBytes, fittedLocalExportDimensions, LOCAL_EXPORT_QUALITY, localExportDimensions, localExportInterruptedState, saveLocalExportToPhotos, selectedLocalExportDimensions } from '../src/components/editor/LocalExportSheet';
+import { localExportInterruptedState, saveLocalExportToPhotos } from '../src/components/editor/LocalExportSheet';
+import { estimatedLocalExportBytes, fittedLocalExportDimensions, LOCAL_EXPORT_QUALITY, localExportDimensions, localExportRates, phoneResolutions, selectedLocalExportDimensions,
+    type LocalExportQuality } from '../src/lib/editorLocalExportSize';
+import { FIRST_EXPORT_LIMITS, fitExportSize, LARGEST_EXPORT_LIMITS } from '../src/lib/editorMedia/exportLimits';
 import { validateBeginEncodeRequest } from '../src/lib/editorMedia/protocol';
 
 jest.mock('../src/auth/sessionTask', () => ({ useSessionTask: () => () => ({ current: () => true }) }));
+
+const SHAPES = ['16:9', '9:16', '1:1', '4:5', 'custom:5x8', 'custom:4x1'] as const;
 
 test('uses bounded native export dimensions for every editor canvas', () => {
     expect(localExportDimensions({ aspect_ratio: '16:9', frame_rate: 30 })).toEqual({ width: 1280, height: 720 });
@@ -28,13 +33,32 @@ test('quality presets produce honest duration-based output estimates', () => {
     expect(LOCAL_EXPORT_QUALITY.standard).toEqual({ videoBitRate: 6_000_000, audioBitRate: 192_000 });
     expect(estimatedLocalExportBytes(timeline, 'compact')).toBe(3_910_000);
     expect(estimatedLocalExportBytes(timeline, 'standard')).toBe(7_740_000);
-    expect(estimatedLocalExportBytes(timeline, 'high')).toBe(8_320_000);
-    for (const aspect_ratio of ['16:9', '9:16', '1:1', '4:5', 'custom:5x8', 'custom:4x1'] as const) for (const [quality, preset] of Object.entries(LOCAL_EXPORT_QUALITY)) {
-        expect(validateBeginEncodeRequest({ ...fittedLocalExportDimensions({ aspect_ratio, frame_rate: 30 }), fps: 30,
-            ...preset, audioArtifactId: `vx-pcm-${quality}` })).toBe(true);
-        expect(validateBeginEncodeRequest({ ...fittedLocalExportDimensions({ aspect_ratio, frame_rate: 30 }), fps: 30,
-            ...preset, audioArtifactId: `vx-pcm-${quality}`, codec: 'hevc' })).toBe(true);
+    expect(estimatedLocalExportBytes(timeline, 'high')).toBe(8_388_608);
+    for (const aspect_ratio of SHAPES) for (const quality of Object.keys(LOCAL_EXPORT_QUALITY) as LocalExportQuality[]) {
+        const size = fittedLocalExportDimensions({ aspect_ratio, frame_rate: 30 }), rates = localExportRates(quality, size, 30, FIRST_EXPORT_LIMITS);
+        expect(validateBeginEncodeRequest({ ...size, fps: 30, ...rates, audioArtifactId: `vx-pcm-${quality}` })).toBe(true);
+        expect(validateBeginEncodeRequest({ ...size, fps: 30, ...rates, audioArtifactId: `vx-pcm-${quality}`, codec: 'hevc' })).toBe(true);
     }
+});
+
+test('a phone that can makes 1080p itself, in every shape and up to ten minutes', () => {
+    expect(phoneResolutions(FIRST_EXPORT_LIMITS)).toEqual(['720p']);
+    expect(phoneResolutions(LARGEST_EXPORT_LIMITS)).toEqual(['720p', '1080p']);
+    for (const aspect_ratio of SHAPES) for (const quality of Object.keys(LOCAL_EXPORT_QUALITY) as LocalExportQuality[]) for (const seconds of [1, 40, 600]) {
+        const size = fitExportSize(selectedLocalExportDimensions({ aspect_ratio, frame_rate: 60 }, '1080p'), LARGEST_EXPORT_LIMITS);
+        const rates = localExportRates(quality, size, seconds, LARGEST_EXPORT_LIMITS);
+        expect({ aspect_ratio, quality, seconds, ok: validateBeginEncodeRequest({ ...size, fps: 60, frames: seconds * 60, ...rates, audioArtifactId: 'vx-pcm-1' }, LARGEST_EXPORT_LIMITS) })
+            .toEqual({ aspect_ratio, quality, seconds, ok: true });
+    }
+});
+
+test('a larger picture gets more detail, and a very long one still fits its file', () => {
+    const hd = { width: 1280, height: 720 }, full = { width: 1920, height: 1080 };
+    expect(localExportRates('standard', hd, 60, LARGEST_EXPORT_LIMITS).videoBitRate).toBe(6_000_000);
+    expect(localExportRates('standard', full, 60, LARGEST_EXPORT_LIMITS).videoBitRate).toBe(13_500_000);
+    const longest = localExportRates('high', full, 600, LARGEST_EXPORT_LIMITS);
+    expect(longest.videoBitRate).toBeLessThan(22_500_000);
+    expect((longest.videoBitRate + longest.audioBitRate) * 600 / 8).toBeLessThan(LARGEST_EXPORT_LIMITS.bytes);
 });
 
 test('photo saving is permission-gated, exclusive and rejects stale artifacts', async () => {

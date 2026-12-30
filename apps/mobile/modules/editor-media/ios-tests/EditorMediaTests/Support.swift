@@ -91,12 +91,13 @@ class EditorMediaTestCase: XCTestCase {
   }
 
   func answer(_ visuals: [[String: Any]], texts: [[String: Any]] = [], sources: [String: String],
-              width: Int = 120, height: Int = 120, index: Int = 0, timestampUs: Int64 = 0) throws -> [String: Any] {
+              width: Int = 120, height: Int = 120, index: Int = 0, timestampUs: Int64 = 0,
+              inMemory: Bool = false) throws -> [String: Any] {
     let plan = try JSONSerialization.data(withJSONObject: ["background": "#000000", "visuals": visuals, "texts": texts])
     let finished = expectation(description: "picture")
     var result: [String: Any] = [:]
     EditorCompositor.render(identity.account, identity.project, identity.owner, identity.token,
-      String(data: plan, encoding: .utf8)!, sources, width, height, index, timestampUs,
+      String(data: plan, encoding: .utf8)!, sources, width, height, index, timestampUs, inMemory: inMemory,
       promise: Promise { result = $0 as? [String: Any] ?? [:]; finished.fulfill() })
     wait(for: [finished], timeout: 60)
     return result

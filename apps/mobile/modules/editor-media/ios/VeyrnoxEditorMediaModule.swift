@@ -220,7 +220,7 @@ public final class VeyrnoxEditorCompositorModule: Module {
                                      planJSON: String, sources: [String: String],
                                      request: RenderFrameRequest, promise: Promise) in
       EditorCompositor.render(account, project, owner, token, planJSON, sources, request.width, request.height,
-        request.index, request.timestampUs, promise: promise)
+        request.index, request.timestampUs, inMemory: request.inMemory, promise: promise)
     }
     Function("discardFrames") { (account: String, project: String, owner: String, token: String, uris: [String]) in
       EditorCompositor.discard(account, project, owner, token, uris)

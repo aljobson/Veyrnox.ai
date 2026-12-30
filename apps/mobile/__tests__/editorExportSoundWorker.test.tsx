@@ -96,6 +96,15 @@ jest.mock('expo-file-system', () => {
         async bytes() { return mockFiles.get(this.uri) ?? new Uint8Array(); }
         create() { mockFiles.set(this.uri, new Uint8Array()); }
         async write(bytes: Uint8Array) { mockFiles.set(this.uri, bytes); }
+        open() {
+            const uri = this.uri; let at = 0;
+            const held = () => mockFiles.get(uri) ?? new Uint8Array();
+            return {
+                readBytes: async (count: number) => { const piece = held().slice(at, at + count); at += piece.length; return piece; },
+                writeBytes: async (piece: Uint8Array) => { const all = new Uint8Array(held().length + piece.length); all.set(held()); all.set(piece, held().length); mockFiles.set(uri, all); },
+                close: () => undefined,
+            };
+        }
         delete() { mockFiles.delete(this.uri); }
     }
     class Directory { uri: string; constructor(...parts: (string | { uri: string })[]) { this.uri = parts.map(part => typeof part === 'string' ? part : part.uri).join('/'); } create() { /* nothing */ } }
