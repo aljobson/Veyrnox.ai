@@ -1104,6 +1104,29 @@ test('Duplicate in the simple view adds a second copy of the selected clip', asy
     expect((await savedTimeline()).video).toHaveLength(before + 1);
 });
 
+test('Undo and Redo keep the clip selected, so its open panel stays usable', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    await press('Mask');
+    await press('Circle');
+    await press('Undo');
+    expect(labelled('Circle').length).toBeGreaterThan(0);
+    await press('Redo');
+    expect(labelled('Circle').length).toBeGreaterThan(0);
+    expect(labelled('Trim').length).toBeGreaterThan(0);
+});
+
+test('Undo lets go of a clip that the undo takes away', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    await press('Duplicate');
+    expect(labelled('Trim').length).toBeGreaterThan(0);
+    await press('Undo');
+    expect(labelled('Trim')).toHaveLength(0);
+});
+
 test('More on the Cut row opens the list that leads to all editing tools', async () => {
     serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
     await renderSimple();
