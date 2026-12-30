@@ -1,9 +1,7 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { t, formatNumber } from '../../../lib/i18n';
-import { touchTarget } from '../../../lib/a11y';
 import { mergedTextStyle } from '../../../lib/editorTextEdit';
 import type { TextClip } from '../../../lib/nativeEditorModel';
-import { ds } from '../../../theme';
 import { styles } from '../fullEditorStyles';
 import { ColourField } from './ColourField';
 import { Slider } from './Slider';
@@ -13,10 +11,6 @@ export function TypographySection({ item, onChange }: { item: TextClip; onChange
     const s = mergedTextStyle(item), number = (value: number) => formatNumber(value, 2);
     return <>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{t('editorText.typography')}</Text>
-        <View style={local.toggle}><Text style={styles.fieldLabel}>{t('editorText.italic')}</Text>
-            <Switch accessibilityLabel={t('editorText.italic')} value={s.italic} onValueChange={value => { onChange('italic', value); }} style={touchTarget} /></View>
-        <View style={local.toggle}><Text style={styles.fieldLabel}>{t('editorText.underline')}</Text>
-            <Switch accessibilityLabel={t('editorText.underline')} value={s.underline} onValueChange={value => { onChange('underline', value); }} style={touchTarget} /></View>
         <Slider label={t('editorText.letterSpacing')} value={s.letterSpacing} min={-10} max={30} step={.5}
             format={number} onChange={value => onChange('letterSpacing', value)} />
         <Slider label={t('editorText.lineHeight')} value={s.lineHeight} min={.8} max={3} step={.05}
@@ -32,4 +26,3 @@ export function TypographySection({ item, onChange }: { item: TextClip; onChange
             format={number} onChange={value => onChange('shadowY', value)} />
     </>;
 }
-const local = StyleSheet.create({ toggle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ds.space.sm } });

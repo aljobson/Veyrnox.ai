@@ -1,6 +1,6 @@
 import { t } from '../../../lib/i18n';
-import { animationApply, animationReset, textStyleEdit, typographyEdit, titlePresetInsert,
-    type AnimationMode, type AnimationOptions, type TextEditResult, type TextStyleKey, type TypographyKey } from '../../../lib/editorTextEdit';
+import { animationApply, animationReset, textLookEdit, textStyleEdit, typographyEdit, titlePresetInsert,
+    type AnimationMode, type AnimationOptions, type TextEditResult, type TextLook, type TextStyleKey, type TypographyKey } from '../../../lib/editorTextEdit';
 import type { Selection, Timeline } from '../../../lib/nativeEditorModel';
 import type { FrameStore } from '../editorFrameStore';
 import type { Tool } from './editorTools';
@@ -19,6 +19,7 @@ export function useTextActions({ timeline, selection, applyTimeline, setProblem,
     };
     return {
         style: (key: TextStyleKey, value: string | number) => commit(textStyleEdit(timeline, selection, key, value), selection?.track, true),
+        look: (change: TextLook) => commit(textLookEdit(timeline, selection, change), selection?.track, true),
         typography: (key: TypographyKey, value: string | number | boolean) => commit(typographyEdit(timeline, selection, key, value), selection?.track, true),
         insertPreset: (name: string) => {
             const sample = name === 'Lower third' ? t('editorText.lowerThirdSample') : t('editor.yourtitle');

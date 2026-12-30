@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
-import { editorFilterPreset, FILTER_STRENGTH_STEP, type FilterPreset } from '../../lib/editorFilterPresets';
+import { editorFilterPreset, filterChoice, FILTER_STRENGTH_STEP, type FilterChoice, type FilterPreset } from '../../lib/editorFilterPresets';
 import type { Clip } from '../../lib/nativeEditorModel';
 import { studioColors as colors, fonts, type } from '../../theme';
 import type { Look } from '../../lib/editorLookShare';
@@ -20,13 +20,14 @@ const PRESETS: readonly { id: FilterPreset; nameKey: 'editorParity.none' | 'edit
 export function EditorFiltersSheet({ visible, clip, actions, severalClips, onClose, onPatch }: { visible: boolean; clip: Clip | null; actions: LookActions; severalClips: boolean; onClose(): void; onPatch(patch: Partial<Clip>): void }) {
     const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
-    const [preset, setPreset] = useState<FilterPreset>('none'), [strength, setStrength] = useState(1);
+    // The clip says which filter it has, so a paste, an undo or another clip is always shown as it is.
+    const [last, setLast] = useState<FilterChoice & { clipId?: string }>(), choice = filterChoice(clip?.filter, last?.clipId === clip?.id ? last : undefined), strength = choice?.strength ?? 1;
     const [copied, setCopied] = useState<Look | null>(null), [note, setNote] = useState<string | null>(null);
     useAnnouncement(visible ? note : null, { everywhere: true });
-    const close = () => { setNote(null); onClose(); };
+    const close = () => { setNote(null); setLast(undefined); onClose(); };
     // A refusal is explained in the editor behind this sheet, so the sheet gets out of the way.
     const report = (done: boolean, message: string) => { if (done) setNote(message); else close(); };
-    const apply = (nextPreset = preset, nextStrength = strength) => onPatch({ filter: editorFilterPreset(nextPreset, nextStrength) });
+    const apply = (id: FilterPreset, nextStrength: number) => { setLast({ id, strength: nextStrength, clipId: clip?.id }); onPatch({ filter: editorFilterPreset(id, nextStrength) }); };
     return <Modal visible={visible} transparent animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={close} accessibilityViewIsModal>
         <Pressable accessible={false} accessibilityRole="button" style={styles.backdrop} onPress={close} />
         <View style={[styles.sheet, {
@@ -35,11 +36,11 @@ export function EditorFiltersSheet({ visible, clip, actions, severalClips, onClo
             paddingRight: Math.max(18, (insets?.right ?? 0) + 12),
         }]}>
             <View style={styles.grabber} /><View style={styles.header}><Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeFilters')} onPress={close} style={styles.close}><Text style={styles.closeText}>{t('common.close')}</Text></Pressable><Text accessibilityRole="header" style={styles.title}>{t('editorParity.filters')}</Text></View>
-            {clip ? <><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presets}>{PRESETS.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={t('editorParity.filterLabel', { name: t(item.nameKey) })} accessibilityState={{ selected: preset === item.id }} onPress={() => { setPreset(item.id); apply(item.id, strength); }} style={styles.preset}><View style={[styles.preview, { backgroundColor: item.swatch }, preset === item.id && styles.previewSelected]} /><Text style={[styles.presetText, preset === item.id && styles.presetTextSelected]}>{t(item.nameKey)}</Text></Pressable>)}</ScrollView>
-                <Slider inModal label={t('editorParity.intensity')} value={strength} min={0} max={1} step={FILTER_STRENGTH_STEP} disabled={preset === 'none'} format={value => `${Math.round(value * 100)}%`} onChange={value => { setStrength(value); apply(preset, value); }} />
+            {clip ? <><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presets}>{PRESETS.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={t('editorParity.filterLabel', { name: t(item.nameKey) })} accessibilityState={{ selected: choice?.id === item.id }} onPress={() => apply(item.id, strength || 1)} style={styles.preset}><View style={[styles.preview, { backgroundColor: item.swatch }, choice?.id === item.id && styles.previewSelected]} /><Text style={[styles.presetText, choice?.id === item.id && styles.presetTextSelected]}>{t(item.nameKey)}</Text></Pressable>)}</ScrollView>
+                <Slider inModal label={t('editorParity.intensity')} value={strength} min={0} max={1} step={FILTER_STRENGTH_STEP} disabled={!choice || choice.id === 'none'} format={value => `${Math.round(value * 100)}%`} onChange={value => { if (choice) apply(choice.id, value); }} />
                 <View style={styles.looks}>
                     <LookButton label={t('editorLook.copy')} onPress={() => { const look = actions.copyLook(); if (look) { setCopied(look); setNote(t('editorLook.copied')); } }} />
-                    <LookButton label={t('editorLook.paste')} disabled={!copied} onPress={() => { if (!copied) return; const done = actions.pasteLook(copied); if (done) { setPreset('none'); setStrength(1); } report(done, t('editorLook.pasted')); }} />
+                    <LookButton label={t('editorLook.paste')} disabled={!copied} onPress={() => { if (!copied) return; const done = actions.pasteLook(copied); if (done) setLast(undefined); report(done, t('editorLook.pasted')); }} />
                     <LookButton label={t('editorLook.applyAll')} disabled={!severalClips} onPress={() => report(actions.lookToAll(), t('editorLook.appliedAll'))} />
                 </View>
                 <Text style={styles.note}>{note ?? t('editorLook.preview')}</Text>

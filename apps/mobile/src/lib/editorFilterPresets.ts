@@ -23,6 +23,16 @@ export function editorFilterPreset(id: FilterPreset, strength: number): EditorFi
     return { brightness: value('brightness'), contrast: value('contrast'), saturate: value('saturate'), hue: value('hue'), blur: value('blur') };
 }
 
+const near = (a: EditorFilter, b: EditorFilter) => FILTER_KEYS.every(key => Math.abs(a[key] - b[key]) < ROUNDING);
+const CHOICES = (Object.keys(PRESET_CHANGES) as FilterPreset[]).flatMap(id => Array.from({ length: id === 'none' ? 1 : STRENGTH_STEPS },
+    (_, step) => ({ id, strength: 1 - step / STRENGTH_STEPS })));
+export type FilterChoice = { id: FilterPreset; strength: number };
+/** The preset and strength a clip's picture came from, or null for a picture made another way. `last` settles a strength of zero, which looks like none. */
+export function filterChoice(filter: Partial<EditorFilter> | undefined, last?: FilterChoice): FilterChoice | null {
+    const picture = { ...FILTER_DEFAULTS, ...filter } as EditorFilter;
+    return [...(last ? [last] : []), ...CHOICES].find(choice => near(editorFilterPreset(choice.id, choice.strength), picture)) ?? null;
+}
+
 // Until December 2026 the presets saved brightness counted from 0, where 1 is normal, so the clip exported black.
 const BLACK_PRESETS = (Object.keys(PRESET_CHANGES) as FilterPreset[]).flatMap(id => Array.from({ length: STRENGTH_STEPS + 1 }, (_, step) => {
     const fixed = editorFilterPreset(id, step / STRENGTH_STEPS);

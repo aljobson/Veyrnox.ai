@@ -7,6 +7,7 @@ import { Action, Choice, Stepper, LabeledInput, PanelHeading } from '../EditorCo
 
 import type { ToolPanelProps } from './types';
 import { TextStyleCatalog } from './TextStyleCatalog';
+import { FontStyleSection } from './FontStyleSection';
 import { TextStyleSection } from './TextStyleSection';
 import { TypographySection } from './TypographySection';
 import { documentIdentity } from '../../../lib/editorBridge';
@@ -24,7 +25,10 @@ export function TextPanel({ timeline, selection, selected, addText, updateSelect
         <PanelHeading title={t('editor.text2')} detail={selection?.track === 'text' ? t('editor.layerselected') : plural('editor.textLayersCount', timeline.text.length)} />
         <Pressable accessibilityRole="button" accessibilityLabel={t('editor.addText')} style={({ pressed }) => [styles.primary, touchTarget, pressed && styles.pressed]}
             onPress={addText}><Text style={styles.primaryText}>＋ {t('editor.addText')}</Text></Pressable>
-        {selection?.track === 'text' && selected && 'text' in selected ? <LabeledInput label={t('editor.words')} value={selected.text} onChangeText={updateSelectedText} /> : null}
+        {selection?.track === 'text' && selected && 'text' in selected ? <>
+            <LabeledInput label={t('editor.words')} value={selected.text} onChangeText={updateSelectedText} />
+            <FontStyleSection key={selected.id} items={[selected]} fonts={customFonts} fontActions={fontActions} onChange={textActions?.look} />
+        </> : null}
         <TextStyleCatalog onInsert={name => textActions?.insertPreset(name)} />
         {selection?.track === 'text' && selected && 'text' in selected ? <>
             <Stepper label={t('editor.textsize')} value={selected.size} min={2} max={40} step={1} onChange={(size) => patchSelected({ size })} />
@@ -34,12 +38,9 @@ export function TextPanel({ timeline, selection, selected, addText, updateSelect
                 label={`${t('editor.axisX')} ${value * 100}%`} selected={selected.x === value} onPress={() => patchSelected({ x: value })} />)}</View>
             <Text style={styles.fieldLabel}>{t('editor.snap')} · {t('editor.verticalposition')}</Text><View style={styles.choices}>{TEXT_GUIDES.map(value => <Choice key={value}
                 label={`${t('editor.axisY')} ${value * 100}%`} selected={selected.y === value} onPress={() => patchSelected({ y: value })} />)}</View>
-            <Text style={styles.fieldLabel}>{t('editor.weight')}</Text><View style={styles.choices}>{['normal', 'bold'].map((value) => <Choice key={value} label={value}
-                selected={(selected.style?.weight ?? 'bold') === value} onPress={() => textActions?.style('weight', value)} />)}</View>
             <Text style={styles.fieldLabel}>{t('editor.alignment')}</Text><View style={styles.choices}>{['left', 'center', 'right'].map((value) => <Choice key={value} label={value}
                 selected={(selected.style?.align ?? 'center') === value} onPress={() => textActions?.style('align', value)} />)}</View>
-            <TextStyleSection item={selected} fonts={customFonts} fontReady={fontActions?.has} fontFailed={fontActions?.failed} fontChecking={fontActions?.checking}
-                organizationAvailable={fontActions?.available} onChange={(key, value) => textActions?.style(key, value) ?? false} />
+            <TextStyleSection item={selected} onChange={(key, value) => textActions?.style(key, value) ?? false} />
             <TypographySection item={selected} onChange={(key, value) => textActions?.typography(key, value) ?? false} />
             <BehindSubjectSection timeline={timeline} item={selected} patch={patchSelected} />
             {selected.style && documentIdentity(selected.style) !== documentIdentity(SERVER_PLAIN_TEXT_STYLE)
