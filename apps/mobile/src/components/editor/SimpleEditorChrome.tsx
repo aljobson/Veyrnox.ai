@@ -17,7 +17,7 @@ export interface SheetRow { id: string; icon: MenuIcon | string; label: string; 
 export type SimpleSheetName = 'add' | 'ai' | 'cut' | 'sound' | 'text' | 'layers' | 'more';
 export type SimpleDockTab = 'ai' | 'cut' | 'audio' | 'text' | 'media';
 /** The tab each tool row belongs to. */
-export const DOCK_TAB: Partial<Record<SimpleSheetName, SimpleDockTab>> = { ai: 'ai', cut: 'cut', sound: 'audio', text: 'text', layers: 'media' };
+export const DOCK_TAB: ReadonlyMap<SimpleSheetName, SimpleDockTab> = new Map([['ai', 'ai'], ['cut', 'cut'], ['sound', 'audio'], ['text', 'text'], ['layers', 'media']]);
 
 function EditorToolIcon({ name, size = 24, active = false, muted = false }: { name: MenuIcon | string; size?: 20 | 24 | 28; active?: boolean; muted?: boolean }) {
     const tint = active ? colors.accent : muted ? '#a0a0a7' : '#f1f1f2';

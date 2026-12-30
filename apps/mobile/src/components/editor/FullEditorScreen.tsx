@@ -543,7 +543,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         // Another tab closes the open panel, which would otherwise cover the tools it brings up. The same tab only closes the panel.
         if (panelOpen) {
             setPanelOpen(false);
-            if (simpleDockTab === DOCK_TAB[next]) { if (sheet === 'add') setSheet(null); return; }
+            if (simpleDockTab === DOCK_TAB.get(next)) { if (sheet === 'add') setSheet(null); return; }
             if (next === 'cut' && selection) { setSheet(null); setTrayClosedFor(null); return; }
         }
         if (next === 'cut' && selection && (sheet === null || sheet === 'cut')) { setSheet(null); setTrayClosedFor(trayClosedFor === selection ? null : selection); return; }
