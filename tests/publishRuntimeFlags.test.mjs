@@ -102,11 +102,18 @@ test('production and staging expose the paid Publish suite with the shared video
 });
 
 // ADR-0093 amendment 2: each network's video is an owner decision, so opening another one has to change this list.
-test('production opens video for YouTube, TikTok and Instagram only', () => {
-    const { vars } = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
-    // Both are Worker secrets in production, so the settings file does not hold them.
-    const env = { ...vars, PUBLIC_HOST: 'https://veyrnox.test', SOCIAL_MEDIA_PROXY_SECRET: 'test-proxy' };
-    const released = vars.PUBLISH_RELEASED_NETWORKS.split(',');
-    assert.deepEqual(released.filter(key => networkMedia(key, env).includes('video')).sort(), ['instagram', 'tiktok', 'youtube']);
-    assert.ok(released.filter(key => key !== 'youtube').every(key => networkMedia(key, env).includes('image')));
+test('Instagram video is open in production only, and no other network opened with it', () => {
+    const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+    const networks = ['facebook', 'instagram', 'linkedin', 'tiktok', 'twitter', 'youtube'];
+    for (const [vars, switches, open] of [
+        [config.vars, ['instagramVideo', 'tiktokVideo'], ['instagram', 'tiktok', 'youtube']],
+        [config.env.staging.vars, ['tiktokVideo'], ['tiktok', 'youtube']],
+    ]) {
+        const flags = JSON.parse(vars.PUBLISH_RUNTIME_FLAGS);
+        assert.deepEqual(Object.keys(flags).filter(key => /video/i.test(key) && flags[key] === 'true').sort(), switches);
+        // Both are Worker secrets, so the settings file does not hold them.
+        const env = { ...vars, PUBLIC_HOST: 'https://veyrnox.test', SOCIAL_MEDIA_PROXY_SECRET: 'test-proxy' };
+        assert.deepEqual(networks.filter(key => networkMedia(key, env).includes('video')), open);
+        assert.ok(networks.filter(key => key !== 'youtube').every(key => networkMedia(key, env).includes('image')));
+    }
 });
