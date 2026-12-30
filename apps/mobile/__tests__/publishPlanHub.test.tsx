@@ -12,7 +12,7 @@ jest.mock('../src/lib/usePublishApi', () => ({ usePublishApi: () => mockApi }));
 jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'ready', publishActive: false, offerings: mockOfferings, canPurchase: false, canRestore: true, refreshSales: jest.fn() }) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: jest.fn() }), useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]) }));
 jest.mock('expo-image', () => ({ Image: () => null }));
-jest.mock('../src/components/VeyCardPeek', () => ({ VeyCardPeek: () => null, peekRoom: () => ({}) }));
+jest.mock('../src/components/VeyCardPeek', () => ({ VeyCardPeek: () => require('react').createElement(require('react-native').View, { testID: 'vey-peek' }), peekRoom: () => 37 }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
 void [useEffect, RN.Text, RN.View, RN.ScrollView, RN.ActivityIndicator, RN.Pressable, RN.StyleSheet, RN.RefreshControl];
 let mockOfferings: unknown = null;
@@ -92,4 +92,31 @@ test('the locked-feature card shows the same Publish savings', async () => {
     await act(async () => root.render(<UnlockCard feature="calendar" onUnlocked={() => {}} />));
     const text = textOf(root.container);
     for (const line of [saving(30), saving(51), t('creditsPage.yearlyMonthly', { amount: '£10.42' })]) expect(text).toContain(line);
+});
+
+const showUnlock = async (packages: unknown[]) => {
+    mockOfferings = { all: { publish: { availablePackages: packages } } };
+    await act(async () => root.render(<UnlockCard feature="calendar" onUnlocked={() => {}} />));
+};
+const unlockCards = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityState?.selected !== undefined && !!n.props.onClick);
+const peeks = (node: { queryAll: typeof root.container.queryAll }) => node.queryAll(n => n.props.testID === 'vey-peek').length;
+const press = async (card: ReturnType<typeof planCards>[number]) => { await act(async () => card.props.onClick({ stopPropagation: () => {}, nativeEvent: {} })); };
+
+test.each([
+    ['the Publish tab', () => offerPublish(storePlans), planCards],
+    ['the locked-feature card', () => showUnlock(storePlans), unlockCards],
+] as const)('on %s Vey peeks over yearly from the start, then over the plan the person picks', async (_screen, show, cards) => {
+    await show();
+    expect(cards().map(peeks)).toEqual([0, 0, 1]);
+    await press(cards()[0]);
+    expect(cards().map(peeks)).toEqual([1, 0, 0]);
+});
+test('the locked-feature card marks only yearly as Recommended', async () => {
+    await showUnlock(storePlans);
+    expect(unlockCards().map(card => textOf(card).includes(t('paywallOffer.recommended')))).toEqual([false, false, true]);
+});
+test('a single plan on the locked-feature card has nothing to be recommended over', async () => {
+    await showUnlock([publishPkg('annual', 100)]);
+    expect(unlockCards()).toHaveLength(1);
+    expect(textOf(root.container)).not.toContain(t('paywallOffer.recommended'));
 });

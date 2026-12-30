@@ -92,10 +92,13 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
                 <>
                     <View style={styles.plans}>
                         {plans.map((p) => (
-                            <Pressable key={p.id} accessibilityRole="button" accessibilityState={{ selected: chosen?.id === p.id }} style={[styles.plan, touchTarget, chosen?.id === p.id && styles.planOn, selected === p.id && { marginTop: peekRoom(72) }]} onPress={() => setSelected(p.id)}>
-                                {selected === p.id ? <VeyCardPeek width={72} /> : null}
+                            <Pressable key={p.id} accessibilityRole="button" accessibilityState={{ selected: chosen?.id === p.id }} style={[styles.plan, touchTarget, chosen?.id === p.id && [styles.planOn, { marginTop: peekRoom(72) }]]} onPress={() => setSelected(p.id)}>
+                                {chosen?.id === p.id ? <VeyCardPeek width={72} /> : null}
                                 <View style={styles.planInfo}>
-                                    <Text style={[styles.planName, chosen?.id === p.id && styles.planOnText]}>{p.interval ? t(`unlock.plan.${p.interval}`) : p.title}</Text>
+                                    <View style={styles.planLabel}>
+                                        <Text style={[styles.planName, chosen?.id === p.id && styles.planOnText]}>{p.interval ? t(`unlock.plan.${p.interval}`) : p.title}</Text>
+                                        {plans.length > 1 && p.interval === 'year' ? <View style={[styles.recommended, chosen?.id === p.id && styles.recommendedOn]}><Text style={[styles.recommendedText, chosen?.id === p.id && styles.recommendedOnText]}>{t('paywallOffer.recommended')}</Text></View> : null}
+                                    </View>
                                     {cadenceValueLines(p, plans).map(line => <Text key={line} style={[styles.muted, chosen?.id === p.id && styles.planOnText]}>{line}</Text>)}
                                 </View>
                                 <Text style={[styles.planPrice, chosen?.id === p.id && styles.planOnText]}>{p.priceString}</Text>
@@ -129,6 +132,12 @@ const styles = StyleSheet.create({
     plan: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
     planOn: { backgroundColor: colors.accent, borderColor: colors.accent },
     planInfo: { flex: 1, gap: 2 },
+    planLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+    // The chosen card is filled with the accent, so its badge swaps the two colours to stay readable.
+    recommended: { backgroundColor: colors.accent, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+    recommendedOn: { backgroundColor: colors.accentInk },
+    recommendedText: { color: colors.accentInk, fontSize: 12, fontWeight: '600' },
+    recommendedOnText: { color: colors.accent },
     planName: { color: colors.text, fontSize: 16, fontWeight: '600' },
     planPrice: { color: colors.money, fontSize: 16, fontWeight: '700' },
     planOnText: { color: colors.accentInk },
