@@ -274,12 +274,12 @@
     // and the Stripe checkout are live; qualify native video separately.
     // Migrations through 0323 are applied before this rollout. Paid Publish
     // accounts receive the management suite. TikTok inbox video needs a
-    // signed media proxy and provider approval. Instagram, Facebook and X video are
-    // on (owner, 2026-12-30, ADR-0093 amendments 2 to 4); LinkedIn video stays off.
+    // signed media proxy and provider approval. Instagram, Facebook, X and
+    // LinkedIn video are on (owner, 2026-12-30, ADR-0093 amendments 2 to 5).
     // PUBLISH_CAROUSEL_ENABLED "false" was removed here to free this binding (absent is off, lib/social/postCapabilities.js).
     // ADR-0337: still-image templates on (owner, 2026-11-13); remove the line to turn them off.
     "IMAGE_TEMPLATES_ENABLED": "true",
-    "PUBLISH_RUNTIME_FLAGS": "{\"multiAccount\":\"true\",\"plans\":\"true\",\"videoDestinations\":\"false\",\"tiktokVideo\":\"true\",\"instagramVideo\":\"true\",\"facebookVideo\":\"true\",\"xVideo\":\"true\",\"inbox\":\"true\",\"inboxWorkflows\":\"true\",\"smartlinks\":\"true\",\"contentPresets\":\"true\",\"queues\":\"true\",\"approvals\":\"true\",\"teams\":\"true\",\"variants\":\"true\",\"reports\":\"true\",\"scheduledReports\":\"true\",\"reportExports\":\"true\",\"reportDelivery\":\"true\",\"customerApi\":\"true\",\"customerWebhooks\":\"true\",\"ads\":\"true\",\"commerce\":\"true\",\"rssAutolists\":\"true\",\"automation\":\"true\",\"facebook\":\"true\"}",
+    "PUBLISH_RUNTIME_FLAGS": "{\"multiAccount\":\"true\",\"plans\":\"true\",\"videoDestinations\":\"false\",\"tiktokVideo\":\"true\",\"instagramVideo\":\"true\",\"facebookVideo\":\"true\",\"xVideo\":\"true\",\"linkedinVideo\":\"true\",\"inbox\":\"true\",\"inboxWorkflows\":\"true\",\"smartlinks\":\"true\",\"contentPresets\":\"true\",\"queues\":\"true\",\"approvals\":\"true\",\"teams\":\"true\",\"variants\":\"true\",\"reports\":\"true\",\"scheduledReports\":\"true\",\"reportExports\":\"true\",\"reportDelivery\":\"true\",\"customerApi\":\"true\",\"customerWebhooks\":\"true\",\"ads\":\"true\",\"commerce\":\"true\",\"rssAutolists\":\"true\",\"automation\":\"true\",\"facebook\":\"true\"}",
     // Preserve the private pilot secret and default YouTube uploads to Private.
     "PUBLISH_YOUTUBE_VISIBILITY_ENABLED": "true",
 
