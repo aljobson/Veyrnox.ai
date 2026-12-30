@@ -61,12 +61,14 @@ test('Best Cut opens every language with its flag and saves the choice', async (
     expect(named(`${label} · Español`)).toHaveLength(1);
 });
 
-test('choosing the current value only closes the list, and a disabled dropdown stays shut', async () => {
+test('choosing the current value only closes the list, and a dropdown disabled while open stays shut afterwards', async () => {
     const onChange = jest.fn(), options = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }];
     await act(async () => root.render(<Dropdown label="Pick" value="a" options={options} onChange={onChange} />));
     await press('Pick · Alpha'); await press('Alpha');
     expect(onChange).not.toHaveBeenCalled(); expect(rows()).toHaveLength(0);
     await press('Pick · Alpha'); expect(rows()).toHaveLength(2);
     await act(async () => root.render(<Dropdown label="Pick" value="a" options={options} onChange={onChange} disabled />));
+    expect(rows()).toHaveLength(0);
+    await act(async () => root.render(<Dropdown label="Pick" value="a" options={options} onChange={onChange} />));
     expect(rows()).toHaveLength(0);
 });

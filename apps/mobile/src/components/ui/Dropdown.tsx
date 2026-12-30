@@ -19,6 +19,8 @@ export function Dropdown({ label, value, options, onChange, disabled = false, te
 }) {
     const s = useThemedStyles(sheets);
     const [opened, setOpened] = useState(false);
+    // Closed for good when it is disabled, so it does not reopen by itself afterwards.
+    if (disabled && opened) setOpened(false);
     const open = opened && !disabled;
     const chosen = options.findIndex(option => option.value === value);
     const current = options[chosen];
