@@ -1,6 +1,6 @@
 import { rawText } from '../../lib/i18n/translate';
 import { useRef, useState } from 'react';
-import { useKeyboardOpen, useTypingSideways } from '../../lib/useKeyboardOpen';
+import { useKeyboardOpen, useSidewaysPhone } from '../../lib/useKeyboardOpen';
 import { Keyboard, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { cleanOptions, thinkingExtra, webExtra, type AgentMode, type ChatModel, type ReplyOptions } from '../../lib/chat';
 import { usePromptHeight } from '../ui/usePromptHeight';
@@ -63,8 +63,8 @@ export const COMPOSER_FONT_SIZE = 17;
 export const COMPOSER_LINE_HEIGHT = 22;
 export const COMPOSER_MIN_LINES = 4;
 export const COMPOSER_MIN_HEIGHT = COMPOSER_MIN_LINES * COMPOSER_LINE_HEIGHT + 2 * ds.space.md;
-// On a phone held sideways the keyboard leaves room for one row: a two-line box with Send beside it.
-// A warning or the counter takes the second line.
+// A phone held sideways has room for a two-line box with Send beside it, and for one row of tools above them until the
+// keyboard opens. A warning or the counter takes the second line.
 const sidewaysHeight = (lines: number) => lines * COMPOSER_LINE_HEIGHT + 2 * ds.space.md;
 export function composerMaxHeight(windowHeight: number, typing: boolean): number {
     return Math.max(COMPOSER_MIN_HEIGHT, Math.round(windowHeight * (typing ? 0.25 : 0.4)));
@@ -74,7 +74,7 @@ export function ChatComposerDeck(props: Props) {
     const reducedMotion = useReducedMotionResolved();
     const styles = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets();
-    const typing = useKeyboardOpen(), typingSideways = useTypingSideways();
+    const typing = useKeyboardOpen(), sideways = useSidewaysPhone();
     const { height } = useWindowDimensions();
     const [deckHeight, setDeckHeight] = useState(0);
     const [sheet, setSheet] = useState(false);
@@ -85,9 +85,9 @@ export function ChatComposerDeck(props: Props) {
     const longText = longTextState(props.model, props.draft.trim());
     const invalidContent = !!props.draft.trim() && !isChatText(props.draft);
     const draftTooLong = props.draft.length > CHAT_DRAFT_MAX, warned = invalidContent || draftTooLong;
-    const showCounter = longText.showCounter && !(typingSideways && warned);
-    const sideways = sidewaysHeight(warned || showCounter ? 1 : 2);
-    const input = usePromptHeight(props.draft, typingSideways ? sideways : COMPOSER_MIN_HEIGHT, typingSideways ? sideways : composerMaxHeight(height, typing));
+    const showCounter = longText.showCounter && !(sideways && warned);
+    const oneRow = sidewaysHeight(warned || showCounter ? 1 : 2);
+    const input = usePromptHeight(props.draft, sideways ? oneRow : COMPOSER_MIN_HEIGHT, sideways ? oneRow : composerMaxHeight(height, typing));
     const pick = (action: () => void) => () => { setSheet(false); action(); };
     // Photos, Files and video open a screen of the phone itself. An iPhone drops such a screen while this sheet is still
     // closing, so there it waits for onDismiss. Android never sends onDismiss and opens the screen at once.
@@ -102,10 +102,25 @@ export function ChatComposerDeck(props: Props) {
         waiting.current = null;
         if (picker) props[picker]?.();
     };
+    const tools = <>
+        <Button variant="secondary" size="md" icon="plus" iconOnly label={t('chat.make.title')} accessibilityRole="button" accessibilityLabel={t('chat.make.title')}
+            disabled={props.sending} containerStyle={styles.plus} style={styles.iconButton} onPress={() => { Keyboard.dismiss(); waiting.current = null; setSheet(true); }} />
+        <Chip compact label={`${t('agentStudios.mode')} · ${t(props.agentMode === 'confirm' ? 'agentStudios.confirm' : 'agentStudios.auto')}`} trailingIcon="caretDown" selected
+            disabled={props.sending} onPress={props.onAgentMode} />
+        <Chip testID="chat-composer-skill-chip" compact label={props.skillName ?? t('agentStudios.skill')} disabled={props.sending} onPress={props.onSkills} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t('agentStudios.addSubject')}
+            disabled={props.sending || props.imageExtra === null || props.images.length >= props.maxImages}
+            style={({ pressed }) => [styles.subject, pressed && styles.subjectPressed, (props.sending || props.imageExtra === null || props.images.length >= props.maxImages) && styles.disabled]}
+            onPress={props.onSubject}>
+            <Text variant="title3" style={styles.subjectText}>@</Text>
+        </Pressable>
+    </>;
     return (
         <View onLayout={e => setDeckHeight(e.nativeEvent.layout.height)}>
-            <View style={[styles.deck, typingSideways && styles.deckSideways]} accessibilityLabel={t('chat.composer.label')}>
+            <View style={styles.deck} accessibilityLabel={t('chat.composer.label')}>
                 {typing ? null : <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.setupRow} accessibilityLabel={t('chat.composer.setup')}>
+                    {sideways && props.images.length > 0 ? <AttachThumbs inline items={props.images} disabled={props.sending} onRemove={props.onRemoveImage} /> : null}
+                    {sideways ? tools : null}
                     <Chip icon="cpu" trailingIcon="caretDown" label={props.model.name}
                         accessibilityRole="button" accessibilityLabel={rawText(`${t('chat.model.change')}: ${props.model.name}, ${plural('chat.perReply', props.model.credits_per_reply)}`)}
                         disabled={props.sending} onPress={props.onModel} />
@@ -117,48 +132,40 @@ export function ChatComposerDeck(props: Props) {
                     ) : null}
                     {web !== null ? <ReplyOptionChip label={t('chat.opt.web')} extra={web} selected={chosen.web} toggle disabled={props.sending} onPress={() => props.onOptions({ ...chosen, web: !chosen.web })} /> : null}
                 </ScrollView>}
-                {typingSideways ? null : <AttachThumbs items={props.images} disabled={props.sending} onRemove={props.onRemoveImage} />}
-                <View testID="chat-composer-column" style={typingSideways && styles.column}>
-                    <TextField containerStyle={[styles.field, typingSideways && styles.fieldSideways]} style={[styles.input, input.style]}
-                        {...input.bindings} error={invalidContent || longText.tooLong}
-                        value={props.draft} onChangeText={props.onDraft} textAlignVertical="top" scrollEnabled
-                        placeholder={props.placeholder} accessibilityLabel={t('chat.composer.message')} multiline submitBehavior="newline" />
-                    {warned ? <Text variant="caption" tone="danger" style={styles.counter} accessibilityRole="alert">
-                        {t(draftTooLong ? 'chat.composer.draftTooLong' : 'chat.composer.invalidContent')}
-                    </Text> : null}
-                    {showCounter ? <Text variant="caption" tone={longText.tooLong ? 'danger' : 'secondary'} style={styles.counter} accessibilityLiveRegion="polite">
-                        {`${longText.count}/${longText.limit}`}{!longText.tooLong && longText.extra > 0 ? ` · ${t('chat.composer.longMessage', { price: plural('chat.sendPriceShort', longText.extra) })}` : ''}{longText.tooLong ? ` · ${t('chat.composer.tooLong')}` : ''}
-                    </Text> : null}
-                </View>
-                <View style={styles.actionRow}>
-                    {typingSideways ? null : <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.controlScroll} contentContainerStyle={styles.controlScrollContent}>
-                        <Button variant="secondary" size="md" icon="plus" iconOnly label={t('chat.make.title')} accessibilityRole="button" accessibilityLabel={t('chat.make.title')}
-                            disabled={props.sending} containerStyle={styles.plus} style={styles.iconButton} onPress={() => { Keyboard.dismiss(); waiting.current = null; setSheet(true); }} />
-                        <Chip compact label={`${t('agentStudios.mode')} · ${t(props.agentMode === 'confirm' ? 'agentStudios.confirm' : 'agentStudios.auto')}`} trailingIcon="caretDown" selected
-                            disabled={props.sending} onPress={props.onAgentMode} />
-                        <Chip testID="chat-composer-skill-chip" compact label={props.skillName ?? t('agentStudios.skill')} disabled={props.sending} onPress={props.onSkills} />
-                        <Pressable accessibilityRole="button" accessibilityLabel={t('agentStudios.addSubject')}
-                            disabled={props.sending || props.imageExtra === null || props.images.length >= props.maxImages}
-                            style={({ pressed }) => [styles.subject, pressed && styles.subjectPressed, (props.sending || props.imageExtra === null || props.images.length >= props.maxImages) && styles.disabled]}
-                            onPress={props.onSubject}>
-                            <Text variant="title3" style={styles.subjectText}>@</Text>
-                        </Pressable>
-                    </ScrollView>}
-                    {props.sending ? (
-                        <Button variant="secondary" size="md" label={props.stopping ? '…' : t('chat.stop')}
-                            accessibilityRole="button" accessibilityLabel={rawText(props.stopping ? t('chat.stopping') : t('chat.stopLabel'))}
-                            disabled={props.stopping} containerStyle={styles.action} onPress={props.onStop} />
-                    ) : (
-                        <View style={styles.sendGroup}>
-                            <Text variant="footnote" style={styles.sendPrice}>{props.free ? t('chatDepth.free') : plural('chat.sendPriceShort', props.price)}</Text>
-                            <Button variant="primary" size="md" icon="arrowUp" iconOnly label={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} accessibilityRole="button" containerStyle={styles.sendAction} style={styles.iconButton}
-                                accessibilityLabel={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} disabled={!props.canSend || invalidContent || longText.tooLong} onPress={props.onSend} />
-                        </View>
-                    )}
+                {sideways ? null : <AttachThumbs items={props.images} disabled={props.sending} onRemove={props.onRemoveImage} />}
+                <View testID="chat-composer-main" style={sideways && styles.row}>
+                    <View testID="chat-composer-column" style={sideways && styles.column}>
+                        <TextField containerStyle={[styles.field, sideways && styles.fieldSideways]} style={[styles.input, input.style]}
+                            {...input.bindings} error={invalidContent || longText.tooLong}
+                            value={props.draft} onChangeText={props.onDraft} textAlignVertical="top" scrollEnabled
+                            placeholder={props.placeholder} accessibilityLabel={t('chat.composer.message')} multiline submitBehavior="newline" />
+                        {warned ? <Text variant="caption" tone="danger" style={styles.counter} accessibilityRole="alert">
+                            {t(draftTooLong ? 'chat.composer.draftTooLong' : 'chat.composer.invalidContent')}
+                        </Text> : null}
+                        {showCounter ? <Text variant="caption" tone={longText.tooLong ? 'danger' : 'secondary'} style={styles.counter} accessibilityLiveRegion="polite">
+                            {`${longText.count}/${longText.limit}`}{!longText.tooLong && longText.extra > 0 ? ` · ${t('chat.composer.longMessage', { price: plural('chat.sendPriceShort', longText.extra) })}` : ''}{longText.tooLong ? ` · ${t('chat.composer.tooLong')}` : ''}
+                        </Text> : null}
+                    </View>
+                    <View style={styles.actionRow}>
+                        {sideways ? null : <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.controlScroll} contentContainerStyle={styles.controlScrollContent}>
+                            {tools}
+                        </ScrollView>}
+                        {props.sending ? (
+                            <Button variant="secondary" size="md" label={props.stopping ? '…' : t('chat.stop')}
+                                accessibilityRole="button" accessibilityLabel={rawText(props.stopping ? t('chat.stopping') : t('chat.stopLabel'))}
+                                disabled={props.stopping} containerStyle={styles.action} onPress={props.onStop} />
+                        ) : (
+                            <View style={styles.sendGroup}>
+                                <Text variant="footnote" style={styles.sendPrice}>{props.free ? t('chatDepth.free') : plural('chat.sendPriceShort', props.price)}</Text>
+                                <Button variant="primary" size="md" icon="arrowUp" iconOnly label={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} accessibilityRole="button" containerStyle={styles.sendAction} style={styles.iconButton}
+                                    accessibilityLabel={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} disabled={!props.canSend || invalidContent || longText.tooLong} onPress={props.onSend} />
+                            </View>
+                        )}
+                    </View>
                 </View>
             </View>
             {props.images.some(image => image.video) ? <Text variant="caption" tone="tertiary">{t('chatDepth.videoFrames')}</Text> : null}
-            {typing || props.draft.length > 0 ? null : <Text variant="caption" tone="tertiary" style={styles.policy}>
+            {typing || sideways || props.draft.length > 0 ? null : <Text variant="caption" tone="tertiary" style={styles.policy}>
                 <Text variant="caption" tone="warning">{props.free ? t('chatDepth.free') : plural('chat.perReply', props.price)}</Text>{' '}
                 {t(props.agentMode === 'confirm' ? 'agentStudios.confirmPolicy' : 'agentStudios.autoPolicy')}
             </Text>}
@@ -185,11 +192,11 @@ export function ChatComposerDeck(props: Props) {
 
 const sheets = themedStyles((p) => ({
     deck: { overflow: 'hidden', borderRadius: 28, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
-    deckSideways: { flexDirection: 'row', alignItems: 'center' },
+    row: { flexDirection: 'row', alignItems: 'center' },
     setupRow: { minHeight: 48, gap: 6, alignItems: 'center', paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: p.borderSubtle },
     field: { paddingHorizontal: ds.space.sm, paddingTop: ds.space.sm },
     column: { flex: 1 },
-    fieldSideways: { paddingTop: 0 },
+    fieldSideways: { paddingTop: ds.space.xs, paddingBottom: ds.space.xs },
     input: { fontSize: COMPOSER_FONT_SIZE, lineHeight: COMPOSER_LINE_HEIGHT, alignSelf: 'stretch' },
     actionRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs, paddingHorizontal: ds.space.xs, paddingVertical: ds.space.sm },
     controlScroll: { flex: 1 },

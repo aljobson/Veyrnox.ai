@@ -16,9 +16,13 @@ export function useKeyboardOpen(): boolean {
 /** Shorter than this, a window is a phone held sideways: every phone is under it and every tablet is over it. */
 const SIDEWAYS_PHONE_HEIGHT = 500;
 
+export function useSidewaysPhone(): boolean {
+    return useWindowDimensions().height < SIDEWAYS_PHONE_HEIGHT;
+}
+
 // True while a person types on a phone held sideways. A button pinned above the keyboard leaves about one line there, so
 // the line being typed is out of sight. Forms give the button's space to the text until the keyboard closes.
 export function useTypingSideways(): boolean {
     const typing = useKeyboardOpen();
-    return useWindowDimensions().height < SIDEWAYS_PHONE_HEIGHT && typing;
+    return useSidewaysPhone() && typing;
 }
