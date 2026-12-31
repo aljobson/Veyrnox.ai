@@ -1024,7 +1024,11 @@ test('project bar shows recovered changes until a clean save includes its revisi
 
 test('Add text twice at one moment gives two titles that can both be read', async () => {
     playbackDocument(); await render();
-    await press('Add text'); await press('Add text');
+    await press('Add text');
+    // The Text panel is open now and has the same button.
+    const again = root.container.queryAll(node => node.props.accessibilityLabel === 'Add text' && typeof node.props.onClick === 'function');
+    expect(again).toHaveLength(2);
+    await act(async () => again[1].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     const tl = await savedTimeline(), added = tl.text.filter((item: any) => item.text === 'Your title');
     expect(added).toHaveLength(2);
     expect(new Set([...added, tl.text[0]].map((item: any) => item.trackId)).size).toBe(3);
