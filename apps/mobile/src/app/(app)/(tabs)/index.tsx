@@ -4,7 +4,7 @@ import { categoryLabel } from '../../../lib/presetCategoryLabel';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { celebrateFinished } from '../../../lib/celebrate';
 import { ALL_CATEGORIES, ALL_TYPES, filterPresets, pickUp, presetKind, promptHref, recentCreations, type TypeFilter } from '../../../lib/explore';
@@ -31,6 +31,7 @@ import { colors, ds, LIST_END_PADDING } from '../../../theme';
 import { Button, Text, TextField, Chip, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
 
 import { recordHomeStart } from '../../../lib/firstGoalStore';
+import { homeStartRow } from '../../../lib/homeStartRow';
 import { HomePrompt } from '../../../components/home/HomePrompt';
 import { StartOption } from '../../../components/home/StartOption';
 import { EntryRow } from '../../../components/home/EntryRow';
@@ -51,6 +52,8 @@ const RECENT = 6;
 export default function Explore() {
     const styles = useThemedStyles(sheets);
     const { scheme } = useAppearance();
+    const { width: windowWidth, fontScale } = useWindowDimensions();
+    const startRow = homeStartRow(windowWidth, fontScale);
     const { api, generation, beginSessionTask } = useAuth();
     const router = useRouter();
     // null until the catalog arrives; only a confirmed (not stale saved) catalog, even an empty one, decides which templates are listed.
@@ -208,12 +211,12 @@ export default function Explore() {
 
                 <HomePrompt catalog={catalog} onStart={() => void recordHomeStart(api, 'create')} />
                 {/* Home destinations stay outcome-led. Audio and Instruments live under Create; completed opted-in work lives in AI Social Streaming. */}
-                <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.startRow} contentContainerStyle={styles.startGroup}>
-                    <StartOption href="/create" hue="mint" onPress={() => void recordHomeStart(api, 'create')} style={styles.startOption} icon="sparkle" title={t('menu.create')} hint={t('explore.start.create.hint')} />
-                    <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} style={styles.startOption} icon="chat" title={t('menu.chat')} hint={t('explore.chat.hint')} />
-                    <StartOption href="/cinema" hue="iris" style={styles.startOption} icon="slate" title={t('menu.cinema')} hint={t('explore.start.cinema.hint')} />
-                    <StartOption href="/publish" hue="rose" style={styles.startOption} icon="send" title={t('menu.publish')} hint={t('explore.start.publish.hint')} />
-                    <StartOption href="/editor" hue="amber" style={styles.startOption} icon="scissors" title={t('editor.title')} hint={t('explore.start.editor.hint')} />
+                <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.startRow} contentContainerStyle={[styles.startGroup, { gap: startRow.gap }]}>
+                    <StartOption href="/create" hue="mint" onPress={() => void recordHomeStart(api, 'create')} width={startRow.tile} icon="sparkle" title={t('menu.create')} hint={t('explore.start.create.hint')} />
+                    <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} width={startRow.tile} icon="chat" title={t('menu.chat')} hint={t('explore.chat.hint')} />
+                    <StartOption href="/cinema" hue="iris" width={startRow.tile} icon="slate" title={t('menu.cinema')} hint={t('explore.start.cinema.hint')} />
+                    <StartOption href="/publish" hue="rose" width={startRow.tile} icon="send" title={t('menu.publish')} hint={t('explore.start.publish.hint')} />
+                    <StartOption href="/editor" hue="amber" width={startRow.tile} icon="scissors" title={t('editor.title')} hint={t('explore.start.editor.hint')} />
                 </ScrollView>
                 {/* Pictures come next, then Oddlings and Wins, then the templates: the list is long, so nothing below it is found. */}
                 <SwapRow previews={swapPreviews} />
@@ -369,8 +372,7 @@ const sheets = themedStyles((p, ramp) => ({
     pageTitle: { color: p.textPrimary },
     // Runs to the screen edges, so the next tile shows there is more.
     startRow: { marginHorizontal: -ds.space.gutter },
-    startGroup: { gap: ds.space.sm, paddingHorizontal: ds.space.gutter },
-    startOption: { width: 104 },
+    startGroup: { paddingHorizontal: ds.space.gutter },
     headerRow: {
         flexDirection: 'row',
         alignItems: 'flex-end',
