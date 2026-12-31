@@ -7813,6 +7813,7 @@ export default {
   "editorText.lowerThirdSample": "名前\nあなたの役職",
   "editorText.font": "フォント",
   "editorText.sansSerif": "サンセリフ",
+  "editorText.rounded": "丸ゴシック",
   "editorText.serif": "セリフ",
   "editorText.monospace": "等幅",
   "editorText.customFont": "カスタムフォント",

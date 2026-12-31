@@ -14,5 +14,6 @@ Pod::Spec.new do |s|
   s.frameworks = 'AVFoundation', 'Accelerate', 'CoreImage', 'CoreMedia', 'CoreVideo', 'Speech'
   s.weak_frameworks = 'Translation'
   s.source_files = '**/*.swift'
+  s.resource_bundles = { 'VeyrnoxEditorFonts' => ['Fonts/*.ttf'] }
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 end

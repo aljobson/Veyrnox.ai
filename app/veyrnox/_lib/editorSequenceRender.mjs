@@ -1,6 +1,7 @@
 import { smartPicture,smartPictureActive } from './editorSmartPicture.mjs';
 import { captionPresentation,WORD_STYLE } from './editorWords.mjs';
 import { TEXT_EXTRAS } from './editorTextStyle.mjs';
+import { canvasFontFamily, fontHasItalic } from './editorFonts.mjs';
 import { evaluatedTransform, evaluatedParameters, evaluatedReveal } from './editorAnimation.mjs';
 export { evaluatedTransform } from './editorAnimation.mjs';
 import { paintBackground } from './editorBackground.mjs';
@@ -157,7 +158,7 @@ export function paintStyledText(g, W, H, item) {
     const shown=presentation.shown??presentation.text.length;
     if(!shown)return;
     g.save(); g.translate(W * item.x + (t.x - 0.5) * W, H * item.y + (t.y - 0.5) * H); g.scale(t.scale, t.scale); g.rotate(t.rotation * Math.PI / 180); g.globalAlpha = t.opacity;
-    g.font = `${s.italic?'italic ':''}${s.weight} ${px}px "${s.font}", ${s.font==='serif' || ['Georgia','Times New Roman'].includes(s.font)?'serif':s.font==='monospace' || s.font==='Courier New'?'monospace':'sans-serif'}`; g.letterSpacing=`${s.letterSpacing*H/720}px`; g.textAlign = s.align; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = `${s.italic&&fontHasItalic(s.font)?'italic ':''}${s.weight} ${px}px ${canvasFontFamily(s.font)}`; g.letterSpacing=`${s.letterSpacing*H/720}px`; g.textAlign = s.align; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const h = px * s.lineHeight, y0 = -(lines.length - 1) * h / 2;
     if(revealActive(reveal)){const bounds=titleRevealBounds(g,lines,px,h,y0,s,H,W);clipReveal(g,reveal,bounds.x,bounds.y,bounds.width,bounds.height);}
     let lineOffset=0;
