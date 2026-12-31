@@ -293,3 +293,13 @@ The 15% stay offer could not be bought. The app looked for the App Store offer c
 The offer shown before an account exists always said "Choose and pay for a plan", even when the store offered the three-day trial. It read the plan list through the app's signed-in client, which sends nothing without a session. It now reads the same public list, `GET /api/credit-subscription-plans`, with a plain request and no credentials. The trial is still named only when both the store and that list confirm it. If the list cannot be read, the old wording stands.
 
 After a plan opened the app, "Plan active." was placed above the page. It pushed every screen down and stayed until the next page change. It now floats just above the tab bar for five seconds. A screen reader is still moved to it, and while one is on the message stays until the page changes.
+
+## Amendment 23 (2026-12-31): a bought plan shows without leaving the page
+
+The store tells the phone about a purchase at once. The server hears from RevenueCat a few seconds later. The Credits page and the locked Publish screens asked the server once, straight after the purchase, and so kept the old balance and the "Unlock" card until the customer left the page or pulled it down.
+
+- **Asking again.** While the store says a plan is on and the server does not have it, the app asks the server again, at growing intervals of up to five seconds, for at most two minutes. A failed read does not stop it. It only reads: it buys, credits and unlocks nothing.
+- **Screens.** The Credits page, the locked Publish card and the Publish tab read their own data again when the server has the plan. The balance is read again too, because the credits arrive with the plan.
+- **Unlock and restore.** The locked card no longer reloads its page straight after a purchase, or after a restore the server has not seen yet. That read was refused and drew the card again.
+
+If the server still does not have the plan after two minutes, the app asks once more each time the customer comes back to it. A visit or a pull works too, as before.
