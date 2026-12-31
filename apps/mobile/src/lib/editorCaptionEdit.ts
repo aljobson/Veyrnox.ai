@@ -5,30 +5,13 @@ import { cutTranscriptRange, correctTranscriptWord, transcriptText } from '../..
 import { alignLyricCaptions } from '../../../../app/veyrnox/_lib/editorLyrics.mjs';
 import { TEXT_DEFAULTS } from '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { captionRefusal, type CaptionRefusal } from './editorCaptionErrors';
-import { styleWithLook, type TextLook } from './editorTextEdit';
+import type { TextLook } from './editorTextEdit';
+import { retimedFor, timedFor, wordStyleOf, type CaptionPreset } from './editorCaptionPresets';
 import type { Timeline, TextClip } from './nativeEditorModel';
 export type CaptionResult = { timeline: Timeline; count?: number } | { refused: CaptionRefusal };
 export type TranscriptSelection = { first: string; last: string } | null;
 export type CaptionFile = { name: 'captions.srt' | 'captions.vtt' | 'transcript.txt'; mimeType: string; uti: string; body: string };
 type WebResult = Timeline | { error: string };
-export type CaptionStylePresetId = 'clean' | 'classic' | 'highlight' | 'box' | 'neon' | 'subtitle';
-export const CAPTION_STYLE_PRESETS: readonly { id: CaptionStylePresetId; style: TextClip['style'] }[] = Object.freeze([
-    { id: 'clean', style: Object.freeze({ ...TEXT_DEFAULTS, color: '#ffffff', backgroundOpacity: 0, strokeWidth: 2 }) },
-    { id: 'classic', style: Object.freeze({ ...TEXT_DEFAULTS, color: '#ffffff', background: '#000000', backgroundOpacity: .72, strokeWidth: 0 }) },
-    { id: 'highlight', style: Object.freeze({ ...TEXT_DEFAULTS, color: '#ffe66d', background: '#000000', backgroundOpacity: .35, strokeWidth: 2 }) },
-    { id: 'box', style: Object.freeze({ ...TEXT_DEFAULTS, color: '#101827', background: '#ffffff', backgroundOpacity: .92, strokeWidth: 0 }) },
-    { id: 'neon', style: Object.freeze({ ...TEXT_DEFAULTS, color: '#32d6c5', background: '#101827', backgroundOpacity: .78, stroke: '#000000', strokeWidth: 1 }) },
-    { id: 'subtitle', style: Object.freeze({ ...TEXT_DEFAULTS, color: '#ffffff', background: '#000000', backgroundOpacity: .55, strokeWidth: 0, weight: 'normal' }) },
-]);
-export function captionStylePresetId(style: TextClip['style']): CaptionStylePresetId | null {
-    if (!style) return null;
-    const keys = Object.keys(style);
-    return CAPTION_STYLE_PRESETS.find(preset => {
-        const wanted = preset.style!;
-        return Object.keys(wanted).length === keys.length
-            && keys.every(key => style[key as keyof typeof style] === wanted[key as keyof typeof wanted]);
-    })?.id ?? null;
-}
 const result = (next: WebResult): CaptionResult => 'error' in next ? { refused: captionRefusal(next.error) } : { timeline: next };
 function run(edit: () => WebResult): CaptionResult {
     try { return result(edit()); } catch { return { refused: { key: 'editorEditGate.invalid' } }; }
@@ -48,7 +31,12 @@ export function captionExport(tl: Timeline, format: 'srt' | 'vtt' | 'txt', track
         body: format === 'txt' ? transcriptText(tl, trackId) : exportCaptions(tl, format) };
 }
 const patch = (tl: Timeline, id: string, change: Partial<TextClip>) => run(() => updateSequenceClip(tl, 'text', id, change) as WebResult);
-export const captionTextEdit = (tl: Timeline, id: string, text: string) => patch(tl, id, { text: text.slice(0, 1000) });
+export function captionTextEdit(tl: Timeline, id: string, typed: string): CaptionResult {
+    const text = typed.slice(0, 1000), item = tl.text.find(c => c.id === id);
+    const timed = patch(tl, id, { text, ...(item && (item.caption || item.words?.length) ? retimedFor(item, text) : {}) });
+    // Never refuse typing over the room its word timing takes.
+    return 'refused' in timed ? patch(tl, id, { text }) : timed;
+}
 export function treatAsCaptions(tl: Timeline, ids: string[]): CaptionResult {
     if (!ids.length) return { refused: { key: 'editorEditGate.invalid' } };
     let next = tl;
@@ -91,8 +79,20 @@ export function lyricsAlign(tl: Timeline, lyrics: string, sourceId = 'all'): Cap
     }
     return { refused: { key: 'editorCaptionTools.lyricsNoMatch', params: { word: tokens[low - 1][0].slice(0, 80) } } };
 }
-export const captionStyleAll = (tl: Timeline, style: TextClip['style'] | 'web') => run(() => applyCaptionStyle(tl,
-    { ...TEXT_DEFAULTS, ...(style === 'web' ? { color: '#ffe66d', backgroundOpacity: .7 } : style) }) as WebResult);
-/** Changes only the font, emphasis or colour of every caption. The rest of each caption's style stays its own. */
-export const captionsLook = (tl: Timeline, change: TextLook) => run(() => tl.text.filter(item => item.caption).reduce<WebResult>((next, item) =>
-    'error' in next ? next : updateSequenceClip(next, 'text', item.id, { style: styleWithLook(item.style, change) }) as WebResult, tl));
+export const captionStyleAll = (tl: Timeline, style: TextClip['style']) => run(() => applyCaptionStyle(tl, { ...TEXT_DEFAULTS, ...style }) as WebResult);
+/** One change to every caption, worked out for each, as a single edit. */
+function eachCaption(tl: Timeline, change: (item: TextClip) => Partial<TextClip>): CaptionResult {
+    const next = run(() => tl.text.filter(item => item.caption).reduce<WebResult>((so, item) =>
+        'error' in so ? so : updateSequenceClip(so, 'text', item.id, change(item)) as WebResult, tl));
+    return 'refused' in next && next.refused.key === 'editorEditGate.tooLarge' ? { refused: { key: 'editorCaptionTools.tooManyCaptions' } } : next;
+}
+export type CaptionLook = TextLook & Pick<NonNullable<TextClip['style']>, 'stroke' | 'strokeWidth' | 'background' | 'backgroundOpacity' | 'shadowOpacity'>;
+/** Changes only what is named, on every caption. The rest of each caption's style stays its own. */
+export const captionsLook = (tl: Timeline, change: CaptionLook) => eachCaption(tl, item => ({ style: { ...TEXT_DEFAULTS, ...item.style, ...change } }));
+export const captionsPlace = (tl: Timeline, change: Partial<Pick<TextClip, 'size' | 'y'>>) => eachCaption(tl, () => change);
+/** What every caption does with its words. Captions without timed words get an even spread, so the choice shows at once. */
+export const captionsWords = (tl: Timeline, change: Partial<NonNullable<TextClip['wordStyle']>>) => eachCaption(tl, item => {
+    const wordStyle = { ...wordStyleOf(item), ...change };
+    return { wordStyle, ...timedFor(item, wordStyle.mode) };
+});
+export const captionsPreset = (tl: Timeline, { style, wordStyle }: CaptionPreset) => eachCaption(tl, item => ({ style: { ...style }, wordStyle: { ...wordStyle }, ...timedFor(item, wordStyle.mode) }));

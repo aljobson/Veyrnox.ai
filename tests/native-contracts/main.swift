@@ -14,8 +14,12 @@ let decoder = JSONDecoder(), arguments = CommandLine.arguments
 guard arguments.count == 3 else { throw ContractFailure.invalid("expected audio and mask fixture paths") }
 let audio = try decoder.decode(AudioFixture.self, from: Data(contentsOf: URL(fileURLWithPath: arguments[1])))
 for fixture in audio.cases {
-  var samples = fixture.channels.flatMap { $0 }
-  EditorAudioOutputContract.peakNormalize(&samples)
+  let mixed = fixture.channels.flatMap { $0 }
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).f32le")
+  defer { try? FileManager.default.removeItem(at: file) }
+  try mixed.withUnsafeBytes { try Data($0).write(to: file) }
+  try EditorAudioOutputContract.normalize(file, peak: EditorAudioOutputContract.peak(mixed, atLeast: 1), pieceBytes: 8) {}
+  let samples = try Data(contentsOf: file).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
   let expected = fixture.expected.flatMap { $0 }
   guard samples.count == expected.count, zip(samples, expected).allSatisfy({ abs($0 - $1) < 0.000_001 }) else {
     throw ContractFailure.invalid("audio: \(fixture.name)")

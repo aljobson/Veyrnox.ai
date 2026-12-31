@@ -311,5 +311,13 @@
   "app.music.songTool.mashup": "Established music term, same as English: Mashup.",
   "app.music.songTool.sample": "Established music term, same as English: Sample.",
   "paywallOffer.guide.studio": "Music Studio is a product name retained unchanged across locales.",
-  "templates.kind.motion": "Established Brazilian Portuguese loanword for motion design: Motion."
+  "templates.kind.motion": "Established Brazilian Portuguese loanword for motion design: Motion.",
+  "editorCaptionTools.style.pop": "Pop is the established Portuguese style label.",
+  "editorParity.filter.vintage": "The same word is used in Portuguese for this filter name.",
+  "editorParity.filter.pastel": "The same word is used in Portuguese for this filter name.",
+  "editorParity.filter.neon": "The same word is used in Portuguese for this filter name.",
+  "editorParity.filter.cyber": "The same word is used in Portuguese for this filter name.",
+  "editorParity.filter.pop": "The same word is used in Portuguese for this filter name.",
+  "editorParity.filter.noir": "The same word is used in Portuguese for this filter name.",
+  "editorParity.filter.group.cinema": "The same word is used in Portuguese for this filter group."
 }

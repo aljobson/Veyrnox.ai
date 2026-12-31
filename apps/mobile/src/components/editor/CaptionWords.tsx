@@ -3,19 +3,23 @@ import type { TextStyle } from 'react-native';
 import { Platform, Text, useWindowDimensions, View } from 'react-native';
 import { BODY_MAX_FONT_SCALE } from '../../lib/a11y';
 import { captionPresentation, WORD_STYLE } from '../../../../../app/veyrnox/_lib/editorWords.mjs';
-import { editorTextOverlayStyles } from '../../lib/editorTextPreview';
+import { editorTextOverlayStyles, textLayers } from '../../lib/editorTextPreview';
 import type { TextClip, Timeline } from '../../lib/nativeEditorModel';
 import { styles } from './fullEditorStyles';
+/** Text that is not uncovered yet. It keeps its place in the line, so nothing moves as it appears. */
+export const coveredText: TextStyle = { color: 'transparent', textShadowColor: 'transparent', textDecorationLine: 'none' };
 const splitRows = (value: string) => value.split('\n');
 const captionStyle = { ...styles.previewCaption, position: undefined, bottom: undefined, maxWidth: undefined, fontSize: undefined };
 export function CaptionWords({ item, frame, fontReady, canvas }: { canvas?: Canvas; item: TextClip; frame: number; fontReady?(family: string): boolean }) {
-    const presentation = captionPresentation(item, frame - item.start) as { text: string; ranges: { from: number; to: number }[] };
-    if (!presentation.text) return null;
+    const presentation = captionPresentation(item, frame - item.start) as { text: string; ranges: { from: number; to: number }[]; shown?: number };
+    const shown = presentation.shown ?? presentation.text.length;
+    if (!shown) return null;
     const layout = editorTextOverlayStyles(item, Platform.OS, { outline: true, customFontReady: !!item.style?.font && !!fontReady?.(item.style.font) });
     const textStyle = layout.text;
     const alignItems = textStyle.textAlign === 'left' ? 'flex-start' : textStyle.textAlign === 'right' ? 'flex-end' : 'center';
     const styled = (line: string, start: number) => {
         const spans = [];
+        const visible = Math.max(0, Math.min(line.length, shown - start));
         let cursor = 0;
         for (const range of presentation.ranges) {
             const from = Math.max(0, range.from - start);
@@ -25,7 +29,8 @@ export function CaptionWords({ item, frame, fontReady, canvas }: { canvas?: Canv
             spans.push(<Text key={from} style={{ color: item.wordStyle?.color || WORD_STYLE.color }}>{line.slice(from, to)}</Text>);
             cursor = to;
         }
-        if (cursor < line.length) spans.push(line.slice(cursor));
+        if (cursor < visible) spans.push(line.slice(cursor, visible));
+        if (visible < line.length) spans.push(<Text key="covered" style={coveredText}>{line.slice(visible)}</Text>);
         return spans;
     };
     if (canvas) {
@@ -309,9 +314,9 @@ export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = t
     },[timeline.text,timeline.tracks]);
     const upcoming = new Map<string,{line:string;style:TextStyle}>();
     if (warmAhead && canvas.width>0 && canvas.height>0) for (let ahead=1;ahead<=8 && upcoming.size<24;ahead++) {
-        for (const {item,value} of starts.get(frame+ahead) ?? []) {
-            const layout = editorTextOverlayStyles(item, Platform.OS, {outline:true,customFontReady:!!item.style?.font && !!fontReady?.(item.style.font)});
-            const {geometry,scaled}=geometryFor(item,canvas,layout.text,fontScale);
+        for (const {item,value} of starts.get(frame+ahead) ?? []) for (const layer of textLayers(item)) {
+            const layout = editorTextOverlayStyles(layer, Platform.OS, {outline:true,customFontReady:!!item.style?.font && !!fontReady?.(item.style.font)});
+            const {geometry,scaled}=geometryFor(layer,canvas,layout.text,fontScale);
             for (const line of splitRows(value)) {
                 if (upcoming.size >= 24) break;
                 if (line && !cache.has(geometry+line)) upcoming.set(geometry+line,{line,style:scaled});

@@ -4488,6 +4488,60 @@
     "ratio": 2
   },
   {
+    "id": "editorText.motion.look.pop",
+    "english": "Pop",
+    "translation": "Aufploppen",
+    "ratio": 3.33
+  },
+  {
+    "id": "editorText.motion.look.shrink",
+    "english": "Shrink",
+    "translation": "Schrumpfen",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorText.motion.look.rise",
+    "english": "Rise",
+    "translation": "Aufsteigen",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorText.motion.look.shake",
+    "english": "Shake",
+    "translation": "Schütteln",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorText.motion.look.orbit",
+    "english": "Orbit",
+    "translation": "Umlaufbahn",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.glideLeft",
+    "english": "Glide left",
+    "translation": "Nach links gleiten",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorText.motion.look.glideRight",
+    "english": "Glide right",
+    "translation": "Nach rechts gleiten",
+    "ratio": 1.73
+  },
+  {
+    "id": "editorText.motion.look.panLeft",
+    "english": "Pan left",
+    "translation": "Schwenk links",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorText.motion.look.stomp",
+    "english": "Stomp",
+    "translation": "Aufstampfen",
+    "ratio": 2.2
+  },
+  {
     "id": "editorText.animationName1",
     "english": "Fade",
     "translation": "Überblenden",
@@ -5376,6 +5430,18 @@
     "ratio": 2
   },
   {
+    "id": "editorCaptionTools.style.glow",
+    "english": "Glow",
+    "translation": "Leuchten",
+    "ratio": 2
+  },
+  {
+    "id": "editorCaptionTools.style.softGlow",
+    "english": "Soft glow",
+    "translation": "Sanftes Leuchten",
+    "ratio": 1.78
+  },
+  {
     "id": "editorCover.save",
     "english": "Save",
     "translation": "Speichern",
@@ -5524,6 +5590,30 @@
     "english": "Custom canvas width",
     "translation": "Breite der benutzerdefinierten Leinwand",
     "ratio": 2.05
+  },
+  {
+    "id": "editorParity.filter.sunset",
+    "english": "Sunset",
+    "translation": "Sonnenuntergang",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorParity.filter.cosy",
+    "english": "Cosy",
+    "translation": "Gemütlich",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorParity.filter.faded",
+    "english": "Faded",
+    "translation": "Verblasst",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorParity.filter.ink",
+    "english": "Ink",
+    "translation": "Tinte",
+    "ratio": 1.67
   },
   {
     "id": "editorParity.fit",
@@ -5680,6 +5770,12 @@
     "english": "Finishing your edit…",
     "translation": "Dein Schnitt wird fertiggestellt…",
     "ratio": 1.65
+  },
+  {
+    "id": "bestCut.addScript",
+    "english": "Add script",
+    "translation": "Skript hinzufügen",
+    "ratio": 1.7
   },
   {
     "id": "paywallOffer.guide.toolsNote",

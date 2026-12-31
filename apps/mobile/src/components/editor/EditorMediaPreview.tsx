@@ -9,6 +9,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
 import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, resolveEditorMediaSource, type EditorMediaSource } from '../../lib/editorPreview';
 import { newPlayerSync, syncPlayer } from '../../lib/editorPlayerSync';
+import { liveLook, showLiveLook } from '../../lib/editorLiveLook';
 import type { Clip, Media } from '../../lib/nativeEditorModel';
 import { VeyLoader } from '../VeyLoader';
 
@@ -197,6 +198,20 @@ function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, pl
         if (player.status === 'readyToPlay') void decodeDimensions();
         return () => { active = false; loaded.remove(); ready.remove(); };
     }, [player, onDimensions]);
+    // The opening comparison keeps a strict clock of its own, so nothing is added to its players.
+    const still = clip.parameterKeyframes?.length ? at - clip.start : 0;
+    const look = useMemo(() => onPreviewReady ? null : liveLook(clip, still), [clip, still, onPreviewReady]);
+    const shownLook = useRef<string | null>(null);
+    useEffect(() => {
+        // A clip without a look costs the player nothing.
+        if (look || shownLook.current) showLiveLook(player, look);
+        shownLook.current = look;
+    }, [player, look]);
+    // A look belongs to the loaded file, so a file that arrives later needs it again.
+    useEffect(() => {
+        const loaded = player.addListener('sourceLoad', () => { if (shownLook.current) showLiveLook(player, shownLook.current); });
+        return () => loaded.remove();
+    }, [player]);
     const [covered, setCovered] = useState(false);
     const previousClip = useRef(clip.id);
     const displayed = useRef(false);

@@ -119,6 +119,8 @@ test('an upright recording in an unchosen 16:9 project starts on Original, and p
     const chosen = (label: string) => chip(label).props.accessibilityState?.selected;
     await press(t('editorParity.moreAiEditSettings'));
     expect(chosen('16:9')).toBe(false);
-    await press(t('bestCut.vlog')); await press(t('editorParity.relaxed'));
-    expect(chosen(t('bestCut.vlog'))).toBe(true); expect(chosen(t('editorParity.relaxed'))).toBe(true);
+    const pauses = () => root.container.queryAll(n => n.props.accessibilityLabel === t('editorParity.pausesBetweenCuts') && !!n.props.accessibilityValue)[0];
+    expect(pauses().props.accessibilityValue.text).toBe(t('editorParity.natural'));
+    await press(t('bestCut.vlog')); await act(async () => pauses().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    expect(chosen(t('bestCut.vlog'))).toBe(true); expect(pauses().props.accessibilityValue.text).toBe(t('editorParity.relaxed'));
 });

@@ -7,6 +7,8 @@ import { sliderValue, stepValue } from './sliderMath';
 export type SliderProps = {
     label: string; value: number; min: number; max: number; step: number; snaps?: number[];
     format(value: number): string; disabled?: boolean; onChange(value: number): void;
+    /** Shown instead of the value when the things being changed differ, such as "6–10". Letting go anywhere then applies. */
+    range?: string;
     /**
      * Set this inside a pop-up sheet (`Modal`). The sheet itself takes every touch when the finger goes down, and React
      * Native then never asks a view inside it again, so there the slider must take the touch at the start.
@@ -19,7 +21,7 @@ const DRAG_START = 2;
 export const sideways = (dx: number) => I18nManager.isRTL ? -dx : dx;
 export const fromStart = (x: number, width: number) => I18nManager.isRTL ? width - x : x;
 export function Slider(props: SliderProps) {
-    const { label, value, min, max, step, format, onChange } = props;
+    const { label, value, min, max, step, format, onChange, range } = props;
     const disabled = !!props.disabled || min >= max;
     const [live, setLive] = useState(value);
     const current = useRef(props); current.current = { ...props, disabled };
@@ -52,17 +54,18 @@ export function Slider(props: SliderProps) {
         },
         onPanResponderTerminationRequest: () => !active.current,
         onPanResponderRelease: () => {
-            if (active.current && !current.current.disabled && dragged.current !== current.current.value) current.current.onChange(dragged.current);
+            if (active.current && !current.current.disabled && (current.current.range || dragged.current !== current.current.value)) current.current.onChange(dragged.current);
             active.current = false; setLive(current.current.value);
         },
         onPanResponderTerminate: () => { active.current = false; setLive(current.current.value); },
     }));
+    const shown = range && live === value ? range : format(live);
     const percent = max > min ? Math.max(0, Math.min(100, (live - min) / (max - min) * 100)) : 0;
     return <View style={styles.field}>
-        <View style={styles.heading}><Text style={styles.label}>{label}</Text><Text style={styles.value}>{format(live)}</Text></View>
+        <View style={styles.heading}><Text style={styles.label}>{label}</Text><Text style={styles.value}>{shown}</Text></View>
         <View {...responder.panHandlers} onLayout={event => { width.current = event.nativeEvent.layout.width; }}
             accessible accessibilityRole="adjustable" accessibilityLabel={rawText(label)} accessibilityState={{ disabled }}
-            accessibilityValue={{ min, max, now: live, text: rawText(format(live)) }}
+            accessibilityValue={{ min, max, now: live, text: rawText(shown) }}
             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
             onAccessibilityAction={event => {
                 const name = event.nativeEvent.actionName;

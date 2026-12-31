@@ -11,6 +11,7 @@ extension EditorCompositor {
           let transform = layer["transform"] as? [String: Any], let x = number(transform["x"]),
           let y = number(transform["y"]), let scale = number(transform["scale"]),
           let rotation = number(transform["rotation"]), let opacity = number(transform["opacity"]) else { return }
+    if let shown = presentation["shown"] as? Int, shown <= 0 { return }
     let style = item["style"] as? [String: Any] ?? [:], size = max(8, CGFloat(height) * CGFloat(number(item["size"]) ?? 6) / 100)
     let family = style["font"] as? String ?? "sans-serif", weight = style["weight"] as? String == "normal" ? UIFont.Weight.regular : .bold
     let base: UIFont
@@ -91,8 +92,14 @@ extension EditorCompositor {
       .shadow: shadow, .strokeColor: color(style["stroke"] as? String ?? "#000000"), .strokeWidth: -CGFloat(strokeWidth),
       .underlineStyle: style["underline"] as? Bool == true ? NSUnderlineStyle.single.rawValue : 0])
     if let ranges = presentation["ranges"] as? [[String: Any]] {
-      let highlight = color((item["wordStyle"] as? [String: Any])?["color"] as? String ?? "#00e5ff")
+      let highlight = color((item["wordStyle"] as? [String: Any])?["color"] as? String ?? "#ffe66d")
       for range in ranges { if let from = range["from"] as? Int, let to = range["to"] as? Int, from >= 0, to > from, to <= attributed.length { attributed.addAttribute(.foregroundColor, value: highlight, range: NSRange(location: from, length: to - from)) } }
+    }
+    // The whole text is laid out; the part not uncovered yet is clear, so nothing moves as it appears.
+    if let shown = presentation["shown"] as? Int, shown >= 0, shown < attributed.length {
+      let covered = NSRange(location: shown, length: attributed.length - shown)
+      attributed.addAttributes([.foregroundColor: UIColor.clear, .strokeColor: UIColor.clear, .underlineStyle: 0], range: covered)
+      attributed.removeAttribute(.shadow, range: covered)
     }
     let lineHeight = size * CGFloat(number(style["lineHeight"]) ?? 1.2), maxWidth = CGFloat(width) * 0.92
     let rawLines = text.components(separatedBy: "\n")

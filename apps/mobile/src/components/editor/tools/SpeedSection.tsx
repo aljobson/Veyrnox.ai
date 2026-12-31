@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SPEED_PRESETS, visibleSpeedPoints } from '../../../../../../app/veyrnox/_lib/editorSpeed.mjs';
 import { studioColors as colors, ds, type } from '../../../theme';
 import { t, formatNumber } from '../../../lib/i18n';
 import { isMovingClip, type SpeedPoint } from '../../../lib/editorSpeedEdit';
 import { clipAt, type Clip, type Selection, type Timeline } from '../../../lib/nativeEditorModel';
-import { Action, Choice } from '../EditorControls';
+import { Action, Choice, PanelNamed } from '../EditorControls';
 import { Slider } from './Slider';
 import { SegmentedChoice } from './SegmentedChoice';
 import type { SpeedActions } from './useSpeedActions';
@@ -33,8 +33,9 @@ function SpeedControls({ clip, fps, video, actions }: { clip: Clip; fps: number;
         const match = Object.keys(presets).find(name => JSON.stringify(presets[name].map(p => ({ frame: p.position * clip.len, rate: p.rate }))) === JSON.stringify(clip.speedCurve));
         setPreset(match ?? 'custom');
     }, [clip.len, clip.speedCurve]);
+    const named = useContext(PanelNamed);
     return <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.heading}>{t('editorTools.speed')}</Text>
+        {named ? null : <Text accessibilityRole="header" style={styles.heading}>{t('editorTools.speed')}</Text>}
         {clip.freezeFrame !== undefined ? <>
             <Text style={styles.body}>{t('editorTools.freezeHelp')}</Text>
             <Slider label={t('editorTools.freezeLength')} value={clip.len} min={1} max={Math.max(300, clip.len)} step={1} snaps={[30, 60, 90]}

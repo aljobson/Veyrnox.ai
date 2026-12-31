@@ -2484,10 +2484,10 @@
     "ratio": 3
   },
   {
-    "id": "editorText.apply",
-    "english": "Apply",
-    "translation": "लागू करें",
-    "ratio": 1.8
+    "id": "editorText.motion.look.stomp",
+    "english": "Stomp",
+    "translation": "ज़ोरदार धमक",
+    "ratio": 2.2
   },
   {
     "id": "editorText.animationName0",
@@ -2890,6 +2890,24 @@
     "english": "Apply",
     "translation": "लागू करें",
     "ratio": 1.8
+  },
+  {
+    "id": "editorParity.filter.cosy",
+    "english": "Cosy",
+    "translation": "आरामदेह",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorParity.filter.ice",
+    "english": "Ice",
+    "translation": "बर्फ़",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.filter.ink",
+    "english": "Ink",
+    "translation": "स्याही",
+    "ratio": 2
   },
   {
     "id": "editorParity.heroBestCut",

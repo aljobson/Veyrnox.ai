@@ -9,7 +9,28 @@ export function holdsClip(timeline: Timeline, mediaId: string): boolean {
     return [...timeline.video, ...timeline.audio].some(clip => clip.mediaId === mediaId);
 }
 
-export function insertMediaAt(timeline: Timeline, media: Media, at: number, preferredTrackId?: string): { timeline: Timeline; selection: Selection; trimmed: boolean } | { error: 'track' | 'full' | 'occupied' } {
+/** Where `len` frames first fit on a track at or after `from`. Clips already there keep their places. */
+function nextGap(clips: readonly { start: number; len: number }[], from: number, len: number): number {
+    return [...clips].sort((a, b) => a.start - b.start)
+        .reduce((start, clip) => clip.start < start + len && start < clip.start + clip.len ? clip.start + clip.len : start, from);
+}
+
+const isEmpty = (timeline: Timeline, track: Timeline['tracks'][number]) => !timeline[track.kind].some(item => item.trackId === track.id);
+
+/** A layer above everything else, or null when all 16 tracks are in use. At the limit it takes the place of an empty track. */
+function withTopTrack(timeline: Timeline, kind: 'video' | 'audio'): Timeline | null {
+    if (timeline.tracks.length < MAX_TRACKS) return addTrack(timeline, kind);
+    // Each kind keeps one track, so its + is always there.
+    const spare = timeline.tracks.findLast(track => !track.locked && isEmpty(timeline, track)
+        && (track.kind === kind || timeline.tracks.some(other => other.kind === track.kind && other.id !== track.id)));
+    return spare ? addTrack({ ...timeline, tracks: timeline.tracks.filter(track => track.id !== spare.id) }, kind) : null;
+}
+
+/**
+ * `whenBusy` is for a preferred track that already has a clip at `at`: 'refuse' reports it, 'next' uses the next gap
+ * on that track, and only when the track has no gap left does it choose a track itself.
+ */
+export function insertMediaAt(timeline: Timeline, media: Media, at: number, preferredTrackId?: string, whenBusy: 'refuse' | 'next' = 'refuse'): { timeline: Timeline; selection: Selection; trimmed: boolean } | { error: 'track' | 'full' | 'occupied' } {
     const kind = media.kind === 'audio' ? 'audio' : 'video';
     const open = timeline.tracks.filter(track => track.kind === kind && !track.locked);
     const preferred = preferredTrackId ? open.find(track => track.id === preferredTrackId) : undefined;
@@ -28,12 +49,21 @@ export function insertMediaAt(timeline: Timeline, media: Media, at: number, pref
     // visual, append a new track so the imported photo/video is the uppermost canonical layer.
     // Non-overlapping clips can reuse the first unlocked gap; audio retains the same lane behaviour.
     const free = (trackId: string) => !timeline[kind].some(clip => clip.trackId === trackId && clip.start < start + len && start < clip.start + clip.len);
-    const overlapsVisual = kind === 'video' && timeline.video.some(clip => clip.start < start + len && start < clip.start + clip.len);
-    if (preferred && !free(preferred.id)) return { error: 'occupied' };
-    const needsTrack = !preferred && (overlapsVisual || !open.some(track => free(track.id)));
-    if (needsTrack && timeline.tracks.length >= MAX_TRACKS) return { error: 'full' };
-    const base = needsTrack ? addTrack(timeline, kind) : timeline;
-    const trackId = preferred?.id ?? (needsTrack ? base.tracks[base.tracks.length - 1].id : open.find(track => free(track.id))!.id);
+    const covers = (trackId: string) => kind === 'video' && !free(trackId);
+    const topCovered = timeline.tracks.findLastIndex(track => track.kind === 'video' && covers(track.id));
+    if (preferred && !free(preferred.id)) {
+        if (whenBusy === 'refuse') return { error: 'occupied' };
+        const gap = nextGap(timeline[kind].filter(clip => clip.trackId === preferred.id), start, len);
+        // Sound may not run past the video, so a gap out there does not count.
+        const fits = gap + len <= (videoEnd || SEQUENCE_MAX);
+        return insertMediaAt(timeline, media, fits ? gap : at, fits ? preferred.id : undefined);
+    }
+    // An empty layer already above the picture does the job of a new one. New sound never goes on a muted track.
+    const existing = preferred ?? (topCovered < 0 ? open.find(track => free(track.id) && !(kind === 'audio' && track.muted))
+        : open.find(track => timeline.tracks.indexOf(track) > topCovered && !track.hidden && !track.muted && isEmpty(timeline, track)));
+    const base = existing ? timeline : withTopTrack(timeline, kind);
+    if (!base) return { error: 'full' };
+    const trackId = existing?.id ?? base.tracks[base.tracks.length - 1].id;
     const seq = base.seq + 1;
     const clip = { id: `${kind[0]}${seq}`, mediaId: media.id, start, in: 0, len, trackId, volume: 1, transition: 0, rate: 1 };
     return {

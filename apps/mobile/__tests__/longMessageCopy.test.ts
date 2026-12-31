@@ -29,7 +29,7 @@ test.each(catalogs)('%s keeps every number that a shortened message promises', (
         'bestCut.detailsKept': ['24'],
         'referrals.details': ['14'],
         'referrals.whenafriendyoureferbuystheir': ['10%', '14'],
-        'editorLocalExport.help': ['0', '30', '5'],
+        'editorLocalExport.help': ['0', '5'],
         'uploads.unusedFull': ['24'],
         'uploads.allowanceFull': ['200', '24'],
     };

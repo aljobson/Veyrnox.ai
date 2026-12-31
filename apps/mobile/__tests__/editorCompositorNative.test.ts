@@ -56,13 +56,23 @@ test('a drawing call refused after the person cancels stays cancelled', async ()
     await expect(createNativeEditorCompositor('account', 'project', {}, module)(frame, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
 });
 
+test('an export asks for its pictures in memory, and the preview still reads files', async () => {
+    const file = native(), memory = native();
+    await createNativeEditorCompositor('account', 'project', {}, file)(frame, new AbortController().signal).catch(() => undefined);
+    await createNativeEditorCompositor('account', 'project', {}, memory, true)(frame, new AbortController().signal).catch(() => undefined);
+    // A build from before this gets exactly the request that it always got.
+    const asked = (module: typeof file) => (module.renderFrame.mock.calls as unknown[][])[0][6];
+    expect(asked(file)).not.toHaveProperty('inMemory');
+    expect(asked(memory)).toMatchObject({ inMemory: true });
+});
+
 test('the phone asks for every value of the frame request and keeps its checks', () => {
     const protocol = readFileSync(resolve(__dirname, '../modules/editor-media/ios/EditorMediaProtocol.swift'), 'utf8');
-    const record = protocol.match(/struct RenderFrameRequest: Record \{\n([\s\S]*?)\n\}/)?.[1].trim().split('\n').map(line => line.trim());
+    const record = protocol.match(/struct RenderFrameRequest: Record \{\n([\s\S]*?)\n\}/)?.[1].trim().split('\n').map(line => line.trim()).filter(line => !line.startsWith('///'));
     expect(record).toEqual(['@Field(.required) var width: Int = 0', '@Field(.required) var height: Int = 0',
-        '@Field(.required) var index: Int = 0', '@Field(.required) var timestampUs: Int64 = 0']);
-    for (const check of ['(1...1280).contains(width), (1...1280).contains(height), width * height <= 1280 * 720',
-        '(0..<1800).contains(index), (0...30_000_000).contains(timestampUs)']) expect(drawing).toContain(check);
+        '@Field(.required) var index: Int = 0', '@Field(.required) var timestampUs: Int64 = 0', '@Field var inMemory: Bool = false']);
+    for (const check of ['EditorExportLimits.allows(width: width, height: height)',
+        '(0..<EditorExportLimits.frames).contains(index), (0...EditorExportLimits.microseconds).contains(timestampUs)']) expect(drawing).toContain(check);
 });
 
 test('discards a frame which completes after the caller aborts', async () => {
@@ -109,7 +119,7 @@ test('motion worker is visible to the editor-media lifecycle worker and legacy c
     expect(compositor).not.toContain('\nprivate final class EditorMotionWorker {');
     expect(compositor + drawing).not.toContain('static func mixAudio(');
     expect(compositor + drawing).not.toContain('private static func mixClip(');
-    expect(advanced).toContain('EditorAudioOutputContract.peakNormalize(&mixed)');
+    expect(advanced).toContain('EditorAudioOutputContract.normalize(rawURL, peak: peak');
 });
 
 test('native colour picker presents from the Expo current controller above React Native modals', () => {

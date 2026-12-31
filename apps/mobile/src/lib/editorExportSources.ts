@@ -13,6 +13,7 @@ const SIGNED_STORAGE_HOSTS = new Set([
     'fb18d9f7052afbea5a5e0eae69948af2.eu.r2.cloudflarestorage.com',
 ]);
 
+/** For files that have to be downloaded. A video or sound that is already on the phone is read where it is, at any size. */
 export const EDITOR_EXPORT_SOURCE_LIMITS = Object.freeze({
     maximumSources: 40,
     maximumTotalBytes: 200 * 1024 * 1024,
@@ -140,7 +141,9 @@ function ownedLocalUri(uri: string, roots: readonly Directory[]) {
 }
 
 async function validLocal(file: File, kind: SourceKind, request: EditorExportSourceRequest) {
-    if (!file.exists || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > EDITOR_EXPORT_SOURCE_LIMITS.maximumBytes[kind]) return false;
+    if (!file.exists || !Number.isSafeInteger(file.size) || file.size < 1) return false;
+    // A picture is opened whole, so its size does matter.
+    if (kind === 'image' && file.size > EDITOR_EXPORT_SOURCE_LIMITS.maximumBytes.image) return false;
     stopped(request); const handle = file.open(FileMode.ReadOnly);
     try { return signatureMatches(await abortable(handle.readBytes(32), request), kind); }
     finally { safeClose(handle); }
@@ -235,7 +238,7 @@ export async function withEditorExportSources<T>(request: EditorExportSourceRequ
             const localUri = request.localMediaUris[mediaId];
             if (localUri && ownedLocalUri(localUri, roots)) {
                 const local = new File(localUri);
-                if (await validLocal(local, kind, request)) { sources[mediaId] = local.uri; total += local.size; }
+                if (await validLocal(local, kind, request)) { sources[mediaId] = local.uri; }
             }
             if (!sources[mediaId]) {
                 const signed = await sign(request, media, deps.now());
@@ -247,7 +250,6 @@ export async function withEditorExportSources<T>(request: EditorExportSourceRequ
                     sources[mediaId] = destination.uri; total += destination.size;
                 } catch (error) { safeDelete(destination); throw error; }
             }
-            if (total > EDITOR_EXPORT_SOURCE_LIMITS.maximumTotalBytes) return fail('source-too-large', mediaId);
         }
         stopped(request);
         invoking = true;

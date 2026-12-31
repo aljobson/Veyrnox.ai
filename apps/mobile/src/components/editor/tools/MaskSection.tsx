@@ -3,7 +3,6 @@ import { ds } from '../../../theme';
 import { t, rawText, formatNumber } from '../../../lib/i18n';
 import { evaluatedAt } from '../../../lib/editorMotionEdit';
 import type { Clip } from '../../../lib/nativeEditorModel';
-import { exportRefusal } from '../../../lib/editorExportRefusal';
 import { Action, PanelHeading } from '../EditorControls';
 import { styles } from '../fullEditorStyles';
 import { useEditorFrame } from '../editorFrameStore';
@@ -39,8 +38,6 @@ export function MaskSection({ clip, fps, actions }: { clip: Clip; fps: number; a
                 <Action label={t('editorMotion.deleteMask', { n: index + 1 })} onPress={() => actions.remove(index)} />
             </View>)}
             <Action label={t('editorMotion.resetMask')} onPress={actions.reset} />
-            <Text style={styles.muted}>{exportRefusal('mask')}</Text>
         </> : null}
-        <Text style={styles.muted}>{t('editorMotion.maskNote')}</Text>
     </View>;
 }

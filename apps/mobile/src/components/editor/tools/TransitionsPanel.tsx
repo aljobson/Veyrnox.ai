@@ -15,7 +15,6 @@ export function TransitionsPanel({ timeline, clip, actions, disabled }: LookCont
             options={TRANSITIONS.filter(item => item.category === category).map(item => ({ value: item.id, label: t(`editorLook.transition.${item.id}`) }))} />)}
         {clip.transitionType === 'slide' ? <LookChoice label={t('editorLook.transition')} value={selected} disabled={disabled}
             onChange={actions.transition} options={[{ value: 'slide', label: t('editorLook.transition.slide') }]} /> : null}
-        <LookMessage>{t('editorLook.export')}</LookMessage>
         {!adjacent(timeline, clip.id) ? <LookMessage>{t('editorLook.notAdjacent')}</LookMessage> : null}
         <Slider label={t('editorLook.duration')} value={clip.transition || 15} min={1} max={60} step={1} disabled={disabled || selected === 'none'}
             format={value => t('editorTools.secondsValue', { value: formatNumber(value / timeline.fps, 2) })} onChange={actions.transitionLength} />

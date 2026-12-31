@@ -50,7 +50,7 @@ test('the picture step passes its own reason on instead of one shared answer', (
     expect(draw).not.toContain('compositor-source-unavailable');
     expect(draw).toContain('"compositor-context-failed"');
     const sound = native('EditorAdvancedAudioMix.swift');
-    const decode = sound.slice(sound.indexOf('private static func decode('), sound.indexOf('private static func render('));
+    const decode = sound.slice(sound.indexOf('static func decode('), sound.indexOf('static func noiseProfile('));
     expect(decode).toMatch(/startReading\(\)[^\n]*\n?[^\n]*"audio-reader-start-failed"/);
     expect(decode).toContain('"audio-reader-ended-early"');
     expect(decode).not.toMatch(/result\(\.corruptMedia\)/);

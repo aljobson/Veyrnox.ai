@@ -5,11 +5,9 @@ import { FullEditorScreen } from '../src/components/editor/FullEditorScreen';
 import { webSequenceV3, envelope } from './fixtures/webSequenceV3';
 import { TEXT_DEFAULTS, validateSequence } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { TITLE_STYLES, insertTitlePreset } from '../../../app/veyrnox/_lib/editorPresets.mjs';
-import { ANIMATION_CATALOG, LOOP_CATALOG, resetAnimationCatalog } from '../../../app/veyrnox/_lib/editorAnimationCatalog.mjs';
-import { SERVER_PLAIN_TEXT_STYLE } from '../src/lib/editorServerExport';
+import { resetAnimationCatalog } from '../../../app/veyrnox/_lib/editorAnimationCatalog.mjs';
 import { TextPanel } from '../src/components/editor/tools/TextPanel';
 import { AnimationPanel } from '../src/components/editor/tools/AnimationPanel';
-import { exportRefusal } from '../src/lib/editorExportRefusal';
 import { useFullEditorSession } from '../src/components/editor/useFullEditorSession';
 jest.mock('../src/lib/voiceoverRecorder', () => ({ VOICEOVER_AVAILABLE: false }));
 
@@ -121,10 +119,6 @@ async function textPanel(style: any) {
     await act(async () => root.render(<TextPanel timeline={tl} selection={{ track: 'text', id: 't3' }} selected={tl.text[0]}
         addText={jest.fn()} updateSelectedText={jest.fn()} patchSelected={jest.fn()} />));
 }
-test.each([undefined, SERVER_PLAIN_TEXT_STYLE, TEXT_DEFAULTS])('warning uses stored structural identity: %j', async style => {
-    await textPanel(style);
-    expect(visible(exportRefusal('text.style'))).toBe(style === TEXT_DEFAULTS);
-});
 test('text controls have names, and a disabled custom-font feature explains the fallback', async () => {
     await textPanel({ ...TEXT_DEFAULTS, font: `VXFont_${'a'.repeat(64)}` });
     for (const label of ['Font', 'Text colour hex colour', 'Outline colour hex colour', 'Outline width', 'Background colour hex colour',
@@ -158,13 +152,10 @@ test('audio selection keeps animation untouched and has no Apply', async () => {
     expect(visible('Animation works on video clips, titles and captions.')).toBe(true); expect(labelled('Apply')).toHaveLength(0);
     expect(audio.animation).toEqual(tl.video[0].animation);
 });
-test('all catalog labels exist; Loop Pulse Apply preserves channels and Clear resets', async () => {
+test('one tap on a loop applies it, keeps the other channels, and Clear resets', async () => {
     const tl = webSequenceV3(); serverDocument = { ...envelope(tl), project_id: projectId }; await render();
     await act(async () => root.container.queryAll(n => n.props.testID === 'clip-v1')[0].props.onAccessibilityTap()); await press('Animation');
-    for (const p of ANIMATION_CATALOG) { expect(labelled(p.name).length).toBeGreaterThan(0); expect(visible(p.description)).toBe(true); }
-    await press('Loop');
-    for (const p of LOOP_CATALOG) { expect(labelled(p.name).length).toBeGreaterThan(0); expect(visible(p.description)).toBe(true); }
-    await press('Pulse'); expect(mockSession.dirty).toBe(false); await press('Apply');
+    await press('Loop'); await press('Pulse');
     const next = await savedTimeline(); expect(next.video[0].animation).toEqual({ ...tl.video[0].animation, combo: 'pulse', period: 60, amount: .5 });
     await press('Clear animation'); expect(mockSession.currentDocument()!.timeline).toEqual(resetAnimationCatalog(next, { track: 'video', id: 'v1' }));
 });
@@ -182,13 +173,12 @@ test('all text section headings are exposed as headers and custom font chip cann
     expect(chip.props.accessibilityLabel).toContain('Test');
     expect(chip.props.accessibilityState).toEqual({ selected: true, disabled: true }); expect(chip.props.onClick).toBeUndefined();
 });
-test('trimmed animation notice disappears when restart is selected, then Apply resets the phase', async () => {
+test('restarting a trimmed animation resets its phase and the notice goes away', async () => {
     const tl = webSequenceV3(); tl.video[0].animation = { ...tl.video[0].animation, offset: 12, span: 120 };
     serverDocument = { ...envelope(tl), project_id: projectId }; await render();
     await act(async () => root.container.queryAll(n => n.props.testID === 'clip-v1')[0].props.onAccessibilityTap()); await press('Animation');
     const note = 'This trimmed clip keeps its original animation phase. Choose restart to begin at its current start.';
     expect(visible(note)).toBe(true);
-    const restart = labelled("Restart animation at this clip's start").find(n => typeof n.props.onChange === 'function')!;
-    await act(async () => restart.props.onChange({ nativeEvent: { value: true } })); expect(visible(note)).toBe(false); await press('Apply');
+    await press("Restart animation at this clip's start"); expect(visible(note)).toBe(false);
     const next: any = mockSession.currentDocument()!.timeline; expect(next.video[0].animation).toMatchObject({ offset: 0, span: 90 });
 });

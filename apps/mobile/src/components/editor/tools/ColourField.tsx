@@ -41,7 +41,7 @@ export function ColourField({ label, value, swatches, onChange, presentation = '
         });
     }, [palette, presentation, value]);
     const choices = palette.map(hex => <Pressable key={hex.toLowerCase()} accessibilityRole="button"
-        accessibilityLabel={rawText(t('editorTools.colourSwatch', { hex }))} accessibilityState={{ selected: isShown(hex) }}
+        accessibilityLabel={rawText(t('editorTools.colourSwatch', { hex }))} accessibilityHint={label} accessibilityState={{ selected: isShown(hex) }}
         onPress={() => { setDraft(hex); setInvalid(false); if (!isShown(hex)) onChange(hex); }}
         style={[touchTarget, styles.swatch, presentation === 'horizontal' && styles.swatchCircle,
             { backgroundColor: hex }, isShown(hex) ? styles.swatchSelected : styles.swatchIdle,

@@ -1,10 +1,11 @@
 import { helperEnglish } from '../../../lib/helperMessages.mjs';
 import { colourDefaults } from './editorColour.mjs';
+import { CAMERA_MOTIONS,EDGE_MOTIONS,LOOP_MOTIONS,TEXT_REVEALS,moveEdge,moveThroughout } from './editorMotionRecipes.mjs';
 export const TRANSFORM_DEFAULTS=Object.freeze({x:.5,y:.5,scale:1,rotation:0,opacity:1,flipX:false,flipY:false});
 export const FILTER_DEFAULTS=Object.freeze({brightness:1,contrast:1,saturate:1,hue:0,blur:0});
 export const EASINGS=Object.freeze(['linear','ease-in','ease-out','ease-in-out']);
-export const ANIMATIONS=Object.freeze(['none','fade','slide-left','slide-right','slide-up','slide-down','zoom','spin','bounce','wipe-left','wipe-right','wipe-up','wipe-down']);
-export const COMBOS=Object.freeze(['none','float','pulse','spin','drift','sway','wobble','bounce']);
+export const ANIMATIONS=Object.freeze(['none','fade','slide-left','slide-right','slide-up','slide-down','zoom','spin','bounce','wipe-left','wipe-right','wipe-up','wipe-down',...Object.keys(EDGE_MOTIONS),...TEXT_REVEALS]);
+export const COMBOS=Object.freeze(['none','float','pulse','spin','drift','sway','wobble','bounce',...Object.keys(LOOP_MOTIONS),...Object.keys(CAMERA_MOTIONS)]);
 export const PARAMETER_BOUNDS=Object.freeze({brightness:[0,3],contrast:[0,3],saturate:[0,3],hue:[-180,180],blur:[0,30],exposure:[-3,3],temperature:[-1,1],tint:[-1,1]});
 const ease=(v,mode)=>mode==='ease-in'?v*v:mode==='ease-out'?1-(1-v)**2:mode==='ease-in-out'?v*v*(3-2*v):v;
 function interpolate(keys,offset,names,value) {
@@ -30,6 +31,7 @@ export function evaluatedTransform(clip,offset,animate=true) {
             if(name==='spin'){t.rotation+=(exiting?1:-1)*(1-p)*180;t.opacity*=p;}
             // An analytic damped bounce has no accumulated simulation state or random seed.
             if(name==='bounce'){t.y+=(exiting?-1:1)*(1-p)*Math.cos(p*Math.PI*3)*.35;t.opacity*=p;}
+            moveEdge(name,t,p,exiting);
         }
         const phase=at/(a.period||60)*Math.PI*2,amount=a.amount??.5;
         if(a.combo==='float')t.y+=Math.sin(phase)*.08*amount;
@@ -39,6 +41,7 @@ export function evaluatedTransform(clip,offset,animate=true) {
         if(a.combo==='sway')t.x+=Math.sin(phase)*.08*amount;
         if(a.combo==='wobble'){t.rotation+=Math.sin(phase)*12*amount;t.x+=Math.sin(phase*2)*.015*amount;}
         if(a.combo==='bounce'){t.y-=(1-Math.cos(phase))*.06*amount;t.scale*=1+(1-Math.cos(phase))*.025*amount;}
+        moveThroughout(a.combo,t,{at,period:a.period||60,span,a:amount});
     }
     return t;
 }

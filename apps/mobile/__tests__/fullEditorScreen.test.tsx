@@ -66,7 +66,7 @@ jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn().mockResolvedV
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn().mockResolvedValue({}), files: jest.fn().mockResolvedValue({}), copy: jest.fn().mockResolvedValue(null), backup: jest.fn().mockResolvedValue(null) } }));
 jest.mock('../src/lib/editorPickedFileReady', () => ({ waitForEditorPickedFile: jest.fn().mockResolvedValue('ready') }));
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn().mockResolvedValue(4) }));
-jest.mock('expo-crypto', () => ({ randomUUID: () => 'native-save-key' }));
+jest.mock('expo-crypto', () => ({ randomUUID: jest.fn(() => 'native-save-key') }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn().mockResolvedValue('seen'), setItemAsync: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('expo-image-picker', () => ({
     launchImageLibraryAsync: jest.fn(),
@@ -665,7 +665,7 @@ test('B1: flag off Export opens the private on-device MP4 flow without a server 
     await render(); await press('Export');
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(visible('Export on this device')).toBe(true);
-    expect(visible('On-device export costs 0 credits and gives a private MP4, for supported projects up to 30 seconds. An imported edit may cost a one-time 5 credits to save or export.')).toBe(true);
+    expect(visible('On-device export costs 0 credits and gives a private MP4, for supported projects. An imported edit may cost a one-time 5 credits to save or export.')).toBe(true);
     expect(visible('Use cloud export instead')).toBe(true);
     expect(mockRequest.mock.calls.some(([path]) => path.includes('/editor/server-render'))).toBe(false);
 });
@@ -1042,7 +1042,7 @@ test('a selected clip uses the concise ByeCut contextual Cut controls in one row
     for (const label of ['Split', 'Trim', 'Volume', 'Fade', 'AI Edit', 'Transitions', 'Delete', 'Done']) {
         expect(labelled(label).length).toBeGreaterThan(0);
     }
-    for (const label of ['Close gaps', 'Duplicate', 'Move left', 'Move right']) expect(labelled(label)).toHaveLength(0);
+    for (const label of ['Close gaps', 'Move left', 'Move right']) expect(labelled(label)).toHaveLength(0);
     const tray = root.container.queryAll(node => node.props.testID === 'simple-editor-tool-tray')[0];
     expect(tray.props.horizontal).toBe(true);
     expect(root.container.queryAll(node => node.props.testID === 'simple-selection-actions')).toHaveLength(0);
@@ -1072,6 +1072,68 @@ test('Filters is in the tools of a selected video clip, and its strength slider 
     await act(async () => slider().props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }));
     const { filter } = (await savedTimeline()).video[0];
     expect(filter.hue).toBeCloseTo(7.6);
+});
+
+test('every clip tool has a button in the simple view that opens its own panel', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    for (const [label, inside] of [['Speed', 'Constant rate'], ['Adjust', 'Temperature'], ['Effects', 'Intensity'], ['Animation', 'Drop'], ['Motion', 'Scale'], ['Mask', 'Circle']]) {
+        await press(label);
+        expect(root.container.queryAll(node => String(node.props.accessibilityLabel).startsWith(inside)).length).toBeGreaterThan(0);
+        expect(visible(label)).toBe(true);
+    }
+});
+
+test('Adjust in the simple view changes the colour of the selected clip', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    await press('Adjust');
+    const slider = root.container.queryAll(node => node.props.accessibilityRole === 'adjustable' && node.props.accessibilityLabel === 'Temperature')[0];
+    await act(async () => slider.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    expect((await savedTimeline()).video[0].colourAdjustment.temperature).toBeGreaterThan(0);
+});
+
+test('Duplicate in the simple view adds a second copy of the selected clip', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    const before = (cutTimeline as any).video.length;
+    await press('Duplicate');
+    expect((await savedTimeline()).video).toHaveLength(before + 1);
+});
+
+test('Undo and Redo keep the clip selected, so its open panel stays usable', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    await press('Mask');
+    await press('Circle');
+    await press('Undo');
+    expect(labelled('Circle').length).toBeGreaterThan(0);
+    await press('Redo');
+    expect(labelled('Circle').length).toBeGreaterThan(0);
+    expect(labelled('Trim').length).toBeGreaterThan(0);
+});
+
+test('Undo lets go of a clip that the undo takes away', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    await press('Duplicate');
+    expect(labelled('Trim').length).toBeGreaterThan(0);
+    await press('Undo');
+    expect(labelled('Trim')).toHaveLength(0);
+});
+
+test('More on the Cut row opens the list that leads to all editing tools', async () => {
+    serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
+    await renderSimple();
+    await press('Cut');
+    await press('More');
+    await press('All editing tools');
+    expect(labelled('Simple view').length).toBeGreaterThan(0);
 });
 
 test('a selected audio clip has a Volume button in the simple view that opens its volume control', async () => {
@@ -1163,12 +1225,56 @@ describe('Replace in the simple view', () => {
     test('choosing + on a track after Replace adds a clip and leaves the selected one alone', async () => {
         require('expo-document-picker').getDocumentAsync.mockResolvedValueOnce(picked('Extra take'));
         await openWithSelectedClip();
-        await act(async () => mockSession.setFrame(60)); // past the clip: an occupied spot is refused
         const plus = root.container.queryAll(node => node.props.testID === 'track-add-video-video-0')[0];
         await act(async () => plus.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-        await press(t('editor.files')); await act(async () => Promise.resolve());
+        await press(t('editor.files')); await act(async () => jest.advanceTimersByTime(400)); await act(async () => Promise.resolve());
         const saved = await savedTimeline();
         expect(saved.video).toHaveLength(2);
         expect(saved.video.find((clip: any) => clip.id === 'v1').mediaId).toBe('m');
+        // The playhead was on the old clip, so the new one follows it and the playhead goes with it.
+        expect(saved.video.find((clip: any) => clip.id !== 'v1')).toMatchObject({ start: 50, trackId: 'video-0' });
+        expect(mockSession.frameStore.get()).toBe(50);
+    });
+
+    test('several photos or videos picked at once play one after another on that track', async () => {
+        const { editorDeviceMedia } = require('../src/lib/editorDeviceMedia'), { launchImageLibraryAsync } = require('expo-image-picker'), { probeDuration } = require('../src/lib/editorMediaDuration');
+        require('expo-crypto').randomUUID.mockReturnValueOnce('11111111-1111-4111-8111-111111111111').mockReturnValueOnce('22222222-2222-4222-8222-222222222222');
+        launchImageLibraryAsync.mockResolvedValueOnce({ canceled: false, assets: [...picked('First').assets, ...picked('Second').assets] });
+        await openWithSelectedClip();
+        editorDeviceMedia.copy.mockResolvedValueOnce({ file: 'file:///durable/second.mp4', type: 'video/mp4', size: 100, seconds: 2, verified: true });
+        probeDuration.mockResolvedValueOnce(4).mockResolvedValueOnce(2);
+        const plus = root.container.queryAll(node => node.props.testID === 'track-add-video-video-0')[0];
+        await act(async () => plus.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        await press(t('editor.photosvideos')); await act(async () => jest.advanceTimersByTime(400)); await act(async () => Promise.resolve());
+        expect(launchImageLibraryAsync).toHaveBeenLastCalledWith(expect.objectContaining({ allowsMultipleSelection: true, orderedSelection: true }));
+        const saved = await savedTimeline();
+        const added = saved.video.filter((clip: any) => clip.id !== 'v1');
+        expect(added.map((clip: any) => [clip.trackId, clip.start, clip.len])).toEqual([['video-0', 50, 120], ['video-0', 170, 60]]);
+    });
+
+    test('one unreadable file among several is skipped and the rest still go in', async () => {
+        const { launchImageLibraryAsync } = require('expo-image-picker'), { editorDeviceMedia } = require('../src/lib/editorDeviceMedia'), { probeDuration } = require('../src/lib/editorMediaDuration');
+        require('expo-crypto').randomUUID.mockReturnValueOnce('11111111-1111-4111-8111-111111111111').mockReturnValueOnce('22222222-2222-4222-8222-222222222222');
+        launchImageLibraryAsync.mockResolvedValueOnce({ canceled: false, assets: [...picked('Broken').assets, ...picked('Good').assets] });
+        await openWithSelectedClip();
+        probeDuration.mockRejectedValueOnce(new Error('unreadable'));
+        editorDeviceMedia.copy.mockClear();
+        const plus = root.container.queryAll(node => node.props.testID === 'track-add-video-video-0')[0];
+        await act(async () => plus.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        await press(t('editor.photosvideos')); await act(async () => jest.advanceTimersByTime(400)); await act(async () => Promise.resolve());
+        const saved = await savedTimeline();
+        expect(saved.video.filter((clip: any) => clip.id !== 'v1')).toHaveLength(1);
+        expect(visible(t('editorCore.lengthUnknown'))).toBe(true);
+    });
+
+    test('+ on a track opens a sheet over the timeline and leaves the tool row alone', async () => {
+        await openWithSelectedClip();
+        const trays = () => root.container.queryAll(node => node.props.testID === 'simple-editor-tool-tray').length;
+        await act(async () => mockSession.setSelection(null));
+        const plus = root.container.queryAll(node => node.props.testID === 'track-add-audio-audio-0')[0];
+        await act(async () => plus.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        expect(visible(t('editorSimple.addTitle'))).toBe(true);
+        expect(visible(t('editorSimple.music'))).toBe(true);
+        expect(trays()).toBe(0);
     });
 });

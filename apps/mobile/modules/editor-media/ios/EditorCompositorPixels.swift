@@ -4,30 +4,20 @@ import UIKit
 
 /// Colour, effects and Smart Picture for one picture.
 extension EditorCompositor {
-  static func filtered(_ image: CGImage, visual: [String: Any]) throws -> CGImage {
-    let processed = pixelAdjusted(image, visual: visual) ?? image
-    let special = try compositedEffect(processed, visual: visual)
+  /// Blur, glow and pixelate are measured in the pixels of a 720p picture, so a video looks the same in every size.
+  static func pixelSize(_ width: Int, _ height: Int) -> Double { Double(min(width, height)) / 720 }
+
+  static func filtered(_ image: CGImage, visual: [String: Any], pixel: Double) throws -> CGImage {
+    let picture = pixelAdjusted(image, smart: (visual["clip"] as? [String: Any])?["smartPicture"] as? [String: Any], colour: nil) ?? image
+    let processed = try colourGraded(picture, colour: visual["colour"] as? [String: Any])
+    let special = try compositedEffect(processed, visual: visual, pixel: pixel)
     if !needsCoreImage(visual) { return special }
     var value = CIImage(cgImage: special)
     if let raw = visual["filter"] as? [String: Any] {
-      let brightness = number(raw["brightness"]) ?? 1
-      if brightness != 1 {
-        let matrix = CIFilter(name: "CIColorMatrix")!; matrix.setValue(value, forKey: kCIInputImageKey)
-        matrix.setValue(CIVector(x: brightness, y: 0, z: 0, w: 0), forKey: "inputRVector")
-        matrix.setValue(CIVector(x: 0, y: brightness, z: 0, w: 0), forKey: "inputGVector")
-        matrix.setValue(CIVector(x: 0, y: 0, z: brightness, w: 0), forKey: "inputBVector")
-        value = matrix.outputImage ?? value
-      }
-      let control = CIFilter(name: "CIColorControls")!; control.setValue(value, forKey: kCIInputImageKey)
-      control.setValue(0, forKey: kCIInputBrightnessKey)
-      control.setValue(number(raw["contrast"]) ?? 1, forKey: kCIInputContrastKey)
-      control.setValue(number(raw["saturate"]) ?? 1, forKey: kCIInputSaturationKey)
-      value = control.outputImage ?? value
-      let hue = number(raw["hue"]) ?? 0
-      if hue != 0 { let filter = CIFilter(name: "CIHueAdjust")!; filter.setValue(value, forKey: kCIInputImageKey); filter.setValue(hue * .pi / 180, forKey: kCIInputAngleKey); value = filter.outputImage ?? value }
+      value = toned(value, filter: raw)
       let transitionBlur = (visual["transition"] as? [String: Any]).flatMap { number($0["blur"]) } ?? 0
       let blur = (number(raw["blur"]) ?? 0) + transitionBlur
-      if blur > 0 { let filter = CIFilter(name: "CIGaussianBlur")!; filter.setValue(value, forKey: kCIInputImageKey); filter.setValue(min(30, blur), forKey: kCIInputRadiusKey); value = (filter.outputImage ?? value).cropped(to: CIImage(cgImage: image).extent) }
+      if blur > 0 { let filter = CIFilter(name: "CIGaussianBlur")!; filter.setValue(value, forKey: kCIInputImageKey); filter.setValue(min(30, blur) * pixel, forKey: kCIInputRadiusKey); value = (filter.outputImage ?? value).cropped(to: CIImage(cgImage: image).extent) }
     }
     if let effect = (visual["clip"] as? [String: Any])?["effect"] as? [String: Any],
        let type = effect["type"] as? String, let intensity = number(effect["intensity"]), intensity > 0 {
@@ -36,7 +26,7 @@ extension EditorCompositor {
       case "mono": filter = CIFilter(name: "CIColorMonochrome", parameters: [kCIInputColorKey: CIColor(red: 0.5, green: 0.5, blue: 0.5), kCIInputIntensityKey: intensity])
       case "sepia", "old-film": filter = CIFilter(name: "CISepiaTone", parameters: [kCIInputIntensityKey: type == "old-film" ? 0.25 + 0.65 * intensity : intensity])
       case "posterize": filter = CIFilter(name: "CIColorPosterize", parameters: ["inputLevels": max(2, (8 - intensity * 5).rounded())])
-      case "pixelate": filter = CIFilter(name: "CIPixellate", parameters: [kCIInputScaleKey: max(1, intensity * 30)])
+      case "pixelate": filter = CIFilter(name: "CIPixellate", parameters: [kCIInputScaleKey: max(1, intensity * 30 * pixel)])
       case "pulse": let gain = 1 + (0.5 + 0.5 * sin((number(visual["offset"]) ?? 0) * 0.18)) * intensity * 0.75; filter = CIFilter(name: "CIColorMatrix", parameters: ["inputRVector": CIVector(x: gain, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: gain, z: 0, w: 0), "inputBVector": CIVector(x: 0, y: 0, z: gain, w: 0)])
       default: filter = nil
       }
@@ -44,6 +34,27 @@ extension EditorCompositor {
       if type == "old-film" { let controls = CIFilter(name: "CIColorControls")!; controls.setValue(value, forKey: kCIInputImageKey); controls.setValue(1 + 0.18 * intensity, forKey: kCIInputContrastKey); controls.setValue(-0.05 + sin((number(visual["offset"]) ?? 0) * 0.7) * 0.04 * intensity, forKey: kCIInputBrightnessKey); value = controls.outputImage ?? value }
     }
     return try coreImage(value, from: value.extent)
+  }
+
+  /// Brightness, contrast, saturation and hue. Playback and export both draw through here, so they match.
+  static func toned(_ image: CIImage, filter raw: [String: Any]) -> CIImage {
+    var value = image
+    let brightness = number(raw["brightness"]) ?? 1
+    if brightness != 1 {
+      let matrix = CIFilter(name: "CIColorMatrix")!; matrix.setValue(value, forKey: kCIInputImageKey)
+      matrix.setValue(CIVector(x: brightness, y: 0, z: 0, w: 0), forKey: "inputRVector")
+      matrix.setValue(CIVector(x: 0, y: brightness, z: 0, w: 0), forKey: "inputGVector")
+      matrix.setValue(CIVector(x: 0, y: 0, z: brightness, w: 0), forKey: "inputBVector")
+      value = matrix.outputImage ?? value
+    }
+    let control = CIFilter(name: "CIColorControls")!; control.setValue(value, forKey: kCIInputImageKey)
+    control.setValue(0, forKey: kCIInputBrightnessKey)
+    control.setValue(number(raw["contrast"]) ?? 1, forKey: kCIInputContrastKey)
+    control.setValue(number(raw["saturate"]) ?? 1, forKey: kCIInputSaturationKey)
+    value = control.outputImage ?? value
+    let hue = number(raw["hue"]) ?? 0
+    if hue != 0 { let filter = CIFilter(name: "CIHueAdjust")!; filter.setValue(value, forKey: kCIInputImageKey); filter.setValue(hue * .pi / 180, forKey: kCIInputAngleKey); value = filter.outputImage ?? value }
+    return value
   }
 
   /// False for a clip without a filter, blur or effect. Its picture is then used as it is, which saves
@@ -57,14 +68,14 @@ extension EditorCompositor {
       || ["brightness", "contrast", "saturate"].contains { (number(filter[$0]) ?? 1) != 1 }
   }
 
-  private static func compositedEffect(_ image: CGImage, visual: [String: Any]) throws -> CGImage {
+  private static func compositedEffect(_ image: CGImage, visual: [String: Any], pixel: Double) throws -> CGImage {
     guard let effect = (visual["clip"] as? [String: Any])?["effect"] as? [String: Any], let type = effect["type"] as? String,
           let intensity = number(effect["intensity"]), intensity > 0, ["mirror", "tiles", "soft-glow", "chromatic"].contains(type) else { return image }
     let width = image.width, height = image.height, extent = CGRect(x: 0, y: 0, width: width, height: height)
     if type == "soft-glow" || type == "chromatic" {
       let base = CIImage(cgImage: image), overlay: CIImage
       if type == "soft-glow" {
-        let blur = CIFilter(name: "CIGaussianBlur")!; blur.setValue(base, forKey: kCIInputImageKey); blur.setValue(2 + intensity * 10, forKey: kCIInputRadiusKey)
+        let blur = CIFilter(name: "CIGaussianBlur")!; blur.setValue(base, forKey: kCIInputImageKey); blur.setValue((2 + intensity * 10) * pixel, forKey: kCIInputRadiusKey)
         let bright = CIFilter(name: "CIColorControls")!; bright.setValue(blur.outputImage ?? base, forKey: kCIInputImageKey); bright.setValue(intensity * 0.4, forKey: kCIInputBrightnessKey); overlay = (bright.outputImage ?? base).cropped(to: base.extent)
       } else {
         let shift = max(1, CGFloat(width) * CGFloat(intensity) * 0.025), left = base.transformed(by: CGAffineTransform(translationX: -shift, y: 0)), right = base.transformed(by: CGAffineTransform(translationX: shift, y: 0))
@@ -94,7 +105,7 @@ extension EditorCompositor {
   }
 
   /// True when the colour settings change nothing. The same rule as `neutralColour` on the website.
-  private static func neutralColour(_ colour: [String: Any]?) -> Bool {
+  static func neutralColour(_ colour: [String: Any]?) -> Bool {
     guard let colour else { return true }
     guard ["exposure", "temperature", "tint", "shadows", "highlights"].allSatisfy({ (number(colour[$0]) ?? 0) == 0 }),
           (number(colour["gamma"]) ?? 1) == 1 else { return false }
@@ -104,9 +115,45 @@ extension EditorCompositor {
       && curves.allSatisfy { $0.allSatisfy { number($0["x"]) == number($0["y"]) } }
   }
 
-  private static func pixelAdjusted(_ image: CGImage, visual: [String: Any]) -> CGImage? {
-    let smart = (visual["clip"] as? [String: Any])?["smartPicture"] as? [String: Any]
-    let given = visual["colour"] as? [String: Any], colour = neutralColour(given) ? nil : given
+  private static let cubeSize = 33
+  private static let cubes: NSCache<NSDictionary, NSData> = { let cache = NSCache<NSDictionary, NSData>(); cache.countLimit = 8; return cache }()
+
+  /// The same sums as `pixelAdjusted`, worked out once for a grid of colours and looked up for each picture.
+  /// Doing them for every pixel took about two seconds for one 1080p frame, so an export took hours.
+  private static func colourGraded(_ image: CGImage, colour: [String: Any]?) throws -> CGImage {
+    guard !neutralColour(colour) else { return image }
+    let value = CIImage(cgImage: image)
+    return try coreImage(graded(value, colour: colour), from: value.extent)
+  }
+
+  /// A row of filter cards does not keep its tables, or it would push out the one the playing video uses.
+  static func graded(_ value: CIImage, colour: [String: Any]?, keepsTable: Bool = true) throws -> CIImage {
+    guard let colour, !neutralColour(colour) else { return value }
+    let key = colour as NSDictionary, stored = cubes.object(forKey: key)
+    guard let data = stored ?? colourCube(colour), let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let filter = CIFilter(name: "CIColorCubeWithColorSpace") else {
+      throw EditorMediaFailure.result(.corruptMedia, "compositor-filter-failed")
+    }
+    if stored == nil, keepsTable { cubes.setObject(data, forKey: key) }
+    filter.setValue(value, forKey: kCIInputImageKey); filter.setValue(cubeSize, forKey: "inputCubeDimension")
+    filter.setValue(data, forKey: "inputCubeData"); filter.setValue(space, forKey: "inputColorSpace")
+    return filter.outputImage ?? value
+  }
+
+  private static func colourCube(_ colour: [String: Any]) -> NSData? {
+    let size = cubeSize, last = Double(size - 1), width = size * size
+    let step = (0..<size).map { UInt8((Double($0) * 255 / last).rounded()) }
+    var grid = Data(capacity: width * size * 4)
+    for blue in step { for green in step { for red in step { grid.append(contentsOf: [red, green, blue, 255]) } } }
+    let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: grid as CFData),
+          let image = CGImage(width: width, height: size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
+            bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent),
+          let graded = pixelAdjusted(image, smart: nil, colour: colour)?.dataProvider?.data as Data?, graded.count == grid.count else { return nil }
+    return graded.map { Float($0) / 255 }.withUnsafeBufferPointer { Data(buffer: $0) } as NSData
+  }
+
+  static func pixelAdjusted(_ image: CGImage, smart: [String: Any]?, colour: [String: Any]?) -> CGImage? {
     let denoise = number(smart?["denoise"]) ?? 0, keyEnabled = smart?["keyEnabled"] as? Bool == true
     let light = number(smart?["light"]) ?? 0
     guard denoise != 0 || keyEnabled || light != 0 || colour != nil else { return image }

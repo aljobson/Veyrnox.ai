@@ -41,10 +41,47 @@ final class PixelTests: EditorMediaTestCase {
     XCTAssertGreaterThan(try level(["colour": ["curves": ["master": [["x": 0, "y": 0.5], ["x": 1, "y": 1]]]]]).red, 130)
   }
 
+  func testColourMatchesTheWebsite() throws {
+    // Worked out with adjustColourPixels in editorColour.mjs, which the website uses.
+    let colour: [String: Any] = ["exposure": 0.2, "temperature": 0.4, "tint": -0.1, "shadows": 0.15, "highlights": -0.1, "gamma": 1.1,
+      "hsl": ["orange": ["hue": 8, "saturation": 0.25, "luminance": 0.05]], "curves": ["blue": [["x": 0, "y": 0.1], ["x": 1, "y": 0.9]]]]
+    let wanted = [((200, 150, 120), (255, 193, 130)), ((40, 60, 110), (64, 85, 130)), ((120, 120, 120), (158, 149, 132)), ((30, 140, 60), (45, 171, 84))]
+    for (from, to) in wanted {
+      let sources = ["picture": try still("colour-\(from.0)-\(from.2).png", makeImage(120, 120) { _, _ in (from.0, from.1, from.2, 255) })]
+      let got = try render([visual("picture", ["colour": colour])], sources: sources).pixel(0.5, 0.5)
+      for (one, other) in [(got.red, to.0), (got.green, to.1), (got.blue, to.2)] { XCTAssertLessThanOrEqual(abs(one - other), 6, "\(from): \(got)") }
+    }
+  }
+
+  func testColourKeepsUpWithAnExport() throws {
+    let sources = try source(), colour: [String: Any] = ["temperature": 0.4, "shadows": 0.1]
+    let picture = { _ = try self.render([self.visual("picture", ["colour": colour])], sources: sources, width: 1280, height: 720) }
+    try picture()
+    let started = Date()
+    for _ in 0..<5 { try picture() }
+    let took = Date().timeIntervalSince(started), one = pixelByPixel(1280, 720, colour: colour)
+    // The grid is built once, so five whole pictures are quicker than the sums for every pixel of one.
+    XCTAssertLessThan(took, one)
+  }
+
+  func testBlurGlowAndPixelateLookTheSameInEverySize() throws {
+    let sources = ["picture": try still("halves.png", makeImage(720, 720) { x, _ in x < 0.5 ? (255, 0, 0, 255) : (0, 0, 255, 255) })]
+    let changes: [[String: Any]] = [["filter": filter(["blur": 30])], ["clip": ["effect": ["type": "soft-glow", "intensity": 1]]],
+      ["clip": ["effect": ["type": "pixelate", "intensity": 1]]]]
+    for change in changes {
+      let small = try render([visual("picture", change)], sources: sources, width: 360, height: 360)
+      let large = try render([visual("picture", change)], sources: sources, width: 1080, height: 1080)
+      for x in [0.44, 0.47, 0.53, 0.56] {
+        let a = small.pixel(x, 0.5), b = large.pixel(x, 0.5), apart = max(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
+        XCTAssertLessThanOrEqual(apart, 10, "\(change) at \(x): small \(a), large \(b)")
+      }
+    }
+  }
+
   func testFailedFilterStopsWithItsReason() throws {
     EditorCompositor.makeCoreImage = { _, _ in nil }
     let sources = try source()
-    let changes: [[String: Any]] = [["filter": filter(["blur": 4])], ["clip": ["effect": ["type": "soft-glow", "intensity": 1]]],
+    let changes: [[String: Any]] = [["filter": filter(["blur": 4])], ["colour": ["temperature": 0.5]], ["clip": ["effect": ["type": "soft-glow", "intensity": 1]]],
       ["clip": ["background": ["type": "blur", "blur": 4]]], ["mask": ["shape": "circle", "x": 0.5, "y": 0.5, "width": 0.5, "height": 0.5, "rotation": 0, "feather": 0.2]]]
     for change in changes {
       XCTAssertEqual(try answer([visual("picture", change)], sources: sources)["reason"] as? String, "compositor-filter-failed", "\(change)")

@@ -12,6 +12,7 @@ jest.mock('../src/lib/editorExportSources', () => ({
 }));
 jest.mock('../src/lib/editorCompositorNative', () => ({
     createNativeEditorLocalExportDependencies: () => ({}), createNativeEditorAudioExportDependencies: () => ({}),
+    readEditorExportLimits: async () => jest.requireActual('../src/lib/editorMedia/exportLimits').FIRST_EXPORT_LIMITS,
 }));
 jest.mock('../src/lib/editorMedia/artifacts', () => ({ editorMediaArtifacts: { release: jest.fn().mockResolvedValue(undefined) } }));
 jest.mock('../src/lib/editorMedia/native', () => ({ optionalEditorMediaModule: () => null }));

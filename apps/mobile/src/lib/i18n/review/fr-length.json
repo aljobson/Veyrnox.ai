@@ -6588,10 +6588,58 @@
     "ratio": 2
   },
   {
-    "id": "editorText.apply",
-    "english": "Apply",
-    "translation": "Appliquer",
-    "ratio": 1.8
+    "id": "editorText.motion.look.pop",
+    "english": "Pop",
+    "translation": "Surgir",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.jitter",
+    "english": "Jitter",
+    "translation": "Tremblement",
+    "ratio": 1.83
+  },
+  {
+    "id": "editorText.motion.look.heartbeat",
+    "english": "Heartbeat",
+    "translation": "Battement de cœur",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorText.motion.look.panLeft",
+    "english": "Pan left",
+    "translation": "Panoramique gauche",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorText.motion.look.panRight",
+    "english": "Pan right",
+    "translation": "Panoramique droite",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.twirl",
+    "english": "Twirl",
+    "translation": "Tourbillon",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.stomp",
+    "english": "Stomp",
+    "translation": "Choc au sol",
+    "ratio": 2.2
+  },
+  {
+    "id": "editorText.motion.look.wordBeat",
+    "english": "Word beat",
+    "translation": "Rythme des mots",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorText.motion.look.impact",
+    "english": "Impact",
+    "translation": "Percussion",
+    "ratio": 1.67
   },
   {
     "id": "editorText.preset4",
@@ -7968,6 +8016,36 @@
     "ratio": 1.75
   },
   {
+    "id": "editorParity.filter.film",
+    "english": "Film",
+    "translation": "Pellicule",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorParity.filter.sunset",
+    "english": "Sunset",
+    "translation": "Coucher de soleil",
+    "ratio": 2.83
+  },
+  {
+    "id": "editorParity.filter.cosy",
+    "english": "Cosy",
+    "translation": "Douillet",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.filter.ice",
+    "english": "Ice",
+    "translation": "Glace",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.filter.ink",
+    "english": "Ink",
+    "translation": "Encre",
+    "ratio": 1.67
+  },
+  {
     "id": "editorParity.fit",
     "english": "Fit",
     "translation": "Ajuster",
@@ -8104,6 +8182,12 @@
     "english": "Tip",
     "translation": "Astuce",
     "ratio": 2
+  },
+  {
+    "id": "bestCut.addScript",
+    "english": "Add script",
+    "translation": "Ajouter un script",
+    "ratio": 1.7
   },
   {
     "id": "paywallOffer.terms",

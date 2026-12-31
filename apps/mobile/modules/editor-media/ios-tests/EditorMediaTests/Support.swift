@@ -91,15 +91,24 @@ class EditorMediaTestCase: XCTestCase {
   }
 
   func answer(_ visuals: [[String: Any]], texts: [[String: Any]] = [], sources: [String: String],
-              width: Int = 120, height: Int = 120, index: Int = 0, timestampUs: Int64 = 0) throws -> [String: Any] {
+              width: Int = 120, height: Int = 120, index: Int = 0, timestampUs: Int64 = 0,
+              inMemory: Bool = false) throws -> [String: Any] {
     let plan = try JSONSerialization.data(withJSONObject: ["background": "#000000", "visuals": visuals, "texts": texts])
     let finished = expectation(description: "picture")
     var result: [String: Any] = [:]
     EditorCompositor.render(identity.account, identity.project, identity.owner, identity.token,
-      String(data: plan, encoding: .utf8)!, sources, width, height, index, timestampUs,
+      String(data: plan, encoding: .utf8)!, sources, width, height, index, timestampUs, inMemory: inMemory,
       promise: Promise { result = $0 as? [String: Any] ?? [:]; finished.fulfill() })
     wait(for: [finished], timeout: 60)
     return result
+  }
+
+  /// The seconds this machine needs for the colour sums of every pixel, from a sample. Speed is compared with
+  /// this and not with a clock, because a machine without a graphics chip is many times slower.
+  func pixelByPixel(_ width: Int, _ height: Int, colour: [String: Any]) -> TimeInterval {
+    let sample = makeImage(240, 160) { x, y in (Int(x * 255), Int(y * 255), 120, 255) }, started = Date()
+    XCTAssertNotNil(EditorCompositor.pixelAdjusted(sample, smart: nil, colour: colour))
+    return Date().timeIntervalSince(started) * Double(width * height) / Double(240 * 160)
   }
 
   func render(_ visuals: [[String: Any]], texts: [[String: Any]] = [], sources: [String: String],

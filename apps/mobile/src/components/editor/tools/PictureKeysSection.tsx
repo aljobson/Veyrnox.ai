@@ -2,7 +2,6 @@ import { Text, View } from 'react-native';
 import { ds } from '../../../theme';
 import { t, formatNumber } from '../../../lib/i18n';
 import type { Clip } from '../../../lib/nativeEditorModel';
-import { exportRefusal } from '../../../lib/editorExportRefusal';
 import { Action, PanelHeading } from '../EditorControls';
 import { styles } from '../fullEditorStyles';
 import { useEditorFrame } from '../editorFrameStore';
@@ -20,7 +19,5 @@ export function PictureKeysSection({ clip, fps, actions }: { clip: Clip; fps: nu
         </View>)}
         <Action label={t('editorMotion.clearPicture')} disabled={!keys.length} onPress={actions.clearPicture} />
         <Text style={styles.muted}>{t('editorMotion.pictureHelp')}</Text>
-        <Text style={styles.muted}>{t('editorMotion.pictureNote')}</Text>
-        {keys.length ? <Text style={styles.muted}>{exportRefusal('parameterKeyframes')}</Text> : null}
     </View>;
 }
