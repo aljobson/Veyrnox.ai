@@ -23,13 +23,13 @@ test('rejects unsafe URLs and unknown caption placeholders before storage', asyn
   ]) { stub(); const response = await route.PUT(request('/api/v1/social/autolists', { method: 'PUT', body: JSON.stringify(body) })); assert.equal(response.status, 400); assert.equal(calls.length, 0); }
 });
 
-test('a teammate saves and deletes as themselves, never as the brand owner', async () => {
+test('a teammate saves and deletes as themselves, never as the brand owner', async (t) => {
   const member = { 'x-veyrnox-auth-id': auth, 'x-publish-brand-id': brand };
+  t.after(() => { delete process.env.PUBLISH_TEAMS_ENABLED; });
   process.env.PUBLISH_TEAMS_ENABLED = 'true'; stub();
   const body = JSON.stringify({ name: 'News', feedUrl: 'https://example.com/feed.xml', queueId: queue, captionTemplate: '{{title}}', refreshIntervalMinutes: 360, enabled: true, autoSchedule: true });
   assert.equal((await route.PUT(request('/api/v1/social/autolists', { method: 'PUT', headers: member, body }))).status, 200);
   assert.deepEqual([calls.at(-1).name, calls.at(-1).args.p_auth_id, calls.at(-1).args.p_brand_id], ['save_social_publish_autolist', auth, brand]);
   assert.equal((await route.DELETE(request(`/api/v1/social/autolists?id=${id}`, { method: 'DELETE', headers: member }))).status, 200);
   assert.deepEqual([calls.at(-1).name, calls.at(-1).args.p_auth_id, calls.at(-1).args.p_brand_id], ['delete_social_publish_autolist', auth, brand]);
-  delete process.env.PUBLISH_TEAMS_ENABLED;
 });
