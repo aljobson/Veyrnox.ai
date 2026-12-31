@@ -161,7 +161,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }).listen(Number(process.env.PORT || 8080), '0.0.0.0');
     // Scale to zero (ADR-0261 amendment 2026-12-02): exit 0 after CONCAT_IDLE_EXIT_MS with no request and no render.
     // The restart policy is on-failure, so the Machine stays stopped and Fly's proxy starts it on the next signed
-    // request. The Worker's sweep polls /runs each minute while a job is SUBMITTED, which keeps it up until it settles.
+    // request. The Worker's sweep polls /runs every five minutes, only while a job is SUBMITTED, which keeps it up until it settles.
     const idleExitMs = Number(process.env.CONCAT_IDLE_EXIT_MS || 0);
     if (idleExitMs > 0) setInterval(() => { if (!handle.busy() && Date.now() - lastRequestAt > idleExitMs) process.exit(0); }, 30000);
 }
