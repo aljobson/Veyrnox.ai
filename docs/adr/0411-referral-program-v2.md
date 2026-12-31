@@ -87,3 +87,22 @@ and a test holds them to the migration. The Terms need no change: they point to 
 an earning whose share is not one its period offers.
 
 The page and the app build can go out before the switch: until then the account panel shows the flat 15% that is being paid.
+
+## Amendment 2 (2026-12-31) · Creator partnerships in Admin
+
+Migration `0788_admin_affiliates` adds a separate USD report and a record of payments sent outside Veyrnox.ai. The admin panel never sends money.
+Creators use their existing referral link. Their ordinary referral Credit rewards continue under the rules above, so account for both costs.
+
+- An owner enrolls an existing account and sets its percentage. Each change adds a dated rate. Zero pauses new commissions.
+  A referred customer can have joined before enrollment. Each purchase must follow both attribution and enrollment and uses the rate then in force.
+- Eligible website sales include credited packs and paid credit subscription invoices, including renewals. Each invoice counts once at the stored
+  subscription price. Store orders appear separately because their settlement amounts are unavailable. They earn no USD commission.
+- Each sale earns its share of net cents, rounded to the nearest cent. Disputes and full refunds remove the commission. Partial pack refunds reduce
+  it proportionately. A partially refunded invoice has no recorded refund amount, so its whole commission is withheld for review.
+- The balance is commission cleared after 14 days less recorded payments. A late reversal can leave one creator with a negative balance.
+  Future commissions offset it. Frozen and deleted accounts remain read-only and their balances stay separate from the amount ready to pay.
+- Only owners with recent MFA can make changes. Every change needs a reason. Each completed external payment needs a unique transfer reference
+  and cannot exceed the cleared balance. The admin transaction lock serializes writes. Finance and viewer roles can inspect the report.
+
+The original Credit reports remain available while the migration awaits approval. `packages/db/tests/admin-affiliates.sql` exercises the accounting
+and access rules in the ledger workflow.
