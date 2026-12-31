@@ -274,6 +274,14 @@ test('a refund the database refuses reports an unhealthy sweep', async () => {
     assert.deepEqual(refunds, []);
     assert.deepEqual(lines, [`[editor-render-sweep] job failed: ${ID} refund_refused`]);
 });
+test('a job that fails twice in one sweep is counted and logged once', async () => {
+    const { result, lines } = await reportedSweep([waiting(ID, 60)], { rpc: async name => {
+        if (name === 'fail_server_render') return { ok: false, code: 'BAD_STATE' };
+        if (name === 'cleanup_server_render') throw new Error('cleanup failed');
+    } });
+    assert.equal(result.errors, 1);
+    assert.deepEqual(lines, [`[editor-render-sweep] job failed: ${ID} refund_refused`]);
+});
 test('an uploaded render that storage cannot return is unhealthy and never refunded', async () => {
     const { beats, refunds, lines } = await reportedSweep([waiting(ID, 60, { upload_size: 10 })], {
         get: async () => ({ ok: false, error: 'R2 GET 503' }) });
