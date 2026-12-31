@@ -32,6 +32,11 @@ test('audio settings persist/extract, reject invalid profiles and account for re
     let tl=addSequenceClip(addSequenceMedia(emptySequence(),{id:'source',kind:'video',frames:300,name:'Source',hasAudio:true,width:640,height:360}),'video','source',{len:120});
     tl=updateSequenceClip(tl,'video','v1',{preservePitch:true,audioProcessing:{...AUDIO_DEFAULTS,voice:'deep',noiseReduction:.5,noiseStart:1}});assert.equal(tl.error,undefined);
     const extracted=extractSequenceAudio(tl,'v1');assert.equal(extracted.audio[0].preservePitch,true);assert.deepEqual(extracted.audio[0].audioProcessing,tl.video[0].audioProcessing);
+    const panned=updateSequenceClip(tl,'video','v1',{pan:-.5,eq:{low:3,mid:0,high:-2}});const moved=extractSequenceAudio(panned,'v1');assert.equal(moved.audio[0].pan,-.5);assert.deepEqual(moved.audio[0].eq,{low:3,mid:0,high:-2});
+    const second={...tl,tracks:[...tl.tracks,{id:'audio-9',kind:'audio',name:'Audio 2',locked:false,muted:false,hidden:false}]};assert.equal(extractSequenceAudio(second,'v1','audio-9').audio[0].trackId,'audio-9');assert.equal(extractSequenceAudio(second,'v1').audio[0].trackId,'audio-0');
+    const joined=updateSequenceClip(addSequenceClip(tl,'video','source',{start:120,len:120}),'video','v2',{transition:30});const tail=extractSequenceAudio(joined,'v1');assert.equal(tail.audio[0].len,150);assert.equal(tail.audio[0].fadeOut,30);
+    const faded=extractSequenceAudio(updateSequenceClip(joined,'video','v1',{fadeOut:15}),'v1');assert.equal(faded.audio[0].len,120);assert.equal(faded.audio[0].fadeOut,15);
+    const spent=extractSequenceAudio(updateSequenceClip(joined,'video','v1',{in:170}),'v1');assert.equal(spent.audio[0].len,130);assert.equal(spent.audio[0].fadeOut,10);
     const id='11111111-1111-4111-8111-111111111111';assert.equal(validProjectDocument(JSON.parse(JSON.stringify(withTimeline(emptyProjectDocument(id),tl))),id),true);
     for(const patch of [{preservePitch:'yes'},{audioProcessing:{...AUDIO_DEFAULTS,pitch:13}},{audioProcessing:{...AUDIO_DEFAULTS,voice:'fake'}},{audioProcessing:{...AUDIO_DEFAULTS,noiseReduction:1,noiseStart:10}}])assert.ok(updateSequenceClip(tl,'video','v1',patch).error);
     assert.ok(audioWorkingBytes(tl)>4*sr*2*4);
