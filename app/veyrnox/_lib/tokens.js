@@ -217,6 +217,7 @@ export const SECONDARY_NAV_CATEGORIES = [
   { href: '/models',     label: 'Models', group: 'Discover' },
   { href: '/app/templates', label: 'Templates', group: 'Discover' },
   { href: '/guides',    label: 'Guides', group: 'Learn' },
+  { href: '/benchmark', label: 'Benchmark', group: 'Learn' },
   { href: '/mcp',       label: 'MCP', group: 'Build' },
   { href: '/developers', label: 'Developers', group: 'Build' },
   { href: '/app/chat',  label: 'LLM Chat', group: 'Build' },
@@ -233,6 +234,7 @@ export const SITE_PAGES = [
   { href: '/social-cinema', label: 'Social Cinema', description: 'Episodic stories, community voting and upcoming series.' },
   { href: '/',                  label: 'Home',               description: 'Credit-metered AI image, video and audio generation.' },
   { href: '/pricing',           label: 'Pricing',            description: 'Every model, every credit price, one balance.' },
+  { href: '/benchmark',         label: 'Benchmark',          description: 'Compare creator tools and subscription prices.' },
   { href: '/presets',           label: 'Templates',          description: 'Ready-made looks with their prompt and price up front.' },
   { href: '/editors',           label: 'Editors',            description: 'Video, audio and Smart Cut workflows for media you already own.' },
   { href: '/tools',             label: 'Tools',              description: 'Upscale, cut out, expand, edit and animate your own files.' },
@@ -341,6 +343,7 @@ export const MORE_FEATURES = [
   { group: 'Product',   items: [
     { label: 'Explore', href: '/#explore' },
     { label: 'Pricing', href: '/pricing' },
+    { label: 'Benchmark', href: '/benchmark' },
     { label: 'Templates', href: '/presets' },
     { label: 'Tools', href: '/tools' },
     { label: 'Guides', href: '/guides' },
