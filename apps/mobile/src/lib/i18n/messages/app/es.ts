@@ -9576,6 +9576,7 @@ export default {
   "editorParity.source": "fuente",
   "editorParity.sources": "fuentes",
   "editorParity.sourceVideos": "Vídeos de origen",
+  "editorParity.separateAudio": "Separar audio",
   "editorParity.splitAtPlayhead": "Dividir en el cabezal",
   "editorParity.strength": "Fuerza",
   "editorParity.tenMax": "máx. 10",

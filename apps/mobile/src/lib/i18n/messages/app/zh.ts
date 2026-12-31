@@ -9338,6 +9338,7 @@ export default {
   "editorParity.source": "源素材",
   "editorParity.sources": "源素材",
   "editorParity.sourceVideos": "源视频",
+  "editorParity.separateAudio": "分离音频",
   "editorParity.splitAtPlayhead": "在播放头处分割",
   "editorParity.strength": "力度",
   "editorParity.tenMax": "最多 10 个",

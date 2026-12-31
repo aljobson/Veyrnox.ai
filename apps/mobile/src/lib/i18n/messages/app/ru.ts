@@ -9690,6 +9690,7 @@ export default {
   "editorParity.source": "источник",
   "editorParity.sources": "источники",
   "editorParity.sourceVideos": "Исходные видео",
+  "editorParity.separateAudio": "Отделить звук",
   "editorParity.splitAtPlayhead": "Разделить по головке воспроизведения",
   "editorParity.strength": "Сила",
   "editorParity.tenMax": "Не более 10",

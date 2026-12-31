@@ -94,6 +94,7 @@ import { LibraryChooser } from '../LibraryChooser';
 import { JobThumb, useAssetLinks } from '../JobThumb';
 import { mediaFrames, overlaySpan } from '../../lib/editorOverlay';
 import { appendSelectedClipFinderRows } from '../../lib/editorClipAnalysis';
+import { canSeparateAudio, separateAudio } from '../../lib/editorSeparateAudio';
 import { useFullEditorSession } from './useFullEditorSession';
 import { useEditorFonts } from './useEditorFonts';
 import { useEditorTimelineWaveforms } from './useEditorTimelineWaveforms';
@@ -413,6 +414,9 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         setSelection(null); setSelections([]); };
     const duplicateSelection = () => { const result = duplicateSelections(timeline, selections.length ? selections : selection ? [selection] : [], advanced && ripple === 'all'); if (!result) return;
         if (!applyTimeline(result.timeline)) return; setSelections(result.selections); setSelection(result.selections.at(-1) ?? null); };
+    const separateSelectedAudio = () => { if (!selection) return; const result = separateAudio(timeline, selection);
+        if ('refused' in result) { setProblem(result.refused === 'full' ? t('editorAi.projectFull') : result.refused === 'locked' ? t('editor.unlockoraddatrackfirst', { value1: 'video' }) : t(result.refused === 'tooLarge' ? 'editorEditGate.tooLarge' : 'editorEditGate.invalid')); return; }
+        if (!applyTimeline(result.timeline)) return; setSelection(result.selection); setSelections([result.selection]); };
     const addOverlay = (kind: 'title' | 'caption', preferredTrackId?: string) => { const seq = timeline.seq + 1;
         const preferred = preferredTrackId ? timeline.tracks.find((track) => track.id === preferredTrackId && track.kind === 'text' && !track.locked) : undefined;
         if (preferredTrackId && !preferred) { setProblem(t('editor.unlockoraddatrackfirst', { value1: 'text' })); return; }
@@ -694,9 +698,11 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'polish', icon: 'magicWand', label: t('editorSimple.polish'), onPress: () => { setPanelOpen(false); setPolishVisible(true); } },
         { id: 'more', icon: 'squares', label: t('editorSimple.more'), onPress: () => setSheet('more') },
     ];
+    const separateRows: SheetRow[] = canSeparateAudio(timeline, selection) ? [{ id: 'separate-audio', icon: 'waveform', label: t('editorParity.separateAudio'), onPress: separateSelectedAudio }] : [];
     const selectedCutRows: SheetRow[] = [
         ...(selection?.track === 'text' ? [{ id: 'clip-text', icon: 'penNib', label: t('editorSimple.editText'), onPress: () => showPanel('text') }] : []),
         { id: 'split', icon: 'scissors', label: t('editor.split'), onPress: splitSelection },
+        ...separateRows,
         { id: 'replace', icon: 'folderPlus', label: t('editorSimple.replace'), disabled: selection?.track === 'text' || libraryPending || replacing || !selectedMedia,
             onPress: () => { setSwapTarget(selection); setSheet('add'); } },
         { id: 'trim', icon: 'sliders', label: t('editorSimple.trim'), onPress: () => { setPanelOpen(false); setTrimVisible(true); } },
@@ -715,6 +721,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'done', icon: 'check', label: t('editorSimple.done'), onPress: () => { setSelection(null); setSelections([]); setPanelOpen(false); setSheet(null); } },
     ];
     const soundRows: SheetRow[] = [
+        ...separateRows,
         { id: 'new-audio-track', icon: 'plus', label: t('editorParity.newAudioTrack'), onPress: () => { setTargetTrackId(null); addTimelineTrack('audio'); } },
         { id: 'add-sound', icon: 'audio', label: t('studioSkills.addsound'), disabled: libraryPending || replacing, onPress: () => setLibraryKind('sound') },
         { id: 'music', icon: 'audio', label: t('editorSimple.music'), hint: t('editorSimple.musicHint'), disabled: replacing, onPress: () => setLibraryKind('music') },

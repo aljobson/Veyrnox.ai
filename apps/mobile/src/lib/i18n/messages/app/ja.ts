@@ -9338,6 +9338,7 @@ export default {
   "editorParity.source": "ソース",
   "editorParity.sources": "ソース",
   "editorParity.sourceVideos": "ソース動画",
+  "editorParity.separateAudio": "音声を分離",
   "editorParity.splitAtPlayhead": "再生ヘッドで分割",
   "editorParity.strength": "強さ",
   "editorParity.tenMax": "最大10",

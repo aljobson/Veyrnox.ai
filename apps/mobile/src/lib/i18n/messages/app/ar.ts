@@ -9924,6 +9924,7 @@ export default {
   "editorParity.source": "مصدر",
   "editorParity.sources": "مصادر",
   "editorParity.sourceVideos": "مقاطع الفيديو المصدر",
+  "editorParity.separateAudio": "فصل الصوت",
   "editorParity.splitAtPlayhead": "تقسيم عند رأس التشغيل",
   "editorParity.strength": "القوة",
   "editorParity.tenMax": "10 كحد أقصى",
