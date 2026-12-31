@@ -246,6 +246,22 @@ Rollback is to restore the browser opt-in in `TopUpPacks.js`; leave 0108 and
 already-recorded returns in place. This stops new automatic handoffs while
 verified pending recovery and the reconciliation alarm remain available.
 
+### 2026-12-31 — a failed recovery run is reported as unhealthy
+
+The cron kept only the route's HTTP status, so a run that credited nobody still
+recorded a healthy `top_up_backfill` heartbeat. The route now also returns
+`errors`: returns left open because a Stripe read, a credit or a close failed, or
+because a paid Session could not be accepted (signature, mode, PaymentIntent or
+amount). The cron passes it on and the heartbeat turns unhealthy. `retry` counts
+what it did before, failures included. A Session nobody has paid is in `retry` only.
+So are a Session that is not a payment and a return the buyer replaced before it was
+closed, because a buyer can cause both. What is credited, closed or retried, and
+when, is unchanged.
+
+The heartbeat holds the latest run only, and an empty run between two retries is
+healthy. The 24-hour reconciliation alarm stays the guarantee for a single stuck
+payment.
+
 ## Open questions
 
 - Whether anything should watch the rows decision 4 deliberately excludes — a

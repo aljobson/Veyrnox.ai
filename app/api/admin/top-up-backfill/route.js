@@ -14,7 +14,7 @@
  * due after their database backoff. A Stripe search sweep is outside
  * ADR-0033's scope.
  * Response: { checked, credited, idempotent, flagged, refused, skipped, retry,
- *   stopped, sweep: null }.
+ *   errors, stopped, sweep: null }.
  */
 
 import { NextResponse } from 'next/server';
