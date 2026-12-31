@@ -41,6 +41,7 @@ test.each<[string, Timeline, number]>([
     ['music under a video', withMusic({ volume: .4, fadeIn: 10, fadeOut: 10 }), 5],
     ['a new title', titled(), 5],
     ['a title that types itself', titled({ animation: { in: 'typewriter', out: 'none', duration: 30 } } as Partial<TextClip>), 5],
+    ['a title with a shadow', titled({ style: { shadowOpacity: 1, shadowX: 20 } } as Partial<TextClip>), 5],
     ['a slide between two clips', joined('slide-left'), 65],
     ['a wipe between two clips', joined('wipe-left'), 65],
     ['a circle mask', masked(), 5],
@@ -63,6 +64,8 @@ test.each<[string, Timeline, number]>([
     ['sound with an equaliser', withMusic({ eq: { low: 6, mid: 0, high: 0 } } as Partial<Clip>), 5],
     ['sound moved to one side', withMusic({ pan: -1 } as Partial<Clip>), 5],
     ['a robot voice', withMusic({ audioProcessing: { pitch: 0, voice: 'robot', noiseReduction: 0, noiseStart: 0, noiseLength: .3, gateDb: -96 } } as Partial<Clip>), 5],
+    ['an echo', withMusic({ audioEffects: { width: 1, tremoloRate: 4, tremoloDepth: 0, echoDelay: .2, echoDecay: .45, echoRepeats: 3, echoMix: .5 } } as Partial<Clip>), 5],
+    ['the sound of a hidden track, which is still exported', { ...timelineOf(clip()), tracks: emptyTimeline().tracks.map(track => track.id === 'video-0' ? { ...track, hidden: true } : track) }, 5],
     ['reversed sound', withMusic({ reverse: true }), 5],
     ['sound turned up past full', withMusic({ volume: 1.5 }), 5],
 ])('%s looks or sounds different in the export, so it keeps the label', async (_name, timeline, frame) => {

@@ -1,3 +1,4 @@
+import { audioEffectsActive } from '../../../../app/veyrnox/_lib/editorAudioEffects.mjs';
 import { audioProcessingActive } from '../../../../app/veyrnox/_lib/editorAudioSettings.mjs';
 import { evaluatedMask } from '../../../../app/veyrnox/_lib/editorMask.mjs';
 import { TEXT_DEFAULTS } from '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
@@ -31,9 +32,13 @@ function titlesSame(item: TextClip, phone: LivePreviewPhone) {
     return phone.textScale === 1 && style.strokeWidth <= TEXT_DEFAULTS.strokeWidth && style.backgroundOpacity <= 0;
 }
 
-/** Players have no equaliser, panning or voice effects, cannot run backwards and stop at full volume. */
+/** Players have no equaliser, panning, echo or voice effects, cannot run backwards and stop at full volume. */
 const soundsSame = (clip: Clip) => !clip.reverse && !clip.pan && (clip.volume ?? 1) <= 1
-    && !Object.values(clip.eq ?? {}).some(Boolean) && !audioProcessingActive({ audioProcessing: clip.audioProcessing });
+    && !Object.values(clip.eq ?? {}).some(Boolean) && !audioEffectsActive(clip.audioEffects)
+    && !audioProcessingActive({ audioProcessing: clip.audioProcessing });
+
+/** A hidden track is still heard in the export, but the preview loads no player for its videos. */
+const playerLoaded = (clip: Clip, timeline: Timeline) => !timeline.video.includes(clip) || !timeline.tracks.some(({ id, hidden }) => id === clip.trackId && hidden);
 
 function sameAsExport({ capability, itemId, detail }: EditorPreviewCapabilityUse, plan: EditorPreviewPlan, timeline: Timeline, phone: LivePreviewPhone): boolean {
     if (capability === 'caption-words') return true;
@@ -44,7 +49,7 @@ function sameAsExport({ capability, itemId, detail }: EditorPreviewCapabilityUse
     }
     if (capability === 'audio-mix') {
         const sound = [...timeline.video, ...timeline.audio].find(({ id }) => id === itemId);
-        return !!sound && soundsSame(sound);
+        return !!sound && playerLoaded(sound, timeline) && soundsSame(sound);
     }
     // A title that wipes reports its own reveal, which the preview cuts in the same place.
     if (capability === 'animation-reveal') return true;

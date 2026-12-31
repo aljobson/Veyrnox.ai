@@ -7,6 +7,7 @@ import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES, type EditorPrevi
 import { cutsPassed, inDrawingOrder, isPlayable, nearsEnd, upcomingStarts, visualsAt, withHeld, withUpcoming, type PreviewLayer } from '../../lib/editorUpcomingVisuals';
 import { canShowLiveLook } from '../../lib/editorLiveLook';
 import { livePreviewDiffers } from '../../lib/editorLivePreview';
+import { editorVideoGain } from '../../lib/editorPreview';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import type { Timeline } from '../../lib/nativeEditorModel';
@@ -152,13 +153,13 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
                         onPreviewReady={onPreviewReady && (value => value ? onPreviewReady(true, clip.id) : onPreviewReady(false))}
                         onPreviewError={onPreviewError}
                         api={api} clip={clip} media={timeline.media[clip.mediaId]} frameStore={frameStore}
-                        fps={timeline.fps} playing={!standby && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[clip.mediaId]}/>
+                        fps={timeline.fps} gain={editorVideoGain(timeline, clip, timeline.media[clip.mediaId], frame)} playing={!standby && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[clip.mediaId]}/>
                 </View>;
             }) : layers.map(({ visual: { clip, media, transition }, standby, held }) =>
                 <View key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id} collapsable={false} style={[StyleSheet.absoluteFill, standby && previewStyles.waitingClip]}
                     accessibilityElementsHidden={standby} importantForAccessibility={standby ? 'no-hide-descendants' : undefined}>
                     <EditorMediaPreview standby={standby || undefined} held={held} transition={standby || held ? null : transition} onDrawn={onPreviewReady ? undefined : onDrawn} onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} api={api} clip={clip} media={media} frameStore={frameStore}
-                        fps={timeline.fps} playing={!standby && !held && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />
+                        fps={timeline.fps} gain={editorVideoGain(timeline, clip, media, frame)} playing={!standby && !held && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />
                     {!standby && !held && transition?.flash ? <View testID="editor-live-flash" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: transition.flash * FLASH_STRENGTH }]} /> : null}
                 </View>)}
             {soundReady ? <EditorAudioPreview api={api} timeline={timeline} frame={frame} localMediaUris={localMediaUris} onFailure={onSoundFailure}
