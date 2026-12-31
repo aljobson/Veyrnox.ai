@@ -261,10 +261,10 @@ export async function middleware(req, event) {
     }
 
     // A password alone must not act for an account that turned on two-factor
-    // sign-in (lib/mfaEnforcement.js). OAuth-client tokens are left to the
-    // MCP/developer routes' own scope rules: they come from a consent the person
-    // gave in a signed-in session, not from a fresh password.
-    if (aal2RequiredWhenEnrolled() && !oauthClientId && claims.aal !== 'aal2' && !allowedAtAal1(req.method, pathname)) {
+    // sign-in (lib/mfaEnforcement.js). That includes connected apps: Supabase takes
+    // an app's consent from a password-only session and stamps every app token aal1,
+    // so the token cannot show whether the second factor was given (ADR-0100, amendment 8).
+    if (aal2RequiredWhenEnrolled() && claims.aal !== 'aal2' && !allowedAtAal1(req.method, pathname)) {
         let enrolled;
         try {
             enrolled = await accountMfaEnrolled(claims.sub, envConfig());
@@ -272,6 +272,10 @@ export async function middleware(req, event) {
             // Unknown is not "not enrolled": refuse, retryably (ADR-0160's answer).
             console.error('[auth] two-factor lookup unavailable; answering 503');
             return jsonError(503, { error: 'service_unavailable', requestId });
+        }
+        if (enrolled && oauthClientId) {
+            return jsonError(403, { error: 'oauth_mfa_forbidden', message: 'Connected apps are not available for accounts with two-factor sign-in turned on.', requestId },
+                isDeveloperApi ? { 'access-control-allow-origin': '*' } : {});
         }
         if (enrolled) return jsonError(403, { error: 'mfa_required', requestId });
     }

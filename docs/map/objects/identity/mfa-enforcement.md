@@ -22,7 +22,8 @@ Supabase gives a first-level token after a password and a second-level token onl
 - Asks the database whether the account has a verified factor: `lib/mfaEnforcement.js:47`, packages/db/schema/supabase/0404_mfa_enrolment_lookup.sql:11
 - The answer is cached for 60 seconds: `lib/mfaEnforcement.js:23`
 - Two calls stay allowed at the first level: removing a push token and redeeming a recovery code: `lib/mfaEnforcement.js:26`
-- The gate answers 403 `mfa_required`: `middleware.js:264`, `middleware.js:273`
+- The gate answers 403 `mfa_required`: `middleware.js:267`, `middleware.js:280`
+- A connected app gets 403 `oauth_mfa_forbidden` instead, because its token never shows a second factor: `middleware.js:277` (ADR-0100, amendment 8)
 - The production config sets the switch to `true`, with a note dated 2026-11-01: `wrangler.jsonc:247`
 - Owner decision, 2026-12-20: keep it on. The module header, the staging note in `wrangler.jsonc` and `CLAUDE.md` said it was off; those lines are corrected in this change.
 

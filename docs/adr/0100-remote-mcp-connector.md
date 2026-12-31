@@ -115,3 +115,17 @@ The security audit (#1065) removed `generate_media`. From that change until Amen
 - A price that is not a whole number above 0 is never shown, estimated or charged. The answer is `price_unavailable` (503). The generation, montage plan and music routes enforce it before any debit; `lib/creditAmount.js` is the one definition. The catalog's own database check already refuses such a value, so this is a second line of defence.
 
 **Consequences.** No price, limit, flag or permission changes, and no tool is added. An assistant that treated the edit quote as an error must read `expected_credits` from a normal result. `tests/mcpPrices.test.mjs` pins the text and the refusals through the real handler.
+
+## Amendment 8 (2026-12-31): no connected apps on accounts with two-factor sign-in
+
+**Why.** The gateway did not ask for a second factor on an app's token, because consent was thought to come from a fully signed-in session. A staging test on 2026-12-31 showed otherwise. Supabase Auth accepted the consent of an account with a verified authenticator from a session that had given only the password. It also issues every app token at `aal1`, whether or not the person gave the code before approving, so the token cannot tell the two apart. Client registration is open in production, so a stolen password was enough to connect an app that can spend credits and schedule posts.
+
+**Decision.** With `REQUIRE_AAL2_WHEN_ENROLLED` on, `middleware.js` applies the same rule to a token with a `client_id`: if the account has a verified authenticator, MCP and developer calls get 403 `oauth_mfa_forbidden`. An unavailable lookup answers 503, as for any other call.
+
+**Consequences.**
+- When a person turns on two-factor, their connected apps are refused within a minute. On 2026-12-31 no production account with two-factor had ever approved an app.
+- The block is on calls only. Posts an app scheduled earlier still publish, and job notifications for jobs it already watches are still sent.
+- The approval itself is kept, so an app may work again if the person turns two-factor off. Disconnect it in Account & security to end it.
+- The consent screens on web and mobile still let such a person approve. The app is then refused, and the response says why. Whether an app shows that text is up to the app.
+- Accounts without two-factor are unaffected, apart from one enrolment lookup a minute.
+- To allow apps again on these accounts, the server must record that a consent was given from an `aal2` session and check that record here. Both consent screens would have to go through it.
