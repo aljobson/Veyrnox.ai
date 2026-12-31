@@ -45,6 +45,12 @@ than treating old delivery as new evidence.
   task. A successful empty run still records success. Failure/skipping and
   >20 minutes without success are unhealthy. Heartbeat write failure must not
   prevent money recovery, but will eventually trip the freshness alarm.
+- Unhealthy `top_up_backfill`: either the run itself failed (missing configuration
+  or an error answer, logged under `[top-up-backfill-cron]`), or a returned Top-up
+  could not be checked, credited or closed (logged under `[top-up-backfill]` with
+  the Top-up and the step). Sessions nobody has paid do not count. The state clears
+  on the next empty run, so a green task does not prove that one stuck payment was
+  credited; confirm the Top-up itself.
 - Exhausted reap entries (attempts >=8) or entries older than one hour: check
   R2 permissions and availability. Confirm the object and queue entry. Retry
   only through the existing reap process after fixing the cause. Do not delete
