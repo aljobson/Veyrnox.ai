@@ -42,8 +42,8 @@ what its address serves, inside its caption, and that person may control the add
 records did not show whose it was.
 
 1. **Whose feed it is.** The database keeps who set the address (`created_by_user_id`, named on its posts) and who wrote the caption
-   (`caption_by_user_id`). Only changing one of them moves it. Someone else renaming the feed, or turning it off and on, does not. The
-   feeds route now saves and deletes as the person asking, not as the owner.
+   (`caption_by_user_id`). Only changing one of them moves it. Someone else renaming the feed, or turning it off and on, does not. For
+   this to name the right person, the feeds route saves and deletes as the person asking, not as the owner. That is a separate change.
 2. **What stops (0792).** A person's right to schedule ends when they are removed, given a role that cannot schedule (reviewer,
    analyst, viewer), or delete their account. Every feed whose address or caption is theirs is then paused. Feed posts still waiting
    that came from their address, or carry their caption, become drafts, which a teammate approves or discards. Each post's log entry
@@ -65,4 +65,4 @@ Consequences:
   one. Pausing the feed first avoids that.
 - Feeds saved before this release are recorded as the owner's and do not stop when the teammate who set them up is removed.
   Production had one feed when this was written. It was not posting automatically, and no brand had a teammate.
-- The migration is safe in either order with the deploy. Until the Worker is deployed, feeds are still saved as the owner's.
+- The migration and the route change are safe in either order. Until both are live, feeds are still saved as the owner's.

@@ -63,8 +63,7 @@ export async function PUT(req) {
   const brand = await resolveBrand(authId, cfg, 'api/v1/social/autolists:PUT', { request: req, allowedRoles: ['owner', 'manager', 'editor'] });
   if (brand.error) return brand.error;
   try {
-    // As the person saving, not the brand's owner: their feeds stop when they leave the team (0792).
-    const result = await rpc('save_social_publish_autolist', { p_auth_id: authId, p_brand_id: brand.brandId, p_id: id,
+    const result = await rpc('save_social_publish_autolist', { p_auth_id: brand.rpcAuthId, p_brand_id: brand.brandId, p_id: id,
       p_queue_id: body.queueId, p_name: name, p_feed_url: feedUrl, p_caption_template: captionTemplate,
       p_refresh_interval_minutes: body.refreshIntervalMinutes, p_enabled: body.enabled, p_auto_schedule: body.autoSchedule }, cfg);
     return mapped(result) || NextResponse.json({ autolist_id: result.autolist_id });
@@ -82,7 +81,7 @@ export async function DELETE(req) {
   const brand = await resolveBrand(authId, cfg, 'api/v1/social/autolists:DELETE', { request: req, allowedRoles: ['owner', 'manager', 'editor'] });
   if (brand.error) return brand.error;
   try {
-    const result = await rpc('delete_social_publish_autolist', { p_auth_id: authId, p_brand_id: brand.brandId, p_id: id }, cfg);
+    const result = await rpc('delete_social_publish_autolist', { p_auth_id: brand.rpcAuthId, p_brand_id: brand.brandId, p_id: id }, cfg);
     return mapped(result) || NextResponse.json({ ok: true });
   } catch (err) {
     console.error('[api/v1/social/autolists:DELETE] failed:', err instanceof SupabaseError ? err.status : 0);
