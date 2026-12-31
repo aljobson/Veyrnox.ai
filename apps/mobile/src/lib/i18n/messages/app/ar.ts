@@ -6987,6 +6987,8 @@ export default {
   "editorSimple.done": "تم",
   "editorSimple.more": "المزيد",
   "editorSimple.addTitle": "أضف إلى الفيديو",
+  "editorSimple.photosHint": "من هذا الجهاز",
+  "editorSimple.filesHint": "هذا الجهاز أو التخزين السحابي",
   "editorSimple.aiTitle": "اكتب أمرًا",
   "editorSimple.moreTitle": "المزيد",
   "editorSimple.close": "إغلاق",

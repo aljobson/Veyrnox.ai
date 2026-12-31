@@ -6572,6 +6572,8 @@ export default {
   "editorSimple.done": "완료",
   "editorSimple.more": "더보기",
   "editorSimple.addTitle": "영상에 추가",
+  "editorSimple.photosHint": "이 기기에서",
+  "editorSimple.filesHint": "이 기기 또는 클라우드",
   "editorSimple.aiTitle": "명령 입력",
   "editorSimple.moreTitle": "더보기",
   "editorSimple.close": "닫기",

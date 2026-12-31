@@ -1,13 +1,14 @@
 import { editorTrackLabel } from '../../lib/editorTrackLabel';
 import { rawText } from '../../lib/i18n/translate';
 import { memo, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { formatNumber, plural, t } from '../../lib/i18n';
 import { playSelection } from '../../lib/haptics';
-import { hiddenLabelIds, trimHandleWidth } from '../../lib/editorTimelineLayout';
+import { SOUND_ROW, TRACK_ROW, hiddenLabelIds, landingTop, rowAt, rowsHeight, showsOwnSound, timelineRows, trimHandleWidth, type TimelineRow } from '../../lib/editorTimelineLayout';
+import { dropItems } from '../../lib/editorDragDrop';
 import { canTrim, formatTimecode, frameAtX, mainTrackId, moveItems, movingSelections, pullTrimHandle, snapTo } from '../../lib/editorTimeline';
-import { shortLength, stripTiles, stripWindow, type StripTile, waveformBars } from '../../lib/timelineStrip';
-import { clipAt, type Clip, type Selection, type TextClip, type Timeline, type EditorTrack, type TrackKind } from '../../lib/nativeEditorModel';
+import { shortLength, stripTiles, stripWindow, type StripTile, type StripWindow, waveformBars } from '../../lib/timelineStrip';
+import { clipAt, moveClip, type Clip, type Selection, type TextClip, type Timeline, type EditorTrack, type TrackKind } from '../../lib/nativeEditorModel';
 import { studioColors as colors } from '../../theme';
 import { HEADER_MAX_FONT_SCALE } from '../../lib/a11y';
 import { Icon } from '../ui/Icon';
@@ -39,39 +40,51 @@ export type AnalysisMark = { frame: number; kind: 'hard' | 'possible'; selected:
 export type ClipRangeBand = { id: string; startFrame: number; endFrame: number; rank: number; selected: boolean };
 type Gesture = {
     selection: Selection; timeline: Timeline; selections: readonly Selection[]; edge?: 'in' | 'out';
-    x: number; y: number; offset: number; row: number; active: boolean; abandoned: boolean; snapped: boolean;
+    // `top`: where in the timeline the finger went down, counted from the first row.
+    x: number; y: number; top: number; active: boolean; abandoned: boolean; snapped: boolean;
     timer?: ReturnType<typeof setTimeout>; preview?: Timeline | null; saved?: Timeline | null;
 };
-export const ROW = 56;
+const RULER = 32, CLIP_TOP = 6, CLIP_HEIGHT = 44;
+/** A finger that holds still still moves a little. */
+const STILL = 4;
+const SOUND_TOP = CLIP_TOP + CLIP_HEIGHT + 3, SOUND_HEIGHT = 28;
 // Simple view: the track buttons are a fixed column at the left edge and the fixed playhead stands just after them.
 const LEAD = 76;
 // The solid part of a trim handle. The touch area around it is wider (trimHandleWidth).
 const GRIP = 16;
 // Shared, so a missing prop does not look like a new one on every tick.
-const NO_MARKS: readonly AnalysisMark[] = [], NO_RANGES: readonly ClipRangeBand[] = [], NO_WAVEFORMS: NonNullable<Props['waveforms']> = {};
-const position = (item: Clip | TextClip, ppf: number) => ({ position: 'absolute' as const, left: item.start * ppf, top: 6, width: Math.max(8, item.len * ppf - 2), height: 44 });
+const NO_MARKS: readonly AnalysisMark[] = [], NO_RANGES: readonly ClipRangeBand[] = [], NO_WAVEFORMS: NonNullable<Props['waveforms']> = {}, NOTHING_LIFTED: readonly string[] = [];
+const position = (item: Clip | TextClip, ppf: number) => ({ position: 'absolute' as const, left: item.start * ppf, top: CLIP_TOP, width: Math.max(8, item.len * ppf - 2), height: CLIP_HEIGHT });
 
 // Further than iOS lets a finger go before it scrolls by itself, so the two never both move the timeline.
 const PAN_SLOP = 16;
 type Touch = {
-    begin(event: GestureResponderEvent, selection: Selection, row: number, edge?: 'in' | 'out'): void;
+    /** `top` is where the touched block starts inside its row. */
+    begin(event: GestureResponderEvent, selection: Selection, row: number, top: number, edge?: 'in' | 'out'): void;
     move(event: GestureResponderEvent): void; release(event: GestureResponderEvent): void; cancel(): void; active(): boolean;
     panStart(event: GestureResponderEvent): void; panMove(event: GestureResponderEvent): void; panEnd(): boolean;
     /** True when the tap on an empty track opened its + action. A text track adds a title at once, so there only the + does it. */
     addTo(track: EditorTrack): boolean;
     seek(frame: number): void; nudge(selection: Selection, seconds: number): void; trim(selection: Selection, edge: 'in' | 'out', frames: number): void;
 };
+function Waveform({ id, peaks, start, width, tall, shown, style }: { id: string; peaks: readonly number[]; start: number; width: number; tall: number; shown: StripWindow; style?: object }) {
+    return <View testID={`waveform-${id}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[local.waveform, style]}>
+        {waveformBars(peaks, start, width, shown).map(bar => <View key={bar.left} style={[local.waveformBar, { left: bar.left, height: Math.max(2, Math.round(tall * bar.peak)) }]} />)}</View>;
+}
+
 // Playback ticks 30 times a second. Clips, pictures and waveforms do not depend on the playhead, so a tick must not
 // draw them again. `touch` always holds the latest handlers, which do need the playhead.
-const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, total, centred, viewport, page, clipThumb, clipStrip, waveforms, onSelect, touch }:
-    Pick<Props, 'timeline' | 'selections' | 'ppf' | 'total' | 'clipThumb' | 'clipStrip' | 'onSelect'> & Required<Pick<Props, 'centred' | 'waveforms'>> & { viewport: number; page: number; touch: { readonly current: Touch } }) {
+const TimelineLanes = memo(function TimelineLanes({ timeline, rows, lifted, finger, selections, ppf, total, centred, viewport, page, clipThumb, clipStrip, waveforms, onSelect, touch }:
+    Pick<Props, 'timeline' | 'selections' | 'ppf' | 'total' | 'clipThumb' | 'clipStrip' | 'onSelect'> & Required<Pick<Props, 'centred' | 'waveforms'>> & { viewport: number; page: number; touch: { readonly current: Touch };
+        /** The clips being held, and how far the finger has taken them. */
+        rows: readonly TimelineRow[]; lifted: readonly string[]; finger: Animated.ValueXY }) {
     const emptyTap = useRef<{ x: number; page: number; y: number } | null>(null);
-    const shown = stripWindow(page, viewport);
+    const shown = stripWindow(page, viewport), carried = { zIndex: 3, opacity: .9, transform: finger.getTranslateTransform() };
     return <>
         {timeline.tracks.map((track, row) => {
             const items = timeline[track.kind].filter(item => item.trackId === track.id);
             const coveredLabels = hiddenLabelIds(items);
-            return <View key={track.id} testID={`lane-${track.id}`} style={local.row}
+            return <View key={track.id} testID={`lane-${track.id}`} style={[local.row, { height: rows[row].height }, items.some(item => lifted.includes(item.id)) && local.liftedRow]}
                 onStartShouldSetResponder={() => true} onResponderGrant={event => { emptyTap.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX, y: event.nativeEvent.pageY }; touch.current.panStart(event); }}
                 onResponderMove={event => touch.current.panMove(event)} onResponderTerminationRequest={() => true} onResponderTerminate={() => { emptyTap.current = null; touch.current.panEnd(); }}
                 onResponderRelease={event => { const tap = emptyTap.current, panned = touch.current.panEnd(); if (tap && !panned && Math.hypot(event.nativeEvent.pageX - tap.page, event.nativeEvent.pageY - tap.y) < 8 && (items.length || !touch.current.addTo(track))) touch.current.seek(frameAtX(tap.x, ppf, total)); emptyTap.current = null; }}>
@@ -88,22 +101,31 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
                         {covered ? null : <View style={local.clipText}><Text style={styles.clipTitle} numberOfLines={1}>{name}</Text><Text style={styles.clipMeta} numberOfLines={1}>{formatTimecode(item.len, timeline.fps)}</Text></View>}</View>;
                     const over = covered || size < 72 ? null : <View pointerEvents="none" style={[local.clipBody, active && local.clipBodySelected]}><Text testID={`length-${item.id}`} style={local.length} numberOfLines={1}
                         maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{'clock' in length ? length.clock : t('editorCore.rulerSeconds', { value1: formatNumber(length.seconds, 1) })}</Text></View>;
-                    return <View key={item.id} testID={`clip-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), active && styles.clipSelected]}
+                    return <Animated.View key={item.id} testID={`clip-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), active && styles.clipSelected, lifted.includes(item.id) && carried]}
                         hitSlop={{ left: Math.max(0, (44 - size) / 2), right: Math.max(0, (44 - size) / 2) }} accessibilityRole="button"
                         accessibilityLabel={rawText(t('editorCore.clipLabel', { name, track: editorTrackLabel(track), start: formatTimecode(item.start, timeline.fps), duration: formatTimecode(item.len, timeline.fps) }))}
                         accessibilityState={{ selected: active }} onAccessibilityTap={() => onSelect(selection)}
                         accessibilityActions={track.locked ? [] : [{ name: 'moveEarlier', label: t('editorCore.moveEarlier') }, { name: 'moveLater', label: t('editorCore.moveLater') }]}
                         onAccessibilityAction={event => { if (['moveEarlier', 'moveLater'].includes(event.nativeEvent.actionName)) touch.current.nudge(selection, event.nativeEvent.actionName === 'moveLater' ? 1 : -1); }}
-                        onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
+                        onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row, CLIP_TOP)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
                         onResponderTerminationRequest={() => !touch.current.active()} onResponderTerminate={() => touch.current.cancel()}>
                         {pictured ? clipStrip(mediaId, stripTiles(item as Clip, timeline.media[mediaId], ppf, size, timeline.fps, shown), { plain, over }) : plain}
-                        {track.kind !== 'text' && !(track.kind === 'video' && (item as Clip).volume === 0) && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-                            style={[local.waveform, pictured && local.waveformLow]}>{waveformBars(waveforms[item.id], item.start * ppf, size - 4, shown).map(bar => <View key={bar.left} style={[local.waveformBar, { left: bar.left, height: Math.max(2, Math.round((pictured ? 12 : 30) * bar.peak)) }]} />)}</View> : null}
-                    </View>;
+                        {track.kind === 'audio' && waveforms[item.id]?.length ? <Waveform id={item.id} peaks={waveforms[item.id]} start={item.start * ppf} width={size - 4} tall={30} shown={shown} /> : null}
+                    </Animated.View>;
                 })}
+                {rows[row].sound ? (items as Clip[]).filter(item => showsOwnSound(timeline, item, waveforms)).map(item => {
+                    // The sound belongs to the picture above it: a touch here picks or moves the two together. Screen readers already have the picture.
+                    const selection: Selection = { track: 'video', id: item.id }, width = Math.max(8, item.len * ppf - 2), peaks = waveforms[item.id];
+                    return <Animated.View key={`${item.id}-sound`} testID={`sound-${item.id}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                        style={[styles.clip, styles.audioClip, position(item, ppf), local.sound, selections.some(s => s.track === 'video' && s.id === item.id) && styles.clipSelected, track.muted && local.soundMuted, lifted.includes(item.id) && carried]}
+                        onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row, SOUND_TOP)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
+                        onResponderTerminationRequest={() => !touch.current.active()} onResponderTerminate={() => touch.current.cancel()}>
+                        {peaks ? <Waveform id={item.id} peaks={peaks} start={item.start * ppf} width={width - 4} tall={22} shown={shown} style={local.waveformSound} /> : <View style={local.soundLine} />}
+                    </Animated.View>;
+                }) : null}
                 {items.map(item => {
                     const selection: Selection = { track: track.kind, id: item.id };
-                    if (!selections.some(s => s.track === track.kind && s.id === item.id) || track.locked || !canTrim(item)) return null;
+                    if (!selections.some(s => s.track === track.kind && s.id === item.id) || track.locked || !canTrim(item) || lifted.includes(item.id)) return null;
                     const name = track.kind === 'text' ? (item as TextClip).text : timeline.media[(item as Clip).mediaId ?? '']?.name || item.id;
                     const body = Math.max(8, item.len * ppf - 2), handleWidth = trimHandleWidth(body);
                     return (['in', 'out'] as const).map(edge => <View key={`${item.id}-${edge}`} testID={`trim-${item.id}-${edge}`}
@@ -112,7 +134,7 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
                         // A film clip closes up when its start is trimmed, so its place never changes: say where in its file it starts.
                         accessibilityValue={{ text: formatTimecode(edge === 'out' ? item.start + item.len : centred && track.id === mainTrackId(timeline) ? (item as Clip).in ?? 0 : item.start, timeline.fps) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                         onAccessibilityAction={event => touch.current.trim(selection, edge, event.nativeEvent.actionName === 'increment' ? 1 : -1)}
-                        onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row, edge)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
+                        onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row, CLIP_TOP, edge)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
                         onResponderTerminationRequest={() => false} onResponderTerminate={() => touch.current.cancel()}><View pointerEvents="none" testID={`grip-${item.id}-${edge}`} style={[local.grip, edge === 'in' ? local.gripIn : local.gripOut, { width: Math.min(GRIP, handleWidth) }]}><View style={local.gripLine} /></View></View>);
                 })}
             </View>;
@@ -137,8 +159,12 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     // Which screenful the scroller is on, so a long clip draws only the pictures near it.
     const [page, setPage] = useState(0);
     const [ghost, setGhost] = useState<Timeline | null>(null);
-    // A trimmed clip changes size under the finger; a moved clip leaves a ghost where it would land.
+    // A trimmed clip changes size under the finger; a moved clip follows it, over a ghost of where it would land.
     const [trimmed, setTrimmed] = useState<Timeline | null>(null);
+    const [lifted, setLifted] = useState(NOTHING_LIFTED);
+    const [finger] = useState(() => new Animated.ValueXY());
+    const drawn = trimmed ?? timeline, rows = useMemo(() => timelineRows(drawn, waveforms), [drawn, waveforms]), below = rowsHeight(rows);
+    const landsBelow = !!ghost && ghost.tracks.some(track => landingTop(timeline, rows, ghost, track.id) >= below), height = RULER + below + (landsBelow ? TRACK_ROW : 0);
     const reducedMotion = useReducedMotion();
     // Simple view ends where the last frame meets the playhead, so a drag cannot run on past the footage.
     const width = centred ? Math.max(0, total - 1) * ppf + viewport : Math.max(viewport, (total + 150) * ppf);
@@ -166,7 +192,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     }, [centred, frame, playing, ppf, reducedMotion, viewport]);
     const cancel = () => {
         if (gesture.current?.timer) clearTimeout(gesture.current.timer);
-        gesture.current = null; pan.current = null; setGhost(null); setTrimmed(null); setScrollEnabled(true); sendActive(false);
+        gesture.current = null; pan.current = null; setGhost(null); setTrimmed(null); setLifted(NOTHING_LIFTED); setScrollEnabled(true); sendActive(false);
     };
     const panStart = (event: GestureResponderEvent) => { pan.current = centred ? { x: event.nativeEvent.pageX, frame, on: false } : null; };
     const panMove = (event: GestureResponderEvent) => {
@@ -177,10 +203,10 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
         seek(Math.round(p.frame - (x - p.x) / ppf));
     };
     const panEnd = () => { const panned = !!pan.current?.on; pan.current = null; return panned; };
-    const begin = (event: GestureResponderEvent, selection: Selection, row: number, edge?: 'in' | 'out') => {
+    const begin = (event: GestureResponderEvent, selection: Selection, row: number, top: number, edge?: 'in' | 'out') => {
         cancel();
         const { pageX, pageY, locationY } = event.nativeEvent;
-        const g: Gesture = { selection, timeline, selections, edge, x: pageX, y: pageY, offset: locationY + 6, row, active: !!edge, abandoned: false, snapped: false };
+        const g: Gesture = { selection, timeline, selections, edge, x: pageX, y: pageY, top: rows[row].top + top + locationY, active: !!edge, abandoned: false, snapped: false };
         gesture.current = g; sendActive(true);
         if (!edge) panStart(event);
         if (edge) { setScrollEnabled(false); return; }
@@ -188,6 +214,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
         g.timer = setTimeout(() => {
             if (gesture.current !== g || g.abandoned) return;
             g.active = true; setScrollEnabled(false); void playSelection();
+            finger.setValue({ x: 0, y: 0 }); setLifted(movingSelections(selections, selection).map(({ id }) => id));
             if (!selections.some(s => s.track === selection.track && s.id === selection.id)) onSelect(selection);
         }, 300);
     };
@@ -206,10 +233,10 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
             const pulled = delta ? pullTrimHandle(g.timeline, g.selection, g.edge, delta, snap, frame, ripple ?? 'none', centred) : null;
             g.preview = pulled?.preview; g.saved = pulled?.saved;
         } else {
-            const row = Math.floor((g.row * ROW + g.offset + dy) / ROW);
-            const target = g.timeline.tracks[row];
-            const trackId = target?.kind === g.selection.track && !target.locked ? target.id : item.trackId;
-            g.preview = moveItems(g.timeline, g.selections, g.selection, delta, trackId, snap, frame);
+            // Several clips held at once keep their rows, so they only follow the finger along the time.
+            finger.setValue({ x: dx, y: movingSelections(g.selections, g.selection).length > 1 ? 0 : dy });
+            // Back where it was picked up: nothing to snap, and nothing to save.
+            g.preview = Math.hypot(dx, dy) < STILL ? undefined : dropItems(g.timeline, g.selections, g.selection, delta, rowAt(rows, g.top + dy), snap, frame);
             g.saved = g.preview;
         }
         const excluded = g.edge ? [item.id] : movingSelections(g.selections, g.selection).map(s => s.id);
@@ -225,16 +252,23 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     const release = (event: GestureResponderEvent) => {
         move(event);
         const g = gesture.current;
-        if (g?.active && g.saved) onApply(g.saved);
-        else if (g && !g.edge && !g.abandoned && Math.hypot(event.nativeEvent.pageX - g.x, event.nativeEvent.pageY - g.y) < 8) onSelect(g.selection);
+        const before = g && clipAt(g.timeline, g.selection), after = g?.saved && clipAt(g.saved, g.selection);
+        // A clip let go where it was is not an edit, so it leaves nothing to undo.
+        if (g?.active && g.saved && (g.edge || after?.start !== before?.start || after?.trackId !== before?.trackId)) onApply(g.saved);
+        else if (g && !g.active && !g.abandoned && Math.hypot(event.nativeEvent.pageX - g.x, event.nativeEvent.pageY - g.y) < 8) onSelect(g.selection);
         cancel();
     };
     const commit = (next: Timeline | null) => { if (next) onApply(next); };
+    const nudge = (selection: Selection, seconds: number) => {
+        const moved = moveItems(timeline, selections, selection, seconds * timeline.fps, undefined, snap, frame);
+        if (moved && clipAt(moved, selection)?.start !== clipAt(timeline, selection)?.start) onApply(moved);
+        // No room beside the next clip: trade places with it.
+        else if (movingSelections(selections, selection).length === 1) commit(moveClip(timeline, selection, seconds > 0 ? 1 : -1));
+    };
     const seek = (value: number) => onSeek(Math.max(0, Math.min(Math.max(0, total - 1), value)));
     const addTo = (track: EditorTrack) => { if (!onAddToTrack || track.locked || track.kind === 'text') return false; onAddToTrack(track.kind, track.id); return true; };
     const latest: Touch = { begin, move, release, cancel, seek, addTo, panStart, panMove, panEnd, active: () => !!gesture.current?.active,
-        nudge: (selection, seconds) => commit(moveItems(timeline, selections, selection, seconds * timeline.fps, undefined, snap, frame)),
-        trim: (selection, edge, frames) => commit(pullTrimHandle(timeline, selection, edge, frames, false, frame, ripple ?? 'none', centred)?.saved ?? null) };
+        nudge, trim: (selection, edge, frames) => commit(pullTrimHandle(timeline, selection, edge, frames, false, frame, ripple ?? 'none', centred)?.saved ?? null) };
     const touch = useRef(latest); touch.current = latest;
     const { fps } = timeline, tickSeconds = ppf < 1 ? 5 : 1;
     const ticks = Math.floor(width / (fps * ppf * tickSeconds));
@@ -246,7 +280,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
         <View style={[local.headers, centred && local.headersCompact]}>
             <View style={[local.ruler, centred && local.newLayerRow]}>{centred && onNewLayer ? <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.newLayer')} onPress={onNewLayer}
                 hitSlop={8} style={({ pressed }) => [local.newLayer, pressed && local.addButtonPressed]}><Icon name="squares" size={16} tint={colors.text} /><Icon name="plus" size={16} tint={colors.text} /></Pressable> : null}</View>
-            {timeline.tracks.map(track => <View key={track.id} style={local.header}>
+            {timeline.tracks.map((track, row) => <View key={track.id} style={{ height: rows[row].height }}><View style={local.header}>
                 {track.kind !== 'text' ? <Pressable onLongPress={centred && onTrackPress ? () => onTrackPress(track.id) : undefined} accessibilityRole="button"
                     accessibilityActions={centred && onTrackPress ? [{ name: 'longpress', label: t('editor.removetrack') }] : undefined}
                     onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'longpress') onTrackPress?.(track.id); }} accessibilityLabel={t(track.muted ? 'editorParity.unmuteTrack' : 'editorParity.muteTrack', { name: editorTrackLabel(track) })} accessibilityState={{ checked: track.muted }} onPress={() => onToggleTrackMute?.(track.id)} disabled={!onToggleTrackMute} style={[local.muteButton, track.muted && local.muted]}><Icon name="speaker" size={16} tint={track.muted ? colors.muted : colors.text} /></Pressable>
@@ -261,12 +295,13 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
                     onPress={() => onAddToTrack(track.kind, track.id)} style={({ pressed }) => [local.addButton, track.locked && local.addButtonDisabled, pressed && local.addButtonPressed]}>
                     {centred ? <View style={local.addDot}><Icon name="plus" size={16} tint={colors.accentInk} /></View> : <Icon name="plus" size={20} tint={colors.accent} />}
                 </Pressable> : null}
+                </View>{rows[row].sound ? <View style={local.soundHeader} pointerEvents="none"><Icon name="waveform" size={16} tint={track.muted ? colors.muted : colors.text} /></View> : null}
             </View>)}
         </View>
     );
     return <View style={local.container}>
         {headers}
-        <View style={[local.scroller, centred && { height: 32 + timeline.tracks.length * ROW }]}>
+        <View style={[local.scroller, centred && { height }]}>
         <ScrollView ref={scroller} testID="timeline-scroller" horizontal scrollEnabled={scrollEnabled} style={local.scroller} showsHorizontalScrollIndicator={!centred}
             contentContainerStyle={{ width, flexDirection: 'row', direction: 'ltr' }}
             onScrollBeginDrag={() => { dragging.current = centred; pan.current = null; }} onScrollEndDrag={() => { dragging.current = false; }}
@@ -318,26 +353,26 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
                         })}
                     </View>
                 </View>
-                <TimelineLanes timeline={trimmed ?? timeline} selections={selections} ppf={ppf} total={total} centred={centred} viewport={viewport} page={page} clipThumb={clipThumb} clipStrip={clipStrip} waveforms={waveforms} onSelect={onSelect} touch={touch} />
-                {ghost ? <View pointerEvents="none" testID="timeline-ghost" style={StyleSheet.absoluteFill}>{ghost.tracks.flatMap((track, row) => ghost[track.kind].filter(item => item.trackId === track.id && item !== clipAt(timeline, { track: track.kind, id: item.id })).map(item => <View key={`${track.id}-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), local.ghost, { top: 32 + row * ROW + 6 }]} />))}</View> : null}
-                {centred ? null : <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: frame * ppf, height: 32 + timeline.tracks.length * ROW }]} />}
+                <TimelineLanes timeline={drawn} rows={rows} lifted={lifted} finger={finger} selections={selections} ppf={ppf} total={total} centred={centred} viewport={viewport} page={page} clipThumb={clipThumb} clipStrip={clipStrip} waveforms={waveforms} onSelect={onSelect} touch={touch} />
+                {ghost ? <View pointerEvents="none" testID="timeline-ghost" style={StyleSheet.absoluteFill}>{ghost.tracks.flatMap(track => ghost[track.kind].filter(item => item.trackId === track.id && item !== clipAt(timeline, { track: track.kind, id: item.id })).map(item => <View key={`${track.id}-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), local.ghost, { top: RULER + landingTop(timeline, rows, ghost, track.id) + CLIP_TOP }]} />))}</View> : null}
+                {centred ? null : <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: frame * ppf, height }]} />}
             </View>
         </ScrollView>
-        {centred ? <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: 0, height: 32 + timeline.tracks.length * ROW }]} /> : null}
+        {centred ? <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: 0, height }]} /> : null}
         </View>
     </View>;
 }
 const local = StyleSheet.create({
     clipBody: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }, clipBodySelected: { paddingLeft: GRIP }, clipText: { flexShrink: 1 },
     waveform: { position: 'absolute', left: 2, right: 2, top: 5, bottom: 5, justifyContent: 'center', opacity: .45, overflow: 'hidden' },
-    // Under the pictures' lower edge, so the sound can still be cut by eye without hiding them.
-    waveformLow: { top: undefined, bottom: 1, height: 14, justifyContent: 'flex-end', opacity: .8 },
+    waveformSound: { top: 1, bottom: 1, opacity: .8 }, sound: { top: SOUND_TOP, height: SOUND_HEIGHT, minHeight: SOUND_HEIGHT }, soundMuted: { opacity: .4 },
+    soundLine: { height: 2, borderRadius: 1, opacity: .45, backgroundColor: colors.text }, soundHeader: { height: SOUND_ROW, paddingLeft: 7, justifyContent: 'center' }, liftedRow: { zIndex: 2 },
     waveformBar: { position: 'absolute', width: 3, borderRadius: 1, backgroundColor: colors.text },
     container: { flexDirection: 'row', direction: 'ltr' }, headers: { width: 116 }, headersCompact: { width: LEAD, paddingEnd: 4 }, newLayerRow: { alignItems: 'flex-end', justifyContent: 'center' },
     newLayer: { height: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, marginEnd: 4, borderRadius: 14, backgroundColor: colors.surface },
-    addDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }, emptyCompact: { flexShrink: 1, marginStart: 12, textTransform: 'none', letterSpacing: 0 }, header: { height: ROW, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 1 }, headerCopy: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }, muteButton: { width: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, kindIcon: { width: 24, alignItems: 'center' }, kindButton: { minHeight: 44, justifyContent: 'center' }, muted: { opacity: .55 },
+    addDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }, emptyCompact: { flexShrink: 1, marginStart: 12, textTransform: 'none', letterSpacing: 0 }, header: { height: TRACK_ROW, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 1 }, headerCopy: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }, muteButton: { width: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, kindIcon: { width: 24, alignItems: 'center' }, kindButton: { minHeight: 44, justifyContent: 'center' }, muted: { opacity: .55 },
     addButton: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 }, addButtonDisabled: { opacity: .35 }, addButtonPressed: { backgroundColor: colors.accentSoft },
-    scroller: { flex: 1 }, ruler: { height: 32 }, row: { height: ROW, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+    scroller: { flex: 1 }, ruler: { height: 32 }, row: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
     tick: { position: 'absolute', top: 0, height: 32, borderLeftWidth: 1, borderColor: colors.border, paddingLeft: 3 },
     marker: { position: 'absolute', top: 22, width: 8, height: 8, backgroundColor: colors.accent, transform: [{ rotate: '45deg' }] },
     analysisMark: { position: 'absolute', top: 8, width: 3, height: 22, borderRadius: 2, backgroundColor: colors.accent },

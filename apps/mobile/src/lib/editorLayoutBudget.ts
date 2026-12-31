@@ -4,6 +4,8 @@
  * short phones, and the timeline takes what is left and scrolls vertically inside that bound.
  */
 export const TRACK_ROW = 56;
+/** Under a video, the line that shows its own sound. */
+export const SOUND_ROW = 32;
 export const TIMELINE_HEADING = 31;
 export const TIMELINE_RULER = 32;
 /** Never squeeze the timeline below its heading, ruler and one track row. */
@@ -17,8 +19,8 @@ const PANEL_SHARE = 0.28, PANEL_SHARE_COMPACT = 0.25, PANEL_FLOOR = 230, PANEL_F
 
 export type EditorLayoutBudget = { compact: boolean; wideShort: boolean; previewHeight: number; showPreviewHeading: boolean; panelMin: number; timelineMax: number; timelineScrollMax: number };
 
-export function editorLayoutBudget({ windowWidth = 390, windowHeight, fontScale = 1, topInset = 0, bottomInset = 0, trackCount }:
-    { windowWidth?: number; windowHeight: number; fontScale?: number; topInset?: number; bottomInset?: number; trackCount: number }): EditorLayoutBudget {
+export function editorLayoutBudget({ windowWidth = 390, windowHeight, fontScale = 1, topInset = 0, bottomInset = 0, trackCount, soundRows = 0 }:
+    { windowWidth?: number; windowHeight: number; fontScale?: number; topInset?: number; bottomInset?: number; trackCount: number; soundRows?: number }): EditorLayoutBudget {
     // Landscape phones use three adjacent panes (preview, timeline, inspector). At Accessibility text sizes the panes
     // remain adjacent so nothing is pushed below the short viewport, while the preview yields height to growing controls.
     const wideShort = windowWidth >= WIDE_SHORT_MIN_WIDTH && windowHeight <= WIDE_SHORT_MAX_HEIGHT;
@@ -33,7 +35,7 @@ export function editorLayoutBudget({ windowWidth = 390, windowHeight, fontScale 
     const previewHeight = compact ? 56 : 72;
     const previewArea = PREVIEW_PAD + (compact ? 0 : PREVIEW_HEADING) + previewHeight + TRANSPORT_HEIGHT;
     const panelMin = Math.max(compact ? PANEL_FLOOR_COMPACT : PANEL_FLOOR, Math.round(windowHeight * (compact ? PANEL_SHARE_COMPACT : PANEL_SHARE)));
-    const content = TIMELINE_HEADING + TIMELINE_RULER + Math.max(1, trackCount) * TRACK_ROW;
+    const content = TIMELINE_HEADING + TIMELINE_RULER + Math.max(1, trackCount) * TRACK_ROW + soundRows * SOUND_ROW;
     const timelineMax = Math.min(content, Math.max(TIMELINE_MIN, windowHeight - chrome - previewArea - panelMin));
     return { compact, wideShort: false, previewHeight, showPreviewHeading: !compact, panelMin, timelineMax, timelineScrollMax: timelineMax - TIMELINE_HEADING };
 }

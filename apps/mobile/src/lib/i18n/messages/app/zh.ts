@@ -6572,6 +6572,8 @@ export default {
   "editorSimple.done": "完成",
   "editorSimple.more": "更多",
   "editorSimple.addTitle": "添加到视频",
+  "editorSimple.photosHint": "来自此设备",
+  "editorSimple.filesHint": "此设备或云存储",
   "editorSimple.aiTitle": "输入命令",
   "editorSimple.moreTitle": "更多",
   "editorSimple.close": "关闭",

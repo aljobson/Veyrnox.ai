@@ -5,6 +5,7 @@ import type { Clip, Timeline } from './nativeEditorModel';
 
 const SAMPLE_RATE = 48_000;
 const CHUNK_SECONDS = 30;
+const NO_SOUND_TRACK = 'audio-track-missing';
 export const TIMELINE_WAVEFORM_BINS = 64;
 
 export type TimelineWaveformFiles = { bytes(uri: string): Promise<Uint8Array> };
@@ -43,8 +44,9 @@ export function waveformSourceRange(clip: Clip, fps: number) {
     return { fromSeconds, toSeconds };
 }
 
+/** The loudness along a clip. Null when its file has no sound track; empty when it could not be read. */
 export async function decodeTimelineWaveform(project: string, uri: string, clip: Clip, fps: number, signal?: AbortSignal,
-    dependencies: { media?: TimelineWaveformMedia; files?: TimelineWaveformFiles } = {}): Promise<number[]> {
+    dependencies: { media?: TimelineWaveformMedia; files?: TimelineWaveformFiles } = {}): Promise<number[] | null> {
     const range = waveformSourceRange(clip, fps);
     if (!range || signal?.aborted) return [];
     const media = dependencies.media ?? editorMedia, files = dependencies.files ?? defaultFiles;
@@ -53,7 +55,7 @@ export async function decodeTimelineWaveform(project: string, uri: string, clip:
         const to = Math.min(range.toSeconds, from + CHUNK_SECONDS);
         const bins = Math.max(1, Math.round(TIMELINE_WAVEFORM_BINS * (to - from) / duration));
         const decoded = await media.decodePcm(project, { uri, fromSeconds: from, toSeconds: to, sampleRate: SAMPLE_RATE, channels: 1, mixMode: 'web-average' }, undefined, signal);
-        if (!decoded.ok) return [];
+        if (!decoded.ok) return decoded.reason === NO_SOUND_TRACK ? null : [];
         try {
             const bytes = await files.bytes(decoded.value.uri);
             if (signal?.aborted || bytes.byteLength !== decoded.value.size) return [];

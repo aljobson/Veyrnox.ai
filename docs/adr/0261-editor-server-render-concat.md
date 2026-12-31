@@ -533,3 +533,9 @@ The Fly app `veyrnox-concat-render` ran one performance-4x machine around the cl
 ## Amendment (2026-11-22): the flat export price is 10 credits, not 3
 
 Migration 0547 (owner decision 2026-11-16) moved the flat price of a server export from 3 to 10 credits, together with the typed AI edit and Speech Cut. Amendment 2 above still says 3; read it as superseded for the price only. The catalog row `editor-server-render` (`editor_render_rates->>'flat_credits'`) is the source of truth, and the quote and consent flow are unchanged. Seen live on 2026-11-22: the quote showed 10 credits, the debit was 10, and the render finished with a progress bar and landed in Library.
+
+## Amendment (2026-12-31): more than one row
+
+The runner still has one picture row and one sound row. A project with more rows is accepted when the clips of each kind never play at the same time; they are then placed on that one row in time order. Clips that do play together on different rows are refused as `multiple_tracks`, and on one row as `overlapping_clips`.
+
+A sound that was moved off its picture and still lines up with it (same file, start, in-point and length, with the picture at volume 0) is played from the picture again at the volume of the sound, which leaves the sound row to the music. Next to a dissolve this would sound different, so there it is refused.

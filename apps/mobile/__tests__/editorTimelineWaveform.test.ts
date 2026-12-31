@@ -40,7 +40,14 @@ test('native PCM artifacts become bounded timeline peaks and are always released
     const clip: Clip = { id: 'a1', mediaId: 'audio', start: 0, in: 0, len: 30, trackId: 'audio-0' };
     const peaks = await decodeTimelineWaveform('project-1', 'file:///audio.wav', clip, 30, undefined, { media: { decodePcm, release }, files: { bytes: async () => bytes } });
     expect(peaks).toHaveLength(64);
-    expect(Math.max(...peaks)).toBe(1);
+    expect(Math.max(...peaks!)).toBe(1);
     expect(decodePcm).toHaveBeenCalledWith('project-1', expect.objectContaining({ mixMode: 'web-average' }), undefined, undefined);
     expect(release).toHaveBeenCalledWith('project-1', 'wave-1');
+});
+test('a file with no sound track is told apart from one that could not be read', async () => {
+    const clip: Clip = { id: 'v1', mediaId: 'film', start: 0, in: 0, len: 30, trackId: 'video-0' };
+    const read = (reason: string) => decodeTimelineWaveform('project-1', 'file:///film.mp4', clip, 30, undefined, { files: { bytes: async () => new Uint8Array() },
+        media: { decodePcm: jest.fn(async () => ({ ok: false as const, code: 'unsupported-codec' as const, reason })), release: jest.fn() } });
+    expect(await read('audio-track-missing')).toBeNull();
+    expect(await read('unsupported-channel-layout')).toEqual([]);
 });

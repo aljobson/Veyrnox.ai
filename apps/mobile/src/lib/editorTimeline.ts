@@ -49,19 +49,35 @@ const locked = (timeline: Timeline, item: Clip | TextClip) => timeline.tracks.so
 export function movingSelections(selections: readonly Selection[], dragged: Selection): readonly Selection[] {
     return selections.some(s => s.track === dragged.track && s.id === dragged.id) ? selections : [dragged];
 }
+type Item = Clip | TextClip;
+/** How far the moving items go: snapped to what `item` is near, and kept inside the project. Null when they cannot move at all. */
+export function landingShift(timeline: Timeline, moving: readonly Item[], item: Item, deltaFrames: number, snap: boolean, playhead: number): number | null {
+    const low = Math.max(...moving.map(({ start }) => -start)), high = Math.min(...moving.map(({ start, len }) => SEQUENCE_MAX - start - len));
+    if (low > high) return null;
+    const requested = Math.round(deltaFrames);
+    return clamp(snap ? snapTo(timeline, moving.map(({ id }) => id), item.start + requested, item.len, playhead).at - item.start : requested, low, high);
+}
+/** The shift nearest to `wanted` that puts no moving item on top of one that stays. Null when no such place is left in their rows. */
+function freeShift(timeline: Timeline, moving: readonly { track: Selection['track']; item: Item }[], wanted: number): number | null {
+    const going = new Set(moving.map(({ item }) => item.id));
+    const blocked = moving.flatMap(({ track, item }) => (timeline[track] as readonly Item[]).filter(other => other.trackId === item.trackId && !going.has(other.id))
+        .map(other => ({ after: other.start - item.start - item.len, before: other.start + other.len - item.start })));
+    const fits = (shift: number) => blocked.every(({ after, before }) => shift <= after || shift >= before)
+        && moving.every(({ item }) => item.start + shift >= 0 && item.start + item.len + shift <= SEQUENCE_MAX);
+    return [wanted, ...blocked.flatMap(({ after, before }) => [after, before])].filter(fits).sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))[0] ?? null;
+}
+/** Moves the dragged clip, or everything selected with it, to the nearest place in time where nothing lands on another clip. */
 export function moveItems(timeline: Timeline, selections: readonly Selection[], dragged: Selection, deltaFrames: number, targetTrackId: string | undefined, snap: boolean, playhead: number):
     Timeline | null {
     const moving = movingSelections(selections, dragged).map(selection => ({ selection, item: clipAt(timeline, selection) }));
     const item = clipAt(timeline, dragged);
     if (!item || moving.some(({ item }) => !item || locked(timeline, item))) return null;
-    const low = Math.max(...moving.map(({ item }) => -item!.start));
-    const high = Math.min(...moving.map(({ item }) => SEQUENCE_MAX - item!.start - item!.len));
-    if (low > high) return null;
-    const requested = Math.round(deltaFrames);
-    const snapped = snap ? snapTo(timeline, moving.map(({ item }) => item!.id), item.start + requested, item.len, playhead).at - item.start : requested;
-    const delta = clamp(snapped, low, high);
     const target = moving.length === 1 ? timeline.tracks.find(track => track.id === targetTrackId && track.kind === dragged.track && !track.locked) : undefined;
-    return moving.reduce((next, { selection, item }) => updateClip(next, selection, { start: item!.start + delta, ...(target ? { trackId: target.id } : {}) }), timeline);
+    const items = moving.map(({ selection, item }) => ({ track: selection.track, item: { ...item!, ...(target ? { trackId: target.id } : {}) } }));
+    const wanted = landingShift(timeline, items.map(({ item }) => item), item, deltaFrames, snap, playhead);
+    const shift = wanted === null ? null : freeShift(timeline, items, wanted);
+    if (shift === null) return null;
+    return items.reduce((next, { track, item: { id, start, trackId } }) => updateClip(next, { track, id }, { start: start + shift, ...(target ? { trackId } : {}) }), timeline);
 }
 
 export function canTrim(_item: Clip | TextClip): boolean { return true; }
