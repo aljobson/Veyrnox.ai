@@ -1,4 +1,5 @@
 let mockExportMp4 = jest.fn();
+let mockExportWav = jest.fn();
 let mockCreateAsset = jest.fn().mockResolvedValue({});
 let mockPlayer = { muted: false, loop: false, play: jest.fn(), pause: jest.fn(), addListener: jest.fn(() => ({ remove: jest.fn() })) };
 let mockVideoSource: unknown = null;
@@ -6,6 +7,10 @@ let mockVideoSource: unknown = null;
 jest.mock('../src/lib/editorLocalExport', () => {
     const actual = jest.requireActual('../src/lib/editorLocalExport');
     return { ...actual, exportEditorMp4: (...args: unknown[]) => mockExportMp4(...args) };
+});
+jest.mock('../src/lib/editorAudioExport', () => {
+    const actual = jest.requireActual('../src/lib/editorAudioExport');
+    return { ...actual, exportEditorWav: (...args: unknown[]) => mockExportWav(...args), releaseWavArtifact: jest.fn() };
 });
 jest.mock('../src/lib/editorExportSources', () => ({
     withEditorExportSources: async (_request: unknown, run: (sources: Record<string, string>) => Promise<unknown>) => ({ ok: true, value: await run({}) }),
@@ -51,11 +56,11 @@ const words = () => root.container.queryAll(node => node.children.some(child => 
 const press = async (label: string) => act(async () => labelled(label)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
 const autoSaveOff = async () => act(async () => labelled(t('editorLocalExport.autoSave'))[0].props.onChange({ nativeEvent: { value: false } }));
 
-async function show({ uploads = false, fee = 0, request, projectId = '11111111-1111-4111-8111-111111111111' }: { uploads?: boolean; fee?: number; request?: jest.Mock; projectId?: string } = {}) {
+async function show({ uploads = false, fee = 0, request, projectId = '11111111-1111-4111-8111-111111111111', project = timeline }: { uploads?: boolean; fee?: number; request?: jest.Mock; projectId?: string; project?: never } = {}) {
     const handlers = { onClose: jest.fn(), onPublish: jest.fn(), onFinalize: jest.fn().mockResolvedValue(7) };
     const api = { request: request ?? jest.fn().mockResolvedValue(accounts(uploads)) };
     await act(async () => root.render(<LocalExportSheet visible api={api as never} account="owner" projectId={projectId}
-        revision={7} timeline={timeline} canvas={canvas} localMediaUris={{}} onCloud={jest.fn()} onPrepare={jest.fn().mockResolvedValue(fee)}
+        revision={7} timeline={project} canvas={canvas} localMediaUris={{}} onCloud={jest.fn()} onPrepare={jest.fn().mockResolvedValue(fee)}
         onCommit={jest.fn().mockResolvedValue(7)} onCancel={jest.fn().mockResolvedValue(true)} {...handlers} />));
     return { ...handlers, api };
 }
@@ -97,7 +102,7 @@ describe('when the export is finished', () => {
         expect(nodes('VideoView')).toHaveLength(1); expect(mockVideoSource).toBe(artifact.uri); expect(mockPlayer.muted).toBe(true);
         expect(words()).toContain(t('editorServerExport.done')); expect(words()).toContain('MP4 ready · 12.0 MB');
         for (const label of ['editorLocalExport.save', 'editorServerExport.share', 'editorLocalExport.again'] as const) expect(labelled(t(label))).not.toHaveLength(0);
-        expect(words()).not.toContain(t('editorLocalExport.help'));
+        expect(words()).not.toContain(t('editorLocalExport.help', { format: 'MP4' }));
     });
 
     test('offers Publish once the video is in Photos, then closes and opens Publish', async () => {
@@ -137,6 +142,36 @@ describe('when the export is finished', () => {
     test('asks about Publish only after an export, not each time the sheet opens', async () => {
         const { api } = await show({ uploads: true }); expect(api.request).not.toHaveBeenCalled();
         await press(t('editorLocalExport.start')); expect(api.request).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('before the export starts', () => {
+    const inScroller = (label: string) => nodes('RCTScrollView').some(scroller => scroller.queryAll(node => node.props.accessibilityLabel === label).length > 0);
+
+    test('the export button stays on screen below the options, so nobody has to find it by scrolling', async () => {
+        await show();
+        expect(nodes('RCTScrollView')).not.toHaveLength(0);
+        expect(inScroller(t('editorLocalExport.quality'))).toBe(true);
+        expect(labelled(t('editorLocalExport.start'))).not.toHaveLength(0); expect(inScroller(t('editorLocalExport.start'))).toBe(false);
+        await press(t('editorParity.audioOnly'));
+        expect(labelled(t('editorParity.exportAudio'))).not.toHaveLength(0); expect(inScroller(t('editorParity.exportAudio'))).toBe(false);
+    });
+
+    test('an empty project says what to do and cannot be exported', async () => {
+        await show({ project: { ...(timeline as object), video: [] } as never });
+        expect(words()).toContain(t('editor.previewEmpty')); expect(words()).not.toContain(t('editorParity.readyToExport'));
+        const start = labelled(t('editorLocalExport.start'))[0];
+        expect(start.props.accessibilityState).toMatchObject({ disabled: true });
+        expect(labelled(t('editorLocalExport.cloud'))).toHaveLength(0);
+        expect(mockExportMp4).not.toHaveBeenCalled();
+    });
+
+    test('Audio only speaks of a WAV and never of an MP4, before and after', async () => {
+        mockExportWav.mockResolvedValue({ ok: true, artifact: { artifactId: 'vx-wav-1', uri: 'file:///finished.wav', kind: 'wav', size: 15_900_000 } });
+        await show(); await press(t('editorParity.audioOnly'));
+        expect(words()).toContain('WAV'); expect(words()).not.toContain('MP4');
+        await press(t('editorParity.exportAudio'));
+        expect(words()).toContain('WAV ready · 15.9 MB'); expect(words()).not.toContain('MP4');
     });
 });
 

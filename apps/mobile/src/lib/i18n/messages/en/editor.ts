@@ -24,7 +24,7 @@ export default {
     'editor.emptyBody': 'Open a clean timeline and add media inside the editor',
     'editor.newIntro': 'Choose what should be on the timeline when the editor opens.',
     'editor.openingTitle': 'Opening editor',
-    'editor.openingBody': 'Setting up a fresh project and native timeline.',
+    'editor.openingBody': 'Setting up a fresh project.',
     'editor.opening': 'Creating your edit…',
     'editor.untitled': 'Untitled edit',
     'editor.done': 'Done',

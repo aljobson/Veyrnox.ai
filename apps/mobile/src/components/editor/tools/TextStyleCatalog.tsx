@@ -10,7 +10,7 @@ function sampleSurface(color: string) {
         .map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
     return tokensForScheme(.2126 * r + .7152 * g + .0722 * b < .179 ? 'light' : 'dark').surface;
 }
-export function TextStyleCatalog({ onInsert }: { onInsert(name: string): void }) {
+export function TextStyleCatalog({ onPick }: { onPick(name: string): void }) {
     const labels: Record<string, string> = {
         "Clean title": t('editorText.preset0'),
         "Lower third": t('editorText.preset1'),
@@ -32,7 +32,7 @@ export function TextStyleCatalog({ onInsert }: { onInsert(name: string): void })
     return <>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{t('editorText.catalog')}</Text>
         <View style={local.grid}>{TITLE_STYLES.map(preset => <Pressable key={preset.name} accessibilityRole="button"
-            accessibilityLabel={rawText(labels[preset.name])} onPress={() => onInsert(preset.name)} style={({ pressed }) => [touchTarget, local.tile, pressed && styles.pressed]}>
+            accessibilityLabel={rawText(labels[preset.name])} onPress={() => onPick(preset.name)} style={({ pressed }) => [touchTarget, local.tile, pressed && styles.pressed]}>
             <View style={[local.sample, { backgroundColor: sampleSurface(preset.style.color) }]}>
                 <Text style={editorTextPreviewStyle(preset.style, preset.size, Platform.OS, { outline: true })}>{rawText('Aa')}</Text>
             </View>

@@ -1,7 +1,8 @@
 import { act } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { createRoot } from 'test-renderer';
-import { previewTransformStyle, fittedMediaStyle } from '../src/lib/editorMotionPreview';
+import { fittedMediaStyle } from '../src/lib/editorMotionPreview';
+import { livePictureStyle } from '../src/lib/editorLivePicture';
 import { EditorTransformLayer } from '../src/components/editor/EditorTransformLayer';
 import { EditorMotionHandle } from '../src/components/editor/EditorMotionHandle';
 import { useMotionActions } from '../src/components/editor/tools/useMotionActions';
@@ -21,15 +22,15 @@ jest.mock('react-native', () => {
 void View;
 const clip: Clip = { id: 'v1', start: 0, len: 90, mediaId: 'm', in: 0, volume: 1, transition: 0, trackId: 'video-0', fit: 'cover' };
 test('identity, translation and flips follow the web matrix', () => {
-    expect(previewTransformStyle(clip, 0, 200, 100)).toEqual({ opacity: 1,
+    expect(livePictureStyle(clip, 0, 200, 100)).toEqual({ opacity: 1,
         transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }, { scaleX: 1 }, { scaleY: 1 }] });
-    expect(previewTransformStyle({ ...clip, transform: { x: .75, scale: 2, flipX: true, flipY: true } }, 0, 200, 100)).toEqual({ opacity: 1,
+    expect(livePictureStyle({ ...clip, transform: { x: .75, scale: 2, flipX: true, flipY: true } }, 0, 200, 100)).toEqual({ opacity: 1,
         transform: [{ translateX: 50 }, { translateY: 0 }, { rotate: '0deg' }, { scaleX: -2 }, { scaleY: -2 }] });
 });
-test.each([0, 45, 89])('keys at %s ignore in/out animations', offset => {
+test.each([0, 45, 89])('keys at %s and an In animation play together, as in the export', offset => {
     const c = { ...clip, animation: { in: 'fade', duration: 15 }, keyframes: motionPreset(clip, 'arc') };
-    const v = evaluatedTransform(c, offset, false);
-    expect(previewTransformStyle(c, offset, 200, 100)).toEqual({ opacity: v.opacity, transform: [
+    const v = evaluatedTransform(c, offset);
+    expect(livePictureStyle(c, offset, 200, 100)).toEqual({ opacity: v.opacity, transform: [
         { translateX: (v.x - .5) * 200 }, { translateY: (v.y - .5) * 100 }, { rotate: `${v.rotation}deg` }, { scaleX: v.scale }, { scaleY: v.scale }] });
 });
 test.each([{ x: .75 }, { rotation: 45 }, { scale: 1.5 }])('Cover transforms the full fitted picture %j', async transform => {
@@ -41,7 +42,7 @@ test.each([{ x: .75 }, { rotation: 45 }, { scale: 1.5 }])('Cover transforms the 
     expect(StyleSheet.flatten(outer.props.style)).toMatchObject({ direction: 'ltr' });
     const inner = root.container.queryAll(n => n.props.testID === 'editor-transform-picture')[0];
     const style = StyleSheet.flatten(inner.props.style);
-    expect(style).toMatchObject({ width: 400, height: 200, left: -100, top: 0, ...previewTransformStyle(c, 0, 200, 200) });
+    expect(style).toMatchObject({ width: 400, height: 200, left: -100, top: 0, ...livePictureStyle(c, 0, 200, 200) });
     if ('x' in transform) { expect(style.left + 50).toBeLessThanOrEqual(0); expect(style.left + 50 + style.width).toBeGreaterThanOrEqual(200); }
     await act(async () => root.unmount());
 });

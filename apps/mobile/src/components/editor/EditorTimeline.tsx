@@ -42,7 +42,7 @@ type Gesture = {
     x: number; y: number; offset: number; row: number; active: boolean; abandoned: boolean; snapped: boolean;
     timer?: ReturnType<typeof setTimeout>; preview?: Timeline | null; saved?: Timeline | null;
 };
-const ROW = 56;
+export const ROW = 56;
 // Simple view: the track buttons are a fixed column at the left edge and the fixed playhead stands just after them.
 const LEAD = 76;
 // The solid part of a trim handle. The touch area around it is wider (trimHandleWidth).
@@ -151,11 +151,12 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     const clipRangeHint = clipRanges.length ? [plural('editorClips.timelineSummary', clipRanges.length), ...clipRanges.map(range => describeClipRange(range))].join(' ') : undefined;
     const rulerHint = [analysisHint, clipRangeHint].filter(Boolean).join(' ') || undefined;
     useEffect(() => () => { if (gesture.current?.timer) clearTimeout(gesture.current.timer); sendActive(false); }, []);
-    useEffect(() => {
+    const showFrame = () => {
         if (!centred || dragging.current || viewport <= 0) return;
         scrollX.current = frame * ppf;
         scroller.current?.scrollTo({ x: frame * ppf, animated: false });
-    }, [centred, frame, ppf, viewport]);
+    };
+    useEffect(showFrame, [centred, frame, ppf, viewport]);
     useEffect(() => {
         if (centred) return;
         const x = frame * ppf;
@@ -271,6 +272,8 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
             onScrollBeginDrag={() => { dragging.current = centred; pan.current = null; }} onScrollEndDrag={() => { dragging.current = false; }}
             onMomentumScrollBegin={() => { dragging.current = centred; }} onMomentumScrollEnd={() => { dragging.current = false; }}
             onLayout={event => { const size = event.nativeEvent.layout.width; setViewport(size); onViewport(size); }}
+            // iOS pulls the scroller back while the project is empty, so clips that return line up with the time again.
+            onContentSizeChange={showFrame}
             onScroll={event => { scrollX.current = event.nativeEvent.contentOffset.x; if (viewport > 0) setPage(Math.max(0, Math.floor(scrollX.current / viewport))); if (dragging.current) seek(Math.round(scrollX.current / ppf)); }} scrollEventThrottle={16}>
             <View style={{ width, direction: 'ltr' }}>
                 <View testID="timeline-ruler" style={local.ruler} accessibilityRole="adjustable" accessibilityLabel={t('editor.playheadtimecode')}

@@ -1,3 +1,4 @@
+import { useSessionTask } from '../../auth/sessionTask';
 import { Seedance25EditorActions } from '../Seedance25Actions';
 import { MotionPanel } from './tools/MotionPanel'; import { MaskPanel } from './tools/MaskPanel';
 import { useMotionActions } from './tools/useMotionActions'; import { useMaskActions } from './tools/useMaskActions';
@@ -239,6 +240,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const { sheetBottom, sheetHeight, previewHeight: openPanelPreview, workspaceRef, onWorkspaceLayout, onPictureLayout } = useOpenPanelLayout(windowHeight, topInset);
     const previewHeight = advanced ? budget.previewHeight : openPanelPreview;
     const timeline = timelineOf(document?.timeline);
+    const beginTask = useSessionTask();
     const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris, session.generation, session.replacements);
     const fontActions = useEditorFonts({ projectId, timeline, ready, beginImport, currentTimeline: () => timelineOf(currentDocument()?.timeline),
         applyTimeline: next => { const current = currentDocument(); return !current || current.project_id !== projectId ? { status: 'not-live' as const }
@@ -682,7 +684,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'text', icon: 'textSize', label: t('editor.addText'), hint: t('editorSimple.textHint'), onPress: () => { addText(); setPanelOpen(true); } },
         { id: 'scenes', icon: 'filmReel', label: t('editor.scenes'), hint: t('editorScenes.private'), onPress: () => showPanel('scenes') },
         { id: 'clips', icon: 'film', label: t('editorClips.find'), hint: t('editorClips.private'), onPress: () => showPanel('clips') },
-        { id: 'export', icon: 'arrowUp', label: t('editor.export'), hint: t('editorLocalExport.help'), onPress: openExport },
+        { id: 'export', icon: 'arrowUp', label: t('editor.export'), hint: t('editorLocalExport.help', { format: 'MP4' }), onPress: openExport },
         { id: 'project-file-share', icon: 'shareNetwork', label: t('editorSimple.projectFileShare'), hint: t('editorSimple.projectFileShareHint'), disabled: !ready || projectFileBusy,
             onPress: () => void shareProjectFile() },
         { id: 'project-file-open', icon: 'folder', label: t('editorSimple.projectFileOpen'), hint: t('editorSimple.projectFileOpenHint'), disabled: !ready || projectFileBusy, afterClose: true,
@@ -889,7 +891,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                     <View style={previewTurned ? styles.previewTurned : styles.previewUpright}>
                     <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing && !previewFullscreen} localMediaUris={localMediaUris} fontReady={fontActions.has}
                         surfaceActive={!previewFullscreen && !aiEditOpen} onTextPending={inlineTextPending} onTextTimeout={pauseForTextTimeout} staticPreview preloadSound
-                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }}
+                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId, beginTask }}
                         compositionFrame={safeGuideFrame === null}
                         motionHandle={(advanced || panelOpen) && tool === 'motion' ? { selection, actions: motionActions } : undefined} />
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
@@ -986,7 +988,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 <View style={[styles.fullscreenCanvas, { aspectRatio: safeGuideSize.width / safeGuideSize.height }]}>
                     {previewFullscreen ? <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has}
                         surfaceActive={previewFullscreen} onTextPending={fullscreenTextPending} onTextTimeout={pauseForTextTimeout} staticPreview preloadSound
-                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }} compositionFrame={safeGuideFrame === null} /> : null}
+                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId, beginTask }} compositionFrame={safeGuideFrame === null} /> : null}
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                 </View>
                 <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple canUndo={history.canUndo} canRedo={history.canRedo}

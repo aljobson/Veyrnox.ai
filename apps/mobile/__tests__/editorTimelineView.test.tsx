@@ -261,6 +261,20 @@ test('centred playhead: a finger scroll seeks, a programmatic scroll does not', 
     expect(StyleSheet.flatten(node('timeline-playhead').props.style).left).toBe(0);
 });
 
+test('centred playhead: clips that come back after the project was emptied line up with the time again', async () => {
+    const scrollTo = jest.fn(), view = ScrollView.prototype as any, original = view.scrollTo; view.scrollTo = scrollTo;
+    await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={2} total={300} frame={30} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    await call('timeline-scroller', 'onLayout', { nativeEvent: { layout: { width: 300 } } } as any);
+    scrollTo.mockClear();
+    // iOS pulls the scroller back to the start while there is nothing to scroll. Nobody dragged it, so the time stays at 30.
+    await call('timeline-scroller', 'onScroll', { nativeEvent: { contentOffset: { x: 0 } } } as any);
+    await act(async () => node('timeline-scroller').props.onContentSizeChange(900, 200));
+    view.scrollTo = original;
+    expect(scrollTo).toHaveBeenLastCalledWith({ x: 60, animated: false });
+    expect(onSeek).not.toHaveBeenCalled();
+});
+
 test('centred playhead: a drag ends exactly at the last frame, and the track buttons stay put', async () => {
     await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={0.25} total={1200} frame={0} playing={false} snap={false} onSeek={onSeek}
         onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));

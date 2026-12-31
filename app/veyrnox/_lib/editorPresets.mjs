@@ -1,6 +1,7 @@
 import { helperEnglish } from '../../../lib/helperMessages.mjs';
 import { addSequenceText, updateSequenceClip, addSequenceMedia, addSequenceClip, addSequenceTrack, sequenceEnd } from './editorSequence.mjs';
 import { FILTER_DEFAULTS, TEXT_DEFAULTS } from './editorSequenceValidation.mjs';
+import { titlePlace } from './editorTitleLayer.mjs';
 // Original preset definitions; no licensed CapCut assets or effects.
 export const LOOKS = Object.freeze([
     { id: 'clean', name: 'Clean', filter: { ...FILTER_DEFAULTS } },
@@ -31,7 +32,17 @@ export function insertTitlePreset(tl, name, frame) {
     const preset = TITLE_STYLES.find(s => s.name === name);
     if (!preset) return { error: 'Choose a text style.' };
     const { name: _name, ...style } = preset;
-    return addSequenceText(tl, { text: name === 'Lower third' ? 'Name\nYour role' : 'Your title', start: Math.min(frame, 17910), len: 90, ...style, animation: { in: 'fade', out: 'fade', duration: 15 } });
+    const title = { text: name === 'Lower third' ? 'Name\nYour role' : 'Your title', start: Math.min(frame, 17910), len: 90, ...style, animation: { in: 'fade', out: 'fade', duration: 15 } };
+    const { timeline, trackId, y } = titlePlace(tl, title);
+    return addSequenceText(timeline, { ...title, y, ...(trackId ? { trackId } : {}) });
+}
+/** Gives a title already on the timeline a preset's look. Its words, time, height and motion stay. */
+export function restyleTitle(tl, id, name) {
+    const preset = TITLE_STYLES.find(s => s.name === name), item = tl.text.find(text => text.id === id);
+    if (!preset || !item) return { error: 'Choose a text style.' };
+    // Text is drawn from its side, so a new side needs its own starting point.
+    const sameSide = (item.style?.align ?? TEXT_DEFAULTS.align) === preset.style.align;
+    return updateSequenceClip(tl, 'text', id, { size: preset.size, style: { ...preset.style }, ...(sameSide ? {} : { x: preset.x ?? 0.5 }) });
 }
 export function applyLook(tl, id, name, intensity = 1) {
     const preset = LOOKS.find(s => s.id === name); if (!preset) return { error: 'Choose a look.' };

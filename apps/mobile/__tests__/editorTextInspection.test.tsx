@@ -29,7 +29,7 @@ afterEach(async () => { await act(async () => root.unmount()); chooseLocale('en'
 test('Outlined tile has a light sample surface and a document-coloured outline', async () => {
     const preset = TITLE_STYLES.find(p => p.name === 'Outlined')!;
     const before = JSON.stringify(preset);
-    await act(async () => root.render(<TextStyleCatalog onInsert={jest.fn()} />));
+    await act(async () => root.render(<TextStyleCatalog onPick={jest.fn()} />));
     const samples = root.container.queryAll(n => n.children.includes('Aa') && !!n.props.style);
     const sample = samples.find(n => StyleSheet.flatten(n.props.style).color === preset.style.color)!;
     expect(StyleSheet.flatten(sample.parent!.props.style).backgroundColor).toBe(tokensForScheme('light').surface);
@@ -146,7 +146,7 @@ test.each(['style', 'typography', 'applyAnimation', 'resetAnimation'] as const)(
 
 test('playback retains the original unrelated media and empty-state lines', () => {
     const source = readFileSync(join(__dirname, '../src/components/editor/EditorPlayback.tsx'), 'utf8').split('\n');
-    const from = source.findIndex(line => line.includes('layers.map(({ visual: { clip, media }'));
+    const from = source.findIndex(line => line.includes('layers.map(({ visual: { clip, media, transition }'));
     expect(from).toBeGreaterThan(-1);
     const ordinary = source.slice(from, from + 6).join('\n');
     expect(ordinary).toContain("key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id}");
@@ -234,7 +234,7 @@ test.each([[135,240],[288,162]])('warms two lines, retains a blank row and fits 
     await act(async()=>probes().forEach((n,i)=>n.props.onLayout({nativeEvent:{layout:{width:i?8:natural}}})));
     await draw(6);
     expect(StyleSheet.flatten(probes()[0].props.style).transform[0].scaleX).toBeCloseTo(width*.92/natural);
-    const rows=root.container.queryAll(n=>typeof StyleSheet.flatten(n.props.style)?.top==='number');
+    const rows=root.container.queryAll(n=>typeof StyleSheet.flatten(n.props.style)?.top==='number' && n.props.testID!=='editor-live-title');
     const top=rows.map(n=>StyleSheet.flatten(n.props.style).top);
     const fontScale = Math.min(Dimensions.get('window').fontScale, BODY_MAX_FONT_SCALE);
     expect(top[1]-top[0]).toBeCloseTo(2*fontScale*StyleSheet.flatten(probes()[0].props.style).lineHeight);
