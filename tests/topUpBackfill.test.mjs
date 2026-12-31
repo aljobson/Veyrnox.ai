@@ -129,3 +129,12 @@ test('time budget is checked after spacing, before fetching another session', as
     const out = await runBackfill([row, row], h.deps);
     assert.equal(out.checked, 1); assert.equal(out.stopped, 'time_budget');
 });
+
+test('a signature check that throws is an error, stays open and does not stop the batch', async () => {
+    const metadata = { top_up_id: TOP_UP, get top_up_sig() { throw new Error('crypto unavailable'); } };
+    let reads = 0;
+    const h = harness({ fetchSession: async () => ({ ok: true, session: session(reads++ ? {} : { metadata }) }) });
+    const out = await runBackfill([row, row], h.deps);
+    assert.equal(out.errors, 1); assert.equal(out.retry, 1); assert.equal(out.credited, 1);
+    assert.equal(h.closed.length, 1);
+});
