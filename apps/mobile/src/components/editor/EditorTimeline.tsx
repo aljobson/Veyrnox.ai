@@ -7,12 +7,14 @@ import { playSelection } from '../../lib/haptics';
 import { SOUND_ROW, TRACK_ROW, hiddenLabelIds, landingTop, rowAt, rowsHeight, showsOwnSound, timelineRows, trimHandleWidth, type TimelineRow } from '../../lib/editorTimelineLayout';
 import { dropItems } from '../../lib/editorDragDrop';
 import { canTrim, formatTimecode, frameAtX, mainTrackId, moveItems, movingSelections, pullTrimHandle, snapTo } from '../../lib/editorTimeline';
+import { edgeStep, revealOffset } from '../../lib/editorRowsScroll';
 import { shortLength, stripTiles, stripWindow, type StripTile, type StripWindow, waveformBars } from '../../lib/timelineStrip';
 import { clipAt, moveClip, type Clip, type Selection, type TextClip, type Timeline, type EditorTrack, type TrackKind } from '../../lib/nativeEditorModel';
 import { studioColors as colors } from '../../theme';
 import { HEADER_MAX_FONT_SCALE } from '../../lib/a11y';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/useReducedMotion';
+import type { RowsScroll } from './useRowsScroll';
 import { styles } from './fullEditorStyles';
 
 type Props = {
@@ -34,6 +36,8 @@ type Props = {
     /** Simple view: the playhead stays still beside the track buttons and the footage scrolls under it. */
     centred?: boolean;
     onNewLayer?(): void;
+    /** The scroller the rows are in. Absent: they are never scrolled from here. */
+    rowsScroll?: RowsScroll;
     onSeek(frame: number): void; onSelect(selection: Selection): void; onApply(timeline: Timeline): void; onViewport(width: number): void;
 };
 export type AnalysisMark = { frame: number; kind: 'hard' | 'possible'; selected: boolean };
@@ -42,11 +46,14 @@ type Gesture = {
     selection: Selection; timeline: Timeline; selections: readonly Selection[]; edge?: 'in' | 'out';
     // `top`: where in the timeline the finger went down, counted from the first row.
     x: number; y: number; top: number; active: boolean; abandoned: boolean; snapped: boolean;
+    /** Where the rows were scrolled to when the finger went down, and how far the finger has gone since. */
+    rowsAt: number; dx: number; dy: number; locked: boolean;
     timer?: ReturnType<typeof setTimeout>; preview?: Timeline | null; saved?: Timeline | null;
 };
 const RULER = 32, CLIP_TOP = 6, CLIP_HEIGHT = 44;
 /** A finger that holds still still moves a little. */
 const STILL = 4;
+const EDGE_TICK_MS = 16;
 const SOUND_TOP = CLIP_TOP + CLIP_HEIGHT + 3, SOUND_HEIGHT = 28;
 // Simple view: the track buttons are a fixed column at the left edge and the fixed playhead stands just after them.
 const LEAD = 76;
@@ -143,7 +150,7 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, rows, lifted, fing
 });
 
 export function EditorTimeline({ timeline, selections, ppf, total, frame, playing, snap, ripple, analysisMarks = NO_MARKS, clipRanges = NO_RANGES, onSeek, onSelect, onApply, onViewport, onGestureActive, onTrackPress, onToggleTrackMute, onAddToTrack,
-    clipThumb, clipStrip, waveforms = NO_WAVEFORMS, centred = false, onNewLayer }: Props) {
+    clipThumb, clipStrip, waveforms = NO_WAVEFORMS, centred = false, onNewLayer, rowsScroll }: Props) {
     const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
     const gesture = useRef<Gesture | null>(null);
     const sentActive = useRef(false), gestureCallback = useRef(onGestureActive); gestureCallback.current = onGestureActive;
@@ -176,7 +183,21 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     });
     const clipRangeHint = clipRanges.length ? [plural('editorClips.timelineSummary', clipRanges.length), ...clipRanges.map(range => describeClipRange(range))].join(' ') : undefined;
     const rulerHint = [analysisHint, clipRangeHint].filter(Boolean).join(' ') || undefined;
-    useEffect(() => () => { if (gesture.current?.timer) clearTimeout(gesture.current.timer); sendActive(false); }, []);
+    const edgeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+    const stopEdge = () => { if (edgeTimer.current) clearInterval(edgeTimer.current); edgeTimer.current = null; };
+    useEffect(() => () => { if (gesture.current?.timer) clearTimeout(gesture.current.timer); stopEdge(); sendActive(false); }, []);
+    // A new row, or the row of the clip just picked or moved, comes into view: only two or three rows fit on a phone.
+    // Only those changes count, so an edit or a sound that has just been read does not pull the rows away from the person.
+    const picked = selections.length === 1 ? clipAt(timeline, selections[0]) : undefined, place = picked && `${picked.id} ${picked.trackId}`;
+    const seen = useRef<{ tracks: readonly EditorTrack[]; place?: string }>({ tracks: timeline.tracks });
+    useEffect(() => {
+        const before = seen.current; seen.current = { tracks: timeline.tracks, place };
+        const fresh = timeline.tracks.find(track => !before.tracks.some(known => known.id === track.id))?.id;
+        const target = fresh ?? (place !== before.place ? picked?.trackId : undefined), row = rows[timeline.tracks.findIndex(track => track.id === target)];
+        if (!rowsScroll || !row || gesture.current) return;
+        const to = revealOffset(RULER + row.top, RULER + row.top + row.height, rowsScroll.y(), rowsScroll.height());
+        if (to !== null) rowsScroll.to(to, !reducedMotion);
+    }, [timeline.tracks, place]);
     const showFrame = () => {
         if (!centred || dragging.current || viewport <= 0) return;
         scrollX.current = frame * ppf;
@@ -192,7 +213,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     }, [centred, frame, playing, ppf, reducedMotion, viewport]);
     const cancel = () => {
         if (gesture.current?.timer) clearTimeout(gesture.current.timer);
-        gesture.current = null; pan.current = null; setGhost(null); setTrimmed(null); setLifted(NOTHING_LIFTED); setScrollEnabled(true); sendActive(false);
+        stopEdge(); gesture.current = null; pan.current = null; setGhost(null); setTrimmed(null); setLifted(NOTHING_LIFTED); setScrollEnabled(true); sendActive(false);
     };
     const panStart = (event: GestureResponderEvent) => { pan.current = centred ? { x: event.nativeEvent.pageX, frame, on: false } : null; };
     const panMove = (event: GestureResponderEvent) => {
@@ -206,27 +227,46 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     const begin = (event: GestureResponderEvent, selection: Selection, row: number, top: number, edge?: 'in' | 'out') => {
         cancel();
         const { pageX, pageY, locationY } = event.nativeEvent;
-        const g: Gesture = { selection, timeline, selections, edge, x: pageX, y: pageY, top: rows[row].top + top + locationY, active: !!edge, abandoned: false, snapped: false };
-        gesture.current = g; sendActive(true);
+        const g: Gesture = { selection, timeline, selections, edge, x: pageX, y: pageY, top: rows[row].top + top + locationY, active: !!edge, abandoned: false, snapped: false,
+            rowsAt: rowsScroll?.y() ?? 0, dx: 0, dy: 0, locked: !!timeline.tracks[row].locked };
+        // A locked clip cannot move, so its rows still scroll under the finger.
+        gesture.current = g; if (!g.locked) sendActive(true);
         if (!edge) panStart(event);
         if (edge) { setScrollEnabled(false); return; }
-        if (timeline.tracks[row].locked) return;
-        g.timer = setTimeout(() => {
-            if (gesture.current !== g || g.abandoned) return;
-            g.active = true; setScrollEnabled(false); void playSelection();
-            finger.setValue({ x: 0, y: 0 }); setLifted(movingSelections(selections, selection).map(({ id }) => id));
-            if (!selections.some(s => s.track === selection.track && s.id === selection.id)) onSelect(selection);
-        }, 300);
+        if (!g.locked) g.timer = setTimeout(() => { if (gesture.current === g && !g.abandoned) lift(g); }, 300);
+    };
+    const lift = (g: Gesture) => {
+        if (g.timer) clearTimeout(g.timer);
+        g.active = true; setScrollEnabled(false); void playSelection();
+        finger.setValue({ x: 0, y: 0 }); setLifted(movingSelections(g.selections, g.selection).map(({ id }) => id));
+        if (!g.selections.some(s => s.track === g.selection.track && s.id === g.selection.id)) onSelect(g.selection);
     };
     const move = (event: GestureResponderEvent) => {
         const g = gesture.current;
         if (!g) return;
-        const dx = event.nativeEvent.pageX - g.x, dy = event.nativeEvent.pageY - g.y;
-        if (!g.active) {
-            if (Math.hypot(dx, dy) > 8) { g.abandoned = true; if (g.timer) clearTimeout(g.timer); }
-            if (g.abandoned) panMove(event);
-            return;
+        g.dx = event.nativeEvent.pageX - g.x; g.dy = event.nativeEvent.pageY - g.y;
+        if (!g.active && !g.abandoned && Math.hypot(g.dx, g.dy) > 8) {
+            // Up or down can only mean another row, so the clip comes along at once. Sideways moves the footage, unless the clip was held first.
+            if (!g.locked && Math.abs(g.dy) > Math.abs(g.dx)) lift(g);
+            else { g.abandoned = true; if (g.timer) clearTimeout(g.timer); }
         }
+        if (g.active) { follow(g); scrollAtEdge(g); } else if (g.abandoned) panMove(event);
+    };
+    /** While a clip is held at the top or bottom edge, the rows scroll under it. */
+    const scrollAtEdge = (g: Gesture) => {
+        // A trembling finger is not a drag, and several clips held at once keep their rows.
+        const step = () => !rowsScroll || g.edge || Math.abs(g.dy) < STILL || movingSelections(g.selections, g.selection).length > 1 ? 0 : edgeStep(RULER + g.top + g.dy - g.rowsAt, rowsScroll.height(), g.dy);
+        if (!step()) { stopEdge(); return; }
+        edgeTimer.current ??= setInterval(() => {
+            const by = step();
+            if (!rowsScroll || !by || gesture.current !== g) { stopEdge(); return; }
+            const to = Math.max(0, Math.min(tall.current - rowsScroll.height(), rowsScroll.y() + by));
+            if (to === rowsScroll.y()) return;
+            rowsScroll.to(to, false); latestFollow.current(g);
+        }, EDGE_TICK_MS);
+    };
+    const follow = (g: Gesture) => {
+        const dx = g.dx, dy = g.dy + (rowsScroll?.y() ?? 0) - g.rowsAt;
         const delta = Math.round(dx / ppf);
         const item = clipAt(g.timeline, g.selection)!;
         if (g.edge) {
@@ -249,6 +289,8 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
         g.snapped = snapped;
         (g.edge ? setTrimmed : setGhost)(g.preview ?? null);
     };
+    // The rows can grow while a clip is held, and a tick outlives the drawing it started in.
+    const tall = useRef(height), latestFollow = useRef(follow); tall.current = height; latestFollow.current = follow;
     const release = (event: GestureResponderEvent) => {
         move(event);
         const g = gesture.current;
