@@ -1,16 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+import { cinemaFeatures } from '../lib/cinema/features.js';
 import { legalDocument } from '../lib/i18n/legal/catalogs.mjs';
 import { LOCALES } from '../lib/i18n/locales.mjs';
 
-const wrangler = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
-// Production's settings come first in wrangler.jsonc; staging repeats the key further down.
-function productionFlags(name) {
-  const setting = wrangler.match(new RegExp(`"${name}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`));
-  assert.ok(setting, `${name} not found in wrangler.jsonc`);
-  return JSON.parse(JSON.parse(setting[1]));
-}
+// Production's own vars; staging's sit under env.staging.
+const { vars: production } = ts.parseConfigFileTextToJson('wrangler.jsonc', readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')).config;
 
 // How each language said that we offer no face-swap tools.
 const DENIALS = {
@@ -36,7 +33,8 @@ test('the Acceptable Use Policy describes the photo templates we offer, in every
 });
 
 test('the Terms and Refund Policy say Cinema Pass is not on sale exactly while production does not sell it', async () => {
-  const onSale = productionFlags('CINEMA_RUNTIME_FLAGS').subscriptions === 'true';
+  assert.equal(production.CINEMA_ENABLED, 'true', 'production vars were read');
+  const onSale = cinemaFeatures(production).subscriptions;
   for (const [document, heading, notice] of [['terms', 'b045', 'b062'], ['refund', 'b021', 'b039']]) {
     for (const { code } of LOCALES) {
       const { blocks, messages } = await legalDocument(code, document);
