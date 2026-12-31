@@ -97,8 +97,42 @@ test('sign-out can still remove this phone push token at aal1', async () => {
     assert.equal(allowedAtAal1('DELETE', '/api/v1/devices/other'), false);
 });
 
-test('OAuth-client tokens are left to the MCP route and never looked up', async () => {
-    assert.equal(passed(await call('/api/v1/mcp', { method: 'POST', claims: { client_id: 'client-1' } })), true);
+// Supabase accepts an app's consent from a password-only session and stamps every app token aal1.
+const APP = { client_id: 'client-1' };
+
+test('a connected app cannot act for an enrolled account', async () => {
+    for (const [method, path] of [['POST', '/api/v1/mcp'], ['GET', '/api/v1/mcp'], ['GET', '/api/v1/developer/balance'], ['POST', '/api/v1/developer/generations']]) {
+        await refused(await call(path, { method, claims: APP }), 403, 'oauth_mfa_forbidden');
+    }
+    await refused(await call('/api/v1/mcp', { method: 'POST', claims: { ...APP, aal: undefined } }), 403, 'oauth_mfa_forbidden');
+    assert.deepEqual(lookups, [{ p_auth_id: SUB }]);
+});
+
+test('the refusal says why, and a browser-based developer app can read it', async () => {
+    const developer = await call('/api/v1/developer/balance', { claims: APP });
+    assert.equal(developer.headers.get('access-control-allow-origin'), '*');
+    assert.match((await developer.json()).message, /two-factor/);
+    assert.equal(developer.headers.get('www-authenticate'), null, 'signing in again cannot help, so the app must not be told to');
+    assert.equal((await call('/api/v1/mcp', { method: 'POST', claims: APP })).headers.get('access-control-allow-origin'), null);
+    assert.equal(passed(await call('/api/v1/developer/balance', { method: 'OPTIONS', claims: APP })), true);
+});
+
+test('a connected app keeps working for an account without two-factor', async () => {
+    enrolment = false;
+    const response = await call('/api/v1/mcp', { method: 'POST', claims: APP });
+    assert.equal(passed(response), true);
+    assert.equal(response.headers.get('x-middleware-request-x-veyrnox-auth-client-id'), 'client-1');
+    assert.equal(passed(await call('/api/v1/developer/balance', { claims: APP })), true);
+});
+
+test('a connected app is refused retryably when the lookup is unavailable', async () => {
+    enrolment = 'down';
+    await refused(await call('/api/v1/mcp', { method: 'POST', claims: APP }), 503, 'service_unavailable');
+});
+
+test('a connected app is still refused outside its own routes before any lookup', async () => {
+    await refused(await call('/api/v1/balance', { claims: APP }), 403, 'oauth_route_forbidden');
+    await refused(await call('/api/v1/mfa/recovery', { method: 'POST', claims: APP }), 403, 'oauth_route_forbidden');
     assert.equal(lookups.length, 0);
 });
 
@@ -107,6 +141,7 @@ test('the flag is off unless set to exactly true, and then nothing is looked up'
         if (value === undefined) delete process.env.REQUIRE_AAL2_WHEN_ENROLLED; else process.env.REQUIRE_AAL2_WHEN_ENROLLED = value;
         assert.equal(aal2RequiredWhenEnrolled(), false, String(value));
         assert.equal(passed(await call('/api/v1/balance')), true);
+        assert.equal(passed(await call('/api/v1/mcp', { method: 'POST', claims: APP })), true);
     }
     assert.equal(lookups.length, 0);
 });

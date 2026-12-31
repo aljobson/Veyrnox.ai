@@ -41,7 +41,7 @@ Main's Cinema draft integration includes deleting an Auth identity while retaini
 Migration 0789 adds `public.rest_mfa_guard()` and registers it as PostgREST's pre-request function (`pgrst.db_pre_request` on the `authenticator` role). It runs before every Data API request and answers 403 `MFA_REQUIRED` when the token names a person with a verified TOTP factor and is not `aal2`. It reuses the 0623 rule, `private.editor_manual_mfa_satisfied`. One function covers every table and wrapper, including later ones, where a check in each policy and function could be forgotten.
 
 - `service_role` and `anon` requests carry no person and return at once.
-- A connected app's token (`client_id`) follows the same rule here. The gateway still leaves those tokens to the consent they were issued under, and neither the MCP nor the developer routes call PostgREST with them.
+- A connected app's token (`client_id`) follows the same rule here. The gateway refuses them for the same accounts (ADR-0100, amendment 8), and neither the MCP nor the developer routes call PostgREST with them.
 - PostgREST calls the guard as the request's own role. **A new API role needs `EXECUTE` on it, or all its requests are refused.**
 - PostgREST runs one pre-request function per project. A second check goes inside this one, not in its place.
 - It covers the Data API only. Realtime publishes no table and Storage is not used; either would need the check in its own policies.

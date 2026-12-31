@@ -36,6 +36,7 @@ Supabase OAuth 2.1 is already enabled for the MCP connector. It provides authori
 - External clients never choose an account identifier.
 - Responses containing balances or signed assets are `no-store`.
 - OAuth tokens presented to unrelated `/api/v1/*` routes receive `403 oauth_route_forbidden`.
+- OAuth tokens for an account with two-factor sign-in on receive `403 oauth_mfa_forbidden` (ADR-0100, amendment 8).
 - The CLI redacts tokens from output and writes its configuration with user-only permissions where supported.
 
 ## Amendment 1 (2026-12-24): source uploads
