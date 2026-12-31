@@ -681,6 +681,7 @@ export default {
   "account.somethingelse": "その他",
   "account.stay": "プランを継続 — {price}、{cycles}回の更新が15%オフ",
   "account.stayCancelled": "オファーをキャンセルしました。現在のプランは変更されていません。",
+  "account.stay.one": "プランを継続 — {price}、次回の更新が15%オフ",
   "account.stayDone": "継続特典の15%割引が有効になりました。ご継続ありがとうございます。",
   "account.stayUnavailable": "このストアアカウントではオファーをご利用いただけません。現在のプランは変更されていません。",
   "account.tellusalittlemoreatleast": "もう少し詳しく教えてください（10文字以上）。",

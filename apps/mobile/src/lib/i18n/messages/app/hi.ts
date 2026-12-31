@@ -687,6 +687,7 @@ export default {
   "account.somethingelse": "कुछ और",
   "account.stay": "मेरा प्लान रखें — {price}, {cycles} नवीनीकरणों पर 15% छूट",
   "account.stayCancelled": "ऑफ़र रद्द हो गया। आपका मौजूदा प्लान नहीं बदला गया।",
+  "account.stay.one": "मेरा प्लान रखें — {price}, अगले नवीनीकरण पर 15% छूट",
   "account.stayDone": "बने रहने पर आपका 15% छूट का ऑफ़र सक्रिय है। बने रहने के लिए धन्यवाद।",
   "account.stayUnavailable": "इस स्टोर खाते के लिए यह ऑफ़र उपलब्ध नहीं है। आपका मौजूदा प्लान नहीं बदला गया।",
   "account.tellusalittlemoreatleast": "हमें थोड़ा और बताएँ (कम से कम 10 अक्षर)।",
