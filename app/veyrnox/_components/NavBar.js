@@ -112,7 +112,7 @@ const SIDE_ICONS = {
 };
 // The public pages in the phone menus have no icon of their own in the site list.
 const BROWSE_ICONS = {
-  '/models': 'cube', '/tools': 'toolbox', '/editors': 'scissors', '/publish': 'send', '/pricing': 'coins', '/#explore': 'compass',
+  '/models': 'cube', '/tools': 'toolbox', '/editors': 'scissors', '/publish': 'send', '/pricing': 'coins', '/benchmark': 'equalizer', '/#explore': 'compass',
   '/guides': 'bookOpen', '/mcp': 'plug', '/developers': 'treeStructure', '/#faq': 'question', '/social-cinema': 'film',
   '/app/create?model=nano-banana-a1': 'plus', '/oddlings': 'user', '/app/templates': 'layout', '/app/chat': 'chat', '/app/skills': 'sparkle',
 };

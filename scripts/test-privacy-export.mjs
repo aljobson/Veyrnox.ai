@@ -362,7 +362,7 @@ try {
         'smart_cut_feedback', 'social_posts', 'social_publish_subscriptions', 'top_ups', 'user_blocks', 'voice_profiles',
     ]);
     const NOT_EXPORTED = new Set([
-        // Admin accounting (0786) stays private like referral earnings and admin receipts.
+        // Admin accounting (0788) stays private like referral earnings and admin receipts.
         // Payment rows also contain the recording owner's ID and an external transfer reference.
         'affiliate_rates', 'affiliate_payouts',
         'music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_reused_shots', 'music_video_dispatch',
