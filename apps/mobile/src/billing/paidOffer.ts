@@ -91,6 +91,8 @@ type Product = RcPackage['product'];
 const eligibility = new WeakMap<object, number>();
 /** RevenueCat's status for a store account that can still start the introductory trial. */
 export const TRIAL_ELIGIBLE = 2;
+/** RevenueCat's status for a store account that has already used it, so it has subscribed before. */
+export const TRIAL_USED = 1;
 export function verifiedProduct<T extends object>(product: T, status: number): T {
     const snapshot = { ...product };
     eligibility.set(snapshot, status);
@@ -117,7 +119,7 @@ export function subscriptionDays(product: Product, os: string = Platform.OS): 0 
     if (os === 'ios' && product.introPrice != null) {
         if (!threeDays(record(product.introPrice)) || paidOnlyTerms({ ...product, introPrice: null }, os) !== 'ok') return null;
         const status = eligibility.get(product);
-        return status === TRIAL_ELIGIBLE ? 3 : status === 1 ? 0 : null;
+        return status === TRIAL_ELIGIBLE ? 3 : status === TRIAL_USED ? 0 : null;
     }
     return paidOnlyTerms(product, os) === 'ok' ? 0 : null;
 }

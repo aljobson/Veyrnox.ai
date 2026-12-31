@@ -488,13 +488,17 @@ test('a plan with the three-day trial sells its own coded stay offer', async () 
     expect(Purchases.getPromotionalOffer).toHaveBeenCalledWith(lite.product, lite.product.discounts[0]);
     expect(Purchases.purchaseDiscountedPackage).toHaveBeenCalledWith(lite, signed);
 });
-test('a store account that never subscribed is refused the stay offer before the store sheet', async () => {
+test.each([
+    ['that never subscribed', { status: 2, description: 'eligible' }, 'stay_offer_ineligible'],
+    ['whose history is unknown', { status: 0, description: 'unknown' }, 'stay_offer_unavailable'],
+    ['with no answer for the plan', undefined, 'stay_offer_unavailable'],
+] as const)('a store account %s is refused the stay offer before the store sheet', async (_name, answer, code) => {
     const id = 'ai.veyrnox.generation.lite.monthly';
     const lite = paid(id, { price: 10, priceString: '$10.00', introPrice: { price: 0, periodUnit: 'DAY', periodNumberOfUnits: 3, cycles: 1, period: 'P3D' },
         discounts: [{ identifier: 'stay15_lite_monthly', price: 8.5, priceString: '$8.50', cycles: 3, period: 'P1M' }] });
     jest.mocked(Purchases.getPromotionalOffer).mockResolvedValue({ identifier: 'stay15_lite_monthly' } as any);
-    jest.mocked(Purchases.checkTrialOrIntroductoryPriceEligibility).mockResolvedValue({ [id]: { status: 2, description: 'eligible' } });
-    await act(async () => { await expect(stayBuy(lite)).rejects.toThrow('stay_offer_ineligible'); });
+    jest.mocked(Purchases.checkTrialOrIntroductoryPriceEligibility).mockResolvedValue(answer ? { [id]: answer } : {});
+    await act(async () => { await expect(stayBuy(lite)).rejects.toThrow(code); });
     expect(Purchases.purchaseDiscountedPackage).not.toHaveBeenCalled();
 });
 test('a discounted purchase whose entitlement does not name the product waits instead of reporting success', async () => {

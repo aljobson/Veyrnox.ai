@@ -283,7 +283,7 @@ The 15% stay offer could not be bought. The app looked for the App Store offer c
 
 - **Codes.** Apple accepts an offer code once per subscription group. The app now finds `stay15` or the plan's own code, `stay15_<plan>_<period>`, for example `stay15_lite_annual` or `stay15_publish_monthly`. Another plan's code is ignored.
 - **Trial.** On iPhone, a plan with exactly the standard three-day trial can sell the stay offer. Any other introductory offer still blocks it.
-- **Who can buy.** Just before the store sheet, an Apple account that can still start the trial is refused, because it has never subscribed. Apple also limits these offers to current and former subscribers.
+- **Who can buy.** Just before the store sheet, an Apple account that can still start the trial is refused, because it has never subscribed. The app had not been released when the trials began, so no App Store subscriber predates them. If the store cannot say whether the trial was used, the offer is refused too: nothing is charged and no attempt is recorded. Apple also limits these offers to current and former subscribers.
 - **Unchanged.** The button promises 15%, so a price outside 14.5% to 15.5% is still hidden. Retired Ultra plans still show no offer.
 
 **Known limit.** Apple's price steps leave some prices outside that range, including Starter monthly and Publish weekly and monthly in the US. Those subscribers do not see the offer.

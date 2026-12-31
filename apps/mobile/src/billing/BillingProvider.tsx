@@ -13,7 +13,7 @@ import { storeChargedNothing, storeReportedFailure } from './storeErrors';
 import { applePurchases } from './applePurchases';
 import { planRetryDue, recheckPlan } from './planRetry';
 import { freshRecord, useFailedPackRelease } from './useFailedPackRelease';
-import { TRIAL_ELIGIBLE, verifiedProduct, entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
+import { TRIAL_ELIGIBLE, TRIAL_USED, verifiedProduct, entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
 import {
     blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markAttemptFailed, markPackCharged, recordPendingAttempt,
     reconcilePendingAttempts, transactionIdsFor, type AttemptEvidence, type ChargedPack,
@@ -460,10 +460,11 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         await ensureSalesOpen(task);
         // Never open a paid sheet if eligibility changed since the person reviewed the card. A stay discount never uses the
         // trial, but a store account that could still start one has never subscribed, so it cannot have the discount.
+        // An unknown answer refuses it too: only a used trial proves an earlier subscription.
         if (Platform.OS === 'ios' && pkg.product.introPrice) {
             const result = await Purchases.checkTrialOrIntroductoryPriceEligibility([productId]);
             const status = result[productId]?.status ?? 0;
-            if (accepted.kind === 'stay' && status === TRIAL_ELIGIBLE) throw new Error('stay_offer_ineligible');
+            if (accepted.kind === 'stay' && status !== TRIAL_USED) throw new Error(status === TRIAL_ELIGIBLE ? 'stay_offer_ineligible' : 'stay_offer_unavailable');
             const product = verifiedProduct(pkg.product, status);
             if (accepted.kind !== 'stay' && !matchesAccepted({ ...pkg, product }, accepted)) throw new Error('offer_unavailable');
         }
