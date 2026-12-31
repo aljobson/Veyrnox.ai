@@ -86,7 +86,7 @@ test('animation edits keep combo and timing extras', async () => {
     const tl = webSequenceV3(); serverDocument = { ...envelope(tl), project_id: projectId }; await render();
     await press('Captions'); await press('Content'); await press('00:00:00:00 Hello world'); await press('Animation');
     const zoom = root.container.queryAll(n => n.props.accessibilityLabel === 'Zoom' && typeof n.props.onClick === 'function');
-    await act(async () => zoom[0].props.onClick({ nativeEvent: {} })); await press('Apply');
+    await act(async () => zoom[0].props.onClick({ nativeEvent: {} }));
     const next = await savedTimeline(); expect(next.text[0].animation).toEqual({ ...tl.text[0].animation, in: 'zoom' }); expect(validateSequence(next)).toBeNull();
 });
 test('changing caption text leaves no stale word behind its timing', async () => {

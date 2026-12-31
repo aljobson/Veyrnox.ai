@@ -53,8 +53,8 @@ export const LOOP_CATALOG=Object.freeze([
     preset('camera-out','Slow pull out','Move away across the whole clip.'),
     preset('camera-left','Pan left','Slide the picture left across the whole clip.'),
     preset('camera-right','Pan right','Slide the picture right across the whole clip.'),
-    preset('camera-up','Drift up and in','Move up and closer across the whole clip.'),
-    preset('camera-down','Drift down and in','Move down and closer across the whole clip.'),
+    preset('camera-up','Drift up','Move up and closer across the whole clip.'),
+    preset('camera-down','Drift down','Move down and closer across the whole clip.'),
     preset('glide-left','Glide left','Travel slowly left across the whole clip.'),
     preset('glide-right','Glide right','Travel slowly right across the whole clip.')
 ]);

@@ -1078,7 +1078,7 @@ test('every clip tool has a button in the simple view that opens its own panel',
     serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
     await renderSimple();
     await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
-    for (const [label, inside] of [['Speed', 'Constant rate'], ['Adjust', 'Temperature'], ['Effects', 'Intensity'], ['Animation', 'Duration'], ['Motion', 'Scale'], ['Mask', 'Circle']]) {
+    for (const [label, inside] of [['Speed', 'Constant rate'], ['Adjust', 'Temperature'], ['Effects', 'Intensity'], ['Animation', 'Drop'], ['Motion', 'Scale'], ['Mask', 'Circle']]) {
         await press(label);
         expect(root.container.queryAll(node => String(node.props.accessibilityLabel).startsWith(inside)).length).toBeGreaterThan(0);
         expect(visible(label)).toBe(true);
