@@ -64,6 +64,10 @@ describe('ordinary links still resolve, and their destination is kept for after 
         expect(redirectSystemPath({ path: 'https://evil.test/app/library', initial: false })).toBe('https://evil.test/app/library');
         expect(recallPendingLink()).toBeNull();
     });
+    test.each([['music', '/music'], ['editor', '/editor'], ['oddlings', '/oddlings']])('a store page link to /app/%s opens %s and is kept through sign-up', (section, screen) => {
+        expect(redirectSystemPath({ path: `https://veyrnox.ai/app/${section}`, initial: true })).toBe(screen);
+        expect(recallPendingLink()).toBe(screen);
+    });
     test('a link resolved by lookup is remembered once it resolves', async () => {
         const result = redirectSystemPath({ path: 'https://veyrnox.ai/app/create?model=video', initial: false });
         expect(typeof result).not.toBe('string');
