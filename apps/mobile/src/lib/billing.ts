@@ -175,13 +175,21 @@ export function isPaidSubscriptionProduct(productId: string): boolean {
     return publishInterval(productId) !== null || generationParts(productId) !== null;
 }
 
+const STAY_CODE = 'stay15';
+
+/** The retention offer set up in App Store Connect for this plan: coded `stay15`, or `stay15_<plan>_<period>` such as `stay15_lite_annual`. */
+export function stayOfferOn(product: RcPackage['product']): RcDiscount | null {
+    const plan = product.identifier.split(':')[0].replace(/^ai\.veyrnox\.(generation\.)?/, '').replace('.', '_');
+    return product.discounts?.find((item) => item?.identifier === STAY_CODE || item?.identifier === `${STAY_CODE}_${plan}`) ?? null;
+}
+
 // App Store price points are localized and may not land on exactly 15%. Only advertise the
 // retention offer when the configured price is within one percentage point of the promised saving.
-export function stayDiscountFor(pkg: RcPackage, identifier = 'stay15'): RcDiscount | null {
+export function stayDiscountFor(pkg: RcPackage): RcDiscount | null {
     if (isRetiredGenerationProduct(pkg.product.identifier)) return null;
     const full = pkg.product.price;
     if (!full || full <= 0) return null;
-    const discount = pkg.product.discounts?.find((item) => item.identifier === identifier) ?? null;
+    const discount = stayOfferOn(pkg.product);
     if (!discount || discount.price < 0) return null;
     const percent = (1 - discount.price / full) * 100;
     return percent >= 14.5 && percent <= 15.5 ? discount : null;

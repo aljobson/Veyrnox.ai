@@ -36,6 +36,20 @@ describe('billing helpers', () => {
         expect(stayDiscountFor({ ...product, product: { ...product.product, discounts: [{ identifier: 'stay15', price: 8, priceString: '$8.00', cycles: 3 }] } })).toBeNull();
     });
 
+    test.each([
+        ['ai.veyrnox.generation.lite.weekly', 'stay15_lite_weekly'],
+        ['ai.veyrnox.generation.starter.monthly', 'stay15_starter_monthly'],
+        ['ai.veyrnox.generation.plus.annual', 'stay15_plus_annual'],
+        ['ai.veyrnox.publish.annual', 'stay15_publish_annual'],
+        ['ai.veyrnox.publish.weekly', 'stay15'],
+    ])('finds the stay offer on %s under its App Store code %s', (productId, identifier) => {
+        const base = pkg('g', productId, '$10.00');
+        const withOffer = (code: string) => ({ ...base, product: { ...base.product, price: 10, discounts: [{ identifier: code, price: 8.5, priceString: '$8.50', cycles: 3 }] } });
+        expect(stayDiscountFor(withOffer(identifier))?.identifier).toBe(identifier);
+        expect(stayDiscountFor(withOffer('stay15_ultra_monthly'))).toBeNull();
+        expect(stayDiscountFor(withOffer(`${identifier}_old`))).toBeNull();
+    });
+
     test('lists known packs in order and drops anything else', () => {
         const list = toDisplayPackages([
             pkg('c4', 'ai.veyrnox.credits.1177'), pkg('c3', 'ai.veyrnox.credits.3000'), pkg('c1', 'ai.veyrnox.credits.156'), pkg('x', 'ai.wallet.sub'), pkg('c2', 'ai.veyrnox.credits.392'), pkg('old', 'ai.veyrnox.credits.100'),

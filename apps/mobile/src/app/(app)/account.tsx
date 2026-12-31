@@ -178,7 +178,7 @@ export default function Account() {
             {billing !== 'off' ? (
                 <Section title={t('account.purchases')}>
                     <Row icon="coins" label={t('account.restore')} onPress={onRestore} disabled={!canRestore} />
-                    {paidAccess && stayDiscount ? <Row icon="heart" price={stayDiscount.priceString} label={t('account.stay', { price: stayDiscount.priceString, cycles: stayDiscount.cycles })} onPress={() => void onStay()} disabled={stayBusy || !canPurchase} /> : null}
+                    {paidAccess && stayDiscount ? <Row icon="heart" price={stayDiscount.priceString} label={stayDiscount.cycles === 1 ? t('account.stay.one', { price: stayDiscount.priceString }) : t('account.stay', { price: stayDiscount.priceString, cycles: stayDiscount.cycles })} onPress={() => void onStay()} disabled={stayBusy || !canPurchase} /> : null}
                     {paidAccess && managementURL ? <Row icon="wrench" label={t('account.manageSubscription')} onPress={() => void Linking.openURL(managementURL)} /> : null}
                     {restoreNote ? <Text variant="footnote" style={styles.note}>{restoreNote}</Text> : null}
                     {stayNote ? <Text variant="footnote" style={styles.note} accessibilityLiveRegion="polite">{stayNote}</Text> : null}

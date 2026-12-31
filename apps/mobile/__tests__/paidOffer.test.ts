@@ -219,10 +219,18 @@ describe('Pass 3: Android store option and stay terms', () => {
         ['discount above the base price', { price: 12 }, false],
         ['no price text', { priceString: ' ' }, false],
     ] as const)('stay terms with %s → %s', (_name, discount, ok) => {
-        expect(stayTermsOk(stay(discount as any), 'stay15', 'ios')).toBe(ok);
+        expect(stayTermsOk(stay(discount as any), 'ios')).toBe(ok);
     });
-    test('a stay discount on a product with an introductory trial is refused', () => {
-        expect(stayTermsOk(stay({}, { introPrice: { price: 0, periodUnit: 'MONTH', periodNumberOfUnits: 1 } }), 'stay15', 'ios')).toBe(false);
+    test('a stay discount under the plan\'s own App Store code is accepted, another plan\'s is not', () => {
+        expect(stayTermsOk(stay({ identifier: 'stay15_starter_monthly' }), 'ios')).toBe(true);
+        expect(stayTermsOk(stay({ identifier: 'stay15_lite_monthly' }), 'ios')).toBe(false);
+    });
+    test('a stay discount is sold on an iPhone plan with the standard three-day trial, and on no other introductory offer', () => {
+        const threeDays = { price: 0, periodUnit: 'DAY', periodNumberOfUnits: 3, cycles: 1, period: 'P3D' };
+        expect(stayTermsOk(stay({}, { introPrice: threeDays }), 'ios')).toBe(true);
+        expect(stayTermsOk(stay({}, { introPrice: threeDays }), 'android')).toBe(false);
+        expect(stayTermsOk(stay({}, { introPrice: { price: 0, periodUnit: 'MONTH', periodNumberOfUnits: 1 } }), 'ios')).toBe(false);
+        expect(stayTermsOk(stay({}, { introPrice: { ...threeDays, price: 1 } }), 'ios')).toBe(false);
     });
 });
 
