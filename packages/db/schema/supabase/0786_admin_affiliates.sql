@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS private.affiliate_payouts (
     actor_id UUID NOT NULL REFERENCES public.users(id)
 );
 CREATE INDEX IF NOT EXISTS affiliate_payouts_user_idx ON private.affiliate_payouts(user_id,recorded_at DESC);
+CREATE INDEX IF NOT EXISTS affiliate_payouts_actor_idx ON private.affiliate_payouts(actor_id);
 ALTER TABLE private.affiliate_rates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.affiliate_rates FORCE ROW LEVEL SECURITY;
 ALTER TABLE private.affiliate_payouts ENABLE ROW LEVEL SECURITY;
