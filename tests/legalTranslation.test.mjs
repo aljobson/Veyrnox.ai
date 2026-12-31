@@ -64,12 +64,13 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 28 December: app purchase records go to the companies that process and measure app sales (privacy b078, b093, b094; ADR-0108 amendment 9). No supplier is named.
 // 30 December: Credit Subscriptions also cover weekly plans, and plans bought in the app are stopped in the app store (terms b019-b021, b024; refund b013; ADR-0108 amendments 13 and 15).
 // 30 December: Apple or Google handles refunds for purchases made in the app and our own refund steps are for website purchases (refund b009, b015, b020, b023, b033-b038; terms b023, b049; ADR-0108 amendment 18).
+// 31 December: the Acceptable Use Policy describes templates that put a person from a photo into a video (aup b011; ADR-0351 amendment 25), and Terms and Refund say Cinema Pass is not on sale yet (terms b062, refund b039).
 const amendments0317 = {
-  terms: { keys: [], previousDate: '17 November 2026', currentDate: '30 December 2026' },
-  refund: { keys: ['b033', 'b034', 'b035', 'b036', 'b037'], previousDate: '17 November 2026', currentDate: '30 December 2026' },
+  terms: { keys: ['b062'], previousDate: '17 November 2026', currentDate: '31 December 2026' },
+  refund: { keys: ['b033', 'b034', 'b035', 'b036', 'b037', 'b039'], previousDate: '17 November 2026', currentDate: '31 December 2026' },
   privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087', 'b088', 'b089', 'b090', 'b092', 'b094'], previousDate: '28 October 2026', currentDate: '28 December 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
-  aup: { keys: ['b034', 'b035', 'b036', 'b037', 'b038', 'b039', 'b040', 'b041'], previousDate: '7 November 2026', currentDate: '23 December 2026' },
+  aup: { keys: ['b034', 'b035', 'b036', 'b037', 'b038', 'b039', 'b040', 'b041'], previousDate: '7 November 2026', currentDate: '31 December 2026' },
 };
 for (const document of LEGAL_DOCUMENTS) {
   test(`${document}: preserves historical English render ${baseline.commit} outside ADR-0317 additions`, async () => {
