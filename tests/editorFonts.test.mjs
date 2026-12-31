@@ -7,6 +7,8 @@ import { TEXT_DEFAULTS } from '../app/veyrnox/_lib/editorSequenceValidation.mjs'
 import { emptySequence, addSequenceText, updateSequenceClip } from '../app/veyrnox/_lib/editorSequence.mjs';
 import { brandKitProblem, brandTextStyleFrom, emptyBrandKit } from '../lib/editorShared.js';
 import { createPreviewer } from '../app/veyrnox/_lib/editorPreview.mjs';
+import { renderScenario } from './helpers/appI18nRound7.mjs';
+import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 
 const WEB = new URL('../public/fonts/editor/', import.meta.url), PHONE = new URL('../apps/mobile/modules/editor-media/ios/Fonts/', import.meta.url);
 const files = Object.values(SHIPPED_FONTS).flatMap(font => font.faces.map(face => face.file)).sort();
@@ -66,6 +68,12 @@ test('only the faces a title draws with are loaded', () => {
 test('fonts without slanted letters say so, and the rest keep Italic', () => {
     assert.deepEqual(TEXT_FONTS.filter(font => !fontHasItalic(font)), ['rounded', 'Alan Sans', 'Quicksand', 'Bangers']);
     assert.equal(fontHasItalic(`VXFont_${'a'.repeat(64)}`), true);
+});
+test('the website shows Italic as off for a font that cannot slant, and as chosen for one that can', async () => {
+    const messages = await appMessagesFor('en');
+    const italic = font => /<input[^>]*>/.exec(renderScenario({ area: 'typography', name: 'TypographyControls', props: { style: { font, italic: true }, onChange() {} } }, 'en', messages))[0];
+    assert.match(italic('Bangers'), /disabled/); assert.doesNotMatch(italic('Bangers'), /checked=/);
+    assert.match(italic('Figtree'), /checked=/); assert.doesNotMatch(italic('Figtree'), /disabled/);
 });
 test('canvas text names the font with a fitting fallback', () => {
     assert.equal(canvasFontFamily('Merriweather'), '"Merriweather", serif'); assert.equal(canvasFontFamily('Alan Sans'), '"Alan Sans", sans-serif');
