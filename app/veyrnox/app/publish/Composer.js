@@ -48,7 +48,7 @@ function defaultScheduleValue() {
     return localInput(Date.now() + 60 * 60 * 1000);
 }
 
-export function Composer({ accounts, onScheduled, initialJobId = null, initialUploadId = null, reusablePost = null, uploadsEnabled = false, carouselEnabled = false, youtubeVisibilityEnabled = false, scheduleEnabled = true, multiAccountEnabled = true, presetsEnabled = false, queuesEnabled = false, approvalsEnabled = false, variantsEnabled = false }) {
+export function Composer({ accounts, onScheduled, initialJobId = null, initialUploadId = null, reusablePost = null, uploadsEnabled = false, carouselEnabled = false, youtubeVisibilityEnabled = false, postEnabled = true, presetsEnabled = false, queuesEnabled = false, approvalsEnabled = false, variantsEnabled = false }) {
   const { t, locale } = useI18n();
     const number = value => locale === 'en' ? value : Number(value).toLocaleString(localeTag(locale));
     const networkName = key => tOr(t, `app.publish.network.${key}`, networkLabel(key));
@@ -189,7 +189,6 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
 
     function toggleAccount(id) {
         setSelectedAccountIds((prev) => {
-            if (!multiAccountEnabled && !prev.has(id)) return new Set([id]);
             const next = new Set(prev);
             if (next.has(id)) next.delete(id); else next.add(id);
             return next;
@@ -281,7 +280,6 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
                 <div className="text-sm font-bold mb-2">{t("app.publish.composer.postTo")}</div>
                 {!activeAccounts.length && <p className="text-sm text-vx-fg-muted">{t("app.publish.composer.connectFirst")}</p>}
                 <AccountChoices accounts={accounts} items={mediaItems} carouselEnabled={carouselEnabled} selectedIds={selectedAccountIds} networkName={networkName} onToggle={toggleAccount} />
-                {!multiAccountEnabled && activeAccounts.length > 1 && <p className="mt-2 text-xs text-vx-fg-muted">{t("app.publish.composer.freeSingle")}{' '}<Link href="/app/publish/plan" className="font-bold text-vx-accent underline">{t("app.publish.composer.upgradeMulti")}</Link>.</p>}
             </div>
 
             {hasTiktokVideo && <p className="text-sm text-vx-fg-muted">{t("app.publish.composer.tiktokDraft")}</p>}
@@ -375,12 +373,12 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
                 )}
             </div>
 
-            {scheduleEnabled ? <div>
+            {postEnabled ? <div>
                 <label htmlFor="publish-schedule" className="text-sm font-bold mb-2 block">{t("app.publish.composer.scheduleFor")}</label>
                 <input id="publish-schedule" type="datetime-local" min={minimumFutureLocalInput()} value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="rounded-lg border border-vx-border bg-transparent px-3 py-2 text-sm" />
                 <p className="mt-1 text-xs text-vx-fg-muted">{t("app.publish.composer.localTime")}</p>
             </div> : <p className="rounded-xl border border-vx-accent/40 bg-vx-accent/[0.06] p-3 text-sm text-vx-fg-body">
-                {t("app.publish.composer.freeNow")}{' '}<Link href="/app/publish/plan" className="font-bold text-vx-accent underline">{t("app.publish.composer.upgradeSchedule")}</Link>.
+                {t("app.publish.composer.error.publish_plan_required")}{' '}<Link href="/app/publish/plan" className="font-bold text-vx-accent underline">{t("app.publish.composer.seePlan")}</Link>
             </p>}
 
             {queuesEnabled && <div>
@@ -407,10 +405,10 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
             {reviewLinks.length > 0 && <ul aria-label={t("app.publish.composer.reviewLinks")} className="space-y-2 rounded-xl border border-vx-border p-3">{reviewLinks.map((link) => <li key={link.email} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-bold">{link.email}</span><button type="button" className={button} onClick={() => navigator.clipboard.writeText(link.url)}>{t("app.publish.composer.copyReviewLink")}</button></li>)}</ul>}
 
             <div className="flex flex-wrap gap-3">
-                <button data-testid="publish-submit-now" type="submit" value="now" formNoValidate disabled={submitting || loadingMedia || uploading || !activeAccounts.length} className={primaryButton}>
+                {postEnabled && <button data-testid="publish-submit-now" type="submit" value="now" formNoValidate disabled={submitting || loadingMedia || uploading || !activeAccounts.length} className={primaryButton}>
                     {submitting === 'now' ? t("cinema.creatorApplication.submitting") : t("publish.plan.rowPostNow")}
-                </button>
-                {scheduleEnabled && <button data-testid="publish-submit-schedule" type="submit" value="schedule" disabled={submitting || loadingMedia || uploading || !activeAccounts.length} className={button}>
+                </button>}
+                {postEnabled && <button data-testid="publish-submit-schedule" type="submit" value="schedule" disabled={submitting || loadingMedia || uploading || !activeAccounts.length} className={button}>
                     {submitting === 'schedule' ? t("app.publish.composer.scheduling") : t("app.publish.composer.schedulePost")}
                 </button>}
                 {queuesEnabled && <button data-testid="publish-submit-queue" type="submit" value="queue" formNoValidate disabled={submitting || loadingMedia || uploading || !activeAccounts.length || !queueId} className={button}>
@@ -420,7 +418,7 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
                     {submitting === 'review' ? t("app.publish.composer.creatingReview") : t("app.publish.composer.sendForApproval")}
                 </button>}
             </div>
-            <p className="text-xs text-vx-fg-muted">{t("app.publish.composer.nowInfo")}{scheduleEnabled ? t("app.publish.composer.scheduleInfo") : ''}{' '}{t("app.publish.composer.publishingTime")}</p>
+            {postEnabled && <p className="text-xs text-vx-fg-muted">{t("app.publish.composer.nowInfo")}{t("app.publish.composer.scheduleInfo")}{' '}{t("app.publish.composer.publishingTime")}</p>}
         </form>
     );
 }

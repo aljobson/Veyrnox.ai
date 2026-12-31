@@ -225,3 +225,18 @@ match. The $126/year and "exactly 30% off" wording above is the 17 October decis
 the saving is now 30.0006% and the product still says "Save 30%". Running
 subscriptions keep the price snapshot they started with; only new purchases pay
 $125.99. Weekly ($4.99) and monthly ($15) are unchanged.
+
+## Owner amendment — 31 December 2026: posting is part of the plan
+
+The owner moved **Post now** into the Publish Plan. Accounts can still be connected
+without a plan, with no limit (migration 0695, 15 December 2026), but posting, now or
+scheduled, needs it. This supersedes the "plus Post now" free allowance in the 14 October
+amendment. Prices are unchanged.
+
+- `POST /api/v1/social/posts` answers 402 `publish_plan_required` with
+  `feature: "posting"` for an owner without the plan. While `PUBLISH_RUNTIME_FLAGS.plans`
+  is off there is no plan to require, so nothing changes.
+- Drafts, approvals, queues and the customer API already required the plan.
+- A post saved before this change still goes out: the sweep does not read the plan.
+- A mobile build from before this change still shows Post now without a plan. The server
+  refuses it and the app shows its existing Publish Plan message.

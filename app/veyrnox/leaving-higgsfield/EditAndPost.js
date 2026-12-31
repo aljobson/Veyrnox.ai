@@ -21,7 +21,7 @@ const services = [
     id: 'post',
     icon: 'send',
     title: 'Post it',
-    lead: `Connect your accounts and post now for free. Scheduling needs the Publish Plan, ${formatCents(PUBLISH_MONTHLY_CENTS)} a month, and uses no credits.`,
+    lead: `Posting needs the Publish Plan, ${formatCents(PUBLISH_MONTHLY_CENTS)} a month, and uses no credits. You can connect your accounts before you subscribe.`,
     points: [
       'Video to YouTube, TikTok, Instagram, Facebook, X and LinkedIn. Pictures to all of them except YouTube.',
       'A calendar where you drag a post to a new day.',

@@ -48,9 +48,8 @@ Each flow lists the trigger, steps, system behavior, and edge cases. States refe
 - **Threads and Twitch.** Ordinary consent and return; the profile or channel is the account.
 
 **Edge cases:**
-- Free users can connect **five** active accounts when the multi-account rollout is enabled. The page and
-  database enforce the same limit. The $15 Publish Plan does not raise that cap; it unlocks full analytics
-  history and best-time recommendations. Free includes one connected account and Post now.
+- Connecting accounts needs no plan and has had no limit since migration 0695. The $15 Publish Plan unlocks
+  posting, now or scheduled, full analytics history and best-time recommendations.
 - Platform error or a failed exchange: the callback page shows a network-specific message and "Nothing
   was connected. Go back and try again." The provider's own error text is not surfaced.
 - A personal Instagram account cannot complete Instagram Login for publishing (Business or Creator

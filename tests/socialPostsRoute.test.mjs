@@ -244,7 +244,7 @@ test('POST: platform variants fail closed and cannot target an unselected networ
         stub({ read_social_publish_entitlement: { ok: true, tier: 'free', account_limit: 1, analytics_days: 0, best_time_enabled: false, subscription: null } });
         res = await POST(postRequest({ ...validBody(), publishNow: true, networkText: { instagram: 'Paid copy' } }));
         assert.equal(res.status, 402);
-        assert.deepEqual(await res.json(), { error: 'publish_plan_required', feature: 'platform_variants' });
+        assert.deepEqual(await res.json(), { error: 'publish_plan_required', feature: 'posting' });
     } finally {
         delete process.env.PUBLISH_CONTENT_VARIANTS_ENABLED;
         delete process.env.PUBLISH_PLANS_ENABLED;
@@ -287,24 +287,25 @@ test('POST: Post now uses server time and ignores a missing or invalid device sc
     }
 });
 
-test('POST: Free can post now but scheduling requires the Publish Plan', async () => {
+test('POST: every post needs the Publish Plan, now or scheduled, to one account or several', async () => {
     const previous = process.env.PUBLISH_PLANS_ENABLED;
     process.env.PUBLISH_PLANS_ENABLED = 'true';
     try {
         const free = { ok: true, tier: 'free', account_limit: 1, analytics_days: 0, best_time_enabled: false, subscription: null };
-        stub({ read_social_publish_entitlement: free });
-        const blocked = await POST(postRequest(validBody()));
-        assert.equal(blocked.status, 402);
-        assert.deepEqual(await blocked.json(), { error: 'publish_plan_required', feature: 'scheduling' });
-        assert.ok(!calls.some((call) => call.name === 'create_social_post'));
+        for (const body of [
+            { ...validBody(), publishNow: true },
+            validBody(),
+            { ...validBody(), publishNow: true, accountIds: [accountId, '66666666-6666-4666-8666-666666666666'] },
+        ]) {
+            stub({ read_social_publish_entitlement: free });
+            const blocked = await POST(postRequest(body));
+            assert.equal(blocked.status, 402);
+            assert.deepEqual(await blocked.json(), { error: 'publish_plan_required', feature: 'posting' });
+            assert.ok(!calls.some((call) => call.name.startsWith('create_social_post')));
+        }
 
-        stub({ read_social_publish_entitlement: free });
+        stub({ read_social_publish_entitlement: { ...free, tier: 'publish', account_limit: 5 } });
         assert.equal((await POST(postRequest({ ...validBody(), publishNow: true }))).status, 201);
-
-        stub({ read_social_publish_entitlement: free });
-        const multiple = await POST(postRequest({ ...validBody(), publishNow: true, accountIds: [accountId, '66666666-6666-4666-8666-666666666666'] }));
-        assert.equal(multiple.status, 402);
-        assert.deepEqual(await multiple.json(), { error: 'publish_plan_required', feature: 'multiple_accounts' });
     } finally {
         if (previous === undefined) delete process.env.PUBLISH_PLANS_ENABLED;
         else process.env.PUBLISH_PLANS_ENABLED = previous;

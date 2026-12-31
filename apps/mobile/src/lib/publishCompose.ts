@@ -187,9 +187,8 @@ export function composeErrorMessage(err: unknown, isUpload = false): string {
     if (status === 0) return t('publishCompose.noconnectionNothingwaspostedCheckyour');
     if (status === 402) {
         const feature = e?.body?.feature;
-        if (feature === 'scheduling') return t('publishCompose.schedulingneedsthePublishPlanYoucan');
+        if (feature === 'posting' || feature === 'scheduling') return t('publishCompose.postingneedsthePublishPlan');
         if (feature === 'platform_variants') return t('publishCompose.differenttextforeachnetworkneedsthe');
-        if (feature === 'multiple_accounts') return t('publishCompose.postingtomorethanoneaccountneeds');
         return t('publishCompose.thisneedsthePublishPlan');
     }
     if (status === 403) return t('publishCompose.youdonothavepermissiontodo');

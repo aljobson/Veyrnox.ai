@@ -130,11 +130,14 @@ const isRetiredSupplierDisclosure = (route, field, expected) => ['/legal/privacy
     && retiredSupplierDisclosure.some(old => old === expected || old.includes(expected) || expected.includes(old));
 // ADR-0262: each attachment supplies its own type; the global media-type
 // selector and the single-selection instruction were replaced by an ordered strip.
+// Posting became part of the Publish Plan on 31 December 2026 (ADR-0063), so the free-posting lines went.
 const retiredPublishKnowledge = {
     controls: new Set(['Media type', 'Choose file from device', 'Upload progress']),
     descriptions: new Set([
         'Media selected. Choose accounts, add a caption and confirm when to post.',
         'No uploads yet. Choose a file from your device.',
+        'Free posts to one account at a time. Upgrade for multi-account publishing .',
+        'Post now is included with Free. Upgrade to schedule posts .',
     ]),
 };
 // WCAG 2.5.3 (Label in Name): the editor's "Fit all" button's accessible name now starts with its visible text,
