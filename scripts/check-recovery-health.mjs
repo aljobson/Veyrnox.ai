@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { supabaseConfig } from './check-migration-ledger.mjs';
 const COUNTS = ['reap_exhausted', 'reap_overdue', 'stale_jobs', 'stale_top_up_returns', 'unreviewed_flagged_orders', 'unreviewed_order_collisions'];
-const TASKS = new Set(['top_up_backfill', 'upload_sweep', 'asset_reap', 'auto_short', 'grsai', 'byteplus', 'video_agent', 'fal_dispatch', 'content_scan']);
+const TASKS = new Set(['top_up_backfill', 'upload_sweep', 'asset_reap', 'auto_short', 'grsai', 'byteplus', 'video_agent', 'fal_dispatch', 'content_scan',
+    'publish_sweep', 'crun_dispatch', 'editor_server_render']);
 const CINEMA_COUNTS = ['cinema_poll_overdue', 'cinema_poll_failed', 'cinema_provisioning_stuck', 'cinema_processing_stuck', 'cinema_cleanup_required'];
 const retryableStatus = status => status === 408 || status === 429 || status >= 500;
 
