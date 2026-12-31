@@ -21,7 +21,7 @@ const NO_ARTICLE = Object.freeze({
     // Not a product page.
     internal: ['/design-system'],
     // Compares us with another company on a set date; Vey must not repeat those figures as current.
-    campaign: ['/leaving-higgsfield'],
+    campaign: ['/benchmark', '/leaving-higgsfield'],
     // The phone layout of pages that already have an article under /app.
     mobile: ['/m', '/m/create', '/m/credits', '/m/explore', '/m/job', '/m/library'],
     // Real pages Vey can only describe from the automatic scan of their labels. Each is a candidate for a reviewed

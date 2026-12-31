@@ -217,7 +217,7 @@ test('off: the phone menu names no destination twice, and keeps a public page wh
     assert.equal(new Set(items.map((x) => x.href)).size, items.length);
     assert.equal(items.some((x) => x.href === '/publish'), !f.publish);
     for (const [href] of OFF[i].menu) assert.ok(items.some((x) => x.href === href), `menu ${i} keeps ${href}`);
-    for (const href of ['/models', '/editors', '/pricing', '/guides', '/mcp', '/developers', '/#faq']) assert.ok(items.some((x) => x.href === href), `menu ${i} keeps ${href}`);
+    for (const href of ['/models', '/editors', '/pricing', '/guides', '/benchmark', '/mcp', '/developers', '/#faq']) assert.ok(items.some((x) => x.href === href), `menu ${i} keeps ${href}`);
   }
 });
 
@@ -226,7 +226,7 @@ test('off: the phone menu starts with Home on its own, then your pages under Ass
   assert.deepEqual([...new Set(items.map((x) => x.group))], [undefined, 'Studio', 'Assets', 'Browse']);
   assert.deepEqual(items.filter((x) => !x.group).map((x) => x.href), ['/app']);
   assert.deepEqual(items.filter((x) => x.group === 'Assets').map((x) => x.key), ['library', 'brandKit', 'credits', 'chat', 'templates']);
-  assert.deepEqual(items.filter((x) => x.group === 'Browse').map((x) => x.href), ['/models', '/editors', '/pricing', '/guides', '/mcp', '/developers', '/#faq']);
+  assert.deepEqual(items.filter((x) => x.group === 'Browse').map((x) => x.href), ['/models', '/editors', '/pricing', '/guides', '/benchmark', '/mcp', '/developers', '/#faq']);
 });
 
 test('off: a studio row without a key hides none of the public pages', () => {
