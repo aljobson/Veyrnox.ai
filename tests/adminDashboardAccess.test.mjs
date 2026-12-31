@@ -80,6 +80,7 @@ const ROUTES = [
     ['support GET', '../app/api/v1/admin/support/route.js', 'GET', '/api/v1/admin/support', undefined],
     ['support POST', '../app/api/v1/admin/support/route.js', 'POST', '/api/v1/admin/support', {action:'reply',ticket:USER,body:'Test reply',reason:'support-reply'}],
     ['affiliates GET', '../app/api/v1/admin/affiliates/route.js', 'GET', '/api/v1/admin/affiliates', undefined],
+    ['affiliates POST', '../app/api/v1/admin/affiliates/route.js', 'POST', '/api/v1/admin/affiliates', { action: 'payment', creator: USER, amount_cents: 100, reference: 'transfer-01', reason: 'Sent' }],
     ['revenue GET', '../app/api/v1/admin/revenue/route.js', 'GET', '/api/v1/admin/revenue', undefined],
     ['endpoints GET', '../app/api/v1/admin/endpoints/route.js', 'GET', '/api/v1/admin/endpoints', undefined],
     ['permissions GET', '../app/api/v1/admin/permissions/route.js', 'GET', '/api/v1/admin/permissions', undefined],
