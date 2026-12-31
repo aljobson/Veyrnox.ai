@@ -6571,6 +6571,8 @@ export default {
   "editorSimple.done": "完了",
   "editorSimple.more": "その他",
   "editorSimple.addTitle": "動画に追加",
+  "editorSimple.photosHint": "このデバイスから",
+  "editorSimple.filesHint": "このデバイスまたはクラウド",
   "editorSimple.aiTitle": "コマンドを入力",
   "editorSimple.moreTitle": "その他",
   "editorSimple.close": "閉じる",

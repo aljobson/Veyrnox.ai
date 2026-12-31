@@ -28,6 +28,8 @@ import { useAnnouncement } from '../../lib/useAnnouncement';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { addPending } from '../../lib/editorGenerationReturns';
 import { placeTitle } from '../../lib/editorTitlePlacement'; import { titlePlace } from '../../../../../app/veyrnox/_lib/editorTitleLayer.mjs';
+import { timelineRows } from '../../lib/editorTimelineLayout';
+import { addToRow } from '../../lib/editorAddToRow';
 import { clampFrame, insertMediaAt } from '../../lib/editorInsertMedia';
 import { libraryStems, type EditorStem } from '../../lib/editorStems';
 import { kindOf, type Kind } from '../../lib/media';
@@ -115,11 +117,6 @@ type PickedEditorAsset = { uri: string; fileName?: string | null; name?: string;
 type FullEditorProps = { projectId: string; jobId?: string; cuts?: readonly Cut[] | null; startAdvanced?: boolean; startBestCut?: boolean; startAdd?: boolean };
 const MAX_PICKED = 12;
 type Placed = { trackId: string; end: number };
-/** What the + on a track offers: only things that can go on that track. */
-const ADD_TO_ROWS: Record<'video' | 'audio', readonly string[]> = {
-    video: ['library-video', 'library-image', 'photos', 'files', 'asset-packs'],
-    audio: ['add-sound', 'music', 'voiceover', 'library-audio', 'files', 'asset-packs'],
-};
 /** The editor is always dark. Shared text, buttons and chips follow this too, so they stay readable when the phone is light. */
 export function FullEditorScreen(props: FullEditorProps) {
     const { settings } = useAppearance();
@@ -132,7 +129,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const [voiceoverAt, setVoiceoverAt] = useState<number | null>(null);
     const [assetPackAt, setAssetPackAt] = useState<number | null>(null);
     const [targetTrackId, setTargetTrackId] = useState<string | null>(null), [swapTarget, setSwapTarget] = useState<Selection | null>(null);
-    const [addTo, setAddTo] = useState<{ kind: 'video' | 'audio'; trackId: string } | null>(null);
+    const [addTo, setAddTo] = useState<{ kind: TrackKind; trackId: string } | null>(null);
     const [voiceoverMessage, setVoiceoverMessage] = useState<string | null>(null); useAnnouncement(voiceoverMessage); const onVoiceoverAdded = () => {
         setVoiceoverMessage(t('editorVoiceover.added')); setVoiceoverAt(null); };
     const [exportVisible, setExportVisible] = useState(false);
@@ -236,7 +233,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions(); const insets = useContext(SafeAreaInsetsContext), barHeight = useContext(BottomBarHeight);
     const topInset = editorTopInset(Platform.OS, insets?.top, windowHeight);
     const budget = editorLayoutBudget({ windowWidth, windowHeight, fontScale, topInset, bottomInset: barHeight || (insets?.bottom ?? 0),
-        trackCount: document ? timelineOf(document.timeline).tracks.length : 1 });
+        trackCount: document ? timelineOf(document.timeline).tracks.length : 1, soundRows: document ? timelineRows(timelineOf(document.timeline), {}).filter(row => row.sound).length : 0 });
     const { sheetBottom, sheetHeight, previewHeight: openPanelPreview, workspaceRef, onWorkspaceLayout, onPictureLayout } = useOpenPanelLayout(windowHeight, topInset);
     const previewHeight = advanced ? budget.previewHeight : openPanelPreview;
     const timeline = timelineOf(document?.timeline);
@@ -439,7 +436,9 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         if ('refused' in edit) setProblem(t(edit.refused.key, edit.refused.params)); else applyTimeline(edit.timeline);
     };
     const patchSelected = (patch: Partial<Clip & TextClip>) => { if (!selection) return; applyTimeline(updateClip(timeline, selection, patch)); };
-    const adjustStart = (delta: number) => { if (selection) { const next = moveItems(timeline, [selection], selection, delta, undefined, false, frameStore.get()); if (next) applyTimeline(next);
+    const adjustStart = (delta: number) => { if (selection) { const next = moveItems(timeline, [selection], selection, delta, undefined, false, frameStore.get());
+        // With a clip right beside it there is nowhere to go, and nothing must not become a step to undo.
+        if (next && clipAt(next, selection)?.start !== clipAt(timeline, selection)?.start) applyTimeline(next);
         } };
     const adjustLength = (delta: number) => { if (selection) { const next = trimItem(timeline, selection, 'out', delta, false, frameStore.get(), advanced ? ripple : 'lane'); if (next)
         applyTimeline(next); } };
@@ -669,8 +668,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'library-video', icon: 'video', label: t('editor.libraryvideo'), disabled: libraryPending || replacing, onPress: () => { leaveInsertTray(); setLibraryKind('video'); } },
         { id: 'library-image', icon: 'image', label: t('editor.libraryimage'), disabled: libraryPending || replacing, onPress: () => { leaveInsertTray(); setLibraryKind('image'); } },
         { id: 'library-audio', icon: 'audio', label: t('editor.libraryaudio'), disabled: libraryPending || replacing, onPress: () => { leaveInsertTray(); setLibraryKind('audio'); } },
-        { id: 'photos', icon: 'image', label: t('editor.photosvideos'), disabled: replacing, afterClose: true, onPress: () => { leaveInsertTray(); void choosePhotos(); } },
-        { id: 'files', icon: 'folder', label: t('editor.files'), disabled: replacing || fileImport.status === 'waiting', afterClose: true, onPress: () => { leaveInsertTray(); void chooseFiles(); } },
+        { id: 'photos', icon: 'image', label: t('editor.photosvideos'), hint: t('editorSimple.photosHint'), disabled: replacing, afterClose: true, onPress: () => { leaveInsertTray(); void choosePhotos(); } },
+        { id: 'files', icon: 'folder', label: t('editor.files'), hint: t('editorSimple.filesHint'), disabled: replacing || fileImport.status === 'waiting', afterClose: true, onPress: () => { leaveInsertTray(); void chooseFiles(); } },
         { id: 'asset-packs', icon: 'squares', label: t('editorPack.title'), disabled: replacing, onPress: () => { leaveInsertTray(); openAssetPacks(); } },
         ...(VOICEOVER_AVAILABLE ? [{ id: 'voiceover', icon: 'microphone', label: t('editorVoiceover.open'), hint: t('editorSimple.voiceoverHint'), disabled: replacing, onPress: () => { setPlaying(false);
             setVoiceoverAt(clampFrame(frameStore.get())); setVoiceoverMessage(null); } }] : []), ]; const aiRows: SheetRow[] = [
@@ -761,14 +760,11 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         setPlaying(false); setSwapTarget(null);
         const target = timeline.tracks.find(track => track.id === trackId && track.kind === kind && !track.locked);
         if (!target) { setProblem(t('editor.unlockoraddatrackfirst', { value1: kind })); return; }
-        if (kind === 'text') { addTextToTrack(trackId); setPanelOpen(true); return; }
-        setTargetTrackId(trackId);
-        if (advanced) { setLibraryKind(kind); return; }
         // A sheet over the timeline, not the tool row: a row slides the tracks up under the finger that just tapped +.
-        setPanelOpen(false); setAddTo({ kind, trackId }); if (sheet === 'add') setSheet(null);
+        setTargetTrackId(trackId); setPanelOpen(false); setAddTo({ kind, trackId }); if (sheet === 'add') setSheet(null);
     };
-    const addToRows: SheetRow[] = !addTo ? [] : [...(addTo.kind === 'audio' ? soundRows : []), ...addRows]
-        .filter((row, index, rows) => ADD_TO_ROWS[addTo.kind].includes(row.id) && rows.findIndex(other => other.id === row.id) === index)
+    const addToRows: SheetRow[] = !addTo ? [] : addToRow(addTo.kind, [...soundRows, ...addRows,
+        { id: 'add-text', icon: 'textSize', label: t('editor.addText'), onPress: () => { setTargetTrackId(null); addTextToTrack(addTo.trackId); setPanelOpen(true); } }])
         .map(row => ({ ...row, afterClose: true, onPress: () => { setTargetTrackId(addTo.trackId); row.onPress(); setSheet(null); } }));
     const brandProps = { title: t('editor.brandkit'), body: t('editor.managelogosfontscoloursandapprovedassets'),
         action: t('editor.openBrandkit'), onPress: () => void openWorkflow('/brand-kit') };

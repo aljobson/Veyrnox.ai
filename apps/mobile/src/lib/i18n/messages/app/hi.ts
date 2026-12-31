@@ -6655,6 +6655,8 @@ export default {
   "editorSimple.done": "हो गया",
   "editorSimple.more": "और",
   "editorSimple.addTitle": "अपने वीडियो में जोड़ें",
+  "editorSimple.photosHint": "इस डिवाइस से",
+  "editorSimple.filesHint": "यह डिवाइस या क्लाउड स्टोरेज",
   "editorSimple.aiTitle": "कमांड लिखें",
   "editorSimple.moreTitle": "और",
   "editorSimple.close": "बंद करें",

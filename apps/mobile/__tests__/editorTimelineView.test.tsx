@@ -66,21 +66,36 @@ test('positions clips and playhead in a single scroller and scrubs on grant and 
     expect(onSeek.mock.calls).toEqual([[60], [80]]); expect(node('timeline-ruler').props.onResponderTerminationRequest()).toBe(false);
     await call('timeline-ruler', 'onResponderRelease'); expect(onApply).not.toHaveBeenCalled();
 });
-test('renders decoded audio peaks behind clip labels without adding accessibility noise', async () => {
-    await render([], false, undefined, undefined, undefined, { v1: [0, .25, 1] });
-    const waveform = node('waveform-v1');
-    expect(waveform.props.accessibilityElementsHidden).toBe(true);
-    expect(waveform.props.importantForAccessibility).toBe('no-hide-descendants');
-    const bars = waveform.children.map((bar: any) => StyleSheet.flatten(bar.props.style));
-    expect([...new Set(bars.map((bar: any) => bar.height))]).toEqual([2, 8, 30]);
+const film = () => ({ ...timeline, media: { m: { ...timeline.media.m, hasAudio: true } } });
+const show = (value: Timeline, waveforms?: Readonly<Record<string, readonly number[]>>) => act(async () => root.render(<EditorTimeline timeline={value} selections={[]} ppf={2} total={300} frame={0}
+    playing={false} snap={false} onSeek={onSeek} onSelect={onSelect} onApply={onApply} onViewport={onViewport} waveforms={waveforms} />));
+test('a video shows its sound on a row of its own under it, without adding accessibility noise', async () => {
+    await show(film(), { v1: [0, .25, 1] });
+    expect(StyleSheet.flatten(node('sound-v1').props.style)).toMatchObject({ left: 120, width: 178, top: 53, height: 28 });
+    expect(StyleSheet.flatten(node('lane-video-0').props.style).height).toBe(88);
+    expect(StyleSheet.flatten(node('timeline-playhead').props.style).height).toBe(288);
+    expect(node('sound-v1').props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
+    const bars = node('waveform-v1').children.map((bar: any) => StyleSheet.flatten(bar.props.style));
+    expect([...new Set(bars.map((bar: any) => bar.height))]).toEqual([2, 6, 22]);
     // The clip is 178 points wide: the sound runs to its end, not to wherever the bars happen to stop.
     expect(bars.at(-1).left).toBeGreaterThan(165);
+    expect(node('clip-v1').queryAll(n => n.props.testID === 'waveform-v1')).toHaveLength(0);
+});
+test('the sound row is there before the sound has been read, and goes when the file has none', async () => {
+    await show(film()); expect(node('sound-v1')).toBeDefined(); expect(node('waveform-v1')).toBeUndefined();
+    await show(film(), { v1: [] }); expect(node('sound-v1')).toBeUndefined();
+    expect(StyleSheet.flatten(node('lane-video-0').props.style).height).toBe(56);
+});
+test('tapping the sound row picks its video, and dragging it moves the two together', async () => {
+    await show(film()); await call('sound-v1', 'onResponderGrant'); await call('sound-v1', 'onResponderRelease'); expect(onSelect).toHaveBeenCalledWith(selected);
+    await call('sound-v1', 'onResponderGrant'); await act(async () => jest.advanceTimersByTime(300)); await call('sound-v1', 'onResponderMove', event(40));
+    const at = (id: string) => StyleSheet.flatten(node(id).props.style).transform;
+    expect(at('sound-v1')).toEqual([{ translateX: 40 }, { translateY: 0 }]); expect(at('clip-v1')).toEqual(at('sound-v1'));
+    await call('sound-v1', 'onResponderRelease', event(40)); expect(onApply.mock.calls[0][0].video[0]).toMatchObject({ start: 80, trackId: 'video-0' });
 });
 test('a picture whose sound was moved out shows no sound of its own', async () => {
-    const silent = { ...timeline, video: timeline.video.map(clip => clip.id === 'v1' ? { ...clip, volume: 0 } : clip) };
-    await act(async () => root.render(<EditorTimeline timeline={silent} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
-        onSelect={onSelect} onApply={onApply} onViewport={onViewport} waveforms={{ v1: [0, .25, 1] }} />));
-    expect(root.container.queryAll((item: any) => item.props.testID === 'waveform-v1')).toHaveLength(0);
+    await show({ ...film(), video: timeline.video.map(clip => ({ ...clip, volume: 0 })) }, { v1: [0, .25, 1] });
+    expect(node('sound-v1')).toBeUndefined(); expect(node('waveform-v1')).toBeUndefined();
 });
 test('a sound turned all the way down keeps its waveform, so it can still be found and edited', async () => {
     const quiet: Timeline = { ...timeline, audio: [{ id: 'a1', start: 0, len: 90, in: 0, mediaId: 'm', trackId: 'audio-0', volume: 0 }] };
@@ -133,7 +148,7 @@ test('taps select while movement before hold yields to scrolling', async () => {
     expect(onApply).not.toHaveBeenCalled(); expect(playSelection).not.toHaveBeenCalled(); expect(onSelect).not.toHaveBeenCalled();
 });
 test.each([[6, 100], [7, 93]])('hold move snaps at distance %s and commits once', async (distance, expected) => {
-    timeline.video.push({ ...timeline.video[0], id: 'v2', start: 100, len: 10 });
+    timeline.video.push({ ...timeline.video[0], id: 'v2', start: 100, len: 10, trackId: 'video-2' });
     await render([], true); await call('clip-v1', 'onResponderGrant'); await act(async () => jest.advanceTimersByTime(300));
     expect(onSelect).toHaveBeenCalledWith(selected); expect(node('clip-v1').props.onResponderTerminationRequest()).toBe(false);
     const move = event((40 - distance) * 2);
@@ -142,10 +157,54 @@ test.each([[6, 100], [7, 93]])('hold move snaps at distance %s and commits once'
     await call('clip-v1', 'onResponderRelease', move);
     expect(onApply).toHaveBeenCalledTimes(1); expect(onApply.mock.calls[0][0].video[0].start).toBe(expected);
 });
-test.each([[56, false, 'video-0'], [168, false, 'video-2'], [168, true, 'video-0']])('resolves interleaved row at dy %s with target locked %s', async (dy, locked, expected) => {
+test.each([[168, false, 'video-2'], [168, true, 'video-0']])('resolves interleaved row at dy %s with target locked %s', async (dy, locked, expected) => {
     timeline.tracks[3].locked = locked; await render(); await call('clip-v1', 'onResponderGrant'); await act(async () => jest.advanceTimersByTime(300));
     await call('clip-v1', 'onResponderMove', event(20, dy)); await call('clip-v1', 'onResponderRelease', event(20, dy));
     expect(onApply.mock.calls[0][0].video[0]).toMatchObject({ start: 70, trackId: expected });
+});
+test('a held video follows the finger, shows where it will land, and opens a video row on the sound row', async () => {
+    const at = () => StyleSheet.flatten(node('clip-v1').props.style);
+    await render(); expect(at().transform).toBeUndefined();
+    await call('clip-v1', 'onResponderGrant'); await act(async () => jest.advanceTimersByTime(300));
+    await call('clip-v1', 'onResponderMove', event(20, 50));
+    expect(at().transform).toEqual([{ translateX: 20 }, { translateY: 50 }]);
+    expect(node('trim-v1-in')).toBeUndefined();
+    const landing = () => StyleSheet.flatten((node('timeline-ghost').children[0] as any).props.style);
+    expect(landing()).toMatchObject({ left: 140, top: 32 + 56 + 6 });
+    await call('clip-v1', 'onResponderMove', event(24, 60)); expect(at().transform).toEqual([{ translateX: 24 }, { translateY: 60 }]);
+    await call('clip-v1', 'onResponderRelease', event(24, 60));
+    const saved = onApply.mock.calls[0][0] as Timeline;
+    expect(saved.tracks.map(track => track.kind)).toEqual(['video', 'video', 'audio', 'text', 'video']);
+    expect(saved.video[0]).toMatchObject({ start: 72, trackId: saved.tracks[1].id });
+    expect(onApply).toHaveBeenCalledTimes(1); expect(at().transform).toBeUndefined();
+});
+test('rows are found under the finger when a sound row is above them', async () => {
+    await show(film()); await call('clip-v1', 'onResponderGrant'); await act(async () => jest.advanceTimersByTime(300));
+    // 60 down from the picture is still its own sound row; 90 down is the audio row.
+    await call('clip-v1', 'onResponderMove', event(0, 60)); expect(StyleSheet.flatten((node('timeline-ghost').children[0] as any).props.style)).toMatchObject({ left: 120, top: 32 + 6 });
+    await call('clip-v1', 'onResponderMove', event(0, 90)); expect(StyleSheet.flatten((node('timeline-ghost').children[0] as any).props.style)).toMatchObject({ top: 32 + 88 + 6 });
+    await call('clip-v1', 'onResponderRelease', event(0, 90)); expect(onApply.mock.calls[0][0].tracks[1].kind).toBe('video');
+});
+test('holding a clip and letting go where it was saves nothing', async () => {
+    await render(); await call('clip-v1', 'onResponderGrant'); await act(async () => jest.advanceTimersByTime(300));
+    await call('clip-v1', 'onResponderRelease'); expect(onApply).not.toHaveBeenCalled();
+});
+test('below the last row the timeline opens a place for the clip while it is held there', async () => {
+    const tall = () => StyleSheet.flatten(node('timeline-playhead').props.style).height;
+    await render(); const before = tall(); await call('clip-v1', 'onResponderGrant'); await act(async () => jest.advanceTimersByTime(300));
+    await call('clip-v1', 'onResponderMove', event(0, 400));
+    expect(StyleSheet.flatten((node('timeline-ghost').children[0] as any).props.style)).toMatchObject({ top: 32 + 4 * 56 + 6 }); expect(tall()).toBe(before + 56);
+    await call('clip-v1', 'onResponderTerminate'); expect(tall()).toBe(before); expect(onApply).not.toHaveBeenCalled();
+});
+test('a finger that only trembles while holding does not snap the clip somewhere else', async () => {
+    timeline.video.push({ ...timeline.video[0], id: 'v2', start: 153, len: 10 });
+    await render([], true); await call('clip-v1', 'onResponderGrant'); await act(async () => jest.advanceTimersByTime(300));
+    await call('clip-v1', 'onResponderMove', event(2, 1)); await call('clip-v1', 'onResponderRelease', event(1, 1)); expect(onApply).not.toHaveBeenCalled();
+});
+test('Move later swaps with the next clip when there is no room between them', async () => {
+    timeline.video = [{ ...timeline.video[0], start: 0 }, { ...timeline.video[0], id: 'v2', start: 90 }];
+    await render(); await call('clip-v1', 'onAccessibilityAction', { nativeEvent: { actionName: 'moveLater' } } as any);
+    expect(onApply.mock.calls[0][0].video.map((clip: any) => clip.start)).toEqual([90, 0]);
 });
 // QA 8.7: the 3 pt bar was centred in its 44 pt touch area, so it sat over the first letter of the caption.
 test('each trim bar sits on its own edge of the clip, not 20 pt inside it', async () => {

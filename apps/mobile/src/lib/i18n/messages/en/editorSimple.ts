@@ -29,6 +29,8 @@ export default {
     "editorSimple.done": "Done",
     "editorSimple.more": "More",
     "editorSimple.addTitle": "Add to your video",
+    "editorSimple.photosHint": "From this device",
+    "editorSimple.filesHint": "This device or cloud storage",
     "editorSimple.aiTitle": "Type a command",
     "editorSimple.moreTitle": "More",
     "editorSimple.close": "Close",

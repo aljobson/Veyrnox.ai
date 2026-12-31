@@ -6740,6 +6740,8 @@ export default {
   "editorSimple.done": "Listo",
   "editorSimple.more": "Más",
   "editorSimple.addTitle": "Añadir a tu vídeo",
+  "editorSimple.photosHint": "Desde este dispositivo",
+  "editorSimple.filesHint": "Este dispositivo o la nube",
   "editorSimple.aiTitle": "Escribe un comando",
   "editorSimple.moreTitle": "Más",
   "editorSimple.close": "Cerrar",

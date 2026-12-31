@@ -6656,6 +6656,8 @@ export default {
   "editorSimple.done": "Fertig",
   "editorSimple.more": "Mehr",
   "editorSimple.addTitle": "Zu deinem Video hinzufügen",
+  "editorSimple.photosHint": "Von diesem Gerät",
+  "editorSimple.filesHint": "Dieses Gerät oder Cloud-Speicher",
   "editorSimple.aiTitle": "Befehl eingeben",
   "editorSimple.moreTitle": "Mehr",
   "editorSimple.close": "Schließen",
