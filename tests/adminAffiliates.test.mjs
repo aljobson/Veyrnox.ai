@@ -30,10 +30,10 @@ test('affiliate API validates filters, protects mutations and forwards only trus
     }
     return Response.json(reply);
   });
-  for (const query of ['?creator=x','?page=1','?history=payouts','?days=9&days=4','?creator='+creator+'&page=-1','?creator='+creator+'&history=all']) {
+  for (const query of ['?creator=x','?page=1','?history=payments','?days=9&days=4','?creator='+creator+'&page=-1','?creator='+creator+'&history=all']) {
     assert.equal((await get(query)).status,400);
   }
-  const payment={ action:'payout',creator,reference:'TR-123',amount_cents:301,reason:'Sent' };
+  const payment={ action:'payment',creator,reference:'TR-123',amount_cents:301,reason:'Sent' };
   assert.equal((await post(payment,{})).status,401);
   assert.equal((await post(payment,{...headers,'x-veyrnox-auth-mfa-at':''})).status,403);
   assert.equal((await post(payment)).status,403);
@@ -42,7 +42,11 @@ test('affiliate API validates filters, protects mutations and forwards only trus
     assert.equal((await post({...payment,...change})).status,400);
   }
   assert.equal(calls.length,0);
-  assert.equal((await get('?creator='+creator+'&history=payouts&page=2')).status,200);
+  reply={ok:true,history:'payouts'};
+  const history=await get('?creator='+creator+'&history=payments&page=2');
+  assert.equal(history.status,200);
+  assert.equal((await history.json()).history,'payments');
+  reply={ok:true};
   assert.deepEqual(calls[0].args,{p_auth_id:actor,p_creator:creator,p_history:'payouts',p_page:2,p_days:30,p_limit:50});
   assert.equal((await post({action:'enroll',email:'example@test.invalid',rate_bps:1250,reason:'New'})).status,200);
   assert.equal((await post({action:'rate',creator,expected_rate:1250,rate_bps:0,reason:'Pause'})).status,200);
@@ -51,6 +55,7 @@ test('affiliate API validates filters, protects mutations and forwards only trus
   assert.equal(response.headers.get('cache-control'),'no-store');
   const {name,args}=calls.at(-1);
   assert.equal(name,'admin_affiliate_change');
+  assert.equal(args.p_action,'payout');
   assert.equal(args.p_auth_id,actor);
   assert.equal(args.p_creator,creator);
   assert.equal(args.p_amount_cents,301);
@@ -68,6 +73,6 @@ test('affiliate API validates filters, protects mutations and forwards only trus
     reply={ok:false,code};
     const failure=await post(payment);
     assert.equal(failure.status,409);
-    assert.deepEqual(await failure.json(),{error:code});
+    assert.deepEqual(await failure.json(),{error:code === 'duplicate_payout' ? 'duplicate_payment' : code});
   }
 });

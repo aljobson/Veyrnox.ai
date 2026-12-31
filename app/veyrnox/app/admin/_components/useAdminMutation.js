@@ -3,9 +3,9 @@ import { useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { adminError } from './AdminPanel';
 const COPY = {
-  affiliate_unavailable: 'Use the account email of another active Veyrnox user.',
+  affiliate_unavailable: 'Use the account email of another active Veyrnox.ai user.',
   affiliate_changed: 'This creator is already enrolled or their rate changed. Refresh to check the current rate.',
-  duplicate_payout: 'That transfer reference has already been recorded. Check payout history.',
+  duplicate_payment: 'That transfer reference has already been recorded. Check payment history.',
   insufficient_commission: 'The payment exceeds the available balance. Refresh and check for refunds or other payments.',
   ticket_erased: 'This account was erased. The ticket is read-only.',
   ticket_not_found: 'The ticket no longer exists. Return to the inbox.',

@@ -488,7 +488,7 @@
       "path": "app/veyrnox/app/admin/affiliates/page.js",
       "rule": "per-lane-byte-compare-array",
       "blaVersion": "3.0.1",
-      "sha256": "cf364a99de8351e913e3bac6fb69ed084720b03bfccb3023428b25659fd625ef",
+      "sha256": "9dcf1c6ccce954220c07a1cb4060ac3689133ff1cfe576f9ec35dd26ce4252ab",
       "count": 1,
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",

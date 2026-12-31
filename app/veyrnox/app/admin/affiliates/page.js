@@ -10,7 +10,7 @@ export default function Page() {
   const [detail,setDetail] = useState(null);
   const params = new URLSearchParams({ days, limit: 50, ...detail });
   return <><AppNav /><Main><AdminPanel title="Affiliates" endpoint={'/admin/affiliates?' + params}
-    description="Track creator sales, check commissions and record payments sent outside Veyrnox.">
+    description="Track creator sales, check commissions and record payments sent outside Veyrnox.ai.">
     {(data,refresh,offline) => <>
       {Array.isArray(data.creators)
         ? <Creators data={data} refresh={refresh} offline={offline} detail={detail} setDetail={setDetail} />

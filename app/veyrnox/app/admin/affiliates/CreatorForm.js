@@ -4,21 +4,21 @@ import { adminControl } from '../_components/AdminPanel';
 import { useAdminMutation } from '../_components/useAdminMutation';
 import { usd } from '../../../_lib/adminCharts.mjs';
 
-const labels = { enroll: 'Add creator', rate: 'Save rate', payout: 'Record payment' };
+const labels = { enroll: 'Add creator', rate: 'Save rate', payment: 'Record payment' };
 const field = adminControl + ' w-full min-w-0';
 const hundredths = value => Math.round(Number(value) * 100);
 
 export function CreatorForm({ action, creator, offline, cancel, saved }) {
   const mutation = useAdminMutation('/admin/affiliates', saved);
   const [rate,setRate] = useState(creator ? creator.rate_bps / 100 : '');
-  const payout = action === 'payout';
+  const payment = action === 'payment';
   function submit(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const body = { action, reason: form.get('reason').trim() };
     if (action === 'enroll') body.email = form.get('email').trim();
     else body.creator = creator.user_id;
-    if (payout) {
+    if (payment) {
       body.amount_cents = hundredths(form.get('amount'));
       body.reference = form.get('reference').trim();
     } else {
@@ -29,15 +29,15 @@ export function CreatorForm({ action, creator, offline, cancel, saved }) {
   }
   return <form onSubmit={submit} className="mt-5 rounded-2xl border border-vx-border bg-vx-panel p-5">
     <h3 className="break-words font-vx text-lg font-bold">{labels[action]}{creator && ' · ' + creator.email}</h3>
-    <p className="mt-2 text-sm text-vx-fg-body">{payout
+    <p className="mt-2 text-sm text-vx-fg-body">{payment
       ? 'Only record a completed transfer. This entry is permanent and does not send money.'
       : 'Rates apply to future purchases by referred customers, including renewals. Existing earnings stay at their original rate.'}
       {action === 'rate' && ' Set the rate to 0% to pause new commissions.'}</p>
     <fieldset disabled={mutation.pending} className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">
-      {action === 'enroll' && <label>Veyrnox account email
+      {action === 'enroll' && <label>Veyrnox.ai account email
         <input className={field} type="email" name="email" required maxLength={320} autoComplete="off" />
       </label>}
-      {payout ? <>
+      {payment ? <>
         <label>Amount sent in USD · up to {usd(creator.balance_cents)}
           <input className={field} name="amount" type="number" min="0.01" max={creator.balance_cents / 100} step="0.01" required />
         </label>
@@ -52,7 +52,7 @@ export function CreatorForm({ action, creator, offline, cancel, saved }) {
       <label className="sm:col-span-2">Reason for the change
         <input name="reason" className={field} required maxLength={500} placeholder="Leave out bank details and secrets" />
       </label>
-      {payout && <label className="flex items-center gap-3 sm:col-span-2">
+      {payment && <label className="flex items-center gap-3 sm:col-span-2">
         <input type="checkbox" required className="size-5" />I already sent this payment to the creator.
       </label>}
       <p className="text-sm text-vx-fg-muted sm:col-span-2">Verify your authenticator below within five minutes of saving.</p>

@@ -42,7 +42,7 @@ function Directory({ creators, open, start, writable, offline }) {
       {writable && <button type="button" className={primary + ' sm:ml-auto'} disabled={offline} onClick={() => start('enroll')}>+ Add creator</button>}
     </div>
     <AdminTable title={'Creators (' + rows.length + ')'} rows={rows}
-      empty={creators.length ? 'No creators match these filters.' : 'No affiliate partners yet. An owner can add a creator using their Veyrnox account email.'}
+      empty={creators.length ? 'No creators match these filters.' : 'No affiliate partners yet. An owner can add a creator using their Veyrnox.ai account email.'}
       columns={[
         { key:'email',label:'Creator',render:(email,c) => <button type="button" className="min-h-11 text-left text-vx-accent underline" onClick={() => open(c.user_id)}>
           {email || c.code}<span className="block font-mono text-xs text-vx-fg-muted">{c.code}</span></button> },
@@ -81,8 +81,8 @@ function History({ data, navigate }) {
   ];
   return <>
     <div className="mt-7 flex flex-wrap gap-2">
-      {['sales','payouts'].map(tab => <button type="button" className={tab === history ? primary : adminControl} key={tab}
-        aria-pressed={tab === history} onClick={() => navigate(tab,0)}>{tab === 'sales' ? 'Sales' : 'Payouts'}</button>)}
+      {['sales','payments'].map(tab => <button type="button" className={tab === history ? primary : adminControl} key={tab}
+        aria-pressed={tab === history} onClick={() => navigate(tab,0)}>{tab === 'sales' ? 'Sales' : 'Payments'}</button>)}
     </div>
     <AdminTable title={sales ? 'Attributed purchases' : 'Payment history'} rows={rows.slice(0,25)} columns={columns}
       empty={sales ? 'No purchases recorded during active partnership periods.' : 'No payments recorded yet.'} />
@@ -103,8 +103,8 @@ export function Creators({ data, refresh, offline, detail, setDetail }) {
   function start(next) { setNotice(''); setAction(next); }
   async function saved() {
     setAction(null);
-    setNotice({ enroll:'Creator added. Select their email to copy the referral link.', rate:'Commission rate updated.', payout:'Payment recorded.' }[action]);
-    if (action === 'payout' && (data.history !== 'payouts' || data.page !== 0)) setDetail({ creator:creator.user_id,history:'payouts',page:0 });
+    setNotice({ enroll:'Creator added. Select their email to copy the referral link.', rate:'Commission rate updated.', payment:'Payment recorded.' }[action]);
+    if (action === 'payment' && (data.history !== 'payments' || data.page !== 0)) setDetail({ creator:creator.user_id,history:'payments',page:0 });
     else await refresh();
   }
   const waiting = detail && (detail.creator !== data.creator || detail.page !== data.page || detail.history !== data.history);
@@ -122,7 +122,7 @@ export function Creators({ data, refresh, offline, detail, setDetail }) {
       {creator.code && creator.enabled && <LinkButton code={creator.code} />}
       {writable && !action && <>
         <button className={adminControl} disabled={offline} onClick={() => start('rate')}>Change rate</button>
-        <button className={primary} disabled={offline || creator.balance_cents <= 0} onClick={() => start('payout')}>Record payment</button>
+        <button className={primary} disabled={offline || creator.balance_cents <= 0} onClick={() => start('payment')}>Record payment</button>
       </>}
     </div>}
     {writable && action && (creator || action === 'enroll') && <CreatorForm key={action} action={action} creator={creator}

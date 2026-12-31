@@ -90,7 +90,7 @@ The page and the app build can go out before the switch: until then the account 
 
 ## Amendment 2 (2026-12-31) · Creator partnerships in Admin
 
-Migration `0788_admin_affiliates` adds a separate USD report and a record of payments sent outside Veyrnox. The admin panel never sends money.
+Migration `0788_admin_affiliates` adds a separate USD report and a record of payments sent outside Veyrnox.ai. The admin panel never sends money.
 Creators use their existing referral link. Their ordinary referral Credit rewards continue under the rules above, so account for both costs.
 
 - An owner enrolls an existing account and sets its percentage. Each change adds a dated rate. Zero pauses new commissions.
