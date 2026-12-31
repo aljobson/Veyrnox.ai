@@ -25,3 +25,7 @@ A Publish Plan becomes active only from a Stripe payment event (`start_social_pu
 ## Amendment 1 (2026-11-01): a lapsed comp no longer blocks or flags a real subscription
 
 QA review found that the lapsed comp row stayed `active`, so a later Stripe start returned `SUBSCRIPTION_ALREADY_ACTIVE` and a later Stripe or store event stored the paid row as `flagged` (the store path after the store had charged). Migration 0424 adds `end_lapsed_social_publish_comps(user_id)`, which ends comp rows whose `current_period_end` has passed, and calls it first in `start_social_publish_subscription`, `apply_social_publish_subscription_event`, `apply_store_publish_event` and `grant_social_publish_comp`, inside the same transaction and under the same lock. A live (unexpired) comp still blocks. Not applied anywhere; no comp has been granted in production.
+
+## Amendment 2 (2026-12-31): the same helper ends store plans that have run out
+
+`end_lapsed_social_publish_comps` now also ends a plan bought in the App Store or Google Play that has run out (migration 0793; ADR-0108 amendment 24 says when). Its name and callers are unchanged. It sets `ended_at` to the end of the period instead of the moment it runs.

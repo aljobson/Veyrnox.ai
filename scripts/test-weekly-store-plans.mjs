@@ -182,8 +182,8 @@ const cases = {
 async function replayChangesNothing() {
     const read = () => q("SELECT id, price_usd_cents, credits, active FROM public.credit_subscription_plans WHERE billing_interval='week' ORDER BY id");
     const before = await read();
-    // 0785 goes last: it holds the current store function, which 0776 would otherwise put back for the suites after this one.
-    for (const name of ['0776_weekly_store_plans', '0783_weekly_play_store_plans', '0785_late_store_renewal']) {
+    // 0793 goes last: it holds the current store function, which 0776 would otherwise put back for the suites after this one.
+    for (const name of ['0776_weekly_store_plans', '0783_weekly_play_store_plans', '0785_late_store_renewal', '0793_expired_store_plan']) {
         await c.query(await readFile(new URL(`../packages/db/schema/supabase/${name}.sql`, import.meta.url), 'utf8'));
     }
     assert.deepEqual(await read(), before);
