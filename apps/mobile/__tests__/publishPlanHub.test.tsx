@@ -4,21 +4,24 @@ import { createRoot, type Root } from 'test-renderer';
 import Publish from '../src/app/(app)/(tabs)/publish';
 import { UnlockCard } from '../src/components/UnlockCard';
 import { t } from '../src/lib/i18n';
+import { tokensForScheme } from '../src/theme';
 import { textOf } from './publishDepthTestHelpers';
 const mockBaseRequest = jest.fn(), mockBrandRequest = jest.fn();
 const mockBaseApi = { request: mockBaseRequest }, mockApi = { request: mockBrandRequest };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockBaseApi }) }));
 jest.mock('../src/lib/usePublishApi', () => ({ usePublishApi: () => mockApi }));
-jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'ready', publishActive: false, offerings: mockOfferings, canPurchase: false, canRestore: true, refreshSales: jest.fn() }) }));
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: jest.fn() }), useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]) }));
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'ready', publishActive: false, offerings: mockOfferings, canPurchase: mockCanPurchase, canRestore: true, refreshSales: jest.fn(), purchase: mockPurchase }) }));
+const mockPurchase = jest.fn();
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush }), useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]) }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('../src/components/VeyCardPeek', () => ({ VeyCardPeek: () => require('react').createElement(require('react-native').View, { testID: 'vey-peek' }), peekRoom: () => 37 }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
 void [useEffect, RN.Text, RN.View, RN.ScrollView, RN.ActivityIndicator, RN.Pressable, RN.StyleSheet, RN.RefreshControl];
-let mockOfferings: unknown = null;
+let mockOfferings: unknown = null, mockCanPurchase = false;
 let root: Root;
 beforeEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); jest.clearAllMocks(); mockOfferings = null;
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); jest.clearAllMocks(); mockOfferings = null; mockCanPurchase = false;
     mockBrandRequest.mockImplementation(async (url: string) => url.endsWith('/accounts') ? { brandRole: 'owner', planTier: 'publish', plansEnabled: true, accounts: [] } : { posts: [] });
     mockBaseRequest.mockImplementation(async () => ({ brands: [] }));
 });
@@ -119,4 +122,29 @@ test('a single plan on the locked-feature card has nothing to be recommended ove
     await showUnlock([publishPkg('annual', 100)]);
     expect(unlockCards()).toHaveLength(1);
     expect(textOf(root.container)).not.toContain(t('paywallOffer.recommended'));
+});
+
+test('the Publish tab draws its buying button as the main button on the card', async () => {
+    mockCanPurchase = true;
+    await offerPublish(storePlans);
+    const buy = root.container.queryAll(n => n.props.accessibilityLabel === t('unlock.subscribe') && !!n.props.onClick)[0];
+    expect(RN.StyleSheet.flatten(buy.props.style).backgroundColor).toBe(tokensForScheme('light').accent);
+});
+test.each([['plan.terms', '/legal/terms'], ['plan.privacy', '/legal/privacy']] as const)('the locked-feature card links to %s', async (label, route) => {
+    await showUnlock(storePlans);
+    const link = root.container.queryAll(n => n.props.accessibilityRole === 'link' && !!n.props.onClick && textOf(n) === t(label))[0];
+    await press(link);
+    expect(mockPush).toHaveBeenCalledWith(route);
+});
+test('the locked-feature card says while a purchase is running and when it has ended', async () => {
+    mockCanPurchase = true;
+    let finish!: (result: string) => void;
+    mockPurchase.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    mockOfferings = { all: { publish: { availablePackages: storePlans } } };
+    const onBusy = jest.fn();
+    await act(async () => root.render(<UnlockCard feature="calendar" onUnlocked={() => {}} onBusy={onBusy} />));
+    await press(root.container.queryAll(n => textOf(n) === t('unlock.subscribe') && !!n.props.onClick)[0]);
+    expect(onBusy).toHaveBeenLastCalledWith(true);
+    await act(async () => finish('cancelled'));
+    expect(onBusy).toHaveBeenLastCalledWith(false);
 });

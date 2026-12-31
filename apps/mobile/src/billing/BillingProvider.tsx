@@ -648,7 +648,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings, chargedNow, followCharged],
     );
     return <BillingContext.Provider value={value}>
-        <TrialPreview.Provider value={{ api, packages: generationPackages(offerings) }}>
+        <TrialPreview.Provider value={{ packages: generationPackages(offerings) }}>
             {children}
         </TrialPreview.Provider>
     </BillingContext.Provider>;

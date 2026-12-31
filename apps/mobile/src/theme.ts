@@ -348,6 +348,8 @@ export const text = rampFor(current);
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
 // Bottom padding at the end of a scrolling list or screen, so its last row clears the tab bar edge comfortably.
 export const LIST_END_PADDING = 32;
+// A passing message sits just above the tab bar (49 pt), clear of every screen's title.
+export const TOAST_ABOVE_TAB_BAR = 49 + space.md;
 export const radius = { sm: 6, md: 10, lg: 12, pill: 999 } as const;
 export const type = {
     caption: { fontSize: 12 },

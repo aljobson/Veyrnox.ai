@@ -287,3 +287,9 @@ The 15% stay offer could not be bought. The app looked for the App Store offer c
 - **Unchanged.** The button promises 15%, so a price outside 14.5% to 15.5% is still hidden. Retired Ultra plans still show no offer.
 
 **Known limit.** Apple's price steps leave some prices outside that range, including Starter monthly and Publish weekly and monthly in the US. Those subscribers do not see the offer.
+
+## Amendment 22 (2026-12-31): the trial is named before sign-up, and "Plan active" leaves by itself
+
+The offer shown before an account exists always said "Choose and pay for a plan", even when the store offered the three-day trial. It read the plan list through the app's signed-in client, which sends nothing without a session. It now reads the same public list, `GET /api/credit-subscription-plans`, with a plain request and no credentials. The trial is still named only when both the store and that list confirm it. If the list cannot be read, the old wording stands.
+
+After a plan opened the app, "Plan active." was placed above the page. It pushed every screen down and stayed until the next page change. It now floats just above the tab bar for five seconds. A screen reader is still moved to it, and while one is on the message stays until the page changes.

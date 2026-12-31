@@ -38,6 +38,7 @@ import { PaidPlanCards } from './paywall/PaidPlanCards';
 import { SixPillarGuide } from './paywall/SixPillarGuide';
 import { modalSafePadding } from '../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
+import { TOAST_ABOVE_TAB_BAR } from '../theme';
 import { captureEvent } from '../lib/analytics/events';
 import { useReducedMotionResolved } from './ui/useReducedMotion';
 import { modalAnimationType } from './ui/modalMotion';
@@ -168,6 +169,7 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
     // Only a verified entitlement opening the gate can replace the invoking
     // control as the focus destination. Credits alone also open the gate.
     const [confirmed, setConfirmed] = useState(false);
+    const hideConfirmation = useCallback(() => setConfirmed(false), []);
     const wasVisible = useRef(false);
     const success = useRef(false);
     const restore = useCallback(() => {
@@ -201,10 +203,10 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
     const [presented, setPresented] = useState(false);
     useLayoutEffect(() => { if (!show) setPresented(false); }, [show]);
     return <>
-        {confirmed && generationAccess && !show ? <PlanConfirmation /> : null}
         <GenerationAccessContext.Provider value={billing}>
             <WelcomeFlow.Provider value={welcome}>{children}</WelcomeFlow.Provider>
         </GenerationAccessContext.Provider>
+        {confirmed && generationAccess && !show ? <PlanConfirmation onDone={hideConfirmation} /> : null}
         <Modal visible={show} onDismiss={() => {
             if (navigating.current) return;
             restore();
@@ -215,8 +217,20 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
     </>;
 }
 
-function PlanConfirmation() {
+export const PLAN_CONFIRMATION_MS = 5000;
+
+// Floats over the page: in the page's own flow it pushed every screen down and stayed until the next navigation.
+function PlanConfirmation({ onDone }: { onDone: () => void }) {
     const insets = useOptionalSafeAreaInsets();
+    const styles = useThemedStyles(sheets);
+    useEffect(() => {
+        let live = true;
+        // A screen reader was moved here, so for its user the message stays until the page changes.
+        const timer = setTimeout(() => {
+            AccessibilityInfo.isScreenReaderEnabled().then(on => on, () => false).then(on => { if (live && !on) onDone(); });
+        }, PLAN_CONFIRMATION_MS);
+        return () => { live = false; clearTimeout(timer); };
+    }, [onDone]);
     const target = useRef<React.ComponentRef<typeof View>>(null);
     const focused = useRef(false);
     return <View testID="plan-active-confirmation" accessible accessibilityLabel={t('paywallOffer.active')}
@@ -225,8 +239,8 @@ function PlanConfirmation() {
                 focused.current = true;
                 AccessibilityInfo.sendAccessibilityEvent(target.current, 'focus');
             }
-        }} style={{ paddingTop: insets.top + 8, paddingBottom: 8, alignItems: 'center' }}>
-        <Text variant="callout">{t('paywallOffer.active')}</Text>
+        }} pointerEvents="none" style={[styles.confirmation, { bottom: insets.bottom + TOAST_ABOVE_TAB_BAR }]}>
+        <View style={styles.confirmationPill}><Text variant="callout" style={styles.fg}>{t('paywallOffer.active')}</Text></View>
     </View>;
 }
 
@@ -373,6 +387,8 @@ const sheets = themedStyles(p => {
     const c = offerColors(p);
     return {
         screen: { flex: 1, backgroundColor: c.canvas },
+        confirmation: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+        confirmationPill: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: c.outline, backgroundColor: c.canvas },
         scroll: { flex: 1 },
         content: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: OFFER.inset, paddingBottom: 24, gap: 20 },
         topBar: { alignItems: 'flex-end', backgroundColor: c.canvas, paddingBottom: 4 },

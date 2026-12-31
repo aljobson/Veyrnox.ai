@@ -20,7 +20,7 @@ import { postStatusLabel, targetStatusLabel } from '../../../lib/publish';
 import { ApiError } from '../../../lib/api';
 import { CALENDAR_STATUSES, type CalendarStatus, calendarErrorKey, countByDay, dayGroups, fetchCalendar, monthBounds, weekBounds, type CalendarPost } from '../../../lib/publishCalendar';
 import { CalendarMonth } from '../../../components/CalendarMonth';
-import { UnlockCard } from '../../../components/UnlockCard';
+import { UnlockScreen } from '../../../components/UnlockScreen';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { colors } from '../../../theme';
 
@@ -115,6 +115,13 @@ export default function Calendar() {
     const counts = useMemo(() => countByDay(shown), [shown]);
     const last = new Date(week.end.getFullYear(), week.end.getMonth(), week.end.getDate() - 1);
 
+    // Nothing here works without the plan, and on a small phone the filters would leave the card almost no room.
+    if (locked) return (
+        <View style={styles.screen}>
+            <Stack.Screen options={{ title: t('calendar.title') }} />
+            <UnlockScreen feature="calendar" onUnlocked={() => setReloadKey((n) => n + 1)} />
+        </View>
+    );
     return (
         <View style={styles.screen}>
             <Stack.Screen options={{ title: t('calendar.title') }} />
@@ -144,9 +151,7 @@ export default function Calendar() {
             <ThemedText tone="secondary">{t('publishParity.calendar.timezone', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone })}</ThemedText>
             {move.message ? <Text style={styles.muted}>{move.message}</Text> : null}
             <View style={styles.listArea}>
-            {locked ? (
-                <UnlockCard feature="calendar" onUnlocked={() => setReloadKey((n) => n + 1)} />
-            ) : error ? (
+            {error ? (
                 <LoadError message={error} onRetry={() => { void load(); }} />
             ) : !posts ? (
                 <ActivityIndicator color={colors.accent} />
