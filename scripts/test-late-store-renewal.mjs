@@ -136,6 +136,16 @@ const cases = {
         assert.deepEqual([await credits(u), s.status, s.cancel_at_period_end], [STARTER_WEEK, 'active', true]);
         await reconcile(u);
     },
+    // A notice settled while the plan was lapsed is recorded with status 'ended', but it is no expiry.
+    async 'a notice recorded while the plan was lapsed does not block the late payment'() {
+        const { u, otx } = await weekPaid();
+        await event(u, otx, 'expire', 'expiration', { occurred: -0.2, ends: -0.2 });
+        await event(u, otx, 'cancel_at_period_end', 'cancellation', AFTER);
+        await event(u, otx, 'activate', 'uncancellation', { ...AFTER, occurred: -0.02 });
+        assert.equal((await event(u, otx, 'activate', 'renewal', RENEWED)).granted, STARTER_WEEK);
+        assert.deepEqual([await credits(u), (await sub(otx)).cancel_at_period_end], [STARTER_WEEK, false]);
+        await reconcile(u);
+    },
     async 'a late yearly renewal starts its new year once'() {
         const u = await user(); const otx = `otx_${hex()}`; const year = { period: 'annual' };
         await event(u, otx, 'activate', 'initial_purchase', { ...year, occurred: -5, ends: 360 });
