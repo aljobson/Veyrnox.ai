@@ -37,6 +37,7 @@ test('apple file shape and paths', () => {
         '/app/credits', '/app/account', '/app/publish', '/app/publish/*', '/app/video-agent',
         '/social-cinema/*', '/oauth/consent', '/social/review/*', '/social/team/invite/*',
         '/music/tracks/*', '/music/creators/*', '/listen/*',
+        '/app/music', '/app/editor', '/app/oddlings',
     ]);
     assert.ok(d.components.some((c) => c['/'] === '/social/team/invite/*'));
     assert.deepEqual(body.webcredentials, { apps: ['ABCDE12345.ai.veyrnox.app'] });
@@ -75,5 +76,14 @@ test('B4: every handled web route is covered by AASA and Android intent filters'
         assert.ok(APP_LINK_PATHS.some(p => p.endsWith('*') ? pathname.startsWith(p.slice(0, -1)) : pathname === p), `AASA: ${path}`);
         assert.ok(config.expo.android.intentFilters.some(filter => filter.autoVerify && filter.data.some(d =>
             d.scheme === 'https' && d.host === 'veyrnox.ai' && pathname.startsWith(d.pathPrefix))), `Android: ${path}`);
+    }
+});
+
+// The App Store custom product pages open the app on these three (ADR-0106 amendment).
+test('store page links open Music, the Editor and Oddlings, and nothing below them is claimed', () => {
+    for (const [path, screen] of [['/app/music', '/music'], ['/app/editor', '/editor'], ['/app/oddlings', '/oddlings']]) {
+        assert.equal(mapAppLink(`https://veyrnox.ai${path}`), screen);
+        assert.ok(APP_LINK_PATHS.includes(path));
+        assert.ok(!APP_LINK_PATHS.some(p => p.startsWith(`${path}/`)), `${path} must stay an exact path: the website has pages below it`);
     }
 });

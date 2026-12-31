@@ -226,6 +226,21 @@
               "scheme": "https",
               "host": "veyrnox.ai",
               "pathPrefix": "/listen/"
+            },
+            {
+              "scheme": "https",
+              "host": "veyrnox.ai",
+              "pathPrefix": "/app/music"
+            },
+            {
+              "scheme": "https",
+              "host": "veyrnox.ai",
+              "pathPrefix": "/app/editor"
+            },
+            {
+              "scheme": "https",
+              "host": "veyrnox.ai",
+              "pathPrefix": "/app/oddlings"
             }
           ],
           "category": [
@@ -323,7 +338,7 @@
       ]
     ],
     "scheme": "ai.veyrnox.app",
-    "runtimeVersion": "1.0.63",
+    "runtimeVersion": "1.0.64",
     "updates": {
       "url": "https://u.expo.dev/92f5cecd-0926-48d7-a292-a8510b43e1d8",
       "checkAutomatically": "ON_LOAD",

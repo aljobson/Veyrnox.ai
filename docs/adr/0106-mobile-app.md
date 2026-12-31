@@ -64,3 +64,14 @@ project host directly, so testers saw `xdxdzmsztyzbnzeforxx.supabase.co` and
 - App builds before 1.0.0 (7) keep opening Supabase directly; both paths work.
 - Google's own consent screen already shows Veyrnox.ai. A Supabase custom domain
   would brand the provider-side redirects too; not adopted (paid add-on, DNS).
+
+## Amendment 3 (2026-12-31): links for the App Store custom product pages
+
+Each custom product page can carry one link that the App Store opens when someone taps Open. Three had no screen to
+name, so `/app/music`, `/app/editor` and `/app/oddlings` now open Music, the Editor and Oddlings.
+
+- They are website addresses, not `ai.veyrnox.app://` ones: a new customer is signed out, and only a mapped website
+  link is kept until sign-in finishes (`pendingLink.ts`).
+- The association file lists the exact paths, so pages below them (a song, an Editor review) still open on the website.
+  Android filters match by prefix, so once `assetlinks.json` is configured a page below them opens the section's first screen.
+- In an app build from before this amendment the three addresses open Home.
