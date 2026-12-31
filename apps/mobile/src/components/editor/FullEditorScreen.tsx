@@ -76,7 +76,8 @@ import { EDITOR_EXPORT_GATE as exportGate } from '../../lib/editorExportGate';
 import { ServerExportSheet } from './ServerExportSheet';
 import { LocalExportSheet } from './LocalExportSheet';
 import { runAfterSheetCloses } from './runAfterSheetCloses';
-import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet'; import { useOpenPanelLayout } from './useOpenPanelLayout'; import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
+import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet'; import { useRowsScroll } from './useRowsScroll';
+import { useOpenPanelLayout } from './useOpenPanelLayout'; import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 import { DOCK_TAB, SimpleEditorBar, SimpleEditorSheet, SimpleEditorTray, type SheetRow, type SimpleSheetName, type SimpleDockTab } from './SimpleEditorChrome';
 import { EditorTour } from './EditorTour';
 import { useFirstOpenNotices } from './useFirstOpenNotices';
@@ -125,7 +126,7 @@ export function FullEditorScreen(props: FullEditorProps) {
 function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBestCut = false, startAdd = false }: FullEditorProps) {
     const reducedMotion = useReducedMotionResolved();
     const mounted = useRef(true); const [libraryPending, setLibraryPending] = useState(false); const [viewport, setViewport] = useState(0);
-    const [timelineTouch, setTimelineTouch] = useState(false); useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+    const [timelineTouch, setTimelineTouch] = useState(false), rows = useRowsScroll(); useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     const [voiceoverAt, setVoiceoverAt] = useState<number | null>(null);
     const [assetPackAt, setAssetPackAt] = useState<number | null>(null);
     const [targetTrackId, setTargetTrackId] = useState<string | null>(null), [swapTarget, setSwapTarget] = useState<Selection | null>(null);
@@ -228,6 +229,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         if (select && preferredTrackId && placedAt !== undefined && placedAt !== at) setFrame(placedAt);
         return 'placed';
     }
+    const onTimelineTouch = (active: boolean) => { rows.hold(active); setTimelineTouch(active); returns.gestureActive(active); };
     const openGenerate = (kind: Kind, prompt = '') => setGenerate({ visible: true, kind, prompt, frame: clampFrame(frameStore.get()), owner: getCacheUser() });
     // Short phones: shrink the preview so the toolbars and tool rail are never pushed off screen.
     const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions(); const insets = useContext(SafeAreaInsetsContext), barHeight = useContext(BottomBarHeight);
@@ -923,17 +925,16 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                         onPress={() => setZoom(value => Math.min(PPF_MAX, value * 2))} style={({ pressed }) => [styles.timelineQuickButton, zoom >= PPF_MAX && styles.disabled, pressed && styles.pressed]}><Text style={styles.timelineQuickIcon}>+</Text></Pressable>
                 </View>}
             </View>
-            {advanced ? <ScrollView testID="editor-timeline-scroll" nestedScrollEnabled scrollEnabled={!timelineTouch} style={{ maxHeight: budget.timelineScrollMax }}
+            {advanced ? <ScrollView {...rows.props} testID="editor-timeline-scroll" nestedScrollEnabled scrollEnabled={!timelineTouch} style={{ maxHeight: budget.timelineScrollMax }}
                 showsVerticalScrollIndicator>
-                <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb} clipStrip={clipStrip} onGestureActive={(active:
-                    boolean) => { setTimelineTouch(active); returns.gestureActive(active); }} timeline={timeline} selections={selections} ppf={zoom} total={total} frameStore={frameStore}
+                <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb} clipStrip={clipStrip} rowsScroll={rows.rowsScroll} onGestureActive={onTimelineTouch} timeline={timeline} selections={selections} ppf={zoom} total={total} frameStore={frameStore}
                     playing={playing} snap={snap} ripple={advanced ? ripple : 'lane'} analysisMarks={tool === 'scenes' ? sceneMarks : []}
                     clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
                     onTrackPress={trackActions.pressTrack} onToggleTrackMute={toggleTrackMute} onAddToTrack={addFromTimeline} onViewport={setViewport} onSeek={value => { setPlaying(false);
                     setFrame(value); }} onSelect={selectClip} onApply={applyTimeline} />
-            </ScrollView> : <ScrollView testID="editor-timeline-tracks" nestedScrollEnabled scrollEnabled={!timelineTouch} style={styles.simpleTracks} showsVerticalScrollIndicator>
+            </ScrollView> : <ScrollView {...rows.props} testID="editor-timeline-tracks" nestedScrollEnabled scrollEnabled={!timelineTouch} style={styles.simpleTracks} showsVerticalScrollIndicator>
                 <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb} clipStrip={clipStrip}
-                onGestureActive={(active: boolean) => { setTimelineTouch(active); returns.gestureActive(active); }} timeline={timeline} selections={selections} ppf={zoom} total={total}
+                rowsScroll={rows.rowsScroll} onGestureActive={onTimelineTouch} timeline={timeline} selections={selections} ppf={zoom} total={total}
                 frameStore={frameStore} playing={playing} snap={snap} ripple={advanced ? ripple : 'lane'} analysisMarks={tool === 'scenes' ? sceneMarks : []}
                 centred onNewLayer={() => { setTargetTrackId(null); addTimelineTrack('video'); }} clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
                 onTrackPress={trackActions.pressTrack} onToggleTrackMute={toggleTrackMute} onAddToTrack={addFromTimeline} onViewport={setViewport} onSeek={value => {
