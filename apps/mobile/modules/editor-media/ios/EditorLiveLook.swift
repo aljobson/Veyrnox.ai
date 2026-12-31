@@ -9,8 +9,10 @@ final class EditorLiveLook: @unchecked Sendable {
 
   private let lock = NSLock()
   private var look: [String: Any]
+  private let keepsTable: Bool
+  private static let stillSize: CGFloat = 320
 
-  init(_ look: [String: Any]) { self.look = look }
+  init(_ look: [String: Any], keepsTable: Bool = true) { self.look = look; self.keepsTable = keepsTable }
 
   private var current: [String: Any] {
     get { lock.lock(); defer { lock.unlock() }; return look }
@@ -54,10 +56,19 @@ final class EditorLiveLook: @unchecked Sendable {
     })
   }
 
+  /// One still with each look, for the filter cards. The looks share one small copy of the picture, so a row of cards stays cheap.
+  static func stills(_ image: CGImage, looks: [[String: Any]]) -> [CGImage?] {
+    let scale = min(1, stillSize / CGFloat(max(image.width, image.height)))
+    let whole = CIImage(cgImage: image).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+    guard let small = try? EditorCompositor.coreImage(whole, from: whole.extent.integral) else { return looks.map { _ in nil } }
+    let source = CIImage(cgImage: small)
+    return looks.map { look in try? EditorCompositor.coreImage(EditorLiveLook(look, keepsTable: false).picture(source), from: source.extent) }
+  }
+
   /// A look that cannot be drawn leaves the picture as it was: playback never stops for a colour.
   private func picture(_ source: CIImage) -> CIImage {
     let look = current
-    let graded = (try? EditorCompositor.graded(source, colour: look["colour"] as? [String: Any])) ?? source
+    let graded = (try? EditorCompositor.graded(source, colour: look["colour"] as? [String: Any], keepsTable: keepsTable)) ?? source
     guard let filter = look["filter"] as? [String: Any] else { return graded }
     let toned = EditorCompositor.toned(graded, filter: filter)
     let blur = min(30, EditorCompositor.number(filter["blur"]) ?? 0)

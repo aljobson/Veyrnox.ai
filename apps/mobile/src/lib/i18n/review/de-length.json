@@ -5538,6 +5538,30 @@
     "ratio": 2.05
   },
   {
+    "id": "editorParity.filter.sunset",
+    "english": "Sunset",
+    "translation": "Sonnenuntergang",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorParity.filter.cosy",
+    "english": "Cosy",
+    "translation": "Gemütlich",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorParity.filter.faded",
+    "english": "Faded",
+    "translation": "Verblasst",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorParity.filter.ink",
+    "english": "Ink",
+    "translation": "Tinte",
+    "ratio": 1.67
+  },
+  {
     "id": "editorParity.fit",
     "english": "Fit",
     "translation": "Einpassen",

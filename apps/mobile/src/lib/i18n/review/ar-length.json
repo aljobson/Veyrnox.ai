@@ -2796,6 +2796,12 @@
     "ratio": 2.38
   },
   {
+    "id": "editorParity.filter.ice",
+    "english": "Ice",
+    "translation": "جليدي",
+    "ratio": 1.67
+  },
+  {
     "id": "editorParity.fit",
     "english": "Fit",
     "translation": "ملاءمة",
@@ -2818,6 +2824,12 @@
     "english": "~{n} min",
     "translation": "حوالي {n} دقيقة",
     "ratio": 1.88
+  },
+  {
+    "id": "editorParity.mono",
+    "english": "Mono",
+    "translation": "أبيض وأسود",
+    "ratio": 2.5
   },
   {
     "id": "editorParity.moreAiEditSettings",

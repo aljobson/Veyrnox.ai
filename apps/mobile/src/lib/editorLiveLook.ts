@@ -1,10 +1,13 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import type { SharedRefType } from 'expo';
 import type { VideoPlayer } from 'expo-video';
 import { evaluatedParameters, FILTER_DEFAULTS } from '../../../../app/veyrnox/_lib/editorAnimation.mjs';
 import { neutralColour } from '../../../../app/veyrnox/_lib/editorColour.mjs';
 import type { Clip } from './nativeEditorModel';
 
-type LiveCompositor = { setLiveLook?(player: VideoPlayer, look: string | null): void };
+/** A picture the native side holds, ready for an `Image`. */
+export type NativePicture = SharedRefType<'image'>;
+type LiveCompositor = { setLiveLook?(player: VideoPlayer, look: string | null): void; lookPictures?(picture: NativePicture, looks: readonly string[]): Promise<NativePicture[]> };
 
 function compositor() {
     try { return requireOptionalNativeModule<LiveCompositor>('VeyrnoxEditorCompositor'); }
@@ -23,4 +26,8 @@ export function liveLook(clip: Clip, offset: number): string | null {
 export function showLiveLook(player: VideoPlayer, look: string | null) {
     try { compositor()?.setLiveLook?.(player, look); }
     catch { /* The video still plays, in its own colours. */ }
+}
+/** The picture once for each look, small enough for a row of cards. None when this phone cannot draw them. */
+export async function lookPictures(picture: NativePicture, looks: readonly string[]): Promise<readonly NativePicture[]> {
+    return await compositor()?.lookPictures?.(picture, looks) ?? [];
 }

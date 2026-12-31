@@ -289,5 +289,10 @@
   "paywallOffer.guide.studio": "Music Studio is a product name retained unchanged across locales.",
   "templates.kind.motion": "Established Spanish loanword for motion design: Motion.",
   "editorCaptionTools.style.karaoke": "Established borrowed term, retained in this language.",
-  "editorCaptionTools.style.pop": "Pop is the established Spanish style label."
+  "editorCaptionTools.style.pop": "Pop is the established Spanish style label.",
+  "editorParity.filter.retro": "The same word is used in Spanish for this filter name.",
+  "editorParity.filter.vintage": "The same word is used in Spanish for this filter name.",
+  "editorParity.filter.pastel": "The same word is used in Spanish for this filter name.",
+  "editorParity.filter.pop": "The same word is used in Spanish for this filter name.",
+  "editorParity.filter.noir": "The same word is used in Spanish for this filter name."
 }

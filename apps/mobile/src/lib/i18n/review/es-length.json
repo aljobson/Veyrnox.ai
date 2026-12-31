@@ -5292,6 +5292,42 @@
     "ratio": 2
   },
   {
+    "id": "editorParity.filter.film",
+    "english": "Film",
+    "translation": "Película",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.filter.cosy",
+    "english": "Cosy",
+    "translation": "Acogedor",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.filter.peach",
+    "english": "Peach",
+    "translation": "Melocotón",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorParity.filter.ice",
+    "english": "Ice",
+    "translation": "Hielo",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.filter.bleach",
+    "english": "Bleach",
+    "translation": "Blanqueado",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.filter.ink",
+    "english": "Ink",
+    "translation": "Tinta",
+    "ratio": 1.67
+  },
+  {
     "id": "editorParity.fit",
     "english": "Fit",
     "translation": "Ajustar",

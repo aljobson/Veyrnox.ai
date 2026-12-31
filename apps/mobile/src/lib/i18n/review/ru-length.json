@@ -5214,6 +5214,42 @@
     "ratio": 2.5
   },
   {
+    "id": "editorParity.filter.airy",
+    "english": "Airy",
+    "translation": "Воздушный",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorParity.filter.vivid",
+    "english": "Vivid",
+    "translation": "Насыщенный",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.filter.epic",
+    "english": "Epic",
+    "translation": "Эпичный",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorParity.filter.bleach",
+    "english": "Bleach",
+    "translation": "Отбеленный",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.filter.faded",
+    "english": "Faded",
+    "translation": "Выцветший",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorParity.filter.ink",
+    "english": "Ink",
+    "translation": "Чернила",
+    "ratio": 2.33
+  },
+  {
     "id": "editorParity.fit",
     "english": "Fit",
     "translation": "По размеру",

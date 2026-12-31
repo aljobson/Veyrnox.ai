@@ -202,6 +202,12 @@ private extension UIColor {
   }
 }
 
+/// A drawn picture that an `Image` on the screen can show without a file.
+internal final class EditorLookPicture: SharedRef<UIImage> {
+  override var nativeRefType: String { "image" }
+  override func getAdditionalMemoryPressure() -> Int { ref.cgImage.map { $0.bytesPerRow * $0.height } ?? 0 }
+}
+
 public final class VeyrnoxEditorCompositorModule: Module {
   public func definition() -> ModuleDefinition {
     Name("VeyrnoxEditorCompositor")
@@ -213,6 +219,13 @@ public final class VeyrnoxEditorCompositorModule: Module {
       let look = lookJSON.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
       let avPlayer = player.ref
       DispatchQueue.main.async { EditorLiveLook.show(look, on: avPlayer) }
+    }
+    AsyncFunction("lookPictures") { (picture: SharedRef<UIImage>, looksJSON: [String]) -> [EditorLookPicture] in
+      let looks = looksJSON.map { (try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]) ?? [:] }
+      guard let image = picture.ref.cgImage else { return [] }
+      // A card without its look would show the wrong colours, so it is all of them or none.
+      let drawn = EditorLiveLook.stills(image, looks: looks).compactMap { $0 }
+      return drawn.count == looks.count ? drawn.map { EditorLookPicture(UIImage(cgImage: $0, scale: 1, orientation: picture.ref.imageOrientation)) } : []
     }
     AsyncFunction("capabilities") { (promise: Promise) in
       promise.resolve(["ok": true, "platform": "ios", "minimumIos": "16.4", "protocolVersion": 2,

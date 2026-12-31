@@ -394,5 +394,13 @@
   "beat.library.open": "Established German term or label: Songs.",
   "editorCaptionTools.style.karaoke": "Established borrowed term, retained in this language.",
   "editorCaptionTools.style.pop": "Pop is the established German style label.",
-  "editorCaptionTools.style.elegant": "Elegant is the same word in German."
+  "editorCaptionTools.style.elegant": "Elegant is the same word in German.",
+  "editorParity.filter.film": "The same word is used in German for this filter name.",
+  "editorParity.filter.golden": "The same word is used in German for this filter name.",
+  "editorParity.filter.retro": "The same word is used in German for this filter name.",
+  "editorParity.filter.vintage": "The same word is used in German for this filter name.",
+  "editorParity.filter.neon": "The same word is used in German for this filter name.",
+  "editorParity.filter.cyber": "The same word is used in German for this filter name.",
+  "editorParity.filter.pop": "The same word is used in German for this filter name.",
+  "editorParity.filter.noir": "The same word is used in German for this filter name."
 }

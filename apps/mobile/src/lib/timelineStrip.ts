@@ -35,8 +35,14 @@ export function pictureAt(timeline: Timeline, frame: number): { media: Media; se
     const clip = timeline.video.filter(item => !!item.mediaId && !!timeline.media[item.mediaId] && timeline.media[item.mediaId].kind !== 'graphic' && !(item.trackId && hidden.has(item.trackId)))
         .sort((a, b) => away(a) - away(b) || level(a) - level(b))[0];
     if (!clip?.mediaId) return null;
-    const media = timeline.media[clip.mediaId], inside = Math.max(0, Math.min(clip.len - 1, frame - clip.start));
-    const source = sourceFrame({ ...clip, in: clip.in ?? 0 }, inside);
+    return pictureOf(timeline, clip, frame);
+}
+
+/** The moment of this clip's own file that is seen at a frame. Before or after the clip it is its first or last picture. */
+export function pictureOf(timeline: Pick<Timeline, 'media' | 'fps'>, clip: Clip, frame: number): { media: Media; seconds: number } | null {
+    const media = clip.mediaId ? timeline.media[clip.mediaId] : undefined;
+    if (!media) return null;
+    const inside = Math.max(0, Math.min(clip.len - 1, frame - clip.start)), source = sourceFrame({ ...clip, in: clip.in ?? 0 }, inside);
     return { media, seconds: Math.min(Math.max(0, (media.frames ?? 1) - 1), Math.max(0, source)) / timeline.fps };
 }
 

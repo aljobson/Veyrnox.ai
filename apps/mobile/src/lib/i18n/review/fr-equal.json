@@ -400,5 +400,11 @@
   "paywallOffer.guide.studio": "Music Studio is a product name retained unchanged across locales.",
   "templates.kind.motion": "Established French loanword for motion design: Motion.",
   "editorCaptionTools.tab.style": "Style is the same word in French.",
-  "editorCaptionTools.style.pop": "Pop is the established French style label."
+  "editorCaptionTools.style.pop": "Pop is the established French style label.",
+  "editorParity.filter.portrait": "The same word is used in French for this filter name.",
+  "editorParity.filter.vintage": "The same word is used in French for this filter name.",
+  "editorParity.filter.pastel": "The same word is used in French for this filter name.",
+  "editorParity.filter.cyber": "The same word is used in French for this filter name.",
+  "editorParity.filter.pop": "The same word is used in French for this filter name.",
+  "editorParity.filter.noir": "The same word is used in French for this filter name."
 }

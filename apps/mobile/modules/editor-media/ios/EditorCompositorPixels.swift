@@ -123,14 +123,15 @@ extension EditorCompositor {
     return try coreImage(graded(value, colour: colour), from: value.extent)
   }
 
-  static func graded(_ value: CIImage, colour: [String: Any]?) throws -> CIImage {
+  /// A row of filter cards does not keep its tables, or it would push out the one the playing video uses.
+  static func graded(_ value: CIImage, colour: [String: Any]?, keepsTable: Bool = true) throws -> CIImage {
     guard let colour, !neutralColour(colour) else { return value }
     let key = colour as NSDictionary, stored = cubes.object(forKey: key)
     guard let data = stored ?? colourCube(colour), let space = CGColorSpace(name: CGColorSpace.sRGB),
           let filter = CIFilter(name: "CIColorCubeWithColorSpace") else {
       throw EditorMediaFailure.result(.corruptMedia, "compositor-filter-failed")
     }
-    if stored == nil { cubes.setObject(data, forKey: key) }
+    if stored == nil, keepsTable { cubes.setObject(data, forKey: key) }
     filter.setValue(value, forKey: kCIInputImageKey); filter.setValue(cubeSize, forKey: "inputCubeDimension")
     filter.setValue(data, forKey: "inputCubeData"); filter.setValue(space, forKey: "inputColorSpace")
     return filter.outputImage ?? value

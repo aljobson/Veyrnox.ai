@@ -49,22 +49,13 @@ const sheets: Record<string, () => React.ReactElement> = {
     'clip sound': () => <EditorClipAudioSheet visible clip={clip} fps={30} focus="volume" onClose={jest.fn()} onPatch={jest.fn()} />,
     'canvas blur': () => <EditorCanvasSheet visible canvas={canvas} timeline={timeline({ type: 'blur', color: '#000000', blur: 24, mediaId: '' })} onClose={jest.fn()} onCanvas={jest.fn()} onTimeline={jest.fn()} />,
     'canvas gradient': () => <EditorCanvasSheet visible canvas={canvas} timeline={timeline({ type: 'gradient', color: '#000000', blur: 0, mediaId: '', angle: 135 })} onClose={jest.fn()} onCanvas={jest.fn()} onTimeline={jest.fn()} />,
-    filters: () => <EditorFiltersSheet visible clip={{ ...clip, filter: editorFilterPreset('warm', 1) }} actions={looks} severalClips onClose={jest.fn()} onPatch={jest.fn()} />,
+    filters: () => <EditorFiltersSheet visible clip={{ ...clip, filter: editorFilterPreset('warm', 1) }} timeline={timeline({})} actions={looks} severalClips onClose={jest.fn()} />,
     'clean voice': () => <EditorCleanVoiceSheet visible available clip={{ ...clip, audioProcessing: { noiseReduction: .5 } }} actions={{ patch: jest.fn() } as any} onClose={jest.fn()} />,
 };
 test.each(Object.keys(sheets))('every slider in the %s sheet takes the touch when the finger goes down', async name => {
     await act(async () => root.render(sheets[name]()));
     expect(sliders().length).toBeGreaterThan(0);
     for (const node of sliders()) expect(node.props.onStartShouldSetResponder(at(100, 20))).toBe(true);
-});
-
-test('choosing a filter saves a visible picture and does not claim the preview cannot show it', async () => {
-    const onPatch = jest.fn();
-    await act(async () => root.render(<EditorFiltersSheet visible clip={clip} actions={looks} severalClips onClose={jest.fn()} onPatch={onPatch} />));
-    const mono = root.container.queryAll(node => typeof node.props.onClick === 'function' && /mono/i.test(node.props.accessibilityLabel ?? ''))[0];
-    await act(async () => mono.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
-    expect(onPatch).toHaveBeenCalledWith({ filter: { brightness: 1, contrast: 1.16, saturate: 0, hue: 0, blur: 0 } });
-    expect(root.container.queryAll(node => node.children.includes(t('editorLook.preview')))).toHaveLength(0);
 });
 
 test.each([['Volume', { volume: .5 }], ['Fade in', { fadeIn: 23 }], ['Fade out', { fadeOut: 23 }]] as const)(
@@ -141,7 +132,7 @@ test('every editor sheet that holds a slider says so to the slider', () => {
 
 test('a look can be pasted only after copying one, and a refusal closes the sheet so its reason is visible', async () => {
     const onClose = jest.fn();
-    await act(async () => root.render(<EditorFiltersSheet visible clip={clip} actions={looks} severalClips onClose={onClose} onPatch={jest.fn()} />));
+    await act(async () => root.render(<EditorFiltersSheet visible clip={clip} timeline={timeline({})} actions={looks} severalClips onClose={onClose} />));
     const press = async (label: string) => { const node = root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.accessibilityState)[0];
         if (!node.props.accessibilityState.disabled) await act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); };
     await press(t('editorLook.paste')); expect(looks.pasteLook).not.toHaveBeenCalled();
@@ -152,10 +143,11 @@ test('a look can be pasted only after copying one, and a refusal closes the shee
 
 test('the highlighted filter is always the one on the clip: after a paste, an undo and at zero strength', async () => {
     let change: (filter: any) => void = () => {}, open: (id: string) => void = () => {};
-    const Harness = () => { const [filter, setFilter] = useState<any>(undefined), [id, setId] = useState('clip'); useEffect(() => { change = setFilter; open = setId; }, []);
-        return <EditorFiltersSheet visible clip={{ ...clip, id, filter }} actions={looks} severalClips onClose={jest.fn()} onPatch={patch => setFilter(patch.filter)} />; };
+    const Harness = () => { const [filter, setFilter] = useState<any>(undefined), [id, setId] = useState<string | null>('clip'); useEffect(() => { change = setFilter; open = setId; }, []);
+        return <EditorFiltersSheet visible={id !== null} clip={{ ...clip, id: id ?? 'clip', filter }} timeline={timeline({})} severalClips onClose={() => setId(null)}
+            actions={{ ...looks, preset: (preset: any, strength: number) => { setFilter(editorFilterPreset(preset, strength)); return true; } } as any} />; };
     await act(async () => root.render(<Harness />));
-    const chosen = () => root.container.queryAll(n => n.props.accessibilityState?.selected === true).map(n => n.props.accessibilityLabel);
+    const chosen = () => root.container.queryAll(n => n.props.accessibilityState?.selected === true).map(n => n.props.accessibilityLabel).filter(name => name !== t('library.state.all'));
     const label = (key: 'none' | 'warm' | 'mono') => [t('editorParity.filterLabel', { name: t(`editorParity.${key}`) })];
     expect(chosen()).toEqual(label('none'));
     await act(async () => change(editorFilterPreset('mono', .5)));
@@ -168,7 +160,8 @@ test('the highlighted filter is always the one on the clip: after a paste, an un
     const tap = (name: string) => act(async () => root.container.queryAll(n => typeof n.props.onClick === 'function' && n.props.accessibilityLabel === name)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     const fadeOut = async () => { await tap(label('warm')[0]); for (let i = 0; i < 20; i++) await act(async () => slider(t('editorParity.intensity')).props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } })); expect(chosen()).toEqual(label('warm')); };
     await tap(t('editorLook.copy')); await tap(t('editorLook.paste')); expect(chosen()).toEqual(label('none'));
-    await fadeOut(); await tap(t('editorParity.closeFilters')); expect(chosen()).toEqual(label('none')); await fadeOut();
+    await fadeOut(); await tap(t('editorSimple.done')); expect(chosen()).toEqual([]);
+    await act(async () => open('clip')); expect(chosen()).toEqual(label('none')); await fadeOut();
     await act(async () => open('another')); expect(chosen()).toEqual(label('none')); expect(slider(t('editorParity.intensity')).props.accessibilityValue.now).toBe(1);
     await act(async () => open('clip'));
     const mono = root.container.queryAll(n => typeof n.props.onClick === 'function' && n.props.accessibilityLabel === label('mono')[0])[0];

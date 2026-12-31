@@ -2892,6 +2892,24 @@
     "ratio": 1.8
   },
   {
+    "id": "editorParity.filter.cosy",
+    "english": "Cosy",
+    "translation": "आरामदेह",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorParity.filter.ice",
+    "english": "Ice",
+    "translation": "बर्फ़",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.filter.ink",
+    "english": "Ink",
+    "translation": "स्याही",
+    "ratio": 2
+  },
+  {
     "id": "editorParity.heroBestCut",
     "english": "best cut",
     "translation": "सर्वश्रेष्ठ कट",
