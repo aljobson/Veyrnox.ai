@@ -7,6 +7,7 @@ import { Linking, Platform, ScrollView, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
+import { useOnPlanConfirmed } from '../../billing/useServerCatchUp';
 import { getPurchaseSnapshot, type PurchaseOutcome } from '../../billing/storePurchaseStore';
 import { chooseOnCadence, paidOnlyTerms, resolvePaidPlans, packageForPlan } from '../../billing/paidOffer';
 import { acceptOffer } from '../../billing/acceptedOffer';
@@ -92,6 +93,7 @@ export default function Credits() {
         }
     }, [api]);
     useFocusEffect(useCallback(() => { void refreshSubscription().catch(() => {}); }, [refreshSubscription, owner]));
+    useOnPlanConfirmed(billing.generationConfirmed, () => { void Promise.allSettled([refreshSubscription(), balance.refresh()]); });
     useEffect(() => { let live = true; void fetchCatalog().then(models => { if (live) setCosts(typicalCosts(models)); }).catch(() => {}); return () => { live = false; }; }, []);
     async function refreshBalance(user: string | undefined) {
         const next = await api.getBalance();

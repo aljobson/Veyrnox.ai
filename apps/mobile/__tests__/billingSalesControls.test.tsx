@@ -74,7 +74,10 @@ test.each([
 ])('%s reports restore verdict %p truthfully', async (name, verdict, expected) => {
     mockBilling.restore.mockImplementationOnce(async () => verdict as never);
     const unlocked = jest.fn();
+    // The server already has the plan here; publishPlanHub covers a restore the server hears about late.
+    if (name === 'UnlockCard') Object.assign(mockBilling, { publishConfirmed: true });
     await act(async () => root.render(name === 'Account' ? <Account /> : name === 'Publish' ? <Publish /> : <UnlockCard feature="calendar" onUnlocked={unlocked} />));
+    Object.assign(mockBilling, { publishConfirmed: undefined });
     const control = root.container.queryAll(n => (n.props.label === restoreLabel(name) || n.props.title === restoreLabel(name) || text(n) === restoreLabel(name))
         && (n.props.onPress || n.props.onClick))[0];
     await act(async () => { (control.props.onPress ?? control.props.onClick)({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
