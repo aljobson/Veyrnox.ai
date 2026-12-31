@@ -165,6 +165,14 @@ test('opens in the simple view with the ByeCut-style five-tab dock and full tool
     expect(StyleSheet.flatten(quickActions.props.style)).toMatchObject({ top: '50%', transform: [{ translateY: -66 }] });
 });
 
+test('a wide canvas keeps its shape in a tall preview, so titles are as big as in the export', async () => {
+    await renderSimple();
+    const part = (id: string) => root.container.queryAll((node) => node.props.testID === id)[0];
+    await act(async () => part('editor-canvas-room').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 340, height: 227 } } }));
+    const { width, height } = StyleSheet.flatten(part('editor-canvas').props.style);
+    expect(width).toBeCloseTo(340); expect(height).toBeCloseTo(191.25);
+});
+
 test('a new video edit keeps Library, phone and Files sources in the compact editor tray', async () => {
     await renderStartAdd();
     expect(root.container.queryAll(node => node.props.testID === 'editor-workspace')).toHaveLength(1);

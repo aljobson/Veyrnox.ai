@@ -106,3 +106,20 @@ test('PlaybackPreview removes the compositor snapshot while live video is playin
         expect(root.container.queryAll(node => node.props.testID === 'mock-native-preview')[0].props.enabled).toBe(false);
     } finally { await act(async () => root.unmount()); }
 });
+test('a title shadow grows with the canvas, as it does in the export', async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(), tl = webSequenceV3(), height = 360;
+    tl.text[0] = { ...tl.text[0], size: 20, style: { ...tl.text[0].style, strokeWidth: 0, shadowOpacity: 1, shadowX: 30, shadowY: 10, shadowBlur: 8 } };
+    try {
+        await act(async () => root.render(<PlaybackPreview frameStore={createFrameStore(10)} timeline={tl} api={{ request: jest.fn() }} playing={false} localMediaUris={{}} />));
+        const host = root.container.queryAll(n => typeof n.props.onLayout === 'function')[0];
+        await act(async () => host.props.onLayout({ nativeEvent: { layout: { width: 640, height } } }));
+        const textContent = (node: TestNode): string => typeof node === 'string' ? node : node.children.map(textContent).join('');
+        const title = root.container.queryAll(node => textContent(node) === 'Hello world' && !!node.props.style, { matchDeepestOnly: true })[0];
+        const style = StyleSheet.flatten(title.props.style);
+        // The export draws every shadow measure at the canvas height over 720.
+        expect(style.textShadowOffset.width).toBeCloseTo(30 * height / 720);
+        expect(style.textShadowOffset.height).toBeCloseTo(10 * height / 720);
+        expect(style.textShadowRadius).toBeCloseTo(8 * height / 720);
+    } finally { await act(async () => root.unmount()); }
+});

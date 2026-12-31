@@ -12,7 +12,7 @@ type Mask = Fraction & { rotation: number; feather: number; inverted: boolean };
 
 const WHOLE: Fraction = { x: 0, y: 0, width: 1, height: 1 };
 /** A view can be cut to a box or a circle. These shapes fade in instead, which is closer than a sudden cut. */
-const FADED_SHAPES = new Set(['iris-close', 'clock', 'blinds', 'pixels']);
+export const FADED_SHAPES: ReadonlySet<string> = new Set(['iris-close', 'clock', 'blinds', 'pixels']);
 const isWhole = (box: Fraction) => box.x <= 0 && box.y <= 0 && box.x + box.width >= 1 && box.y + box.height >= 1;
 /** A waiting clip holds its first look and an ended one its last, as the exporter does under a transition. */
 const within = (offset: number, len: number) => Math.max(0, Math.min(offset, len - 1));

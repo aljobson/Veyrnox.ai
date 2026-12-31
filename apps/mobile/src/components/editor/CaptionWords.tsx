@@ -4,7 +4,7 @@ import { Platform, Text, useWindowDimensions, View } from 'react-native';
 import { BODY_MAX_FONT_SCALE } from '../../lib/a11y';
 import { captionPresentation, WORD_STYLE } from '../../../../../app/veyrnox/_lib/editorWords.mjs';
 import { liveTextWindow, titleWipes } from '../../lib/editorLivePicture';
-import { editorTextOverlayStyles, textLayers } from '../../lib/editorTextPreview';
+import { editorTextOverlayStyles, scaledShadow, textLayers } from '../../lib/editorTextPreview';
 import type { TextClip, Timeline } from '../../lib/nativeEditorModel';
 import { LiveCut } from './EditorTransformLayer';
 import { styles } from './fullEditorStyles';
@@ -80,7 +80,7 @@ function geometryFor(item: TextClip, canvas: Canvas, style: TextStyle, fontScale
     const scale = size / Number(style.fontSize);
     const step = Number(style.lineHeight ?? Number(style.fontSize) * 1.2) * scale;
     const scaled = { ...style, fontSize: size, lineHeight: step,
-        letterSpacing: Number(style.letterSpacing ?? 0) * scale, paddingHorizontal: 0 };
+        letterSpacing: Number(style.letterSpacing ?? 0) * scale, paddingHorizontal: 0, ...scaledShadow(item, style, scale) };
     // A late layout callback belongs to the old row and cannot resize its replacement.
     const geometry = JSON.stringify([canvas.width, canvas.height, fontScale, scaled, item.x, item.y]);
     // Text scales the line height natively. Match the distance between separate rows.
