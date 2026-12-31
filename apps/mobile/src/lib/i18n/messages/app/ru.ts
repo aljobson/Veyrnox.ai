@@ -696,6 +696,7 @@ export default {
   "account.somethingelse": "Другое",
   "account.stay": "Оставить тариф — {price}, скидка 15% на {cycles} продлений",
   "account.stayCancelled": "Предложение отменено. Ваш текущий тариф не изменился.",
+  "account.stay.one": "Оставить тариф — {price}, скидка 15% на следующее продление",
   "account.stayDone": "Скидка 15% за продление активна. Спасибо, что остаётесь с нами.",
   "account.stayUnavailable": "Предложение недоступно для этого аккаунта магазина. Ваш текущий тариф не изменился.",
   "account.tellusalittlemoreatleast": "Расскажите подробнее (не менее 10 символов).",

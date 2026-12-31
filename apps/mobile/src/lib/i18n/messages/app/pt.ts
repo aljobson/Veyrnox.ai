@@ -692,6 +692,7 @@ export default {
   "account.somethingelse": "Outro motivo",
   "account.stay": "Manter meu plano — {price}, 15% de desconto por {cycles} renovações",
   "account.stayCancelled": "A oferta foi cancelada. Seu plano atual não foi alterado.",
+  "account.stay.one": "Manter meu plano — {price}, 15% de desconto na próxima renovação",
   "account.stayDone": "Sua oferta de permanência com 15% de desconto está ativa. Obrigado por continuar conosco.",
   "account.stayUnavailable": "Esta oferta não está disponível para esta conta da loja. Seu plano atual não foi alterado.",
   "account.tellusalittlemoreatleast": "Conte um pouco mais (pelo menos 10 caracteres).",

@@ -1,11 +1,11 @@
 import { Platform } from 'react-native';
 import {
-    generationCatalogId, generationPlanFor, intervalFor, isRetiredGenerationProduct,
+    generationCatalogId, generationPlanFor, intervalFor, isRetiredGenerationProduct, stayOfferOn,
     type DisplayPackage, type GenerationCatalogPlan, type GenerationPlan, type Interval, type RcPackage,
 } from '../lib/billing';
 import { defaultCadence } from '../lib/planCadence';
 
-// Packs and retention discounts stay paid-only. Subscription terms are checked separately.
+// Packs stay paid-only. Subscription and retention discount terms are checked separately.
 export type PaidTerms = 'ok' | 'no_price' | 'no_currency' | 'intro_offer' | 'malformed_intro' | 'store_option';
 export type PlanCadence = Interval;
 export type RestoreVerdict = 'restored' | 'none' | 'unverified';
@@ -89,6 +89,10 @@ export function paidOnlyTerms(product: RcPackage['product'] | null | undefined, 
 // Eligibility belongs to one offerings snapshot, never to a product id across accounts.
 type Product = RcPackage['product'];
 const eligibility = new WeakMap<object, number>();
+/** RevenueCat's status for a store account that can still start the introductory trial. */
+export const TRIAL_ELIGIBLE = 2;
+/** RevenueCat's status for a store account that has already used it, so it has subscribed before. */
+export const TRIAL_USED = 1;
 export function verifiedProduct<T extends object>(product: T, status: number): T {
     const snapshot = { ...product };
     eligibility.set(snapshot, status);
@@ -115,7 +119,7 @@ export function subscriptionDays(product: Product, os: string = Platform.OS): 0 
     if (os === 'ios' && product.introPrice != null) {
         if (!threeDays(record(product.introPrice)) || paidOnlyTerms({ ...product, introPrice: null }, os) !== 'ok') return null;
         const status = eligibility.get(product);
-        return status === 2 ? 3 : status === 1 ? 0 : null;
+        return status === TRIAL_ELIGIBLE ? 3 : status === TRIAL_USED ? 0 : null;
     }
     return paidOnlyTerms(product, os) === 'ok' ? 0 : null;
 }
@@ -142,11 +146,14 @@ export const planFingerprint = (plan: PaidPlan): string => plan.fingerprint;
 
 /**
  * The retention ("stay") discount may be bought only on verified terms: a full-price base product, and a discount with
- * a positive price, a whole positive number of cycles and a named period.
+ * a positive price, a whole positive number of cycles and a named period. On iPhone the plan may also carry the
+ * standard three-day trial: the App Store charges the signed discount to a subscriber, never the trial.
  */
-export function stayTermsOk(product: RcPackage['product'] | null | undefined, identifier = 'stay15', os: string = Platform.OS): boolean {
-    if (paidOnlyTerms(product, os) !== 'ok' || !product) return false;
-    const discount = record(product.discounts?.find(item => item?.identifier === identifier));
+export function stayTermsOk(product: RcPackage['product'] | null | undefined, os: string = Platform.OS): boolean {
+    if (!product) return false;
+    const base = os === 'ios' && threeDays(record(product.introPrice)) ? { ...product, introPrice: null } : product;
+    if (paidOnlyTerms(base, os) !== 'ok') return false;
+    const discount = record(stayOfferOn(product));
     if (!discount) return false;
     const { price, cycles, period, priceString } = discount;
     return typeof price === 'number' && Number.isFinite(price) && price > 0 && price < (product.price as number)

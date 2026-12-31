@@ -688,6 +688,7 @@ export default {
   "account.somethingelse": "Etwas anderes",
   "account.stay": "Meinen Plan behalten — {price}, 15 % Rabatt für {cycles} Verlängerungen",
   "account.stayCancelled": "Das Angebot wurde abgebrochen. Dein aktueller Plan wurde nicht geändert.",
+  "account.stay.one": "Meinen Plan behalten — {price}, 15 % Rabatt auf die nächste Verlängerung",
   "account.stayDone": "Dein Bleibeangebot mit 15 % Rabatt ist aktiv. Danke, dass du bleibst.",
   "account.stayUnavailable": "Dieses Angebot ist für dieses Store-Konto nicht verfügbar. Dein aktueller Plan wurde nicht geändert.",
   "account.tellusalittlemoreatleast": "Erzähle uns etwas mehr (mindestens 10 Zeichen).",
