@@ -11,7 +11,10 @@ export function BestCutSettings({ onChange, disabled = false, showTitle = true }
     useEffect(() => { let live = true; void readBestCutSettings().then(v => { if (live) { setValue(v); onChange?.(v); } }); return () => { live = false; }; }, [onChange]);
     const change = (v: Settings) => { setValue(v); onChange?.(v); void writeBestCutSettings(v).catch(() => {}); };
     return <View style={{ gap: 10 }}>{showTitle ? <Text variant="title3">{t('bestCut.settings')}</Text> : null}
-        <Text>{t('bestCut.captions')}</Text><Switch disabled={disabled} accessibilityLabel={t('bestCut.captions')} value={value.captions} onValueChange={captions => change({ ...value, captions })} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Text variant="bodyStrong" style={{ flex: 1 }}>{t('bestCut.captions')}</Text>
+            <Switch disabled={disabled} accessibilityLabel={t('bestCut.captions')} value={value.captions} onValueChange={captions => change({ ...value, captions })} />
+        </View>
         <Dropdown testID="best-cut-language" disabled={disabled} label={t('bestCut.language')} value={value.language} onChange={language => change({ ...value, language })}
             options={['auto', ...BEST_CUT_LANGUAGES].map(language => ({ value: language, flag: languageFlag(language),
                 label: language === 'auto' ? t('bestCut.auto') : t(`bestCut.language.${language}`) }))} />

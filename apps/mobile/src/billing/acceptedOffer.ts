@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import type { ApiClient } from '../lib/api';
-import { creditsFor, generationPlanFor, parseGenerationCatalog, parsePackCatalog, type RcPackage } from '../lib/billing';
+import { creditsFor, generationPlanFor, parseGenerationCatalog, parsePackCatalog, stayOfferOn, type RcPackage } from '../lib/billing';
 import { entitlementKey, offerFingerprint, paidOnlyTerms, paidPublishPackages, resolvePaidPlans, stayTermsOk, subscriptionDays } from './paidOffer';
 
 // The one offer a person accepted on screen, carried unchanged from the card they tapped to the store handoff on every
@@ -17,12 +17,10 @@ export interface AcceptedOffer {
     readonly fingerprint: string;
 }
 
-const STAY_DISCOUNT = 'stay15';
-
 function fingerprintFor(product: RcPackage['product'], kind: AcceptedKind, grant: number | null): string {
     const base = offerFingerprint(product, grant);
     if (kind !== 'stay') return base;
-    const discount = product.discounts?.find(item => item?.identifier === STAY_DISCOUNT) as Record<string, unknown> | undefined;
+    const discount = stayOfferOn(product) as Record<string, unknown> | null;
     return JSON.stringify([base, discount?.identifier ?? null, discount?.price ?? null, discount?.cycles ?? null, discount?.period ?? null]);
 }
 
@@ -31,7 +29,7 @@ const kindOk = (productId: string, kind: AcceptedKind): boolean => kind === 'pac
         : kind === 'publish' ? entitlementKey(productId) === 'publish' : entitlementKey(productId) !== null;
 
 function validTerms(product: RcPackage['product'], kind: AcceptedKind): boolean {
-    if (kind === 'stay') return stayTermsOk(product, STAY_DISCOUNT);
+    if (kind === 'stay') return stayTermsOk(product);
     if (kind === 'pack') return paidOnlyTerms(product) === 'ok';
     return subscriptionDays(product) !== null;
 }
@@ -70,7 +68,7 @@ export async function confirmAccepted(pkg: RcPackage, accepted: AcceptedOffer, a
             return creditsFor(accepted.productId, catalog) === accepted.grant && matchesAccepted(pkg, accepted);
         }
         if (accepted.kind === 'publish') return paidPublishPackages([pkg]).length === 1;
-        return stayTermsOk(pkg.product, STAY_DISCOUNT);
+        return stayTermsOk(pkg.product);
     } catch {
         return false;
     }

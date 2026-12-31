@@ -1,18 +1,20 @@
+import { useSessionTask } from '../../auth/sessionTask';
 import { Seedance25EditorActions } from '../Seedance25Actions';
 import { MotionPanel } from './tools/MotionPanel'; import { MaskPanel } from './tools/MaskPanel';
 import { useMotionActions } from './tools/useMotionActions'; import { useMaskActions } from './tools/useMaskActions';
+import { captionTextEdit } from '../../lib/editorCaptionEdit';
 import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
 import { useTextActions } from './tools/useTextActions'; import { createSpeedActions } from './tools/useSpeedActions';
 import type { VoiceoverProps } from './useVoiceoverRecorder';
-import { ToolRail } from './tools/ToolRail'; import { tools, type Tool } from './tools/editorTools';
+import { ToolRail } from './tools/ToolRail'; import type { Tool } from './tools/editorTools'; import { clipToolRows, panelTitle } from './clipToolRows';
 import type { ToolPanelProps } from './tools/types';
 import { MediaPanel } from './tools/MediaPanel'; import { AudioPanel } from './tools/AudioPanel';
 import { TextPanel } from './tools/TextPanel';
 import { CaptionsPanel, TranscriptPanel } from './tools/CaptionsPanels';
 import { EffectsPanel, TransitionsPanel, FiltersPanel } from './tools/LookPanels';
 import { AnimationPanel } from './tools/AnimationPanel';
-import { MarkersPanel } from './tools/MarkersPanel'; import { AdjustPanel } from './tools/AdjustPanel';
+import { MarkersPanel } from './tools/MarkersPanel'; import { AdjustPanel } from './tools/AdjustPanel'; import { SpeedSection } from './tools/SpeedSection';
 import { ScenesPanel } from './tools/ScenesPanel'; import { sceneAnalysisBlocker, useEditorSceneAnalysis } from './tools/useEditorSceneAnalysis';
 import { ClipFinderPanel } from './tools/ClipFinderPanel'; import { clipFinderBlocker, useEditorClipFinder } from './tools/useEditorClipFinder';
 import { useBestCutEditor } from './useBestCutEditor';
@@ -25,7 +27,7 @@ import { VOICEOVER_AVAILABLE } from '../../lib/voiceoverRecorder';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { addPending } from '../../lib/editorGenerationReturns';
-import { placeTitle } from '../../lib/editorTitlePlacement';
+import { placeTitle } from '../../lib/editorTitlePlacement'; import { titlePlace } from '../../../../../app/veyrnox/_lib/editorTitleLayer.mjs';
 import { clampFrame, insertMediaAt } from '../../lib/editorInsertMedia';
 import { libraryStems, type EditorStem } from '../../lib/editorStems';
 import { kindOf, type Kind } from '../../lib/media';
@@ -37,7 +39,7 @@ import { Text as StatusText } from '../ui/Text';
 import { Command, Action, Choice, PanelNamed, WorkflowPanel } from './EditorControls'; import { EditorPanelHeader, EditorProblemBar } from './EditorPanelHeader';
 import { createEditorTrackActions } from './useEditorTrackActions';
 import { PlaybackPreview, PlaybackTimeline, PlaybackTransport } from './EditorPlayback';
-import { EditorSafeAreaOverlay } from './EditorSafeAreaOverlay';
+import { EditorSafeAreaOverlay } from './EditorSafeAreaOverlay'; import { FittedCanvas } from './FittedCanvas';
 import { EditorCoverSheet, type EditorCover } from './EditorCoverSheet';
 import { EditorCanvasSheet } from './EditorCanvasSheet'; import { EditorShapeRow } from './EditorShapeRow';
 import { EditorPolishSheet } from './EditorPolishSheet';
@@ -93,6 +95,7 @@ import { LibraryChooser } from '../LibraryChooser';
 import { JobThumb, useAssetLinks } from '../JobThumb';
 import { mediaFrames, overlaySpan } from '../../lib/editorOverlay';
 import { appendSelectedClipFinderRows } from '../../lib/editorClipAnalysis';
+import { canSeparateAudio, separateAudio } from '../../lib/editorSeparateAudio';
 import { useFullEditorSession } from './useFullEditorSession';
 import { useEditorFonts } from './useEditorFonts';
 import { useEditorTimelineWaveforms } from './useEditorTimelineWaveforms';
@@ -110,6 +113,13 @@ import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
 type PickedEditorAsset = { uri: string; fileName?: string | null; name?: string; mimeType?: string | null; duration?: number | null; fileSize?: number | null; size?: number | null; width?: number; height?: number };
 type FullEditorProps = { projectId: string; jobId?: string; cuts?: readonly Cut[] | null; startAdvanced?: boolean; startBestCut?: boolean; startAdd?: boolean };
+const MAX_PICKED = 12;
+type Placed = { trackId: string; end: number };
+/** What the + on a track offers: only things that can go on that track. */
+const ADD_TO_ROWS: Record<'video' | 'audio', readonly string[]> = {
+    video: ['library-video', 'library-image', 'photos', 'files', 'asset-packs'],
+    audio: ['add-sound', 'music', 'voiceover', 'library-audio', 'files', 'asset-packs'],
+};
 /** The editor is always dark. Shared text, buttons and chips follow this too, so they stay readable when the phone is light. */
 export function FullEditorScreen(props: FullEditorProps) {
     const { settings } = useAppearance();
@@ -122,6 +132,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const [voiceoverAt, setVoiceoverAt] = useState<number | null>(null);
     const [assetPackAt, setAssetPackAt] = useState<number | null>(null);
     const [targetTrackId, setTargetTrackId] = useState<string | null>(null), [swapTarget, setSwapTarget] = useState<Selection | null>(null);
+    const [addTo, setAddTo] = useState<{ kind: 'video' | 'audio'; trackId: string } | null>(null);
     const [voiceoverMessage, setVoiceoverMessage] = useState<string | null>(null); useAnnouncement(voiceoverMessage); const onVoiceoverAdded = () => {
         setVoiceoverMessage(t('editorVoiceover.added')); setVoiceoverAt(null); };
     const [exportVisible, setExportVisible] = useState(false);
@@ -204,17 +215,21 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     useEffect(() => { if (!ready && assetPackAt !== null) setAssetPackAt(null); }, [assetPackAt, ready]);
     const returns = useEditorGenerationReturns({ api, projectId, announce: tool !== 'generate', get ready() { return isReady(); }, currentDocument, get dirty() { return sync.dirty; }, get
         saving() { return sync.saving; }, get revision() { return sync.revision; }, beginImport, sessionLive: () => sync.live(), insert: insertMedia });
-    function insertMedia(media: Media, at: number, select = false, onPlaced?: (trimmed: boolean) => void, preferredTrackId?: string): InsertResult {
+    function insertMedia(media: Media, at: number, select = false, onPlaced?: (trimmed: boolean, at: Placed | null) => void, preferredTrackId?: string): InsertResult {
         const current = currentDocument(); if (!isReady() || !current || current.project_id !== projectId) return 'dropped';
-        const result = insertMediaAt(timelineOf(current.timeline), media, at, preferredTrackId);
+        const result = insertMediaAt(timelineOf(current.timeline), media, at, preferredTrackId, 'next');
         if ('error' in result) { setProblem(result.error === 'full' ? t('editorAi.projectFull') : result.error === 'occupied' ? t('editorPack.cannotAdd')
             : t('editor.unlockoraddatrackfirst', { value1: media.kind === 'audio' ? 'audio' : 'video' }));
             return result.error; }
         const commit = markDocument({ ...current, schema_version: 3, timeline: result.timeline });
         if (commit.status !== 'accepted') return commit;
         if (result.trimmed && (!media.originalAudio || Object.hasOwn(timelineOf(current.timeline).media, media.id))) { setProblem(t('editor.musicTrimmed')); setPlacement(value => value + 1); }
-        onPlaced?.(result.trimmed);
-        if (select || media.kind === 'audio') { setSelection(result.selection); setSelections([result.selection]); } return 'placed';
+        if (select || media.kind === 'audio') { setSelection(result.selection); setSelections([result.selection]); }
+        // A busy track put the clip further along: go there, or it looks as if nothing was added.
+        const placed = clipAt(result.timeline, result.selection), placedAt = placed?.start;
+        onPlaced?.(result.trimmed, placed?.trackId ? { trackId: placed.trackId, end: placed.start + placed.len } : null);
+        if (select && preferredTrackId && placedAt !== undefined && placedAt !== at) setFrame(placedAt);
+        return 'placed';
     }
     const openGenerate = (kind: Kind, prompt = '') => setGenerate({ visible: true, kind, prompt, frame: clampFrame(frameStore.get()), owner: getCacheUser() });
     // Short phones: shrink the preview so the toolbars and tool rail are never pushed off screen.
@@ -225,6 +240,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const { sheetBottom, sheetHeight, previewHeight: openPanelPreview, workspaceRef, onWorkspaceLayout, onPictureLayout } = useOpenPanelLayout(windowHeight, topInset);
     const previewHeight = advanced ? budget.previewHeight : openPanelPreview;
     const timeline = timelineOf(document?.timeline);
+    const beginTask = useSessionTask();
     const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris, session.generation, session.replacements);
     const fontActions = useEditorFonts({ projectId, timeline, ready, beginImport, currentTimeline: () => timelineOf(currentDocument()?.timeline),
         applyTimeline: next => { const current = currentDocument(); return !current || current.project_id !== projectId ? { status: 'not-live' as const }
@@ -375,7 +391,9 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const placeVoiceover: VoiceoverProps['insert'] = media => {
         const liveTimeline = timelineOf(currentDocument()?.timeline);
         const preferred = targetTrackId && liveTimeline.tracks.some(track => track.id === targetTrackId && track.kind === 'audio') ? targetTrackId : undefined;
-        const result = insertMediaAt(liveTimeline, media, voiceoverAt ?? 0, preferred);
+        // A recording belongs to its moment, so a busy track means another sound track, not a later place.
+        const wanted = insertMediaAt(liveTimeline, media, voiceoverAt ?? 0, preferred);
+        const result = 'error' in wanted && wanted.error === 'occupied' ? insertMediaAt(liveTimeline, media, voiceoverAt ?? 0) : wanted;
         if ('error' in result) return result.error; const commit = commitTimeline(result.timeline);
         if (commit.status !== 'accepted') return commit;
         setTargetTrackId(null);
@@ -398,19 +416,28 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         setSelection(null); setSelections([]); };
     const duplicateSelection = () => { const result = duplicateSelections(timeline, selections.length ? selections : selection ? [selection] : [], advanced && ripple === 'all'); if (!result) return;
         if (!applyTimeline(result.timeline)) return; setSelections(result.selections); setSelection(result.selections.at(-1) ?? null); };
-    const addOverlay = (kind: 'title' | 'caption', preferredTrackId?: string) => { const seq = timeline.seq + 1;
+    const separateSelectedAudio = () => { if (!selection) return; const result = separateAudio(timeline, selection);
+        if ('refused' in result) { setProblem(result.refused === 'full' ? t('editorAi.projectFull') : result.refused === 'locked' ? t('editor.unlockoraddatrackfirst', { value1: 'video' }) : t(result.refused === 'tooLarge' ? 'editorEditGate.tooLarge' : 'editorEditGate.invalid')); return; }
+        if (!applyTimeline(result.timeline)) return; setSelection(result.selection); setSelections([result.selection]); };
+    const addOverlay = (kind: 'title' | 'caption', preferredTrackId?: string) => {
         const preferred = preferredTrackId ? timeline.tracks.find((track) => track.id === preferredTrackId && track.kind === 'text' && !track.locked) : undefined;
         if (preferredTrackId && !preferred) { setProblem(t('editor.unlockoraddatrackfirst', { value1: 'text' })); return; }
         const trackId = preferred?.id ?? timeline.tracks.find((track) => track.kind === 'text' && !track.locked)?.id;
         const caption = kind === 'caption';
         const span = caption ? overlaySpan(timeline, frameStore.get(), Math.round(timeline.fps * 2)) : placeTitle(frameStore.get(), mediaFrames(timeline), total);
-        const item: TextClip = { id: `t${seq}`, text: caption ? t('editor.captiondefault') : t('editor.yourtitle'), ...span, x: 0.5, y: caption ? 0.92 : 0.85, size: caption ? 4 : 6, trackId,
-            style: DEFAULT_TEXT_STYLE, ...(caption ? { caption: true } : {}) }; if (!applyTimeline({ ...timeline, seq, text: [...timeline.text, item] })) return;
+        const text = { text: caption ? t('editor.captiondefault') : t('editor.yourtitle'), ...span, x: 0.5, y: caption ? 0.92 : 0.85, size: caption ? 4 : 6 };
+        const place = caption ? { timeline, trackId, y: text.y } : titlePlace(timeline, text, preferredTrackId) as { timeline: Timeline; trackId?: string; y: number };
+        const seq = place.timeline.seq + 1, item: TextClip = { ...text, id: `t${seq}`, y: place.y, trackId: place.trackId,
+            style: DEFAULT_TEXT_STYLE, ...(caption ? { caption: true } : {}) }; if (!applyTimeline({ ...place.timeline, seq, text: [...place.timeline.text, item] })) return;
         setSelection({ track: 'text', id: item.id });
         setSelections([{ track: 'text', id: item.id }]); setTool(caption ? 'captions' : 'text'); };
-    const addText = () => addOverlay('title'), addTextToTrack = (trackId: string) => addOverlay('title', trackId), addCaption = () => addOverlay('caption'); const updateSelectedText = (text: string) => { if (selection?.track !== 'text') return;
-        const value = text.slice(0, 1000);
-        applyTimeline(updateClip(timeline, selection, { text: value, ...(selected && 'text' in selected && value !== selected.text && selected.words?.length ? { words: [] } : {}) })); };
+    const addText = () => addOverlay('title'), addTextToTrack = (trackId: string) => addOverlay('title', trackId), addCaption = () => addOverlay('caption');
+    // Titles and captions share one edit, so timed words follow the new text whichever panel it is typed in.
+    const updateSelectedText = (text: string) => {
+        if (selection?.track !== 'text') return;
+        const edit = captionTextEdit(timeline, selection.id, text);
+        if ('refused' in edit) setProblem(t(edit.refused.key, edit.refused.params)); else applyTimeline(edit.timeline);
+    };
     const patchSelected = (patch: Partial<Clip & TextClip>) => { if (!selection) return; applyTimeline(updateClip(timeline, selection, patch)); };
     const adjustStart = (delta: number) => { if (selection) { const next = moveItems(timeline, [selection], selection, delta, undefined, false, frameStore.get()); if (next) applyTimeline(next);
         } };
@@ -439,11 +466,13 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     };
     const updateTrack = (track: EditorTrack, patch: Partial<EditorTrack>) => applyTimeline({ ...timeline, tracks: timeline.tracks.map((item) => item.id === track.id ? { ...item, ...patch, id:
         item.id, kind: item.kind } : item) }); // `swap` travels with each import, so a slow or retried one still replaces the clip it was started for.
-    const placeMedia = (media: Media, swap: Selection | null) => {
+    const placeMedia = (media: Media, swap: Selection | null, after: Placed | null = null, onPlaced?: (trimmed: boolean, at: Placed | null) => void) => {
         if (swap) return swapMedia(media, swap);
+        // An undo or a lock while the next file was copying can take that track away; then this file is placed like a first one.
+        if (after && timelineOf(currentDocument()?.timeline).tracks.some(track => track.id === after.trackId && track.kind === 'video' && !track.locked)) return insertMedia(media, after.end, true, onPlaced, after.trackId);
         const mediaTrackKind = media.kind === 'audio' ? 'audio' : 'video';
         const preferred = targetTrackId && timeline.tracks.some(track => track.id === targetTrackId && track.kind === mediaTrackKind) ? targetTrackId : undefined;
-        const result = insertMedia(media, clampFrame(frameStore.get()), true, undefined, preferred);
+        const result = insertMedia(media, clampFrame(frameStore.get()), true, onPlaced, preferred);
         if (result === 'placed') setTargetTrackId(null);
         return result;
     };
@@ -455,22 +484,30 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             if (!media) { setProblem(t('editorCore.lengthUnknown')); return; } placeMedia(media, swap);
         } catch (error) { if (isAccountChanged(error)) sync.accountChanged(); else if (token.valid()) setProblem(t('editorCore.lengthUnknown')); }
         finally { token.end(); if (mounted.current) setLibraryPending(false); } };
-    const importPicked = async (asset: PickedEditorAsset, requireCopy: boolean, swap: Selection | null) => {
+    /** `false` when the file itself could not be used; otherwise what the timeline said. */
+    const importPicked = async (asset: PickedEditorAsset, requireCopy: boolean, swap: Selection | null, after: Placed | null = null, onPlaced?: (trimmed: boolean, at: Placed | null) => void): Promise<InsertResult | false> => {
         if (!editorImportHasSpace(asset.fileSize ?? asset.size)) { setProblem(t('editorClips.spaceError')); return false; }
         const token = beginImport(); if (!token) return false; try { const mime = String(asset.mimeType || '').toLowerCase();
             const kind = mime.startsWith('audio/') ? 'audio' : mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : null;
             if (!kind) { setProblem(t('editor.chooseavideoimageoraudiofile')); return false; } const id = `l-${randomUUID()}`; const durationSeconds = await preparePicked(asset, id, kind, requireCopy);
             if (!token.valid() || durationSeconds === null) return false; const media: Media = { id, name: String(asset.fileName || asset.name || `Device ${kind}`).slice(0, 120),
                 kind, frames: Math.max(1, Math.floor(durationSeconds * timeline.fps)), hasAudio: kind !== 'image',
-                width: Math.max(0, Math.round(asset.width || 0)), height: Math.max(0, Math.round(asset.height || 0)), }; placeMedia(media, swap); return true; } finally { token.end(); } };
+                width: Math.max(0, Math.round(asset.width || 0)), height: Math.max(0, Math.round(asset.height || 0)), }; return placeMedia(media, swap, after, onPlaced); } finally { token.end(); } };
     const choosePhotos = async () => { const swap = swapTarget; setSwapTarget(null); setProblem(null); try {
             const result = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: ['images', 'videos'], allowsMultipleSelection: false, quality: 1,
+                mediaTypes: ['images', 'videos'], allowsMultipleSelection: !swap, selectionLimit: swap ? 1 : MAX_PICKED, orderedSelection: !swap, quality: 1,
                 // Keep the Photos asset in its current representation. `Compatible` asks iOS to convert HEVC/HEIF
                 // media before Veyrnox sees it, which silently loses the original bytes and may reduce quality.
                 preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
                 videoExportPreset: ImagePicker.VideoExportPreset.Passthrough,
-            }); if (!result.canceled && result.assets[0]) await importPicked(result.assets[0], false, swap);
+            }); // Several picks play one after another, in the order they were ticked.
+            let after: Placed | null = null, unreadable = false;
+            for (const asset of result.canceled ? [] : result.assets.slice(0, swap ? 1 : MAX_PICKED)) {
+                // One unreadable file is skipped. A full project ends it, before the rest are copied for nothing.
+                const added = await importPicked(asset, false, swap, after, (_trimmed, at) => { after = at; }).catch(() => { unreadable = true; return false as const; });
+                if (added !== false && added !== 'placed') return;
+            }
+            if (unreadable) setProblem(t('editorCore.lengthUnknown')); // last: the next file going in clears an earlier message
         } catch { setProblem(t('editor.couldnotopenPhotosCheckVeyrnoxaccess')); } finally { setTargetTrackId(null); } };
     const prepareFilesAsset = async (asset: PickedEditorAsset, swap: Selection | null) => {
         const ticket = ++fileWaitTicket.current, owner = getCacheUser();
@@ -649,7 +686,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'text', icon: 'textSize', label: t('editor.addText'), hint: t('editorSimple.textHint'), onPress: () => { addText(); setPanelOpen(true); } },
         { id: 'scenes', icon: 'filmReel', label: t('editor.scenes'), hint: t('editorScenes.private'), onPress: () => showPanel('scenes') },
         { id: 'clips', icon: 'film', label: t('editorClips.find'), hint: t('editorClips.private'), onPress: () => showPanel('clips') },
-        { id: 'export', icon: 'arrowUp', label: t('editor.export'), hint: t('editorLocalExport.help'), onPress: openExport },
+        { id: 'export', icon: 'arrowUp', label: t('editor.export'), hint: t('editorLocalExport.help', { format: 'MP4' }), onPress: openExport },
         { id: 'project-file-share', icon: 'shareNetwork', label: t('editorSimple.projectFileShare'), hint: t('editorSimple.projectFileShareHint'), disabled: !ready || projectFileBusy,
             onPress: () => void shareProjectFile() },
         { id: 'project-file-open', icon: 'folder', label: t('editorSimple.projectFileOpen'), hint: t('editorSimple.projectFileOpenHint'), disabled: !ready || projectFileBusy, afterClose: true,
@@ -657,14 +694,19 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'versions', icon: 'seekBack', label: t('editorSave.versions'), hint: t('editorSimple.versionsHint'), onPress: sync.openVersions },
         { id: 'all-tools', icon: 'squares', label: t('editorSimple.allTools'), hint: t('editorSimple.allToolsHint'), onPress: () => setAdvanced(true) }, ];
     const filtersRow: SheetRow = { id: 'filters', icon: 'contrast', label: t('editor.filters'), onPress: () => { setPanelOpen(false); setFiltersVisible(true); } };
+    const firstTrack = timeline.tracks.find(track => track.kind === 'video'), mainTrack = timeline.video.length && !firstTrack?.locked && !firstTrack?.hidden ? firstTrack : undefined;
     const cutRows: SheetRow[] = [
-        { id: 'insert', icon: 'folderPlus', label: t('editorSimple.add'), hint: t('editorSimple.addTitle'), onPress: () => setSheet('add') },
+        { id: 'insert', icon: 'folderPlus', label: t('editorSimple.add'), hint: t('editorSimple.addTitle'), onPress: () => { if (mainTrack) addFromTimeline('video', mainTrack.id); else setSheet('add'); } },
         filtersRow,
         { id: 'transitions', icon: 'arrowsHorizontal', label: t('editor.transitions'), onPress: () => showPanel('transitions') },
         { id: 'polish', icon: 'magicWand', label: t('editorSimple.polish'), onPress: () => { setPanelOpen(false); setPolishVisible(true); } },
+        { id: 'more', icon: 'squares', label: t('editorSimple.more'), onPress: () => setSheet('more') },
     ];
+    const separateRows: SheetRow[] = canSeparateAudio(timeline, selection) ? [{ id: 'separate-audio', icon: 'waveform', label: t('editorParity.separateAudio'), onPress: separateSelectedAudio }] : [];
     const selectedCutRows: SheetRow[] = [
+        ...(selection?.track === 'text' ? [{ id: 'clip-text', icon: 'penNib', label: t('editorSimple.editText'), onPress: () => showPanel('text') }] : []),
         { id: 'split', icon: 'scissors', label: t('editor.split'), onPress: splitSelection },
+        ...separateRows,
         { id: 'replace', icon: 'folderPlus', label: t('editorSimple.replace'), disabled: selection?.track === 'text' || libraryPending || replacing || !selectedMedia,
             onPress: () => { setSwapTarget(selection); setSheet('add'); } },
         { id: 'trim', icon: 'sliders', label: t('editorSimple.trim'), onPress: () => { setPanelOpen(false); setTrimVisible(true); } },
@@ -675,12 +717,15 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'volume', icon: 'speaker', label: t('editor.volume'), disabled: selection?.track === 'text', onPress: () => { setPanelOpen(false); setClipAudioVisible('volume'); } },
         { id: 'fade', icon: 'contrast', label: t('editorSimple.fade'), disabled: selection?.track === 'text', onPress: () => { setPanelOpen(false); setClipAudioVisible('fade'); } },
         ...(selection?.track === 'video' ? [filtersRow] : []),
+        ...clipToolRows({ timeline, selection, selected, showPanel }),
+        { id: 'duplicate', icon: 'duplicate', label: t('editor.duplicate'), onPress: duplicateSelection },
         { id: 'clip-ai', icon: 'sparkle', label: t('editorSimple.aiEdit'), onPress: () => { setPlaying(false); setAiAnnouncement(null); setSheet('ai'); } },
         { id: 'clip-transitions', icon: 'arrowsHorizontal', label: t('editor.transitions'), onPress: () => showPanel('transitions') },
         { id: 'delete', icon: 'close', label: t('editor.delete'), onPress: removeSelection },
         { id: 'done', icon: 'check', label: t('editorSimple.done'), onPress: () => { setSelection(null); setSelections([]); setPanelOpen(false); setSheet(null); } },
     ];
     const soundRows: SheetRow[] = [
+        ...separateRows,
         { id: 'new-audio-track', icon: 'plus', label: t('editorParity.newAudioTrack'), onPress: () => { setTargetTrackId(null); addTimelineTrack('audio'); } },
         { id: 'add-sound', icon: 'audio', label: t('studioSkills.addsound'), disabled: libraryPending || replacing, onPress: () => setLibraryKind('sound') },
         { id: 'music', icon: 'audio', label: t('editorSimple.music'), hint: t('editorSimple.musicHint'), disabled: replacing, onPress: () => setLibraryKind('music') },
@@ -719,15 +764,20 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         if (kind === 'text') { addTextToTrack(trackId); setPanelOpen(true); return; }
         setTargetTrackId(trackId);
         if (advanced) { setLibraryKind(kind); return; }
-        setPanelOpen(false); setSheet(kind === 'audio' ? 'sound' : 'add');
+        // A sheet over the timeline, not the tool row: a row slides the tracks up under the finger that just tapped +.
+        setPanelOpen(false); setAddTo({ kind, trackId }); if (sheet === 'add') setSheet(null);
     };
+    const addToRows: SheetRow[] = !addTo ? [] : [...(addTo.kind === 'audio' ? soundRows : []), ...addRows]
+        .filter((row, index, rows) => ADD_TO_ROWS[addTo.kind].includes(row.id) && rows.findIndex(other => other.id === row.id) === index)
+        .map(row => ({ ...row, afterClose: true, onPress: () => { setTargetTrackId(addTo.trackId); row.onPress(); setSheet(null); } }));
     const brandProps = { title: t('editor.brandkit'), body: t('editor.managelogosfontscoloursandapprovedassets'),
         action: t('editor.openBrandkit'), onPress: () => void openWorkflow('/brand-kit') };
     const panelProps: ToolPanelProps = { lookActions, motionActions, maskActions, fontActions, speechCaptionActions, motionProcessingActions, personMaskActions,
         audioActions, originalAudio, timeline, selection, selected, textActions, captionActions, patchSelected, applyTimeline, availableMedia, addMediaToTimeline, libraryPending, replacing,
         setLibraryKind, choosePhotos, chooseFiles, filesPending: fileImport.status === 'waiting', openAssetPacks, selections, selectClip, openVoiceover, openGenerate, addTimelineTrack,
         addText, updateSelectedText, addCaption, setFrame, addTimelineMarker, setPlaying, currentDocument, selectedMedia, selectedTrack,
-        canMove, moveSelection, removeSelection, adjustStart, adjustLength, speedActions, document, markDocument, canvas, updateCanvas, updateTrack, };
+        canMove, moveSelection, removeSelection, adjustStart, adjustLength, speedActions, document, markDocument, canvas, updateCanvas, updateTrack,
+        pictures: { uris: localMediaUris, links: thumbLinks, cacheKey: projectId, playhead: frameStore.get } };
     // Account saving off or unreadable: the save button has its own row, so its longer text is never cut and Export never moves.
     // Until something is known to be saved it is a quiet Save, and in its own row it shows the same words as VoiceOver.
     const nothingToSay = !dirty && saveStatus === '';
@@ -755,8 +805,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             available={!!selection && selection.track !== 'text' && (selection.track === 'audio' || !!selectedMedia?.hasAudio)} actions={audioActions} onClose={() => setCleanVoiceVisible(false)} />
         <EditorClipAudioSheet visible={clipAudioVisible !== null} clip={selected && selection?.track !== 'text' ? selected as Clip : null} fps={timeline.fps}
             focus={clipAudioVisible ?? 'volume'} onClose={() => setClipAudioVisible(null)} onPatch={patchSelected} />
-        <EditorFiltersSheet visible={filtersVisible} clip={selected && selection?.track === 'video' ? selected as Clip : null} onClose={() => setFiltersVisible(false)} onPatch={patchSelected}
-            actions={lookActions} severalClips={timeline.video.length > 1} />
+        <EditorFiltersSheet visible={filtersVisible} clip={selected && selection?.track === 'video' ? selected as Clip : null} onClose={() => setFiltersVisible(false)}
+            timeline={timeline} pictures={panelProps.pictures} actions={lookActions} severalClips={timeline.video.length > 1} />
         {EDITOR_SERVER_EXPORT_ENABLED ? <ServerExportSheet api={api} router={router} now={Date.now} projectId={projectId} name={displayName} document={document} localMediaUris={localMediaUris} dirty={dirty} visible={exportVisible}
             onOpen={() => setExportVisible(true)} onClose={() => setExportVisible(false)} onFallback={() => { setExportVisible(false); setProblem(t('handoff.exportUnavailable')); }} /> : null}
         <Stack.Screen options={{ headerShown: false, gestureEnabled: !timelineTouch && !selection /* a selected clip is about to be dragged: swipe-back must not steal that drag; Done and the leave guard still exit */ }} />
@@ -839,16 +889,16 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             </ScrollView> : null}
             {safeGuideFrame && (advanced || !panelOpen) ? <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.safeAreaHelp}>{t('editor.safeArea.help')}</Text> : null}
             <View testID="editor-preview-frame" onLayout={onPictureLayout} style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame, sync.phoneOnly && styles.simplePreviewBelowSave]]}>
-                <View style={[styles.canvas, { aspectRatio: previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height }]}>
+                <FittedCanvas roomStyle={styles.canvasRoom} style={styles.canvas} ratio={previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height}>
                     <View style={previewTurned ? styles.previewTurned : styles.previewUpright}>
                     <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing && !previewFullscreen} localMediaUris={localMediaUris} fontReady={fontActions.has}
                         surfaceActive={!previewFullscreen && !aiEditOpen} onTextPending={inlineTextPending} onTextTimeout={pauseForTextTimeout} staticPreview preloadSound
-                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }}
+                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId, beginTask }}
                         compositionFrame={safeGuideFrame === null}
                         motionHandle={(advanced || panelOpen) && tool === 'motion' ? { selection, actions: motionActions } : undefined} />
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                     </View>
-                </View>
+                </FittedCanvas>
                 {!advanced && !panelOpen ? <View testID="editor-preview-quick-actions" style={[styles.previewQuickActions, sync.phoneOnly && styles.previewQuickSnug]}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`${t('editor.rotation')} +90°`} accessibilityState={{ disabled: selection?.track !== 'video' || !selected }} hitSlop={4}
                         disabled={selection?.track !== 'video' || !selected} onPress={() => motionActions.transform('rotation', (((selected as Clip)?.transform?.rotation ?? 0) + 90) % 360)}
@@ -896,7 +946,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         </View>
         {advanced || panelOpen ? <EditorToolSheet inline={advanced} wide={advanced && budget.wideShort} minHeight={budget.wideShort ? undefined : budget.panelMin} bottom={sheetBottom} height={sheetHeight}
             rail={advanced ? <ToolRail tool={tool} setTool={setTool} /> : undefined}>
-        {!advanced && panelOpen ? <EditorPanelHeader title={tools.find(item => item.id === tool)?.label ?? ''} onClose={() => setPanelOpen(false)} /> : null}
+        {!advanced && panelOpen ? <EditorPanelHeader title={panelTitle(tool)} onClose={() => setPanelOpen(false)} /> : null}
         <PanelNamed.Provider value={!advanced}>
         <KeyboardFormScrollView testID="editor-tool-panel" style={styles.inspector} contentContainerStyle={styles.inspectorContent}>
             {selectedMedia?.kind === 'video' && (tool === 'media' || tool === 'generate') ? <Seedance25EditorActions key={selectedMedia.id} uri={localMediaUris[selectedMedia.id]} assetId={selectedMedia.id.startsWith('j-') ? selectedMedia.id.slice(2) : undefined} /> : null}
@@ -923,6 +973,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             {tool === 'brand' ? <WorkflowPanel {...brandProps} /> : null}
             {tool === 'markers' ? <MarkersPanel {...panelProps} /> : null}
             {tool === 'adjust' ? <AdjustPanel {...panelProps} /> : null}
+            {tool === 'speed' ? <SpeedSection timeline={timeline} selection={selection} actions={panelProps.speedActions} /> : null}
         </KeyboardFormScrollView>
         </PanelNamed.Provider>
         </EditorToolSheet> : null}
@@ -936,12 +987,12 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         <Modal visible={previewFullscreen} animationType={modalAnimationType(reducedMotion, 'fade')} presentationStyle="fullScreen" onRequestClose={() => setPreviewFullscreen(false)}>
             <View style={[styles.fullscreenPreview, { paddingTop: topInset, paddingBottom: insets?.bottom ?? 0 }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeFullscreenPreview')} onPress={() => setPreviewFullscreen(false)} style={styles.fullscreenClose}><Icon name="close" size={28} tint={styles.headerButtonIcon.color} /></Pressable>
-                <View style={[styles.fullscreenCanvas, { aspectRatio: safeGuideSize.width / safeGuideSize.height }]}>
+                <FittedCanvas roomStyle={styles.fullscreenRoom} style={styles.fullscreenCanvas} ratio={safeGuideSize.width / safeGuideSize.height}>
                     {previewFullscreen ? <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has}
                         surfaceActive={previewFullscreen} onTextPending={fullscreenTextPending} onTextTimeout={pauseForTextTimeout} staticPreview preloadSound
-                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId }} compositionFrame={safeGuideFrame === null} /> : null}
+                        nativeIdentity={{ account: getCacheUser() ?? '', project: projectId, beginTask }} compositionFrame={safeGuideFrame === null} /> : null}
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
-                </View>
+                </FittedCanvas>
                 <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple canUndo={history.canUndo} canRedo={history.canRedo}
                     onUndo={() => travel('undo')} onRedo={() => travel('redo')} onSeek={setFrame} onPlaying={setPlaying} />
             </View>
@@ -968,6 +1019,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             if (id === 'make-clip' || id === 'make-audio') { showPanel('generate'); openGenerate(id === 'make-clip' ? 'video' : 'audio', prompt); }
             else aiRows.find(row => row.id === id)?.onPress();
         }} onClose={() => setSheet(null)} /> : null}
+        {addTo ? <SimpleEditorSheet title={t('editorSimple.addTitle')} rows={addToRows} onClose={() => { setAddTo(null); setTargetTrackId(null); }} /> : null}
         {sheet === 'more' ? <SimpleEditorSheet title={t('editorSimple.moreTitle')} rows={moreRows} onClose={() => setSheet(null)} /> : null}
         {generate ? <MakePanel visible={generate.visible && ready} initialKind={generate.kind} initialPrompt={generate.prompt} onClose={() => setGenerate(value => value && { ...value, visible:
             false })} resultNote={t('editorAi.note', { time: timecode(generate.frame, timeline.fps) })} onJobStarted={(id, model) => {

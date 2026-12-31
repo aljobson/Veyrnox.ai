@@ -4,11 +4,13 @@ import { EDITOR_MEDIA_ERROR_CODES, parseCapability, parseError, parseFrameArtifa
     validateDecodePcmRequest, validateFrameBatch, validateOwnedFileUri, validateSampleFramesRequest, validIdentifier, type AudioMixRequest, type BeginEncodeRequest, type DecodePcmRequest,
     type EditorMediaCapability, type EditorMediaError, type EditorMediaInfo, type EditorMediaProgress, type EditorMediaResult, type EncodeSession, type FrameArtifact,
     type FrameDescriptor, type Mp4Artifact, type PcmArtifact, type SampleFramesRequest } from './protocol';
+import { FIRST_EXPORT_LIMITS, type EditorExportLimits } from './exportLimits';
 export * from './protocol';
+export * from './exportLimits';
 export type { NativeEditorMediaModule, NativeProgressEvent } from './native';
 type ProgressListener = (progress: EditorMediaProgress) => void;
 type Entry = { account: string; project: string; token: string; generation: number; listener?: ProgressListener; lastStage: number; lastValue: number;
-    audioArtifactId?: string; idleTimer?: ReturnType<typeof setTimeout> };
+    audioArtifactId?: string; limits?: EditorExportLimits; idleTimer?: ReturnType<typeof setTimeout> };
 const stageIndex: Record<string, number> = { preparing: 0, decoding: 1, encoding: 2, finishing: 3 };
 const invalid: EditorMediaError = { ok: false, code: 'invalid-input' }, missing: EditorMediaError = { ok: false, code: 'module-missing' };
 const terminalAppendCodes = new Set<EditorMediaError['code']>(['cancelled', 'interrupted', 'disk-full', 'work-limit', 'write-failed']);
@@ -122,14 +124,16 @@ export function createEditorMediaClient(provided: NativeEditorMediaModule | null
                 value => parsePcmArtifact(value, request.mixMode), signal)
                 : Promise.resolve(invalid);
         },
-        mixAudio(project: string, request: AudioMixRequest, listener?: ProgressListener, signal?: AbortSignal): Promise<EditorMediaResult<PcmArtifact>> {
-            return validateAudioMixRequest(request) ? once(project, listener, entry => native!.mixAudio(entry.account, project, owner, entry.token,
-                JSON.stringify(request.clips), request.sources, request.frames, request.fps), value => parsePcmArtifact(value), signal)
+        mixAudio(project: string, request: AudioMixRequest, listener?: ProgressListener, signal?: AbortSignal,
+            limits: EditorExportLimits = FIRST_EXPORT_LIMITS): Promise<EditorMediaResult<PcmArtifact>> {
+            return validateAudioMixRequest(request, limits) ? once(project, listener, entry => native!.mixAudio(entry.account, project, owner, entry.token,
+                JSON.stringify(request.clips), request.sources, request.frames, request.fps), value => parsePcmArtifact(value, undefined, limits), signal)
                 : Promise.resolve(invalid);
         },
-        async beginEncode(project: string, request: BeginEncodeRequest, listener?: ProgressListener): Promise<EditorMediaResult<EncodeSession>> {
-            if (!native) return missing; if (!validateBeginEncodeRequest(request)) return invalid; const entry = begin(project, listener); if (!entry) return invalid;
-            entry.audioArtifactId = request.audioArtifactId;
+        async beginEncode(project: string, request: BeginEncodeRequest, listener?: ProgressListener,
+            limits: EditorExportLimits = FIRST_EXPORT_LIMITS): Promise<EditorMediaResult<EncodeSession>> {
+            if (!native) return missing; if (!validateBeginEncodeRequest(request, limits)) return invalid; const entry = begin(project, listener); if (!entry) return invalid;
+            entry.audioArtifactId = request.audioArtifactId; entry.limits = limits;
             try { const raw = await native.beginEncode(entry.account, project, owner, entry.token, request); if (!live(entry)) return { ok: false, code: 'cancelled' };
                 const error = parseError(raw); if (error) { removeEntry(entry); return error; }
                 if (!raw || raw.ok !== true || typeof raw.sessionId !== 'string' || !validIdentifier(raw.sessionId)) { removeEntry(entry); return { ok: false, code: 'write-failed' }; }
@@ -157,7 +161,7 @@ export function createEditorMediaClient(provided: NativeEditorMediaModule | null
             clearIdleTimer(item);
             try { const raw = await native.finishEncode(item.account, session.project, owner, session.token, session.sessionId, null);
                 if (!live(item)) { await releaseLateArtifact(item, raw); return { ok: false, code: 'cancelled' }; } const error = parseError(raw); if (error) return error;
-                const value = parseMp4Artifact(raw), expectedAudio = session.audioArtifactId !== undefined;
+                const value = parseMp4Artifact(raw, item.limits), expectedAudio = session.audioArtifactId !== undefined;
                 return value && expectedAudio === (value.audioCodec === 'mp4a')
                     && value.videoCodec === (session.alpha ? 'hvc1-alpha' : session.codec === 'hevc' ? 'hvc1' : 'avc1')
                     ? { ok: true, value } : { ok: false, code: 'write-failed' };

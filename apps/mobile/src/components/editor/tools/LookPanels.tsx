@@ -43,7 +43,7 @@ function LookPanel({ props, kind }: { props: ToolPanelProps; kind: 'filters' | '
     const Content = kind === 'filters' ? Filters : kind === 'effects' ? Effects : Transitions;
     return <View style={{ gap: ds.space.md }}>
         <ToolHeading title={t(`editor.${kind}`)} detail={t(clip ? 'editor.videoclipselected' : 'editor.selectavideoclip')} />
-        {clip ? <><LookMessage>{t('editorLook.preview')}</LookMessage>
+        {clip ? <>
             {disabled ? <LookMessage>{t('editorLook.locked')}</LookMessage> : null}
             <Content timeline={props.timeline} clip={clip} actions={actions} disabled={disabled} />
         </> : <EmptyPanel title={t('editor.chooseavideoclip')} body={t('editor.selectavideoclip')} />}

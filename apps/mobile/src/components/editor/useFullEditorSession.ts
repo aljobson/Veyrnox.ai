@@ -19,7 +19,7 @@ import { getDocument, type DocumentHead } from '../../lib/editorProjects';
 import { listEditorProjectAssets } from '../../lib/editorProjectAssets';
 import { t } from '../../lib/i18n';
 
-import { framesIn, timelineOf, type Clipboard, type Media, type Selection, type Timeline } from '../../lib/nativeEditorModel';
+import { clipAt, framesIn, timelineOf, type Clipboard, type Media, type Selection, type Timeline } from '../../lib/nativeEditorModel';
 import { fetchProject } from '../../lib/projects';
 import type { LibraryKind } from '../../lib/librarySource';
 import type { Tool } from './tools/editorTools';
@@ -350,8 +350,9 @@ export function useFullEditorSession({ projectId, jobId, cuts, onOwnerChange = (
         if (!next || !current || commitDocument(next, false, undefined, true).status !== 'accepted') return;
         source.pop();
         destination.push(current);
-        setSelection(null);
-        setSelections([]);
+        const restored = timelineOf(next.timeline), exists = (item: Selection) => !!clipAt(restored, item);
+        setSelection(chosen => chosen && exists(chosen) ? chosen : null);
+        setSelections(chosen => chosen.filter(exists));
         setHistory({ canUndo: pastRef.current.length > 0, canRedo: futureRef.current.length > 0 });
     }, [commitDocument, undoToken]);
 

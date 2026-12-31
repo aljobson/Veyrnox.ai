@@ -3,7 +3,6 @@ import { ds } from '../../../theme';
 import { t, rawText, formatNumber } from '../../../lib/i18n';
 import { SMART_PICTURE, type Smart } from '../../../lib/editorMotionEdit';
 import type { Clip } from '../../../lib/nativeEditorModel';
-import { exportRefusal } from '../../../lib/editorExportRefusal';
 import { Action, PanelHeading } from '../EditorControls';
 import { styles } from '../fullEditorStyles';
 import { Slider } from './Slider';
@@ -32,7 +31,5 @@ export function SmartPictureSection({ clip, actions }: { clip: Clip; actions: Ma
         {value.light !== 0 ? <>{slider('lightX', 0, 1, .01)}{slider('lightY', 0, 1, .01)}{slider('lightRadius', .05, 2, .05)}</> : null}
         <Action label={t('editorMotion.resetSmart')} onPress={actions.resetSmart} />
         <Text style={styles.muted}>{t('editorMotion.smartHelp')}</Text>
-        <Text style={styles.muted}>{t('editorMotion.smartNote')}</Text>
-        {value.denoise !== 0 || value.keyEnabled || value.light !== 0 ? <Text style={styles.muted}>{exportRefusal('smartPicture')}</Text> : null}
     </View>;
 }

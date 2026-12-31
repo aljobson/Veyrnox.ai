@@ -47,3 +47,20 @@ A maintained Skia export package is therefore not selected. It remains only a co
 ## Evidence required to change status
 
 The evidence record is [S9-EDITOR-MEDIA.md](../mobile/spikes/S9-EDITOR-MEDIA.md). It contains the six measured runs, correctness checks, build identity and selected outcome. Simulator throughput is still not a substitute for the final real-iPhone release qualification.
+
+## Amendment 1: longer and larger phone exports (2026-12-30)
+
+The first limits (30 seconds, 720p, 25 MiB) stopped most real projects. Cloud export refuses styled captions, filters and effects (ADR-0261), so a 40-second video with styled captions could not be exported at all.
+
+- One export is now at most 600 seconds, 1920x1080 in any direction, 60 frames a second and 1 GiB. `EditorExportLimits.swift` holds the values. 4K still goes to cloud export.
+- The module reports its limits in `capabilities().export`. The app asks for no more than that, and never for more than its own `LARGEST_EXPORT_LIMITS`. A build that reports nothing keeps the first limits and gets the same requests as before, so an over-the-air update is safe on it.
+- Export pictures go from the compositor to the writer through a bounded memory store (64 MiB, scoped to account and project) instead of a file for each picture. The preview still reads files.
+- A video is read from front to back while an export goes through it. The image generator still serves single pictures, backwards playback, HDR, skewed video and pixels that are not square.
+- The sound is mixed in pieces of ten seconds and written straight to disk. A second pass turns the whole mix down when its peak is above full scale, so the result is the same as for one piece. A WAV export is converted one second at a time.
+- `begin` says how many pictures will come, and the writer refuses more. The bit rate is lowered where the file would pass its limit.
+- A video or sound that is already on the phone is read where it is, at any size. The 100 MB and 200 MB limits now hold for downloads only.
+- The module cache quota is 2 GiB: a ten-minute mix takes 230 MB and its video up to 1 GiB. Free space is still checked before each artifact.
+
+**Before the export fee is turned on.** `manualCommit` is off in the app and on the server. With it on, the fee is reserved before the first picture and its job stays `DEBITED` while the phone works. `sweep_stuck_jobs` refunds a `DEBITED` job after 15 minutes, so an export that takes longer would lose its reservation and its finished file could not be handed over. The sweeper must first give a `PENDING` row of `editor_manual_commit_operations` a longer time. Do not turn the fee on before that migration is applied.
+
+These numbers replace the 30-second, 720p, 16 MiB sound and 25 MiB MP4 values above for exports. Frame sampling and single PCM decodes keep theirs. No price changed. Native tests cover the joins between pieces of sound, picture order, 1080p, upright video, a held picture and an export over 30 seconds. A long export on a real iPhone, with its heat and battery use, is still to be measured.

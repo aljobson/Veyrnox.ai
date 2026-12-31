@@ -3,19 +3,25 @@ import type { TextStyle } from 'react-native';
 import { Platform, Text, useWindowDimensions, View } from 'react-native';
 import { BODY_MAX_FONT_SCALE } from '../../lib/a11y';
 import { captionPresentation, WORD_STYLE } from '../../../../../app/veyrnox/_lib/editorWords.mjs';
-import { editorTextOverlayStyles } from '../../lib/editorTextPreview';
+import { liveTextWindow, titleWipes } from '../../lib/editorLivePicture';
+import { editorTextOverlayStyles, scaledShadow, textLayers } from '../../lib/editorTextPreview';
 import type { TextClip, Timeline } from '../../lib/nativeEditorModel';
+import { LiveCut } from './EditorTransformLayer';
 import { styles } from './fullEditorStyles';
+/** Text that is not uncovered yet. It keeps its place in the line, so nothing moves as it appears. */
+export const coveredText: TextStyle = { color: 'transparent', textShadowColor: 'transparent', textDecorationLine: 'none' };
 const splitRows = (value: string) => value.split('\n');
 const captionStyle = { ...styles.previewCaption, position: undefined, bottom: undefined, maxWidth: undefined, fontSize: undefined };
 export function CaptionWords({ item, frame, fontReady, canvas }: { canvas?: Canvas; item: TextClip; frame: number; fontReady?(family: string): boolean }) {
-    const presentation = captionPresentation(item, frame - item.start) as { text: string; ranges: { from: number; to: number }[] };
-    if (!presentation.text) return null;
+    const presentation = captionPresentation(item, frame - item.start) as { text: string; ranges: { from: number; to: number }[]; shown?: number };
+    const shown = presentation.shown ?? presentation.text.length;
+    if (!shown) return null;
     const layout = editorTextOverlayStyles(item, Platform.OS, { outline: true, customFontReady: !!item.style?.font && !!fontReady?.(item.style.font) });
     const textStyle = layout.text;
     const alignItems = textStyle.textAlign === 'left' ? 'flex-start' : textStyle.textAlign === 'right' ? 'flex-end' : 'center';
     const styled = (line: string, start: number) => {
         const spans = [];
+        const visible = Math.max(0, Math.min(line.length, shown - start));
         let cursor = 0;
         for (const range of presentation.ranges) {
             const from = Math.max(0, range.from - start);
@@ -25,7 +31,8 @@ export function CaptionWords({ item, frame, fontReady, canvas }: { canvas?: Canv
             spans.push(<Text key={from} style={{ color: item.wordStyle?.color || WORD_STYLE.color }}>{line.slice(from, to)}</Text>);
             cursor = to;
         }
-        if (cursor < line.length) spans.push(line.slice(cursor));
+        if (cursor < visible) spans.push(line.slice(cursor, visible));
+        if (visible < line.length) spans.push(<Text key="covered" style={coveredText}>{line.slice(visible)}</Text>);
         return spans;
     };
     if (canvas) {
@@ -37,7 +44,7 @@ export function CaptionWords({ item, frame, fontReady, canvas }: { canvas?: Canv
             offset += line.length + 1;
             return result;
         });
-        return <CanvasText item={item} canvas={canvas} style={textStyle} lines={lines}>{presentation.text}</CanvasText>;
+        return <CanvasText item={item} canvas={canvas} frame={frame} style={textStyle} lines={lines}>{presentation.text}</CanvasText>;
     }
     return <View style={[layout.wrapper, { alignItems }]}>
         <Text style={[captionStyle, textStyle]}>{styled(presentation.text, 0)}</Text>
@@ -45,8 +52,10 @@ export function CaptionWords({ item, frame, fontReady, canvas }: { canvas?: Canv
 }
 
 export type Canvas = { width: number; height: number };
-export function CanvasText({ item, canvas, style, children, lines }: {
-    item: TextClip; canvas: Canvas; style: TextStyle; children?: string; lines?: React.ReactNode[];
+/** Room for an outline or a shadow around a title that wipes, as a part of its letter size. */
+const WIPE_ROOM = .15;
+export function CanvasText({ item, canvas, frame, style, children, lines }: {
+    item: TextClip; canvas: Canvas; frame?: number; style: TextStyle; children?: string; lines?: React.ReactNode[];
 }) {
     const content = splitRows(children ?? '');
     const rows = lines ?? content;
@@ -54,8 +63,16 @@ export function CanvasText({ item, canvas, style, children, lines }: {
     const fontScale = Math.min(useWindowDimensions().fontScale || 1, BODY_MAX_FONT_SCALE);
     const canvasKey = `${canvas.width}x${canvas.height}@${fontScale}`;
     const {scaled,step,geometry} = geometryFor(item,canvas,style,fontScale);
-    return <>{rows.map((line,index) => !content[index] ? null : <FittedLine key={geometry + ':' + index + ':' + content[index]} store={store} canvasKey={canvasKey} cacheKey={geometry + content[index]} style={scaled} max={canvas.width * .92}
-        x={item.x * canvas.width} top={item.y * canvas.height + (index - rows.length / 2) * step}>{line}</FittedLine>)}</>;
+    const wipes = frame !== undefined && titleWipes(item), [widths, setWidths] = useState<Readonly<Record<number, number>>>({});
+    const onWidth = useCallback((row: number, width: number) => setWidths(current => current[row] === width ? current : { ...current, [row]: width }), []);
+    const drawn = rows.map((line,index) => !content[index] ? null : <FittedLine key={geometry + ':' + index + ':' + content[index]} store={store} canvasKey={canvasKey} cacheKey={geometry + content[index]} style={scaled} max={canvas.width * .92}
+        x={item.x * canvas.width} top={item.y * canvas.height + (index - rows.length / 2) * step} row={index} onWidth={wipes ? onWidth : undefined}>{line}</FittedLine>);
+    if (!wipes) return <>{drawn}</>;
+    const widest = Math.min(canvas.width * .92, Math.max(0, ...rows.map((_, index) => widths[index] ?? 0)));
+    const align = style.textAlign === 'left' ? 0 : style.textAlign === 'right' ? 1 : .5, room = Number(scaled.fontSize) * WIPE_ROOM;
+    const block = { left: item.x * canvas.width - align * widest - room, top: item.y * canvas.height - rows.length / 2 * step - room,
+        width: widest + room * 2, height: rows.length * step + room * 2 };
+    return <LiveCut testID="editor-live-title-cut" window={liveTextWindow(item, frame - item.start, block)} {...canvas}>{drawn}</LiveCut>;
 }
 
 function geometryFor(item: TextClip, canvas: Canvas, style: TextStyle, fontScale: number) {
@@ -63,7 +80,7 @@ function geometryFor(item: TextClip, canvas: Canvas, style: TextStyle, fontScale
     const scale = size / Number(style.fontSize);
     const step = Number(style.lineHeight ?? Number(style.fontSize) * 1.2) * scale;
     const scaled = { ...style, fontSize: size, lineHeight: step,
-        letterSpacing: Number(style.letterSpacing ?? 0) * scale, paddingHorizontal: 0 };
+        letterSpacing: Number(style.letterSpacing ?? 0) * scale, paddingHorizontal: 0, ...scaledShadow(item, style, scale) };
     // A late layout callback belongs to the old row and cannot resize its replacement.
     const geometry = JSON.stringify([canvas.width, canvas.height, fontScale, scaled, item.x, item.y]);
     // Text scales the line height natively. Match the distance between separate rows.
@@ -309,9 +326,9 @@ export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = t
     },[timeline.text,timeline.tracks]);
     const upcoming = new Map<string,{line:string;style:TextStyle}>();
     if (warmAhead && canvas.width>0 && canvas.height>0) for (let ahead=1;ahead<=8 && upcoming.size<24;ahead++) {
-        for (const {item,value} of starts.get(frame+ahead) ?? []) {
-            const layout = editorTextOverlayStyles(item, Platform.OS, {outline:true,customFontReady:!!item.style?.font && !!fontReady?.(item.style.font)});
-            const {geometry,scaled}=geometryFor(item,canvas,layout.text,fontScale);
+        for (const {item,value} of starts.get(frame+ahead) ?? []) for (const layer of textLayers(item)) {
+            const layout = editorTextOverlayStyles(layer, Platform.OS, {outline:true,customFontReady:!!item.style?.font && !!fontReady?.(item.style.font)});
+            const {geometry,scaled}=geometryFor(layer,canvas,layout.text,fontScale);
             for (const line of splitRows(value)) {
                 if (upcoming.size >= 24) break;
                 if (line && !cache.has(geometry+line)) upcoming.set(geometry+line,{line,style:scaled});
@@ -333,9 +350,9 @@ export function PreparedText({ timeline, canvas, frame, fontReady, warmAhead = t
 
 // On Fabric, offsetWidth reads the shaped, untransformed box synchronously.
 // If layout is deferred, hold visibility and playback until the real width arrives.
-function FittedLine({ store, canvasKey, cacheKey, style, max, x, top, children }: {
+function FittedLine({ store, canvasKey, cacheKey, style, max, x, top, row, onWidth, children }: {
     store: WidthStore | null; canvasKey: string; cacheKey: string;
-    style: TextStyle; max: number; x: number; top: number; children: React.ReactNode;
+    style: TextStyle; max: number; x: number; top: number; row: number; onWidth?(row: number, width: number): void; children: React.ReactNode;
 }) {
     const token = useId();
     const text = useRef<ComponentRef<typeof Text>>(null);
@@ -365,6 +382,7 @@ function FittedLine({ store, canvasKey, cacheKey, style, max, x, top, children }
             release?.(measured.current);
         };
     }, [width, store, token]);
+    useLayoutEffect(() => { if (width > 0) onWidth?.(row, width); }, [width, row, onWidth]);
     const align = style.textAlign === 'left' ? 0 : style.textAlign === 'right' ? 1 : .5;
     const scaleX = width > 0 ? Math.min(1, max / width) : 1;
     const extent = Number(style.fontSize) * 2048;

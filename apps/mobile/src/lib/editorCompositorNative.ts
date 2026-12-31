@@ -4,6 +4,7 @@ import type { FrameDescriptor } from './editorMedia/protocol';
 import { CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES, type EditorCompositorFrame } from './editorLocalExport';
 import { advancedAudioMixClips } from '../../../../app/veyrnox/_lib/editorAdvancedAudioContract.mjs';
 import { editorMedia } from './editorMedia';
+import { exportsThroughMemory, FIRST_EXPORT_LIMITS, type EditorExportLimits } from './editorMedia/exportLimits';
 import { whenEditorWorkerIsFree } from './editorMedia/turns';
 import { framesIn, type Timeline } from './nativeEditorModel';
 import type { EditorLocalExportDependencies } from './editorLocalExport';
@@ -12,7 +13,7 @@ import { createAudioExportFileDependencies, type EditorAudioExportDependencies }
 type NativeCompositor = {
     capabilities(): Promise<Record<string, unknown>>;
     renderFrame(account: string, project: string, owner: string, token: string, planJSON: string,
-        sources: Readonly<Record<string, string>>, request: { width: number; height: number; index: number; timestampUs: number }): Promise<Record<string, unknown>>;
+        sources: Readonly<Record<string, string>>, request: { width: number; height: number; index: number; timestampUs: number; inMemory?: boolean }): Promise<Record<string, unknown>>;
     discardFrames(account: string, project: string, owner: string, token: string, uris: readonly string[]): void;
 };
 export type EditorCompositorSourceMap = Readonly<Record<string, string>>;
@@ -23,29 +24,37 @@ const id = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.rand
 function loadNative(): NativeCompositor | null {
     try { return requireOptionalNativeModule<NativeCompositor>('VeyrnoxEditorCompositor'); } catch { return null; }
 }
+/** What the installed app can export on this phone. */
+export const readEditorExportLimits = async (): Promise<EditorExportLimits> => (await editorMedia.capabilities()).export;
 const safeSource = (uri: string) => {
     try { const value = new URL(uri); return value.protocol === 'file:' && !value.host && !value.search && !value.hash && !value.pathname.split('/').includes('..'); }
     catch { return false; }
 };
 
 export function createNativeEditorCompositor(account: string, project: string, sources: EditorCompositorSourceMap,
-    native: NativeCompositor | null = loadNative()) {
+    native: NativeCompositor | null = loadNative(), inMemory = false) {
     const owner = id('compositor');
+    let ready = false;
+    const checkFeatures = async (module: NativeCompositor) => {
+        if (ready) return;
+        const capability = await module.capabilities();
+        const features = Array.isArray(capability.features) ? capability.features : null;
+        if (capability.ok !== true || capability.platform !== 'ios' || capability.protocolVersion !== 2
+            || !features || features.length !== CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.length
+            || CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.some(feature => !features.includes(feature))) throw new EditorFrameError('module-missing');
+        ready = true;
+    };
     const render = async (frame: EditorCompositorFrame, signal: AbortSignal): Promise<FrameDescriptor> => {
         if (!native) throw new EditorFrameError('module-missing');
         if (signal.aborted) throw Object.assign(Error('cancelled'), { name: 'AbortError' });
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(account) || !/^[A-Za-z0-9_-]{1,100}$/.test(project)
             || Object.keys(sources).length > 48 || Object.entries(sources).some(([mediaId, uri]) => !mediaId || mediaId.length > 100 || !safeSource(uri))) throw new EditorFrameError('invalid-input');
-        const capability = await native.capabilities();
-        const features = Array.isArray(capability.features) ? capability.features : null;
-        if (capability.ok !== true || capability.platform !== 'ios' || capability.protocolVersion !== 2
-            || !features || features.length !== CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.length
-            || CANONICAL_EDITOR_COMPOSITOR_CAPABILITIES.some(feature => !features.includes(feature))) throw new EditorFrameError('module-missing');
+        await checkFeatures(native);
         const planJSON = JSON.stringify(frame.plan);
         if (new TextEncoder().encode(planJSON).length > 256 * 1024) throw new EditorFrameError('invalid-input');
         // The phone answers with a result. A rejected call means that it never reached our own code.
         const raw = await native.renderFrame(account, project, owner, id('frame'), planJSON, sources,
-            { width: frame.width, height: frame.height, index: frame.index, timestampUs: frame.timestampUs }).catch(() => {
+            { width: frame.width, height: frame.height, index: frame.index, timestampUs: frame.timestampUs, ...(inMemory ? { inMemory: true } : {}) }).catch(() => {
             throw signal.aborted ? Object.assign(Error('cancelled'), { name: 'AbortError' }) : new EditorFrameError('native-call-refused');
         });
         if (signal.aborted) {
@@ -76,8 +85,8 @@ export type NativeEditorCompositor = ReturnType<typeof createNativeEditorComposi
 
 /** Production dependency bundle: canonical plan -> native compositor -> fenced S9 writer. */
 export function createNativeEditorLocalExportDependencies(account: string, project: string, timeline: Timeline,
-    sources: EditorCompositorSourceMap): EditorLocalExportDependencies {
-    const compositor = createNativeEditorCompositor(account, project, sources);
+    sources: EditorCompositorSourceMap, limits: EditorExportLimits = FIRST_EXPORT_LIMITS): EditorLocalExportDependencies {
+    const compositor = createNativeEditorCompositor(account, project, sources, loadNative(), exportsThroughMemory(limits));
     let exporting: AbortSignal | undefined;
     return {
         renderFrame: compositor,
@@ -89,11 +98,11 @@ export function createNativeEditorLocalExportDependencies(account: string, proje
                 await editorMedia.setOwner(account);
                 const clips = advancedAudioMixClips(timeline); progress(.05);
                 const mixed = await whenEditorWorkerIsFree(() => editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
-                    value => progress(value.value), signal), signal);
+                    value => progress(value.value), signal, limits), signal);
                 return mixed.ok ? { ok: true, value: { artifactId: mixed.value.artifactId } } : mixed;
             } catch { return { ok: false, code: signal.aborted ? 'cancelled' : 'invalid-input' }; }
         },
-        begin: request => whenEditorWorkerIsFree(() => editorMedia.beginEncode(project, request), exporting),
+        begin: request => whenEditorWorkerIsFree(() => editorMedia.beginEncode(project, request, undefined, limits), exporting),
         append: (session, frames) => editorMedia.appendFrameBatch(session, [...frames]),
         finish: session => editorMedia.finishEncode(session),
         cancel: session => editorMedia.cancel(session),
@@ -103,7 +112,7 @@ export function createNativeEditorLocalExportDependencies(account: string, proje
 
 /** Production audio-only dependency bundle: canonical native mix -> portable WAV file. */
 export function createNativeEditorAudioExportDependencies(account: string, project: string, timeline: Timeline,
-    sources: EditorCompositorSourceMap): EditorAudioExportDependencies {
+    sources: EditorCompositorSourceMap, limits: EditorExportLimits = FIRST_EXPORT_LIMITS): EditorAudioExportDependencies {
     const files = createAudioExportFileDependencies();
     return {
         ...files,
@@ -113,7 +122,7 @@ export function createNativeEditorAudioExportDependencies(account: string, proje
                 await editorMedia.setOwner(account);
                 const clips = advancedAudioMixClips(timeline); progress(.05);
                 return await whenEditorWorkerIsFree(() => editorMedia.mixAudio(project, { clips, sources, frames: framesIn(timeline), fps: timeline.fps },
-                    value => progress(value.value), signal), signal);
+                    value => progress(value.value), signal, limits), signal);
             } catch { return { ok: false, code: signal.aborted ? 'cancelled' : 'invalid-input' }; }
         },
         release: async artifactId => { await editorMedia.release(project, artifactId); },

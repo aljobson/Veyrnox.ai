@@ -76,6 +76,18 @@ test('renders decoded audio peaks behind clip labels without adding accessibilit
     // The clip is 178 points wide: the sound runs to its end, not to wherever the bars happen to stop.
     expect(bars.at(-1).left).toBeGreaterThan(165);
 });
+test('a picture whose sound was moved out shows no sound of its own', async () => {
+    const silent = { ...timeline, video: timeline.video.map(clip => clip.id === 'v1' ? { ...clip, volume: 0 } : clip) };
+    await act(async () => root.render(<EditorTimeline timeline={silent} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} waveforms={{ v1: [0, .25, 1] }} />));
+    expect(root.container.queryAll((item: any) => item.props.testID === 'waveform-v1')).toHaveLength(0);
+});
+test('a sound turned all the way down keeps its waveform, so it can still be found and edited', async () => {
+    const quiet: Timeline = { ...timeline, audio: [{ id: 'a1', start: 0, len: 90, in: 0, mediaId: 'm', trackId: 'audio-0', volume: 0 }] };
+    await act(async () => root.render(<EditorTimeline timeline={quiet} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} waveforms={{ a1: [0, .25, 1] }} />));
+    expect(root.container.queryAll((item: any) => item.props.testID === 'waveform-a1')).toHaveLength(1);
+});
 test('scene suggestions render as transient non-document marks with an accessible ruler summary', async () => {
     await render([], false, undefined, [{ frame: 75, kind: 'hard', selected: true }, { frame: 90, kind: 'possible', selected: false }]);
     expect(StyleSheet.flatten(node('analysis-mark-75').props.style)).toMatchObject({ left: 150, width: 3 });
@@ -199,6 +211,23 @@ test('accessibility actions move one second and trim one frame, including freeze
     Object.assign(timeline.video[0], { words: [] }); await render(); expect(node('trim-v1-out')).toBeDefined();
     Object.assign(timeline.video[0], { freezeFrame: 0 }); await render(); expect(node('trim-v1-out')).toBeDefined();
 });
+test('tapping the words on an empty track does what its + does', async () => {
+    const onAddToTrack = jest.fn();
+    const tap = async (lane: string, to = 10) => { await call(lane, 'onResponderGrant', event(10, 10, 120)); await call(lane, 'onResponderRelease', event(to, 10)); };
+    const show = (value: typeof timeline) => act(async () => root.render(<EditorTimeline timeline={value} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} onAddToTrack={onAddToTrack} />));
+    const empty = { ...timeline, audio: [] };
+    await show(empty); await tap('lane-audio-0');
+    expect(onAddToTrack.mock.calls).toEqual([['audio', 'audio-0']]); expect(onSeek).not.toHaveBeenCalled();
+    await tap('lane-audio-0', 60); expect(onAddToTrack).toHaveBeenCalledTimes(1); // a drag still only moves the timeline
+    onSeek.mockClear(); await tap('lane-video-0'); expect(onAddToTrack).toHaveBeenCalledTimes(1); expect(onSeek).toHaveBeenCalledWith(60);
+    await show({ ...empty, tracks: empty.tracks.map(track => ({ ...track, locked: true })) }); await tap('lane-audio-0');
+    expect(onAddToTrack).toHaveBeenCalledTimes(1);
+    // A text track would add a title straight away, so a tap there only moves the playhead.
+    const text = empty.tracks.find(track => track.kind === 'text')!;
+    await show({ ...empty, text: [] }); onSeek.mockClear(); await tap(`lane-${text.id}`);
+    expect(onAddToTrack).toHaveBeenCalledTimes(1); expect(onSeek).toHaveBeenCalled();
+});
 test('tapping empty lane space seeks without an edit', async () => {
     await render(); await call('lane-audio-0', 'onResponderGrant', event(10, 10, 120)); await call('lane-audio-0', 'onResponderRelease', event(10, 10)); expect(onSeek).toHaveBeenCalledWith(60);
         expect(onApply).not.toHaveBeenCalled();
@@ -230,6 +259,20 @@ test('centred playhead: a finger scroll seeks, a programmatic scroll does not', 
     await call('timeline-scroller', 'onScroll', scrolled);
     expect(onSeek).toHaveBeenLastCalledWith(50);
     expect(StyleSheet.flatten(node('timeline-playhead').props.style).left).toBe(0);
+});
+
+test('centred playhead: clips that come back after the project was emptied line up with the time again', async () => {
+    const scrollTo = jest.fn(), view = ScrollView.prototype as any, original = view.scrollTo; view.scrollTo = scrollTo;
+    await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={2} total={300} frame={30} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    await call('timeline-scroller', 'onLayout', { nativeEvent: { layout: { width: 300 } } } as any);
+    scrollTo.mockClear();
+    // iOS pulls the scroller back to the start while there is nothing to scroll. Nobody dragged it, so the time stays at 30.
+    await call('timeline-scroller', 'onScroll', { nativeEvent: { contentOffset: { x: 0 } } } as any);
+    await act(async () => node('timeline-scroller').props.onContentSizeChange(900, 200));
+    view.scrollTo = original;
+    expect(scrollTo).toHaveBeenLastCalledWith({ x: 60, animated: false });
+    expect(onSeek).not.toHaveBeenCalled();
 });
 
 test('centred playhead: a drag ends exactly at the last frame, and the track buttons stay put', async () => {

@@ -1,3 +1,6 @@
+import { audioClipInterval } from '../../../../app/veyrnox/_lib/editorAudioInterval.mjs';
+import { trackAudible } from '../../../../app/veyrnox/_lib/editorSelection.mjs';
+import { sequenceFadeIn, sequenceTransitionAfter } from '../../../../app/veyrnox/_lib/editorSequence.mjs';
 import { sourceFrame, speedAt } from '../../../../app/veyrnox/_lib/editorSpeed.mjs';
 import type { ApiClient } from './api';
 import { config, DEV_MOCK } from './config';
@@ -77,4 +80,13 @@ export function editorClipGain(clip: Clip, frame: number): number {
     const entering = clip.fadeIn ? clamp((frame - clip.start) / clip.fadeIn) : 1;
     const leaving = clip.fadeOut ? clamp((end - frame) / Math.max(1, end - fadeOutStart)) : 1;
     return clamp((clip.volume ?? 1) * entering * leaving);
+}
+
+/** How loud a video clip's own sound is at a frame, as the export mixes it: silent on a silenced track, and crossing over at a join. */
+export function editorVideoGain(timeline: Timeline, clip: Clip, media: Media, frame: number): number {
+    if (!trackAudible(timeline, clip)) return 0;
+    const gain = editorClipGain({ ...clip, fadeIn: sequenceFadeIn(timeline, clip) }, frame), past = frame - clip.start - clip.len;
+    if (past < 0) return gain;
+    const { extra } = audioClipInterval(clip, media, sequenceTransitionAfter(timeline, clip));
+    return extra > 0 ? gain * Math.max(0, 1 - past / extra) : 0;
 }

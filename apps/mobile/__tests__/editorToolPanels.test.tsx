@@ -79,21 +79,21 @@ const labelled = (label: string) => root.container.queryAll((node) => node.props
 async function savedTimeline() { await act(async () => jest.advanceTimersByTimeAsync(900)); return JSON.parse(puts().at(-1)![1].body).document.timeline; }
 test.each([['Bold', { weight: 'normal' }], ['left', { align: 'left' }]])('style-less web text accepts %s with complete web defaults', async (value, change) => {
     const tl = webSequenceV3(); delete tl.text[0].style; serverDocument = { ...envelope(tl), project_id: projectId }; await render();
-    await press('Captions'); await press('00:00:00:00 Hello world'); await press('Text'); await press(value);
+    await press('Captions'); await press('Content'); await press('00:00:00:00 Hello world'); await press('Text'); await press(value);
     const next = await savedTimeline(); expect(validateSequence(next)).toBeNull(); expect(next.text[0].style).toMatchObject({ ...change, strokeWidth: 2 });
 });
 test('animation edits keep combo and timing extras', async () => {
     const tl = webSequenceV3(); serverDocument = { ...envelope(tl), project_id: projectId }; await render();
-    await press('Captions'); await press('00:00:00:00 Hello world'); await press('Animation');
+    await press('Captions'); await press('Content'); await press('00:00:00:00 Hello world'); await press('Animation');
     const zoom = root.container.queryAll(n => n.props.accessibilityLabel === 'Zoom' && typeof n.props.onClick === 'function');
-    await act(async () => zoom[0].props.onClick({ nativeEvent: {} })); await press('Apply');
+    await act(async () => zoom[0].props.onClick({ nativeEvent: {} }));
     const next = await savedTimeline(); expect(next.text[0].animation).toEqual({ ...tl.text[0].animation, in: 'zoom' }); expect(validateSequence(next)).toBeNull();
 });
-test('changing caption text clears stale word timing', async () => {
-    serverDocument = { ...envelope(webSequenceV3()), project_id: projectId }; await render(); await press('Captions'); await press('00:00:00:00 Hello world');
+test('changing caption text leaves no stale word behind its timing', async () => {
+    serverDocument = { ...envelope(webSequenceV3()), project_id: projectId }; await render(); await press('Captions'); await press('Content'); await press('00:00:00:00 Hello world');
     const input = root.container.queryAll(n => n.props.accessibilityLabel === 'Words' && typeof n.props.onChangeText === 'function')[0];
     await act(async () => input.props.onChangeText('New words'));
-    const next = await savedTimeline(); expect(next.text[0].words).toEqual([]); expect(validateSequence(next)).toBeNull();
+    const next = await savedTimeline(); expect(next.text[0].words?.map((word: { text: string }) => word.text)).toEqual(['New', 'words']); expect(validateSequence(next)).toBeNull();
 });
 test.each([1, 2])('first canvas edit promotes schema %s envelope', async version => {
     serverDocument = { ...document, schema_version: version, ...(version === 2 ? { timeline: null } : {}) }; await render();

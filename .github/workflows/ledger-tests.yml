@@ -73,6 +73,7 @@ on:
       - "scripts/test-music-supplier-tracks.mjs"
       - "scripts/test-music-reference-links.mjs"
       - "scripts/test-mfa-recovery.mjs"
+      - "scripts/test-rest-mfa-guard.mjs"
       - "scripts/test-privacy-export.mjs"
       - "scripts/test-job-deletion.mjs"
       - "scripts/test-job-cancel.mjs"
@@ -109,6 +110,7 @@ on:
       - "scripts/test-yearly-store-refund.mjs"
       - "scripts/test-weekly-store-plans.mjs"
       - "scripts/test-scheduled-plan-change.mjs"
+      - "scripts/test-late-store-renewal.mjs"
       - "scripts/test-subscription-renewal.mjs"
       - "scripts/test-chat-turns.mjs"
       - "scripts/test-chat-long-text.mjs"
@@ -256,6 +258,14 @@ jobs:
             })();
           "
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/replay-migrations.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node --input-type=module -e "
+            import pg from 'pg';
+            import { readFile } from 'node:fs/promises';
+            const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+            await db.connect();
+            try { await db.query(await readFile('packages/db/tests/admin-affiliates.sql', 'utf8')); }
+            finally { await db.end(); }
+          "
           # Clone the fully replayed schema so mutation-heavy suites stay isolated
           # without replaying every migration three more times.
           node -e "
@@ -395,6 +405,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-reference-links.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-albums.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-mfa-recovery.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-rest-mfa-guard.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" PRIVACY_EXPORT_SERVER_URL="$DATABASE_URL" node scripts/test-privacy-export.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-smart-cut-feedback.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-job-deletion.mjs
@@ -423,6 +434,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-yearly-store-refund.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-weekly-store-plans.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-scheduled-plan-change.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-late-store-renewal.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-subscription-renewal.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-subscription-webhook-ordering.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-chat-turns.mjs

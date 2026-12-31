@@ -12,11 +12,12 @@ let package = Package(
     .target(name: "ExpoModulesCore", path: "ExpoModulesCore"),
     .target(name: "EditorMedia", dependencies: ["ExpoModulesCore"], path: "sources", sources: [
       "EditorCompositor.swift", "EditorCompositorLayers.swift", "EditorCompositorImages.swift",
-      "EditorCompositorPixels.swift", "EditorCompositorText.swift",
+      "EditorCompositorPixels.swift", "EditorCompositorText.swift", "EditorLiveLook.swift",
       "EditorMediaPaths.swift", "EditorMediaProtocol.swift", "EditorMp4Encoder.swift",
       "EditorAdvancedAudioMix.swift", "EditorPcmDecoder.swift", "EditorAudioOutputContract.swift",
-      "EditorSemanticMaskContract.swift"
-    ]),
+      "EditorAudioClipStream.swift", "EditorExportLimits.swift", "EditorFrameStore.swift", "EditorVideoCursor.swift",
+      "EditorSemanticMaskContract.swift", "EditorFonts.swift"
+    ], resources: [.copy("Fonts")]),
     .testTarget(name: "EditorMediaTests", dependencies: ["EditorMedia", "ExpoModulesCore"], path: "EditorMediaTests")
   ]
 )

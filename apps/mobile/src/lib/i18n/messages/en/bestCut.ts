@@ -118,5 +118,10 @@ export default {
     "bestCut.tip1": "Pause for a moment between takes. It helps AI Edit tell them apart.",
     "bestCut.tip2": "Record somewhere quiet. Clear audio helps AI Edit catch every word.",
     "bestCut.tip3": "Playing an instrument? Turn on Music Video to turn one performance into several videos.",
-    "bestCut.tip4": "Several videos to edit? Batch AI Edit works through them all at once."
+    "bestCut.tip4": "Several videos to edit? Batch AI Edit works through them all at once.",
+    "bestCut.addScript": "Add script",
+    "bestCut.setupTitle": "Script and settings",
+    "bestCut.setupHint": "Paste what you meant to say and AI Edit matches your best takes to it. Everything here is optional.",
+    "bestCut.paste": "Paste",
+    "bestCut.pasteEmpty": "Nothing to paste. Copy some words first."
 } as const;

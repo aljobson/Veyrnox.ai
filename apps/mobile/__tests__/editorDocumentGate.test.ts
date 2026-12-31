@@ -164,7 +164,7 @@ test.each([false, true])('backup exceeding %s limit stays pending while edits an
     expect(session.currentDocument()).toEqual(next); expect(session.problem).toBeNull();
     await act(async () => session.setSelection({ track: 'text', id: 't1' }));
     await act(async () => session.travel('undo'));
-    expect(session.currentDocument()).toEqual(edited); expect(session.selection).toBeNull(); expect(session.problem).toBeNull();
+    expect(session.currentDocument()).toEqual(edited); expect(session.selection).toEqual({ track: 'text', id: 't1' }); expect(session.problem).toBeNull();
     expect(session.history).toEqual({ canUndo: true, canRedo: true });
     await act(async () => session.travel('undo')); expect(session.currentDocument()).toEqual(doc);
     expect(session.history).toEqual({ canUndo: false, canRedo: true });

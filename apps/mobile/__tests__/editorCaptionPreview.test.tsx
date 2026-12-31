@@ -1,8 +1,10 @@
 import { act } from 'react';
 import { createRoot } from 'test-renderer';
 import { CaptionWords } from '../src/components/editor/CaptionWords';
-import { isEditorPreviewApproximate, PlaybackPreview } from '../src/components/editor/EditorPlayback';
+import { PlaybackPreview } from '../src/components/editor/EditorPlayback';
 import { createFrameStore } from '../src/components/editor/editorFrameStore';
+import { livePreviewDiffers } from '../src/lib/editorLivePreview';
+import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES } from '../src/lib/editorPreviewPlan';
 import { emptyTimeline, type Clip, type TextClip, type Timeline } from '../src/lib/nativeEditorModel';
 import { webSequenceV3 } from './fixtures/webSequenceV3';
 jest.mock('../src/components/editor/EditorMediaPreview', () => ({ EditorMediaPreview: () => null }));
@@ -45,29 +47,32 @@ test.each(['highlight', 'karaoke', 'word'] as const)('playback routes %s timing 
     } finally { await act(async () => root.unmount()); }
 });
 
+/** The label rule on a phone that colours video and uses the standard text size. */
+const approximate = (timeline: Timeline, frame: number) =>
+    livePreviewDiffers(editorPreviewPlan(timeline, frame, LEGACY_EDITOR_PREVIEW_CAPABILITIES), timeline, { coloursVideo: true, textScale: 1 });
 const fidelityTimeline = (): Timeline => ({ ...emptyTimeline(), media: { visual: { id: 'visual', kind: 'image', frames: 90, hasAudio: false } },
     video: [{ id: 'v1', mediaId: 'visual', start: 0, in: 0, len: 90, trackId: 'video-0' } as Clip] });
 
 test('plain single-layer frames stay exact and inactive or hidden edits do not raise the approximation indicator', () => {
     const timeline = fidelityTimeline();
-    expect(isEditorPreviewApproximate(timeline, 15)).toBe(false);
+    expect(approximate(timeline, 15)).toBe(false);
     timeline.video.push({ ...timeline.video[0], id: 'later', start: 100, effect: { type: 'tiles', intensity: 1 } });
     timeline.tracks.push({ id: 'video-hidden', kind: 'video', name: 'Hidden', locked: false, muted: false, hidden: true });
     timeline.video.push({ ...timeline.video[0], id: 'hidden', trackId: 'video-hidden', mask: 'circle' });
-    expect(isEditorPreviewApproximate(timeline, 15)).toBe(false);
+    expect(approximate(timeline, 15)).toBe(false);
 });
 
 test('the legacy preview supports overlapping visible layers', () => {
     const timeline = fidelityTimeline();
     timeline.tracks.push({ id: 'video-1', kind: 'video', name: 'Overlay', locked: false, muted: false, hidden: false });
     timeline.video.push({ ...timeline.video[0], id: 'overlay', trackId: 'video-1' });
-    expect(isEditorPreviewApproximate(timeline, 15)).toBe(false);
+    expect(approximate(timeline, 15)).toBe(false);
 });
 
 test.each([
     ['transition outside a canonical overlap', { transition: 20 }, false],
     ['effect', { effect: { type: 'tiles', intensity: 1 } }, true],
-    ['mask', { mask: 'circle' }, true],
+    ['mask', { mask: 'circle' }, false],
     ['blend', { blend: 'screen' }, true],
     ['crop', { crop: { x: .1, y: 0, width: .9, height: 1 } }, true],
     ['background', { background: { type: 'solid', color: '#123456', blur: 0, mediaId: '' } }, true],
@@ -76,18 +81,18 @@ test.each([
     ['filter', { filter: { brightness: 1.2 } }, true],
     ['animated parameters', { parameterKeyframes: [{ frame: 0, brightness: 1.2 }] }, true],
     ['transform-only animation', { animation: { in: 'fade', duration: 10 } }, false],
-    ['wipe animation reveal', { animation: { in: 'wipe-left', duration: 10 } }, true],
+    ['wipe animation reveal', { animation: { in: 'wipe-left', duration: 10 } }, false],
 ] as const)('%s follows the canonical preview capability report', (_name, patch, expected) => {
     const timeline = fidelityTimeline(); Object.assign(timeline.video[0], patch);
-    expect(isEditorPreviewApproximate(timeline, 5)).toBe(expected);
+    expect(approximate(timeline, 5)).toBe(expected);
 });
 
-test('unsupported active text and audible audio surface the accessible approximation status', async () => {
+test('a title and sound that the export changes surface the accessible approximation status', async () => {
     const timeline = fidelityTimeline(), store = createFrameStore(15);
-    timeline.text = [{ ...item, id: 'visible', start: 0, trackId: 'text-0' }];
+    timeline.text = [{ ...item, id: 'visible', start: 0, trackId: 'text-0', style: { backgroundOpacity: .6 } as TextClip['style'] }];
     timeline.media.sound = { id: 'sound', kind: 'audio', frames: 60, hasAudio: true };
-    timeline.audio = [{ id: 'a1', mediaId: 'sound', start: 0, in: 0, len: 60, trackId: 'audio-0' }];
-    expect(isEditorPreviewApproximate(timeline, 15)).toBe(true);
+    timeline.audio = [{ id: 'a1', mediaId: 'sound', start: 0, in: 0, len: 60, trackId: 'audio-0', pan: 1 }];
+    expect(approximate(timeline, 15)).toBe(true);
     const root = createRoot();
     try {
         await act(async () => root.render(<PlaybackPreview frameStore={store} timeline={timeline}
@@ -99,14 +104,14 @@ test('unsupported active text and audible audio surface the accessible approxima
     } finally { await act(async () => root.unmount()); }
 });
 
-test('hidden and soloed-away unsupported layers do not make an otherwise exact frame approximate', () => {
+test('hidden and soloed-away layers do not make an otherwise exact frame approximate', () => {
     const timeline = fidelityTimeline();
     timeline.tracks.find(track => track.id === 'video-0')!.solo = true;
     timeline.media.sound = { id: 'sound', kind: 'audio', frames: 60, hasAudio: true };
-    timeline.audio = [{ id: 'a1', mediaId: 'sound', start: 0, in: 0, len: 60, trackId: 'audio-0' }];
-    timeline.text = [{ ...item, start: 0, trackId: 'text-0' }];
+    timeline.audio = [{ id: 'a1', mediaId: 'sound', start: 0, in: 0, len: 60, trackId: 'audio-0', pan: 1 }];
+    timeline.text = [{ ...item, start: 0, trackId: 'text-0', style: { backgroundOpacity: .6 } as TextClip['style'] }];
     timeline.tracks.find(track => track.id === 'text-0')!.hidden = true;
-    expect(isEditorPreviewApproximate(timeline, 15)).toBe(false);
+    expect(approximate(timeline, 15)).toBe(false);
 });
 
 test.each([[135,240],[288,162]])('playing multiline caption keeps both rows at %i by %i',async(width,height)=>{

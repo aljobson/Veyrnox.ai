@@ -6,9 +6,11 @@ import { formatLocale, t } from '../../lib/i18n';
 import { isOffline, subscribe } from '../../lib/network';
 import { ds } from '../../theme';
 import { Button, Card, Checkbox, Chip, Text, themedStyles, useThemedStyles } from '../ui';
-export function CurrentPlanCard({ subscription: row, storeBilled, missing, retry, message, busy, onCancel }: {
+export function CurrentPlanCard({ subscription: row, storeBilled, missing, retry, message, busy, onCancel, onManage }: {
     subscription: CreditSubscription; storeBilled: boolean; missing: boolean; retry: boolean;
     message: string | null; busy: boolean; onCancel: (mode: CancelMode) => Promise<void>;
+    /** Opens the store's own subscriptions page. Absent when this phone has none to open. */
+    onManage?: () => void;
 }) {
     const s = useThemedStyles(sheets);
     const [mode, setMode] = useState<CancelMode | null>(null);
@@ -32,6 +34,7 @@ export function CurrentPlanCard({ subscription: row, storeBilled, missing, retry
         {row.current_period_end ? <Text variant="footnote" tone="secondary">{t('creditsPage.periodEnd', { date: new Date(row.current_period_end).toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) })}</Text> : null}
         {row.cancel_at_period_end ? <Text variant="footnote" tone="secondary">{t('creditsPage.stopped')}</Text> : null}
         {storeBilled ? <Text variant="footnote" tone="secondary">{t('creditsPage.storeBilled')}</Text> : null}
+        {storeBilled && onManage ? <Button variant="tertiary" accessibilityRole="link" label={t('credits.manage')} onPress={onManage} /> : null}
         {message || ended ? <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t(message ?? 'creditsPage.refundStatus')}</Text> : null}
         {!storeBilled && !missing ? <>
             {live && !row.cancel_at_period_end ? <Button variant="tertiary" disabled={busy} label={t('creditsPage.stop')} onPress={() => choose('period_end')} /> : null}

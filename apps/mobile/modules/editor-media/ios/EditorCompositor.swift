@@ -7,6 +7,10 @@ import UIKit
 enum EditorCompositor {
   private static let queue = DispatchQueue(label: "ai.veyrnox.editor-compositor")
   private static let ci = CIContext(options: [.cacheIntermediates: false])
+  /// Both are used on `queue` only.
+  private static let cursors = EditorVideoCursors()
+  private static var drawn = 0
+  private static let idleSeconds = 5.0
   /// Every use of Core Image ends here. The native tests replace it to count the calls or to fail them.
   static var makeCoreImage: (CIImage, CGRect) -> CGImage? = { ci.createCGImage($0, from: $1) }
 
@@ -40,12 +44,13 @@ enum EditorCompositor {
 
   static func render(_ account: String, _ project: String, _ owner: String, _ token: String,
                      _ planJSON: String, _ sources: [String: String], _ width: Int, _ height: Int,
-                     _ index: Int, _ timestampUs: Int64, promise: Promise) {
+                     _ index: Int, _ timestampUs: Int64, inMemory: Bool = false, promise: Promise) {
     queue.async {
+      closeVideosWhenIdle()
       promise.resolve(autoreleasepool { mediaResult {
         let identity = try EditorMediaIdentity(account, project, owner, token)
-        guard (1...1280).contains(width), (1...1280).contains(height), width * height <= 1280 * 720,
-              (0..<1800).contains(index), (0...30_000_000).contains(timestampUs),
+        guard EditorExportLimits.allows(width: width, height: height),
+              (0..<EditorExportLimits.frames).contains(index), (0...EditorExportLimits.microseconds).contains(timestampUs),
               planJSON.utf8.count <= maximumPlanBytes, sources.count <= 40,
               let data = planJSON.data(using: .utf8),
               let plan = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -56,11 +61,14 @@ enum EditorCompositor {
         let frame = try draw(plan: plan, visuals: visuals, texts: texts, sources: sources,
           identity: identity, width: width, height: height)
         let folder = EditorMediaPaths.shared.projectCache(identity)
-        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-        catch { throw EditorMediaFailure.writing(error) }
         let file = folder.appendingPathComponent("vx-frame-\(UUID().uuidString.lowercased()).rgba")
-        do { try frame.write(to: file, options: .atomic) }
-        catch { try? FileManager.default.removeItem(at: file); throw EditorMediaFailure.writing(error) }
+        if inMemory { EditorFrameStore.shared.put(frame, name: file.lastPathComponent, identity: identity) }
+        else {
+          do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try frame.write(to: file, options: .atomic)
+          } catch { try? FileManager.default.removeItem(at: file); throw EditorMediaFailure.writing(error) }
+        }
         return ["ok": true, "version": 1, "uri": file.absoluteString, "index": index,
           "timestampUs": timestampUs, "byteLength": frame.count, "width": width, "height": height,
           "stride": width * 4, "pixelFormat": "rgba8", "colorSpace": "srgb"]
@@ -68,10 +76,21 @@ enum EditorCompositor {
     }
   }
 
+  /// An open video keeps a decoder and memory, so the files close soon after the last picture.
+  private static func closeVideosWhenIdle() {
+    drawn += 1
+    let latest = drawn
+    queue.asyncAfter(deadline: .now() + idleSeconds) { if drawn == latest { cursors.close() } }
+  }
+
+  /// A picture of a video, read on from the one before it where that is possible.
+  static func videoImage(_ url: URL, at seconds: Double) -> StoredPicture? { cursors.image(url, at: seconds) }
+
   static func discard(_ account: String, _ project: String, _ owner: String, _ token: String,
                       _ uris: [String]) {
     guard uris.count <= 8, let identity = try? EditorMediaIdentity(account, project, owner, token) else { return }
     for uri in uris {
+      EditorFrameStore.shared.remove(uri, identity: identity)
       guard let file = try? EditorMediaPaths.shared.inputURL(uri, identity: identity, cacheOnly: true),
             file.lastPathComponent.hasPrefix("vx-frame-"), file.pathExtension == "rgba" else { continue }
       try? FileManager.default.removeItem(at: file)
@@ -182,7 +201,7 @@ enum EditorCompositor {
     guard let scaled = resized(image, part: pixels, width: prepared.width, height: prepared.height) else {
       throw EditorMediaFailure.result(.corruptMedia, "compositor-resize-failed")
     }
-    let filtered = try filtered(scaled, visual: visual)
+    let filtered = try filtered(scaled, visual: visual, pixel: pixelSize(width, height))
     var alpha = CGFloat(opacity), tx = CGFloat(x) * CGFloat(width), ty = CGFloat(y) * CGFloat(height)
     var zoom: CGFloat = 1, spin: CGFloat = 0
     if let transition = visual["transition"] as? [String: Any] {

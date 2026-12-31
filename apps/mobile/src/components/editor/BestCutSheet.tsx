@@ -2,13 +2,13 @@ import { sameRetainedCaptions } from '../../lib/bestCutCaptions';
 import { OpeningComparison } from './OpeningComparison';
 import type { DocumentApplyResult } from '../../lib/editorDocumentGate';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, Switch } from 'react-native';
+import { Modal, Pressable, View, Switch } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
-import { Button, Chip, Icon, Text } from '../ui';
-import { studioColors as colors } from '../../theme';
+import { Button, Icon, Text } from '../ui';
+import { ds, studioColors as colors } from '../../theme';
 import { ApiError, type ApiClient } from '../../lib/api';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { BEST_CUT_CONSENT_VERSION, BestCutConsentText } from './BestCutConsentText';
@@ -21,28 +21,30 @@ import { libraryMedia } from '../../lib/editorLibraryLength';
 import { footageAspect } from '../../lib/bestCutShape';
 import type { LibraryChoice } from '../../lib/librarySource';
 import { LibraryChooser } from '../LibraryChooser';
-import { JobThumb, useAssetLinks } from '../JobThumb';
 import { fetchSpeechQuote, speechMessage, type SpeechQuote } from '../../lib/speechAnalysis';
 import { fetchBestCutQuote } from './useBestCutAvailability';
 import { LegalSheetContent } from '../legal/LegalSheet';
 import { BEST_CUT_MAX_SECONDS, createBestCutFlow, bestCutBlocks, bestCutOversized, bestCutPrice, bestCutSizeProblem, type BestCutClip, type BestCutProgress } from '../../lib/bestCutFlow';
 import { bestCutProjectClips } from '../../lib/bestCutProjectClips';
-import { bestCutWarningKey, buildBestCutPlanResult, type BestCutPauses, type BestCutPlan, type BestCutPreset } from '../../lib/bestCutPlan';
+import { bestCutWarningKey, buildBestCutPlanResult, type BestCutPlan } from '../../lib/bestCutPlan';
 import { bestCutOutputPlans, musicVideoPlan } from '../../lib/bestCutOutputs';
 import { applyBestCut, bestCutBefore } from '../../lib/applyBestCut';
 import type { Timeline } from '../../lib/nativeEditorModel';
 import { createProject as createEditorProject, getDocument, putDocument } from '../../lib/editorProjects';
 import { fetchProject } from '../../lib/projects';
 import { validateAgentTimeline } from '../../lib/editorAgentOperations';
-import { t, plural, rawText } from '../../lib/i18n';
-import { BestCutSettings } from './BestCutSettings';
-import type { BestCutSettings as Settings } from '../../lib/bestCutSettings';
+import { t, rawText } from '../../lib/i18n';
+import { readBestCutSettings, type BestCutSettings as Settings } from '../../lib/bestCutSettings';
+import { AddWords, BestCutSetupPage, type BestCutField, type BestCutSetup } from './BestCutSetupPage';
+import { BestCutSources, MAX_BEST_CUT_CLIPS } from './BestCutSources';
+import { styles } from './bestCutStyles';
 import { KeyboardScreen } from '../KeyboardScreen';
 import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 import { PlaybackPreview } from './EditorPlayback';
 import { BestCutProgressCard } from './BestCutProgressCard';
 import { createFrameStore } from './editorFrameStore';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
+import { useKeyboardOpen, useSidewaysPhone } from '../../lib/useKeyboardOpen';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
 type Result = { timeline: Timeline; before: Timeline; plan: BestCutPlan | null; uris: Record<string, string>; captionsOmitted?: boolean; refunded?: number };
@@ -74,26 +76,28 @@ function startingShape(timeline: Timeline | undefined, canvasAspect: Timeline['a
 export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: initialQuote, timeline, localMediaUris = {}, revisionMode, onClose, onOpenBatch, onApply }: Props) {
     const reducedMotion = useReducedMotionResolved();
     const insets = useOptionalSafeAreaInsets();
-    const links = useAssetLinks(api);
+    // Fixed buttons would leave a phone held sideways no room for the form, so there they scroll with it.
+    const typing = useKeyboardOpen(), sideways = useSidewaysPhone();
     const [account] = useState(() => getCacheUser() || '');
     const [flow] = useState(() => createBestCutFlow(api, account, randomUUID));
     const [consentGate] = useState(() => { const gate = createConsentGate(secureStorage, BEST_CUT_CONSENT_VERSION); gate.setUser(account); return gate; });
     const [clips, setClips] = useState<BestCutClip[]>([]), [libraryOpen, setLibraryOpen] = useState(false);
     const [quote, setQuote] = useState(initialQuote), [balance, setBalance] = useState<number | null>(null);
-    const [script, setScript] = useState(''), [notes, setNotes] = useState(''), [preset, setPreset] = useState<BestCutPreset>(revisionMode === 'shorter' ? 'punchy' : revisionMode ?? 'balanced');
-    const [pauses, setPauses] = useState<BestCutPauses>('natural');
-    const [shape, setShape] = useState<Timeline['aspect']>(() => startingShape(timeline, canvasAspect));
-    const [musicVideo, setMusicVideo] = useState(false), [multipleReels, setMultipleReels] = useState(false), [outputCount, setOutputCount] = useState(2);
+    const [setup, setSetup] = useState<BestCutSetup>(() => ({
+        script: '', notes: '', preset: revisionMode === 'shorter' ? 'punchy' : revisionMode ?? 'balanced', pauses: 'natural',
+        shape: startingShape(timeline, canvasAspect), musicVideo: false, videos: 1,
+    }));
+    const { script, notes, preset, pauses, shape, musicVideo, videos } = setup, multipleReels = videos > 1;
+    const [page, setPage] = useState<'start' | 'setup'>('start'), [openFields, setOpenFields] = useState<readonly BestCutField[]>([]);
     const notificationRequested = useRef(false);
     const [notifyWhenReady, setNotifyWhenReady] = useState(false), [notificationMessage, setNotificationMessage] = useState('');
-    const [consent, setConsent] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+    const [consent, setConsent] = useState(false), [busy, setBusy] = useState(false), [running, setRunning] = useState(false), [message, setMessage] = useState('');
     const [settings, setSettings] = useState<Settings>({ captions: true, language: 'auto' });
     const [progress, setProgress] = useState<BestCutProgress>({ phase: 'ready', index: 0, fraction: 0, refunded: 0 });
     const [interrupted, setInterrupted] = useState<'cancelled' | null>(null);
     const [result, setResult] = useState<Result | null>(null), [applyBlocked, setApplyBlocked] = useState(false);
-    const [scriptOpen, setScriptOpen] = useState(false), [notesOpen, setNotesOpen] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
     const [choice, setChoice] = useState<{ both: Result; shorter: Result; first: string; second: string; valid(): boolean } | null>(null);
-    const selection = JSON.stringify([projectId, clips.map(c => [c.media.id,c.source,c.file?.file,c.duration]), settings, shape, preset, pauses, script, notes, musicVideo, multipleReels]);
+    const selection = JSON.stringify([projectId, clips.map(c => [c.media.id,c.source,c.file?.file,c.duration]), settings, setup]);
     const currentSelection = useRef(selection);
     useEffect(() => { currentSelection.current = selection; }, [selection]);
     const committed = useRef(false);
@@ -107,7 +111,16 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
     const projectSeeded = useRef(false), clipsChanged = useRef(false), openedWithQuote = useRef(!!initialQuote);
     const [close] = useState(() => onClose);
     const live = useCallback(() => mounted.current && getCacheUser() === account, [account]);
-    const onSettingsChange = useCallback((value: Settings) => { setSettings(value); if (!applyBlocked) setResult(null); }, [applyBlocked]);
+    // The settings card reports its saved choice each time it opens, so only a real change throws a finished cut away.
+    const usedSettings = useRef(settings);
+    const onSettingsChange = useCallback((value: Settings) => {
+        if (value.captions === usedSettings.current.captions && value.language === usedSettings.current.language) return;
+        usedSettings.current = value; setSettings(value); if (!applyBlocked) setResult(null);
+    }, [applyBlocked]);
+    // Saved choices apply even when nobody opens the settings page.
+    useEffect(() => { void readBestCutSettings().then(value => { if (live()) onSettingsChange(value); }).catch(() => {}); }, [live, onSettingsChange]);
+    const changeSetup = (patch: Partial<BestCutSetup>) => { setSetup(value => ({ ...value, ...patch })); setResult(null); };
+    const openField = (field: BestCutField) => { setOpenFields(fields => fields.includes(field) ? fields : [...fields, field]); setPage('setup'); };
     useEffect(() => {
         mounted.current = true;
         void consentGate.hasAgreed().then(value => { if (live()) setConsent(value); });
@@ -135,7 +148,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
     }, [live, projectId, timeline]);
     const editClips = (next: BestCutClip[]) => { clipsChanged.current = true; setClips(next); setResult(null); setMessage(''); setProgress({ phase: 'ready', index: 0, fraction: 0, refunded: 0 }); };
     async function importLocalVideos(assets: LocalVideo[]) {
-        const pickedAssets = assets.slice(0, 10 - clips.length);
+        const pickedAssets = assets.slice(0, MAX_BEST_CUT_CLIPS - clips.length);
         const pickedBytes = pickedAssets.reduce((total, asset) => total + (typeof asset.size === 'number' && Number.isFinite(asset.size) && asset.size > 0 ? asset.size : 0), 0);
         if (!editorImportHasSpace(pickedBytes)) { setMessage(t('editorClips.spaceError')); return; }
         const next = [...clips];
@@ -175,11 +188,11 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         if (live()) editClips(next);
     }
     async function pick() {
-        if (working.current || clips.length >= 10) return;
+        if (working.current || clips.length >= MAX_BEST_CUT_CLIPS) return;
         working.current = true; setBusy(true); setMessage('');
         try {
             const picked = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: ['videos'], allowsMultipleSelection: true, selectionLimit: 10 - clips.length,
+                mediaTypes: ['videos'], allowsMultipleSelection: true, selectionLimit: MAX_BEST_CUT_CLIPS - clips.length,
                 // Preserve the camera-roll asset byte-for-byte. Best Cut copies it into the project store; it never
                 // needs an ImagePicker compatibility transcode before analysis or editing.
                 videoExportPreset: ImagePicker.VideoExportPreset.Passthrough,
@@ -190,7 +203,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         finally { working.current = false; if (live()) setBusy(false); }
     }
     async function pickFiles() {
-        if (working.current || clips.length >= 10) return;
+        if (working.current || clips.length >= MAX_BEST_CUT_CLIPS) return;
         working.current = true; setBusy(true); setMessage('');
         try {
             const picked = await DocumentPicker.getDocumentAsync({ type: ['video/mp4', 'video/quicktime'], multiple: true, copyToCacheDirectory: true });
@@ -200,7 +213,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         finally { working.current = false; if (live()) setBusy(false); }
     }
     async function select(choice: LibraryChoice) {
-        if (working.current || clips.length >= 10 || clips.some(c => c.media.id === `j-${choice.jobId}`)) return;
+        if (working.current || clips.length >= MAX_BEST_CUT_CLIPS || clips.some(c => c.media.id === `j-${choice.jobId}`)) return;
         working.current = true; setBusy(true);
         try {
             const media = await libraryMedia(api, choice, 'video'); if (!live()) return;
@@ -246,7 +259,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         }
     };
     async function run() {
-        if (working.current || applyBlocked) return; working.current = true; setBusy(true); setMessage(''); setResult(null); setInterrupted(null); abort.current = new AbortController();
+        if (working.current || applyBlocked) return; working.current = true; setBusy(true); setRunning(true); setPage('start'); setMessage(''); setResult(null); setInterrupted(null); abort.current = new AbortController();
         try {
             if (!quote) { setMessage(t('editorSpeech.unavailable')); return; }
             consentGate.setPrompter(async () => consent); await consentGate.ensure('/api/v1/editor/speech-analyses', 'POST');
@@ -279,7 +292,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             if (abort.current.signal.aborted) { setInterrupted('cancelled'); return; }
             plan.droppedClips = output.silent.length;
             const original = before();
-            const plans = bestCutOutputPlans(plan, inputs, multipleReels ? outputCount : 1);
+            const plans = bestCutOutputPlans(plan, inputs, videos);
             const compiled = plans.map(outputPlan => ({ plan: outputPlan, value: applyBestCut(original, outputPlan, inputs, musicVideo ? false : settings.captions) }))
                 .filter((entry): entry is { plan: BestCutPlan; value: NonNullable<ReturnType<typeof applyBestCut>> } => !!entry.value);
             if (!compiled.length) { setMessage(t('bestCut.noChange')); return; }
@@ -313,7 +326,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
                 const next = await fetchSpeechQuote(api, abort.current.signal, true).catch(() => null);
                 if (next && live()) { setQuote(next); setProgress(value => ({ ...value, prices: undefined })); } // A new button tap explicitly reconfirms.
             }
-        } finally { working.current = false; if (live()) setBusy(false); }
+        } finally { working.current = false; if (live()) { setBusy(false); setRunning(false); } }
     }
     const blocks = quote ? bestCutBlocks(quote, clips) : 0;
     const price = quote ? bestCutPrice(quote, blocks, balance ?? 0, progress.prices) : { total: 0, remaining: balance ?? 0, maximum: false };
@@ -328,8 +341,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         else if (outcome.status === 'stale') setMessage(t('bestCut.stale'));
     };
     const locked = busy || applyBlocked, oversized = bestCutOversized(clips);
-    const contentInsets = { paddingTop: 16, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: insets.bottom + 16 };
-    const seconds = Math.round(clips.reduce((n, c) => n + c.duration, 0));
+    const sides = { paddingLeft: insets.left + ds.space.lg, paddingRight: insets.right + ds.space.lg };
     const closeSheet = () => { abort.current.abort(); onClose(); };
     if (choice) return <OpeningComparison key={selection} canvasAspect={canvasAspect} refunded={choice.both.refunded} api={api} both={choice.both.timeline} shorter={choice.shorter.timeline}
         first={choice.first} second={choice.second} uris={{ ...localMediaUris, ...choice.both.uris }} onClose={closeSheet}
@@ -340,142 +352,102 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             apply(shorter ? choice.shorter : choice.both);
         }} />;
     if (appConsentOpen && readingPrivacy) return <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={() => setReadingPrivacy(false)}><LegalSheetContent doc="privacy" onClose={() => setReadingPrivacy(false)} /></Modal>;
-    return <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={() => { if (appConsentOpen) { answerAppConsent(false); return; } abort.current.abort(); onClose(); }}><View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.background }}><KeyboardScreen><KeyboardFormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{ gap: 16 }, contentInsets]}>
-        <View style={styles.header}>
-            <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('bestCut.close'))} onPress={closeSheet} style={styles.headerButton}><Icon name="close" size={24} tint={colors.text} /></Pressable>
-            <Text variant="title3">{t('editorSimple.aiEdit')}</Text>
-            {onOpenBatch ? <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.batchAiEdit')} onPress={() => { abort.current.abort(); onOpenBatch(); }} style={styles.batchAction}><Text variant="bodyStrong" tone="accent">{t('editorParity.batchAiEdit')}</Text></Pressable> : <View style={styles.headerButton} />}
-        </View>
+    const noSpeech = progress.phase === 'no-speech' && !result;
+    const systemBack = () => { if (appConsentOpen) answerAppConsent(false); else if (page === 'setup' && !running) setPage('start'); else closeSheet(); };
+    const consentCard = <View style={styles.consent}>
+        <View style={styles.shrink}><Text variant="bodyStrong">{t('bestCut.agree')}</Text><BestCutConsentText variant="caption" tone="secondary" /></View>
+        <Switch accessibilityLabel={rawText(t('bestCut.agree'))} disabled={locked} value={consent} onValueChange={setConsent} />
+    </View>;
+    const outcome = <>
+        {interrupted === 'cancelled' ? <View style={styles.card}>
+            <Text variant="bodyStrong">{t('editorParity.aiEditPaused')}</Text><Text variant="caption" tone="secondary">{t('editorParity.aiEditPausedDescription')}</Text>
+            <Button label={t('editorParity.restartAiEdit')} disabled={!clips.length || !consent || !!oversized} onPress={() => void run()} />
+            <Button variant="secondary" label={t('editorParity.addNotes')} onPress={() => openField('notes')} />
+            <Button variant="tertiary" label={t('editorParity.discardAttempt')} onPress={() => { setInterrupted(null); setProgress({ phase: 'ready', index: 0, fraction: 0, refunded: 0 }); setMessage(''); }} />
+        </View> : null}
+        {progress.refunded > 0 ? <Text>{progress.refunded === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: progress.refunded })}</Text> : null}
+        {noSpeech ? <View style={styles.card}>
+            <Text>{t('bestCut.noSpeech')}</Text>
+            <Button label={t('bestCut.chooseAnother')} onPress={() => editClips([])} />
+            <Button variant="secondary" label={t('bestCut.tryAnyway')} onPress={() => {
+                const original = before(); if (clips.reduce((n, c) => n + c.duration, 0) > BEST_CUT_MAX_SECONDS || validateAgentTimeline(original)) { setMessage(t('bestCut.tryLimit')); return; }
+                apply({ before: original, timeline: original, plan: null, uris: uris(), refunded: progress.refunded });
+            }} />
+        </View> : null}
+        {result?.plan ? <View style={styles.card}>
+            <Text>{t('bestCut.summary', { pauses: result.plan.removedPauses, retakes: result.plan.removedRetakes, matched: result.plan.matchedLines })}</Text>
+            {result.plan.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
+            {result.plan.missingLines.length ? <Text>{t('bestCut.missing', { lines: result.plan.missingLines.join(', ') })}</Text> : null}
+        </View> : null}
+    </>;
+    const startPage = <>
+        {/* What happened comes first: every page opens at its top, and the preview alone fills a small phone. */}
+        {outcome}
         <View style={styles.heroPreview}>
             {timeline?.video.length ? <PlaybackPreview frameStore={previewStore} timeline={timeline} api={api} playing={false} localMediaUris={localMediaUris} staticPreview compositionFrame={false} />
-                : <View style={styles.emptyPreview}><Icon name="sparkle" size={40} tint={colors.accent} /><Text tone="secondary">{t('bestCut.intro')}</Text></View>}
+                : <View style={styles.emptyPreview}><Icon name="sparkle" size={40} tint={colors.accent} /><Text tone="secondary" style={styles.centred}>{t('bestCut.intro')}</Text></View>}
         </View>
-        <View style={styles.heroCopy}><Text variant="title1" style={styles.heroTitle}>{t('editorParity.heroPrefix')}<Text variant="title1" tone="accent">{t('editorParity.heroBestCut')}</Text>{t('editorParity.heroSuffix')}</Text><Text tone="secondary">{t('editorParity.heroDescription')}</Text></View>
-
-        <View style={styles.statusCard}>
-            <View style={styles.balanceHero}><Text style={styles.balanceNumber}>{balance ?? '—'}</Text><Text variant="bodyStrong" tone="secondary">{t('editorParity.creditsReady')}</Text></View>
-            <View style={styles.statusRule} />
-            <View style={styles.metrics}>
-                <View style={styles.metric}><Text variant="bodyStrong">{clips.length}</Text><Text variant="caption" tone="secondary">{t(clips.length === 1 ? 'editorParity.source' : 'editorParity.sources')}</Text></View>
-                <View style={styles.metric}><Text variant="bodyStrong">{seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '0:00'}</Text><Text variant="caption" tone="secondary">{t('editorParity.length')}</Text></View>
-                <View style={styles.metric}><Text variant="bodyStrong">{t('editorParity.minutesApprox', { n: Math.max(1, Math.ceil(seconds / 120)) })}</Text><Text variant="caption" tone="secondary">{t('editorParity.readyIn')}</Text></View>
-            </View>
-            {quote ? <Text variant="caption" tone="secondary">{price.maximum ? t('bestCut.priceMax', { n: blocks, price: quote.credits, total: price.total }) : t('bestCut.priceExact', { total: price.total })}</Text> : null}
-            {balance !== null && price.maximum && balance < price.total ? <Text accessibilityLiveRegion="polite" tone="warning">{t('editorAi.balance')}</Text> : null}
+        <View style={styles.heroCopy}>
+            <Text variant="title1" style={styles.centred}>{t('editorParity.heroPrefix')}<Text variant="title1" tone="accent">{t('editorParity.heroBestCut')}</Text>{t('editorParity.heroSuffix')}</Text>
+            <Text tone="secondary" style={styles.centred}>{t('editorParity.heroDescription')}</Text>
         </View>
-
-        <View style={styles.sourceCard}>
-            <View style={styles.sectionHeading}><View><Text variant="bodyStrong">{t('editorParity.sourceVideos')}</Text><Text variant="caption" tone="secondary">{plural('bestCut.clips', clips.length)} · {t('bestCut.seconds', { n: seconds })}</Text></View><Text variant="caption" tone="secondary">{t('editorParity.tenMax')}</Text></View>
-            {clips.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.clipStrip}>{clips.map((c, i) => <View key={c.media.id} style={styles.clipPill}>{c.media.id.startsWith('j-') ? <JobThumb links={links} jobId={c.media.id.slice(2)} /> : <Icon name="video" size={20} tint={colors.accent} />}<View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} variant="caption">{c.media.name || t('editorParity.videoNumber', { n: i + 1 })}</Text>{progress.prices?.[i]?.cached ? <Text variant="caption" tone="secondary">{t('bestCut.cached')}</Text> : null}</View><Button iconOnly size="sm" variant="tertiary" icon="close" label={t('bestCut.remove')} onPress={() => editClips(clips.filter(v => v !== c))} disabled={locked} /></View>)}</ScrollView> : <Text variant="caption" tone="secondary">{t('editorParity.addRawTakes')}</Text>}
-            {oversized ? <Text accessibilityLiveRegion="polite" tone="warning">{`${oversized.media.name}: ${speechMessage(bestCutSizeProblem(oversized.file?.size))}`}</Text> : null}
-            <View style={styles.iconActions}>
-                <SourceAction icon="image" label={t('bestCut.camera')} disabled={locked || clips.length >= 10} onPress={() => void pick()} />
-                <SourceAction icon="folder" label={t('bestCut.files')} disabled={locked || clips.length >= 10} onPress={() => void pickFiles()} />
-                <SourceAction icon="film" label={t('bestCut.library')} disabled={locked || clips.length >= 10} onPress={() => setLibraryOpen(true)} />
-            </View>
+        <View style={styles.links}>
+            <AddWords field="script" added={!!script.trim()} style={styles.link} onPress={() => openField('script')} />
+            <AddWords field="notes" added={!!notes.trim()} style={styles.link} onPress={() => openField('notes')} />
         </View>
-
-        {/* Quick ideas: the editing styles, one tap, without opening More settings. */}
-        <View style={{ gap: 8 }}>
-            <Text variant="bodyStrong">{t('editorParity.editingStyle')}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{(['balanced', 'vlog', 'educational', 'punchy', 'steps'] as const).map(p => <Chip disabled={locked} key={p} label={t(`bestCut.${p}`)} selected={p === preset} onPress={() => { if (!locked) { setPreset(p); setResult(null); } }} />)}</ScrollView>
-        </View>
-
-        <View style={styles.quickActions}>
-            <DisclosureAction icon="listChecks" label={t('bestCut.script')} active={scriptOpen || !!script} onPress={() => setScriptOpen(value => !value)} />
-            <DisclosureAction icon="chatText" label={t('bestCut.notes')} active={notesOpen || !!notes} onPress={() => setNotesOpen(value => !value)} />
-        </View>
-        {scriptOpen ? <View style={styles.inputCard}><Text variant="bodyStrong">{t('bestCut.script')}</Text><TextInput multiline editable={!locked} accessibilityLabel={t('bestCut.script')} placeholder={t('editorParity.scriptPlaceholder')} placeholderTextColor={colors.muted} style={styles.input} value={script} onChangeText={value => { setScript(value); setResult(null); }} maxLength={20000} /></View> : null}
-        {notesOpen ? <View style={styles.inputCard}><Text variant="bodyStrong">{t('bestCut.notes')}</Text><TextInput multiline editable={!locked} accessibilityLabel={t('bestCut.notes')} placeholder={t('editorParity.notesPlaceholder')} placeholderTextColor={colors.muted} style={styles.input} value={notes} onChangeText={setNotes} maxLength={2000} /><Text variant="caption" tone="secondary">{t('bestCut.localNotes')}</Text></View> : null}
-
-        <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.moreAiEditSettings')} onPress={() => setSettingsOpen(value => !value)} style={styles.settingsToggle}><Icon name="sliders" size={24} tint={colors.accent} /><Text variant="bodyStrong" tone="accent">{t('editorParity.moreAiEditSettings')}</Text><Icon name={settingsOpen ? 'caretDown' : 'caretRight'} size={20} tint={colors.accent} /></Pressable>
-        {settingsOpen ? <View style={styles.settingsCard}>
-            <View style={styles.settingSwitch}><View style={styles.settingCopy}><Text variant="bodyStrong">{t('editorParity.musicVideo')}</Text><Text variant="caption" tone="secondary">{t('editorParity.musicVideoDescription')}</Text></View><Switch accessibilityLabel={t('editorParity.musicVideo')} disabled={locked} value={musicVideo} onValueChange={value => { setMusicVideo(value); setResult(null); }} /></View>
-            <View style={styles.settingSwitch}><View style={styles.settingCopy}><Text variant="bodyStrong">{t('editorParity.multipleReels')}</Text><Text variant="caption" tone="secondary">{t('editorParity.multipleReelsDescription')}</Text></View><Switch accessibilityLabel={t('editorParity.multipleReels')} disabled={locked} value={multipleReels} onValueChange={value => { setMultipleReels(value); setResult(null); }} /></View>
-            {multipleReels ? <><Text variant="bodyStrong">{t('editorParity.videosFromRecording')}</Text><View style={styles.optionRow}>{([2, 3, 4, 5] as const).map(value => <Chip disabled={locked} key={value} label={String(value)} selected={outputCount === value} onPress={() => { setOutputCount(value); setResult(null); }} />)}</View></> : null}
-            <Text variant="bodyStrong">{t('editorParity.videoShape')}</Text><View style={styles.optionRow}>{(['source', '9:16', '16:9', '1:1', '4:5'] as const).map(value => <Chip disabled={locked} key={value} label={value === 'source' ? t('editorParity.original') : value} selected={shape === value} onPress={() => { setShape(value); setResult(null); }} />)}</View>
-            <Text variant="bodyStrong">{t('editorParity.pausesBetweenCuts')}</Text><View style={styles.optionRow}>
-                {(['snappy', 'natural', 'relaxed'] as const).map(value => <Chip disabled={locked} key={value} label={t(`editorParity.${value}`)} selected={pauses === value} onPress={() => { setPauses(value); setResult(null); }} />)}
-            </View>
-            {!musicVideo ? <BestCutSettings disabled={locked} showTitle={false} onChange={onSettingsChange} /> : null}
-            <Text variant="caption" tone="secondary">{t('editorParity.shapeAppliedHelp')}</Text>
-        </View> : null}
-
-        <View style={styles.consentCard}><View style={{ flex: 1, gap: 4 }}><Text variant="bodyStrong">{t('bestCut.agree')}</Text><BestCutConsentText variant="caption" tone="secondary" /></View><Switch accessibilityLabel={rawText(t('bestCut.agree'))} disabled={locked} value={consent} onValueChange={setConsent} /></View>
-        {appConsentOpen ? <View style={styles.appConsentCard} accessibilityViewIsModal><Text variant="title2">{AI_CONSENT_TEXT.title}</Text><Text accessibilityLanguage="en">{AI_CONSENT_TEXT.body}</Text>
-            <Button variant="tertiary" accessibilityRole="link" label={AI_CONSENT_TEXT.privacyLabel} onPress={() => setReadingPrivacy(true)} />
-            <Button label={AI_CONSENT_TEXT.agree} onPress={() => answerAppConsent(true)} />
-            <Button variant="secondary" label={AI_CONSENT_TEXT.decline} onPress={() => answerAppConsent(false)} /></View> : null}
-        {busy && !appConsentOpen ? (
-            <BestCutProgressCard
-                progress={progress}
-                timeline={timeline?.video.length ? timeline : clips.length ? before() : undefined}
-                api={api}
-                frameStore={previewStore}
-                localMediaUris={{ ...localMediaUris, ...uris() }}
-                notifyWhenReady={notifyWhenReady}
-                onEnableNotifications={() => void enableReadyNotification()}
-                onPauseAddNotes={() => { abort.current.abort(); setNotesOpen(true); }}
-                onCancel={() => abort.current.abort()}
-            />
-        ) : null}
-        {!busy && interrupted === 'cancelled' ? <View style={styles.interruptedCard}><Text variant="bodyStrong">{t('editorParity.aiEditPaused')}</Text><Text variant="caption" tone="secondary">{t('editorParity.aiEditPausedDescription')}</Text><Button label={t('editorParity.restartAiEdit')} onPress={() => void run()} /><Button variant="secondary" label={t('editorParity.addNotes')} onPress={() => setNotesOpen(true)} /><Button variant="tertiary" label={t('editorParity.discardAttempt')} onPress={() => { setInterrupted(null); setProgress({ phase: 'ready', index: 0, fraction: 0, refunded: 0 }); setMessage(''); }} /></View> : null}
+        <BestCutSources api={api} clips={clips} prices={progress.prices} locked={locked} onRemove={clip => editClips(clips.filter(value => value !== clip))}
+            onCamera={() => void pick()} onFiles={() => void pickFiles()} onLibrary={() => setLibraryOpen(true)} />
+        {consentCard}
+    </>;
+    const runningPage = appConsentOpen ? <View style={styles.outlined} accessibilityViewIsModal>
+        <Text variant="title2">{AI_CONSENT_TEXT.title}</Text><Text accessibilityLanguage="en">{AI_CONSENT_TEXT.body}</Text>
+        <Button variant="tertiary" accessibilityRole="link" label={AI_CONSENT_TEXT.privacyLabel} onPress={() => setReadingPrivacy(true)} />
+        <Button label={AI_CONSENT_TEXT.agree} onPress={() => answerAppConsent(true)} />
+        <Button variant="secondary" label={AI_CONSENT_TEXT.decline} onPress={() => answerAppConsent(false)} />
+    </View> : <>
+        <BestCutProgressCard progress={progress} timeline={timeline?.video.length ? timeline : clips.length ? before() : undefined} api={api} frameStore={previewStore}
+            localMediaUris={{ ...localMediaUris, ...uris() }} notifyWhenReady={notifyWhenReady} onEnableNotifications={() => void enableReadyNotification()}
+            onPauseAddNotes={() => { abort.current.abort(); openField('notes'); }} onCancel={() => abort.current.abort()} />
         {notificationMessage ? <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">{notificationMessage}</Text> : null}
-        {progress.refunded > 0 ? <Text>{progress.refunded === 1 ? t('bestCut.oneRefund') : t('bestCut.refunded', { n: progress.refunded })}</Text> : null}
+    </>;
+    // The price, and whatever stops the button working, stay beside it on both pages.
+    const footer = <View testID="best-cut-footer" style={[styles.footer, sideways ? null : sides, { paddingBottom: insets.bottom + ds.space.sm }]}>
+        {page === 'start' ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('editorParity.moreAiEditSettings'))} onPress={() => setPage('setup')} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+            <Icon name="sliders" size={20} tint={colors.accent} /><Text variant="bodyStrong" tone="accent">{t('editorParity.moreAiEditSettings')}</Text>
+        </Pressable> : null}
         {message ? <Text accessibilityLiveRegion="polite">{message}</Text> : null}
-        {progress.phase === 'no-speech' && !result ? <><Text>{t('bestCut.noSpeech')}</Text><Button label={t('bestCut.chooseAnother')} onPress={() => editClips([])} /><Button label={t('bestCut.tryAnyway')} onPress={() => {
-            const original = before(); if (clips.reduce((n, c) => n + c.duration, 0) > BEST_CUT_MAX_SECONDS || validateAgentTimeline(original)) { setMessage(t('bestCut.tryLimit')); return; }
-            apply({ before: original, timeline: original, plan: null, uris: uris(), refunded: progress.refunded });
-        }} /></> : result ? <>{result.plan ? <><Text>{t('bestCut.summary', { pauses: result.plan.removedPauses, retakes: result.plan.removedRetakes, matched: result.plan.matchedLines })}</Text>
-            {result.plan.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
-            {!!result.plan.missingLines.length && <Text>{t('bestCut.missing', { lines: result.plan.missingLines.join(', ') })}</Text>}
-            </> : null}<Button label={t('bestCut.apply')} onPress={() => apply(result)} /></> : <><Button label={t('bestCut.title')} accessibilityHint={!consent && !busy ? t('bestCut.needsAgree') : undefined} onPress={() => void run()} disabled={busy || !clips.length || !consent || !!oversized} style={styles.createButton}><Icon name="sparkle" size={24} tint={colors.accentInk} /><Text variant="bodyStrong" tone="onAccent">{t('editorParity.createBestCut')}</Text></Button>{!consent && !busy ? <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t('bestCut.needsAgree')}</Text> : null}</>}
-        <Button variant="tertiary" label={t('bestCut.notNow')} onPress={closeSheet} />
-    </KeyboardFormScrollView></KeyboardScreen></View>{libraryOpen ? <LibraryChooser editorSheet api={api} kind="video" onClose={() => setLibraryOpen(false)} onPick={choice => { setLibraryOpen(false); void select(choice); }} /> : null}</Modal>;
+        {oversized ? <Text variant="caption" accessibilityLiveRegion="polite" tone="warning">{`${oversized.media.name}: ${speechMessage(bestCutSizeProblem(oversized.file?.size))}`}</Text> : null}
+        {balance !== null && price.maximum && balance < price.total ? <Text variant="caption" accessibilityLiveRegion="polite" tone="warning">{t('editorAi.balance')}</Text> : null}
+        <View style={styles.footerRow}>
+            {page === 'setup' ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('common.back'))} onPress={() => setPage('start')} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><Icon name="arrowLeft" size={24} tint={colors.text} /></Pressable> : null}
+            {result ? <Button label={t('bestCut.apply')} onPress={() => apply(result)} containerStyle={styles.fill} style={styles.create} />
+                : noSpeech || (interrupted && page === 'start') ? null
+                : <Button label={t('bestCut.title')} accessibilityHint={!consent && !busy ? t('bestCut.needsAgree') : undefined} onPress={() => void run()} loading={busy} disabled={!clips.length || !consent || !!oversized} containerStyle={styles.fill} style={styles.create}>
+                    <Icon name="sparkle" size={24} tint={colors.accentInk} /><Text variant="bodyStrong" tone="onAccent">{t('editorParity.createBestCut')}</Text>
+                </Button>}
+        </View>
+        {!consent && !busy ? <Text variant="caption" tone="secondary" style={styles.centred} accessibilityLiveRegion="polite">{t('bestCut.needsAgree')}</Text> : null}
+        {quote ? <Text variant="caption" tone="secondary" style={styles.centred}>{price.maximum ? t('bestCut.priceMax', { n: blocks, price: quote.credits, total: price.total }) : t('bestCut.priceExact', { total: price.total })}</Text> : null}
+        {balance !== null ? <Text variant="caption" tone="secondary" style={styles.centred}>{t('bestCut.balance', { n: balance })}</Text> : null}
+    </View>;
+    return <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} onRequestClose={systemBack}>
+        <View onAccessibilityEscape={systemBack} style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.background }}><KeyboardScreen>
+            <View style={[styles.header, sides]}>
+                <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('bestCut.close'))} onPress={closeSheet} style={styles.headerButton}><Icon name="close" size={24} tint={colors.text} /></Pressable>
+                <Text variant="title3">{t('editorSimple.aiEdit')}</Text>
+                {onOpenBatch ? <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.batchAiEdit')} onPress={() => { abort.current.abort(); onOpenBatch(); }} style={styles.batchAction}><Text variant="bodyStrong" tone="accent">{t('editorParity.batchAiEdit')}</Text></Pressable> : <View style={{ width: 44 }} />}
+            </View>
+            {/* A new key for each view, so every one of them opens at its top. */}
+            <KeyboardFormScrollView key={running ? 'running' : page} keyboardShouldPersistTaps="handled" contentContainerStyle={[{ gap: ds.space.lg, paddingTop: 16, paddingBottom: 16 }, sides]}>
+                {running ? runningPage : page === 'start' ? startPage : <>
+                    <BestCutSetupPage setup={setup} onChange={changeSetup} openFields={openFields} onOpenField={openField} locked={locked} onSettingsChange={onSettingsChange} />
+                    {consentCard}
+                </>}
+                {sideways && !running ? footer : null}
+            </KeyboardFormScrollView>
+            {/* Fixed buttons would sit between the keyboard and the box being typed in. */}
+            {running || typing || sideways ? null : footer}
+        </KeyboardScreen></View>
+        {libraryOpen ? <LibraryChooser editorSheet api={api} kind="video" onClose={() => setLibraryOpen(false)} onPick={choice => { setLibraryOpen(false); void select(choice); }} /> : null}
+    </Modal>;
 }
-
-function SourceAction({ icon, label, disabled, onPress }: { icon: 'image' | 'folder' | 'film'; label: string; disabled: boolean; onPress(): void }) {
-    return <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.sourceAction, disabled && styles.disabled, pressed && styles.pressed]}><Icon name={icon} size={24} tint={colors.accent} /><Text numberOfLines={2} variant="caption" style={styles.actionLabel}>{label}</Text></Pressable>;
-}
-
-function DisclosureAction({ icon, label, active, onPress }: { icon: 'listChecks' | 'chatText'; label: string; active: boolean; onPress(): void }) {
-    return <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityState={{ expanded: active }} onPress={onPress} style={({ pressed }) => [styles.disclosure, active && styles.disclosureActive, pressed && styles.pressed]}><Icon name={icon} size={20} tint={colors.accent} /><Text variant="bodyStrong" tone="accent">{label.replace(' (optional)', '')}</Text></Pressable>;
-}
-
-const styles = StyleSheet.create({
-    header: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    headerButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-    batchAction: { minHeight: 44, minWidth: 96, alignItems: 'flex-end', justifyContent: 'center' },
-    heroPreview: { height: 190, overflow: 'hidden', borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: '#050506' },
-    emptyPreview: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 24 },
-    heroCopy: { alignItems: 'center', gap: 6 },
-    heroTitle: { textAlign: 'center' },
-    statusCard: { gap: 14, padding: 18, borderRadius: 24, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft },
-    balanceHero: { alignItems: 'center', gap: 3 },
-    balanceNumber: { color: colors.accent, fontSize: 54, lineHeight: 58, fontWeight: '700', fontVariant: ['tabular-nums'] },
-    statusRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong },
-    metrics: { flexDirection: 'row' },
-    metric: { flex: 1, alignItems: 'center', gap: 2 },
-    sourceCard: { gap: 14, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-    sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    clipStrip: { gap: 8 },
-    clipPill: { width: 220, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colors.background },
-    iconActions: { flexDirection: 'row', gap: 8 },
-    sourceAction: { flex: 1, minHeight: 74, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 5, borderRadius: 14, backgroundColor: colors.background },
-    actionLabel: { textAlign: 'center' },
-    quickActions: { flexDirection: 'row', gap: 10 },
-    disclosure: { flex: 1, minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-    disclosureActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-    inputCard: { gap: 10, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-    input: { minHeight: 112, color: colors.text, borderColor: colors.borderStrong, borderWidth: 1, borderRadius: 12, padding: 12, textAlignVertical: 'top', backgroundColor: colors.background },
-    settingsToggle: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
-    settingsCard: { gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-    settingSwitch: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12 },
-    settingCopy: { flex: 1, gap: 3 },
-    optionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    appConsentCard: { gap: 12, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface },
-    consentCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 18, backgroundColor: colors.surface },
-    interruptedCard: { gap: 10, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-    createButton: { minHeight: 62, borderRadius: 31 },
-    disabled: { opacity: 0.4 },
-    pressed: { opacity: 0.7 },
-});

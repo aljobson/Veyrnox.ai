@@ -60,6 +60,7 @@ extension EditorCompositor {
       let notes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
       return StoredPicture(image, turn: Int(number(notes?[kCGImagePropertyOrientation]) ?? 1))
     }
+    if let picture = videoImage(url, at: seconds) { return picture }
     let asset = AVURLAsset(url: url), tolerance = CMTime(value: 1, timescale: 600)
     let generator = AVAssetImageGenerator(asset: asset); generator.appliesPreferredTrackTransform = true
     generator.requestedTimeToleranceBefore = tolerance; generator.requestedTimeToleranceAfter = tolerance

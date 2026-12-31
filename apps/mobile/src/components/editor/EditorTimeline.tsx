@@ -7,7 +7,7 @@ import { playSelection } from '../../lib/haptics';
 import { hiddenLabelIds, trimHandleWidth } from '../../lib/editorTimelineLayout';
 import { canTrim, formatTimecode, frameAtX, mainTrackId, moveItems, movingSelections, pullTrimHandle, snapTo } from '../../lib/editorTimeline';
 import { shortLength, stripTiles, stripWindow, type StripTile, waveformBars } from '../../lib/timelineStrip';
-import { clipAt, type Clip, type Selection, type TextClip, type Timeline, type TrackKind } from '../../lib/nativeEditorModel';
+import { clipAt, type Clip, type Selection, type TextClip, type Timeline, type EditorTrack, type TrackKind } from '../../lib/nativeEditorModel';
 import { studioColors as colors } from '../../theme';
 import { HEADER_MAX_FONT_SCALE } from '../../lib/a11y';
 import { Icon } from '../ui/Icon';
@@ -42,7 +42,7 @@ type Gesture = {
     x: number; y: number; offset: number; row: number; active: boolean; abandoned: boolean; snapped: boolean;
     timer?: ReturnType<typeof setTimeout>; preview?: Timeline | null; saved?: Timeline | null;
 };
-const ROW = 56;
+export const ROW = 56;
 // Simple view: the track buttons are a fixed column at the left edge and the fixed playhead stands just after them.
 const LEAD = 76;
 // The solid part of a trim handle. The touch area around it is wider (trimHandleWidth).
@@ -57,6 +57,8 @@ type Touch = {
     begin(event: GestureResponderEvent, selection: Selection, row: number, edge?: 'in' | 'out'): void;
     move(event: GestureResponderEvent): void; release(event: GestureResponderEvent): void; cancel(): void; active(): boolean;
     panStart(event: GestureResponderEvent): void; panMove(event: GestureResponderEvent): void; panEnd(): boolean;
+    /** True when the tap on an empty track opened its + action. A text track adds a title at once, so there only the + does it. */
+    addTo(track: EditorTrack): boolean;
     seek(frame: number): void; nudge(selection: Selection, seconds: number): void; trim(selection: Selection, edge: 'in' | 'out', frames: number): void;
 };
 // Playback ticks 30 times a second. Clips, pictures and waveforms do not depend on the playhead, so a tick must not
@@ -72,7 +74,7 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
             return <View key={track.id} testID={`lane-${track.id}`} style={local.row}
                 onStartShouldSetResponder={() => true} onResponderGrant={event => { emptyTap.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX, y: event.nativeEvent.pageY }; touch.current.panStart(event); }}
                 onResponderMove={event => touch.current.panMove(event)} onResponderTerminationRequest={() => true} onResponderTerminate={() => { emptyTap.current = null; touch.current.panEnd(); }}
-                onResponderRelease={event => { const tap = emptyTap.current, panned = touch.current.panEnd(); if (tap && !panned && Math.hypot(event.nativeEvent.pageX - tap.page, event.nativeEvent.pageY - tap.y) < 8) touch.current.seek(frameAtX(tap.x, ppf, total)); emptyTap.current = null; }}>
+                onResponderRelease={event => { const tap = emptyTap.current, panned = touch.current.panEnd(); if (tap && !panned && Math.hypot(event.nativeEvent.pageX - tap.page, event.nativeEvent.pageY - tap.y) < 8 && (items.length || !touch.current.addTo(track))) touch.current.seek(frameAtX(tap.x, ppf, total)); emptyTap.current = null; }}>
                 {!items.length ? <View pointerEvents="none" style={[styles.emptyTrack, centred && viewport > 0 && { width: viewport - 8, paddingLeft: 8 }]}>{centred ? null : <View style={styles.emptyTrackLine} />}<Text style={[styles.trackEmpty, centred && local.emptyCompact]} numberOfLines={centred ? 1 : undefined}>{t('editorParity.tapPlusAddClip')}</Text></View> : null}
                 {items.map(item => {
                     const selection: Selection = { track: track.kind, id: item.id };
@@ -95,7 +97,7 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
                         onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
                         onResponderTerminationRequest={() => !touch.current.active()} onResponderTerminate={() => touch.current.cancel()}>
                         {pictured ? clipStrip(mediaId, stripTiles(item as Clip, timeline.media[mediaId], ppf, size, timeline.fps, shown), { plain, over }) : plain}
-                        {track.kind !== 'text' && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                        {track.kind !== 'text' && !(track.kind === 'video' && (item as Clip).volume === 0) && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                             style={[local.waveform, pictured && local.waveformLow]}>{waveformBars(waveforms[item.id], item.start * ppf, size - 4, shown).map(bar => <View key={bar.left} style={[local.waveformBar, { left: bar.left, height: Math.max(2, Math.round((pictured ? 12 : 30) * bar.peak)) }]} />)}</View> : null}
                     </View>;
                 })}
@@ -149,11 +151,12 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     const clipRangeHint = clipRanges.length ? [plural('editorClips.timelineSummary', clipRanges.length), ...clipRanges.map(range => describeClipRange(range))].join(' ') : undefined;
     const rulerHint = [analysisHint, clipRangeHint].filter(Boolean).join(' ') || undefined;
     useEffect(() => () => { if (gesture.current?.timer) clearTimeout(gesture.current.timer); sendActive(false); }, []);
-    useEffect(() => {
+    const showFrame = () => {
         if (!centred || dragging.current || viewport <= 0) return;
         scrollX.current = frame * ppf;
         scroller.current?.scrollTo({ x: frame * ppf, animated: false });
-    }, [centred, frame, ppf, viewport]);
+    };
+    useEffect(showFrame, [centred, frame, ppf, viewport]);
     useEffect(() => {
         if (centred) return;
         const x = frame * ppf;
@@ -228,7 +231,8 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     };
     const commit = (next: Timeline | null) => { if (next) onApply(next); };
     const seek = (value: number) => onSeek(Math.max(0, Math.min(Math.max(0, total - 1), value)));
-    const latest: Touch = { begin, move, release, cancel, seek, panStart, panMove, panEnd, active: () => !!gesture.current?.active,
+    const addTo = (track: EditorTrack) => { if (!onAddToTrack || track.locked || track.kind === 'text') return false; onAddToTrack(track.kind, track.id); return true; };
+    const latest: Touch = { begin, move, release, cancel, seek, addTo, panStart, panMove, panEnd, active: () => !!gesture.current?.active,
         nudge: (selection, seconds) => commit(moveItems(timeline, selections, selection, seconds * timeline.fps, undefined, snap, frame)),
         trim: (selection, edge, frames) => commit(pullTrimHandle(timeline, selection, edge, frames, false, frame, ripple ?? 'none', centred)?.saved ?? null) };
     const touch = useRef(latest); touch.current = latest;
@@ -268,6 +272,8 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
             onScrollBeginDrag={() => { dragging.current = centred; pan.current = null; }} onScrollEndDrag={() => { dragging.current = false; }}
             onMomentumScrollBegin={() => { dragging.current = centred; }} onMomentumScrollEnd={() => { dragging.current = false; }}
             onLayout={event => { const size = event.nativeEvent.layout.width; setViewport(size); onViewport(size); }}
+            // iOS pulls the scroller back while the project is empty, so clips that return line up with the time again.
+            onContentSizeChange={showFrame}
             onScroll={event => { scrollX.current = event.nativeEvent.contentOffset.x; if (viewport > 0) setPage(Math.max(0, Math.floor(scrollX.current / viewport))); if (dragging.current) seek(Math.round(scrollX.current / ppf)); }} scrollEventThrottle={16}>
             <View style={{ width, direction: 'ltr' }}>
                 <View testID="timeline-ruler" style={local.ruler} accessibilityRole="adjustable" accessibilityLabel={t('editor.playheadtimecode')}

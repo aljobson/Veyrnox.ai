@@ -10,9 +10,6 @@ import { TextStyleCatalog } from './TextStyleCatalog';
 import { FontStyleSection } from './FontStyleSection';
 import { TextStyleSection } from './TextStyleSection';
 import { TypographySection } from './TypographySection';
-import { documentIdentity } from '../../../lib/editorBridge';
-import { SERVER_PLAIN_TEXT_STYLE } from '../../../lib/editorServerExport';
-import { exportRefusal } from '../../../lib/editorExportRefusal';
 import { CustomFontLibrarySheet } from '../fonts/CustomFontLibrarySheet';
 import { validCustomFonts } from '../../../lib/nativeEditorModel';
 import { TEXT_GUIDES } from '../../../../../../app/veyrnox/_lib/editorTextGuides.mjs';
@@ -26,10 +23,10 @@ export function TextPanel({ timeline, selection, selected, addText, updateSelect
         <Pressable accessibilityRole="button" accessibilityLabel={t('editor.addText')} style={({ pressed }) => [styles.primary, touchTarget, pressed && styles.pressed]}
             onPress={addText}><Text style={styles.primaryText}>＋ {t('editor.addText')}</Text></Pressable>
         {selection?.track === 'text' && selected && 'text' in selected ? <>
-            <LabeledInput label={t('editor.words')} value={selected.text} onChangeText={updateSelectedText} />
+            <LabeledInput wraps label={t('editor.words')} value={selected.text} onChangeText={updateSelectedText} />
             <FontStyleSection key={selected.id} items={[selected]} fonts={customFonts} fontActions={fontActions} onChange={textActions?.look} />
         </> : null}
-        <TextStyleCatalog onInsert={name => textActions?.insertPreset(name)} />
+        <TextStyleCatalog onPick={name => textActions?.preset(name)} />
         {selection?.track === 'text' && selected && 'text' in selected ? <>
             <Stepper label={t('editor.textsize')} value={selected.size} min={2} max={40} step={1} onChange={(size) => patchSelected({ size })} />
             <Stepper label={t('editor.horizontalposition')} value={selected.x * 100} min={0} max={100} step={5} suffix="%" onChange={(value) => patchSelected({ x: value / 100 })} />
@@ -43,8 +40,6 @@ export function TextPanel({ timeline, selection, selected, addText, updateSelect
             <TextStyleSection item={selected} onChange={(key, value) => textActions?.style(key, value) ?? false} />
             <TypographySection item={selected} onChange={(key, value) => textActions?.typography(key, value) ?? false} />
             <BehindSubjectSection timeline={timeline} item={selected} patch={patchSelected} />
-            {selected.style && documentIdentity(selected.style) !== documentIdentity(SERVER_PLAIN_TEXT_STYLE)
-                ? <Text style={styles.panelDetail}>{exportRefusal('text.style')}</Text> : null}
         </> : <Text style={styles.body}>{t('editor.selectatextlayeronthetimeline')}</Text>}
         {fontActions?.available ? <>
             <Action label={t('editorFont.manage')} onPress={() => { fontActions.clearProblem(); setFontsOpen(true); }} />
@@ -54,6 +49,5 @@ export function TextPanel({ timeline, selection, selected, addText, updateSelect
                 onUse={selection?.track === 'text' && selected && 'text' in selected ? family => { if (textActions?.style('font', family)) setFontsOpen(false); } : undefined}
                 onClose={() => setFontsOpen(false)} />
         </> : null}
-        <Text style={styles.panelDetail}>{t('editorText.previewText')}</Text>
     </>;
 }

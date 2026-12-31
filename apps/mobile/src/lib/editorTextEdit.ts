@@ -1,8 +1,8 @@
 import { TEXT_DEFAULTS } from '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { TEXT_EXTRAS } from '../../../../app/veyrnox/_lib/editorTextStyle.mjs';
 import { updateSequenceClip } from '../../../../app/veyrnox/_lib/editorSequence.mjs';
-import { insertTitlePreset } from '../../../../app/veyrnox/_lib/editorPresets.mjs';
-import { applyAnimationCatalog, resetAnimationCatalog } from '../../../../app/veyrnox/_lib/editorAnimationCatalog.mjs';
+import { insertTitlePreset, restyleTitle } from '../../../../app/veyrnox/_lib/editorPresets.mjs';
+import { applyAnimationCatalog, applyMotionLook, resetAnimationCatalog } from '../../../../app/veyrnox/_lib/editorAnimationCatalog.mjs';
 import { clipAt, type Selection, type TextClip, type Timeline } from './nativeEditorModel';
 export type TextStyleKey = 'color' | 'background' | 'backgroundOpacity' | 'stroke' | 'strokeWidth' | 'weight' | 'font' | 'align';
 export type TypographyKey = 'italic' | 'underline' | 'letterSpacing' | 'lineHeight' | 'shadowColor' | 'shadowOpacity' | 'shadowBlur' | 'shadowX' | 'shadowY';
@@ -46,7 +46,17 @@ export function titlePresetInsert(tl: Timeline, name: string, frame: number, sam
         return 'error' in next ? next : updateSequenceClip(next, 'text', `t${next.seq}`, { text: sampleText }) as WebResult;
     });
 }
+/** A preset's look on the chosen title. Its words, time, height and motion stay. */
+export const titlePresetApply = (tl: Timeline, sel: Selection | null, name: string): TextEditResult =>
+    selectedEdit(tl, sel, true, selection => restyleTitle(tl, selection.id, name) as WebResult);
 export const animationApply = (tl: Timeline, sel: Selection | null, mode: AnimationMode, id: string, opts: AnimationOptions): TextEditResult =>
     selectedEdit(tl, sel, false, selection => applyAnimationCatalog(tl, selection, mode, id, opts) as WebResult);
+export type MotionTiming = Pick<AnimationOptions, 'duration' | 'period' | 'amount'>;
+/** One look, or 'none', on every clip named: all of them change, or none does. */
+export function motionLookEdit(tl: Timeline, targets: readonly Selection[], group: string, id: string, timing?: MotionTiming): TextEditResult {
+    if (!targets.length || targets.some(target => !clipAt(tl, target))) return { refused: 'select' };
+    if (targets.some(target => tl.tracks.find(track => track.id === clipAt(tl, target)?.trackId)?.locked)) return { refused: 'locked' };
+    return run(() => applyMotionLook(tl, targets, group, id, timing) as WebResult);
+}
 export const animationReset = (tl: Timeline, sel: Selection | null): TextEditResult =>
     selectedEdit(tl, sel, false, selection => resetAnimationCatalog(tl, selection) as WebResult);

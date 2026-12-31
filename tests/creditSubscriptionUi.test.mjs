@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  canCancelHere,
   canCheckCoolingOffRefund,
   subscriptionCheckoutUrl,
   subscriptionReturnFrom,
@@ -53,4 +54,15 @@ test('only ended cooling-off cancellations offer the refund retry', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/CreditSubscriptions.js', import.meta.url), 'utf8');
   assert.match(source, /canCheckCoolingOffRefund\(sub\)/);
   assert.doesNotMatch(source, /end_reason === 'cooling_off'/);
+});
+
+test('only a live plan bought on the website can be cancelled there', () => {
+  for (const status of ['active', 'past_due']) {
+    assert.equal(canCancelHere({ status, billed_by: 'web' }), true, status);
+    assert.equal(canCancelHere({ status, billed_by: 'store' }), false, status);
+  }
+  for (const status of ['pending', 'flagged', 'ended']) assert.equal(canCancelHere({ status, billed_by: 'web' }), false, status);
+  assert.equal(canCancelHere(null), false);
+  const card = readFileSync(new URL('../app/veyrnox/_components/CreditSubscriptions.js', import.meta.url), 'utf8');
+  assert.match(card, /sub\.billed_by === 'store' && [\s\S]{0,120}app\.credits\.subscription\.storeBilled/);
 });

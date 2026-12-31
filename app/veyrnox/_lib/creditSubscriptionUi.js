@@ -37,6 +37,11 @@ export function subscriptionReturnFrom(url) {
     : null;
 }
 
+// A plan bought in the App Store or Google Play can only be changed there.
+export function canCancelHere(sub) {
+  return ['active', 'past_due'].includes(sub?.status) && sub.billed_by !== 'store';
+}
+
 export function canCheckCoolingOffRefund(sub) {
   return sub?.status === 'ended' && sub?.end_reason === 'cancelled_cooling_off';
 }

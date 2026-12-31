@@ -1,5 +1,6 @@
 import { EDITOR_MEDIA_LIMITS, frameTimestampUs, parseError, parseFrameArtifact, parseMediaInfo, parseMp4Artifact, parsePcmArtifact, validateBeginEncodeRequest,
     validateAudioMixRequest, validateDecodePcmRequest, validateFrameBatch, validateOwnedFileUri, validateSampleFramesRequest, type EncodeSession } from '../src/lib/editorMedia/protocol';
+import { LARGEST_EXPORT_LIMITS } from '../src/lib/editorMedia/exportLimits';
 
 test('owned file URLs fail closed before native canonical-root validation', () => {
     expect(validateOwnedFileUri('file:///data/veyrnox-editor-media/a/p/input.mp4')).toBe(true);
@@ -44,6 +45,9 @@ test('audio mix admits the strict canonical advanced contract and retains the le
     expect(validateAudioMixRequest({ clips: [advanced], sources, frames: 90, fps: 30 })).toBe(true);
     expect(validateAudioMixRequest({ clips: [{ ...advanced, audioEffects: { ...advanced.audioEffects, echoRepeats: 2.5 } }], sources, frames: 90, fps: 30 })).toBe(false);
     expect(validateAudioMixRequest({ clips: [{ ...advanced, speedCurve: [{ frame: 1, rate: 1 }, { frame: 0, rate: 1 }] }], sources, frames: 90, fps: 30 })).toBe(false);
+    const late = { clips: [{ ...advanced, speedCurve: [{ frame: 0, rate: 1 }, { frame: 30_000, rate: 2 }] }], sources, frames: 90, fps: 60 };
+    expect(validateAudioMixRequest(late, LARGEST_EXPORT_LIMITS)).toBe(true);
+    expect(validateAudioMixRequest(late)).toBe(false);
     expect(validateAudioMixRequest({ clips: [{ ...advanced, surprise: true }], sources, frames: 90, fps: 30 })).toBe(false);
 });
 

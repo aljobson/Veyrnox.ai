@@ -4296,10 +4296,34 @@
     "ratio": 1.63
   },
   {
-    "id": "editorText.apply",
-    "english": "Apply",
-    "translation": "Применить",
-    "ratio": 1.8
+    "id": "editorText.motion.look.pop",
+    "english": "Pop",
+    "translation": "Хлопок",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.drop",
+    "english": "Drop",
+    "translation": "Падение",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorText.motion.look.panLeft",
+    "english": "Pan left",
+    "translation": "Панорама влево",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorText.motion.look.panRight",
+    "english": "Pan right",
+    "translation": "Панорама вправо",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorText.motion.look.stomp",
+    "english": "Stomp",
+    "translation": "Удар о землю",
+    "ratio": 2.4
   },
   {
     "id": "editorText.preset0",
@@ -5106,6 +5130,18 @@
     "ratio": 1.67
   },
   {
+    "id": "editorCaptionTools.style.glow",
+    "english": "Glow",
+    "translation": "Свечение",
+    "ratio": 2
+  },
+  {
+    "id": "editorCaptionTools.style.softGlow",
+    "english": "Soft glow",
+    "translation": "Мягкое свечение",
+    "ratio": 1.67
+  },
+  {
     "id": "editorCover.save",
     "english": "Save",
     "translation": "Сохранить",
@@ -5200,6 +5236,42 @@
     "english": "Fill",
     "translation": "Заполнение",
     "ratio": 2.5
+  },
+  {
+    "id": "editorParity.filter.airy",
+    "english": "Airy",
+    "translation": "Воздушный",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorParity.filter.vivid",
+    "english": "Vivid",
+    "translation": "Насыщенный",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.filter.epic",
+    "english": "Epic",
+    "translation": "Эпичный",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorParity.filter.bleach",
+    "english": "Bleach",
+    "translation": "Отбеленный",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.filter.faded",
+    "english": "Faded",
+    "translation": "Выцветший",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorParity.filter.ink",
+    "english": "Ink",
+    "translation": "Чернила",
+    "ratio": 2.33
   },
   {
     "id": "editorParity.fit",
@@ -5350,6 +5422,12 @@
     "english": "Tip",
     "translation": "Совет",
     "ratio": 1.67
+  },
+  {
+    "id": "bestCut.addScript",
+    "english": "Add script",
+    "translation": "Добавить сценарий",
+    "ratio": 1.7
   },
   {
     "id": "paywallOffer.guide.image",

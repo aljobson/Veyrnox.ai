@@ -241,6 +241,8 @@ test('parses subscription events into one action each', () => {
     for (const [type, action] of [['INITIAL_PURCHASE', 'activate'], ['UNCANCELLATION', 'activate'], ['BILLING_ISSUE', 'past_due'], ['EXPIRATION', 'expire']]) {
         assert.equal(parseStoreEvent(sub(type)).action, action, type);
     }
+    // apply_store_generation_event compares these names (0785), so a rename needs a migration first.
+    for (const type of ['CANCELLATION', 'UNCANCELLATION', 'EXPIRATION']) assert.equal(parseStoreEvent(sub(type)).type, type.toLowerCase());
     assert.equal(parseStoreEvent(sub('CANCELLATION', { cancel_reason: 'UNSUBSCRIBE' })).action, 'cancel_at_period_end');
     assert.equal(parseStoreEvent(sub('CANCELLATION', { cancel_reason: 'CUSTOMER_SUPPORT' })).action, 'refund');
     // A plan change names the new product.

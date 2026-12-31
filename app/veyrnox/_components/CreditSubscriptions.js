@@ -18,7 +18,7 @@ import { getSession, onSessionChange } from '../../lib/authClient';
 import { gatewayFetch, notifyBalanceChanged } from '../_lib/gateway';
 import { isAllowedTrialCatalog, defaultPlanId, planForCadence, resolveOffers, offerSnapshot, checkoutRequest } from '../_lib/paidOffer.mjs';
 import {
-  subscriptionCheckoutUrl, canCheckCoolingOffRefund, checkoutRecheckDelay,
+  subscriptionCheckoutUrl, canCancelHere, canCheckCoolingOffRefund, checkoutRecheckDelay,
   subscriptionReturnFrom,
 } from '../_lib/creditSubscriptionUi';
 import { isRecommendedPlan, subscriptionSavingPercent, yearlySaving, saleablePlans, ownedSubscriptionInterval } from '../_lib/subscriptionPlans';
@@ -709,7 +709,10 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
           {sub.cancel_at_period_end && (
             <p className="mt-2">{t("app.credits.subscription.stopped")}</p>
           )}
-          {['active', 'past_due'].includes(sub.status) && (
+          {sub.billed_by === 'store' && (
+            <p className="mt-2">{t('app.credits.subscription.storeBilled')}</p>
+          )}
+          {canCancelHere(sub) && (
             <div className="mt-4 flex flex-wrap gap-4">
               {!sub.cancel_at_period_end && (
                 <button

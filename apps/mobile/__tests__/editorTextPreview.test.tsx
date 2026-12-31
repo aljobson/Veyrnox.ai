@@ -14,7 +14,10 @@ jest.mock('../src/components/editor/EditorNativePreviewSurface', () => ({
 }));
 void [Text, View];
 const fonts = [
-    ['sans-serif', 'Helvetica', 'sans-serif'], ['serif', 'Times New Roman', 'serif'], ['monospace', 'Courier', 'monospace'],
+    ['sans-serif', 'ui-sans-serif', 'sans-serif'], ['rounded', 'ui-rounded', 'sans-serif'], ['serif', 'ui-serif', 'serif'], ['monospace', 'ui-monospace', 'monospace'],
+    ['Figtree', 'Figtree', 'sans-serif'], ['Montserrat', 'Montserrat', 'sans-serif'], ['Inter', 'Inter', 'sans-serif'], ['Nunito', 'Nunito', 'sans-serif'],
+    ['Alan Sans', 'Alan Sans', 'sans-serif'], ['Quicksand', 'Quicksand', 'sans-serif'], ['Ubuntu', 'Ubuntu', 'sans-serif'],
+    ['Merriweather', 'Merriweather', 'serif'], ['PT Serif', 'PT Serif', 'serif'], ['Bangers', 'Bangers', 'sans-serif'],
     ['Arial', 'Arial', 'sans-serif'], ['Helvetica', 'Helvetica', 'sans-serif'], ['Verdana', 'Verdana', 'sans-serif'],
     ['Georgia', 'Georgia', 'serif'], ['Times New Roman', 'Times New Roman', 'serif'], ['Courier New', 'Courier New', 'monospace'],
     ['Impact', 'Impact', 'sans-serif-condensed'],
@@ -22,6 +25,10 @@ const fonts = [
 test('font table covers every web font', () => expect(fonts.map(f => f[0])).toEqual(TEXT_FONTS));
 test.each(fonts)('%s maps by platform', (font, ios, android) => {
     expect(platformFontFamily(font, 'ios')).toBe(ios); expect(platformFontFamily(font, 'android')).toBe(android);
+});
+test('a font without slanted letters stays upright and keeps its weight, as the export draws it', () => {
+    for (const font of ['Alan Sans', 'rounded']) expect(editorTextPreviewStyle({ font, italic: true, weight: 'bold' }, 6, 'ios')).toMatchObject({ fontStyle: 'normal', fontWeight: '700' });
+    expect(editorTextPreviewStyle({ font: 'Figtree', italic: true }, 6, 'ios').fontStyle).toBe('italic');
 });
 const customFamily = `VXFont_${'a'.repeat(64)}`;
 test('a verified custom family is passed through on both native platforms', () => {
@@ -97,5 +104,22 @@ test('PlaybackPreview removes the compositor snapshot while live video is playin
         expect(root.container.queryAll(node => node.props.testID === 'mock-native-preview')[0].props.enabled).toBe(true);
         await act(async () => render(true));
         expect(root.container.queryAll(node => node.props.testID === 'mock-native-preview')[0].props.enabled).toBe(false);
+    } finally { await act(async () => root.unmount()); }
+});
+test('a title shadow grows with the canvas, as it does in the export', async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(), tl = webSequenceV3(), height = 360;
+    tl.text[0] = { ...tl.text[0], size: 20, style: { ...tl.text[0].style, strokeWidth: 0, shadowOpacity: 1, shadowX: 30, shadowY: 10, shadowBlur: 8 } };
+    try {
+        await act(async () => root.render(<PlaybackPreview frameStore={createFrameStore(10)} timeline={tl} api={{ request: jest.fn() }} playing={false} localMediaUris={{}} />));
+        const host = root.container.queryAll(n => typeof n.props.onLayout === 'function')[0];
+        await act(async () => host.props.onLayout({ nativeEvent: { layout: { width: 640, height } } }));
+        const textContent = (node: TestNode): string => typeof node === 'string' ? node : node.children.map(textContent).join('');
+        const title = root.container.queryAll(node => textContent(node) === 'Hello world' && !!node.props.style, { matchDeepestOnly: true })[0];
+        const style = StyleSheet.flatten(title.props.style);
+        // The export draws every shadow measure at the canvas height over 720.
+        expect(style.textShadowOffset.width).toBeCloseTo(30 * height / 720);
+        expect(style.textShadowOffset.height).toBeCloseTo(10 * height / 720);
+        expect(style.textShadowRadius).toBeCloseTo(8 * height / 720);
     } finally { await act(async () => root.unmount()); }
 });

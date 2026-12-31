@@ -4,6 +4,8 @@ export default {
     'editorNativeMotion.stabilize': 'Stabilise camera',
     'editorNativeMotion.flicker': 'Reduce flicker',
     'editorNativeMotion.camera-movement': 'Smooth camera movement',
+    'editorNativeMotion.optical-flow': 'Smoother motion',
+    'editorNativeMotion.track-reframe': 'Follow the subject',
     'editorNativeMotion.inspecting': 'Inspecting',
     'editorNativeMotion.analysing': 'Analysing',
     'editorNativeMotion.processing': 'Processing',

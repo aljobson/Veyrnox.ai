@@ -257,7 +257,8 @@
     // and deployed — the web sign-in code prompt (ADR-0308, #1822), so an enrolled
     // user reaches aal2 at sign-in, and a lost-authenticator recovery path
     // (ADR-0311, #1827, migration 0419), so losing the factor no longer locks the
-    // account out. Revert this one line to turn enforcement off.
+    // account out. Revert this one line to turn enforcement off on /api/v1; the
+    // database API has its own switch (ADR-0051, migration 0789).
     "REQUIRE_AAL2_WHEN_ENROLLED": "true",
     // ADR-0066: Jev sorts untyped provider submit refusals into
     // provider_moderation / provider_input_rejected. off | shadow | enforce.

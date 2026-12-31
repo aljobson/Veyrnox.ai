@@ -1,11 +1,15 @@
 import type { TextStyle, ViewStyle } from 'react-native';
+import { SHIPPED_FONTS, fontHasItalic } from '../../../../app/veyrnox/_lib/editorFonts.mjs';
 import { mergedTextStyle } from './editorTextEdit';
 import type { TextClip } from './nativeEditorModel';
 const families: Record<string, readonly [string, string]> = {
-    'sans-serif': ['Helvetica', 'sans-serif'], Helvetica: ['Helvetica', 'sans-serif'],
+    // The iPhone's own fonts, by the names React Native knows them. The export draws with the same ones.
+    'sans-serif': ['ui-sans-serif', 'sans-serif'], rounded: ['ui-rounded', 'sans-serif'],
+    serif: ['ui-serif', 'serif'], monospace: ['ui-monospace', 'monospace'], Helvetica: ['Helvetica', 'sans-serif'],
     Arial: ['Arial', 'sans-serif'], Verdana: ['Verdana', 'sans-serif'], Georgia: ['Georgia', 'serif'],
     'Times New Roman': ['Times New Roman', 'serif'], 'Courier New': ['Courier New', 'monospace'], Impact: ['Impact', 'sans-serif-condensed'],
-    serif: ['Times New Roman', 'serif'], monospace: ['Courier', 'monospace'],
+    // The native module adds these files to the iPhone app.
+    ...Object.fromEntries(Object.entries(SHIPPED_FONTS).map(([name, font]) => [name, [name, font.generic] as const])),
 };
 export function platformFontFamily(font: string, os: string): string | undefined {
     if (/^VXFont_[a-f0-9]{64}$/.test(font)) return font;
@@ -19,7 +23,7 @@ export function editorTextPreviewStyle(style: TextClip['style'], size: number, o
     const custom = /^VXFont_[a-f0-9]{64}$/.test(s.font), fontFamily = custom && !options.customFontReady ? undefined : platformFontFamily(s.font, os);
     return {
         fontSize: 18, fontFamily, color: s.color, fontWeight: custom && options.customFontReady ? '400' : s.weight === 'bold' ? '700' : '400',
-        fontStyle: custom && options.customFontReady ? 'normal' : s.italic ? 'italic' : 'normal', textDecorationLine: s.underline ? 'underline' : 'none',
+        fontStyle: custom && options.customFontReady ? 'normal' : s.italic && fontHasItalic(s.font) ? 'italic' : 'normal', textDecorationLine: s.underline ? 'underline' : 'none',
         textAlign: s.align as TextStyle['textAlign'],
         letterSpacing: s.letterSpacing * k, lineHeight: 18 * s.lineHeight,
         backgroundColor: s.backgroundOpacity > 0 ? rgba(s.background, s.backgroundOpacity) : 'transparent',
@@ -29,6 +33,18 @@ export function editorTextPreviewStyle(style: TextClip['style'], size: number, o
         textShadowRadius: shadow ? s.shadowBlur * k : outline ? s.strokeWidth * k : 0,
     };
 }
+/** React Native draws one shadow per text, and the outline is one. A clip with both is drawn twice: its shadow below, its outline on top. */
+export function textLayers<T extends Pick<TextClip, 'style'>>(item: T): readonly T[] {
+    const s = mergedTextStyle(item);
+    if (!(s.shadowOpacity > 0 && s.strokeWidth > 0)) return [item];
+    return [{ ...item, style: { ...s, strokeWidth: 0 } }, { ...item, style: { ...s, shadowOpacity: 0, backgroundOpacity: 0 } }];
+}
+/** A shadow is measured against the canvas, so it grows with the letters. The soft edge standing in for an outline keeps its size. */
+export function scaledShadow(item: Pick<TextClip, 'style'>, { textShadowOffset, textShadowRadius }: TextStyle, scale: number): TextStyle {
+    if (mergedTextStyle(item).shadowOpacity <= 0) return {};
+    return { textShadowRadius: (textShadowRadius ?? 0) * scale,
+        textShadowOffset: { width: (textShadowOffset?.width ?? 0) * scale, height: (textShadowOffset?.height ?? 0) * scale } };
+}
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 /** Phone preview geometry for the canonical centre-anchored text coordinates. */
 export function editorTextOverlayStyles(item: Pick<TextClip, 'x' | 'y' | 'size' | 'style'>, os: string,
@@ -37,7 +53,7 @@ export function editorTextOverlayStyles(item: Pick<TextClip, 'x' | 'y' | 'size' 
     const factor = fontSize / 18;
     return {
         wrapper: { position: 'absolute', width: '84%', left: `${clamp(item.x) * 100 - 42}%`, top: `${clamp(item.y) * 100}%`, marginTop: -fontSize / 2, direction: 'ltr' },
-        text: { ...base, fontSize, lineHeight: typeof base.lineHeight === 'number' ? base.lineHeight * factor : undefined,
+        text: { ...base, ...scaledShadow(item, base, factor), fontSize, lineHeight: typeof base.lineHeight === 'number' ? base.lineHeight * factor : undefined,
             letterSpacing: typeof base.letterSpacing === 'number' ? base.letterSpacing * factor : undefined },
     };
 }

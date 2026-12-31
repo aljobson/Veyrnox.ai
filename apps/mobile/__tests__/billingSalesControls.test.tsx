@@ -97,7 +97,7 @@ test.each(['Account', 'Publish', 'UnlockCard'] as const)('%s says when a held pl
         ...(name === 'Account' ? { paidAccess: true, activeProductIds: [product.identifier] } : {}) });
     try {
         await act(async () => root.render(name === 'Account' ? <Account /> : name === 'Publish' ? <Publish /> : <UnlockCard feature="calendar" onUnlocked={() => {}} />));
-        const label = name === 'Account' ? t('account.stay', { price: '$8.50', cycles: 1 }) : t('unlock.subscribe');
+        const label = name === 'Account' ? t('account.stay.one', { price: '$8.50' }) : t('unlock.subscribe');
         const control = root.container.queryAll(n => (n.props.label === label || n.props.title === label || n.props.title?.props?.text === label || text(n) === label)
             && (n.props.onPress || n.props.onClick))[0];
         await act(async () => { (control.props.onPress ?? control.props.onClick)({ nativeEvent: {}, currentTarget: 1, target: 1 }); });

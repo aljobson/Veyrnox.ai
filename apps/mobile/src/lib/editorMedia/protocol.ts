@@ -1,3 +1,5 @@
+import { allowsExportSize, FIRST_EXPORT_LIMITS, parseExportLimits, type EditorExportLimits } from './exportLimits';
+
 export const EDITOR_MEDIA_PROTOCOL_VERSION = 1 as const;
 export const EDITOR_MEDIA_LIMITS = Object.freeze({
     durationSeconds: 30, sourceWidth: 1280, sourceHeight: 720, analysisWidth: 128, analysisHeight: 72,
@@ -11,7 +13,8 @@ export type EditorMediaProgressStage = 'preparing' | 'decoding' | 'encoding' | '
 export type EditorMediaError = { ok: false; code: EditorMediaErrorCode; reason?: string; errorNumber?: number };
 export type EditorMediaResult<T> = { ok: true; value: T } | EditorMediaError;
 export type EditorMediaOperations = Readonly<Record<'inspect' | 'sampleFrames' | 'decodePcm' | 'mixAudio' | 'beginEncode' | 'appendFrameBatch' | 'finishEncode' | 'cancel' | 'cancelProject' | 'release', boolean>>;
-export type EditorMediaCapability = { available: boolean; platform: 'ios' | 'android'; protocolVersion: 1; reason?: 'unsupported-platform' | 'module-missing'; operations: EditorMediaOperations };
+export type EditorMediaCapability = { available: boolean; platform: 'ios' | 'android'; protocolVersion: 1; reason?: 'unsupported-platform' | 'module-missing'; operations: EditorMediaOperations;
+    export: EditorExportLimits };
 export type EditorMediaProgress = { stage: EditorMediaProgressStage; value: number };
 export type EditorMediaInfo = { durationUs: number; hasVideo: boolean; hasAudio: boolean; width?: number; height?: number; preferredTransform?: number[]; nominalFrameRate?: number;
     videoCodec?: string; videoStartUs?: number; videoDurationUs?: number; audioCodec?: string; audioStartUs?: number; audioDurationUs?: number };
@@ -38,7 +41,7 @@ export type AdvancedAudioMixClip = { mediaId: string; start: number; in: number;
 export type AudioMixClip = LegacyAudioMixClip | AdvancedAudioMixClip;
 export type AudioMixRequest = { clips: readonly AudioMixClip[]; sources: Readonly<Record<string, string>>; frames: number; fps: number };
 export type BeginEncodeRequest = { width: number; height: number; fps: number; videoBitRate: number; audioBitRate?: number; audioArtifactId?: string;
-    codec?: 'h264' | 'hevc'; alpha?: boolean };
+    codec?: 'h264' | 'hevc'; alpha?: boolean; /** How many pictures will come. An older build ignores it. */ frames?: number };
 export type FrameDescriptor = { version: 1; uri: string; index: number; timestampUs: number; byteLength: number; width: number; height: number; stride: number;
     pixelFormat: 'rgba8'; colorSpace: 'srgb' };
 export type EncodeSession = { sessionId: string; token: string; project: string; generation: number; width: number; height: number; fps: number; nextIndex: number;
@@ -79,15 +82,16 @@ export function validateDecodePcmRequest(value: unknown): value is DecodePcmRequ
         && value.sampleRate === 48000 && [1, 2].includes(value.channels as number)
         && (value.mixMode === undefined || value.mixMode === 'web-average' && value.channels === 1);
 }
-export function validateAudioMixRequest(value: unknown): value is AudioMixRequest {
+export function validateAudioMixRequest(value: unknown, limits = FIRST_EXPORT_LIMITS): value is AudioMixRequest {
+    const longest = limits.seconds * 60, furthestKey = Math.max(18000, longest);
     if (!object(value) || !exact(value, ['clips', 'sources', 'frames', 'fps']) || !Array.isArray(value.clips) || value.clips.length > 80
-        || !object(value.sources) || Object.keys(value.sources).length > 40 || !positiveInteger(value.frames) || value.frames > 1800
-        || !positiveInteger(value.fps) || value.fps > 60 || value.frames > value.fps * EDITOR_MEDIA_LIMITS.durationSeconds) return false;
+        || !object(value.sources) || Object.keys(value.sources).length > 40 || !positiveInteger(value.frames) || value.frames > longest
+        || !positiveInteger(value.fps) || value.fps > 60 || value.frames > value.fps * limits.seconds) return false;
     if (Object.entries(value.sources).some(([mediaId, uri]) => !identifier(mediaId) || !validateOwnedFileUri(uri))) return false;
     const base = (clip: Record<string, unknown>) => identifier(clip.mediaId) && Object.hasOwn(value.sources as object, clip.mediaId as PropertyKey);
     const legacy = (clip: Record<string, unknown>) => exact(clip, ['mediaId', 'timelineStartSeconds', 'sourceStartSeconds', 'durationSeconds', 'volume', 'fadeInSeconds', 'fadeOutSeconds'])
         && base(clip) && finite(clip.timelineStartSeconds) && clip.timelineStartSeconds >= 0 && finite(clip.sourceStartSeconds) && clip.sourceStartSeconds >= 0
-        && finite(clip.durationSeconds) && clip.durationSeconds > 0 && clip.durationSeconds <= EDITOR_MEDIA_LIMITS.durationSeconds
+        && finite(clip.durationSeconds) && clip.durationSeconds > 0 && clip.durationSeconds <= limits.seconds
         && finite(clip.volume) && clip.volume >= 0 && clip.volume <= 4 && finite(clip.fadeInSeconds) && clip.fadeInSeconds >= 0
         && finite(clip.fadeOutSeconds) && clip.fadeOutSeconds >= 0;
     const bounded = (candidate: unknown, minimum: number, maximum: number) => finite(candidate) && candidate >= minimum && candidate <= maximum;
@@ -95,15 +99,15 @@ export function validateAudioMixRequest(value: unknown): value is AudioMixReques
         const eq = clip.eq;
         if (!exact(clip, ['mediaId', 'start', 'in', 'len', 'transitionOut', 'volume', 'fadeIn', 'fadeOut', 'rate', 'reverse', 'preservePitch',
             'speedCurve', 'audioProcessing', 'audioEffects', 'pan', 'eq']) || !base(clip)
-            || !integer(clip.start) || clip.start < 0 || !integer(clip.in) || clip.in < 0 || !positiveInteger(clip.len) || clip.len > 1800
-            || !integer(clip.transitionOut) || clip.transitionOut < 0 || clip.transitionOut > 60 || clip.len + clip.transitionOut > 1800
+            || !integer(clip.start) || clip.start < 0 || !integer(clip.in) || clip.in < 0 || !positiveInteger(clip.len) || clip.len > longest
+            || !integer(clip.transitionOut) || clip.transitionOut < 0 || clip.transitionOut > 60 || clip.len + clip.transitionOut > longest
             || !bounded(clip.volume, 0, 4) || !integer(clip.fadeIn) || clip.fadeIn < 0 || !integer(clip.fadeOut) || clip.fadeOut < 0
             || !bounded(clip.rate, .1, 8) || typeof clip.reverse !== 'boolean' || typeof clip.preservePitch !== 'boolean'
             || !bounded(clip.pan, -1, 1) || !object(eq) || !exact(eq, ['low', 'mid', 'high'])
             || !['low', 'mid', 'high'].every(key => bounded(eq[key], -24, 24))) return false;
         if (clip.speedCurve !== undefined && (!Array.isArray(clip.speedCurve) || clip.speedCurve.length > 12 || clip.speedCurve.length === 1
             || clip.speedCurve.some((point, index, list) => !object(point) || !exact(point, ['frame', 'rate']) || !integer(point.frame)
-                || point.frame < -18000 || point.frame > 18000 || !bounded(point.rate, .1, 8) || index > 0 && point.frame <= Number((list[index - 1] as Record<string, unknown>).frame)))) return false;
+                || point.frame < -furthestKey || point.frame > furthestKey || !bounded(point.rate, .1, 8) || index > 0 && point.frame <= Number((list[index - 1] as Record<string, unknown>).frame)))) return false;
         const processing = clip.audioProcessing;
         if (!object(processing) || !exact(processing, ['pitch', 'voice', 'noiseReduction', 'noiseStart', 'noiseLength', 'gateDb'])
             || !bounded(processing.pitch, -12, 12) || !['none', 'deep', 'bright', 'radio', 'robot'].includes(String(processing.voice))
@@ -117,18 +121,22 @@ export function validateAudioMixRequest(value: unknown): value is AudioMixReques
     };
     return value.clips.every(clip => object(clip) && (legacy(clip) || advanced(clip)));
 }
-export function validateBeginEncodeRequest(value: unknown): value is BeginEncodeRequest {
-    if (!object(value) || !exact(value, ['width', 'height', 'fps', 'videoBitRate', 'audioBitRate', 'audioArtifactId', 'codec', 'alpha']) || !positiveInteger(value.width) || !positiveInteger(value.height)
-        || value.width > 1280 || value.height > 1280 || value.width * value.height > 1280 * 720 || !positiveInteger(value.fps) || value.fps > 60
+export function validateBeginEncodeRequest(value: unknown, limits = FIRST_EXPORT_LIMITS): value is BeginEncodeRequest {
+    if (!object(value) || !exact(value, ['width', 'height', 'fps', 'videoBitRate', 'audioBitRate', 'audioArtifactId', 'codec', 'alpha', 'frames']) || !positiveInteger(value.width) || !positiveInteger(value.height)
+        || !allowsExportSize(limits, value.width, value.height) || !positiveInteger(value.fps) || value.fps > 60
+        || value.frames !== undefined && (!positiveInteger(value.frames) || value.frames > value.fps * limits.seconds)
         || !positiveInteger(value.videoBitRate) || value.videoBitRate < 100_000 || value.videoBitRate > 50_000_000
         || value.audioBitRate !== undefined && (!positiveInteger(value.audioBitRate) || value.audioBitRate < 64_000 || value.audioBitRate > 512_000)
         || value.audioArtifactId !== undefined && !identifier(value.audioArtifactId) || value.audioBitRate !== undefined && value.audioArtifactId === undefined
         || value.codec !== undefined && !['h264', 'hevc'].includes(String(value.codec))
         || value.alpha !== undefined && typeof value.alpha !== 'boolean' || value.alpha === true && value.codec !== undefined) return false;
     const projectedMaximum = (value.videoBitRate + (value.audioArtifactId === undefined ? 0 : value.audioBitRate ?? 192_000))
-        * EDITOR_MEDIA_LIMITS.durationSeconds / 8 + 1_048_576;
-    return projectedMaximum <= EDITOR_MEDIA_LIMITS.mp4ArtifactBytes;
+        * (value.frames === undefined ? FIRST_EXPORT_LIMITS.seconds : Math.ceil(value.frames / value.fps)) / 8 + 1_048_576;
+    return projectedMaximum <= limits.bytes;
 }
+/** How many pictures of this size fit in one batch. */
+export const exportBatchFrames = (width: number, height: number) =>
+    Math.max(1, Math.min(EDITOR_MEDIA_LIMITS.batchFrames, Math.floor(EDITOR_MEDIA_LIMITS.batchBytes / (width * height * 4))));
 export function frameTimestampUs(index: number, fps: number) { return Math.round(index * 1_000_000 / fps); }
 export function validateFrameBatch(value: unknown, session: EncodeSession): value is FrameDescriptor[] {
     if (!Array.isArray(value) || !value.length || value.length > EDITOR_MEDIA_LIMITS.batchFrames) return false; let bytes = 0;
@@ -148,11 +156,11 @@ export function parseError(value: unknown): EditorMediaError | null {
 }
 export function parseCapability(value: unknown, missing = false): EditorMediaCapability {
     if (missing || !object(value) || value.ok !== true || typeof value.available !== 'boolean' || value.protocolVersion !== 1 || !['ios', 'android'].includes(String(value.platform)))
-        return { available: false, platform: 'ios', protocolVersion: 1, reason: 'module-missing', operations: unavailableOperations };
+        return { available: false, platform: 'ios', protocolVersion: 1, reason: 'module-missing', operations: unavailableOperations, export: FIRST_EXPORT_LIMITS };
     const platform = value.platform as 'ios' | 'android', raw = object(value.operations) ? value.operations : {};
     const operations = Object.freeze(Object.fromEntries(operationNames.map(name => [name, raw[name] === true])) as EditorMediaOperations);
-    return value.available ? { available: true, platform, protocolVersion: 1, operations }
-        : { available: false, platform, protocolVersion: 1, reason: value.reason === 'unsupported-platform' ? 'unsupported-platform' : 'module-missing', operations };
+    return value.available ? { available: true, platform, protocolVersion: 1, operations, export: parseExportLimits(value.export) }
+        : { available: false, platform, protocolVersion: 1, reason: value.reason === 'unsupported-platform' ? 'unsupported-platform' : 'module-missing', operations, export: FIRST_EXPORT_LIMITS };
 }
 function parseArtifactBase(value: unknown, kind: EditorMediaArtifactKind, limit: number): EditorMediaArtifact | null {
     if (!object(value) || value.ok !== true || !identifier(value.artifactId) || !validateOwnedFileUri(value.uri) || value.kind !== kind || !positiveInteger(value.size) || value.size > limit) return null;
@@ -193,9 +201,9 @@ export function parseFrameArtifact(value: unknown, request: Pick<SampleFramesReq
         timestampsUs: value.timestampsUs as number[], preferredTransform: value.preferredTransform as number[], resizeMode: resizeMode as 'contain' | 'fill',
         samplingMode: samplingMode as 'uniform' | 'all', ...(expectedSamplingMode === 'all' ? { maximumFrameRate: 60 as const } : {}) };
 }
-export function parsePcmArtifact(value: unknown, expectedMixMode?: DecodePcmRequest['mixMode']): PcmArtifact | null {
-    const base = parseArtifactBase(value, 'pcm', EDITOR_MEDIA_LIMITS.pcmArtifactBytes); if (!base || !object(value) || value.sampleRate !== 48000
-        || ![1, 2].includes(value.channels as number) || !positiveInteger(value.frames) || value.frames > 1_440_000 || value.encoding !== 'f32le-interleaved'
+export function parsePcmArtifact(value: unknown, expectedMixMode?: DecodePcmRequest['mixMode'], limits = FIRST_EXPORT_LIMITS): PcmArtifact | null {
+    const longest = limits.seconds * 48_000, base = parseArtifactBase(value, 'pcm', Math.max(EDITOR_MEDIA_LIMITS.pcmArtifactBytes, longest * 8)); if (!base || !object(value) || value.sampleRate !== 48000
+        || ![1, 2].includes(value.channels as number) || !positiveInteger(value.frames) || value.frames > longest || value.encoding !== 'f32le-interleaved'
         || value.size !== value.frames * (value.channels as number) * 4) return null;
     if (expectedMixMode === undefined) {
         if (value.mixMode !== undefined || value.segments !== undefined || value.synthesizedSilence !== undefined) return null;
@@ -217,10 +225,10 @@ export function parsePcmArtifact(value: unknown, expectedMixMode?: DecodePcmRequ
     return { ...base, kind: 'pcm', sampleRate: 48000, channels: 1, frames: value.frames, encoding: 'f32le-interleaved', mixMode: 'web-average', segments,
         ...(value.synthesizedSilence !== undefined ? { synthesizedSilence: value.synthesizedSilence } : {}) };
 }
-export function parseMp4Artifact(value: unknown): Mp4Artifact | null {
-    const base = parseArtifactBase(value, 'mp4', EDITOR_MEDIA_LIMITS.mp4ArtifactBytes); if (!base || !object(value) || !positiveInteger(value.width) || !positiveInteger(value.height)
-        || value.width > 1280 || value.height > 1280 || value.width * value.height > 1280 * 720 || !positiveInteger(value.fps) || value.fps > 60
-        || !positiveInteger(value.frames) || value.frames > value.fps * 30 || !positiveInteger(value.durationUs) || value.durationUs > 30_000_000
+export function parseMp4Artifact(value: unknown, limits = FIRST_EXPORT_LIMITS): Mp4Artifact | null {
+    const base = parseArtifactBase(value, 'mp4', limits.bytes); if (!base || !object(value) || !positiveInteger(value.width) || !positiveInteger(value.height)
+        || !allowsExportSize(limits, value.width, value.height) || !positiveInteger(value.fps) || value.fps > 60
+        || !positiveInteger(value.frames) || value.frames > value.fps * limits.seconds || !positiveInteger(value.durationUs) || value.durationUs > limits.seconds * 1_000_000
         || value.durationUs !== frameTimestampUs(value.frames, value.fps) || !['avc1', 'hvc1', 'hvc1-alpha'].includes(String(value.videoCodec))
         || value.audioCodec !== undefined && value.audioCodec !== 'mp4a' || value.audioSampleRate !== undefined && value.audioSampleRate !== 48000
         || value.audioChannels !== undefined && value.audioChannels !== 2

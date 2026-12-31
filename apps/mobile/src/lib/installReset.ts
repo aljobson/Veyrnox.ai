@@ -13,6 +13,7 @@ export const INSTALL_RESET_KEYS = [
     'veyrnox.celebrate.video.v1', 'veyrnox.celebrate.onboarding.v1',
     'veyrnox.vibe.v1', 'veyrnox.vibe.v2', 'veyrnox.reviewAsk.v1', 'veyrnox.editorPrivacyNotice.v1',
     'veyrnox.referral.v1', 'veyrnox.bestCut.settings.v1', 'veyrnox.pendingLink.v1',
+    'veyrnox.editorFavouriteFilters.v1',
 ] as const;
 export const INSTALL_KEPT_KEYS = {
     veyrnox_push_device: 'Random device id, not personal data; preserves push registration identity.',

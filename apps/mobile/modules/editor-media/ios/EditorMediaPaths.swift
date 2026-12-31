@@ -2,10 +2,10 @@ import Foundation
 
 final class EditorMediaPaths {
   static let shared = EditorMediaPaths()
-  static let quota = 512 * 1024 * 1024
+  /// Room for the longest export: its sound, its video file, and what the project already keeps here.
+  static let quota = 2 * 1024 * 1024 * 1024
   static let frameLimit = 64 * 1024 * 1024
   static let pcmLimit = 16 * 1024 * 1024
-  static let mp4Limit = 25 * 1024 * 1024
   static let batchLimit = 32 * 1024 * 1024
   static let artifactOverhead = 1024 * 1024
   private let fm = FileManager.default
@@ -108,9 +108,11 @@ final class EditorMediaPaths {
   }
   func purgeProject(account: String, project: String) {
     guard let identity = try? EditorMediaIdentity(account, project, "purge", "purge") else { return }
+    EditorFrameStore.shared.removeProject(account: account, project: project)
     try? fm.removeItem(at: projectCache(identity))
   }
   func purgeForeignAccounts(_ active: String?) {
+    EditorFrameStore.shared.removeForeignAccounts(active)
     guard let entries = try? fm.contentsOfDirectory(at: cacheRoot, includingPropertiesForKeys: nil) else { return }
     for entry in entries where active == nil || entry.lastPathComponent != active { try? fm.removeItem(at: entry) }
   }

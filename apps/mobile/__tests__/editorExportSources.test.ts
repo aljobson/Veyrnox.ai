@@ -1,8 +1,8 @@
 import { ApiError, type ClientTask } from '../src/lib/api';
-import { withEditorExportSources, type EditorExportSourceRequest } from '../src/lib/editorExportSources';
+import { EDITOR_EXPORT_SOURCE_LIMITS, withEditorExportSources, type EditorExportSourceRequest } from '../src/lib/editorExportSources';
 import { emptyTimeline, type Media, type Timeline } from '../src/lib/nativeEditorModel';
 
-type DiskEntry = { bytes: Uint8Array };
+type DiskEntry = { bytes: Uint8Array; size?: number };
 const mockDisk = new Map<string, DiskEntry>(), mockDirectories = new Set<string>(), mockDeletes: string[] = [];
 const mockFetch = jest.fn();
 const mockUriOf = (parts: unknown[]) => parts.map((part, index) => {
@@ -24,7 +24,7 @@ jest.mock('expo-file-system', () => {
         uri: string;
         constructor(...parts: unknown[]) { this.uri = mockUriOf(parts); }
         get exists() { return mockDisk.has(this.uri); }
-        get size() { return mockDisk.get(this.uri)?.bytes.length ?? 0; }
+        get size() { const entry = mockDisk.get(this.uri); return entry?.size ?? entry?.bytes.length ?? 0; }
         create() { mockDisk.set(this.uri, { bytes: new Uint8Array() }); }
         delete() { mockDeletes.push(this.uri); mockDisk.delete(this.uri); }
         open() {
@@ -125,6 +125,24 @@ test('materializes a video used only as a clip background', async () => {
     }, { runId: () => 'test-run', now: () => Date.parse('2029-01-01T00:00:00Z') });
     expect(result).toEqual({ ok: true, value: 'video-background-result' });
     expect(api.request).toHaveBeenCalledTimes(1); expect(mockFetch).toHaveBeenCalledTimes(1);
+});
+
+test('a long recording that is already on the phone is read where it is, at any size', async () => {
+    mockDisk.set(localUri, { bytes: mp4(), size: EDITOR_EXPORT_SOURCE_LIMITS.maximumTotalBytes * 2 });
+    const api = { request: jest.fn() }, tl = timeline();
+    tl.video = [{ id: 'v', mediaId: localId, start: 0, len: 30, trackId: 'video-0', volume: 0 }];
+    await expect(withEditorExportSources(request(api, { timeline: tl }), async sources => sources[localId], { runId: () => 'test-run' }))
+        .resolves.toEqual({ ok: true, value: localUri });
+    expect(api.request).not.toHaveBeenCalled(); expect(mockFetch).not.toHaveBeenCalled();
+});
+
+test('a download that is too large is still refused', async () => {
+    const size = EDITOR_EXPORT_SOURCE_LIMITS.maximumBytes.video + 1, tl = timeline();
+    const api = { request: jest.fn(async () => ({ url: `https://${signedHost}/video`, mime_type: 'video/mp4', size_bytes: size })) };
+    mockFetch.mockResolvedValue(response(mp4(), 'video/mp4', size).response);
+    tl.video = [{ id: 'v', mediaId: videoId, start: 0, len: 30, trackId: 'video-0', volume: 0 }];
+    await expect(withEditorExportSources(request(api, { timeline: tl, localMediaUris: {} }), async () => 'never', { runId: () => 'test-run' }))
+        .resolves.toMatchObject({ ok: false, mediaId: videoId });
 });
 
 test('rejects a changed encoded size and cleans the partial run', async () => {

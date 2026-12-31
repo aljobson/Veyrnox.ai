@@ -9,12 +9,12 @@ final class EditorMp4Encoder {
   private let audio: AVAssetWriterInput?, audioData: Data?, audioFormat: CMAudioFormatDescription?
   private let audioArtifactId: String?, audioFolder: URL?
   private let adaptor: AVAssetWriterInputPixelBufferAdaptor
-  private let width: Int, height: Int, fps: Int
+  private let width: Int, height: Int, fps: Int, expectedFrames: Int
   private let preservesAlpha: Bool, codec: String
   let projectGeneration: Int
   private let partial: URL, output: URL
   private(set) var lastActivity = Date(), framesWritten = 0, cancelled = false
-  var progress: Double { min(0.99, Double(framesWritten) / Double(min(1800, fps * 30))) }
+  var progress: Double { min(0.99, Double(framesWritten) / Double(expectedFrames)) }
   private var lastTimestamp: Int64 = -1, audioOffset = 0
   private var audioFramesWritten: Int64 = 0, audioMarkedFinished = false
 
@@ -28,10 +28,15 @@ final class EditorMp4Encoder {
           !hasAudio || (64_000...512_000).contains(audioBitRate) else {
       throw EditorMediaFailure.result(.invalidInput, "invalid-encode-settings")
     }
-    let projectedMaximum = (request.videoBitRate + audioBitRate) * 30 / 8 + 1_048_576
-    guard (1...1280).contains(request.width), (1...1280).contains(request.height),
-          request.width * request.height <= 1280 * 720, (1...60).contains(request.fps),
-          projectedMaximum <= EditorMediaPaths.mp4Limit else {
+    let expected = request.frames ?? request.fps * EditorExportLimits.secondsWhenUnsaid
+    guard EditorExportLimits.allows(width: request.width, height: request.height),
+          (1...EditorExportLimits.framesPerSecond).contains(request.fps), expected > 0,
+          expected <= request.fps * EditorExportLimits.seconds else {
+      throw EditorMediaFailure.result(.invalidInput, "invalid-encode-settings")
+    }
+    let seconds = (expected + request.fps - 1) / request.fps
+    let projectedMaximum = (request.videoBitRate + audioBitRate) / 8 * seconds + 1_048_576
+    guard projectedMaximum <= EditorExportLimits.fileBytes else {
       throw EditorMediaFailure.result(.invalidInput, "invalid-encode-settings")
     }
     let alpha = request.alpha == true
@@ -40,13 +45,13 @@ final class EditorMp4Encoder {
       throw EditorMediaFailure.result(.invalidInput, "invalid-encode-codec")
     }
     self.identity = identity; self.paths = paths; self.projectGeneration = projectGeneration
-    width = request.width; height = request.height; fps = request.fps; preservesAlpha = alpha; self.codec = codec
+    width = request.width; height = request.height; fps = request.fps; expectedFrames = expected; preservesAlpha = alpha; self.codec = codec
     sessionId = "vx-session-\(UUID().uuidString.lowercased())"
     let configuredAudio = try request.audioArtifactId.map {
       try Self.configureAudio(identity: identity, projectGeneration: projectGeneration,
         artifactId: $0, bitRate: audioBitRate, paths: paths)
     }
-    let reservedBytes = EditorMediaPaths.mp4Limit + EditorMediaPaths.batchLimit
+    let reservedBytes = projectedMaximum + EditorMediaPaths.batchLimit
       + EditorMediaPaths.artifactOverhead
     let artifact = try paths.makeArtifact(identity, kind: "mp4", expected: reservedBytes,
       projectGeneration: projectGeneration,
@@ -99,7 +104,7 @@ final class EditorMp4Encoder {
     for frame in frames {
       if cancelledExternally() { throw EditorMediaFailure.result(.cancelled) }
       guard frame.width == width, frame.height == height, frame.index == framesWritten,
-            frame.index < min(1800, fps * 30),
+            frame.index < expectedFrames,
             abs(frame.timestampUs - Int64((Double(frame.index) * 1_000_000 / Double(fps)).rounded())) <= 1,
             frame.timestampUs > lastTimestamp else {
         throw EditorMediaFailure.result(.invalidInput, "invalid-frame-sequence")
@@ -109,10 +114,7 @@ final class EditorMp4Encoder {
       var buffer: CVPixelBuffer?
       guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer) == kCVReturnSuccess,
             let buffer else { throw EditorMediaFailure.result(.writeFailed) }
-      let data: Data
-      do { data = try Data(contentsOf: frame.url, options: .mappedIfSafe) }
-      catch { throw EditorMediaFailure.result(.writeFailed) }
-      try fill(buffer, rgba: data)
+      try fill(buffer, rgba: frame.data)
       let time = CMTime(value: frame.timestampUs, timescale: 1_000_000)
       guard adaptor.append(buffer, withPresentationTime: time) else {
         throw EditorMediaFailure.writing(writer.error, "video-append-failed")
@@ -180,7 +182,7 @@ final class EditorMp4Encoder {
     do { try paths.ensureHardQuota() }
     catch { cancel(); throw error }
     let size = ((try? output.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-    try paths.markComplete(folder, bytes: size, limit: EditorMediaPaths.mp4Limit,
+    try paths.markComplete(folder, bytes: size, limit: EditorExportLimits.fileBytes,
       kind: "mp4", projectGeneration: projectGeneration)
     guard validBeforePublish(), !cancelledExternally() else {
       cancel(); throw EditorMediaFailure.result(.cancelled)
@@ -292,7 +294,7 @@ final class EditorMp4Encoder {
       throw EditorMediaFailure.result(.invalidInput, "invalid-pcm-artifact")
     }
     guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), !data.isEmpty,
-          data.count == manifestBytes, data.count <= EditorMediaPaths.pcmLimit, data.count % 8 == 0,
+          data.count == manifestBytes, data.count <= EditorExportLimits.soundBytes, data.count % 8 == 0,
           manifestFrames == data.count / 8 else {
       throw EditorMediaFailure.result(.invalidInput, "invalid-pcm-artifact")
     }

@@ -2340,6 +2340,24 @@
     "ratio": 1.67
   },
   {
+    "id": "editorText.motion.look.pop",
+    "english": "Pop",
+    "translation": "انبثاق",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.orbit",
+    "english": "Orbit",
+    "translation": "دوران مداري",
+    "ratio": 2.2
+  },
+  {
+    "id": "editorText.motion.look.stomp",
+    "english": "Stomp",
+    "translation": "ارتطام قوي",
+    "ratio": 2
+  },
+  {
     "id": "editorText.preset4",
     "english": "Serif quote",
     "translation": "اقتباس بخط ذي زوائد",
@@ -2706,6 +2724,12 @@
     "ratio": 2.07
   },
   {
+    "id": "editorCaptionTools.tab.presets",
+    "english": "Presets",
+    "translation": "إعدادات مسبقة",
+    "ratio": 1.86
+  },
+  {
     "id": "projects.smartCutBatch.fail",
     "english": "Needs retry",
     "translation": "يحتاج إلى إعادة المحاولة",
@@ -2790,6 +2814,12 @@
     "ratio": 2.38
   },
   {
+    "id": "editorParity.filter.ice",
+    "english": "Ice",
+    "translation": "جليدي",
+    "ratio": 1.67
+  },
+  {
     "id": "editorParity.fit",
     "english": "Fit",
     "translation": "ملاءمة",
@@ -2812,6 +2842,12 @@
     "english": "~{n} min",
     "translation": "حوالي {n} دقيقة",
     "ratio": 1.88
+  },
+  {
+    "id": "editorParity.mono",
+    "english": "Mono",
+    "translation": "أبيض وأسود",
+    "ratio": 2.5
   },
   {
     "id": "editorParity.moreAiEditSettings",

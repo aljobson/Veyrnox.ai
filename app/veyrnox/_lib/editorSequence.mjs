@@ -183,15 +183,28 @@ export function setSequenceRate(tl, kind, id, rate) {
     const lower=Math.min(sourceFrame(item,0),sourceFrame(item,item.len-1));
     return updateSequenceClip(tl, kind, id, { rate, len, speedCurve: [], ...(item.animation?{animation:{...item.animation,offset:0,span:len}}:{}), ...(item.reverse ? {in:lower+(len-1)*rate}:{}), keyframes: [], parameterKeyframes: [], maskKeyframes: [], fadeIn: Math.min(item.fadeIn || 0, len), fadeOut: Math.min(item.fadeOut || 0, len) });
 }
-export function extractSequenceAudio(tl, id) {
+/** The frames a clip's sound runs on beneath the picture it dissolves into. Reversed and speed-curved sound has no spare frames to add. */
+export function dissolveTail(tl, item) {
+    if (item.fadeOut || item.reverse || item.speedCurve?.length) return 0;
+    const spare = (tl.media[item.mediaId].frames - item.in) / (item.rate ?? 1) - item.len;
+    return Math.max(0, Math.floor(Math.min(sequenceTransitionAfter(tl, item), spare, SEQUENCE_MAX - item.start - item.len)));
+}
+export function extractSequenceAudio(tl, id, trackId) {
     const item = editable(tl, 'video', id); if (item.error) return item;
-    let next = addSequenceClip(tl, 'audio', item.mediaId, { start: item.start, in: item.in, len: item.len, rate: item.rate ?? 1, ...(item.speedCurve ? {speedCurve:item.speedCurve}:{}), ...(item.reverse!==undefined ? {reverse:item.reverse}:{}), ...(item.preservePitch!==undefined?{preservePitch:item.preservePitch}:{}),...(item.audioProcessing?{audioProcessing:item.audioProcessing}:{}),...(item.audioEffects?{audioEffects:item.audioEffects}:{}),volume: item.volume, fadeIn: item.fadeIn || 0, fadeOut: item.fadeOut || 0 });
+    const tail = dissolveTail(tl, item);
+    let next = addSequenceClip(tl, 'audio', item.mediaId, { trackId, start: item.start, in: item.in, len: item.len + tail, rate: item.rate ?? 1, ...(item.speedCurve ? {speedCurve:item.speedCurve}:{}), ...(item.reverse!==undefined ? {reverse:item.reverse}:{}), ...(item.preservePitch!==undefined?{preservePitch:item.preservePitch}:{}),...(item.audioProcessing?{audioProcessing:item.audioProcessing}:{}),...(item.audioEffects?{audioEffects:item.audioEffects}:{}),...(item.pan!==undefined?{pan:item.pan}:{}),...(item.eq?{eq:item.eq}:{}),volume: item.volume, fadeIn: sequenceFadeIn(tl, item), fadeOut: item.fadeOut || tail });
     return next.error ? next : updateSequenceClip(next, 'video', id, { volume: 0 });
 }
 export function sequenceTransition(tl, k) {
     const current = tl.video[k];
     const previous = tl.video.find(c => c.trackId === current?.trackId && c.start + c.len === current.start);
     return previous ? Math.min(current.transition || 0, current.len, previous.len, 60) : 0;
+}
+
+/** How long a video clip's sound takes to come in: its own fade, or else the join it comes in through. */
+export function sequenceFadeIn(tl, clip) {
+    const k = tl.video.findIndex(({ id }) => id === clip.id);
+    return clip.fadeIn || (k < 0 ? 0 : sequenceTransition(tl, k));
 }
 
 export function setSequenceTransition(tl, id, transitionType, transition) {

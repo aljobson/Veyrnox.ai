@@ -11,17 +11,21 @@ enum EditorAdvancedAudioMix {
   private static let maximumPlanBytes = 256 * 1024
   private static let maximumClips = 80
   private static let maximumSources = 40
-  private static let maximumWorkingBytes = 256 * 1024 * 1024
+  /// The sound is made and written this many samples at a time, so a long video needs no more memory than a short one.
+  static let pieceFrames = 10 * sampleRate
+  /// Decoding starts on this grid. It is a whole number of samples at 44.1 and 48 kHz and of steps of the
+  /// noise filter, so two pieces that overlap hold exactly the same sound there.
+  private static let gridFrames = 7_680
   private static let fftSize = 2_048
   private static let fftHop = 512
 
   static func mix(_ identity: EditorMediaIdentity, projectGeneration: Int, _ mixJSON: String,
                   _ sources: [String: String], _ frames: Int, _ fps: Int,
-                  paths: EditorMediaPaths = .shared, cancelled: () -> Bool,
+                  paths: EditorMediaPaths = .shared, pieceFrames: Int = pieceFrames, cancelled: () -> Bool,
                   progress: (Double) -> Void = { _ in }) throws -> [String: Any] {
     guard mixJSON.utf8.count <= maximumPlanBytes, sources.count <= maximumSources,
-          (1...1_800).contains(frames), (1...60).contains(fps),
-          Double(frames) / Double(fps) <= 30,
+          (1...EditorExportLimits.frames).contains(frames), (1...EditorExportLimits.framesPerSecond).contains(fps),
+          Double(frames) / Double(fps) <= Double(EditorExportLimits.seconds),
           let data = mixJSON.data(using: .utf8),
           let raw = try JSONSerialization.jsonObject(with: data) as? [[String: Any]],
           raw.count <= maximumClips else {
@@ -29,33 +33,25 @@ enum EditorAdvancedAudioMix {
     }
     let outputFrames = Int((Double(frames) / Double(fps) * Double(sampleRate)).rounded(.up))
     let outputBytes = outputFrames * 2 * MemoryLayout<Float>.size
-    guard outputFrames > 0, outputBytes <= EditorMediaPaths.pcmLimit else {
+    guard outputFrames > 0, outputBytes <= EditorExportLimits.soundBytes else {
       throw EditorMediaFailure.result(.invalidInput, "audio-mix-too-large")
     }
     let clips = try raw.map { try Clip($0, fps: fps, sources: sources) }
-    var mixed = [Float](repeating: 0, count: outputFrames * 2)
-    progress(0.02)
-    for (index, clip) in clips.enumerated() {
-      try checkCancellation(cancelled)
-      let decoded = try decode(clip, identity: identity, paths: paths, cancelled: cancelled)
-      try render(clip, decoded: decoded, into: &mixed, outputFrames: outputFrames,
-        cancelled: cancelled)
-      progress(0.02 + 0.88 * Double(index + 1) / Double(max(1, clips.count)))
-    }
+    let streams = clips.map { EditorAudioClipStream($0, identity: identity, paths: paths) }
     try checkCancellation(cancelled)
-    EditorAudioOutputContract.peakNormalize(&mixed)
-    try checkCancellation(cancelled)
-    let expected = mixed.count * MemoryLayout<Float>.size
-    guard expected == outputBytes else { throw EditorMediaFailure.result(.writeFailed, "invalid-pcm-size") }
+    let expected = outputBytes
     let (artifactId, folder) = try paths.makeArtifact(identity, kind: "pcm",
       expected: expected + 4_096, projectGeneration: projectGeneration)
     var published = false
     defer { if !published { try? FileManager.default.removeItem(at: folder) } }
     let rawURL = folder.appendingPathComponent("audio.f32le")
-    let bytes = mixed.withUnsafeBytes { Data($0) }
-    guard bytes.count == expected else { throw EditorMediaFailure.result(.writeFailed, "invalid-pcm-size") }
-    do { try bytes.write(to: rawURL, options: .atomic) }
+    let peak = try write(streams, frames: outputFrames, pieceFrames: pieceFrames, to: rawURL, cancelled: cancelled, progress: progress)
+    do { try EditorAudioOutputContract.normalize(rawURL, peak: peak, pieceBytes: pieceFrames * 8) { try checkCancellation(cancelled) } }
+    catch let failure as EditorMediaFailure { throw failure }
     catch { throw EditorMediaFailure.writing(error) }
+    guard (try? FileManager.default.attributesOfItem(atPath: rawURL.path)[.size] as? Int) == expected else {
+      throw EditorMediaFailure.result(.writeFailed, "invalid-pcm-size")
+    }
     let manifest: [String: Any] = ["version": 1, "format": "f32le-interleaved",
       "sampleRate": sampleRate, "channels": 2, "frames": outputFrames, "bytes": expected]
     do {
@@ -63,7 +59,7 @@ enum EditorAdvancedAudioMix {
         .write(to: folder.appendingPathComponent("pcm.json"), options: .atomic)
     } catch { throw EditorMediaFailure.writing(error) }
     try checkCancellation(cancelled)
-    try paths.markComplete(folder, bytes: expected, limit: EditorMediaPaths.pcmLimit,
+    try paths.markComplete(folder, bytes: expected, limit: EditorExportLimits.soundBytes,
       kind: "pcm", projectGeneration: projectGeneration)
     published = true
     progress(1)
@@ -72,18 +68,46 @@ enum EditorAdvancedAudioMix {
       "channels": 2, "frames": outputFrames]
   }
 
-  private struct SpeedPoint { let frame: Double, rate: Double }
-  private struct GainPoint { let frame: Double, gain: Double }
-  private struct Processing {
+  /// Adds up the clips one piece at a time and gives the loudest value of the whole mix.
+  private static func write(_ streams: [EditorAudioClipStream], frames: Int, pieceFrames: Int, to url: URL,
+                            cancelled: () -> Bool, progress: (Double) -> Void) throws -> Float {
+    guard FileManager.default.createFile(atPath: url.path, contents: nil),
+          let file = try? FileHandle(forWritingTo: url) else { throw EditorMediaFailure.result(.writeFailed) }
+    defer { try? file.close() }
+    var peak: Float = 1
+    progress(0.02)
+    for start in stride(from: 0, to: frames, by: pieceFrames) { try autoreleasepool {
+      let end = min(frames, start + pieceFrames)
+      var mixed = [Float](repeating: 0, count: (end - start) * 2)
+      for stream in streams where stream.first < end && stream.first + stream.count > start {
+        try checkCancellation(cancelled)
+        let offset = stream.first + stream.position - start
+        let piece = try stream.next(upTo: min(stream.count, end - stream.first), cancelled: cancelled)
+        for frame in piece[0].indices {
+          mixed[(offset + frame) * 2] += piece[0][frame]
+          mixed[(offset + frame) * 2 + 1] += piece[1][frame]
+        }
+      }
+      peak = EditorAudioOutputContract.peak(mixed, atLeast: peak)
+      do { try mixed.withUnsafeBytes { try file.write(contentsOf: Data($0)) } }
+      catch { throw EditorMediaFailure.writing(error) }
+      progress(0.02 + 0.93 * Double(end) / Double(frames))
+    } }
+    return peak
+  }
+
+  struct SpeedPoint { let frame: Double, rate: Double }
+  struct GainPoint { let frame: Double, gain: Double }
+  struct Processing {
     let pitch: Double, voice: String, noiseReduction: Double, noiseStart: Double
     let noiseLength: Double, gateDb: Double
   }
-  private struct Effects {
+  struct Effects {
     let width: Double, tremoloRate: Double, tremoloDepth: Double
     let echoDelay: Double, echoDecay: Double, echoRepeats: Int, echoMix: Double
   }
-  private struct Equalizer { let low: Double, mid: Double, high: Double }
-  private struct Clip {
+  struct Equalizer { let low: Double, mid: Double, high: Double }
+  struct Clip {
     let mediaId: String, sourceURL: URL
     let fps: Double
     let start: Double, sourceIn: Double, length: Double, transitionOut: Double, volume: Double
@@ -105,7 +129,7 @@ enum EditorAdvancedAudioMix {
             let sourceIn = seconds("in", "sourceStartSeconds"),
             let length = seconds("len", "durationSeconds"),
             start.isFinite, sourceIn.isFinite, length.isFinite,
-            start >= 0, sourceIn >= 0, length > 0, length <= 30 else {
+            start >= 0, sourceIn >= 0, length > 0, length <= Double(EditorExportLimits.seconds) else {
         throw EditorMediaFailure.result(.invalidInput, "invalid-audio-clip")
       }
       let volume = number(raw["volume"]) ?? 1
@@ -117,7 +141,7 @@ enum EditorAdvancedAudioMix {
       let preservePitch = raw["preservePitch"] as? Bool ?? false
       guard volume.isFinite, (0...4).contains(volume), fadeIn.isFinite, fadeIn >= 0,
             fadeOut.isFinite, fadeOut >= 0, transitionOut.isFinite, transitionOut >= 0,
-            length + transitionOut <= 30, rate.isFinite, (0.1...8).contains(rate),
+            length + transitionOut <= Double(EditorExportLimits.seconds), rate.isFinite, (0.1...8).contains(rate),
             raw["reverse"] == nil || raw["reverse"] is Bool,
             raw["preservePitch"] == nil || raw["preservePitch"] is Bool else {
         throw EditorMediaFailure.result(.invalidInput, "invalid-audio-clip")
@@ -146,7 +170,7 @@ enum EditorAdvancedAudioMix {
       var result: [SpeedPoint] = []
       for point in points {
         guard Set(point.keys) == ["frame", "rate"], let frame = number(point["frame"]),
-              let rate = number(point["rate"]), frame.isFinite, (-18_000...18_000).contains(frame),
+              let rate = number(point["rate"]), frame.isFinite, abs(frame) <= Double(EditorExportLimits.frames),
               rate.isFinite, (0.1...8).contains(rate), result.last.map({ frame > $0.frame }) ?? true else {
           throw EditorMediaFailure.result(.invalidInput, "invalid-speed-curve")
         }
@@ -219,26 +243,15 @@ enum EditorAdvancedAudioMix {
     }
   }
 
-  private struct Decoded { let start: Double, left: [Float], right: [Float] }
+  struct Decoded { let start: Double, left: [Float], right: [Float] }
 
-  private static func decode(_ clip: Clip, identity: EditorMediaIdentity, paths: EditorMediaPaths,
-                             cancelled: () -> Bool) throws -> Decoded {
+  /// The sound of one part of a file. Places without sound are silence.
+  static func decode(_ clip: Clip, from wanted: Double, to: Double, identity: EditorMediaIdentity, paths: EditorMediaPaths,
+                     cancelled: () -> Bool) throws -> Decoded {
     let url = try paths.inputURL(clip.sourceURL.absoluteString, identity: identity)
-    let endpoints = [sourceTime(clip, offsetFrames: 0),
-      sourceTime(clip, offsetFrames: max(0, (clip.length + clip.transitionOut) * clip.fps - 1))]
-    var from = max(0, (endpoints.min() ?? clip.sourceIn) - 2.0 / clip.fps)
-    var to = (endpoints.max() ?? clip.sourceIn) + 3.0 / clip.fps
-    if clip.processing.noiseReduction > 0 {
-      from = min(from, clip.processing.noiseStart)
-      to = max(to, clip.processing.noiseStart + clip.processing.noiseLength)
-    }
+    let from = Double(Int(max(0, wanted) * Double(sampleRate)) / gridFrames * gridFrames) / Double(sampleRate)
     guard from.isFinite, to.isFinite, to > from, to - from <= 241 else {
       throw EditorMediaFailure.result(.invalidInput, "audio-source-range-too-large")
-    }
-    let reserved = Int((to - from) * Double(sampleRate) * 2 * 4)
-    let sourceMultiplier = clip.processing.noiseReduction > 0 ? 3 : 1
-    guard reserved * sourceMultiplier + Int((clip.length + clip.transitionOut) * Double(sampleRate) * 2 * 4 * 4) <= maximumWorkingBytes else {
-      throw EditorMediaFailure.result(.invalidInput, "audio-working-set-too-large")
     }
     let asset = AVURLAsset(url: url)
     // A file that cannot be read is not a file without sound.
@@ -308,117 +321,8 @@ enum EditorAdvancedAudioMix {
     return Decoded(start: from, left: left, right: right)
   }
 
-  private static func render(_ clip: Clip, decoded: Decoded, into mixed: inout [Float],
-                             outputFrames: Int, cancelled: () -> Bool) throws {
-    let count = max(1, Int(((clip.length + clip.transitionOut) * Double(sampleRate)).rounded(.up)))
-    var source = decoded
-    if clip.processing.noiseReduction > 0, !decoded.left.isEmpty {
-      source = try suppressNoise(decoded, settings: clip.processing, cancelled: cancelled)
-    }
-    let semitones = max(-12, min(12, clip.processing.pitch
-      + (clip.processing.voice == "deep" ? -5 : clip.processing.voice == "bright" ? 5 : 0)))
-    var channels = clip.preservePitch || semitones != 0
-      ? try stretch(source, clip: clip, count: count, semitones: semitones, cancelled: cancelled)
-      : try remap(source, clip: clip, count: count, cancelled: cancelled)
-    gateAndVoice(&channels, settings: clip.processing)
-    applyGainEffects(&channels, clip: clip)
-    applyFades(&channels, clip: clip)
-    applyEqualizer(&channels, clip.equalizer)
-    if clip.processing.voice == "radio" {
-      applyBiquad(&channels, type: .highpass, frequency: 300, gainDb: 0)
-      applyBiquad(&channels, type: .lowpass, frequency: 3_400, gainDb: 0)
-    }
-    applyPan(&channels, pan: clip.pan)
-    let base = Int((clip.start * Double(sampleRate)).rounded())
-    for frame in 0..<count where base + frame < outputFrames {
-      if frame % sampleRate == 0 { try checkCancellation(cancelled) }
-      guard base + frame >= 0 else { continue }
-      mixed[(base + frame) * 2] += channels[0][frame]
-      mixed[(base + frame) * 2 + 1] += channels[1][frame]
-    }
-  }
-
-  private static func remap(_ source: Decoded, clip: Clip, count: Int,
-                            cancelled: () -> Bool) throws -> [[Float]] {
-    var out = [[Float](repeating: 0, count: count), [Float](repeating: 0, count: count)]
-    for index in 0..<count {
-      if index % sampleRate == 0 { try checkCancellation(cancelled) }
-      let time = sourceTime(clip, offsetFrames: Double(index) / Double(sampleRate) * clip.fps)
-      out[0][index] = sample(source, time: time, channel: 0)
-      out[1][index] = sample(source, time: time, channel: 1)
-    }
-    return out
-  }
-
-  /// Similarity-aligned overlap-add, ported from editorTimeStretch.mjs (2048/512, ±5 ms search).
-  private static func stretch(_ source: Decoded, clip: Clip, count: Int, semitones: Double,
-                              cancelled: () -> Bool) throws -> [[Float]] {
-    var out = [[Float](repeating: 0, count: count), [Float](repeating: 0, count: count)]
-    var weight = [Double](repeating: 0, count: count)
-    let size = 2_048, hop = 512, half = size / 2
-    let window = (0..<size).map { 0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(size - 1)) }
-    let direction = clip.reverse ? -1.0 : 1.0, pitch = pow(2, semitones / 12), search = Int(Double(sampleRate) * 0.005)
-    let first = sourceTime(clip, offsetFrames: 0)
-    let last = sourceTime(clip, offsetFrames: Double(count - 1) / Double(sampleRate) * clip.fps)
-    let lower = min(first, last), upper = max(first, last) + 1 / Double(sampleRate)
-    func bounded(_ time: Double, _ channel: Int) -> Float {
-      time < lower || time > upper ? 0 : sample(source, time: time, channel: channel)
-    }
-    var center = 0, grain = 0
-    while center < count + half {
-      if grain % 32 == 0 { try checkCancellation(cancelled) }
-      let offset = Double(min(count - 1, center)) / Double(sampleRate) * clip.fps
-      let anchor = sourceTime(clip, offsetFrames: offset)
-      let strideValue = direction * pitch * (clip.preservePitch ? 1 : speedAt(clip, frame: offset))
-      let begin = center - half
-      var best = 0, bestScore = -Double.infinity
-      if center > 0, begin + size - hop < count {
-        func correlation(_ delta: Int) -> Double {
-          var cross = 0.0, energy = 0.0, reference = 0.0
-          for j in stride(from: 0, to: size - hop, by: 8) {
-            let destination = begin + j
-            if destination < 0 || destination >= count || weight[destination] == 0 { continue }
-            let time = anchor + Double(j - half) * strideValue / Double(sampleRate) + Double(delta) / Double(sampleRate)
-            let al = Double(out[0][destination]) / weight[destination]
-            let ar = Double(out[1][destination]) / weight[destination]
-            let bl = Double(bounded(time, 0)), br = Double(bounded(time, 1))
-            cross += al * bl + ar * br; energy += bl * bl + br * br; reference += al * al + ar * ar
-          }
-          return energy > 1e-12 && reference > 1e-12 ? cross / sqrt(energy * reference) : -Double.infinity
-        }
-        for delta in stride(from: -search, through: search, by: 8) {
-          let score = correlation(delta)
-          if score > bestScore + 1e-6 || (abs(score - bestScore) < 1e-6 && abs(delta) < abs(best)) {
-            bestScore = score; best = delta
-          }
-        }
-        let coarse = best
-        for delta in max(-search, coarse - 7)...min(search, coarse + 7) {
-          let score = correlation(delta)
-          if score > bestScore + 1e-6 || (abs(score - bestScore) < 1e-6 && abs(delta) < abs(best)) {
-            bestScore = score; best = delta
-          }
-        }
-      }
-      for j in 0..<size {
-        let destination = begin + j
-        if destination < 0 || destination >= count { continue }
-        let w = window[j]
-        let time = anchor + Double(j - half) * strideValue / Double(sampleRate) + Double(best) / Double(sampleRate)
-        weight[destination] += w
-        out[0][destination] += Float(Double(bounded(time, 0)) * w)
-        out[1][destination] += Float(Double(bounded(time, 1)) * w)
-      }
-      center += hop; grain += 1
-    }
-    for index in 0..<count where weight[index] != 0 {
-      out[0][index] /= Float(weight[index]); out[1][index] /= Float(weight[index])
-    }
-    return out
-  }
-
-  private static func suppressNoise(_ source: Decoded, settings: Processing,
-                                    cancelled: () -> Bool) throws -> Decoded {
+  /// What the noise of a file sounds like, learned from the part that holds only noise.
+  static func noiseProfile(_ source: Decoded, settings: Processing) throws -> [Double] {
     let size = fftSize, hop = fftHop, bins = size / 2 + 1
     let window = (0..<size).map { 0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(size - 1)) }
     var profile = [Double](repeating: 0, count: bins), learned = 0
@@ -433,6 +337,13 @@ enum EditorAdvancedAudioMix {
     }
     guard learned > 0 else { throw EditorMediaFailure.result(.invalidInput, "noise-sample-too-short") }
     for bin in 0..<bins { profile[bin] /= Double(learned) }
+    return profile
+  }
+
+  static func suppressNoise(_ source: Decoded, profile: [Double], settings: Processing,
+                            cancelled: () -> Bool) throws -> Decoded {
+    let size = fftSize, hop = fftHop
+    let window = (0..<size).map { 0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(size - 1)) }
     let count = source.left.count
     var out = [[Float](repeating: 0, count: count), [Float](repeating: 0, count: count)]
     var weights = [Double](repeating: 0, count: count), center = 0, batch = 0
@@ -498,154 +409,7 @@ enum EditorAdvancedAudioMix {
     if inverse { for index in 0..<count { real[index] /= Double(count); imaginary[index] /= Double(count) } }
   }
 
-  private static func gateAndVoice(_ channels: inout [[Float]], settings: Processing) {
-    var envelope = 0.0, gain = 1.0
-    let threshold = pow(10, settings.gateDb / 20)
-    let attack = 1 - exp(-1 / (Double(sampleRate) * 0.005))
-    let release = 1 - exp(-1 / (Double(sampleRate) * 0.08))
-    for index in channels[0].indices {
-      let l = Double(channels[0][index]), r = Double(channels[1][index])
-      let level = sqrt((l * l + r * r) * 0.5)
-      envelope += (level - envelope) * (level > envelope ? attack : release)
-      let target = settings.gateDb <= -96 ? 1 : max(0, min(1, (envelope - threshold * 0.5) / (threshold * 0.5)))
-      gain += (target - gain) * (target > gain ? attack : release)
-      for channel in 0..<2 {
-        var value = Double(channels[channel][index]) * gain
-        if settings.voice == "robot" { value *= 0.5 + 0.5 * sin(Double(index) / Double(sampleRate) * 2 * Double.pi * 50) }
-        if settings.voice == "radio" { value = tanh(value * 2) / tanh(2) }
-        channels[channel][index] = Float(value)
-      }
-    }
-  }
-
-  private static func applyGainEffects(_ channels: inout [[Float]], clip: Clip) {
-    let count = channels[0].count, effects = clip.effects
-    var echoWeights: [Double] = []
-    if effects.echoMix > 0 {
-      echoWeights = (1...effects.echoRepeats).map { pow(effects.echoDecay, Double($0)) }
-      let total = echoWeights.reduce(0, +); echoWeights = echoWeights.map { $0 / total }
-    }
-    let dry = channels
-    for index in 0..<count {
-      let localFrame = Double(index) / Double(sampleRate) * clip.fps
-      let gain = clip.volume * automationGain(clip.automation, frame: localFrame)
-      var left = Double(dry[0][index]) * gain, right = Double(dry[1][index]) * gain
-      if effects.width != 1 {
-        let originalLeft = left, originalRight = right
-        left = originalLeft * (1 + effects.width) / 2 + originalRight * (1 - effects.width) / 2
-        right = originalLeft * (1 - effects.width) / 2 + originalRight * (1 + effects.width) / 2
-      }
-      if effects.tremoloDepth > 0 {
-        let time = Double(index) / Double(sampleRate)
-        let tremolo = 1 - effects.tremoloDepth / 2 + effects.tremoloDepth / 2 * sin(2 * Double.pi * effects.tremoloRate * time)
-        left *= tremolo; right *= tremolo
-      }
-      if effects.echoMix > 0 {
-        var wetLeft = 0.0, wetRight = 0.0
-        for tap in 0..<effects.echoRepeats {
-          let sourceIndex = index - Int((effects.echoDelay * Double(tap + 1) * Double(sampleRate)).rounded())
-          if sourceIndex >= 0 {
-            // Every finite tap branches from the pre-echo tail, exactly like the web graph.
-            var tapLeft = Double(dry[0][sourceIndex]) * clip.volume * automationGain(clip.automation,
-              frame: Double(sourceIndex) / Double(sampleRate) * clip.fps)
-            var tapRight = Double(dry[1][sourceIndex]) * clip.volume * automationGain(clip.automation,
-              frame: Double(sourceIndex) / Double(sampleRate) * clip.fps)
-            if effects.width != 1 {
-              let originalLeft = tapLeft, originalRight = tapRight
-              tapLeft = originalLeft * (1 + effects.width) / 2 + originalRight * (1 - effects.width) / 2
-              tapRight = originalLeft * (1 - effects.width) / 2 + originalRight * (1 + effects.width) / 2
-            }
-            if effects.tremoloDepth > 0 {
-              let time = Double(sourceIndex) / Double(sampleRate)
-              let tremolo = 1 - effects.tremoloDepth / 2 + effects.tremoloDepth / 2 * sin(2 * Double.pi * effects.tremoloRate * time)
-              tapLeft *= tremolo; tapRight *= tremolo
-            }
-            wetLeft += tapLeft * echoWeights[tap]; wetRight += tapRight * echoWeights[tap]
-          }
-        }
-        left = left * (1 - effects.echoMix) + wetLeft * effects.echoMix
-        right = right * (1 - effects.echoMix) + wetRight * effects.echoMix
-      }
-      channels[0][index] = Float(left); channels[1][index] = Float(right)
-    }
-  }
-
-  private static func applyFades(_ channels: inout [[Float]], clip: Clip) {
-    for index in channels[0].indices {
-      let time = Double(index) / Double(sampleRate)
-      let entering = clip.fadeIn > 0 ? min(1, time / clip.fadeIn) : 1
-      let leaving = clip.fadeOut > 0 ? min(1, max(0, clip.length - time) / clip.fadeOut) : 1
-      let transition = clip.transitionOut > 0 && time >= clip.length
-        ? min(1, max(0, clip.length + clip.transitionOut - time) / clip.transitionOut) : 1
-      let gain = Float(entering * leaving * transition)
-      channels[0][index] *= gain; channels[1][index] *= gain
-    }
-  }
-
-  private enum BiquadType { case lowshelf, peaking, highshelf, highpass, lowpass }
-  private static func applyEqualizer(_ channels: inout [[Float]], _ equalizer: Equalizer) {
-    applyBiquad(&channels, type: .lowshelf, frequency: 200, gainDb: equalizer.low)
-    applyBiquad(&channels, type: .peaking, frequency: 1_000, gainDb: equalizer.mid)
-    applyBiquad(&channels, type: .highshelf, frequency: 5_000, gainDb: equalizer.high)
-  }
-
-  /// RBJ cookbook coefficients at Web Audio's default Q=1. This preserves the browser graph's
-  /// frequencies, gains and stateful order without depending on device audio-unit implementations.
-  private static func applyBiquad(_ channels: inout [[Float]], type: BiquadType,
-                                  frequency: Double, gainDb: Double) {
-    if gainDb == 0 && (type == .lowshelf || type == .peaking || type == .highshelf) { return }
-    let omega = 2 * Double.pi * frequency / Double(sampleRate), cosine = cos(omega), sine = sin(omega)
-    let a = pow(10, gainDb / 40), alpha = sine / 2
-    var b0 = 0.0, b1 = 0.0, b2 = 0.0, a0 = 1.0, a1 = 0.0, a2 = 0.0
-    switch type {
-    case .peaking:
-      b0 = 1 + alpha * a; b1 = -2 * cosine; b2 = 1 - alpha * a
-      a0 = 1 + alpha / a; a1 = -2 * cosine; a2 = 1 - alpha / a
-    case .lowshelf:
-      let root = sine * sqrt(2 * a)
-      b0 = a * ((a + 1) - (a - 1) * cosine + root); b1 = 2 * a * ((a - 1) - (a + 1) * cosine)
-      b2 = a * ((a + 1) - (a - 1) * cosine - root); a0 = (a + 1) + (a - 1) * cosine + root
-      a1 = -2 * ((a - 1) + (a + 1) * cosine); a2 = (a + 1) + (a - 1) * cosine - root
-    case .highshelf:
-      let root = sine * sqrt(2 * a)
-      b0 = a * ((a + 1) + (a - 1) * cosine + root); b1 = -2 * a * ((a - 1) + (a + 1) * cosine)
-      b2 = a * ((a + 1) + (a - 1) * cosine - root); a0 = (a + 1) - (a - 1) * cosine + root
-      a1 = 2 * ((a - 1) - (a + 1) * cosine); a2 = (a + 1) - (a - 1) * cosine - root
-    case .highpass:
-      b0 = (1 + cosine) / 2; b1 = -(1 + cosine); b2 = (1 + cosine) / 2
-      a0 = 1 + alpha; a1 = -2 * cosine; a2 = 1 - alpha
-    case .lowpass:
-      b0 = (1 - cosine) / 2; b1 = 1 - cosine; b2 = (1 - cosine) / 2
-      a0 = 1 + alpha; a1 = -2 * cosine; a2 = 1 - alpha
-    }
-    b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0
-    for channel in 0..<2 {
-      var x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0
-      for index in channels[channel].indices {
-        let x = Double(channels[channel][index])
-        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
-        channels[channel][index] = Float(y); x2 = x1; x1 = x; y2 = y1; y1 = y
-      }
-    }
-  }
-
-  private static func applyPan(_ channels: inout [[Float]], pan: Double) {
-    guard pan != 0 else { return }
-    for index in channels[0].indices {
-      let left = Double(channels[0][index]), right = Double(channels[1][index])
-      if pan <= 0 {
-        let angle = (pan + 1) * Double.pi / 2
-        channels[0][index] = Float(left + right * cos(angle))
-        channels[1][index] = Float(right * sin(angle))
-      } else {
-        let angle = pan * Double.pi / 2
-        channels[0][index] = Float(left * cos(angle))
-        channels[1][index] = Float(right + left * sin(angle))
-      }
-    }
-  }
-
-  private static func sample(_ source: Decoded, time: Double, channel: Int) -> Float {
+  static func sample(_ source: Decoded, time: Double, channel: Int) -> Float {
     let samples = channel == 0 ? source.left : source.right
     let position = (time - source.start) * Double(sampleRate), index = Int(floor(position)), fraction = position - floor(position)
     guard index >= 0, index < samples.count else { return 0 }
@@ -653,10 +417,10 @@ enum EditorAdvancedAudioMix {
     return samples[index] + (next - samples[index]) * Float(fraction)
   }
 
-  private static func sourceTime(_ clip: Clip, offsetFrames: Double) -> Double {
+  static func sourceTime(_ clip: Clip, offsetFrames: Double) -> Double {
     clip.sourceIn + (clip.reverse ? -1 : 1) * sourceAdvance(clip, frame: offsetFrames) / clip.fps
   }
-  private static func sourceAdvance(_ clip: Clip, frame: Double) -> Double {
+  static func sourceAdvance(_ clip: Clip, frame: Double) -> Double {
     let points = clip.speedCurve
     guard !points.isEmpty else { return frame * clip.rate }
     func primitive(_ value: Double) -> Double {
@@ -671,7 +435,7 @@ enum EditorAdvancedAudioMix {
     }
     return primitive(frame) - primitive(0)
   }
-  private static func speedAt(_ clip: Clip, frame: Double) -> Double {
+  static func speedAt(_ clip: Clip, frame: Double) -> Double {
     let points = clip.speedCurve
     guard !points.isEmpty else { return clip.rate }
     let left = points.last(where: { $0.frame <= frame }) ?? points[0]
@@ -679,7 +443,7 @@ enum EditorAdvancedAudioMix {
     return left.frame == right.frame ? left.rate
       : left.rate + (right.rate - left.rate) * (frame - left.frame) / (right.frame - left.frame)
   }
-  private static func automationGain(_ points: [GainPoint], frame: Double) -> Double {
+  static func automationGain(_ points: [GainPoint], frame: Double) -> Double {
     guard !points.isEmpty else { return 1 }
     let left = points.last(where: { $0.frame <= frame }) ?? points[0]
     let right = points.first(where: { $0.frame >= frame }) ?? points.last!
@@ -695,7 +459,7 @@ enum EditorAdvancedAudioMix {
           number >= Double(Int.min), number <= Double(Int.max) else { return nil }
     return Int(number)
   }
-  private static func checkCancellation(_ cancelled: () -> Bool, reader: AVAssetReader? = nil) throws {
+  static func checkCancellation(_ cancelled: () -> Bool, reader: AVAssetReader? = nil) throws {
     if cancelled() { reader?.cancelReading(); throw EditorMediaFailure.result(.cancelled) }
   }
 }

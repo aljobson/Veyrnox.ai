@@ -154,7 +154,7 @@ The webhook logs each move with its event id. The ledger shows which account eac
 **Known limits.** The first three also exist on a single account.
 
 - A store refund names a payment, but the reversal is of the latest one. If a payment made under the first account is refunded after the plan has moved and renewed, the plan ends and the second account loses the current period's credits. If a refund arrives before the renewal it refunds, it takes the first account's current period.
-- Events apply in time order. If a renewal is delivered late, after a newer event for the same plan, it is recorded and credits nobody.
+- Events apply in time order. If a renewal is delivered late, after a newer event for the same plan, it is recorded and credits nobody. (Changed by amendment 19: it is credited.)
 - A flagged plan stays flagged. Later renewals credit nobody and are logged as needing a refund.
 - A Frozen account's plan can renew on another account, which is credited, because it is a new payment.
 - A referral earning for a payment is found through the plan's account. If the plan moves within the hour before the referral sweep has seen that payment, the referrer earns nothing for it.
@@ -250,3 +250,40 @@ Android keeps its wording and its behaviour. Packs are unchanged. The dashboard 
 Decided by the owner. The Refund Policy now says that Apple or Google handles refund requests for anything bought in the app, under its own rules, because it took the payment. It says where to ask, that a refund removes the paid features and unused Credits that came with the purchase, and that statutory rights are not affected. Our own refund steps on that page and in the Terms (packs, Credit Subscriptions, the Publish Plan and Cinema Pass) now start with "Website purchases", so the two never promise different refunds for one purchase.
 
 Only the wording changes. A store refund still reaches us through RevenueCat and settles as this ADR already describes.
+
+## Amendment 19 (2026-12-31): a payment that arrives after a newer notice
+
+RevenueCat does not promise its events in order. In the sandbox test of 30 to 31 December, the last renewal of a weekly plan and the "renewal off" that followed it arrived together and were settled in the wrong order. Every event older than the last one applied was recorded as out of date, so that paid week added no Credits. It could happen on any AI Generation plan, for example to someone who turns renewal off around the time they are charged.
+
+Migration 0785:
+
+- A purchase or renewal is credited, once, although a newer notice about the plan is already settled. It is still out of date when a payment as new or newer is credited, when the store has since refunded or ended the plan, or when its period is over.
+- The last word on renewal stands. A plan that was set to end still ends, and one that was turned back on goes on. This also covers a plan that had lapsed, where the "renewal off" is recorded before the payment that revives it.
+- A late payment names an account like any other, so amendment 10 decides whether the plan moves with it.
+
+Free trials, change notices and "renewal on" still add nothing when they are late. Publish plans are unchanged: they carry no Credits, and the newer notice already brings the end date of the paid period.
+
+**Known limits.**
+
+- A yearly payment that reaches us more than a month after it was made is refused with an error, not credited, because its first month is over. Before, that was silent when a newer notice had been settled. An operator has to settle it.
+- An expiry or refund stamped after a payment blocks it, even one that belongs to the period before.
+- A late payment makes the plan active with its own end date, also when a newer billing issue or a later end date was already recorded. The next store event corrects it.
+
+## Amendment 20 (2026-12-31): a store plan is managed in the store
+
+The plan card offered "Stop renewal at period end" and "Cancel unused plan within 14 days" for every live plan. Those actions end a Stripe subscription, so for a plan bought in the App Store or Google Play the server refused them, and the person found out only after tapping.
+
+`GET /api/v1/credit-subscriptions` now returns `billed_by` with the plan: `web` when it has a Stripe subscription, `store` when it is active or past due without one, and null otherwise. No Stripe identifier is sent. For a store plan the app shows "Manage subscription", which opens the store's own page, and the website says where to change the plan. The cancel route still refuses a store plan.
+
+**Known limit.** A phone that did not buy the plan, for example an Android phone for a plan bought on an iPhone, may have no store page to open. It then shows only where to change the plan.
+
+## Amendment 21 (2026-12-31): the stay offer works on every plan
+
+The 15% stay offer could not be bought. The app looked for the App Store offer code `stay15` only, and it refused any plan with an introductory offer. Every plan has had a three-day trial since 2026-12-18.
+
+- **Codes.** Apple accepts an offer code once per subscription group. The app now finds `stay15` or the plan's own code, `stay15_<plan>_<period>`, for example `stay15_lite_annual` or `stay15_publish_monthly`. Another plan's code is ignored.
+- **Trial.** On iPhone, a plan with exactly the standard three-day trial can sell the stay offer. Any other introductory offer still blocks it.
+- **Who can buy.** Just before the store sheet, an Apple account that can still start the trial is refused, because it has never subscribed. The app had not been released when the trials began, so no App Store subscriber predates them. If the store cannot say whether the trial was used, the offer is refused too: nothing is charged and no attempt is recorded. Apple also limits these offers to current and former subscribers.
+- **Unchanged.** The button promises 15%, so a price outside 14.5% to 15.5% is still hidden. Retired Ultra plans still show no offer.
+
+**Known limit.** Apple's price steps leave some prices outside that range, including Starter monthly and Publish weekly and monthly in the US. Those subscribers do not see the offer.

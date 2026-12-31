@@ -5,7 +5,8 @@ import { t } from '../../../lib/i18n';
 import * as edit from '../../../lib/editorLookEdit';
 import type { Selection, Timeline } from '../../../lib/nativeEditorModel';
 import type { FrameStore } from '../editorFrameStore';
-import { lookOf, lookPaste, lookToAll, type Look } from '../../../lib/editorLookShare';
+import { filterPresetSet, lookOf, lookPaste, lookToAll, type Look } from '../../../lib/editorLookShare';
+import type { FilterPreset } from '../../../lib/editorFilterPresets';
 export function useLookActions({ timeline, selection, applyTimeline, setProblem, frameStore }: {
     timeline: Timeline; selection: Selection | null; applyTimeline(next: Timeline): boolean;
     setProblem(message: string | null): void; frameStore: FrameStore;
@@ -38,6 +39,9 @@ export function useLookActions({ timeline, selection, applyTimeline, setProblem,
                 ? documentIdentity(edit.lookValues({ ...c, parameterKeyframes: [] }, 0).filter) === neutral
                     ? false : commit(edit.lookBaseReset(timeline, id, 'filter'))
                 : commit(edit.filterReset(timeline, id, offset())); },
+        /** False only when the filter was refused. Choosing the one the clip already has changes nothing. */
+        preset: (preset: FilterPreset, strength: number) => { const next = filterPresetSet(timeline, id, preset, strength);
+            return 'timeline' in next && documentIdentity(next.timeline) === documentIdentity(timeline) || commit(next); },
         effect: (type: string) => commit(edit.effectSet(timeline, id, type, timeline.video.find(c => c.id === id)?.effect?.intensity ?? .5)),
         intensity: (value: number) => commit(edit.effectIntensity(timeline, id, value)),
         copyLook: () => { const c = timeline.video.find(c => c.id === id); return c ? lookOf(c, offset()) : null; },

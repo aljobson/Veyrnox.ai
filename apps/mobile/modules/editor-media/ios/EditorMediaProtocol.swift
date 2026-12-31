@@ -81,6 +81,8 @@ struct BeginEncodeRequest: Record {
   @Field var audioArtifactId: String? = nil
   @Field var codec: String? = nil
   @Field var alpha: Bool? = nil
+  /// How many pictures will come. Without it the export is one of at most thirty seconds.
+  @Field var frames: Int? = nil
 }
 
 struct MotionProcessRequest: Record {
@@ -113,6 +115,8 @@ struct RenderFrameRequest: Record {
   @Field(.required) var height: Int = 0
   @Field(.required) var index: Int = 0
   @Field(.required) var timestampUs: Int64 = 0
+  /// An export takes its pictures from memory. The preview reads the picture as a file.
+  @Field var inMemory: Bool = false
 }
 
 struct FrameRecord: Record {
@@ -129,26 +133,37 @@ struct FrameRecord: Record {
 }
 
 struct EditorFrameDescriptor {
-  let url: URL, index: Int, timestampUs: Int64, width: Int, height: Int, stride: Int
+  let data: Data, index: Int, timestampUs: Int64, width: Int, height: Int, stride: Int
   static func parse(_ raw: FrameRecord, paths: EditorMediaPaths, identity: EditorMediaIdentity) throws -> Self {
     guard raw.version == 1, raw.pixelFormat == "rgba8", raw.colorSpace == "srgb",
-          (1...1280).contains(raw.width), (1...1280).contains(raw.height),
-          raw.stride == raw.width * 4, (0..<1800).contains(raw.index),
-          (0...30_000_000).contains(raw.timestampUs) else {
+          EditorExportLimits.allows(width: raw.width, height: raw.height),
+          raw.stride == raw.width * 4, (0..<EditorExportLimits.frames).contains(raw.index),
+          (0...EditorExportLimits.microseconds).contains(raw.timestampUs) else {
       throw EditorMediaFailure.result(.invalidInput, "invalid-frame-descriptor")
     }
-    let url = try paths.inputURL(raw.uri, identity: identity, cacheOnly: true)
     let expected = raw.width * raw.height * 4
+    if let stored = EditorFrameStore.shared.data(raw.uri, identity: identity) {
+      guard raw.byteLength == expected, stored.count == expected else {
+        throw EditorMediaFailure.result(.invalidInput, "invalid-frame-file")
+      }
+      return Self(data: stored, index: raw.index, timestampUs: raw.timestampUs,
+        width: raw.width, height: raw.height, stride: raw.stride)
+    }
+    let url = try paths.inputURL(raw.uri, identity: identity, cacheOnly: true)
     let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
     guard raw.byteLength == expected, values.isRegularFile == true, values.fileSize == expected,
           url.lastPathComponent.hasPrefix("vx-frame-") else {
       throw EditorMediaFailure.result(.invalidInput, "invalid-frame-file")
     }
-    return Self(url: url, index: raw.index, timestampUs: raw.timestampUs,
+    guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+      throw EditorMediaFailure.result(.writeFailed)
+    }
+    return Self(data: data, index: raw.index, timestampUs: raw.timestampUs,
       width: raw.width, height: raw.height, stride: raw.stride)
   }
   static func discard(_ records: [FrameRecord], paths: EditorMediaPaths, identity: EditorMediaIdentity) {
     for raw in records {
+      EditorFrameStore.shared.remove(raw.uri, identity: identity)
       guard let url = try? paths.inputURL(raw.uri, identity: identity, cacheOnly: true),
             url.lastPathComponent.hasPrefix("vx-frame-"),
             (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }

@@ -21,7 +21,7 @@ export async function generateMetadata() {
 }
 
 const editorCards = [
-  { id: 'video', number: '01', href: '/app/library' },
+  { id: 'video', number: '01', href: '/app/editor' },
   { id: 'audio', number: '02', href: '/app/music' },
   { id: 'smart', number: '03', href: '/app/library#smart-cut' },
 ];
