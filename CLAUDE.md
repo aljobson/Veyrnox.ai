@@ -430,6 +430,8 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
    "true", middleware refuses every aal1 `/api/v1` call for an account that has
    a verified factor (`lib/mfaEnforcement.js`). It is on in production (owner
    decision, 2026-12-20).
+   PostgREST applies the same rule before every request (`public.rest_mfa_guard`,
+   0789, ADR-0051); a new API role needs `EXECUTE` on it or all its requests fail.
 8. **Software & Data Integrity Failures** — migrations in git, RPC-only writes,
    R2 objects immutable after upload.
 9. **Security Logging & Monitoring Failures** — `console.error` for every
