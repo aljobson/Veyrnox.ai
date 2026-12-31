@@ -303,3 +303,18 @@ The store tells the phone about a purchase at once. The server hears from Revenu
 - **Unlock and restore.** The locked card no longer reloads its page straight after a purchase, or after a restore the server has not seen yet. That read was refused and drew the card again.
 
 If the server still does not have the plan after two minutes, the app asks once more each time the customer comes back to it. A visit or a pull works too, as before.
+
+## Amendment 24 (2026-12-31): a store plan that has run out does not block the next purchase
+
+A store plan is ended by its expiry notice. When that notice was lost, the old plan still counted as live long after its paid period. The next payment was flagged as a second plan: the store had taken the money, and the account got no Credits and no Publish access. A test plan showed it on 2026-12-31. No real customer had a store plan yet.
+
+- **When a plan has run out.** Its period ended more than 3 hours ago, or more than 60 days ago if its payment is overdue (`store_plan_ran_out`, migration 0793). RevenueCat tries a notice again for about 80 minutes, so a renewal has had its chance by then. The App Store and Google Play go on collecting an overdue payment for up to 60 days.
+- **What ends it.** For AI Generation, a new store payment or trial on the same account. For Publish, also anything else that looks at the account's plan: another store or Stripe notice, a website checkout that is started, or a complimentary plan. The old plan is ended at the end of its period. An expiry notice that comes later is recorded and changes nothing. If the store renews it and no other plan is live, it opens again.
+- **What still blocks.** A plan that is running, has just ended or is overdue, and any plan billed on the website: Stripe settles those. A second purchase beside one is flagged for an operator refund, as before.
+- **On the website.** A Publish plan can be bought there again once a store plan has run out. An AI Generation plan is still refused there until the old one is ended.
+
+Known limits:
+
+- If the store renews the old plan after all, while the new one is live, the old plan is flagged. That payment and every later one on it add no Credits, also once the new plan has ended, until an operator settles it.
+- A purchase flagged before this change stays flagged.
+- A run-out plan is not ended by itself, so until one of the above happens the plan card can go on showing it as active.
