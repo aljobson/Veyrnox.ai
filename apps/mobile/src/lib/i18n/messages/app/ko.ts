@@ -5673,7 +5673,7 @@ export default {
   "creditsPage.yearlyExpiry": "연 1회 청구됩니다. 크레딧은 매월 지급되며 사용하지 않은 크레딧은 지급 후 한 달 뒤 만료됩니다. 이월되지 않습니다.",
   "creditsPage.monthlyCredits": "매월 크레딧: {count}",
   "creditsPage.weeklyCredits": "매주 크레딧: {count}",
-  "creditsPage.storeBilled": "이 요금제는 기기의 스토어를 통해 청구됩니다. 변경하려면 구독 관리를 이용하세요.",
+  "creditsPage.storeBilled": "이 요금제는 App Store 또는 Google Play에서 구매하셨습니다. 변경이나 해지는 해당 스토어의 구독에서 하세요.",
   "creditsPage.cancel": "14일 이내에 미사용 요금제 취소",
   "creditsPage.stopHelp": "다음 갱신을 중지합니다. 이미 지급된 크레딧은 기존 만료일에 만료됩니다.",
   "creditsPage.stopSuccess": "갱신이 중지되었습니다. 이미 지급된 크레딧은 기존 만료일에 만료됩니다.",

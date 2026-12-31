@@ -268,3 +268,11 @@ Free trials, change notices and "renewal on" still add nothing when they are lat
 - A yearly payment that reaches us more than a month after it was made is refused with an error, not credited, because its first month is over. Before, that was silent when a newer notice had been settled. An operator has to settle it.
 - An expiry or refund stamped after a payment blocks it, even one that belongs to the period before.
 - A late payment makes the plan active with its own end date, also when a newer billing issue or a later end date was already recorded. The next store event corrects it.
+
+## Amendment 20 (2026-12-31): a store plan is managed in the store
+
+The plan card offered "Stop renewal at period end" and "Cancel unused plan within 14 days" for every live plan. Those actions end a Stripe subscription, so for a plan bought in the App Store or Google Play the server refused them, and the person found out only after tapping.
+
+`GET /api/v1/credit-subscriptions` now returns `billed_by` with the plan: `web` when it has a Stripe subscription, `store` when it is active or past due without one, and null otherwise. No Stripe identifier is sent. For a store plan the app shows "Manage subscription", which opens the store's own page, and the website says where to change the plan. The cancel route still refuses a store plan.
+
+**Known limit.** A phone that did not buy the plan, for example an Android phone for a plan bought on an iPhone, may have no store page to open. It then shows only where to change the plan.

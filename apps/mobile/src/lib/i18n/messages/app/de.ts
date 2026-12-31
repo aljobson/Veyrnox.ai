@@ -5755,7 +5755,7 @@ export default {
   "creditsPage.yearlyExpiry": "Jährliche Abrechnung. Credits werden monatlich gutgeschrieben und verfallen ungenutzt einen Monat nach der Gutschrift. Sie werden nicht übertragen.",
   "creditsPage.monthlyCredits": "Credits pro Monat: {count}",
   "creditsPage.weeklyCredits": "Credits pro Woche: {count}",
-  "creditsPage.storeBilled": "Dieser Tarif wird über den Store deines Geräts abgerechnet. Änderungen sind unter „Abo verwalten“ möglich.",
+  "creditsPage.storeBilled": "Du hast diesen Tarif über den App Store oder Google Play gekauft. Ändere oder kündige ihn dort in deinen Abos.",
   "creditsPage.cancel": "Ungenutzten Tarif innerhalb von 14 Tagen kündigen",
   "creditsPage.stopHelp": "Stoppe die nächste Verlängerung. Bereits gutgeschriebene Credits verfallen weiterhin zum üblichen Datum.",
   "creditsPage.stopSuccess": "Verlängerung gestoppt. Bereits gutgeschriebene Credits verfallen weiterhin zum üblichen Datum.",
