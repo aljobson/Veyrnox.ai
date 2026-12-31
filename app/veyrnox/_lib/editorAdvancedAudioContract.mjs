@@ -2,7 +2,7 @@ import { audioClipInterval } from './editorAudioInterval.mjs';
 import { AUDIO_EFFECT_DEFAULTS } from './editorAudioEffects.mjs';
 import { AUDIO_DEFAULTS } from './editorAudioSettings.mjs';
 import { trackAudible } from './editorSelection.mjs';
-import { sequenceTransitionAfter } from './editorSequence.mjs';
+import { sequenceFadeIn, sequenceTransitionAfter } from './editorSequence.mjs';
 
 /**
  * Frame-domain transport shared by web fixtures and the iOS offline renderer.
@@ -25,7 +25,7 @@ export function advancedAudioMixClips(timeline) {
             len: contentFrames,
             transitionOut: interval.extra,
             volume: clip.volume ?? 1,
-            fadeIn: clip.fadeIn ?? 0,
+            fadeIn: kind === 'video' ? sequenceFadeIn(timeline, clip) : clip.fadeIn ?? 0,
             fadeOut: clip.fadeOut ?? 0,
             rate: clip.rate ?? 1,
             reverse: !!clip.reverse,
