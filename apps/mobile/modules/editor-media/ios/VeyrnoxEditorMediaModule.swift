@@ -208,6 +208,12 @@ public final class VeyrnoxEditorCompositorModule: Module {
     Function("measureTitle") { (text: String, width: Int, height: Int) -> [String: Double] in
       EditorCompositor.measureTitle(text, width: width, height: height)
     }
+    // The player is the one expo-video draws with. An empty look takes the filter off again.
+    Function("setLiveLook") { (player: SharedRef<AVPlayer>, lookJSON: String?) in
+      let look = lookJSON.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+      let avPlayer = player.ref
+      DispatchQueue.main.async { EditorLiveLook.show(look, on: avPlayer) }
+    }
     AsyncFunction("capabilities") { (promise: Promise) in
       promise.resolve(["ok": true, "platform": "ios", "minimumIos": "16.4", "protocolVersion": 2,
         "features": ["timeline-background", "image-source", "graphic-source", "video-source", "fit", "crop", "transform",

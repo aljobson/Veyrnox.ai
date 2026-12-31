@@ -5,6 +5,7 @@ import type { ApiClient } from '../../lib/api';
 import { touchTarget } from '../../lib/a11y';
 import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES, type EditorPreviewPlan } from '../../lib/editorPreviewPlan';
 import { cutsPassed, inDrawingOrder, isPlayable, nearsEnd, upcomingStarts, visualsAt, withHeld, withUpcoming, type PreviewLayer } from '../../lib/editorUpcomingVisuals';
+import { canShowLiveLook } from '../../lib/editorLiveLook';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import type { Timeline } from '../../lib/nativeEditorModel';
@@ -132,7 +133,10 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
     const showWaiting = !showUnavailable && textPending && !effectiveNative && playing;
     const showSoundFailure = soundReady && failedSounds.length > 0;
     useAnnouncement(surfaceActive && showUnavailable ? t('editor.previewunavailable') : showSoundFailure ? t('editorAudioTools.prepareFailed') : null);
-    const approximate = exactDisplay ? !exactDisplay.exact : !plan.capabilities.exact;
+    // The phone colours a video while it plays, but not a picture.
+    const liveLooks = canShowLiveLook() && !onPreviewReady;
+    const approximate = exactDisplay ? !exactDisplay.exact : plan.capabilities.unsupported.some(({ capability, mediaId }) =>
+        !(liveLooks && (capability === 'basic-filter' || capability === 'advanced-colour') && timeline.media[mediaId ?? '']?.kind === 'video'));
     return <View style={StyleSheet.absoluteFill} onLayout={({nativeEvent:{layout:{width,height}}})=>setCanvas({width,height})}>
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
         <View pointerEvents="none" accessible={false} accessibilityElementsHidden={Boolean(exactDisplay)}
