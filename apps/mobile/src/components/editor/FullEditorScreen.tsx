@@ -39,7 +39,7 @@ import { Text as StatusText } from '../ui/Text';
 import { Command, Action, Choice, PanelNamed, WorkflowPanel } from './EditorControls'; import { EditorPanelHeader, EditorProblemBar } from './EditorPanelHeader';
 import { createEditorTrackActions } from './useEditorTrackActions';
 import { PlaybackPreview, PlaybackTimeline, PlaybackTransport } from './EditorPlayback';
-import { EditorSafeAreaOverlay } from './EditorSafeAreaOverlay';
+import { EditorSafeAreaOverlay } from './EditorSafeAreaOverlay'; import { FittedCanvas } from './FittedCanvas';
 import { EditorCoverSheet, type EditorCover } from './EditorCoverSheet';
 import { EditorCanvasSheet } from './EditorCanvasSheet'; import { EditorShapeRow } from './EditorShapeRow';
 import { EditorPolishSheet } from './EditorPolishSheet';
@@ -889,7 +889,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             </ScrollView> : null}
             {safeGuideFrame && (advanced || !panelOpen) ? <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.safeAreaHelp}>{t('editor.safeArea.help')}</Text> : null}
             <View testID="editor-preview-frame" onLayout={onPictureLayout} style={[styles.previewFrame, advanced || panelOpen ? { height: previewHeight } : [styles.simpleFill, styles.simplePreviewFrame, sync.phoneOnly && styles.simplePreviewBelowSave]]}>
-                <View style={[styles.canvas, { aspectRatio: previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height }]}>
+                <FittedCanvas roomStyle={styles.canvasRoom} style={styles.canvas} ratio={previewTurned ? safeGuideSize.height / safeGuideSize.width : safeGuideSize.width / safeGuideSize.height}>
                     <View style={previewTurned ? styles.previewTurned : styles.previewUpright}>
                     <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing && !previewFullscreen} localMediaUris={localMediaUris} fontReady={fontActions.has}
                         surfaceActive={!previewFullscreen && !aiEditOpen} onTextPending={inlineTextPending} onTextTimeout={pauseForTextTimeout} staticPreview preloadSound
@@ -898,7 +898,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                         motionHandle={(advanced || panelOpen) && tool === 'motion' ? { selection, actions: motionActions } : undefined} />
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
                     </View>
-                </View>
+                </FittedCanvas>
                 {!advanced && !panelOpen ? <View testID="editor-preview-quick-actions" style={[styles.previewQuickActions, sync.phoneOnly && styles.previewQuickSnug]}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`${t('editor.rotation')} +90°`} accessibilityState={{ disabled: selection?.track !== 'video' || !selected }} hitSlop={4}
                         disabled={selection?.track !== 'video' || !selected} onPress={() => motionActions.transform('rotation', (((selected as Clip)?.transform?.rotation ?? 0) + 90) % 360)}
@@ -987,12 +987,12 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         <Modal visible={previewFullscreen} animationType={modalAnimationType(reducedMotion, 'fade')} presentationStyle="fullScreen" onRequestClose={() => setPreviewFullscreen(false)}>
             <View style={[styles.fullscreenPreview, { paddingTop: topInset, paddingBottom: insets?.bottom ?? 0 }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.closeFullscreenPreview')} onPress={() => setPreviewFullscreen(false)} style={styles.fullscreenClose}><Icon name="close" size={28} tint={styles.headerButtonIcon.color} /></Pressable>
-                <View style={[styles.fullscreenCanvas, { aspectRatio: safeGuideSize.width / safeGuideSize.height }]}>
+                <FittedCanvas roomStyle={styles.fullscreenRoom} style={styles.fullscreenCanvas} ratio={safeGuideSize.width / safeGuideSize.height}>
                     {previewFullscreen ? <PlaybackPreview frameStore={frameStore} timeline={timeline} api={api} playing={playing} localMediaUris={localMediaUris} fontReady={fontActions.has}
                         surfaceActive={previewFullscreen} onTextPending={fullscreenTextPending} onTextTimeout={pauseForTextTimeout} staticPreview preloadSound
                         nativeIdentity={{ account: getCacheUser() ?? '', project: projectId, beginTask }} compositionFrame={safeGuideFrame === null} /> : null}
                     <EditorSafeAreaOverlay id={safeAreaGuideId} width={safeGuideSize.width} height={safeGuideSize.height} />
-                </View>
+                </FittedCanvas>
                 <PlaybackTransport focusPlay={bestCut.focusPlay} frameStore={frameStore} total={total} fps={timeline.fps} playing={playing} simple canUndo={history.canUndo} canRedo={history.canRedo}
                     onUndo={() => travel('undo')} onRedo={() => travel('redo')} onSeek={setFrame} onPlaying={setPlaying} />
             </View>
