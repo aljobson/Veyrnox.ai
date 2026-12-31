@@ -95,6 +95,7 @@ export async function installAccessFixtures(page, options = {}) {
     if (path === '/admin/users/lookup' && method === 'GET') return scenario.adminError ? json({ error: scenario.adminError }, 403) : json({ user: { ...SYNTHETIC_USER, created_at: '2026-10-16T12:00:00Z', takedowns: 0, warnings: 0 }, balance: { balance: 1000, free_balance: 0, subscription_balance: 0 }, jobs: [] });
     if (path === '/admin/users/ledger' && method === 'GET') return json({ balance: { balance: 1000, free_balance: 0, subscription_balance: 0 }, entries: [], actions: [] });
     if (path === '/referrals' && method === 'GET') return json({ enabled: false });
+    if (path === '/affiliate' && method === 'GET' && url.search === '?view=membership') return json({ enrolled: false });
     if (path === '/appeals' && method === 'GET') return json({ sanctions: options.sanction ? [{ action_id: ACTION_ID, action: 'warning', created_at: '2026-10-16T12:00:00Z', appeal_status: scenario.appealed ? 'open' : null }] : [] });
     if (path === '/appeals' && method === 'POST') { scenario.appealed = true; return json({ ok: true }); }
     if (path === '/reports' && method === 'POST') return json({ ok: true });

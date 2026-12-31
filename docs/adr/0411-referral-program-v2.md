@@ -106,3 +106,14 @@ Creators use their existing referral link. Their ordinary referral Credit reward
 
 The original Credit reports remain available while the migration awaits approval. `packages/db/tests/admin-affiliates.sql` exercises the accounting
 and access rules in the ledger workflow.
+
+## Amendment 3 (2026-12-31) · Creators can review their own earnings
+
+Enrolled creators open **Account → Affiliate dashboard** at `/app/account/affiliate`. The website uses the existing referral link and reports
+USD separately from Credit rewards. Monthly totals use UTC purchase dates and include pending commission, adjusted for reversals. A payment
+date is when an owner recorded the transfer. The dashboard cannot move money or change the rate.
+
+Migration `0789_creator_affiliate_dashboard` reuses the admin accounting views. The service-only function takes the verified account identity
+from the gateway and resolves its creator internally. The account screen requests only a membership flag. The full report omits buyer and
+admin identities, transfer references, internal IDs and notes. A zero rate preserves history. Frozen, deleted and unenrolled accounts receive
+no financial data. The referral switch and account read limit apply to both reads.

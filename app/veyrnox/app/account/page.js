@@ -10,6 +10,7 @@ import { MfaPanel } from '../../_components/MfaPanel';
 import { PasskeyPanel } from '../../_components/PasskeyPanel';
 import { AccountHandlePanel } from '../../_components/AccountHandlePanel';
 import { ReferralPanel } from '../../_components/ReferralPanel';
+import { AffiliateEntry } from './affiliate/AffiliateEntry';
 import { YourWinsCard } from '../../_components/YourWinsCard';
 import { VibeAccountPanel } from '../../_components/VibeAccountPanel';
 import { OAuthGrantsPanel } from '../../_components/OAuthGrantsPanel';
@@ -84,6 +85,7 @@ function AccountControls() {
       <p className="mb-3 text-sm text-vx-fg-muted">{t("app.account.billingHelp")}</p>
       <div className={rows}>
         <IconRow as={Link} href="/app/credits#credit-subscriptions" icon="coins">{t("app.account.manageBilling")}</IconRow>
+        <AffiliateEntry />
       </div>
     </section>
     <YourWinsCard linkOnly />
