@@ -72,6 +72,6 @@ name, so `/app/music`, `/app/editor` and `/app/oddlings` now open Music, the Edi
 
 - They are website addresses, not `ai.veyrnox.app://` ones: a new customer is signed out, and only a mapped website
   link is kept until sign-in finishes (`pendingLink.ts`).
-- The association file lists the exact paths, so pages below them (a song, an Editor review) still open on the website.
-  Android filters match by prefix, so once `assetlinks.json` is configured a page below them opens the section's first screen.
+- The association file and the Android filters (`path`, not `pathPrefix`) name the exact pages, so pages below them
+  (a song, an Editor review) still open on the website.
 - In an app build from before this amendment the three addresses open Home.

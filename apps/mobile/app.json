@@ -230,17 +230,17 @@
             {
               "scheme": "https",
               "host": "veyrnox.ai",
-              "pathPrefix": "/app/music"
+              "path": "/app/music"
             },
             {
               "scheme": "https",
               "host": "veyrnox.ai",
-              "pathPrefix": "/app/editor"
+              "path": "/app/editor"
             },
             {
               "scheme": "https",
               "host": "veyrnox.ai",
-              "pathPrefix": "/app/oddlings"
+              "path": "/app/oddlings"
             }
           ],
           "category": [
