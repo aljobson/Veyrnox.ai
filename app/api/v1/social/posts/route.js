@@ -177,16 +177,9 @@ export async function POST(req) {
             return NextResponse.json({ error: 'internal' }, { status: 502 });
         }
         if (!entitlement) return NextResponse.json({ error: 'internal' }, { status: 502 });
+        // Posting is part of the Publish Plan, now or scheduled (ADR-0063, amendment of 31 December 2026).
         if (entitlement.tier !== 'publish') {
-            if (accountIds.length > 1) {
-                return NextResponse.json({ error: 'publish_plan_required', feature: 'multiple_accounts' }, { status: 402 });
-            }
-            if (body?.publishNow !== true) {
-                return NextResponse.json({ error: 'publish_plan_required', feature: 'scheduling' }, { status: 402 });
-            }
-            if (hasVariants) {
-                return NextResponse.json({ error: 'publish_plan_required', feature: 'platform_variants' }, { status: 402 });
-            }
+            return NextResponse.json({ error: 'publish_plan_required', feature: 'posting' }, { status: 402 });
         }
     } else if (hasVariants) {
         return NextResponse.json({ error: 'variants_not_configured' }, { status: 503 });

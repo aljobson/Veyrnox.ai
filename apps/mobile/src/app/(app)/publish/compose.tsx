@@ -407,7 +407,6 @@ export default function Compose() {
                 {queue ? <Text style={styles.muted}>{queueUsable ? t('compose.queueAccounts', { names: queueAccounts.map((a) => a.displayName).join(', ') }) : t('compose.queueNoMatch')}</Text> : null}
                 {queue ? null : <AccountChoices accounts={accounts} items={items} selectedIds={accountIds} onToggle={toggle} />}
 
-                {!gates.multiAccount && available.length > 1 ? <ThemedText tone="secondary">{t('publishCompose.postingtomorethanoneaccountneeds')}</ThemedText> : null}
                 <Text style={styles.heading} accessibilityRole="header">{t('publish.3Text')}</Text>
                 {gates.presets ? <ComposePresets api={api} text={text} networkText={networkText} mode={mode} selected={selected} eligible={eligible} disabled={busy || preparing || !accounts}
                     onApply={(value, scope) => {
@@ -431,23 +430,27 @@ export default function Compose() {
                 <NetworkPreviews api={api} accounts={selected} choice={chosen} text={text} networkText={networkText} variants={gates.variants} />
                 {showYoutube ? gates.youtubeVisibility ? <><YoutubeVisibilityChips value={ytVisibility} onChange={setYtVisibility} /><ThemedText tone="secondary">{t(`publishParity.youtube.${ytVisibility}`)}</ThemedText><ThemedText tone="secondary">{t('publishParity.youtube.only')}</ThemedText></> : <ThemedText tone="secondary">{t('publishParity.youtube.publicDefault')}</ThemedText> : null}
 
-                <Text style={styles.heading} accessibilityRole="header">{t('publish.4When')}</Text>
-                <View style={styles.chips}>
-                    <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'now' }} style={[styles.chip, mode === 'now' && styles.chipOn]} onPress={() => setMode('now')}><Text style={[styles.chipText, mode === 'now' && styles.chipTextOn]}>{t('publish.postnow2')}</Text></Pressable>
-                    {gates.schedule ? <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'schedule' }} style={[styles.chip, mode === 'schedule' && styles.chipOn]} onPress={() => setMode('schedule')}><Text style={[styles.chipText, mode === 'schedule' && styles.chipTextOn]}>{t('publish.schedule')}</Text></Pressable> : null}
-                    {gates.queues && queues.length > 0 ? <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'queue' }} style={[styles.chip, mode === 'queue' && styles.chipOn]} onPress={() => setMode('queue')}><Text style={[styles.chipText, mode === 'queue' && styles.chipTextOn]}>{t('compose.queue')}</Text></Pressable> : null}
-                </View>
-                {!gates.schedule ? <><ThemedText tone="secondary">{t('publishCompose.schedulingneedsthePublishPlanYoucan')}</ThemedText><Button variant="secondary" label={t('publishParity.plan.see')} onPress={() => router.push('/publish')} /></> : null}
+                {!gates.paid ? <><ThemedText tone="secondary">{t('publishCompose.postingneedsthePublishPlan')}</ThemedText><Button variant="secondary" label={t('publishParity.plan.see')} onPress={() => router.push('/publish')} /></> : null}
+                {gates.paid ? <>
+                    <Text style={styles.heading} accessibilityRole="header">{t('publish.4When')}</Text>
+                    <View style={styles.chips}>
+                        <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'now' }} style={[styles.chip, mode === 'now' && styles.chipOn]} onPress={() => setMode('now')}><Text style={[styles.chipText, mode === 'now' && styles.chipTextOn]}>{t('publish.postnow2')}</Text></Pressable>
+                        {gates.schedule ? <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'schedule' }} style={[styles.chip, mode === 'schedule' && styles.chipOn]} onPress={() => setMode('schedule')}><Text style={[styles.chipText, mode === 'schedule' && styles.chipTextOn]}>{t('publish.schedule')}</Text></Pressable> : null}
+                        {gates.queues && queues.length > 0 ? <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'queue' }} style={[styles.chip, mode === 'queue' && styles.chipOn]} onPress={() => setMode('queue')}><Text style={[styles.chipText, mode === 'queue' && styles.chipTextOn]}>{t('compose.queue')}</Text></Pressable> : null}
+                    </View>
+                </> : null}
                 {gates.queues && mode === 'queue' ? <QueuePicker queues={queues} value={queueId} onChange={setQueueId} /> : null}
                 {gates.schedule && mode === 'schedule' ? (
                     <WhenPicker date={date} time={time} onChange={(d, t) => { setDate(d); setTime(t); }} />
                 ) : null}
 
                 {problem ? <Text style={styles.error}>{problem}</Text> : null}
-                {selected.length === 0 ? <Text style={styles.muted}>{t('compose.pickAccount')}</Text> : null}
-                <Pressable accessibilityRole="button" disabled={busy || preparing || selected.length === 0} accessibilityState={{ disabled: busy || preparing || selected.length === 0 }} style={[styles.button, (busy || preparing || selected.length === 0) && styles.off]} onPress={submit}>
-                    {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{mode === 'queue' ? t('compose.queueAction') : mode === 'schedule' ? t('publish.schedule') : t('publish.postnow2')}</Text>}
-                </Pressable>
+                {gates.paid ? <>
+                    {selected.length === 0 ? <Text style={styles.muted}>{t('compose.pickAccount')}</Text> : null}
+                    <Pressable accessibilityRole="button" disabled={busy || preparing || selected.length === 0} accessibilityState={{ disabled: busy || preparing || selected.length === 0 }} style={[styles.button, (busy || preparing || selected.length === 0) && styles.off]} onPress={submit}>
+                        {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{mode === 'queue' ? t('compose.queueAction') : mode === 'schedule' ? t('publish.schedule') : t('publish.postnow2')}</Text>}
+                    </Pressable>
+                </> : null}
             </KeyboardFormScrollView> : null}
         </KeyboardScreen>
     );

@@ -43,30 +43,25 @@ async function starts(label: string) {
     expect(found).toHaveLength(1); await act(async () => found[0].props.onClick({ nativeEvent: {} }));
 }
 async function sendNow() {
+    await press(root, t('publish.postnow2'));
     const send = buttons(root, t('publish.postnow2')).find(node => node.props.accessibilityState?.disabled !== undefined)!;
     expect(send).toBeDefined(); await act(async () => send.props.onClick({ nativeEvent: {} }));
     const confirm = alert.mock.calls.at(-1)?.[2].find((b: { onPress?: () => void }) => b.onPress);
     expect(confirm).toBeDefined(); await act(async () => confirm.onPress());
     return JSON.parse(mockRequest.mock.calls.find(([path, init]) => path === '/api/v1/social/posts' && init?.method === 'POST')![1].body);
 }
-test('free plan hides forbidden controls, replaces selection, and posts only allowed fields', async () => {
-    mockState.planTier = 'free'; await start(); await starts('Creation image'); await starts('Studio a'); await starts('Studio b');
-    const selected = root.container.queryAll(n => n.props.accessibilityRole === 'button' && textOf(n).startsWith('Studio') && n.props.accessibilityState.selected);
-    expect(selected).toHaveLength(1); expect(textOf(selected[0])).toContain('Studio b');
-    expect(buttons(root, t('publish.schedule'))).toHaveLength(0); expect(buttons(root, t('compose.queue'))).toHaveLength(0);
-    expect(textOf(root.container)).toContain(t('publishCompose.schedulingneedsthePublishPlanYoucan'));
-    expect(textOf(root.container)).toContain(t('publishCompose.postingtomorethanoneaccountneeds'));
+test('without the plan the composer offers the plan and no way to post', async () => {
+    mockState.planTier = 'free'; await start(); await starts('Creation image'); await starts('Studio a');
+    for (const label of ['publish.postnow2', 'publish.schedule', 'compose.queue']) expect(buttons(root, t(label))).toHaveLength(0);
+    expect(textOf(root.container)).toContain(t('publishCompose.postingneedsthePublishPlan'));
     expect(textOf(root.container)).toContain(t('publishCompose.differenttextforeachnetworkneedsthe'));
     expect(mockRequest.mock.calls.some(([path]) => path.endsWith('/queues'))).toBe(false);
     expect(root.container.queryAll(n => n.props.accessibilityLabel === t('publishDepth.presets.name'))).toHaveLength(0);
     expect(root.container.queryAll(n => n.props.accessibilityLabel === t('compose.networkText', { network: 'X' }))).toHaveLength(0);
     const seePlan = buttons(root, t('publishParity.plan.see')); expect(seePlan).toHaveLength(2); await act(async () => { seePlan[1].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); }); expect(mockPush).toHaveBeenCalledWith('/publish');
-    await input(root, t('publish.caption'), 'Main caption');
-    const body = await sendNow(); expect(body).toMatchObject({ publishNow: true, accountIds: ['b'], globalText: 'Main caption' });
-    expect(body).not.toHaveProperty('scheduledAt'); expect(body).not.toHaveProperty('networkText');
 });
 test.each([false, true])('YouTube visibility flag %s controls UI and outgoing body', async flag => {
-    mockState = { ...mockState, planTier: 'free', youtubeVisibilityEnabled: flag, accounts: [account('a', 'youtube')] };
+    mockState = { ...mockState, youtubeVisibilityEnabled: flag, accounts: [account('a', 'youtube')] };
     await start(); await starts('Creation video'); await starts('Studio a');
     if (flag) {
         await press(root, t('compose.youtube.unlisted'));
@@ -120,7 +115,7 @@ test('late media URL cannot reappear after a scope change; uploads show a placeh
 });
 
 test('P6 Compose preselects a job beyond the first page and submits its id without selecting a tile', async () => {
-    mockParams = { jobId: 'older-job' }; mockState.planTier = 'free';
+    mockParams = { jobId: 'older-job' };
     mockGetJob.mockResolvedValue({ state: 'succeeded', model_id: 'video', credits: 2 });
     await start();
     expect(mockGetJob).toHaveBeenCalledWith('older-job');

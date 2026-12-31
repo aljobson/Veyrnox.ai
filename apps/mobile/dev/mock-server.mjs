@@ -390,7 +390,7 @@ createServer(async (req, res) => {
         if (validateUploadMedia(req, res, body)) return;
         const at = body.publishNow === true ? new Date().toISOString() : body.scheduledAt;
         if (!at || Number.isNaN(Date.parse(at))) return send(res, 400, { error: 'invalid_schedule' });
-        if (body.publishNow !== true && body.scheduledAt && state.socialPlan !== 'publish') return send(res, 402, { error: 'publish_plan_required', feature: 'scheduling' });
+        if (state.socialPlan !== 'publish') return send(res, 402, { error: 'publish_plan_required', feature: 'posting' });
         if (!Array.isArray(body.accountIds) || body.accountIds.length === 0) return send(res, 400, { error: 'invalid_account_ids' });
         if (typeof body.idempotencyKey !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(body.idempotencyKey)) return send(res, 400, { error: 'invalid_idempotency_key' });
         const prior = state.socialPosts.find((x) => x.key === body.idempotencyKey);

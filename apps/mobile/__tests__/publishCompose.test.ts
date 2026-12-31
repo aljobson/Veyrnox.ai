@@ -145,8 +145,8 @@ describe('requests', () => {
 describe('composeErrorMessage', () => {
     const e = (status: number, code: string, body: Record<string, unknown> = {}) => composeErrorMessage(new ApiError(status, code, body));
     test('plan limits say what needs the plan', () => {
-        expect(e(402, 'publish_plan_required', { feature: 'scheduling' })).toMatch(/Scheduling needs the Publish Plan/);
-        expect(e(402, 'publish_plan_required', { feature: 'multiple_accounts' })).toMatch(/more than one account/);
+        expect(e(402, 'publish_plan_required', { feature: 'posting' })).toBe('Posting needs the Publish Plan.');
+        expect(e(402, 'publish_plan_required', { feature: 'scheduling' })).toBe('Posting needs the Publish Plan.');
     });
     test('a changed post asks to reload, a missing one says it is gone', () => {
         expect(e(409, 'POST_STARTED')).toMatch(/already started/);
