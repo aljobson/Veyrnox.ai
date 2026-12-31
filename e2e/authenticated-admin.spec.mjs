@@ -1,4 +1,4 @@
-import { test, expect, SYNTHETIC_USER } from './fixtures/authenticated-product.mjs';
+import { test, expect, SYNTHETIC_USER, SECOND_SYNTHETIC_USER } from './fixtures/authenticated-product.mjs';
 import { ACTION_ID, TITLE_ID } from './fixtures/access-product.mjs';
 import { ADMIN_IDS, adminReadFixtures, installAdminFixtures } from './fixtures/admin-product.mjs';
 
@@ -13,6 +13,67 @@ async function findQa(page) {
   await form.getByRole('textbox').fill(SYNTHETIC_USER.email);
   await form.getByRole('button', { name: 'Find', exact: true }).click();
 }
+
+test('Admin Affiliates preserves the reviewed rate on refresh and records an external payment against cleared sales', async ({ page }) => {
+  const creator = SECOND_SYNTHETIC_USER.id;
+  const date = '2026-10-01T00:00:00Z';
+  let rate = 1000, paid = 0;
+  const fixture = await installAdminFixtures(page, {
+    reads: { '/admin/affiliates': ({ searchParams }) => {
+      const history = searchParams.get('history') || 'sales';
+      return {
+        ok: true, permissions: ['affiliates', 'affiliates.write'], actor_user_id: SYNTHETIC_USER.id,
+        totals: {}, top_referrers: [], recent_rewards: [], as_of: '2026-11-01T00:00:00Z',
+        creator: searchParams.get('creator'), history, page: 0,
+        creators: [{ user_id: creator, email: SECOND_SYNTHETIC_USER.email, enabled: true, rate_bps: rate,
+          joined_at: date, referrals: 1, orders: 1, store_orders: 0, net_cents: 10000,
+          pending_cents: 0, balance_cents: 1000 - paid, paid_cents: paid }],
+        rows: history === 'sales'
+          ? [{ id: ACTION_ID, product: 'Test pack', channel: 'web', state: 'paid', paid_at: date,
+            available_at: '2026-10-15T00:00:00Z', gross_cents: 10000, net_cents: 10000, rate_bps: 1000, commission_cents: 1000 }]
+          : [{ id: ACTION_ID, reference: 'qa-payment', amount_cents: paid, recorded_at: '2026-11-01T00:00:00Z' }],
+      };
+    } },
+    routes: async args => {
+      if (!endpoint(args, '/affiliates')) return false;
+      expect(args.body).toEqual({ action: 'payment', creator, amount_cents: 325, reference: 'qa-payment', reason });
+      paid = args.body.amount_cents;
+      return args.json({ ok: true });
+    },
+  });
+  const button = name => page.getByRole('button', { name, exact: true });
+  await open(fixture, '/affiliates');
+  await button(SECOND_SYNTHETIC_USER.email).click();
+  const sales = page.getByRole('region', { name: 'Attributed purchases' });
+  await expect(sales).toContainText('Test pack');
+  await expect(sales).toContainText('$10.00');
+  await button('Change rate').click();
+  const input = page.getByLabel('Commission rate (%)');
+  await input.fill('15');
+  await page.getByLabel('Reason for the change').fill(reason);
+  rate = 1200;
+  await button('Refresh').click();
+  await expect(page.getByText(/commission rate changed to 12%/)).toBeVisible();
+  await expect(button('Save rate')).toBeDisabled();
+  await button('Cancel').click();
+  await button('Change rate').click();
+  await expect(input).toHaveValue('12');
+  await button('Cancel').click();
+  await expect(sales).toContainText('10%');
+  expect(adminWrites(fixture)).toEqual([]);
+
+  await button('Record payment').click();
+  await page.getByLabel(/Amount sent in USD/).fill('3.25');
+  await page.getByLabel(/Unique transfer reference/).fill('qa-payment');
+  await page.getByLabel('Reason for the change').fill(reason);
+  await page.getByLabel(/I already sent this payment/).check();
+  await button('Record payment').click();
+  const payments = page.getByRole('region', { name: 'Payment history' });
+  await expect(payments).toContainText('qa-payment');
+  await expect(payments).toContainText('$3.25');
+  await expect(page.getByText('$6.75', { exact: true })).toBeVisible();
+  expect(adminWrites(fixture)).toHaveLength(1);
+});
 
 test('Admin Cinema navigation opens the actual publication queue without any decision', async ({ page }) => {
   const fixture = await installAdminFixtures(page);
