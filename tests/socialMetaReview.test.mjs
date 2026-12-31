@@ -118,7 +118,7 @@ test('real post writer admits reviewer Post now and scheduling for each Meta pla
     const body={...(publishNow?{publishNow:true}:{scheduledAt}),globalText:'Local review test',idempotencyKey:'a'.repeat(20),accountIds:[accountId],media:[{mediaType:'image',jobId:brandId}]};
     const response=await POST(new Request('https://veyrnox.ai/api/v1/social/posts',{method:'POST',headers:{'content-type':'application/json','x-veyrnox-auth-id':scenario==='ordinary'?other:auth},body:JSON.stringify(body)}));
     const result=await response.json();
-    const allowed=scenario==='reviewer'||scenario==='free'&&publishNow;
+    const allowed=scenario==='reviewer';
     assert.equal(response.status,allowed?201:scenario==='free'?402:scenario==='missing_account'?404:400,`${network} ${publishNow?'now':'scheduled'} ${scenario}: ${JSON.stringify(result)}`);
     const write=calls.find(c=>c.name==='create_social_post');assert.equal(Boolean(write),allowed);
     if(write){assert.equal(write.args.p_auth_id,auth);assert.deepEqual(write.args.p_account_ids,[accountId]);if(!publishNow)assert.equal(write.args.p_scheduled_at,scheduledAt);}

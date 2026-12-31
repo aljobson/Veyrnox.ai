@@ -15,7 +15,7 @@ import { noteMusicRequest } from '../../../lib/musicWatch.mjs';
 // A Frozen account (Chargeback, #97): generating and buying are refused.
 export const ACCOUNT_PAUSED_COPY =
   'Your account is paused while we review a payment dispute, so generating and buying are unavailable. '
-  + 'Your library and downloads still work. Contact support@veyrnox.com to resolve it.';
+  + 'Your library and downloads still work. Contact support@veyrnox.ai to resolve it.';
 // A standing content strike (ADR-0083): generating waits out the hold; buying and the Library do not.
 export const ACCOUNT_ON_HOLD_COPY =
   'Generating is paused on your account for a few days after a content removal. '

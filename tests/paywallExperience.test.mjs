@@ -47,7 +47,7 @@ test('subscription launches have versioned consent, complete legal disclosures a
   assert.match(config, /"SUBSCRIPTIONS_ENABLED": "true"[\s\S]*"SUBSCRIPTIONS_ENABLED": "true"/);
   // ADR-0145: the Cinema switches are grouped and remain independently off.
   assert.ok(config.indexOf('\\"subscriptions\\":\\"false\\"') > -1 && config.indexOf('\\"subscriptions\\":\\"false\\"') < config.indexOf('\\"subscriptions\\":\\"true\\"'));
-  assert.match(config, /"VIOLATION_EMAIL_REPLY_TO": "support@veyrnox\.com"/);
+  assert.match(config, /"VIOLATION_EMAIL_REPLY_TO": "support@veyrnox\.ai"/);
   assert.doesNotMatch(config, /"SUBSCRIPTION_ALERT_EMAIL"/);
 });
 

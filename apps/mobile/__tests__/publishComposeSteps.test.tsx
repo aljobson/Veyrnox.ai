@@ -33,7 +33,7 @@ void [RN.Pressable, RN.TextInput, RN.Text, RN.View, RN.ScrollView, RN.StyleSheet
 let root: Root, alert: jest.SpyInstance;
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; brandStore.set(null); jest.clearAllMocks(); root = createRoot(); mockParams = {}; mockDocs.clear();
-    mockState = { brandRole: 'owner', plansEnabled: true, planTier: 'free', accounts: [{ id: 'a', network: 'instagram', display_name: 'Studio a', status: 'active', publishingEnabled: true, supportedMedia: ['image'], carousel: { min: 2, max: 10, types: ['image'] } }] };
+    mockState = { brandRole: 'owner', plansEnabled: true, planTier: 'publish', accounts: [{ id: 'a', network: 'instagram', display_name: 'Studio a', status: 'active', publishingEnabled: true, supportedMedia: ['image'], carousel: { min: 2, max: 10, types: ['image'] } }] };
     mockRequest.mockImplementation(async (path: string) => path.endsWith('/accounts') ? mockState : {});
     alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
 });
@@ -125,6 +125,7 @@ test('Publish this opens the posting screen, and Back leaves instead of showing 
 });
 test('a sent post releases the Back guard before it moves on', async () => {
     await start(); await tap('Creation one'); await tap('Studio a');
+    await press(root, t('publish.postnow2'));
     const send = buttons(root, t('publish.postnow2')).find(node => node.props.accessibilityState?.disabled !== undefined)!;
     await act(async () => send.props.onClick({ nativeEvent: {} }));
     await act(async () => alert.mock.calls[0][2].find((b: { onPress?: () => void }) => b.onPress).onPress());
@@ -135,6 +136,7 @@ test('Back waits while a post is sending, so its progress and any error stay in 
     let refuse!: (reason: Error) => void;
     await start(); await tap('Creation one'); await tap('Studio a');
     mockRequest.mockImplementation((path: string) => path.endsWith('/accounts') ? Promise.resolve(mockState) : new Promise((_, reject) => { refuse = reject; }));
+    await press(root, t('publish.postnow2'));
     const send = buttons(root, t('publish.postnow2')).find(node => node.props.accessibilityState?.disabled !== undefined)!;
     await act(async () => send.props.onClick({ nativeEvent: {} }));
     await act(async () => alert.mock.calls[0][2].find((b: { onPress?: () => void }) => b.onPress).onPress());
@@ -147,6 +149,7 @@ test('Publish this cannot be swiped away while the post is sending', async () =>
     mockParams = { jobId: 'one' }; await start(); await tap('Studio a');
     expect(mockGuard.on).toBe(false);
     mockRequest.mockImplementation((path: string) => path.endsWith('/accounts') ? Promise.resolve(mockState) : new Promise(() => {}));
+    await press(root, t('publish.postnow2'));
     const send = buttons(root, t('publish.postnow2')).find(node => node.props.accessibilityState?.disabled !== undefined)!;
     await act(async () => send.props.onClick({ nativeEvent: {} }));
     await act(async () => alert.mock.calls[0][2].find((b: { onPress?: () => void }) => b.onPress).onPress());

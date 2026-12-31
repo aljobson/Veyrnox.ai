@@ -180,7 +180,7 @@ test('the editor limits on the page are the editor\u2019s own', async () => {
 
 test('the Publish price matches the Publish page', async () => {
   assert.match(read('app/veyrnox/publish/page.js'), new RegExp(`id: 'publish', billingInterval: 'month', priceUsdCents: ${PUBLISH_MONTHLY_CENTS}\\b`));
-  assert.match(visibleText(await render()), /Scheduling needs the Publish Plan, \$15 a month/);
+  assert.match(visibleText(await render()), /Posting needs the Publish Plan, \$15 a month/);
 });
 
 test('the page promises video posting only where production allows it', async () => {

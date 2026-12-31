@@ -88,20 +88,8 @@ export default async function PublishPage() {
           <section className="mt-20 border-t-2 border-vx-fg pt-6" aria-labelledby="plans">
             <h2 id="plans" className="text-2xl font-black">{t('publish.plan.title')}</h2>
             <ul className="mt-6 grid gap-4 md:grid-cols-2">
-              <li className="flex flex-col border border-vx-border p-6">
-                <p className="text-sm font-semibold text-vx-fg-muted">{t('publish.plan.colFree')}</p>
-                <h3 className="mt-3 text-[44px] font-black leading-none">{money.format(0)}</h3>
-                <p className="mt-3 text-sm text-vx-fg-muted">{t('app.publish.plan.freeIncluded')}</p>
-                <ul className="my-6 space-y-3 border-t border-vx-border pt-5 text-sm text-vx-fg-body">
-                  <li><strong className="text-vx-fg">{t('publish.plan.rowAccounts')}:</strong> {t('app.publish.plan.unlimited')}</li>
-                  <li><strong className="text-vx-fg">{t('publish.plan.rowPostNow')}:</strong> {t('publish.plan.yes')}</li>
-                  <li><strong className="text-vx-fg">{t('publish.plan.rowScheduling')}:</strong> {t('publish.plan.no')}</li>
-                  <li><strong className="text-vx-fg">{t('publish.plan.rowAnalytics')}:</strong> {t('publish.plan.basic')}</li>
-                </ul>
-                <Link href="/app/publish" className={planButton}>{t('publish.cta')}</Link>
-              </li>
               {PUBLISH_PLANS.map((plan) => (
-                <li key={plan.id} className={`flex flex-col border p-6 ${plan.bestValue ? 'border-vx-accent' : 'border-vx-border'}`}>
+                <li key={plan.id} className={`flex flex-col border p-6 ${plan.bestValue ? 'border-vx-accent md:col-span-2' : 'border-vx-border'}`}>
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs font-semibold text-vx-accent">{t(`app.publish.plan.cadence.${plan.billingInterval}`)}</p>
                     {plan.bestValue && <span className="bg-vx-accent px-2.5 py-1 text-xs font-semibold text-black">{t('app.publish.plan.save')}</span>}

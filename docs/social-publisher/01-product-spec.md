@@ -2,10 +2,10 @@
 
 > **Flag values:** every flag state in this document is as of 2026-10-16. `wrangler.jsonc` is the source of truth (top-level `vars` is production, `env.staging` is staging); where this document and that file disagree, the file is right.
 
-> Current owner direction (14 October 2026): Free includes one connected social
-> account and Post now. The $15/month Publish Plan unlocks up to five connected
-> accounts, scheduling, analytics and the available advanced publishing tools.
-> This supersedes the earlier five-free-account decision below.
+> Current owner direction (31 December 2026): connecting accounts is free, with no
+> account limit (migration 0695). Posting, now or scheduled, needs the $15/month
+> Publish Plan, which also unlocks analytics and the available advanced publishing
+> tools. This supersedes the earlier free-posting and account-limit decisions below.
 
 
 > **As of 2026-10-08 (repo `main` at `bee1ea4f`, which includes PR #637 and #638).** §1.1 to §1.6 are the original product vision and
@@ -178,9 +178,9 @@ account. See §1.10.
 
 ## 1.8 Entitlement / plan model
 
-**Current owner decision (14 October 2026):** Free includes one active account
-per user across owned brands and Post now. The $15/month Publish Plan unlocks
-up to five accounts, scheduling, 366-day analytics history and best-time recommendations. The old $19/five-account and $4-extra-account
+**Current owner decision (31 December 2026):** accounts can be connected without a
+plan and without a limit (migration 0695). The $15/month Publish Plan unlocks
+posting, now or scheduled, 366-day analytics history and best-time recommendations. The old $19/five-account and $4-extra-account
 proposal is superseded; [ADR-0062](../adr/0062-veyrnox-publish-entitlement-model.md)
 and [ADR-0063](../adr/0063-veyrnox-publish-plan-pricing.md) retain that history and
 record the owner's amendment. Future paid entitlement stays independent of the
@@ -241,7 +241,7 @@ acceptance records in this folder.
 | Analytics dashboard | Built for Instagram, YouTube and TikTok (0188, 0190). X and LinkedIn analytics are not built. Twitch: the sweep collects the latest 20 videos with their own view counts (only while the extended switch and `PUBLISH_ANALYTICS_ENABLED` are on; no channel follower or subscriber totals), and the dashboard shows them as a Videos tile, a Views tile and a views-only table (#642, merged 2026-10-08; not yet seen against a real Twitch account). Facebook, Threads, Pinterest, Bluesky and Business Profile analytics are not built. |
 | Best time to post and posting frequency | Built as a weekly cached aggregate (0191) shown on the analytics page. It is not offered inside the composer. |
 | Approval workflow with reviewers, competitors, SmartLinks, hashtag tracker, inbox, flows, ads, reports | Not built on 2026-10-08. Since then built, except competitors and the hashtag tracker: see the 2026-10-16 update below. |
-| Publish Plan | Built (0293, 0298); `PUBLISH_RUNTIME_FLAGS.plans` is `"true"` in production as of 2026-10-16: $15/month for up to five accounts, scheduling, 366-day analytics history and best-time recommendations. Free includes one account and Post now. |
+| Publish Plan | Built (0293, 0298); `PUBLISH_RUNTIME_FLAGS.plans` is `"true"` in production as of 2026-10-16: $15/month for posting, now or scheduled, 366-day analytics history and best-time recommendations. Accounts can be connected without it, with no limit (0695). |
 | Publish switches for the new networks | `PUBLISH_EXTENDED_NETWORKS_ENABLED`: `"false"` in production, `"true"` on staging (PR #638, 2026-10-08). It gates new connections and new post creation only; targets already queued can finish. `PUBLISH_ENABLED` must also be true. |
 
 **Update 2026-10-16 (migrations through 0326, `wrangler.jsonc`).** Publish is open in production (`PUBLISH_ENABLED` `"true"`) for `PUBLISH_RELEASED_NETWORKS` = `youtube,linkedin,twitter,tiktok`; the extended networks, device uploads and native video destinations are off there. Built since the table above, and enabled in production through `PUBLISH_RUNTIME_FLAGS`:

@@ -19,6 +19,10 @@ const SECTIONS: Record<string, string> = {
     account: '/account',
     publish: '/publish',
     'video-agent': '/create/agent',
+    // The App Store custom product pages open the app on these three.
+    music: '/music',
+    editor: '/editor',
+    oddlings: '/oddlings',
 };
 
 const PUBLISH_SECTIONS: Record<string, string> = {

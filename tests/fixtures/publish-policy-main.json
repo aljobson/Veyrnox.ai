@@ -6,13 +6,13 @@
     "app/veyrnox/app/publish/page.js"
   ],
   "messages": {
-    "app.publish.plan.freeIncluded": "Connect supported social accounts and post now.",
+    "app.publish.plan.freeIncluded": "Connect your accounts for free. Posting needs the Publish Plan.",
     "app.publish.plan.accountsFeature": "✓ Connect supported social accounts",
     "app.publish.plan.historyFeature": "✓ Cross-account analytics and 12 months of history",
     "app.publish.plan.billing": "Billing in USD. Tax is calculated at checkout. Cancel any time.",
     "app.publish.plan.save": "Save 30%",
     "app.publish.uploads.limits": "JPG, PNG or WebP up to 20 MB. MP4 up to 100 MB. Uploading uses no generation credits. Files stay in your Publish uploads until removed.",
-    "app.publish.connect.freeIncluded": "Free includes one connected account and Post now.",
+    "app.publish.connect.freeIncluded": "Connect your accounts for free. Posting needs the Publish Plan.",
     "app.publish.connect.intro": "Choose a platform to connect. Facebook uses Pages and Google Business Profile uses business locations. TikTok delivers a draft to your inbox. Twitch connects for video statistics.",
     "app.publish.connect.confirmBody": "Scheduled posts to this account will stop going out. You can reconnect it any time."
   }
