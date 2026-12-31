@@ -318,6 +318,37 @@ test('an unreachable runner is logged but healthy, and the timeout still refunds
         assert.deepEqual(lines, [`[editor-render-sweep] runner states unavailable: ${reason}`]);
     }
 });
+test('a sweep with no submitted job never asks the runner for states, and still refunds and cleans up', async () => {
+    const REFUNDED = '44444444-4444-4444-8444-444444444444';
+    const settled = (id, state) => ({ ...waiting(id, 10), state });
+    for (const [batch, expected] of [
+        [[], { cancelled: [], cleaned: [], refunds: [] }],
+        [[settled(ID, 'FAILED'), settled(REFUNDED, 'REFUNDED')], { cancelled: [ID], cleaned: [ID, REFUNDED], refunds: [ID] }],
+    ]) {
+        const cancelled = [], cleaned = [];
+        let asked = 0;
+        const { beats, lines, refunds, result } = await reportedSweep(batch, {
+            // The default fixture drops REFUNDED rows; production returns those still waiting for cleanup.
+            jobs: async () => batch.map(j => structuredClone(j)),
+            runner: {
+                states: async () => { asked++; return { ok: true, data: { runs: {} } }; },
+                cancel: async id => { cancelled.push(id); return { ok: true }; },
+            },
+            rpc: async (name, args) => { if (name === 'cleanup_server_render') cleaned.push(args.p_job_id); },
+        });
+        assert.equal(asked, 0);
+        assert.deepEqual({ cancelled, cleaned, refunds }, expected);
+        assert.deepEqual(result, { checked: batch.length, refunded: expected.refunds.length, errors: 0 });
+        assert.deepEqual(beats, [true]);
+        assert.deepEqual(lines, []);
+    }
+});
+test('a submitted job is still looked up on the runner, alone', async () => {
+    const asked = [];
+    await reportedSweep([waiting(ID, 10), { ...waiting(OTHER, 10), state: 'FAILED' }], { runner: {
+        states: async ids => { asked.push(ids); return { ok: true, data: { runs: {} } }; }, cancel: async () => ({ ok: true }) } });
+    assert.deepEqual(asked, [[ID]]);
+});
 test('each sweep ignores the other orchestrators, and the editor sweep is off by default', async () => {
     const w = world(); await w.handlers.create(request());
     assert.deepEqual(await sweepEditorServerRender({ deps: w.deps }), { checked: 0, refunded: 0 });
