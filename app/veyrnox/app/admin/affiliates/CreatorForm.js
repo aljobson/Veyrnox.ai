@@ -10,10 +10,14 @@ const hundredths = value => Math.round(Number(value) * 100);
 
 export function CreatorForm({ action, creator, offline, cancel, saved }) {
   const mutation = useAdminMutation('/admin/affiliates', saved);
-  const [rate,setRate] = useState(creator ? creator.rate_bps / 100 : '');
+  // An MFA verification or manual refresh can update the creator while this draft is open.
+  const [originalRate] = useState(creator?.rate_bps);
+  const [rate,setRate] = useState(creator ? originalRate / 100 : '');
+  const rateChanged = action === 'rate' && creator.rate_bps !== originalRate;
   const payment = action === 'payment';
   function submit(event) {
     event.preventDefault();
+    if (rateChanged) return;
     const form = new FormData(event.currentTarget);
     const body = { action, reason: form.get('reason').trim() };
     if (action === 'enroll') body.email = form.get('email').trim();
@@ -23,7 +27,7 @@ export function CreatorForm({ action, creator, offline, cancel, saved }) {
       body.reference = form.get('reference').trim();
     } else {
       body.rate_bps = hundredths(rate);
-      if (creator) body.expected_rate = creator.rate_bps;
+      if (creator) body.expected_rate = originalRate;
     }
     mutation.save(body);
   }
@@ -55,9 +59,11 @@ export function CreatorForm({ action, creator, offline, cancel, saved }) {
       {payment && <label className="flex items-center gap-3 sm:col-span-2">
         <input type="checkbox" required className="size-5" />I already sent this payment to the creator.
       </label>}
-      <p className="text-sm text-vx-fg-muted sm:col-span-2">Verify your authenticator below within five minutes of saving.</p>
+      {rateChanged
+        ? <p role="alert" className="text-sm text-vx-danger sm:col-span-2">The commission rate changed to {creator.rate_bps / 100}%. Cancel and reopen the form to review it before saving.</p>
+        : <p className="text-sm text-vx-fg-muted sm:col-span-2">Verify your authenticator below within five minutes of saving.</p>}
       <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <button className={adminControl + ' border-vx-accent text-vx-accent'} disabled={offline || (action === 'rate' && hundredths(rate) === creator.rate_bps)}>
+        <button className={adminControl + ' border-vx-accent text-vx-accent'} disabled={offline || rateChanged || (action === 'rate' && hundredths(rate) === originalRate)}>
           {mutation.pending ? 'Saving…' : labels[action]}
         </button>
         <button type="button" className={adminControl} onClick={cancel}>Cancel</button>
