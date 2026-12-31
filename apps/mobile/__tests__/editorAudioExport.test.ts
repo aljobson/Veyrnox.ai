@@ -85,6 +85,15 @@ test('a cancel before the sound is written opens nothing and keeps no spool', as
     expect(release).toHaveBeenCalledWith('mixed-audio');
 });
 
+test('a tap on Cancel is heard while a long sound file is written', async () => {
+    const source = pcm(Array.from({ length: 48_000 * 2 * 4 }, () => 0)), disk = files(source.bytes), controller = new AbortController();
+    const tap = setTimeout(() => controller.abort(), 0);
+    await expect(exportEditorWav({ timeline: webSequenceV3(), signal: controller.signal }, { prepareAudio: mixed(source.artifact), ...disk, release: jest.fn(async () => undefined) }))
+        .resolves.toEqual({ ok: false, code: 'cancelled' });
+    clearTimeout(tap);
+    expect(disk.reads.length).toBeLessThan(4); expect(disk.discard).toHaveBeenCalledTimes(1);
+});
+
 test('a cancel part-way through removes the unfinished sound file', async () => {
     const source = pcm(new Array(48_000 * 2 * 2).fill(.1)), disk = files(source.bytes), controller = new AbortController();
     const createWave = () => { const wave = disk.createWave(); return { ...wave, write: async (piece: Uint8Array) => { await wave.write(piece); if (piece.length > 44) controller.abort(); } }; };

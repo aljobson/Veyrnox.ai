@@ -102,6 +102,9 @@ export async function exportEditorWav(request: EditorAudioExportRequest, depende
             if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
             done += piece.byteLength;
             request.onProgress?.(.7 + .3 * Math.min(1, done / mix.size));
+            // Reading and writing block, so let the screen draw the progress and take a tap on Cancel.
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (controller.signal.aborted) return { ok: false, code: 'cancelled' };
         }
         const size = wave.finish(), uri = wave.uri;
         wave = null;

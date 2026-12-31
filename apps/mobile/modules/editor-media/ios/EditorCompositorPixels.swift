@@ -153,7 +153,7 @@ extension EditorCompositor {
     return graded.map { Float($0) / 255 }.withUnsafeBufferPointer { Data(buffer: $0) } as NSData
   }
 
-  private static func pixelAdjusted(_ image: CGImage, smart: [String: Any]?, colour: [String: Any]?) -> CGImage? {
+  static func pixelAdjusted(_ image: CGImage, smart: [String: Any]?, colour: [String: Any]?) -> CGImage? {
     let denoise = number(smart?["denoise"]) ?? 0, keyEnabled = smart?["keyEnabled"] as? Bool == true
     let light = number(smart?["light"]) ?? 0
     guard denoise != 0 || keyEnabled || light != 0 || colour != nil else { return image }

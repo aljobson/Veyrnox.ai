@@ -6,12 +6,14 @@ import { useRef,useState } from 'react';
 import { Button } from '../Button';
 import { ANIMATIONS } from '../../_lib/editorSequenceValidation.mjs';
 import { evaluatedTransform,COMBOS,EASINGS,motionPreset,parameterKeyframe } from '../../_lib/editorAnimation.mjs';
+import { TEXT_REVEALS } from '../../_lib/editorMotionRecipes.mjs';
 import { NumberControl,SelectControl } from './EditorFields';
 export function AnimationControls({item,onChange}) {
   const { t } = useI18n();
+    const options=typeof item.text==='string'?ANIMATIONS:ANIMATIONS.filter(name=>!TEXT_REVEALS.includes(name));
     const a=item.animation || {in:'none',out:'none',duration:15},set=(key,value)=>onChange({animation:{...a,[key]:value}});
     return <details><summary className="cursor-pointer text-xs font-bold">{t("app.editor.animation.title")}</summary><div className="mt-2 space-y-2">
-        <SelectControl label={t("app.editor.animation.in")} value={a.in} options={ANIMATIONS} onChange={v=>set('in',v)} /><SelectControl label={t("app.editor.animation.out")} value={a.out} options={ANIMATIONS} onChange={v=>set('out',v)} />
+        <SelectControl label={t("app.editor.animation.in")} value={a.in} options={options} onChange={v=>set('in',v)} /><SelectControl label={t("app.editor.animation.out")} value={a.out} options={options} onChange={v=>set('out',v)} />
         <NumberControl label={t("app.editor.animation.duration")} value={a.duration/30} min={1/30} max={4} onChange={n=>set('duration',Math.round(n*30))} />
         <SelectControl label={t("app.editor.animation.combo")} value={a.combo||'none'} options={COMBOS} onChange={v=>set('combo',v)} />
         {(a.combo && a.combo!=='none') && <><NumberControl label={t("app.editor.animation.period")} value={(a.period||60)/30} min={1/30} max={600} onChange={n=>set('period',Math.round(n*30))} /><NumberControl label={t("app.editor.animation.strength")} value={(a.amount??.5)*100} min={0} max={100} onChange={n=>set('amount',n/100)} /></>}

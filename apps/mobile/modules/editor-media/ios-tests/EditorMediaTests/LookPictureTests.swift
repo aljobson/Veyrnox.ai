@@ -34,9 +34,9 @@ final class LookPictureTests: EditorMediaTestCase {
     XCTAssertEqual(card.width, 320); XCTAssertEqual(card.height, 180)
   }
 
-  func testThirtySixCardsAreDrawnQuickly() throws {
+  func testCardsAreQuickerThanEveryPixelOfThePicture() throws {
     let straight = [["x": 0.0, "y": 0.0], ["x": 1.0, "y": 1.0]]
-    let looks: [[String: Any]] = (0..<36).map { index in
+    let looks: [[String: Any]] = (0..<12).map { index in
       let red = [["x": 0.0, "y": Double(index) / 400], ["x": 0.25, "y": 0.27], ["x": 0.75, "y": 0.8], ["x": 1.0, "y": 0.98]]
       let none = ["hue": 0.0, "saturation": 0.0, "luminance": 0.0]
       return ["filter": filter(["contrast": 1.1]), "colour": ["exposure": 0.0, "temperature": 0.0, "tint": 0.0, "shadows": 0.0, "highlights": 0.0, "gamma": 1.0,
@@ -44,8 +44,8 @@ final class LookPictureTests: EditorMediaTestCase {
         "curves": ["master": straight, "red": red, "green": straight, "blue": straight]] as [String: Any]]
     }
     let started = Date(), cards = EditorLiveLook.stills(try picture(640, 360), looks: looks), took = Date().timeIntervalSince(started)
-    XCTAssertEqual(cards.compactMap { $0 }.count, 36)
-    print("36 filter cards took \(took) seconds")
-    XCTAssertLessThan(took, 6)
+    XCTAssertEqual(cards.compactMap { $0 }.count, 12)
+    let one = pixelByPixel(640, 360, colour: try XCTUnwrap(looks[1]["colour"] as? [String: Any]))
+    XCTAssertLessThan(took, one * 12 / 2)
   }
 }

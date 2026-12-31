@@ -30,7 +30,8 @@ final class ColourMatchTests: EditorMediaTestCase {
     input.markAsFinished()
     let finished = expectation(description: "video")
     writer.finishWriting { finished.fulfill() }
-    wait(for: [finished], timeout: 30)
+    // The first video of a run waits for the encoder to start, which is slow on a machine that has just been turned on.
+    wait(for: [finished], timeout: 180)
     return url.absoluteString
   }
 

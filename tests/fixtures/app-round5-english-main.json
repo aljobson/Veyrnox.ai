@@ -122,7 +122,7 @@
   {
     "area": "animation",
     "name": "AnimationControls",
-    "text": "AnimationAnimation innonefadeslide-leftslide-rightslide-upslide-downzoomspinbouncewipe-leftwipe-rightwipe-upwipe-downpopdropshrinkrisegrowtwirlelasticstompimpactliftgentlewordslettersAnimation outnonefadeslide-leftslide-rightslide-upslide-downzoomspinbouncewipe-leftwipe-rightwipe-upwipe-downpopdropshrinkrisegrowtwirlelasticstompimpactliftgentlewordslettersAnimation duration (seconds)Combo animationnonefloatpulsespindriftswaywobblebouncebreathependulumshakejitterorbitheartbeatflickercamera-incamera-outcamera-leftcamera-rightcamera-upcamera-downglide-leftglide-rightCombo period (seconds)Combo strength (%)"
+    "text": "AnimationAnimation innonefadeslide-leftslide-rightslide-upslide-downzoomspinbouncewipe-leftwipe-rightwipe-upwipe-downpopdropshrinkrisegrowtwirlelasticstompimpactliftgentleAnimation outnonefadeslide-leftslide-rightslide-upslide-downzoomspinbouncewipe-leftwipe-rightwipe-upwipe-downpopdropshrinkrisegrowtwirlelasticstompimpactliftgentleAnimation duration (seconds)Combo animationnonefloatpulsespindriftswaywobblebouncebreathependulumshakejitterorbitheartbeatflickercamera-incamera-outcamera-leftcamera-rightcamera-upcamera-downglide-leftglide-rightCombo period (seconds)Combo strength (%)"
   },
   {
     "area": "animation",

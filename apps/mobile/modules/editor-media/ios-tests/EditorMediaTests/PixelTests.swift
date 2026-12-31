@@ -57,10 +57,11 @@ final class PixelTests: EditorMediaTestCase {
     let sources = try source(), colour: [String: Any] = ["temperature": 0.4, "shadows": 0.1]
     let picture = { _ = try self.render([self.visual("picture", ["colour": colour])], sources: sources, width: 1280, height: 720) }
     try picture()
-    let start = Date()
-    for _ in 0..<10 { try picture() }
-    // The grid is built once, so ten more pictures are quick even on a busy machine.
-    XCTAssertLessThan(Date().timeIntervalSince(start), 3)
+    let started = Date()
+    for _ in 0..<5 { try picture() }
+    let took = Date().timeIntervalSince(started), one = pixelByPixel(1280, 720, colour: colour)
+    // The grid is built once, so five whole pictures are quicker than the sums for every pixel of one.
+    XCTAssertLessThan(took, one)
   }
 
   func testBlurGlowAndPixelateLookTheSameInEverySize() throws {

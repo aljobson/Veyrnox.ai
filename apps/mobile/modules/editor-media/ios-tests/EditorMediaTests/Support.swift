@@ -103,6 +103,14 @@ class EditorMediaTestCase: XCTestCase {
     return result
   }
 
+  /// The seconds this machine needs for the colour sums of every pixel, from a sample. Speed is compared with
+  /// this and not with a clock, because a machine without a graphics chip is many times slower.
+  func pixelByPixel(_ width: Int, _ height: Int, colour: [String: Any]) -> TimeInterval {
+    let sample = makeImage(240, 160) { x, y in (Int(x * 255), Int(y * 255), 120, 255) }, started = Date()
+    XCTAssertNotNil(EditorCompositor.pixelAdjusted(sample, smart: nil, colour: colour))
+    return Date().timeIntervalSince(started) * Double(width * height) / Double(240 * 160)
+  }
+
   func render(_ visuals: [[String: Any]], texts: [[String: Any]] = [], sources: [String: String],
               width: Int = 120, height: Int = 120) throws -> Picture {
     let result = try answer(visuals, texts: texts, sources: sources, width: width, height: height)
