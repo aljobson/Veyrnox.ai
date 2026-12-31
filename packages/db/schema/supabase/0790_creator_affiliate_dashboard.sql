@@ -73,11 +73,11 @@ GRANT EXECUTE ON FUNCTION public.creator_affiliate_dashboard(TEXT,TEXT,INTEGER) 
 DO $$
 DECLARE
     v_cur oid := to_regprocedure('public.telemetry_path_allowed(text)');
-    v_pre oid := to_regprocedure('public.telemetry_path_allowed_pre_0789(text)');
+    v_pre oid := to_regprocedure('public.telemetry_path_allowed_pre_0790(text)');
     v_0787_sha256 CONSTANT text := '2bc8ee54731a56442b27e223245b25688642dcb55beac75adfbe14da4aa4c760';
-    v_0789_sha256 CONSTANT text := 'f98dc5e2a858ff82e1d52a7685555c7f966e243076e9b773cd578fda4a7ed852';
+    v_0790_sha256 CONSTANT text := 'ed6d85551eef703434923e4ce8f3ed987447e8f0f1c6385f434cafd3e72c80e4';
 BEGIN
-    -- Only accept the 0787 head (first run) or an already-rebuilt 0789 head (replay).
+    -- Only accept the 0787 head (first run) or an already-rebuilt 0790 head (replay).
     IF v_cur IS NULL OR to_regprocedure('public.telemetry_path_allowed_pre_0787(text)') IS NULL THEN
         RAISE EXCEPTION 'Broken telemetry allowlist chain';
     END IF;
@@ -86,7 +86,7 @@ BEGIN
         SELECT 1 FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang
          WHERE p.oid = v_cur
            AND encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') =
-               CASE WHEN v_pre IS NULL THEN v_0787_sha256 ELSE v_0789_sha256 END
+               CASE WHEN v_pre IS NULL THEN v_0787_sha256 ELSE v_0790_sha256 END
            AND p.proowner = current_user::regrole
            AND l.lanname = 'sql' AND p.prokind = 'f'
            AND p.prorettype = 'boolean'::regtype AND NOT p.proretset
@@ -105,14 +105,14 @@ BEGIN
 
     IF v_pre IS NULL THEN
         ALTER FUNCTION public.telemetry_path_allowed(text)
-            RENAME TO telemetry_path_allowed_pre_0789;
+            RENAME TO telemetry_path_allowed_pre_0790;
     END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.telemetry_path_allowed(p_path text)
 RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
     SELECT p_path IN ('/api/v1/affiliate','/app/account/affiliate')
-        OR public.telemetry_path_allowed_pre_0789(p_path)
+        OR public.telemetry_path_allowed_pre_0790(p_path)
 $$;
 REVOKE ALL ON FUNCTION public.telemetry_path_allowed(text) FROM PUBLIC, anon, authenticated, service_role;
 COMMIT;

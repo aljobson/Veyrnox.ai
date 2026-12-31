@@ -113,7 +113,7 @@ Enrolled creators open **Account → Affiliate dashboard** at `/app/account/affi
 USD separately from Credit rewards. Monthly totals use UTC purchase dates and include pending commission, adjusted for reversals. A payment
 date is when an owner recorded the transfer. The dashboard cannot move money or change the rate.
 
-Migration `0789_creator_affiliate_dashboard` reuses the admin accounting views. The service-only function takes the verified account identity
+Migration `0790_creator_affiliate_dashboard` reuses the admin accounting views. The service-only function takes the verified account identity
 from the gateway and resolves its creator internally. The account screen requests only a membership flag. The full report omits buyer and
 admin identities, transfer references, internal IDs and notes. A zero rate preserves history. Frozen, deleted and unenrolled accounts receive
 no financial data. The referral switch and account read limit apply to both reads.

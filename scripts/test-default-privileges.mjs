@@ -30,6 +30,7 @@ const BROWSER_CALLABLE = new Set([
     'public.spend_watch_status()',              // 0444, anon: spend-watch; verdict only, no figures (ADR-0328)
     'public.unknown_jobs_status()',             // 0688, anon: staff alert; two fixed words, no figures (ADR-0401)
     'public.recovery_status()',                 // 0131, anon: recovery-health
+    'public.rest_mfa_guard()',                  // 0789, every API role: PostgREST runs it before each request
     // ADR-0245 film studio cloud
     // ADR-0361 required client-version overloads; legacy signatures delegate with 4.
     'public.save_music_beat_project(uuid,integer,text,text,text,text,integer)',
