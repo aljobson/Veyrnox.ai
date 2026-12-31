@@ -6,6 +6,7 @@
 BEGIN;
 
 ALTER TABLE public.social_publish_autolists ADD COLUMN IF NOT EXISTS caption_by_user_id UUID REFERENCES public.users(id) ON DELETE RESTRICT;
+CREATE INDEX IF NOT EXISTS social_publish_autolists_caption_by_idx ON public.social_publish_autolists(caption_by_user_id);
 COMMENT ON COLUMN public.social_publish_autolists.created_by_user_id IS
   'Who set the feed address. Its posts carry their name.';
 COMMENT ON COLUMN public.social_publish_autolists.caption_by_user_id IS
