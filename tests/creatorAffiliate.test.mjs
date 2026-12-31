@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { createElement } from 'react';
+import messages from '../lib/i18n/messages/app/en/account.mjs';
 import { fixture } from './helpers/publicSiteRender.mjs';
 
 register('data:text/javascript,' + encodeURIComponent("export async function resolve(s,c,next){return next(s==='next/server'?'next/server.js':s,c)}"));
@@ -68,14 +69,14 @@ test('creator reads use verified identity, never accept an account selector, and
 
 const root = 'app/veyrnox/app/account/affiliate/';
 const render = (view, data) => {
-  const f=fixture('en','/app/account/affiliate',{signedIn:true});
+  const f=fixture('en','/app/account/affiliate',{messages,signedIn:true});
   const { AffiliateReport }=f.load(root+'AffiliateReport.js');
   return f.render(createElement(AffiliateReport,{report:data,view,page:0}));
 };
 test('the account entry is private to enrolled creators', () => {
   for (const enrolled of [false,true]) {
     const file=root+'AffiliateEntry.js';
-    const f=fixture('en','/app/account',{signedIn:true,states:{[file]:[enrolled]},moduleMocks:{'../../../_lib/gateway':{}}});
+    const f=fixture('en','/app/account',{messages,signedIn:true,states:{[file]:[enrolled]},moduleMocks:{'../../../_lib/gateway':{}}});
     assert.equal(f.render(createElement(f.load(file).AffiliateEntry)).includes('href="/app/account/affiliate"'),enrolled);
   }
 });

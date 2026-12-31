@@ -68,4 +68,51 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.creator_affiliate_dashboard(TEXT,TEXT,INTEGER) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.creator_affiliate_dashboard(TEXT,TEXT,INTEGER) TO service_role;
+
+-- Register only the fixed page and API paths for aggregate telemetry.
+DO $$
+DECLARE
+    v_cur oid := to_regprocedure('public.telemetry_path_allowed(text)');
+    v_pre oid := to_regprocedure('public.telemetry_path_allowed_pre_0789(text)');
+    v_0787_sha256 CONSTANT text := '2bc8ee54731a56442b27e223245b25688642dcb55beac75adfbe14da4aa4c760';
+    v_0789_sha256 CONSTANT text := 'f98dc5e2a858ff82e1d52a7685555c7f966e243076e9b773cd578fda4a7ed852';
+BEGIN
+    -- Only accept the 0787 head (first run) or an already-rebuilt 0789 head (replay).
+    IF v_cur IS NULL OR to_regprocedure('public.telemetry_path_allowed_pre_0787(text)') IS NULL THEN
+        RAISE EXCEPTION 'Broken telemetry allowlist chain';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang
+         WHERE p.oid = v_cur
+           AND encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') =
+               CASE WHEN v_pre IS NULL THEN v_0787_sha256 ELSE v_0789_sha256 END
+           AND p.proowner = current_user::regrole
+           AND l.lanname = 'sql' AND p.prokind = 'f'
+           AND p.prorettype = 'boolean'::regtype AND NOT p.proretset
+           AND p.provolatile = 'i' AND NOT p.prosecdef AND NOT p.proisstrict
+           AND NOT p.proleakproof AND p.proparallel = 'u'
+           AND p.proargnames = ARRAY['p_path'] AND p.pronargdefaults = 0
+           AND p.proconfig = ARRAY['search_path=""']
+           AND p.proacl IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM aclexplode(p.proacl)
+                WHERE grantee <> p.proowner OR privilege_type <> 'EXECUTE' OR is_grantable
+           )
+    ) THEN
+        RAISE EXCEPTION 'Telemetry allowlist drift or later wrapper at %', v_cur::regprocedure;
+    END IF;
+
+    IF v_pre IS NULL THEN
+        ALTER FUNCTION public.telemetry_path_allowed(text)
+            RENAME TO telemetry_path_allowed_pre_0789;
+    END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.telemetry_path_allowed(p_path text)
+RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+    SELECT p_path IN ('/api/v1/affiliate','/app/account/affiliate')
+        OR public.telemetry_path_allowed_pre_0789(p_path)
+$$;
+REVOKE ALL ON FUNCTION public.telemetry_path_allowed(text) FROM PUBLIC, anon, authenticated, service_role;
 COMMIT;
