@@ -32,10 +32,15 @@ test('the support address is the one the phone app already uses', () => {
 });
 
 test('nothing a customer reads gives the old support address', () => {
-  const filesWith = (address) => spawnSync('git', ['grep', '-lF', address, '--',
-    'app', 'lib', 'components', 'public/.well-known', 'apps/mobile/src', 'wrangler.jsonc'],
-  { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
-  assert.ok(filesWith('support@veyrnox.ai').length > 50, 'the search reads the customer-facing files');
+  // git grep, because reading every file here takes far longer. --untracked also covers files not committed yet.
+  const filesWith = (address) => {
+    const search = spawnSync('git', ['grep', '--untracked', '-lF', address, '--',
+      'app', 'lib', 'components', 'public/.well-known', 'apps/mobile/src', 'wrangler.jsonc'],
+    { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+    assert.ok(search.status === 0 || search.status === 1, `git grep could not run: ${search.error?.message ?? search.stderr}`);
+    return search.stdout.split('\n').filter(Boolean);
+  };
+  assert.ok(filesWith(ENTITY.supportEmail).includes('app/legal/_lib/entity.js'), 'the search finds the current address');
   assert.deepEqual(filesWith('support@veyrnox.com'), []);
 });
 
