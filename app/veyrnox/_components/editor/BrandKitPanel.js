@@ -2,12 +2,11 @@
 import { useState } from 'react';
 import { helperCopy } from '../../../../lib/i18n/helperCopy.mjs';
 import { useI18n } from '../../../../components/I18nProvider';
-import { emptyBrandKit, brandKitProblem, normalizeBrandKit, brandTextStyleSize } from '../../../../lib/editorShared';
+import { emptyBrandKit, brandKitProblem, normalizeBrandKit, brandTextStyleFrom, brandTextStyleSize } from '../../../../lib/editorShared';
 import { BrandKitFields, BrandPaletteFields, BrandFieldError, brandField as field } from './BrandKitFields';
 import { BrandAssetPicker } from './BrandAssetPicker';
 import { Button } from '../Button';
 import { useEditorResource } from './useEditorResource';
-import { TEXT_DEFAULTS } from '../../_lib/editorSequenceValidation.mjs';
 import { addSequenceText } from '../../_lib/editorSequence.mjs';
 
 // `apply` is absent outside the editor (the Brand kit page): canvas swatches, text-style inserts and saving a selected text as a style need a timeline, so they are hidden.
@@ -41,6 +40,11 @@ export function BrandKitPanel({ project, item, frame, disabled, apply, onSelect,
     const result = await resource.mutate({ expected_version: resource.data.version, kit: kitToSave }, 'PUT');
     if (result) { resource.setData(result); setStatus({ source: result, text: t('app.editor.brand.saved') }); }
   }
+  function saveStyle() {
+    const preset = brandTextStyleFrom(name, item);
+    setStatus(preset.error ? { source: resource.data, text: preset.error } : null);
+    if (!preset.error) set('textStyles', [...kit.textStyles, preset]);
+  }
   function insertStyle(preset) {
     const next = apply(timeline => addSequenceText(timeline, { text: preset.name, size: brandTextStyleSize(preset.size), style: preset.style, start: Math.min(frame, 17910), len: 90 }));
     if (next) onSelect({ track: 'text', id: `t${next.seq}` });
@@ -61,7 +65,7 @@ export function BrandKitPanel({ project, item, frame, disabled, apply, onSelect,
       {apply && <>
         <input aria-label={t('app.editor.brand.styleName')} className={field} value={name} maxLength={80} onChange={e => setName(e.target.value)} />
         <Button type="button" className="min-h-11" size="sm" disabled={!item?.text || kit.textStyles.length >= 12 || !name.trim()}
-          onClick={() => set('textStyles', [...kit.textStyles, { name: name.trim(), size: item.size, style: { ...TEXT_DEFAULTS, ...item.style } }])}>
+          onClick={saveStyle}>
           {t('app.editor.brand.saveStyle')}
         </Button>
       </>}

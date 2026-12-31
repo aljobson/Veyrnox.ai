@@ -8006,6 +8006,7 @@ export default {
   "editorText.lowerThirdSample": "Nombre\nTu cargo",
   "editorText.font": "Fuente",
   "editorText.sansSerif": "Sin remates",
+  "editorText.rounded": "Redondeada",
   "editorText.serif": "Con remates",
   "editorText.monospace": "Monoespaciada",
   "editorText.customFont": "Fuente personalizada",

@@ -8006,6 +8006,7 @@ export default {
   "editorText.lowerThirdSample": "Nom\nVotre rôle",
   "editorText.font": "Police",
   "editorText.sansSerif": "Sans empattement",
+  "editorText.rounded": "Arrondie",
   "editorText.serif": "Avec empattement",
   "editorText.monospace": "Chasse fixe",
   "editorText.customFont": "Police personnalisée",

@@ -8098,6 +8098,7 @@ export default {
   "editorText.lowerThirdSample": "Имя\nВаша должность",
   "editorText.font": "Шрифт",
   "editorText.sansSerif": "Без засечек",
+  "editorText.rounded": "Скруглённый",
   "editorText.serif": "С засечками",
   "editorText.monospace": "Моноширинный",
   "editorText.customFont": "Пользовательский шрифт",

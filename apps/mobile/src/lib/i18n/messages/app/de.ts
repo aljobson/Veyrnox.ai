@@ -7910,6 +7910,7 @@ export default {
   "editorText.lowerThirdSample": "Name\nDeine Rolle",
   "editorText.font": "Schriftart",
   "editorText.sansSerif": "Serifenlos",
+  "editorText.rounded": "Gerundet",
   "editorText.serif": "Mit Serifen",
   "editorText.monospace": "Nichtproportional",
   "editorText.customFont": "Eigene Schrift",

@@ -5,6 +5,7 @@ export default {
     "editorText.lowerThirdSample": "Name\nYour role",
     "editorText.font": "Font",
     "editorText.sansSerif": "Sans serif",
+    "editorText.rounded": "Rounded",
     "editorText.serif": "Serif",
     "editorText.monospace": "Monospace",
     "editorText.customFont": "Custom font",

@@ -7909,6 +7909,7 @@ export default {
   "editorText.lowerThirdSample": "नाम\nआपकी भूमिका",
   "editorText.font": "फ़ॉन्ट",
   "editorText.sansSerif": "बिना सेरिफ़",
+  "editorText.rounded": "गोलाकार",
   "editorText.serif": "सेरिफ़",
   "editorText.monospace": "समान चौड़ाई",
   "editorText.customFont": "कस्टम फ़ॉन्ट",
