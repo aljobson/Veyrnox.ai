@@ -338,3 +338,16 @@ test('a repeated start opens a page only within the clock hour of its own row', 
   const down = await start({ at: 0, newest: new Error('down') });
   assert.equal(down.status, 503); assert.equal(down.opened.length, 0);
 });
+
+test('the plan reader says who bills a live plan, and never sends the Stripe ids', () => {
+  const row = { ...binding, status: 'active', cancel_at_period_end: false };
+  assert.equal(subscriptionProjection(row).billed_by, 'web');
+  for (const status of ['active', 'past_due']) {
+    assert.equal(subscriptionProjection({ ...row, status, stripe_subscription_id: null, stripe_customer_id: null }).billed_by, 'store', status);
+  }
+  // An unfinished checkout has no Stripe subscription yet, so it says nothing about a store.
+  for (const status of ['pending', 'flagged', 'ended']) {
+    assert.equal(subscriptionProjection({ ...row, status, stripe_subscription_id: null }).billed_by, null, status);
+  }
+  assert.deepEqual(Object.keys(subscriptionProjection(row)).filter((k) => k.startsWith('stripe')), []);
+});

@@ -45,7 +45,7 @@ export default {
   "creditsPage.yearlyExpiry": "Billed once a year. Credits are granted each month and unused credits expire one month after they are granted. They do not roll over.",
   "creditsPage.monthlyCredits": "Credits each month: {count}",
   "creditsPage.weeklyCredits": "Credits each week: {count}",
-  "creditsPage.storeBilled": "This plan is billed through your device store. Use Manage subscription to change it.",
+  "creditsPage.storeBilled": "You bought this plan through your device store. Change or cancel it in your subscriptions there.",
   "creditsPage.cancel": "Cancel unused plan within 14 days",
   "creditsPage.stopHelp": "Stop the next renewal. Credits already granted still expire on their usual date.",
   "creditsPage.stopSuccess": "Renewal stopped. Credits already granted still expire on their usual date.",

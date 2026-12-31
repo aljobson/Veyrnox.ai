@@ -5673,7 +5673,7 @@ export default {
   "creditsPage.yearlyExpiry": "每年计费一次。积分每月发放，未使用的积分在发放一个月后到期，不会结转。",
   "creditsPage.monthlyCredits": "每月积分：{count}",
   "creditsPage.weeklyCredits": "每周积分：{count}",
-  "creditsPage.storeBilled": "此套餐通过您的设备商店计费。请使用“管理订阅”进行更改。",
+  "creditsPage.storeBilled": "您是通过设备商店购买此套餐的。请在该商店的订阅中更改或取消。",
   "creditsPage.cancel": "在14天内取消未使用的套餐",
   "creditsPage.stopHelp": "停止下次续订。已发放的积分仍按原定日期到期。",
   "creditsPage.stopSuccess": "已停止续订。已发放的积分仍按原定日期到期。",

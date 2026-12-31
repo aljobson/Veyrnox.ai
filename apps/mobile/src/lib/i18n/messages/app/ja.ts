@@ -5673,7 +5673,7 @@ export default {
   "creditsPage.yearlyExpiry": "年に1回請求されます。クレジットは毎月付与され、未使用分は付与から1か月後に失効します。繰り越しはできません。",
   "creditsPage.monthlyCredits": "毎月のクレジット：{count}",
   "creditsPage.weeklyCredits": "毎週のクレジット：{count}",
-  "creditsPage.storeBilled": "このプランは端末のストアで請求されます。「サブスクリプションの管理」から変更してください。",
+  "creditsPage.storeBilled": "このプランは端末のストアで購入されています。変更や解約は、ストアのサブスクリプションから行ってください。",
   "creditsPage.cancel": "14日以内に未使用プランを解約",
   "creditsPage.stopHelp": "次回の更新を停止します。付与済みクレジットの有効期限は変わりません。",
   "creditsPage.stopSuccess": "更新を停止しました。付与済みクレジットの有効期限は変わりません。",

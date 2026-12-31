@@ -5836,7 +5836,7 @@ export default {
   "creditsPage.yearlyExpiry": "Se factura una vez al año. Los créditos se conceden cada mes y los no utilizados caducan un mes después de concederse. No se acumulan.",
   "creditsPage.monthlyCredits": "Créditos cada mes: {count}",
   "creditsPage.weeklyCredits": "Créditos cada semana: {count}",
-  "creditsPage.storeBilled": "Este plan se factura a través de la tienda de tu dispositivo. Usa Gestionar suscripción para cambiarlo.",
+  "creditsPage.storeBilled": "Compraste este plan en la tienda de tu dispositivo. Cámbialo o cancélalo allí, en tus suscripciones.",
   "creditsPage.cancel": "Cancelar el plan sin usar en un plazo de 14 días",
   "creditsPage.stopHelp": "Detén la próxima renovación. Los créditos ya concedidos siguen caducando en su fecha habitual.",
   "creditsPage.stopSuccess": "Renovación detenida. Los créditos ya concedidos siguen caducando en su fecha habitual.",

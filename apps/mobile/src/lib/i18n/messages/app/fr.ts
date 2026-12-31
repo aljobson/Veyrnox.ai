@@ -5836,7 +5836,7 @@ export default {
   "creditsPage.yearlyExpiry": "Facturation annuelle. Les crédits sont accordés chaque mois et les crédits inutilisés expirent un mois après leur attribution. Ils ne sont pas reportés.",
   "creditsPage.monthlyCredits": "Crédits chaque mois : {count}",
   "creditsPage.weeklyCredits": "Crédits chaque semaine : {count}",
-  "creditsPage.storeBilled": "Ce forfait est facturé par la boutique de votre appareil. Utilisez Gérer l’abonnement pour le modifier.",
+  "creditsPage.storeBilled": "Vous avez acheté ce forfait via la boutique de votre appareil. Modifiez-le ou annulez-le dans vos abonnements sur cette boutique.",
   "creditsPage.cancel": "Résilier le forfait inutilisé sous 14 jours",
   "creditsPage.stopHelp": "Arrêtez le prochain renouvellement. Les crédits déjà accordés expirent toujours à la date habituelle.",
   "creditsPage.stopSuccess": "Renouvellement arrêté. Les crédits déjà accordés expirent toujours à la date habituelle.",
