@@ -1,7 +1,7 @@
 {
   "documents": {
     "terms": {
-      "translationsReviewedAgainstEnglishDated": "30 December 2026",
+      "translationsReviewedAgainstEnglishDated": "31 December 2026",
       "hashes": {
         "title": "4afa55bf7aec7ddc5dfb904271f881be278e7629ce258675bf4b62f460017abb",
         "description": "39ba81dd80f9a2120998c36d18e61a509839d1d1d23fbf5f696b555cc4f5b809",
@@ -65,7 +65,8 @@
         "b058": "e6ab7d145f02e3c79099557f9ae4a807ba98263f327a8b67c197e4613e6e6fca",
         "b059": "2b5c3d26721ae9c350cf3009318b626f0fc8a90b4a2ac0ca8099c05aa849282e",
         "b061": "054528e7403871c79f668e49dd3c44b1ec00c7f611bf9388f76bb2324d6ca5f3",
-        "b060": "8b6b3042ddd5abb3b99ac4ad11fc59013df589ddc1825113ccf5eedcb0aa4a79"
+        "b060": "8b6b3042ddd5abb3b99ac4ad11fc59013df589ddc1825113ccf5eedcb0aa4a79",
+        "b062": "bafea57e0c2e451f8fcac15abde7000fb168517e41cfc649ba920716e599811d"
       }
     },
     "privacy": {
@@ -140,7 +141,7 @@
       }
     },
     "refund": {
-      "translationsReviewedAgainstEnglishDated": "30 December 2026",
+      "translationsReviewedAgainstEnglishDated": "31 December 2026",
       "hashes": {
         "title": "36d81c2379c2322571bc5003681665ae185eac59be8415f511b24f61ed6bda64",
         "description": "71cad0a03c2420dfda841d190b12ca8b4ad3609831229bf06d161ba07a8cc9f4",
@@ -181,11 +182,12 @@
         "b035": "89a5883be7a8e3d257fab92b288044ae3d89f7a68e3e6280db005f6346113ecc",
         "b036": "0a6ce3f7521352207cec07b41f8dd248a8c5fb89f19c7aca9d272d2b4f4daced",
         "b037": "152b5a42d501ea9b5f40e6d9aa02ccdf4f0afb052dbccaaf1eea515e6050da99",
-        "b038": "054528e7403871c79f668e49dd3c44b1ec00c7f611bf9388f76bb2324d6ca5f3"
+        "b038": "054528e7403871c79f668e49dd3c44b1ec00c7f611bf9388f76bb2324d6ca5f3",
+        "b039": "bafea57e0c2e451f8fcac15abde7000fb168517e41cfc649ba920716e599811d"
       }
     },
     "aup": {
-      "translationsReviewedAgainstEnglishDated": "23 December 2026",
+      "translationsReviewedAgainstEnglishDated": "31 December 2026",
       "hashes": {
         "title": "34aa287a1fcdb9ee8ecced499d87a3be07b5dc50453fe76721f9573b021591a8",
         "description": "88b50b3ead705dd85165e4398bbf36fc41bae74fe86496fdedd483e0f1c2bf78",
@@ -200,7 +202,7 @@
         "b010": "5dbe8fb6a8fe270f007f318e5910c06adf16e7b754b157c3aa9acd77e9604818",
         "b009": "19a2962c32679fc42b67056f679c896dedaddf6a9c78739422018a8f3d3bb895",
         "b012": "3f17a5c08beaa35eaa135985e98e292abe6b23b653be923fb93e66bf66a2de8a",
-        "b011": "b9f4378503b368d4ce88f64b5811e6505b17279261602f9cf1174b4f0c77515e",
+        "b011": "88997fe276879847434d8ec819fe224a279814b23e3e77cfc709a0a0026747df",
         "b014": "52f8b1eb3fc09c17464e5164eb012051c37153f33f210236862cceea7f16d628",
         "b013": "f7cf80cae6634d2d285656c992be44ec4b82b82c6d859a234885ec48bc4eff95",
         "b016": "288917f300ab08d5e987f96e0c426481d8da07ef8036a3c2c7a52275facd0d57",

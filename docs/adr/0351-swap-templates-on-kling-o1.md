@@ -717,3 +717,9 @@ END $$;
 **Measured.** On the named test account, v3 Omni ran twice: CRUN charged 100 CRUN credits each time, taking 155 s and 403 s by CRUN's log. O1 charged 90 credits twice, taking 471 s and 362 s.
 
 **Not proven.** No v4 job has run yet. The 170 Crun credits (255 credits here) is Crun's documented rate, not a charge we have read. The first v4 charge is read in CRUN's log before any second run. Wait-time copy and model names are unchanged.
+
+## Amendment 25 (2026-12-31): the policy describes these templates
+
+The Acceptable Use Policy said "We do not offer face-swap tools" while the swap templates were on sale on the website and in the app. On 31 December 2026 the owner approved this replacement, in every language: some templates put the person in an uploaded photo into a video, only with a photo of yourself or someone who has agreed, and never to mislead anyone. The parody exception becomes "the only other exception". No rule, consent step, price or switch changes.
+
+The same change adds one line to the Cinema Pass sections of the Terms and Refund Policy: it is not on sale yet, and the section applies only if we start selling it. `tests/legalSwapAndPassWording.test.mjs` fails if production's `CINEMA_RUNTIME_FLAGS.subscriptions` is turned on while that line is still there, or if the line goes while sales are off.
