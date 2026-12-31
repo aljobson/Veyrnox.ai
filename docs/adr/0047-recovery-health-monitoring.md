@@ -48,7 +48,7 @@ logged and dropped the error as designed. The sweep itself ran: production logs 
 runs, 282 refused reports, and success in every one.
 
 Migration 0791 allows the name. The snapshot expects the sweep only while a `concat-render` job has been
-SUBMITTED or FAILED for 20 minutes, so an environment with the sweep off or no renders never reads as unhealthy.
+SUBMITTED or FAILED and waiting for 20 minutes, so an environment with no renders never reads as unhealthy.
 The watcher (`scripts/check-recovery-health.mjs`) also learned `publish_sweep` and `crun_dispatch`: the snapshot
 could already return them, and the watcher answered `invalid task health` instead of naming the task.
 

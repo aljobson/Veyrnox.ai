@@ -49,24 +49,23 @@ try {
     const clean = { unhealthy_tasks: [], reap_exhausted: 0, reap_overdue: 0, stale_jobs: 0, stale_top_up_returns: 0, unreviewed_flagged_orders: 0, unreviewed_order_collisions: 0 };
     for (const task of tasks) assert.deepEqual(assessRecovery({ ...clean, unhealthy_tasks: [task] }), [`unhealthy task: ${task}`]);
 
-    // 0791: the render sweep is expected only while a render has waited on it for 20 minutes.
-    const migration = await readFile(new URL('packages/db/schema/supabase/0791_editor_render_sweep_health.sql', root), 'utf8');
-    await c.query(migration); await c.query(migration);
-    for (const task of tasks) assert.equal(await accepts(task), true, `name kept by 0791: ${task}`);
+    // The render sweep is expected only while a render has waited on it for 20 minutes (0791). This runs on the function the
+    // full replay left, so a later redefinition that drops those lines fails here.
     const flagged = async () => {
         await c.query('SELECT public.refresh_recovery_health()');
         return (await c.query('SELECT public.recovery_status() AS h')).rows[0].h.unhealthy_tasks.includes('editor_server_render');
     };
-    const onlyRender = async (state, minutes) => {
+    const onlyRender = async (state, minutes, startedMinutes = null) => {
         await c.query('SET LOCAL session_replication_role = replica'); // the row alone, without the admission triggers
         await c.query("DELETE FROM public.jobs WHERE provider = 'concat-render'");
-        await c.query(`INSERT INTO public.jobs(user_id, idempotency_key, model_id, credits, state, inputs, provider, created_at)
-            VALUES (gen_random_uuid(), gen_random_uuid()::text, 'editor-render', 1, $1, '{}', 'concat-render', now() - make_interval(mins => $2))`, [state, minutes]);
+        await c.query(`INSERT INTO public.jobs(user_id, idempotency_key, model_id, credits, state, inputs, provider, created_at, editor_render_started_at)
+            VALUES (gen_random_uuid(), gen_random_uuid()::text, 'editor-render', 1, $1, '{}', 'concat-render', now() - make_interval(mins => $2), now() - make_interval(mins => $3))`, [state, minutes, startedMinutes]);
         await c.query('SET LOCAL session_replication_role = origin');
     };
     await c.query("DELETE FROM public.worker_task_health WHERE task = 'editor_server_render'");
     await onlyRender('REFUNDED', 60); assert.equal(await flagged(), false, 'no render waiting: not expected');
     await onlyRender('SUBMITTED', 19); assert.equal(await flagged(), false, 'a recent render: not expected yet');
+    await onlyRender('SUBMITTED', 60, 5); assert.equal(await flagged(), false, 'queued long ago but started recently: not expected yet');
     for (const state of ['SUBMITTED', 'FAILED']) {
         await onlyRender(state, 21); assert.equal(await flagged(), true, `${state} render waiting, no report: unhealthy`);
     }
@@ -80,5 +79,10 @@ try {
     for (const role of ['anon', 'authenticated']) {
         assert.equal((await c.query("SELECT has_function_privilege($1, 'public.refresh_recovery_health()', 'EXECUTE') AS a", [role])).rows[0].a, false);
     }
+
+    // 0791 is safe to run again and keeps every name.
+    const migration = await readFile(new URL('packages/db/schema/supabase/0791_editor_render_sweep_health.sql', root), 'utf8');
+    await c.query(migration); await c.query(migration);
+    for (const task of tasks) assert.equal(await accepts(task), true, `name kept by 0791: ${task}`);
     console.log(`worker task names: the database stores and the watcher names all ${tasks.length} the Worker reports`);
 } finally { await c.query('ROLLBACK'); await c.end(); }

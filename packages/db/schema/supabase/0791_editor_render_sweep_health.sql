@@ -7,8 +7,9 @@
 -- The task-name CHECK is widened by READING what it allows and adding to it, as in 0229. Idempotent.
 --
 -- refresh_recovery_health() is the 0592 definition plus the `editor_server_render` lines. The sweep is expected only
--- while a render has waited on it for 20 minutes, four of its five-minute runs, so an environment with the sweep off
--- or no renders never reads as unhealthy. A later redefinition must carry those lines forward.
+-- while a render has waited on it for 20 minutes, four of its five-minute runs, so an environment with no renders
+-- never reads as unhealthy. Age is measured as the sweep measures it. A later redefinition must carry those lines
+-- forward.
 
 DO $$
 DECLARE
@@ -49,7 +50,7 @@ RETURNS VOID LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
     UNION ALL SELECT 'crun_dispatch' WHERE EXISTS(SELECT 1 FROM public.crun_dispatch d JOIN public.jobs j ON j.id=d.job_id
       WHERE d.state IN ('READY','STARTED','ACCEPTED','UNKNOWN','DEFERRED') AND j.state IN ('DEBITED','SUBMITTED','SUCCEEDED','FAILOVER'))
     UNION ALL SELECT 'editor_server_render' WHERE EXISTS(SELECT 1 FROM public.jobs WHERE provider='concat-render'
-      AND state IN ('SUBMITTED','FAILED') AND created_at<statement_timestamp()-interval '20 minutes')
+      AND state IN ('SUBMITTED','FAILED') AND COALESCE(editor_render_started_at,created_at)<statement_timestamp()-interval '20 minutes')
     UNION ALL SELECT 'content_scan' WHERE EXISTS(SELECT 1 FROM public.content_scan_monitor m WHERE m.armed
       AND (m.armed_at<statement_timestamp()-interval '20 minutes' OR EXISTS(SELECT 1 FROM public.worker_task_health sh
        WHERE sh.task='content_scan' AND sh.last_attempt>m.armed_at AND NOT sh.last_ok)))) t
