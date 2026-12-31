@@ -4164,6 +4164,60 @@
     "ratio": 1.67
   },
   {
+    "id": "editorText.motion.look.pop",
+    "english": "Pop",
+    "translation": "Surgir",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.heartbeat",
+    "english": "Heartbeat",
+    "translation": "Batimento cardíaco",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.glideLeft",
+    "english": "Glide left",
+    "translation": "Deslizar para a esquerda",
+    "ratio": 2.4
+  },
+  {
+    "id": "editorText.motion.look.glideRight",
+    "english": "Glide right",
+    "translation": "Deslizar para a direita",
+    "ratio": 2.09
+  },
+  {
+    "id": "editorText.motion.look.panLeft",
+    "english": "Pan left",
+    "translation": "Panorâmica à esquerda",
+    "ratio": 2.63
+  },
+  {
+    "id": "editorText.motion.look.panRight",
+    "english": "Pan right",
+    "translation": "Panorâmica à direita",
+    "ratio": 2.22
+  },
+  {
+    "id": "editorText.motion.look.stomp",
+    "english": "Stomp",
+    "translation": "Pisada forte",
+    "ratio": 2.4
+  },
+  {
+    "id": "editorText.motion.look.typewriter",
+    "english": "Typewriter",
+    "translation": "Máquina de escrever",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorText.motion.look.wordBeat",
+    "english": "Word beat",
+    "translation": "Ritmo das palavras",
+    "ratio": 2
+  },
+  {
     "id": "editorText.preset4",
     "english": "Serif quote",
     "translation": "Citação com serifa",

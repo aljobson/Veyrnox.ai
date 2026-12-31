@@ -7,6 +7,7 @@ const MODES = ['in','out','loop'];
 import { useId, useRef, useState } from 'react';
 import { Button } from '../Button';
 import { ANIMATION_CATALOG, LOOP_CATALOG, searchAnimations, animationSelectionProblemDiagnostic as animationSelectionProblem, applyAnimationCatalog, resetAnimationCatalog } from '../../_lib/editorAnimationCatalog.mjs';
+import { TEXT_REVEALS } from '../../_lib/editorMotionRecipes.mjs';
 
 export function AnimationCatalogPanel({ tl, selected, disabled, apply }) {
   const { t, locale } = useI18n();
@@ -23,7 +24,7 @@ export function AnimationCatalogPanel({ tl, selected, disabled, apply }) {
     const [chosen,setChosen]=useState({in:'fade',out:'fade',loop:'sway'});
     const [duration,setDuration]=useState(15),[period,setPeriod]=useState(60),[amount,setAmount]=useState(50),[restart,setRestart]=useState(false);
     const problem=animationSelectionProblem(tl,selected),clip=!problem?tl[selected.track].find(item=>item.id===selected.id):null;
-    const results=searchAnimations(mode,query),catalog=mode==='loop'?LOOP_CATALOG:ANIMATION_CATALOG,preset=catalog.find(item=>item.id===chosen[mode]);
+    const results=searchAnimations(mode,query).filter(item=>selected?.track!=='video'||!TEXT_REVEALS.includes(item.id)),catalog=mode==='loop'?LOOP_CATALOG:ANIMATION_CATALOG,preset=catalog.find(item=>item.id===chosen[mode]);
     const current=clip?.animation?.[mode==='loop'?'combo':mode]||'none';
     return <section aria-label={t("app.editor.animCatalog.region")} className="space-y-3">
         <h2 className="text-sm font-bold">{t("app.editor.animCatalog.title")}</h2>

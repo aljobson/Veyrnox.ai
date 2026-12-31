@@ -4488,6 +4488,60 @@
     "ratio": 2
   },
   {
+    "id": "editorText.motion.look.pop",
+    "english": "Pop",
+    "translation": "Aufploppen",
+    "ratio": 3.33
+  },
+  {
+    "id": "editorText.motion.look.shrink",
+    "english": "Shrink",
+    "translation": "Schrumpfen",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorText.motion.look.rise",
+    "english": "Rise",
+    "translation": "Aufsteigen",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorText.motion.look.shake",
+    "english": "Shake",
+    "translation": "Schütteln",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorText.motion.look.orbit",
+    "english": "Orbit",
+    "translation": "Umlaufbahn",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.glideLeft",
+    "english": "Glide left",
+    "translation": "Nach links gleiten",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorText.motion.look.glideRight",
+    "english": "Glide right",
+    "translation": "Nach rechts ziehen",
+    "ratio": 1.64
+  },
+  {
+    "id": "editorText.motion.look.panLeft",
+    "english": "Pan left",
+    "translation": "Schwenk links",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorText.motion.look.stomp",
+    "english": "Stomp",
+    "translation": "Aufstampfen",
+    "ratio": 2.2
+  },
+  {
     "id": "editorText.animationName1",
     "english": "Fade",
     "translation": "Überblenden",

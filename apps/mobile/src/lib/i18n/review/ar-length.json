@@ -2340,6 +2340,24 @@
     "ratio": 1.67
   },
   {
+    "id": "editorText.motion.look.pop",
+    "english": "Pop",
+    "translation": "انبثاق",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.orbit",
+    "english": "Orbit",
+    "translation": "دوران مداري",
+    "ratio": 2.2
+  },
+  {
+    "id": "editorText.motion.look.stomp",
+    "english": "Stomp",
+    "translation": "ارتطام قوي",
+    "ratio": 2
+  },
+  {
     "id": "editorText.preset4",
     "english": "Serif quote",
     "translation": "اقتباس بخط ذي زوائد",

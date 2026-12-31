@@ -104,15 +104,12 @@ test.each([
     ['de', '1 Frame · 0,03 s', '15 Frames · 0,50 s'],
 ])('%s animation duration renders localized singular frames and two decimal places', async (locale, singular, initial) => {
     chooseLocale(locale);
-    const tl = webSequenceV3();
-    await act(async () => root.render(<AnimationPanel selection={{ track: 'text', id: tl.text[0].id }} selected={tl.text[0]} />));
+    const tl = webSequenceV3(), show = (duration: number) => act(async () => root.render(<AnimationPanel selection={{ track: 'text', id: tl.text[0].id }}
+        selected={{ ...tl.text[0], animation: { in: 'fade', out: 'none', duration } }} />));
     const slider = () => root.container.queryAll(n => n.props.accessibilityRole === 'adjustable'
         && n.props.accessibilityLabel === t('editorText.duration'))[0];
-    expect(slider().props.accessibilityValue.text).toBe(initial);
-    for (let i = 0; i < 14; i++) {
-        await act(async () => slider().props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }));
-    }
-    expect(slider().props.accessibilityValue).toMatchObject({ now: 1, text: singular });
+    await show(15); expect(slider().props.accessibilityValue.text).toBe(initial);
+    await show(1); expect(slider().props.accessibilityValue).toMatchObject({ now: 1, text: singular });
     expect(root.container.queryAll(n => n.children.includes(singular)).length).toBeGreaterThan(0);
 });
 

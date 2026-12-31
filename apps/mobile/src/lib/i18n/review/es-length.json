@@ -4170,6 +4170,60 @@
     "ratio": 2
   },
   {
+    "id": "editorText.motion.look.pop",
+    "english": "Pop",
+    "translation": "Aparición",
+    "ratio": 3
+  },
+  {
+    "id": "editorText.motion.look.rise",
+    "english": "Rise",
+    "translation": "Ascenso",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorText.motion.look.glideLeft",
+    "english": "Glide left",
+    "translation": "Deslizar a la izquierda",
+    "ratio": 2.3
+  },
+  {
+    "id": "editorText.motion.look.glideRight",
+    "english": "Glide right",
+    "translation": "Deslizar a la derecha",
+    "ratio": 1.91
+  },
+  {
+    "id": "editorText.motion.look.panLeft",
+    "english": "Pan left",
+    "translation": "Paneo a la izquierda",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorText.motion.look.panRight",
+    "english": "Pan right",
+    "translation": "Paneo a la derecha",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.motion.look.typewriter",
+    "english": "Typewriter",
+    "translation": "Máquina de escribir",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorText.motion.look.wordBeat",
+    "english": "Word beat",
+    "translation": "Ritmo de palabras",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorText.motion.look.lift",
+    "english": "Soft lift",
+    "translation": "Elevación suave",
+    "ratio": 1.67
+  },
+  {
     "id": "editorText.preset6",
     "english": "Typewriter",
     "translation": "Máquina de escribir",
