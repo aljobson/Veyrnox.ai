@@ -1,5 +1,5 @@
 import { trackAudible } from '../../../../app/veyrnox/_lib/editorSelection.mjs';
-import { extractSequenceAudio, sequenceTransitionAfter } from '../../../../app/veyrnox/_lib/editorSequence.mjs';
+import { dissolveTail, extractSequenceAudio } from '../../../../app/veyrnox/_lib/editorSequence.mjs';
 import { withTopTrack } from './editorInsertMedia';
 import { lookRefusal } from './editorLookEdit';
 import { clipAt, type Clip, type Selection, type Timeline } from './nativeEditorModel';
@@ -29,7 +29,7 @@ export function separateAudio(timeline: Timeline, selection: Selection): Separat
     if (timeline.tracks.some(track => track.id === clip.trackId && track.locked)) return { refused: 'locked' };
     if (timeline.audio.length >= MAX_AUDIO_CLIPS) return { refused: 'full' };
     // The sound can run on under a dissolve. Music that plays at the same time keeps its track, so the two never sit on top of each other.
-    const end = clip.start + clip.len + sequenceTransitionAfter(timeline, clip);
+    const end = clip.start + clip.len + dissolveTail(timeline, clip);
     const busy = (trackId: string) => timeline.audio.some(other => other.trackId === trackId && other.start < end && clip.start < other.start + other.len);
     const free = timeline.tracks.find(track => track.kind === 'audio' && !track.locked && trackAudible(timeline, { trackId: track.id }) && !busy(track.id));
     const base = free ? timeline : withAudibleTrack(timeline);

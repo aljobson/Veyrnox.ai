@@ -82,6 +82,12 @@ test('a picture whose sound was moved out shows no sound of its own', async () =
         onSelect={onSelect} onApply={onApply} onViewport={onViewport} waveforms={{ v1: [0, .25, 1] }} />));
     expect(root.container.queryAll((item: any) => item.props.testID === 'waveform-v1')).toHaveLength(0);
 });
+test('a sound turned all the way down keeps its waveform, so it can still be found and edited', async () => {
+    const quiet: Timeline = { ...timeline, audio: [{ id: 'a1', start: 0, len: 90, in: 0, mediaId: 'm', trackId: 'audio-0', volume: 0 }] };
+    await act(async () => root.render(<EditorTimeline timeline={quiet} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} waveforms={{ a1: [0, .25, 1] }} />));
+    expect(root.container.queryAll((item: any) => item.props.testID === 'waveform-a1')).toHaveLength(1);
+});
 test('scene suggestions render as transient non-document marks with an accessible ruler summary', async () => {
     await render([], false, undefined, [{ frame: 75, kind: 'hard', selected: true }, { frame: 90, kind: 'possible', selected: false }]);
     expect(StyleSheet.flatten(node('analysis-mark-75').props.style)).toMatchObject({ left: 150, width: 3 });

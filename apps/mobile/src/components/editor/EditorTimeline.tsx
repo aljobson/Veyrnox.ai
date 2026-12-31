@@ -97,7 +97,7 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, selections, ppf, t
                         onStartShouldSetResponder={() => true} onResponderGrant={event => touch.current.begin(event, selection, row)} onResponderMove={event => touch.current.move(event)} onResponderRelease={event => touch.current.release(event)}
                         onResponderTerminationRequest={() => !touch.current.active()} onResponderTerminate={() => touch.current.cancel()}>
                         {pictured ? clipStrip(mediaId, stripTiles(item as Clip, timeline.media[mediaId], ppf, size, timeline.fps, shown), { plain, over }) : plain}
-                        {track.kind !== 'text' && (item as Clip).volume !== 0 && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                        {track.kind !== 'text' && !(track.kind === 'video' && (item as Clip).volume === 0) && waveforms[item.id]?.length ? <View testID={`waveform-${item.id}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                             style={[local.waveform, pictured && local.waveformLow]}>{waveformBars(waveforms[item.id], item.start * ppf, size - 4, shown).map(bar => <View key={bar.left} style={[local.waveformBar, { left: bar.left, height: Math.max(2, Math.round((pictured ? 12 : 30) * bar.peak)) }]} />)}</View> : null}
                     </View>;
                 })}

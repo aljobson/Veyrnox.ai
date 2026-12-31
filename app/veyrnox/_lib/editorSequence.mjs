@@ -184,7 +184,7 @@ export function setSequenceRate(tl, kind, id, rate) {
     return updateSequenceClip(tl, kind, id, { rate, len, speedCurve: [], ...(item.animation?{animation:{...item.animation,offset:0,span:len}}:{}), ...(item.reverse ? {in:lower+(len-1)*rate}:{}), keyframes: [], parameterKeyframes: [], maskKeyframes: [], fadeIn: Math.min(item.fadeIn || 0, len), fadeOut: Math.min(item.fadeOut || 0, len) });
 }
 /** The frames a clip's sound runs on beneath the picture it dissolves into. Reversed and speed-curved sound has no spare frames to add. */
-function dissolveTail(tl, item) {
+export function dissolveTail(tl, item) {
     if (item.fadeOut || item.reverse || item.speedCurve?.length) return 0;
     const spare = (tl.media[item.mediaId].frames - item.in) / (item.rate ?? 1) - item.len;
     return Math.max(0, Math.floor(Math.min(sequenceTransitionAfter(tl, item), spare, SEQUENCE_MAX - item.start - item.len)));

@@ -76,6 +76,13 @@ test('keeps the end of the sound that runs on under a dissolve, as a fade of the
     expect(both.timeline.audio[1].trackId).not.toBe(timeline.audio[0].trackId);
 });
 
+test('shares the track with music that starts at a dissolve when the sound already ends at the cut', () => {
+    const next: Clip = { id: 'v2', mediaId: 'film', trackId: 'video-0', start: 330, in: 0, len: 200, volume: 1, transition: 30, rate: 1 };
+    const song: Clip = { id: 'a2', mediaId: 'song', trackId: 'audio-0', start: 330, in: 0, len: 100, volume: 1 };
+    const { timeline } = separated(project({}, { video: [{ ...video, fadeOut: 15 }, next], audio: [song] }));
+    expect(timeline.audio[1]).toMatchObject({ trackId: 'audio-0', len: 300, fadeOut: 15 });
+});
+
 test('is not offered while the clip cannot be heard, so silent sound never starts to play', () => {
     const base = project();
     const flag = (kind: string, patch: object): Timeline => ({ ...base, tracks: base.tracks.map(track => track.kind === kind ? { ...track, ...patch } : track) });
