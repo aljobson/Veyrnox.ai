@@ -187,6 +187,36 @@ for (const [path, label] of populated) test(`Admin populated ${path || '/'} rend
   expect(writes(fixture)).toEqual([]);
 });
 
+test('Owner can review and record a manual customer top-up from the overview', async ({ page }) => {
+  let balance = 1000;
+  const fixture = await installAdminFixtures(page, {
+    reads: {
+      '/admin/users/ledger': () => ({ ...adminReadFixtures()['/admin/users/ledger'], balance: { balance, free_balance: 100, subscription_balance: 200 } }),
+    },
+    routes: args => {
+      if (!endpoint(args, '/users/ledger')) return false;
+      expect(args.body).toEqual({ user_id: SYNTHETIC_USER.id, credits: 50, reason });
+      balance += 50;
+      return args.json({ credits_delta: 50, balance_after: balance, replayed: false }, 201);
+    },
+  });
+  await open(fixture, '');
+  await page.getByRole('link', { name: 'Top up credits', exact: true }).click();
+  await findQa(page);
+  await page.getByRole('button', { name: 'Grant credits', exact: true }).click();
+  const grant = page.getByRole('form', { name: 'Grant credits', exact: true });
+  await expect(grant).toContainText(SYNTHETIC_USER.email);
+  await grant.getByRole('spinbutton').fill('50');
+  await expect(grant).toContainText('After top-up 1,050 credits');
+  await expect(grant.getByRole('button', { name: /^Grant/ })).toBeDisabled();
+  await grant.getByRole('textbox').fill(reason);
+  expect(adminWrites(fixture)).toEqual([]);
+  await grant.getByRole('button', { name: 'Grant 50 credits' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Balance is now 1,050.' })).toBeVisible();
+  await expect(page.getByText('1,050', { exact: true })).toBeVisible();
+  expect(adminWrites(fixture)).toHaveLength(1);
+});
+
 test('Admin account populated ledger permits cancel and protects grant replay identity in isolated failures', async ({ page }) => {
   let attempts = 0;
   const fixture = await installAdminFixtures(page, { routes: args => {

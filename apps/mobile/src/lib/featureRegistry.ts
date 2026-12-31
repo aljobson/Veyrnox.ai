@@ -189,6 +189,7 @@ export const WEB_INVENTORY_EXCLUSIONS: readonly WebInventoryExclusion[] = [
     { webHref: '/use-cases', reason: 'Public gallery of examples that open in the web editor.' },
     { webHref: '/app/trends', reason: 'Trends is on the website only. The app has its own Templates screen.' },
     { webHref: '/trends', reason: 'Trends is on the website only. The app has its own Templates screen.' },
+    { webHref: '/app/account/affiliate', reason: 'Enrolled creators review their USD commissions and payment history on the website (ADR-0411).' },
     { webHref: '/app/account/recap', reason: 'Recap is on the website only and open to administrators only (ADR-0407). The mobile version is later work.' },
     { webHref: '/listen/[token]', reason: 'Public token audio player.' },
     { webHref: '/oauth/consent', reason: 'OAuth authorization hand-off remains a system web flow.' },
