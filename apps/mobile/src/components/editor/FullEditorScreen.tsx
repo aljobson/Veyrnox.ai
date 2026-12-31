@@ -72,6 +72,7 @@ import { exportUnavailable } from '../../lib/editorServerExport';
 import { EDITOR_EXPORT_GATE as exportGate } from '../../lib/editorExportGate';
 import { ServerExportSheet } from './ServerExportSheet';
 import { LocalExportSheet } from './LocalExportSheet';
+import { runAfterSheetCloses } from './runAfterSheetCloses';
 import { styles } from './fullEditorStyles'; import { EditorToolSheet } from './EditorToolSheet'; import { useOpenPanelLayout } from './useOpenPanelLayout'; import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
 import { DOCK_TAB, SimpleEditorBar, SimpleEditorSheet, SimpleEditorTray, type SheetRow, type SimpleSheetName, type SimpleDockTab } from './SimpleEditorChrome';
 import { EditorTour } from './EditorTour';
@@ -782,7 +783,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         <StatusBar style="light" />
         <LocalExportSheet visible={localExportVisible} api={api} account={getCacheUser() ?? ''} projectId={projectId} revision={getEditRevision()} timeline={timeline} canvas={canvas} localMediaUris={localMediaUris}
             onClose={() => setLocalExportVisible(false)} onCloud={() => { setLocalExportVisible(false); void openCloudExport(); }}
-            onPrepare={() => prepareManualEdit('export')} onCommit={commitPreparedManualEdit}
+            onPublish={() => runAfterSheetCloses(() => router.push('/publish/compose'))} onPrepare={() => prepareManualEdit('export')} onCommit={commitPreparedManualEdit}
             deliveryKey={sync.deliveryKey} onBeginDelivery={() => sync.beginPaidDelivery()}
             onFinalize={key => key ? sync.finishExport(key) : sync.finalizePaid()} onCancel={key => key ? sync.returnExport(key) : sync.cancelPaid()} />
         <EditorCanvasSheet visible={canvasVisible} canvas={canvas} timeline={timeline} onClose={() => setCanvasVisible(false)} onCanvas={updateCanvas} onTimeline={applyTimeline} />

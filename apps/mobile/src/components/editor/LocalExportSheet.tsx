@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { createNativeEditorAudioExportDependencies, createNativeEditorLocalExportDependencies, readEditorExportLimits } from '../../lib/editorCompositorNative';
-import { editorLocalExportFrameCount, editorLocalExportSourceFrame, exportEditorMp4, type EditorLocalExportProgress, type EditorLocalExportResult } from '../../lib/editorLocalExport';
+import { editorLocalExportSourceFrame, exportEditorMp4, type EditorLocalExportProgress, type EditorLocalExportResult } from '../../lib/editorLocalExport';
 import { editorExportCode, editorExportFailureDetail, editorExportMessage, type EditorExportFailureDetail } from '../../lib/editorExportFailure';
 import { exportEditorWav, releaseWavArtifact, type EditorAudioExportResult } from '../../lib/editorAudioExport';
 import { editorMediaArtifacts } from '../../lib/editorMedia/artifacts';
@@ -22,13 +22,15 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { ExportFootagePreview } from './ExportFootagePreview';
 import { EditorSheetHeader } from './EditorSheetHeader';
-import { Button as UiButton, Chip, Icon } from '../ui';
+import { LocalExportStage } from './LocalExportStage';
+import { FinishedActions, FinishedVideo, usePublishTakesPhoneFiles } from './LocalExportFinished';
+import { Button as UiButton, Chip, Icon, Text as UiText } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { optionalEditorMediaModule } from '../../lib/editorMedia/native';
 import { holdEditorWorker } from '../../lib/editorMedia/turns';
 
 type Props = { visible: boolean; api: Pick<ApiClient, 'request'>; account: string; projectId: string; revision: number; timeline: Timeline; canvas: Canvas;
-    localMediaUris: Readonly<Record<string, string>>; onClose(): void; onCloud(): void; onPrepare(): Promise<number | null | 'failed'>;
+    localMediaUris: Readonly<Record<string, string>>; onClose(): void; onCloud(): void; onPublish?(): void; onPrepare(): Promise<number | null | 'failed'>;
     onCommit(credits: number): Promise<number | null>; onBeginDelivery?(): Promise<number | null>; deliveryKey?(): string | undefined; onFinalize(key?: string): Promise<number | null>; onCancel(key?: string): Promise<boolean> };
 type Phase = 'idle' | 'exporting' | 'verifying' | 'done' | 'error';
 type Output = 'video' | 'audio';
@@ -77,7 +79,7 @@ export function LocalExportSheet(props: Props) {
     return <ExportSession key={JSON.stringify([props.account, props.projectId])} {...props} />;
 }
 
-function ExportSession({ visible, api, account, projectId, revision, timeline, canvas, localMediaUris, onClose, onCloud, onPrepare, onCommit,
+function ExportSession({ visible, api, account, projectId, revision, timeline, canvas, localMediaUris, onClose, onCloud, onPublish, onPrepare, onCommit,
     onBeginDelivery = async () => revision, deliveryKey, onFinalize, onCancel }: Props) {
     const insets = useOptionalSafeAreaInsets();
     const beginSessionTask = useSessionTask();
@@ -407,23 +409,30 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
     };
     const openCloud = () => { if (locked()) return; dropUnsettled(); onCloud(); };
     const onReadyScreen = phase === 'idle' || phase === 'error' && pendingCredits === null;
+    // Publish starts from Photos, so it comes after the save. By then any fee is settled.
+    const publishOpen = usePublishTakesPhoneFiles(api, phase === 'done' && artifact?.kind === 'mp4');
+    const canPublish = Boolean(onPublish) && publishOpen && saved && artifact?.kind === 'mp4';
+    const publish = () => { if (closeDisabled || locked()) return; close(); onPublish?.(); };
     const value = Math.round((progress?.value ?? 0) * 100), messageKey = error ? `editorLocalExport.${error}` as Parameters<typeof t>[0] : null;
-    const announcedValue = Math.floor(value / 10) * 10, totalFrames = progress?.frames ?? editorLocalExportFrameCount(timeline, frameRate);
+    const stage = t(`editorLocalExport.${progress?.stage ?? 'preparing'}` as Parameters<typeof t>[0]);
+    const announcedValue = Math.floor(value / 10) * 10;
     const announcement = messageKey ? t(messageKey) : phase === 'done' && artifact ? t('editorLocalExport.done', { size: formatNumber(artifact.size / 1_000_000, 1) })
         : phase === 'verifying' ? t('editorLocalExport.verifying')
-        : phase === 'exporting' ? `${t(`editorLocalExport.${progress?.stage ?? 'preparing'}` as Parameters<typeof t>[0])}. ${t('editorLocalExport.progress', {
-            percent: announcedValue, frame: Math.round(totalFrames * announcedValue / 100), total: totalFrames,
+        : phase === 'exporting' ? `${stage}. ${t('editorLocalExport.progress', {
+            percent: announcedValue,
         })}` : null;
     useAnnouncement(visible ? announcement : null);
     return <Modal visible={visible} transparent animationType="none" onRequestClose={close}><View style={styles.backdrop} onAccessibilityEscape={close}>
         <View style={styles.sheet}><EditorSheetHeader title={t('editorLocalExport.title')} closeLabel={t('editorServerExport.close')} closeDisabled={closeDisabled} onClose={close} />
         <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: Math.max(24, insets.bottom + 12), paddingLeft: Math.max(24, insets.left + 16),
             paddingRight: Math.max(24, insets.right + 16) }]}>
-        <Text style={styles.text}>{t('editorLocalExport.help')}</Text>
-        {phase === 'exporting' && output === 'video' ? <ExportFootagePreview timeline={timeline} frame={editorLocalExportSourceFrame(timeline, progress?.frame ?? 0, frameRate)} api={api} localMediaUris={localMediaUris} /> : null}
-        {phase === 'exporting' ? <><Text style={styles.text}>{t(`editorLocalExport.${progress?.stage ?? 'preparing'}` as Parameters<typeof t>[0])}</Text>
-            <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: value }} style={styles.track}><View style={[styles.fill, { width: `${value}%` }]} /></View>
-            <Text style={styles.text}>{t('editorLocalExport.progress', { percent: value, frame: progress?.frame ?? 0, total: progress?.frames ?? editorLocalExportFrameCount(timeline, frameRate) })}</Text>
+        {onReadyScreen ? <Text style={styles.text}>{t('editorLocalExport.help')}</Text> : null}
+        {phase === 'exporting' ? <><UiText variant="display" style={styles.percent}>{t('editorLocalExport.progress', { percent: value })}</UiText>
+            <UiText variant="body" style={styles.centered}>{t('editorLocalExport.keepOpen')}</UiText>
+            {output === 'video' ? <LocalExportStage canvas={canvas} percent={value} label={stage}><ExportFootagePreview timeline={timeline}
+                frame={editorLocalExportSourceFrame(timeline, progress?.frame ?? 0, frameRate)} api={api} localMediaUris={localMediaUris} style={StyleSheet.absoluteFill} /></LocalExportStage>
+                : <View accessible accessibilityRole="progressbar" accessibilityLabel={stage} accessibilityValue={{ min: 0, max: 100, now: value }} style={styles.track}><View style={[styles.fill, { width: `${value}%` }]} /></View>}
+            <UiText variant="body" style={styles.centered}>{stage}</UiText>
             <Button icon="close" label={t('editorScenes.cancel')} onPress={() => controller.current?.abort()} /></> : null}
         {phase === 'verifying' ? <Text style={styles.text}>{t('editorLocalExport.verifying')}</Text> : null}
         {messageKey ? <Text style={styles.error}>{t(messageKey)}</Text> : null}
@@ -446,11 +455,18 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
             <View style={styles.switchRow}><Text style={styles.text}>{t('editorLocalExport.autoSave')}</Text><Switch accessibilityLabel={rawText(t('editorLocalExport.autoSave'))}
                 value={autoSave} onValueChange={setAutoSave} /></View></> : <Text style={styles.help}>{t('editorParity.audioExportHelp')}</Text>}
             <Button variant="primary" icon={cloudIsPrimary ? 'globe' : output === 'audio' ? 'waveform' : 'film'} label={cloudIsPrimary ? t('editorLocalExport.cloud') : output === 'audio' ? t('editorParity.exportAudio') : t('editorLocalExport.start')} disabled={confirming} onPress={() => void start()} /></> : null}
-        {artifact && phase === 'done' ? <><Text style={styles.text}>{t('editorLocalExport.done', { size: formatNumber(artifact.size / 1_000_000, 1) })}</Text>
-            {artifact.kind === 'mp4' ? saving ? <Text style={styles.text}>{t('editorLocalExport.saving')}</Text> : saved ? <Text style={styles.text}>{t('editorLocalExport.saved')}</Text>
-                : <Button variant="primary" icon="arrowDown" label={t('editorLocalExport.save')} onPress={() => void save()} /> : <Text style={styles.help}>{t('editorParity.shareWavHelp')}</Text>}
-            <Button icon="send" label={t('editorServerExport.share')} disabled={saving} onPress={() => void share()} />
-            {canExportAgain ? <Button icon="swap" label={t('editorLocalExport.again')} onPress={exportAgain} /> : null}</> : null}
+        {artifact && phase === 'done' ? <><UiText variant="title2" accessibilityRole="header" style={styles.centered}>{t('editorServerExport.done')}</UiText>
+            {artifact.kind === 'mp4' ? <LocalExportStage canvas={canvas} percent={null}>{pendingCredits === null ? <FinishedVideo uri={artifact.uri} label={t('editorServerExport.done')} /> : <ExportFootagePreview timeline={timeline} frame={0} api={api} localMediaUris={localMediaUris} style={StyleSheet.absoluteFill} />}</LocalExportStage> : null}
+            <UiText variant="body" style={styles.centered}>{t('editorLocalExport.done', { size: formatNumber(artifact.size / 1_000_000, 1) })}</UiText>
+            {artifact.kind === 'wav' ? <Text style={styles.help}>{t('editorParity.shareWavHelp')}</Text>
+                : saving || saved ? <UiText variant="body" style={styles.centered}>{t(saving ? 'editorLocalExport.saving' : 'editorLocalExport.saved')}</UiText> : null}
+            {canPublish ? <UiText variant="body" style={styles.centered}>{t('editorLocalExport.publishHint')}</UiText> : null}
+            <FinishedActions actions={[
+                ...(canPublish ? [{ icon: 'broadcast' as const, text: t('tabs.publish'), label: t('tabs.publish'), main: true, disabled: saving, onPress: publish }] : []),
+                ...(artifact.kind === 'mp4' && !saved && !saving ? [{ icon: 'arrowDown' as const, text: t('musicExport.save'), label: t('editorLocalExport.save'), main: true, onPress: () => void save() }] : []),
+                { icon: 'send', text: t('cinema.share.share'), label: t('editorServerExport.share'), disabled: saving, onPress: () => void share() },
+                ...(canExportAgain ? [{ icon: 'swap' as const, text: t('editorLocalExport.again'), label: t('editorLocalExport.again'), onPress: exportAgain }] : []),
+            ]} /></> : null}
         {phase !== 'exporting' && phase !== 'verifying' && !saving && !stillsOnPhone && !(onReadyScreen && cloudIsPrimary) ? <Button icon="globe" label={t('editorLocalExport.cloud')} disabled={confirming} onPress={openCloud} /> : null}<Button variant="tertiary" icon="close" label={t('editorServerExport.close')} disabled={closeDisabled} onPress={close} />
         </ScrollView></View></View></Modal>;
 }
@@ -460,6 +476,7 @@ function Button({ label, disabled = false, onPress, variant = 'secondary', icon 
 function Label({ icon, text }: { icon: MenuIcon; text: string }) { return <View style={styles.labelRow}><Icon name={icon} size={20} tint={colors.muted} /><Text style={styles.label}>{text}</Text></View>; }
 const styles = StyleSheet.create({ backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }, sheet: { maxHeight: '90%', backgroundColor: colors.background }, scroll: { flexShrink: 1 }, content: { padding: 24, paddingTop: 16, gap: 12 },
     label: { color: colors.text, fontSize: 14, fontWeight: '700' }, text: { color: colors.text, fontSize: 16 }, error: { color: colors.danger, fontSize: 16 },
+    percent: { color: colors.text, textAlign: 'center', fontVariant: ['tabular-nums'] }, centered: { color: colors.text, textAlign: 'center' },
     readyCard: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.accentSoft }, readyIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: `${colors.accent}28` }, readyTitle: { color: colors.text, fontSize: 17, fontWeight: '700' }, readyMeta: { marginTop: 3, color: colors.muted, fontSize: 13 },
     outputSegment: { height: 44, flexDirection: 'row', padding: 3, borderRadius: 22, backgroundColor: colors.surface }, outputChoice: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 19 }, outputSelected: { backgroundColor: colors.text }, outputSelectedText: { color: colors.background, fontWeight: '700' }, outputChoiceText: { color: colors.text, fontWeight: '700' }, help: { color: colors.muted, fontSize: 14, lineHeight: 20 }, settingRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }, settingValue: { color: colors.accent, fontSize: 16, fontWeight: '700' },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }, switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

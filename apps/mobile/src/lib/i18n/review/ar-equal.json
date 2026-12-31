@@ -73,6 +73,7 @@
   "editorAudioTools.percent": "Standard audio term or unit notation, retained in this locale.",
   "editorLocalExport.codec.h264": "H.264 is the official locale-independent video codec name.",
   "editorLocalExport.codec.hevc": "HEVC is the official locale-independent video codec name.",
+  "editorLocalExport.progress": "Numeric placeholder and percent sign only; no English prose.",
   "editorLook.degrees": "Shared technical term or locale-independent notation, reviewed for this editor control.",
   "editorLook.fixedInput": "Shared technical term or locale-independent notation, reviewed for this editor control.",
   "editorNativeMotion.progress": "Only translated stage and numeric placeholders with locale-independent punctuation; no English prose.",
