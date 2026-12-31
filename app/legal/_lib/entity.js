@@ -5,6 +5,6 @@ export const ENTITY = Object.freeze({
   jurisdiction: 'England & Wales',
   office: 'Suite RA01, 195-197 Wood Street, London, England, E17 3NU',
   email: 'legal@veyrnox.com',
-  supportEmail: 'support@veyrnox.com',
+  supportEmail: 'support@veyrnox.ai',
   privacyEmail: 'privacy@veyrnox.com',
 });

@@ -9,16 +9,16 @@
 import { gatewayFetch } from './gateway.js';
 
 export const BLOCKER_COPY = {
-  account_frozen: 'Your account is paused while we review a payment dispute. Contact support@veyrnox.com to resolve it first.',
-  account_on_hold: 'Some of your content is being preserved after a report, so the account cannot be deleted yet. Contact support@veyrnox.com.',
+  account_frozen: 'Your account is paused while we review a payment dispute. Contact support@veyrnox.ai to resolve it first.',
+  account_on_hold: 'Some of your content is being preserved after a report, so the account cannot be deleted yet. Contact support@veyrnox.ai.',
   active_subscription: 'You have an active subscription. Cancel it first (Account & security > Manage billing, or in the App Store or Google Play), then delete.',
   generation_in_progress: 'A generation is still running. Wait for it to finish, then try again.',
   top_up_in_progress: 'A credit purchase is still being processed. Wait a few minutes, then try again.',
-  cinema_content_present: 'You have Cinema titles or uploads. Contact support@veyrnox.com to have them withdrawn first.',
+  cinema_content_present: 'You have Cinema titles or uploads. Contact support@veyrnox.ai to have them withdrawn first.',
   projects_present: 'You own projects. Delete them from the Projects page first.',
-  publish_team_present: 'One of your Publish brands has other members. Remove them or contact support@veyrnox.com first.',
-  music_content_present: 'You have Music content, so this account cannot be deleted from here yet. Contact support@veyrnox.com.',
-  open_report: 'A report about your Music content is still being reviewed, so the account cannot be deleted yet. Contact support@veyrnox.com.',
+  publish_team_present: 'One of your Publish brands has other members. Remove them or contact support@veyrnox.ai first.',
+  music_content_present: 'You have Music content, so this account cannot be deleted from here yet. Contact support@veyrnox.ai.',
+  open_report: 'A report about your Music content is still being reviewed, so the account cannot be deleted yet. Contact support@veyrnox.ai.',
 };
 
 /** @returns {Promise<{state:'unavailable'}|{state:'blocked',blockers:string[],credits:number}|{state:'ready',token:string,credits:number,expiresAt:string}>} */

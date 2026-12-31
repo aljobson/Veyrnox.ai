@@ -26,7 +26,7 @@ function Attempt({ attempt: a }) {
     {Number.isFinite(a.balance) && <p className="text-vx-money">{t('presets.swap.balance', { credits: a.balance })}</p>}
     {a.state === 'unresolved' && <div className="flex flex-wrap gap-4">
       <button className={swapControl} onClick={() => void swapActions.reconcile(a.templateId, a.key).catch(() => {})}>{t('presets.swap.check')}</button>
-      <a className={swapControl} href="mailto:support@veyrnox.com">{t('presets.swap.support')}</a>
+      <a className={swapControl} href="mailto:support@veyrnox.ai">{t('presets.swap.support')}</a>
     </div>}
     {success && a.state !== 'succeeded' && <a href="/app/library" className={swapControl}>{t('presets.swap.library')}</a>}
     {!unsettled(a) && <button className={swapControl} onClick={() => swapActions.cancel(a.key)}>{t('presets.swap.dismiss')}</button>}

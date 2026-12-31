@@ -1,6 +1,7 @@
 // The public support page: the address the App Store and Google Play listings give customers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fixture } from './helpers/publicSiteRender.mjs';
 import { LOCALES, LOCALES_FLAG, isLocalizedPath, localizedHref } from '../lib/i18n/locales.mjs';
@@ -26,8 +27,16 @@ test('a signed-out visitor sees the support address first, as an email link', as
 });
 
 test('the support address is the one the phone app already uses', () => {
-  assert.equal(ENTITY.supportEmail, 'support@veyrnox.com');
-  assert.match(read('apps/mobile/src/lib/account.ts'), /SUPPORT_EMAIL = 'support@veyrnox\.com'/);
+  assert.equal(ENTITY.supportEmail, 'support@veyrnox.ai');
+  assert.match(read('apps/mobile/src/lib/account.ts'), /SUPPORT_EMAIL = 'support@veyrnox\.ai'/);
+});
+
+test('nothing a customer reads gives the old support address', () => {
+  const filesWith = (address) => spawnSync('git', ['grep', '-lF', address, '--',
+    'app', 'lib', 'components', 'public/.well-known', 'apps/mobile/src', 'wrangler.jsonc'],
+  { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  assert.ok(filesWith('support@veyrnox.ai').length > 50, 'the search reads the customer-facing files');
+  assert.deepEqual(filesWith('support@veyrnox.com'), []);
 });
 
 test('each question links to the page that answers it', async () => {

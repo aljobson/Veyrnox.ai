@@ -15,6 +15,6 @@ export default {
     'authGate.mfa.recovery.error.invalid_recovery_code': "That recovery code is invalid or already used. Try another code.",
     'authGate.mfa.recovery.error.recovery_incomplete': "Recovery could not finish. This code was used; try another saved code.",
     'authGate.mfa.recovery.error.recovery_rate_limited': "Too many attempts. Wait 15 minutes before trying again.",
-    'authGate.mfa.recovery.error.recovery_not_configured': "Account recovery is not available yet. Contact support@veyrnox.com.",
+    'authGate.mfa.recovery.error.recovery_not_configured': "Account recovery is not available yet. Contact support@veyrnox.ai.",
     'authGate.mfa.recovery.error.unauthorized': "Your session expired. Sign in again.",
 } as const;

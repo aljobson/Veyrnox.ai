@@ -118,7 +118,7 @@ test.each(['upload_busy', 'upload_needs_reconciliation'])('%s offers Contact sup
     const panel = await mountPanel(), link = all(panel.tree()).find(x => x.props.accessibilityLabel === t('cinemaUpload.supportLink'));
     expect(link?.props.accessibilityRole).toBe('link'); link!.props.onPress();
     expect(mockOpenURL).toHaveBeenCalledWith(`mailto:${require('../src/lib/account').SUPPORT_EMAIL}`);
-    expect(mockOpenURL.mock.calls[0][0]).toBe('mailto:support@veyrnox.com'); panel.cleanup();
+    expect(mockOpenURL.mock.calls[0][0]).toBe('mailto:support@veyrnox.ai'); panel.cleanup();
 });
 const noRawKeys = (text: string, code: string) => {
     expect(text).not.toMatch(/cinemaUpload\./); expect(text).not.toContain(code); expect(text).toContain(t('cinemaCreator.upload.body'));
