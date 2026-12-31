@@ -4,12 +4,14 @@ import { needsStillFiles, useStillSources } from '../src/components/editor/useSt
 import { emptyTimeline, type Clip, type Timeline } from '../src/lib/nativeEditorModel';
 
 type Consume = (sources: Record<string, string>) => Promise<void>;
-const mockRuns: { timeline: Timeline; signal: AbortSignal; consume: Consume; ended: boolean }[] = [];
+type Run = { timeline: Timeline; signal: AbortSignal; localMediaUris: Record<string, string>; ended: boolean; folder: string };
+const mockRuns: Run[] = [];
 let mockFails = false;
-jest.mock('../src/lib/editorExportSources', () => ({ withEditorExportSources: async (request: { timeline: Timeline; signal: AbortSignal }, consume: Consume) => {
-    const run = { timeline: request.timeline, signal: request.signal, consume, ended: false }; mockRuns.push(run);
+jest.mock('../src/lib/editorExportSources', () => ({ withEditorExportSources: async (request: Omit<Run, 'ended' | 'folder'>, consume: Consume) => {
+    const run: Run = { timeline: request.timeline, signal: request.signal, localMediaUris: request.localMediaUris, ended: false, folder: `file:///run${mockRuns.length}/` }; mockRuns.push(run);
     if (mockFails) { run.ended = true; return { ok: false, code: 'offline' }; }
-    await consume({ m: 'file:///run/m.mp4' }); run.ended = true;
+    // As the real one: a file already on the phone is used where it is, the rest is put in this run's own folder.
+    await consume(Object.fromEntries(request.timeline.video.map(({ mediaId }) => [mediaId!, request.localMediaUris[mediaId!] ?? `${run.folder}${mediaId}.mp4`]))); run.ended = true;
     return { ok: true, value: undefined };
 } }));
 
@@ -44,7 +46,7 @@ describe('fetching the files', () => {
         await render(both, 10); expect(mockRuns).toHaveLength(0);
         await wait(600); expect(mockRuns).toHaveLength(1);
         expect(mockRuns[0].timeline.video.map(v => v.id)).toEqual(['v1']); expect(mockRuns[0].timeline.audio).toEqual([]);
-        expect(seen).toEqual({ ...local, m: 'file:///run/m.mp4' });
+        expect(seen).toEqual({ ...local, m: 'file:///run0/m.mp4' });
         await render(both, 20); await wait(600); expect(mockRuns).toHaveLength(1);
     });
     test('the files stay while the video plays and go when the preview closes', async () => {
@@ -56,6 +58,23 @@ describe('fetching the files', () => {
     test('moving on before the wait is over fetches nothing', async () => {
         await render(timeline(turned), 10); await wait(200); await render(timeline(turned), 10, false); await wait(1000);
         expect(mockRuns).toHaveLength(0); expect(seen).toBe(local);
+    });
+    test('a file in use is never one that has been deleted, however many clips are looked at', async () => {
+        const names = ['a', 'b', 'c', 'd', 'e', 'f'], base = timeline(turned);
+        const many = { ...base, media: Object.fromEntries(names.map(id => [id, { ...base.media.m, id }])),
+            // Two clips share the screen at the join, so its fetch covers one that was fetched before.
+            video: names.map((id, k) => ({ ...clip, ...turned, id: `v-${id}`, mediaId: id, start: k * 90, ...(k === 1 ? { transition: 30, transitionType: 'dissolve' } : {}) })) } as Timeline;
+        for (const frame of [10, 100, 200, 290, 380, 470, 100]) {
+            await render(many, frame); await wait(600);
+            const dead = mockRuns.filter(run => run.ended).map(run => run.folder);
+            expect(Object.values(seen).filter(uri => dead.some(folder => uri.startsWith(folder)))).toEqual([]);
+            expect(needsStillFiles(many, frame, seen)).toEqual([]);
+        }
+    });
+    test('after a failed fetch the next pause tries again', async () => {
+        mockFails = true; await render(timeline(turned), 10); await wait(600); expect(mockRuns).toHaveLength(1);
+        mockFails = false; await render(timeline(turned), 20, false); await render(timeline(turned), 30); await wait(600);
+        expect(mockRuns).toHaveLength(2); expect(seen.m).toBe('file:///run1/m.mp4');
     });
     test('a failed fetch leaves the moving preview in place and is not repeated for every frame', async () => {
         mockFails = true; await render(timeline(turned), 10); await wait(600); await render(timeline(turned), 11); await wait(600);

@@ -61,7 +61,7 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
     const [nativeDisplay, setNativeDisplay] = useState<EditorNativePreviewDisplay | null>(null);
     const onStaticDisplayed = useCallback((display: EditorStaticPreviewDisplay | null) => setStaticDisplay(display), []);
     const onNativeDisplayed = useCallback((display: EditorNativePreviewDisplay | null) => setNativeDisplay(display), []);
-    const active = plan.visuals.filter(isPlayable), flash = Math.max(0, ...active.map(({ transition }) => transition?.flash ?? 0));
+    const active = plan.visuals.filter(isPlayable);
     // A single paused successor has an independent clock and one target.
     const following = prepareCuts && active.length===1 ? timeline.video.find(next =>
         next.start === active[0].clip.start + active[0].clip.len && next.mediaId && timeline.media[next.mediaId]?.kind==='video') : undefined;
@@ -147,7 +147,7 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
         <View pointerEvents="none" accessible={false} accessibilityElementsHidden={Boolean(exactDisplay)}
             importantForAccessibility={exactDisplay ? 'no-hide-descendants' : 'auto'}
-            style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+            style={[StyleSheet.absoluteFill, { direction: 'ltr', alignItems: 'center', justifyContent: 'center' }]}>
             <View pointerEvents="none" style={{ position: 'absolute', inset: 0, backgroundColor: timeline.background ?? '#000000' }} />
             {prepareCuts ? [...active.map(({clip})=>clip), ...(following?[following]:[])].map(clip=>{
                 if (!clip.mediaId || !timeline.media[clip.mediaId]) return null;
@@ -165,8 +165,8 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
                     accessibilityElementsHidden={standby} importantForAccessibility={standby ? 'no-hide-descendants' : undefined}>
                     <EditorMediaPreview standby={standby || undefined} held={held} transition={standby || held ? null : transition} onDrawn={onPreviewReady ? undefined : onDrawn} onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} api={api} clip={clip} media={media} frameStore={frameStore}
                         fps={timeline.fps} playing={!standby && !held && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />
+                    {!standby && !held && transition?.flash ? <View testID="editor-live-flash" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: transition.flash * FLASH_STRENGTH }]} /> : null}
                 </View>)}
-            {flash > 0 ? <View testID="editor-live-flash" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: flash * FLASH_STRENGTH }]} /> : null}
             {soundReady ? <EditorAudioPreview api={api} timeline={timeline} frame={frame} localMediaUris={localMediaUris} onFailure={onSoundFailure}
                 playing={playing && !textPending && !textUnavailable} /> : null}
             {staticPreview ? <EditorStaticPreviewSurface enabled={!playing} timeline={timeline} frame={frame} api={api} localMediaUris={localMediaUris}

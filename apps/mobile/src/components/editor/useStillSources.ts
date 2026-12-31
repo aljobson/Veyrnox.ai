@@ -34,13 +34,15 @@ export function useStillSources({ enabled, api, account, project, beginTask, tim
     const [fetched, setFetched] = useState<readonly { files: Sources; release(): void }[]>([]);
     const sources = useMemo(() => fetched.length ? Object.assign({}, ...fetched.map(run => run.files), localMediaUris) as Record<string, string> : localMediaUris, [fetched, localMediaUris]);
     const needed = useMemo(() => enabled ? needsStillFiles(timeline, frame, sources).join('|') : '', [enabled, timeline, frame, sources]);
-    const latest = useRef({ api, account, project, beginTask, timeline, frame, sources }), tried = useRef(new Set<string>());
+    const latest = useRef({ api, account, project, beginTask, timeline, frame, localMediaUris }), tried = useRef(new Set<string>());
     const closing = useRef<AbortController | null>(null), held = useRef<(() => void)[]>([]);
-    useLayoutEffect(() => { latest.current = { api, account, project, beginTask, timeline, frame, sources }; });
+    useLayoutEffect(() => { latest.current = { api, account, project, beginTask, timeline, frame, localMediaUris }; });
     useEffect(() => {
         const abort = new AbortController(); closing.current = abort;
         return () => { abort.abort(); held.current.forEach(release => release()); held.current = []; };
     }, []);
+    // The oldest files go only once nothing on screen points at them.
+    useEffect(() => { while (held.current.length > KEPT) { tried.current.clear(); held.current.shift()?.(); } }, [fetched]);
     useEffect(() => {
         if (!needed || tried.current.has(needed)) return;
         const timer = setTimeout(() => {
@@ -49,13 +51,15 @@ export function useStillSources({ enabled, api, account, project, beginTask, tim
             tried.current.add(needed);
             const shown = new Set(editorPreviewPlan(now.timeline, now.frame, DRAWN_LIVE).visuals.map(visual => visual.clip.id));
             // The files are deleted once `consume` ends, so it lasts as long as they are wanted.
-            void withEditorExportSources<void>({ api: now.api, task, account: now.account, projectId: now.project, localMediaUris: now.sources, signal,
+            // It is given only the files on the phone, not another fetch's: those go when that fetch is let go.
+            const again = () => { tried.current.delete(needed); };
+            void withEditorExportSources<void>({ api: now.api, task, account: now.account, projectId: now.project, localMediaUris: now.localMediaUris, signal,
                 timeline: { ...now.timeline, video: now.timeline.video.filter(clip => shown.has(clip.id)), audio: [] } }, files => new Promise<void>(release => {
                 if (signal.aborted) { release(); return; }
                 held.current.push(release);
                 setFetched(current => [...current, { files, release }].slice(-KEPT));
-                if (held.current.length > KEPT) { tried.current.clear(); held.current.shift()?.(); }
-            })).catch(() => { /* The moving preview stays, marked as approximate. */ });
+            // Without it the moving preview stays, marked as approximate, and the next pause tries again.
+            })).then(result => { if (!result.ok) again(); }, again);
         }, SETTLE_MS);
         return () => clearTimeout(timer);
     }, [needed]);

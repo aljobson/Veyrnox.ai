@@ -1,4 +1,4 @@
-import { titlePlace } from '../../../app/veyrnox/_lib/editorTitleLayer.mjs';
+import { addTitle, titlePlace } from '../../../app/veyrnox/_lib/editorTitleLayer.mjs';
 import { TITLE_STYLES } from '../../../app/veyrnox/_lib/editorPresets.mjs';
 import { validateSequence } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { titlePresetApply, titlePresetInsert, type TextEditResult } from '../src/lib/editorTextEdit';
@@ -33,6 +33,13 @@ test('the track a person tapped is used when it has room', () => {
     expect(place({ ...base, tracks: [...base.tracks, extra] }, 0, 'text-9').trackId).toBe('text-9');
 });
 
+test('a hidden track is not chosen for a title, because it would never show', () => {
+    const base = project(title('t1', 0)), extra = { ...base.tracks.find(track => track.kind === 'text')!, id: 'text-9', name: 'Text 2', hidden: true };
+    const placed = place({ ...base, tracks: [...base.tracks, extra] });
+    expect(placed.trackId).not.toBe('text-9'); expect(placed.trackId).not.toBe('text-0');
+    expect(placed.timeline.tracks.find(track => track.id === placed.trackId)).toMatchObject({ kind: 'text', hidden: false });
+});
+
 test('a caption at the foot of the picture does not push a title up', () => {
     expect(place(project(title('t1', 0, { caption: true, y: 0.92, size: 4 }))).y).toBe(0.85);
 });
@@ -48,6 +55,14 @@ test('three text styles in a row each land on their own track and height', () =>
     const timeline = [0, 1, 2].reduce(next => done(titlePresetInsert(next, 'Neon heading', 0, 'Your title')), project());
     expect(new Set(timeline.text.map(item => item.trackId)).size).toBe(3);
     expect(new Set(timeline.text.map(item => item.y)).size).toBe(3);
+});
+
+test('two plain titles added at the same moment land on their own track and height', () => {
+    const add = (timeline: Timeline) => addTitle(timeline, { start: 0, len: 90 }) as Timeline;
+    const timeline = add(add(project())); expect(validateSequence(timeline)).toBeNull();
+    expect(timeline.text).toHaveLength(2);
+    expect(timeline.text[0].trackId).not.toBe(timeline.text[1].trackId); expect(timeline.text[1].y).toBeLessThan(timeline.text[0].y);
+    expect(timeline.text[1].id).toBe(`t${timeline.seq}`);
 });
 
 test.each(TITLE_STYLES.map(preset => preset.name))('%s restyles the chosen title and keeps its words, time and motion', name => {

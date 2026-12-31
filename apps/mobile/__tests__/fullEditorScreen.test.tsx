@@ -1022,11 +1022,20 @@ test('project bar shows recovered changes until a clean save includes its revisi
     expect(root.container.queryAll(node => StyleSheet.flatten(node.props.style)?.fontSize === styles.status.fontSize && node.children.includes('Saved · v5')).length).toBeGreaterThan(0);
 });
 
+test('Add text twice at one moment gives two titles that can both be read', async () => {
+    playbackDocument(); await render();
+    await press('Add text'); await press('Add text');
+    const tl = await savedTimeline(), added = tl.text.filter((item: any) => item.text === 'Your title');
+    expect(added).toHaveLength(2);
+    expect(new Set([...added, tl.text[0]].map((item: any) => item.trackId)).size).toBe(3);
+    expect(Math.abs(added[0].y - added[1].y)).toBeGreaterThanOrEqual(0.07);
+});
+
 test('Add text at the end of the video puts the title inside the video and does not make the project longer', async () => {
     playbackDocument(); await render();
     await seekTime('00:00:02'); await press('Add text');
     const tl = await savedTimeline();
-    const title = tl.text.find((item: any) => item.id === 't3');
+    const title = tl.text.find((item: any) => item.text === 'Your title');
     const videoEnd = Math.max(...tl.video.map((clip: any) => clip.start + clip.len));
     expect(title.start).toBeGreaterThanOrEqual(0);
     expect(title.start + title.len).toBeLessThanOrEqual(videoEnd);

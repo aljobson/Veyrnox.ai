@@ -53,10 +53,12 @@ export const cutsPassed = (timeline: Timeline, frame: number) =>
 
 /** Keeps the clip that has just ended under its successor until the successor has drawn its first picture. */
 export function withHeld(timeline: Timeline, frame: number, layers: readonly PreviewLayer[], drawn: ReadonlySet<string>): readonly PreviewLayer[] {
+    // During a transition the ending clip is still on screen in its own right.
+    const showing = new Set(layers.filter(layer => !layer.standby).map(({ visual }) => visual.clip.id));
     const shown = layers.flatMap(layer => {
         const { clip, media } = layer.visual;
         if (layer.standby || media.kind !== 'video' || drawn.has(clip.id) || clip.start === 0 || frame - clip.start > HOLD_SECONDS * timeline.fps) return [layer];
-        const ended = visualsAt(timeline, clip.start - 1).filter(({ clip: previous }) => drawn.has(previous.id) &&
+        const ended = visualsAt(timeline, clip.start - 1).filter(({ clip: previous }) => drawn.has(previous.id) && !showing.has(previous.id) &&
             previous.trackId === clip.trackId && previous.start + previous.len === clip.start);
         return [...ended.map((visual): PreviewLayer => ({ visual, standby: false, held: true })), layer];
     });

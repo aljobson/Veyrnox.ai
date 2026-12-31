@@ -27,7 +27,7 @@ import { VOICEOVER_AVAILABLE } from '../../lib/voiceoverRecorder';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { addPending } from '../../lib/editorGenerationReturns';
-import { placeTitle } from '../../lib/editorTitlePlacement';
+import { placeTitle } from '../../lib/editorTitlePlacement'; import { titlePlace } from '../../../../../app/veyrnox/_lib/editorTitleLayer.mjs';
 import { clampFrame, insertMediaAt } from '../../lib/editorInsertMedia';
 import { libraryStems, type EditorStem } from '../../lib/editorStems';
 import { kindOf, type Kind } from '../../lib/media';
@@ -419,14 +419,16 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const separateSelectedAudio = () => { if (!selection) return; const result = separateAudio(timeline, selection);
         if ('refused' in result) { setProblem(result.refused === 'full' ? t('editorAi.projectFull') : result.refused === 'locked' ? t('editor.unlockoraddatrackfirst', { value1: 'video' }) : t(result.refused === 'tooLarge' ? 'editorEditGate.tooLarge' : 'editorEditGate.invalid')); return; }
         if (!applyTimeline(result.timeline)) return; setSelection(result.selection); setSelections([result.selection]); };
-    const addOverlay = (kind: 'title' | 'caption', preferredTrackId?: string) => { const seq = timeline.seq + 1;
+    const addOverlay = (kind: 'title' | 'caption', preferredTrackId?: string) => {
         const preferred = preferredTrackId ? timeline.tracks.find((track) => track.id === preferredTrackId && track.kind === 'text' && !track.locked) : undefined;
         if (preferredTrackId && !preferred) { setProblem(t('editor.unlockoraddatrackfirst', { value1: 'text' })); return; }
         const trackId = preferred?.id ?? timeline.tracks.find((track) => track.kind === 'text' && !track.locked)?.id;
         const caption = kind === 'caption';
         const span = caption ? overlaySpan(timeline, frameStore.get(), Math.round(timeline.fps * 2)) : placeTitle(frameStore.get(), mediaFrames(timeline), total);
-        const item: TextClip = { id: `t${seq}`, text: caption ? t('editor.captiondefault') : t('editor.yourtitle'), ...span, x: 0.5, y: caption ? 0.92 : 0.85, size: caption ? 4 : 6, trackId,
-            style: DEFAULT_TEXT_STYLE, ...(caption ? { caption: true } : {}) }; if (!applyTimeline({ ...timeline, seq, text: [...timeline.text, item] })) return;
+        const text = { text: caption ? t('editor.captiondefault') : t('editor.yourtitle'), ...span, x: 0.5, y: caption ? 0.92 : 0.85, size: caption ? 4 : 6 };
+        const place = caption ? { timeline, trackId, y: text.y } : titlePlace(timeline, text, preferredTrackId) as { timeline: Timeline; trackId?: string; y: number };
+        const seq = place.timeline.seq + 1, item: TextClip = { ...text, id: `t${seq}`, y: place.y, trackId: place.trackId,
+            style: DEFAULT_TEXT_STYLE, ...(caption ? { caption: true } : {}) }; if (!applyTimeline({ ...place.timeline, seq, text: [...place.timeline.text, item] })) return;
         setSelection({ track: 'text', id: item.id });
         setSelections([{ track: 'text', id: item.id }]); setTool(caption ? 'captions' : 'text'); };
     const addText = () => addOverlay('title'), addTextToTrack = (trackId: string) => addOverlay('title', trackId), addCaption = () => addOverlay('caption');

@@ -1,7 +1,7 @@
 import { helperEnglish } from '../../../lib/helperMessages.mjs';
 import { addSequenceText, updateSequenceClip, addSequenceMedia, addSequenceClip, addSequenceTrack, sequenceEnd } from './editorSequence.mjs';
 import { FILTER_DEFAULTS, TEXT_DEFAULTS } from './editorSequenceValidation.mjs';
-import { titlePlace } from './editorTitleLayer.mjs';
+import { addTitle } from './editorTitleLayer.mjs';
 // Original preset definitions; no licensed CapCut assets or effects.
 export const LOOKS = Object.freeze([
     { id: 'clean', name: 'Clean', filter: { ...FILTER_DEFAULTS } },
@@ -33,8 +33,7 @@ export function insertTitlePreset(tl, name, frame) {
     if (!preset) return { error: 'Choose a text style.' };
     const { name: _name, ...style } = preset;
     const title = { text: name === 'Lower third' ? 'Name\nYour role' : 'Your title', start: Math.min(frame, 17910), len: 90, ...style, animation: { in: 'fade', out: 'fade', duration: 15 } };
-    const { timeline, trackId, y } = titlePlace(tl, title);
-    return addSequenceText(timeline, { ...title, y, ...(trackId ? { trackId } : {}) });
+    return addTitle(tl, title);
 }
 /** Gives a title already on the timeline a preset's look. Its words, time, height and motion stay. */
 export function restyleTitle(tl, id, name) {
