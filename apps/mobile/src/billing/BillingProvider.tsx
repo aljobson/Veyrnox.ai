@@ -13,6 +13,7 @@ import { storeChargedNothing, storeReportedFailure } from './storeErrors';
 import { applePurchases } from './applePurchases';
 import { planRetryDue, recheckPlan } from './planRetry';
 import { freshRecord, useFailedPackRelease } from './useFailedPackRelease';
+import { useServerCatchUp } from './useServerCatchUp';
 import { TRIAL_ELIGIBLE, TRIAL_USED, verifiedProduct, entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
 import {
     blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markAttemptFailed, markPackCharged, recordPendingAttempt,
@@ -45,10 +46,13 @@ interface BillingValue {
     readonly salesOpen: boolean;
     refreshSales(): Promise<boolean>;
     readonly publishActive: boolean;
+    // The server itself has the plan. `publishActive` is also true while only the store has it, just after a purchase.
+    readonly publishConfirmed: boolean;
     readonly publishAccessResolved: boolean;
     readonly publishSource: BillingSource;
     readonly publishPeriodEnd: string | null;
     readonly generationActive: boolean;
+    readonly generationConfirmed: boolean;
     readonly generationAccessResolved: boolean;
     readonly generationSource: BillingSource;
     readonly generationPeriodEnd: string | null;
@@ -88,8 +92,8 @@ const NO_CHARGED: readonly ChargedPack[] = [];
 
 const BillingContext = createContext<BillingValue>({
     status: 'off', offerings: null, canPurchase: false, canRestore: false, salesOpen: false, refreshSales: async () => false,
-    publishActive: false, publishAccessResolved: false, publishSource: null, publishPeriodEnd: null,
-    generationActive: false, generationAccessResolved: false, generationSource: null, generationPeriodEnd: null, generationPurchaseReady: false,
+    publishActive: false, publishConfirmed: false, publishAccessResolved: false, publishSource: null, publishPeriodEnd: null,
+    generationActive: false, generationConfirmed: false, generationAccessResolved: false, generationSource: null, generationPeriodEnd: null, generationPurchaseReady: false,
     paidAccess: false, accessResolved: false, activeProductIds: [], managementURL: null, debug: null,
     purchase: async () => 'cancelled', purchaseStayOffer: async () => 'cancelled', prepareStoreHandoff: async () => 'cancelled' as HandoffResult,
     restore: async () => 'unverified' as RestoreVerdict, applyCustomerInfo: () => false, refreshStoreRecord: async () => undefined,
@@ -283,6 +287,14 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             throw error;
         }
     }, [api, beginSessionTask]);
+
+    // The credits arrive with the plan, in one server step, so the balance is read again when the plan is.
+    const publishPlanCredits = useCallback(() => {
+        const owner = getCacheUser();
+        if (owner) void publishBalanceAfterCredit(api, owner, 1);
+    }, [api]);
+    useServerCatchUp(generationActive, serverGenerationActive, refreshGenerationAccess, publishPlanCredits);
+    useServerCatchUp(publishActive, serverPublishActive, refreshPublishAccess);
 
     const refreshAccess = useCallback(async (task: SessionTask = beginSessionTask()): Promise<boolean> => {
         if (authStatus !== 'signedIn' || !task.current()) return false;
@@ -637,13 +649,13 @@ export function BillingProvider({ children }: { children: ReactNode }) {
 
     const value = useMemo(
         () => ({ status, offerings, canPurchase, canRestore, salesOpen, refreshSales,
-            publishActive: publishEntitled, publishAccessResolved, publishSource, publishPeriodEnd,
-            generationActive: generationEntitled, generationAccessResolved: serverGenerationResolved, generationSource, generationPeriodEnd,
+            publishActive: publishEntitled, publishConfirmed: serverPublishActive, publishAccessResolved, publishSource, publishPeriodEnd,
+            generationActive: generationEntitled, generationConfirmed: serverGenerationActive, generationAccessResolved: serverGenerationResolved, generationSource, generationPeriodEnd,
             generationPurchaseReady, paidAccess, accessResolved: paidAccessResolved, activeProductIds, managementURL, debug,
             purchase, purchaseStayOffer, prepareStoreHandoff, restore, applyCustomerInfo, refreshStoreRecord,
             refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings, chargedPacks: chargedNow, checkChargedPacks: followCharged }),
-        [status, offerings, canPurchase, canRestore, salesOpen, refreshSales, publishEntitled, publishAccessResolved, publishSource, publishPeriodEnd,
-            generationEntitled, serverGenerationResolved, generationSource, generationPeriodEnd, generationPurchaseReady, paidAccess, paidAccessResolved,
+        [status, offerings, canPurchase, canRestore, salesOpen, refreshSales, publishEntitled, serverPublishActive, publishAccessResolved, publishSource, publishPeriodEnd,
+            generationEntitled, serverGenerationActive, serverGenerationResolved, generationSource, generationPeriodEnd, generationPurchaseReady, paidAccess, paidAccessResolved,
             activeProductIds, managementURL, debug, purchase, purchaseStayOffer, prepareStoreHandoff, restore, applyCustomerInfo, refreshStoreRecord,
             refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings, chargedNow, followCharged],
     );

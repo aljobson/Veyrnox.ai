@@ -10,18 +10,18 @@ const mockBaseRequest = jest.fn(), mockBrandRequest = jest.fn();
 const mockBaseApi = { request: mockBaseRequest }, mockApi = { request: mockBrandRequest };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockBaseApi }) }));
 jest.mock('../src/lib/usePublishApi', () => ({ usePublishApi: () => mockApi }));
-jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'ready', publishActive: false, offerings: mockOfferings, canPurchase: mockCanPurchase, canRestore: true, refreshSales: jest.fn(), purchase: mockPurchase }) }));
-const mockPurchase = jest.fn();
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ status: 'ready', publishActive: mockPublishConfirmed, publishConfirmed: mockPublishConfirmed, offerings: mockOfferings, canPurchase: mockCanPurchase, canRestore: true, refreshSales: jest.fn(), purchase: mockPurchase, restore: mockRestore }) }));
+const mockPurchase = jest.fn(), mockRestore = jest.fn();
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush }), useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]) }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('../src/components/VeyCardPeek', () => ({ VeyCardPeek: () => require('react').createElement(require('react-native').View, { testID: 'vey-peek' }), peekRoom: () => 37 }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
 void [useEffect, RN.Text, RN.View, RN.ScrollView, RN.ActivityIndicator, RN.Pressable, RN.StyleSheet, RN.RefreshControl];
-let mockOfferings: unknown = null, mockCanPurchase = false;
+let mockOfferings: unknown = null, mockCanPurchase = false, mockPublishConfirmed = false;
 let root: Root;
 beforeEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); jest.clearAllMocks(); mockOfferings = null; mockCanPurchase = false;
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); jest.clearAllMocks(); mockOfferings = null; mockCanPurchase = false; mockPublishConfirmed = false;
     mockBrandRequest.mockImplementation(async (url: string) => url.endsWith('/accounts') ? { brandRole: 'owner', planTier: 'publish', plansEnabled: true, accounts: [] } : { posts: [] });
     mockBaseRequest.mockImplementation(async () => ({ brands: [] }));
 });
@@ -147,4 +147,59 @@ test('the locked-feature card says while a purchase is running and when it has e
     expect(onBusy).toHaveBeenLastCalledWith(true);
     await act(async () => finish('cancelled'));
     expect(onBusy).toHaveBeenLastCalledWith(false);
+});
+test('after a purchase the locked-feature card reloads its screen when the server has the plan, and only once', async () => {
+    mockCanPurchase = true; mockPurchase.mockResolvedValue('purchased');
+    mockOfferings = { all: { publish: { availablePackages: storePlans } } };
+    const onUnlocked = jest.fn();
+    const show = () => act(async () => root.render(<UnlockCard feature="calendar" onUnlocked={() => onUnlocked()} />));
+    await show();
+    await press(root.container.queryAll(n => textOf(n) === t('unlock.subscribe') && !!n.props.onClick)[0]);
+    expect(textOf(root.container)).toContain(t('unlock.purchased'));
+    expect(onUnlocked).not.toHaveBeenCalled();
+    mockPublishConfirmed = true;
+    await show(); await show();
+    expect(onUnlocked).toHaveBeenCalledTimes(1);
+});
+test('a restore the server hears about late reloads the screen when the server has the plan, not before', async () => {
+    mockRestore.mockResolvedValue('restored');
+    const onUnlocked = jest.fn();
+    const show = () => act(async () => root.render(<UnlockCard feature="calendar" onUnlocked={() => onUnlocked()} />));
+    await show();
+    await press(root.container.queryAll(n => textOf(n) === t('unlock.restore') && !!n.props.onClick)[0]);
+    expect(textOf(root.container)).toContain(t('unlock.restored'));
+    expect(onUnlocked).not.toHaveBeenCalled();
+    mockPublishConfirmed = true;
+    await show();
+    expect(onUnlocked).toHaveBeenCalledTimes(1);
+});
+test('a locked card shown to someone whose own plan is already on never reloads by itself', async () => {
+    mockPublishConfirmed = true;
+    const onUnlocked = jest.fn();
+    await act(async () => root.render(<UnlockCard feature="ads" onUnlocked={onUnlocked} />));
+    expect(onUnlocked).not.toHaveBeenCalled();
+});
+test('the Publish tab reads its menu again once the server has the plan', async () => {
+    let planTier = 'free';
+    mockBrandRequest.mockImplementation(async (url: string) => url.endsWith('/accounts') ? { brandRole: 'owner', planTier, plansEnabled: true, accounts: [] } : { posts: [] });
+    await act(async () => root.render(<Publish />));
+    expect(textOf(root.container)).not.toContain(t('publishHome.tool.calendar'));
+    planTier = 'publish'; mockPublishConfirmed = true;
+    await act(async () => root.render(<Publish />));
+    expect(textOf(root.container)).toContain(t('publishHome.tool.calendar'));
+});
+test('a slow answer from before the plan does not put the free menu back', async () => {
+    const accounts = (planTier: string) => ({ brandRole: 'owner', planTier, plansEnabled: true, accounts: [] });
+    let answerOld: (value: unknown) => void = () => undefined, reads = 0;
+    mockBrandRequest.mockImplementation(async (url: string) => {
+        if (!url.endsWith('/accounts')) return { posts: [] };
+        reads += 1;
+        return reads === 1 ? new Promise(resolve => { answerOld = resolve; }) : accounts('publish');
+    });
+    await act(async () => root.render(<Publish />));
+    mockPublishConfirmed = true;
+    await act(async () => root.render(<Publish />));
+    expect(textOf(root.container)).toContain(t('publishHome.tool.calendar'));
+    await act(async () => { answerOld(accounts('free')); });
+    expect(textOf(root.container)).toContain(t('publishHome.tool.calendar'));
 });

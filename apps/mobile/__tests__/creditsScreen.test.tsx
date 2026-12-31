@@ -165,6 +165,24 @@ test('top-up updates the mounted focused balance card and refreshes free fields'
     expect(announce).toHaveBeenCalledWith(t('credits.pending'));
     expect(announce).not.toHaveBeenCalledWith(t('credits.added', { balance: 1443 }));
 });
+test('a plan the server hears about late shows its card and credits without leaving the page', async () => {
+    mockBilling.purchase.mockResolvedValue('purchased');
+    await mount(); await press(planCta('month', '£10.00'));
+    expect(text()).toContain('1,234'); expect(text()).not.toContain(t('creditsPage.status.active'));
+    mockRow = { ...baseRow, billed_by: 'store' }; mockBalance = { balance: 1284, free_credits: 70, free_expires_at: '2026-12-01T00:00:00Z' };
+    Object.assign(mockBilling, { generationActive: true, generationConfirmed: true });
+    try {
+        await mount();
+        expect(text()).toContain('1,284'); expect(text()).toContain('70 credits'); expect(text()).toContain(t('creditsPage.status.active'));
+    } finally { Object.assign(mockBilling, { generationConfirmed: undefined }); }
+});
+test('a plan that was already confirmed when the page opened is read once, not twice', async () => {
+    mockRow = { ...baseRow }; Object.assign(mockBilling, { generationActive: true, generationConfirmed: true });
+    try {
+        await mount();
+        expect(mockApi.request.mock.calls.filter(([path]) => path === '/api/v1/subscriptions')).toHaveLength(1);
+    } finally { Object.assign(mockBilling, { generationConfirmed: undefined }); }
+});
 test.each(['pending', 'cancelled'])('a %s pack purchase explains itself once, right under the pack that was pressed', async result => {
     jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     mockBilling.purchase.mockResolvedValue(result);

@@ -5,7 +5,7 @@ import { directionalStyle } from '../../../lib/rtl';
 import { Button, Card, Text, PriceText, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
 import { Image } from 'expo-image';
 import { Stack, useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useBilling } from '../../../billing/BillingProvider';
@@ -64,7 +64,7 @@ export default function Publish() {
     const api = usePublishApi();
     const router = useRouter();
     const selectedBrand = useSyncExternalStore(brandStore.subscribe, brandStore.get, () => null);
-    const { status: billingStatus, offerings, canPurchase, canRestore, publishActive, purchase, restore, refreshSales } = useBilling();
+    const { status: billingStatus, offerings, canPurchase, canRestore, publishActive, publishConfirmed, purchase, restore, refreshSales } = useBilling();
     useFocusEffect(useCallback(() => { void refreshSales(); }, [refreshSales]));
     const [plan, setPlan] = useState<Awaited<ReturnType<typeof fetchPublishPlan>> | null>(null);
     const managementKey = plan?.tier === 'publish' ? planManagementKey(plan.source) : null;
@@ -78,7 +78,10 @@ export default function Publish() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
 
+    // A purchase can start a second read while the first is out; only the newest may draw the page.
+    const newestLoad = useRef(0);
     const load = useCallback(async () => {
+        const turn = ++newestLoad.current;
         try {
             setPlan(null);
             const nextData = await fetchAccounts(api);
@@ -87,6 +90,7 @@ export default function Publish() {
                 fetchBrands(baseApi).catch(() => null),
                 (hasPublishPlan(nextData) || publishActive) && nextData.plansEnabled ? fetchPublishPlan(baseApi) : Promise.resolve(null),
             ]);
+            if (turn !== newestLoad.current) return;
             setData(nextData);
             setPlan(nextPlan);
             setPostsFailed(!nextPosts);
@@ -97,11 +101,12 @@ export default function Publish() {
             }
             setError(null);
         } catch (err) {
-            setError(publishErrorMessage(err));
+            if (turn === newestLoad.current) setError(publishErrorMessage(err));
         }
     }, [api, baseApi, publishActive]);
 
-    useFocusEffect(useCallback(() => { void load(); }, [load]));
+    // Read again when the server has a plan just bought: until then it answers with the free menu.
+    useFocusEffect(useCallback(() => { void load(); }, [load, publishConfirmed]));
 
     const summary = useMemo(() => data ? publishSummary(data, posts) : null, [data, posts]);
     const renewing = useMemo(() => data ? accountsRenewingSoon(data.accounts) : [], [data]);

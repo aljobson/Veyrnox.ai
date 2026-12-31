@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useBilling } from '../billing/BillingProvider';
+import { useOnPlanConfirmed } from '../billing/useServerCatchUp';
 import { heldPlanText } from './paywall/pendingPlanText';
 import { runExclusiveRestore } from '../billing/storePurchaseStore';
 import { paidPublishPackages, subscriptionDays } from '../billing/paidOffer';
@@ -19,15 +20,16 @@ export type LockedFeature = 'calendar' | 'analytics' | 'inbox' | 'ads' | 'commer
 const store = Platform.OS === 'ios' ? 'ios' : 'android';
 
 // ADR-0162: what a free account sees where the web shows an "Unlock ..." card. The price is the store's own, weekly,
-// monthly and annual, read from RevenueCat; there is no link to a web checkout (ADR-0109). `onUnlocked` runs after a
-// completed purchase so the screen can load again; the server stays the authority on whether the plan is on.
+// monthly and annual, read from RevenueCat; there is no link to a web checkout (ADR-0109). `onUnlocked` runs
+// when the server has the plan, a few seconds after the store does, so the screen's next read is not refused again.
 export function UnlockCard({ feature, onUnlocked, onBusy }: { feature: LockedFeature; onUnlocked: () => void; onBusy?: (busy: boolean) => void }) {
-    const { status, offerings, canPurchase, canRestore, publishActive, purchase, restore } = useBilling();
+    const { status, offerings, canPurchase, canRestore, publishActive, publishConfirmed, purchase, restore } = useBilling();
     const router = useRouter();
     const [selected, setSelected] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     useEffect(() => { onBusy?.(busy); }, [busy, onBusy]);
+    useOnPlanConfirmed(publishConfirmed, onUnlocked);
 
     // Only a known Publish plan with verified store terms is offered.
     const paidPackages = paidPublishPackages(offerings?.all.publish?.availablePackages ?? []);
@@ -49,7 +51,6 @@ export function UnlockCard({ feature, onUnlocked, onBusy }: { feature: LockedFea
             const result = await purchase(pkg, undefined, accepted);
             if (result === 'purchased') {
                 setMessage(t('unlock.purchased'));
-                onUnlocked();
             } else if (result === 'pending') {
                 setMessage(heldPlanText(pkg.product.identifier));
             }
@@ -70,7 +71,7 @@ export function UnlockCard({ feature, onUnlocked, onBusy }: { feature: LockedFea
             if (verdict === 'stale') return; // The account changed while it ran: this card no longer speaks for it.
             if (verdict === 'restored') {
                 setMessage(t('unlock.restored'));
-                onUnlocked();
+                if (publishConfirmed) onUnlocked(); // Otherwise the server is still behind and the screen loads when it is not.
             } else {
                 setMessage(t(verdict === 'none' ? 'paywallOffer.none' : verdict === 'busy' ? 'paywallOffer.busy' : 'paywallOffer.restorePending'));
             }
