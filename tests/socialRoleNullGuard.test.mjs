@@ -49,8 +49,8 @@ test('every current function guards a missing brand role before denying by role'
     assert.deepEqual(found, []);
 });
 
-test('0403 is the newest definition of both team-administration functions', () => {
+test('the newest definitions of both team-administration functions are the guarded ones', () => {
     const latest = latestDefinitions();
-    assert.equal(latest.get('change_social_team_member/5').file, '0403_social_team_non_member_guard.sql');
+    assert.equal(latest.get('change_social_team_member/5').file, '0792_social_member_feeds_stop.sql');
     assert.equal(latest.get('revoke_social_team_invite/3').file, '0403_social_team_non_member_guard.sql');
 });
