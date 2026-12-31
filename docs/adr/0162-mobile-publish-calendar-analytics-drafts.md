@@ -15,3 +15,9 @@
 
 - Proved against the dev mock only (it now answers drafts approve and discard, and `MOCK_SOCIAL_PLAN=free` makes the calendar and analytics answer 402). Nothing was approved or deleted on a real server.
 - The Unlock card's purchase path is the same code as the Publish tab's; it was not run against a store in this change.
+
+## Amendment 1 (2026-12-31): the Unlock card always scrolls
+
+The card grew taller than the space some pages leave for it, so on Calendar the Subscribe button sat behind the tab bar with no way to reach it. Calendar, Inbox, Ads, Commerce and the ad and product editors now show the card through `components/UnlockScreen.tsx`, which scrolls. Pulling down asks the server again, which the card's "already active" text told people to do; a pull is ignored while a purchase or restore is running. A locked Calendar no longer shows its filters, which took most of a small phone's page. Analytics already scrolled and is unchanged.
+
+The card also links to the Terms and the Privacy Policy, like the other places that sell a plan. The Publish tab's buy button uses the main button style; it used the card's own colour and read as plain text.

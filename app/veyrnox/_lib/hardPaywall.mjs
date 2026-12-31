@@ -37,8 +37,8 @@ const EXEMPT_PREFIXES = ['/app/admin'];
 export const isHardPaywallExempt = (pathname) =>
   typeof pathname === 'string' && EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
-// Pages where a first-visit onboarding modal should not interrupt (admin tools, Credits/Plans, legal pages).
-const ONBOARDING_EXEMPT_PREFIXES = ['/app/admin', '/app/credits', '/legal'];
+// Pages where a first-visit onboarding modal should not interrupt (admin tools, the pages that sell a plan themselves, legal pages).
+const ONBOARDING_EXEMPT_PREFIXES = ['/app/admin', '/app/credits', '/app/publish/plan', '/legal'];
 export const isOnboardingExempt = (pathname) =>
   typeof pathname === 'string' && ONBOARDING_EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 

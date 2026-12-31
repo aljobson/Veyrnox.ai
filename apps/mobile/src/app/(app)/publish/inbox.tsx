@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import { Button, Card, Chip, Text, TextField } from '../../../components/ui';
 import { themedStyles, useThemedStyles } from '../../../components/ui/AppearanceContext';
-import { UnlockCard } from '../../../components/UnlockCard';
+import { UnlockScreen } from '../../../components/UnlockScreen';
 import { InboxFilters } from '../../../components/publish/InboxFilters';
 import { LoadError } from '../../../components/publish/LoadError';
 import { NetworkLogo } from '../../../components/publish/NetworkLogo';
@@ -84,7 +84,7 @@ export default function Inbox() {
     </View>;
     return <View style={s.screen}>
         <Stack.Screen options={{ title: t('inbox.title') }} />
-        {locked ? <UnlockCard feature="inbox" onUnlocked={() => void load()} /> : <FlatList
+        {locked ? <UnlockScreen feature="inbox" onUnlocked={() => void load()} /> : <FlatList
             data={listing?.threads ?? []} keyExtractor={item => item.id} contentContainerStyle={s.list}
             ListHeaderComponent={header} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
             onEndReached={() => { void load(true); }}

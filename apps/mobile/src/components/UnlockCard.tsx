@@ -1,5 +1,6 @@
 import { Text as StatusText } from './ui/Text';
-import { useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useBilling } from '../billing/BillingProvider';
 import { heldPlanText } from './paywall/pendingPlanText';
@@ -20,11 +21,13 @@ const store = Platform.OS === 'ios' ? 'ios' : 'android';
 // ADR-0162: what a free account sees where the web shows an "Unlock ..." card. The price is the store's own, weekly,
 // monthly and annual, read from RevenueCat; there is no link to a web checkout (ADR-0109). `onUnlocked` runs after a
 // completed purchase so the screen can load again; the server stays the authority on whether the plan is on.
-export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; onUnlocked: () => void }) {
+export function UnlockCard({ feature, onUnlocked, onBusy }: { feature: LockedFeature; onUnlocked: () => void; onBusy?: (busy: boolean) => void }) {
     const { status, offerings, canPurchase, canRestore, publishActive, purchase, restore } = useBilling();
+    const router = useRouter();
     const [selected, setSelected] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
+    useEffect(() => { onBusy?.(busy); }, [busy, onBusy]);
 
     // Only a known Publish plan with verified store terms is offered.
     const paidPackages = paidPublishPackages(offerings?.all.publish?.availablePackages ?? []);
@@ -114,11 +117,15 @@ export function UnlockCard({ feature, onUnlocked }: { feature: LockedFeature; on
                 </>
             )}
             {message ? <StatusText variant="inherit" style={styles.muted} accessibilityLiveRegion="polite">{message}</StatusText> : null}
-            {status === 'ready' ? (
-                <Pressable accessibilityRole="button" disabled={busy || !canRestore} style={[styles.restore, touchTarget, !canRestore && styles.off]} onPress={onRestore}>
-                    <Text style={styles.restoreText}>{t('unlock.restore')}</Text>
-                </Pressable>
-            ) : null}
+            <View style={styles.links}>
+                {status === 'ready' ? (
+                    <Pressable accessibilityRole="button" disabled={busy || !canRestore} style={[styles.link, touchTarget, !canRestore && styles.off]} onPress={onRestore}>
+                        <Text style={styles.linkText}>{t('unlock.restore')}</Text>
+                    </Pressable>
+                ) : null}
+                <Pressable accessibilityRole="link" style={[styles.link, touchTarget]} onPress={() => router.push('/legal/terms')}><Text style={styles.linkText}>{t('plan.terms')}</Text></Pressable>
+                <Pressable accessibilityRole="link" style={[styles.link, touchTarget]} onPress={() => router.push('/legal/privacy')}><Text style={styles.linkText}>{t('plan.privacy')}</Text></Pressable>
+            </View>
         </View>
     );
 }
@@ -144,6 +151,7 @@ const styles = StyleSheet.create({
     button: { backgroundColor: colors.accent, borderRadius: 12, alignItems: 'center', paddingVertical: 14 },
     off: { opacity: 0.4 },
     buttonText: { color: colors.accentInk, fontWeight: '700', fontSize: 16 },
-    restore: { alignItems: 'center' },
-    restoreText: { color: colors.muted, textDecorationLine: 'underline' },
+    links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 20 },
+    link: { alignItems: 'center' },
+    linkText: { color: colors.muted, textDecorationLine: 'underline' },
 });

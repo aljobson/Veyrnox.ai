@@ -52,11 +52,11 @@ test('only admin tools are exempt inside the app', () => {
   for (const path of ['/app', '/app/create', '/app/credits', '/app/account', '/app/administrator', null, undefined]) assert.equal(isHardPaywallExempt(path), false);
 });
 
-test('onboarding is exempt on admin, credits, and legal routes', () => {
-  for (const path of ['/app/admin', '/app/admin/metrics', '/app/credits', '/app/credits/packs', '/legal', '/legal/terms', '/legal/privacy']) {
+test('onboarding is exempt on admin, plan-selling and legal routes', () => {
+  for (const path of ['/app/admin', '/app/admin/metrics', '/app/credits', '/app/credits/packs', '/app/publish/plan', '/legal', '/legal/terms', '/legal/privacy']) {
     assert.equal(isOnboardingExempt(path), true, path);
   }
-  for (const path of ['/app', '/app/create', '/app/music', '/app/library', null, undefined]) {
+  for (const path of ['/app', '/app/create', '/app/music', '/app/library', '/app/publish', '/app/publish/planner', null, undefined]) {
     assert.equal(isOnboardingExempt(path), false, String(path));
   }
 });
