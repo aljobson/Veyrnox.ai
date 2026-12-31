@@ -28,7 +28,7 @@ export default async function BenchmarkPage() {
       <Main className="mx-auto max-w-[1300px] px-4 sm:px-6 pt-12 sm:pt-20 pb-24">
         <Benchmark>
           <div>
-            <p className="flex items-center gap-2 font-vx-mono text-xs font-bold uppercase tracking-[0.12em] text-vx-accent">
+            <p className="flex items-center gap-2 text-sm font-semibold text-vx-accent">
               <Icon name="equalizer" size={20} /> {t('benchmark.kicker')}
             </p>
             <h1 className="vx-display vx-title-detail mt-6">
