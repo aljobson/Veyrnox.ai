@@ -111,7 +111,33 @@ test('Stripe row remains cancellable with a flagged store product; success retai
     expect(text()).toContain(t('creditsPage.refundPending')); expect(text()).toContain(t('creditsPage.checkRefund')); expect(text()).toContain('£10.00 / month');
     expect(mockBilling.refreshGenerationAccess).toHaveBeenCalledTimes(1);
 });
-test('server 404 identifies a store plan and replaces actions; no channel is guessed before it', async () => {
+test.each(['active', 'past_due'])('a %s plan billed by a store offers Manage subscription and never our own cancel actions', async status => {
+    const url = 'https://apps.apple.com/account/subscriptions';
+    const openURL = jest.spyOn(RN.Linking, 'openURL').mockResolvedValue(undefined);
+    mockRow = { ...baseRow, status, billed_by: 'store' };
+    Object.assign(mockBilling, { generationActive: true, generationSource: 'store', managementURL: url });
+    try {
+        await mount();
+        expect(text()).toContain(t('creditsPage.storeBilled'));
+        expect(controls(t('creditsPage.stop'))).toHaveLength(0); expect(controls(t('creditsPage.cancel'))).toHaveLength(0);
+        const manage = root.container.queryAll(n => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel === t('credits.manage'));
+        expect(manage).toHaveLength(1);
+        await click(manage[0]);
+        expect(openURL).toHaveBeenCalledWith(url); expect(mockPost).not.toHaveBeenCalled();
+    } finally { Object.assign(mockBilling, { generationSource: undefined, managementURL: null }); }
+});
+test('a store plan with no store page on this phone still says where to change it', async () => {
+    mockRow = { ...baseRow, billed_by: 'store' }; await mount();
+    expect(text()).toContain(t('creditsPage.storeBilled'));
+    expect(controls(t('creditsPage.stop'))).toHaveLength(0); expect(controls(t('creditsPage.cancel'))).toHaveLength(0);
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === t('credits.manage'))).toHaveLength(0);
+});
+test('a plan bought on the website keeps its own cancel actions', async () => {
+    mockRow = { ...baseRow, billed_by: 'web' }; await mount();
+    expect(text()).not.toContain(t('creditsPage.storeBilled'));
+    expect(controls(t('creditsPage.stop'))).toHaveLength(1); expect(controls(t('creditsPage.cancel'))).toHaveLength(1);
+});
+test('a server that does not say who bills still answers 404, which replaces the actions', async () => {
     mockRow = { ...baseRow }; mockPost.mockRejectedValue(new ApiError(404, 'no_live_subscription')); await mount();
     expect(text()).not.toContain(t('creditsPage.storeBilled')); await cancel(); expect(text()).toContain(t('creditsPage.storeBilled'));
     expect(controls(t('creditsPage.cancel'))).toHaveLength(0); expect(controls(t('creditsPage.stop'))).toHaveLength(0);
