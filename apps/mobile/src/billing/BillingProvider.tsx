@@ -13,7 +13,7 @@ import { storeChargedNothing, storeReportedFailure } from './storeErrors';
 import { applePurchases } from './applePurchases';
 import { planRetryDue, recheckPlan } from './planRetry';
 import { freshRecord, useFailedPackRelease } from './useFailedPackRelease';
-import { verifiedProduct, entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
+import { TRIAL_ELIGIBLE, verifiedProduct, entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
 import {
     blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markAttemptFailed, markPackCharged, recordPendingAttempt,
     reconcilePendingAttempts, transactionIdsFor, type AttemptEvidence, type ChargedPack,
@@ -458,11 +458,14 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         if (blocking === 'unresolved') throw new Error('pending_unresolved');
         if (blocking) return 'pending';
         await ensureSalesOpen(task);
-        // Never open a paid sheet if eligibility changed since the person reviewed the card.
+        // Never open a paid sheet if eligibility changed since the person reviewed the card. A stay discount never uses the
+        // trial, but a store account that could still start one has never subscribed, so it cannot have the discount.
         if (Platform.OS === 'ios' && pkg.product.introPrice) {
             const result = await Purchases.checkTrialOrIntroductoryPriceEligibility([productId]);
-            const product = verifiedProduct(pkg.product, result[productId]?.status ?? 0);
-            if (!matchesAccepted({ ...pkg, product }, accepted)) throw new Error('offer_unavailable');
+            const status = result[productId]?.status ?? 0;
+            if (accepted.kind === 'stay' && status === TRIAL_ELIGIBLE) throw new Error('stay_offer_ineligible');
+            const product = verifiedProduct(pkg.product, status);
+            if (accepted.kind !== 'stay' && !matchesAccepted({ ...pkg, product }, accepted)) throw new Error('offer_unavailable');
         }
         if (!(await confirmAccepted(pkg, accepted, api))) throw new Error('offer_unavailable');
         let evidence: AttemptEvidence = {};
@@ -574,8 +577,10 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         const owner = getCacheUser();
         if (!owner || !canRestore || bound.current?.gen !== task.gen) throw new Error('billing_not_ready');
         // Verified terms only: the accepted stay offer, a full-price base product and a well-formed discount.
-        if (!accepted || accepted.kind !== 'stay' || !matchesAccepted(pkg, accepted) || !stayDiscountFor(pkg)) throw new Error('stay_offer_unavailable');
-        const discount = pkg.product.discounts?.find((item) => item.identifier === 'stay15');
+        const offered = stayDiscountFor(pkg);
+        if (!accepted || accepted.kind !== 'stay' || !matchesAccepted(pkg, accepted) || !offered) throw new Error('stay_offer_unavailable');
+        // The store's own object, which the signed offer needs.
+        const discount = pkg.product.discounts?.find((item) => item.identifier === offered.identifier);
         if (!discount) throw new Error('stay_offer_unavailable');
         return underLease('purchase', lease, async () => {
             const offer = await Purchases.getPromotionalOffer(pkg.product, discount);

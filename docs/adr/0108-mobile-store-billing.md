@@ -276,3 +276,14 @@ The plan card offered "Stop renewal at period end" and "Cancel unused plan withi
 `GET /api/v1/credit-subscriptions` now returns `billed_by` with the plan: `web` when it has a Stripe subscription, `store` when it is active or past due without one, and null otherwise. No Stripe identifier is sent. For a store plan the app shows "Manage subscription", which opens the store's own page, and the website says where to change the plan. The cancel route still refuses a store plan.
 
 **Known limit.** A phone that did not buy the plan, for example an Android phone for a plan bought on an iPhone, may have no store page to open. It then shows only where to change the plan.
+
+## Amendment 21 (2026-12-31): the stay offer works on every plan
+
+The 15% stay offer could not be bought. The app looked for the App Store offer code `stay15` only, and it refused any plan with an introductory offer. Every plan has had a three-day trial since 2026-12-18.
+
+- **Codes.** Apple accepts an offer code once per subscription group. The app now finds `stay15` or the plan's own code, `stay15_<plan>_<period>`, for example `stay15_lite_annual` or `stay15_publish_monthly`. Another plan's code is ignored.
+- **Trial.** On iPhone, a plan with exactly the standard three-day trial can sell the stay offer. Any other introductory offer still blocks it.
+- **Who can buy.** Just before the store sheet, an Apple account that can still start the trial is refused, because it has never subscribed. Apple also limits these offers to current and former subscribers.
+- **Unchanged.** The button promises 15%, so a price outside 14.5% to 15.5% is still hidden. Retired Ultra plans still show no offer.
+
+**Known limit.** Apple's price steps leave some prices outside that range, including Starter monthly and Publish weekly and monthly in the US. Those subscribers do not see the offer.

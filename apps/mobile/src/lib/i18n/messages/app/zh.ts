@@ -681,6 +681,7 @@ export default {
   "account.somethingelse": "其他问题",
   "account.stay": "保留我的套餐 — {price}，享受 {cycles} 次续订的八五折优惠",
   "account.stayCancelled": "优惠已取消。你当前的套餐未改变。",
+  "account.stay.one": "保留我的套餐 — {price}，下次续订享受八五折优惠",
   "account.stayDone": "你的八五折挽留优惠已生效。感谢你继续使用。",
   "account.stayUnavailable": "此商店账户无法使用此优惠。你当前的套餐未改变。",
   "account.tellusalittlemoreatleast": "请多提供一些信息（至少 10 个字符）。",
