@@ -6820,6 +6820,8 @@ export default {
   "editorSimple.done": "Готово",
   "editorSimple.more": "Ещё",
   "editorSimple.addTitle": "Добавить в видео",
+  "editorSimple.photosHint": "С этого устройства",
+  "editorSimple.filesHint": "Это устройство или облако",
   "editorSimple.aiTitle": "Введите команду",
   "editorSimple.moreTitle": "Ещё",
   "editorSimple.close": "Закрыть",

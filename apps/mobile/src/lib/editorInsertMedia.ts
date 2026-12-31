@@ -1,5 +1,5 @@
 import { SEQUENCE_MAX } from './editorTimeline';
-import { addTrack, type Media, type Selection, type Timeline } from './nativeEditorModel';
+import { addTrack, type Media, type Selection, type Timeline, type TrackKind } from './nativeEditorModel';
 
 const MAX_TRACKS = 16;
 
@@ -18,7 +18,7 @@ function nextGap(clips: readonly { start: number; len: number }[], from: number,
 const isEmpty = (timeline: Timeline, track: Timeline['tracks'][number]) => !timeline[track.kind].some(item => item.trackId === track.id);
 
 /** A layer above everything else, or null when all 16 tracks are in use. At the limit it takes the place of an empty track. */
-export function withTopTrack(timeline: Timeline, kind: 'video' | 'audio'): Timeline | null {
+export function withTopTrack(timeline: Timeline, kind: TrackKind): Timeline | null {
     if (timeline.tracks.length < MAX_TRACKS) return addTrack(timeline, kind);
     // Each kind keeps one track, so its + is always there.
     const spare = timeline.tracks.findLast(track => !track.locked && isEmpty(timeline, track)

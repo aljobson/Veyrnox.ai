@@ -12,12 +12,14 @@ import { editorPreviewPlan } from '../src/lib/editorPreviewPlan';
 import { separateAudio } from '../src/lib/editorSeparateAudio';
 import { freezeInsert, speedCurve, speedRate, speedReverse } from '../src/lib/editorSpeedEdit';
 import { titlePresetInsert, typographyEdit } from '../src/lib/editorTextEdit';
-import { fitToMedia, moveItems, trimInPlace, trimItem } from '../src/lib/editorTimeline';
+import { dropItems } from '../src/lib/editorDragDrop';
+import { SEQUENCE_MAX, fitToMedia, moveItems, trimInPlace, trimItem } from '../src/lib/editorTimeline';
 import { addTrack, canRemoveTrack, clipAt, duplicateSelections, emptyTimeline, framesIn, groupSelections, moveClip, removeSelections, removeTrack,
     splitClip, timelineOf, type Selection, type Timeline } from '../src/lib/nativeEditorModel';
 
 const RUNS = Number(process.env.RANDOM_EDIT_RUNS ?? 40), STEPS = 60, FIRST_SEED = Number(process.env.RANDOM_EDIT_SEED ?? 1);
 const TOO_LARGE = /too large/i;
+const PAST_THE_END = /^Clip timing/;
 
 function randomFrom(seed: number) {
     let state = seed >>> 0;
@@ -55,6 +57,7 @@ const EDITS: Record<string, Edit> = {
     trim: (tl, c, r) => trimItem(tl, c, r.pick(['in', 'out'] as const), r.whole(-120, 120), r.chance(.5), r.whole(0, framesIn(tl)), ripple(r)),
     trimInPlace: (tl, c, r) => trimInPlace(tl, c, { in: r.whole(-40, 40), out: r.whole(-40, 40) }, ripple(r)),
     move: (tl, c, r) => moveItems(tl, [c], c, r.whole(-200, 200), r.pick([undefined, ...tl.tracks.map(track => track.id)]), r.chance(.5), r.whole(0, framesIn(tl))),
+    drop: (tl, c, r) => dropItems(tl, [c], c, r.whole(-200, 200), r.whole(-1, tl.tracks.length + 1), r.chance(.5), r.whole(0, framesIn(tl))),
     reorder: (tl, c, r) => moveClip(tl, c, r.pick([-1, 1] as const)),
     group: (tl, _, r) => groupSelections(tl, everything(tl).filter(() => r.chance(.4)), r.chance(.6)),
     addTrack: (tl, _, r) => addTrack(tl, r.pick(['video', 'audio', 'text'] as const)),
@@ -96,11 +99,18 @@ function timelineFrom(result: unknown): Timeline | null {
 /** What is wrong with the project after an edit, or null. A project over the size limit is refused by the save, not broken. */
 function fault(before: Timeline, after: Timeline, r: Random): string | null {
     const invalid = validateSequence(after) as string | null;
-    if (invalid && !TOO_LARGE.test(invalid)) return invalid;
+    // The Editor refuses a change that runs past the longest project, with a message. It is not kept, so it breaks nothing.
+    if (invalid && !TOO_LARGE.test(invalid) && !(framesIn(after) > SEQUENCE_MAX && PAST_THE_END.test(invalid))) return invalid;
     if (JSON.stringify(timelineOf(JSON.parse(JSON.stringify(after)))) !== JSON.stringify(timelineOf(after))) return 'changes when it is opened again';
     if (after.seq < before.seq) return 'reuses clip numbers';
     editorPreviewPlan(after, r.whole(0, Math.max(0, framesIn(after) - 1)));
     return null;
+}
+
+/** Other edits may leave clips over each other (a paste, a slowed clip); moving one never may. */
+function landsOnAnother(timeline: Timeline, { track, id }: Selection): boolean {
+    const clip = clipAt(timeline, { track, id })!;
+    return timeline[track].some(other => other.id !== id && other.trackId === clip.trackId && other.start < clip.start + clip.len && clip.start < other.start + other.len);
 }
 
 function attack(seed: number, used: Map<string, number>): string[] {
@@ -114,7 +124,7 @@ function attack(seed: number, used: Map<string, number>): string[] {
         try {
             const next = timelineFrom(EDITS[name](timeline, chosen, r));
             if (!next || next === timeline) continue;
-            const wrong = fault(timeline, next, r);
+            const wrong = fault(timeline, next, r) ?? (['move', 'drop'].includes(name) && landsOnAnother(next, chosen) ? 'lands on another clip' : null);
             if (wrong) return [`seed ${seed} step ${step} ${name}: ${wrong} | ${trail.slice(-4).join(' ')}`];
             used.set(name, (used.get(name) ?? 0) + 1);
             if (!validateSequence(next)) timeline = frozen(next);

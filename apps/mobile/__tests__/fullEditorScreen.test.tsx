@@ -1313,3 +1313,48 @@ describe('Replace in the simple view', () => {
         expect(trays()).toBe(0);
     });
 });
+
+describe('+ on a row', () => {
+    const plus = async (id: string) => { const button = root.container.queryAll(node => node.props.testID === `track-add-${id}`)[0];
+        await act(async () => button.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); };
+    const settle = async () => { await act(async () => jest.advanceTimersByTime(400)); await act(async () => Promise.resolve()); };
+    const film = { canceled: false, assets: [{ uri: 'file:///picked/Beach.mp4', name: 'Beach', fileName: 'Beach.mp4', mimeType: 'video/mp4' }] };
+    beforeEach(() => {
+        const timeline = emptyTimeline(); timeline.seq = 1;
+        timeline.media.m = { id: 'm', kind: 'video', name: 'Old take', frames: 60 };
+        timeline.video = [{ id: 'v1', mediaId: 'm', start: 0, in: 0, len: 50, trackId: 'video-0', volume: 1 }];
+        serverDocument = { ...envelope(timeline), project_id: projectId };
+        require('../src/lib/editorDeviceMedia').editorDeviceMedia.copy.mockResolvedValueOnce({ file: 'file:///durable/new.mp4', type: 'video/mp4', size: 100, seconds: 4, verified: true });
+    });
+
+    test.each([['the simple view', renderSimple], ['all tools', () => render()]] as [string, () => Promise<void>][])('in %s it asks where from, with this phone and cloud files named', async (_, open) => {
+        await open(); await plus('video-video-0');
+        expect(visible(t('editorSimple.addTitle'))).toBe(true);
+        for (const label of ['editor.photosvideos', 'editorSimple.photosHint', 'editor.files', 'editorSimple.filesHint', 'editor.libraryvideo'] as const) expect(visible(t(label))).toBe(true);
+        expect(root.container.queryAll(node => node.props.testID === 'library-video')).toHaveLength(0);
+    });
+
+    test('in all tools a video from Files goes on that row', async () => {
+        require('expo-document-picker').getDocumentAsync.mockResolvedValueOnce(film);
+        await render(); await plus('video-video-0');
+        // The tools panel behind the sheet has a Files button of its own.
+        const files = labelled(t('editor.files')).filter(node => typeof node.props.onClick === 'function');
+        await act(async () => files[files.length - 1].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); await settle();
+        const saved = await savedTimeline();
+        expect(saved.video.find((clip: any) => clip.id !== 'v1')).toMatchObject({ start: 50, trackId: 'video-0' });
+    });
+
+    test.each([['sound', 'audio-audio-0'], ['text', 'text-text-0']])('from the %s row a video can be added too, and goes on a video row', async (_, id) => {
+        require('expo-image-picker').launchImageLibraryAsync.mockResolvedValueOnce(film);
+        await renderSimple(); await plus(id); await press(t('editor.photosvideos')); await settle();
+        const saved = await savedTimeline(), added = saved.video.find((clip: any) => clip.id !== 'v1');
+        expect(saved.video).toHaveLength(2);
+        expect(saved.tracks.find((track: any) => track.id === added.trackId).kind).toBe('video');
+        expect(saved.audio).toHaveLength(0);
+    });
+
+    test('on the text row Add text still writes on that row', async () => {
+        await renderSimple(); await plus('text-text-0'); await press(t('editor.addText')); await settle();
+        expect((await savedTimeline()).text[0]).toMatchObject({ trackId: 'text-0' });
+    });
+});

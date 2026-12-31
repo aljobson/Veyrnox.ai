@@ -10,11 +10,13 @@ export function useEditorTimelineWaveforms(projectId: string, timeline: Timeline
     generation = 0, replacements: Readonly<Record<string, number>> = {}) {
     const reads = useRef(new Map<string, Read>());
     const [results, setResults] = useState(new Map<string, Wave>());
+    // Files known to have no sound track. Trimming or splitting a clip does not change that, so they are not read again.
+    const [silent, setSilent] = useState<ReadonlySet<string>>(new Set());
     const inputs = waveformClipInputs(timeline, localMediaUris).map(({ clip, uri }) => {
         const media = timeline.media[clip.mediaId!];
-        const key = JSON.stringify([generation, projectId, media.id, replacements[media.id], media.assetSource, uri, timeline.fps,
-            waveformSourceRange(clip, timeline.fps), clip.in, clip.len, clip.rate, clip.reverse, clip.speedCurve]);
-        return { clip, uri, key };
+        const source = JSON.stringify([generation, projectId, media.id, replacements[media.id], media.assetSource, uri]);
+        const key = JSON.stringify([source, timeline.fps, waveformSourceRange(clip, timeline.fps), clip.in, clip.len, clip.rate, clip.reverse, clip.speedCurve]);
+        return { clip, uri, key, source };
     });
     useEffect(() => {
         const active = reads.current;
@@ -32,21 +34,24 @@ export function useEditorTimelineWaveforms(projectId: string, timeline: Timeline
         if ([...results].some(([id, wave]) => keys.get(id) !== wave.key)) {
             setResults(old => new Map([...old].filter(([id, wave]) => keys.get(id) === wave.key)));
         }
-        for (const { clip, uri, key } of inputs) {
-            if (active.has(clip.id)) continue;
+        for (const { clip, uri, key, source } of inputs) {
+            if (active.has(clip.id) || silent.has(source)) continue;
             const controller = new AbortController();
             active.set(clip.id, { key, controller });
             void readInBackground(signal => decodeTimelineWaveform(projectId, uri, clip, timeline.fps, signal), controller.signal)
                 .then(peaks => {
-                    if (controller.signal.aborted || !peaks?.length) return;
-                    setResults(old => new Map(old).set(clip.id, { key, peaks }));
+                    if (controller.signal.aborted) return;
+                    if (peaks === null) setSilent(old => new Set(old).add(source));
+                    else if (peaks.length) setResults(old => new Map(old).set(clip.id, { key, peaks }));
                 }).catch(() => { /* An unreadable clip keeps its ordinary tile. */ });
         }
     });
     const waveforms: Record<string, number[]> = {};
-    for (const { clip, key } of inputs) {
+    for (const { clip, key, source } of inputs) {
         const wave = results.get(clip.id);
-        if (wave?.key === key) waveforms[clip.id] = wave.peaks;
+        // An empty entry says there is no sound, which takes the sound row away.
+        if (silent.has(source)) waveforms[clip.id] = [];
+        else if (wave?.key === key) waveforms[clip.id] = wave.peaks;
     }
     return waveforms;
 }
