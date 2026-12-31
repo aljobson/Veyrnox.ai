@@ -230,6 +230,12 @@ export default function Credits() {
         <PurchaseOutcomeState outcome={outcome} />
     </>;
 
+    const managementURL = billing.managementURL;
+    const openStorePage = purchase.actions.manage && managementURL
+        ? () => void Linking.openURL(managementURL).catch(() => undefined) : undefined;
+    const planShown = visibleSubscription(subscription) ? subscription : null;
+    const planFromStore = planShown !== null && (planShown.billed_by === 'store' || storeIds.includes(planShown.id));
+
     return (
         <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" scrollIndicatorInsets={{ bottom: ds.space.lg }} contentContainerStyle={[styles.content, {
             paddingLeft: insets.left + ds.space.lg, paddingRight: insets.right + ds.space.lg, paddingBottom: insets.bottom + ds.space.huge,
@@ -257,8 +263,8 @@ export default function Credits() {
             <View style={styles.section}>
                 <Text variant="title2" tone="primary" accessibilityRole="header" style={styles.sectionTitle}>{t('credits.subscriptions.title')}</Text>
                 <Text variant="body" tone="tertiary" style={styles.sectionBody}>{t('credits.subscriptions.body')}</Text>
-                {visibleSubscription(subscription) && subscription ? <CurrentPlanCard key={`${owner}:${subscription.id}`} subscription={subscription} storeBilled={storeIds.includes(subscription.id)} missing={missingIds.includes(subscription.id)} retry={retryCancellation} message={cancelMessage} busy={busyId !== null} onCancel={cancel} /> : null}
-                {!visibleSubscription(subscription) && cancelMessage ? <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t(cancelMessage)}</Text> : null}
+                {planShown ? <CurrentPlanCard key={`${owner}:${planShown.id}`} subscription={planShown} storeBilled={planFromStore} missing={missingIds.includes(planShown.id)} retry={retryCancellation} message={cancelMessage} busy={busyId !== null} onCancel={cancel} onManage={openStorePage} /> : null}
+                {!planShown && cancelMessage ? <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t(cancelMessage)}</Text> : null}
                 {subscriptionFailed && !subscription && billing.generationActive ? <Text variant="body" tone="accent" style={styles.ok}>{t('credits.subscriptions.active')}</Text> : null}
                 {!billing.generationActive && !billing.generationAccessResolved && billing.status !== 'loading' ? (
                     <View style={styles.accessCheck}>
@@ -303,8 +309,9 @@ export default function Credits() {
 
             {busyId === 'restore' ? <PurchaseState kind="restoring" text={t('projectDocument.restoring')} /> : null}
             <Button variant="tertiary" accessibilityRole="button" disabled={!purchase.actions.restore || busyId !== null || !billing.canRestore} onPress={() => void restore()} textStyle={styles.accentInk} label={t('credits.restore')} loading={busyId === 'restore'} />
-            {purchase.actions.manage && ([billing.generationSource, billing.publishSource].some(source => source === 'store' || source === 'both')) && billing.managementURL ? (
-                <Button variant="tertiary" accessibilityRole="link" onPress={() => void Linking.openURL(billing.managementURL as string).catch(() => undefined)} textStyle={styles.accentInk} label={t('credits.manage')} />
+            {/* The plan card above has this button already when the store bills that plan. */}
+            {openStorePage && !(planFromStore && billing.status !== 'off') && [billing.generationSource, billing.publishSource].some(source => source === 'store' || source === 'both') ? (
+                <Button variant="tertiary" accessibilityRole="link" onPress={openStorePage} textStyle={styles.accentInk} label={t('credits.manage')} />
             ) : null}
             <View style={styles.legal}>
                 {LEGAL_LINKS.slice(0, 2).map((item) => (

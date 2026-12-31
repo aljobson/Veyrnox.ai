@@ -5,6 +5,8 @@ export interface CreditSubscription {
     id: string; plan_id: string; status: SubscriptionStatus; price_usd_cents: number; credits: number;
     current_period_end: string | null; cancel_at_period_end: boolean;
     started_at: string | null; ended_at: string | null; end_reason: string | null;
+    /** 'store' for a plan bought in the App Store or Google Play. An older server leaves it out. */
+    billed_by?: string | null;
 }
 const dateOrNull = (v: unknown) => v === null || (typeof v === 'string' && v.length > 0 && Number.isFinite(Date.parse(v)));
 export function parseSubscription(value: unknown): CreditSubscription | null {
