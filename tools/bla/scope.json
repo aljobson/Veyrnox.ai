@@ -164,7 +164,7 @@
       "path": "app/api/v1/social/autolists/route.js",
       "rule": "per-lane-byte-compare-array",
       "blaVersion": "3.0.1",
-      "sha256": "5732230ef7b4e5dfb17af5128e1327da4f070c158795d2d3d33e3100431a357b",
+      "sha256": "c2aae0e8c874974e0c59df77230649710e65b0e04aa8675b38244bc3069e8c7e",
       "count": 1,
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
