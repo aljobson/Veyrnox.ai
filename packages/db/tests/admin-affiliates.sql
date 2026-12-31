@@ -23,6 +23,8 @@ BEGIN
     EXCEPTION WHEN raise_exception THEN ASSERT SQLERRM='mfa_required'; END;
     res := public.admin_affiliate_change(owner_auth,'enroll',mail,NULL,1250,NULL,NULL,NULL,'test','enroll-01','aal2',clock_timestamp());
     ASSERT (res->>'ok')::boolean AND res->>'creator'=creator::text;
+    ASSERT NOT EXISTS (SELECT 1 FROM public.admin_mutation_receipts
+        WHERE idem_key='enroll-01' AND strpos(request::text,mail)>0);
     ASSERT public.admin_affiliate_change(owner_auth,'enroll',mail,NULL,1250,NULL,NULL,NULL,'test','enroll-01','aal2',now())=res;
     res := public.attach_referral(friend_auth::text, (SELECT code FROM public.referral_codes WHERE user_id=creator));
     ASSERT (res->>'attached')::boolean;
@@ -52,6 +54,9 @@ BEGIN
     ASSERT res->>'code'='insufficient_commission';
     receipt := public.admin_affiliate_change(owner_auth,'payout',NULL,creator,NULL,NULL,100,transfer,'test','pay-test','aal2',now());
     ASSERT (receipt->>'ok')::boolean;
+    ASSERT EXISTS (SELECT 1 FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='advisory'
+        AND classid=427 AND objid=0 AND objsubid=2 AND mode='ExclusiveLock' AND granted);
+    ASSERT public.admin_affiliate_change(owner_auth,'payout',NULL,creator,NULL,NULL,100,transfer||'-2','test','second-pay','aal2',now())->>'code'='insufficient_commission';
     ASSERT public.admin_affiliate_change(owner_auth,'payout',NULL,creator,NULL,NULL,100,transfer,'test','pay-test','aal2',now())=receipt;
     ASSERT public.admin_affiliate_change(owner_auth,'payout',NULL,creator,NULL,NULL,10,transfer,'test','pay-test','aal2',now())->>'code'='idempotency_key_reused';
     ASSERT public.admin_affiliate_change(owner_auth,'payout',NULL,creator,NULL,NULL,10,transfer,'test','pay-again','aal2',now())->>'code'='duplicate_payout';

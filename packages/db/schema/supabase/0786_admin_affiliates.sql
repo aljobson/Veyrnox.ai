@@ -144,7 +144,8 @@ DECLARE
     v_actor UUID; v_target public.users%ROWTYPE; v_old INTEGER; v_balance NUMERIC;
     v_seen public.admin_mutation_receipts%ROWTYPE; v_request JSONB; v_result JSONB; v_id UUID;
 BEGIN
-    -- Same serialization point as role changes and other admin mutations.
+    -- admin_lock_mutation holds pg_advisory_xact_lock(427,0) through commit.
+    -- A second payout, even by another owner, reads the balance only after it wins that lock.
     v_actor := public.admin_lock_mutation(p_auth_id,'affiliates.write',p_aal,p_mfa_at);
     PERFORM private.admin_lock_permission(p_auth_id::text,'affiliates.write');
     IF p_action IS NULL OR p_action NOT IN ('enroll','rate','payout')
@@ -157,7 +158,9 @@ BEGIN
             OR p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9][A-Za-z0-9._/-]{2,99}$')) THEN
         RAISE EXCEPTION 'input_invalid' USING ERRCODE='22023';
     END IF;
-    v_request := jsonb_build_object('area','affiliate','action',p_action,'email',p_email,'creator',p_creator,
+    -- Receipts survive erasure. Compare enrollment retries without storing a second copy of the creator email.
+    v_request := jsonb_build_object('area','affiliate','action',p_action,
+        'email_digest',encode(sha256(convert_to(lower(btrim(p_email)),'UTF8')),'hex'),'creator',p_creator,
         'rate_bps',p_rate_bps,'expected_rate',p_expected_rate,'amount_cents',p_amount_cents,'reference',p_reference,'reason',p_reason);
     SELECT * INTO v_seen FROM public.admin_mutation_receipts WHERE actor_user_id=v_actor AND idem_key=p_idem_key;
     IF FOUND THEN
