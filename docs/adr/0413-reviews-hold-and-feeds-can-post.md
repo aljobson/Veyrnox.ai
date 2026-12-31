@@ -34,3 +34,35 @@ A full test of Publish on 2026-12-26 found four rules the database did not keep.
 - Discarding a draft that is in review withdraws the request and says so in the review log.
 - Inbox messages, contacts and analytics of a deleted owner are still kept. ADR-0111 leaves that as an open legal question.
 - `scripts/test-publish-reviews-feeds.mjs` runs all of this in CI as `service_role`.
+
+## Amendment 1 (2026-12-31): a teammate's feeds stop with their right to schedule
+
+A security review found that a feed kept publishing as the brand after the person who set it up was removed from the team. A feed posts
+what its address serves, inside its caption, and that person may control the address. Every feed was also saved as the owner's, so the
+records did not show whose it was.
+
+1. **Whose feed it is.** The database keeps who set the address (`created_by_user_id`, named on its posts) and who wrote the caption
+   (`caption_by_user_id`). Only changing one of them moves it. Someone else renaming the feed, or turning it off and on, does not. The
+   feeds route now saves and deletes as the person asking, not as the owner.
+2. **What stops (0792).** A person's right to schedule ends when they are removed, given a role that cannot schedule (reviewer,
+   analyst, viewer), or delete their account. Every feed whose address or caption is theirs is then paused. Feed posts still waiting
+   that came from their address, or carry their caption, become drafts, which a teammate approves or discards. Each post's log entry
+   records whose caption it was, so correcting or deleting the feed first does not free them. The team event for a removal or a role
+   change records how many feeds and posts.
+3. **What does not.** A post that a network has accepted, or is still trying, is left to finish. A draft approved since stays. So does
+   a post the person scheduled by hand, because its content was fixed when it was scheduled. Any of these can be canceled in Calendar
+   while it is still waiting.
+4. **Changing hands.** Whoever next saves the feed of someone who has left takes over that person's part of it. When an address
+   changes hands on a feed that posts automatically, items still waiting from the old one are skipped.
+
+Consequences:
+
+- A paused feed starts again if a teammate saves it switched on. That includes a page left open since before the removal, which still
+  shows it on. The address is on that page, so read it before saving.
+- A person moved to reviewer can approve the drafts this makes, their own included, because reviewers approve drafts. Removing them
+  later does not hold a post they approved that way.
+- The address is read outside the database. If it is replaced in the seconds that takes, the items already fetched arrive under the new
+  one. Pausing the feed first avoids that.
+- Feeds saved before this release are recorded as the owner's and do not stop when the teammate who set them up is removed.
+  Production had one feed when this was written. It was not posting automatically, and no brand had a teammate.
+- The migration is safe in either order with the deploy. Until the Worker is deployed, feeds are still saved as the owner's.
