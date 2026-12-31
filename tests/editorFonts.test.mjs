@@ -5,7 +5,8 @@ import { SHIPPED_FONTS, canvasFontFamily, createFontLoader, fontHasItalic, timel
 import { BRAND_FONTS, TEXT_EXTRAS, TEXT_FONTS } from '../app/veyrnox/_lib/editorTextStyle.mjs';
 import { TEXT_DEFAULTS } from '../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { emptySequence, addSequenceText, updateSequenceClip } from '../app/veyrnox/_lib/editorSequence.mjs';
-import { brandKitProblem, emptyBrandKit } from '../lib/editorShared.js';
+import { brandKitProblem, brandTextStyleFrom, emptyBrandKit } from '../lib/editorShared.js';
+import { createPreviewer } from '../app/veyrnox/_lib/editorPreview.mjs';
 
 const WEB = new URL('../public/fonts/editor/', import.meta.url), PHONE = new URL('../apps/mobile/modules/editor-media/ios/Fonts/', import.meta.url);
 const files = Object.values(SHIPPED_FONTS).flatMap(font => font.faces.map(face => face.file)).sort();
@@ -40,6 +41,17 @@ test('a brand kit keeps to the ten fonts its database check allows', () => {
     assert.equal(brandKitProblem({ ...emptyBrandKit(), textStyles: [style] }), null);
     assert.ok(brandKitProblem({ ...emptyBrandKit(), fonts: ['Figtree'] }));
     assert.ok(brandKitProblem({ ...emptyBrandKit(), textStyles: [{ ...style, style: { ...style.style, font: 'Figtree' } }] }));
+});
+test('a title with a font the kit cannot save is refused before it joins the kit', () => {
+    const saved = brandTextStyleFrom(' Title ', { size: 6, style: { font: 'Georgia', color: '#ff0000' } });
+    assert.equal(brandKitProblem({ ...emptyBrandKit(), textStyles: [saved] }), null); assert.equal(saved.name, 'Title'); assert.equal(saved.style.color, '#ff0000');
+    for (const font of ['Figtree', 'rounded', `VXFont_${'a'.repeat(64)}`]) assert.deepEqual(brandTextStyleFrom('Title', { size: 6, style: { font } }), { error: 'Choose an available font.' });
+});
+test('a font with one weight covers bold too, so the browser does not thicken it and the phone matches', () => {
+    for (const [name, { faces }] of Object.entries(SHIPPED_FONTS)) {
+        const covers = weight => faces.some(face => { const [from, to = from] = face.weight.split(' ').map(Number); return face.style === 'normal' && from <= weight && weight <= to; });
+        assert.ok(covers(400) && covers(700), name);
+    }
 });
 test('only the faces a title draws with are loaded', () => {
     assert.deepEqual(names({ font: 'Figtree', weight: 'bold' }), ['Figtree.ttf']);
@@ -77,16 +89,47 @@ test('a font file is asked for once and joins the page with its weights', async 
 test('an export stops when its font cannot be read, and the next try asks again', async () => {
     let fails = true;
     const { asked, options } = page(() => (fails ? Promise.reject(new Error('offline')) : Promise.resolve())), loader = createFontLoader(options);
-    await loader.forPreview(figtree); await loader.forPreview(figtree);
-    assert.equal(asked.length, 1);
     await assert.rejects(loader.forExport(figtree), /font in this video could not be loaded/);
     fails = false; await loader.forExport(figtree);
-    assert.equal(asked.length, 3);
+    assert.equal(asked.length, 2);
 });
-test('a font file that never answers holds the preview up once, for a moment', async () => {
-    const { options } = page(() => new Promise(() => {})), loader = createFontLoader({ ...options, waitMs: 5 });
-    await loader.forPreview(figtree);
-    const again = loader.forPreview(figtree).then(() => 'went on'); assert.equal(await Promise.race([again, new Promise(resolve => setImmediate(resolve, 'waited'))]), 'went on');
+test('Cancel ends an export that is waiting for a font', async () => {
+    const { options } = page(() => new Promise(() => {})), controller = new AbortController();
+    const waiting = createFontLoader(options).forExport(figtree, controller.signal);
+    controller.abort();
+    await assert.rejects(waiting, { name: 'AbortError' });
+    await assert.rejects(createFontLoader(options).forExport(figtree, controller.signal), { name: 'AbortError' });
+});
+test('a slow font holds the preview up once, then draws it again when it arrives', async () => {
+    let arrive, redraws = 0;
+    const { asked, options } = page(() => new Promise(resolve => { arrive = resolve; })), loader = createFontLoader({ ...options, waitMs: 5 }), redraw = () => { redraws += 1; };
+    await loader.forPreview(figtree, redraw);
+    const again = loader.forPreview(figtree, redraw).then(() => 'went on');
+    assert.equal(await Promise.race([again, new Promise(resolve => setImmediate(resolve, 'waited'))]), 'went on');
+    assert.equal(redraws, 0);
+    arrive(); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(redraws, 1); assert.equal(asked.length, 1);
+    await loader.forPreview(figtree, redraw); assert.equal(redraws, 1);
+});
+test('the preview asks for a failed font again, but not for every frame', async () => {
+    let fails = true, time = 0, redraws = 0;
+    const { asked, options } = page(() => (fails ? Promise.reject(new Error('offline')) : Promise.resolve())), loader = createFontLoader({ ...options, retryMs: 1000, now: () => time });
+    const redraw = () => { redraws += 1; }, settle = () => new Promise(resolve => setImmediate(resolve));
+    await loader.forPreview(figtree, redraw); await loader.forPreview(figtree, redraw); time = 999; await loader.forPreview(figtree, redraw);
+    assert.equal(asked.length, 1);
+    time = 1000; fails = false; await loader.forPreview(figtree, redraw); await settle();
+    assert.equal(asked.length, 2); assert.equal(redraws, 1);
+});
+test('a paused preview is painted again with the font that came late', async () => {
+    let arrive;
+    const { options } = page(() => new Promise(resolve => { arrive = resolve; })), painted = [];
+    const context = new Proxy({}, { get: (target, key) => key === 'measureText' ? () => ({ width: 10 }) : target[key] ?? (() => ({ addColorStop() {} })), set: (target, key, value) => { target[key] = value; return true; } });
+    const canvas = { width: 160, height: 90, getContext: () => { painted.push('frame'); return context; } };
+    const preview = createPreviewer(new Map(), new Map(), undefined, createFontLoader({ ...options, waitMs: 5 }));
+    assert.equal(await preview.draw(titled({ font: 'Figtree' }), 0, canvas), true); const before = painted.length;
+    arrive(); await new Promise(resolve => setTimeout(resolve, 20));
+    assert.ok(painted.length > before);
+    preview.dispose();
 });
 test('a video without a shipped font needs nothing from the browser', async () => {
     await createFontLoader({ FontFaceCtor: undefined, fontSet: undefined }).forExport({ text: [{ style: { font: 'Arial' } }] });

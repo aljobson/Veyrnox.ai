@@ -89,7 +89,8 @@ extension EditorCompositor {
     -> (lines: [(NSMutableAttributedString, CGFloat, CGFloat)], step: CGFloat, y0: CGFloat,
         alignment: String, reveal: CGRect, paint: CGRect) {
     var traits = base.fontDescriptor.symbolicTraits
-    if style["italic"] as? Bool == true { traits.insert(.traitItalic) }
+    // The rounded font has no slanted letters on the website, so it stays upright here too.
+    if style["italic"] as? Bool == true, style["font"] as? String != "rounded" { traits.insert(.traitItalic) }
     if style["weight"] as? String != "normal" { traits.insert(.traitBold) }
     let font = base.fontDescriptor.withSymbolicTraits(traits).map { UIFont(descriptor: $0, size: size) } ?? base
     let foreground = color(style["color"] as? String ?? "#ffffff")

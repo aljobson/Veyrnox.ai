@@ -8,7 +8,7 @@ import { frameLayers, resolvePictures, paintFrame } from './editorRender.mjs';
 import { editorFontLoader } from './editorFonts.mjs';
 import { previewFrames } from './editorFrameCursor.mjs';
 
-export function createPreviewer(blobs,proxies=new Map(),loadMedia=() => import('mediabunny')) {
+export function createPreviewer(blobs,proxies=new Map(),loadMedia=() => import('mediabunny'),fonts=editorFontLoader) {
     const sinks = new Map(), images = new Map();
     let latest = 0, wanted = null, disposed = false, painting = Promise.resolve(),status={sources:[]};
     async function sinkFor(id, key) {
@@ -33,11 +33,13 @@ export function createPreviewer(blobs,proxies=new Map(),loadMedia=() => import('
         return sinks.get(key).ready;
     }
     const close = entry => { void entry.ready.then(frames => frames?.close(), () => {}).finally(() => entry.input?.dispose()); };
-    return {
+    // A font that arrives late has no edit or step to show it, so the last frame is painted again.
+    const redraw = () => { if (!disposed) void previewer.draw(wanted.tl, wanted.frame, wanted.canvas).catch(() => {}); };
+    const previewer = {
         /** Returns true when the frame was painted, false when a newer request replaced it. */
         async draw(tl, frame, canvas) {
             const ticket = ++latest;
-            wanted = { tl, frame };
+            wanted = { tl, frame, canvas };
             // Superseded: disposed, another timeline, or the person went back. Playing on past this frame does not count.
             const superseded = () => disposed || (ticket !== latest && !(wanted.tl === tl && wanted.frame >= frame));
             const task = painting.then(async () => {
@@ -54,7 +56,7 @@ export function createPreviewer(blobs,proxies=new Map(),loadMedia=() => import('
                 const sink = await sinkFor(id, `${id}:${tl.video[k].id}`);
                 return sink && !disposed ? await sink.at(time) : null;
             });
-            await editorFontLoader.forPreview(tl);
+            await fonts.forPreview(tl, redraw);
             if (superseded()) return false;
             paintFrame(canvas.getContext('2d'), canvas.width, canvas.height, layers, pics);
             const active = layers.visuals || [layers.base, layers.over].filter(Boolean);
@@ -78,4 +80,5 @@ export function createPreviewer(blobs,proxies=new Map(),loadMedia=() => import('
         retain(ids, clipIds) { for (const [id, bitmap] of images) if (!ids.has(id)) { bitmap.then(b => b.close?.(), () => {}); images.delete(id); } for (const [key, entry] of sinks) if (!ids.has(entry.mediaId) || (clipIds && !clipIds.has(key.slice(key.lastIndexOf(':') + 1)))) { close(entry); sinks.delete(key); } },
         dispose() { for (const bitmap of images.values()) bitmap.then(b => b.close?.(), () => {}); images.clear(); disposed = true; latest++; for (const entry of sinks.values()) close(entry); sinks.clear(); },
     };
+    return previewer;
 }

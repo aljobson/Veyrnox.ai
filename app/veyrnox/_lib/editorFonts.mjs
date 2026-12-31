@@ -16,7 +16,8 @@ export const SHIPPED_FONTS = Object.freeze({
     Ubuntu: font('sans-serif', fourFaces('Ubuntu')),
     Merriweather: font('serif', fourFaces('Merriweather')),
     'PT Serif': font('serif', fourFaces('PTSerif')),
-    Bangers: font('sans-serif', [face('Bangers.ttf', '400')]),
+    // One weight for both: without it the browser thickens a bold title, and the phone does not.
+    Bangers: font('sans-serif', [face('Bangers.ttf', '400 700')]),
 });
 const shipped = name => (Object.hasOwn(SHIPPED_FONTS, name) ? SHIPPED_FONTS[name] : null);
 
@@ -43,38 +44,55 @@ export function timelineFontFaces(timeline) {
     return [...needed.values()];
 }
 
-const PREVIEW_WAIT_MS = 3000;
+const PREVIEW_WAIT_MS = 3000, RETRY_AFTER_MS = 10_000;
+const cancelled = () => Object.assign(new Error('Export cancelled.'), { name: 'AbortError' });
 /** Loads shipped fonts into the page, once each. */
-export function createFontLoader({ FontFaceCtor = globalThis.FontFace, fontSet = globalThis.document?.fonts, waitMs = PREVIEW_WAIT_MS } = {}) {
-    const loading = new Map(), shown = new Set();
-    const load = item => {
-        if (!loading.has(item.file)) {
-            const task = (async () => {
-                if (!FontFaceCtor || !fontSet) throw new Error('This browser cannot load the fonts in this video.');
-                const loaded = new FontFaceCtor(item.family, `url(/fonts/editor/${item.file})`, { weight: item.weight, style: item.style });
-                await loaded.load();
-                fontSet.add(loaded);
-            })();
-            loading.set(item.file, task);
-            // A failed file is asked for again the next time an export needs it.
-            task.catch(() => loading.delete(item.file));
-        }
-        return loading.get(item.file);
+export function createFontLoader({ FontFaceCtor = globalThis.FontFace, fontSet = globalThis.document?.fonts, waitMs = PREVIEW_WAIT_MS, retryMs = RETRY_AFTER_MS, now = Date.now } = {}) {
+    // By file: the load under way or done, the files in the page, those a preview has waited for, when one failed, and who to tell when it arrives.
+    const loading = new Map(), ready = new Set(), waited = new Set(), failedAt = new Map(), late = new Map();
+    const fetchFace = async item => {
+        if (!FontFaceCtor || !fontSet) throw new Error('This browser cannot load the fonts in this video.');
+        const loaded = new FontFaceCtor(item.family, `url(/fonts/editor/${item.file})`, { weight: item.weight, style: item.style });
+        await loaded.load();
+        fontSet.add(loaded);
     };
+    const load = item => {
+        const { file } = item;
+        if (!loading.has(file)) {
+            const task = fetchFace(item);
+            loading.set(file, task);
+            task.then(() => {
+                const redraws = late.get(file) ?? [];
+                ready.add(file); late.delete(file);
+                for (const redraw of redraws) redraw();
+            }, () => { loading.delete(file); late.delete(file); failedAt.set(file, now()); });
+        }
+        return loading.get(file);
+    };
+    const wanted = ({ file }) => !ready.has(file) && (loading.has(file) || !failedAt.has(file) || now() - failedAt.get(file) >= retryMs);
     return {
         /** An export must not fall back to another font, so this rejects when a file cannot be read. */
-        async forExport(timeline) {
-            const results = await Promise.allSettled(timelineFontFaces(timeline).map(load));
-            if (results.some(result => result.status === 'rejected')) throw new Error('A font in this video could not be loaded. Check your connection and try again.');
+        async forExport(timeline, signal) {
+            if (signal?.aborted) throw cancelled();
+            let stop;
+            const aborted = new Promise((_, reject) => { stop = () => reject(cancelled()); signal?.addEventListener('abort', stop, { once: true }); });
+            try {
+                const results = await Promise.race([Promise.allSettled(timelineFontFaces(timeline).map(load)), aborted]);
+                if (results.some(result => result.status === 'rejected')) throw new Error('A font in this video could not be loaded. Check your connection and try again.');
+            } finally { signal?.removeEventListener('abort', stop); }
         },
-        /** The preview waits a moment the first time it meets a font, then goes on with a standard one. */
-        async forPreview(timeline) {
-            const fresh = timelineFontFaces(timeline).filter(item => !shown.has(item.file));
-            if (!fresh.length) return;
-            for (const item of fresh) shown.add(item.file);
-            let timer;
-            await Promise.race([Promise.allSettled(fresh.map(load)), new Promise(resolve => { timer = setTimeout(resolve, waitMs); })]);
-            clearTimeout(timer);
+        /** The preview waits a moment the first time it meets a font, then goes on with a standard one. `redraw` is called when the font arrives after that. */
+        async forPreview(timeline, redraw = () => {}) {
+            const missing = timelineFontFaces(timeline).filter(wanted);
+            if (!missing.length) return;
+            const tasks = missing.map(load), fresh = tasks.filter((_, index) => !waited.has(missing[index].file));
+            for (const { file } of missing) waited.add(file);
+            if (fresh.length) {
+                let timer;
+                await Promise.race([Promise.allSettled(fresh), new Promise(resolve => { timer = setTimeout(resolve, waitMs); })]);
+                clearTimeout(timer);
+            }
+            for (const { file } of missing) if (!ready.has(file) && loading.has(file)) late.set(file, new Set([...(late.get(file) ?? []), redraw]));
         },
     };
 }

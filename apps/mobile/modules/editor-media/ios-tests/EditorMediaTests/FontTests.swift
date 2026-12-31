@@ -39,5 +39,9 @@ final class FontTests: EditorMediaTestCase {
       // Without slanted letters a bold title stays bold.
       XCTAssertEqual(try title(["font": family, "weight": "bold", "italic": true]) == title(["font": family, "weight": "bold"]), faces.italic == nil, family)
     }
+    // The website has no slanted rounded letters, so the export keeps them upright as well.
+    for weight in ["normal", "bold"] {
+      XCTAssertEqual(try title(["font": "rounded", "weight": weight, "italic": true]), try title(["font": "rounded", "weight": weight]), weight)
+    }
   }
 }

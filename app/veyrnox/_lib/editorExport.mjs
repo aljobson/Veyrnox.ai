@@ -69,8 +69,7 @@ export async function exportTimeline(tl, blobs, { signal = new AbortController()
     const { width: W, height: H } = timelineSize(tl, height);
     const blocked = await exportBlocker({ width: W, height: H }, { frameRate, bitrate });
     if (blocked) throw new Error(blocked);
-    await editorFontLoader.forExport(tl);
-    if (signal.aborted) throw abortError();
+    await editorFontLoader.forExport(tl, signal);
 
     const inputs = new Map();
     const readers = [], relatedReaders = new Map(), images = new Map(), retired = new Set();
