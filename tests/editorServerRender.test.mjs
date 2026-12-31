@@ -222,6 +222,133 @@ test('timeout, lost-run and cancel racing inspection cannot deliver after refund
     await sweepEditorServerRender({ deps: r.deps, enabled: true, now }); assert.equal(r.counts().refunds, 0);
     await sweepEditorServerRender({ deps: r.deps, enabled: true, now: now + 60000 }); assert.equal(r.counts().refunds, 1);
 });
+/** One sweep over `jobs`, reported the way worker.js reports it. */
+async function reportedSweep(jobs, { rpc, ...overrides }) {
+    const refunds = [], beats = [], lines = [], original = console.error;
+    const deps = {
+        jobs: async () => jobs.filter(j => j.state !== 'REFUNDED').map(j => structuredClone(j)),
+        runner: { states: async () => ({ ok: true, data: { runs: {} } }), cancel: async () => ({ ok: true }) },
+        rpc: async (name, args) => {
+            const answer = await rpc?.(name, args);
+            if (answer !== undefined) return answer;
+            if (name === 'observe_server_render') return { ok: true, lost: false };
+            if (name === 'fail_server_render') {
+                const job = jobs.find(j => j.id === args.p_job_id);
+                if (job.state === 'REFUNDED') return { ok: true, idempotent: true, state: 'REFUNDED' };
+                job.state = 'REFUNDED'; refunds.push(job.id);
+                return { ok: true, state: 'REFUNDED' };
+            }
+            return true;
+        },
+        ...overrides,
+    };
+    console.error = (...args) => lines.push(args.join(' '));
+    try {
+        const result = await observeRecovery('editor_server_render', () => sweepEditorServerRender({ deps, enabled: true }),
+            { RECOVERY_HEALTH_ENABLED: 'true' }, async (_name, args) => beats.push(args.p_ok));
+        return { result, refunds, beats, lines };
+    } finally { console.error = original; }
+}
+const OTHER = '33333333-3333-4333-8333-333333333333';
+const waiting = (id, minutes, inputs = {}) => ({ id, provider: 'concat-render', state: 'SUBMITTED', inputs,
+    created_at: new Date(Date.now() - minutes * 60000).toISOString() });
+test('a refund that throws reports an unhealthy sweep, still refunds the rest, and is retried once', async () => {
+    const jobs = [waiting(ID, 60), waiting(OTHER, 60)];
+    const failing = await reportedSweep(jobs, { rpc: async (name, args) => {
+        if (name === 'fail_server_render' && args.p_job_id === ID) throw new Error('upstream said sb_secret_value');
+    } });
+    assert.deepEqual(failing.beats, [false]);
+    assert.deepEqual(failing.refunds, [OTHER]);
+    assert.deepEqual(failing.result, { checked: 2, refunded: 1, errors: 1 });
+    assert.deepEqual(failing.lines, [`[editor-render-sweep] job failed: ${ID} Error`]);
+
+    const next = await reportedSweep(jobs, {});
+    assert.deepEqual(next.beats, [true]);
+    assert.deepEqual(next.refunds, [ID]);
+    assert.deepEqual(next.lines, []);
+});
+test('a refund the database refuses reports an unhealthy sweep', async () => {
+    const { beats, refunds, lines } = await reportedSweep([waiting(ID, 60)], {
+        rpc: async name => name === 'fail_server_render' ? { ok: false, code: 'BAD_STATE' } : undefined });
+    assert.deepEqual(beats, [false]);
+    assert.deepEqual(refunds, []);
+    assert.deepEqual(lines, [`[editor-render-sweep] job failed: ${ID} refund_refused`]);
+});
+test('a job that fails twice in one sweep is counted and logged once', async () => {
+    const { result, lines } = await reportedSweep([waiting(ID, 60)], { rpc: async name => {
+        if (name === 'fail_server_render') return { ok: false, code: 'BAD_STATE' };
+        if (name === 'cleanup_server_render') throw new Error('cleanup failed');
+    } });
+    assert.equal(result.errors, 1);
+    assert.deepEqual(lines, [`[editor-render-sweep] job failed: ${ID} refund_refused`]);
+});
+test('an uploaded render that storage cannot return is unhealthy and never refunded', async () => {
+    const { beats, refunds, lines } = await reportedSweep([waiting(ID, 60, { upload_size: 10 })], {
+        get: async () => ({ ok: false, error: 'R2 GET 503' }) });
+    assert.deepEqual(beats, [false]);
+    assert.deepEqual(refunds, []);
+    assert.deepEqual(lines, [`[editor-render-sweep] job failed: ${ID} output_unsettled`]);
+});
+test('normal outcomes never read as failures', async () => {
+    const answering = (rpcName, answer) => ({ rpc: async name => name === rpcName ? answer : undefined });
+    for (const [jobs, overrides] of [
+        // A callback stored the render between the job read and the refund.
+        [[waiting(ID, 60)], answering('fail_server_render', { ok: true, idempotent: true, state: 'STORED' })],
+        // An evidence hold owns the file, so cleanup declines.
+        [[waiting(ID, 60)], answering('cleanup_server_render', false)],
+        // The upload was granted but the file has not arrived yet.
+        [[waiting(ID, 10, { upload_size: 10 })], { get: async () => ({ ok: false, error: 'R2 GET 404' }) }],
+    ]) {
+        const { beats, lines, result } = await reportedSweep(jobs, overrides);
+        assert.deepEqual(beats, [true]);
+        assert.deepEqual(lines, []);
+        assert.equal(result.errors, 0);
+    }
+});
+test('an unreachable runner is logged but healthy, and the timeout still refunds', async () => {
+    const cancel = async () => ({ ok: true });
+    for (const [states, reason] of [
+        [async () => ({ ok: false, error: 'runner_502' }), 'runner_502'],
+        [async () => ({ ok: false, error: 'proxy said sb_secret_value' }), 'unspecified'],
+        [async () => { throw new TypeError('connect sb_secret_value'); }, 'TypeError'],
+    ]) {
+        const { beats, refunds, lines } = await reportedSweep([waiting(ID, 60), waiting(OTHER, 10)], { runner: { states, cancel } });
+        assert.deepEqual(beats, [true]);
+        assert.deepEqual(refunds, [ID]);
+        assert.deepEqual(lines, [`[editor-render-sweep] runner states unavailable: ${reason}`]);
+    }
+});
+test('a sweep with no submitted job never asks the runner for states, and still refunds and cleans up', async () => {
+    const REFUNDED = '44444444-4444-4444-8444-444444444444';
+    const settled = (id, state) => ({ ...waiting(id, 10), state });
+    for (const [batch, expected] of [
+        [[], { cancelled: [], cleaned: [], refunds: [] }],
+        [[settled(ID, 'FAILED'), settled(REFUNDED, 'REFUNDED')], { cancelled: [ID], cleaned: [ID, REFUNDED], refunds: [ID] }],
+    ]) {
+        const cancelled = [], cleaned = [];
+        let asked = 0;
+        const { beats, lines, refunds, result } = await reportedSweep(batch, {
+            // The default fixture drops REFUNDED rows; production returns those still waiting for cleanup.
+            jobs: async () => batch.map(j => structuredClone(j)),
+            runner: {
+                states: async () => { asked++; return { ok: true, data: { runs: {} } }; },
+                cancel: async id => { cancelled.push(id); return { ok: true }; },
+            },
+            rpc: async (name, args) => { if (name === 'cleanup_server_render') cleaned.push(args.p_job_id); },
+        });
+        assert.equal(asked, 0);
+        assert.deepEqual({ cancelled, cleaned, refunds }, expected);
+        assert.deepEqual(result, { checked: batch.length, refunded: expected.refunds.length, errors: 0 });
+        assert.deepEqual(beats, [true]);
+        assert.deepEqual(lines, []);
+    }
+});
+test('a submitted job is still looked up on the runner, alone', async () => {
+    const asked = [];
+    await reportedSweep([waiting(ID, 10), { ...waiting(OTHER, 10), state: 'FAILED' }], { runner: {
+        states: async ids => { asked.push(ids); return { ok: true, data: { runs: {} } }; }, cancel: async () => ({ ok: true }) } });
+    assert.deepEqual(asked, [[ID]]);
+});
 test('each sweep ignores the other orchestrators, and the editor sweep is off by default', async () => {
     const w = world(); await w.handlers.create(request());
     assert.deepEqual(await sweepEditorServerRender({ deps: w.deps }), { checked: 0, refunded: 0 });

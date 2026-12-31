@@ -57,3 +57,19 @@ test('a thrown handler error is logged, not rethrown', async () => {
     assert.deepEqual(res, { ok: false, status: null });
     assert.match(r.errors[0], /boom/);
 });
+
+test('failures the route counted are passed on as errors; waiting returns are not', async () => {
+    const answer = (body) => recorder(new Response(JSON.stringify(body), { status: 200 }));
+    const failed = answer({ checked: 3, retry: 3, errors: 2 });
+    assert.deepEqual(await runScheduledBackfill(failed.fetch, env, {}, { log: failed.log }), { ok: true, status: 200, errors: 2 });
+    const waiting = answer({ checked: 3, retry: 3, errors: 0 });
+    assert.deepEqual(await runScheduledBackfill(waiting.fetch, env, {}, { log: waiting.log }), { ok: true, status: 200 });
+});
+
+test('a 200 without a readable result is not reported as a good run', async () => {
+    for (const body of ['', '<html>', 'null']) {
+        const r = recorder(new Response(body, { status: 200 }));
+        assert.deepEqual(await runScheduledBackfill(r.fetch, env, {}, { log: r.log }), { ok: false, status: 200 }, body);
+        assert.equal(r.errors.length, 1);
+    }
+});
