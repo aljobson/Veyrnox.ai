@@ -42,6 +42,7 @@ export default async function sitemap() {
     page('/about', 'yearly', 0.4),
     page('/support', 'yearly', 0.4),
     page('/pricing', 'monthly', 0.9),
+    page('/benchmark', 'monthly', 0.7),
     page('/leaving-higgsfield', 'monthly', 0.5),
     page('/publish', 'monthly', 0.7),
     page('/presets', 'weekly', 0.7),
