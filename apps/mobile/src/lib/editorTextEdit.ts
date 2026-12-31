@@ -48,11 +48,12 @@ export function titlePresetInsert(tl: Timeline, name: string, frame: number, sam
 }
 export const animationApply = (tl: Timeline, sel: Selection | null, mode: AnimationMode, id: string, opts: AnimationOptions): TextEditResult =>
     selectedEdit(tl, sel, false, selection => applyAnimationCatalog(tl, selection, mode, id, opts) as WebResult);
+export type MotionTiming = Pick<AnimationOptions, 'duration' | 'period' | 'amount'>;
 /** One look, or 'none', on every clip named: all of them change, or none does. */
-export function motionLookEdit(tl: Timeline, targets: readonly Selection[], group: string, id: string): TextEditResult {
+export function motionLookEdit(tl: Timeline, targets: readonly Selection[], group: string, id: string, timing?: MotionTiming): TextEditResult {
     if (!targets.length || targets.some(target => !clipAt(tl, target))) return { refused: 'select' };
     if (targets.some(target => tl.tracks.find(track => track.id === clipAt(tl, target)?.trackId)?.locked)) return { refused: 'locked' };
-    return run(() => applyMotionLook(tl, targets, group, id) as WebResult);
+    return run(() => applyMotionLook(tl, targets, group, id, timing) as WebResult);
 }
 export const animationReset = (tl: Timeline, sel: Selection | null): TextEditResult =>
     selectedEdit(tl, sel, false, selection => resetAnimationCatalog(tl, selection) as WebResult);

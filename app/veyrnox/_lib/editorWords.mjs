@@ -1,5 +1,5 @@
 import { helperEnglish } from '../../../lib/helperMessages.mjs';
-import { revealedText } from './editorMotionRecipes.mjs';
+import { revealedLength } from './editorMotionRecipes.mjs';
 const normal=s=>s.trim().replace(/\s+/g,' ');
 export const WORD_STYLE=Object.freeze({mode:'highlight',color:'#ffe66d'});
 export function wordTimingProblem(clip) {
@@ -42,11 +42,18 @@ export function parseWordJson(input) {
     return {cues:groups.map(group=>({caption:true,text:group.map(w=>w.text).join(' '),start:group[0].start,len:group.at(-1).start+group.at(-1).len-group[0].start,words:group.map(w=>({...w,start:w.start-group[0].start})),wordsEstimated:false}))};
 }
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const uncovered=(text,ranges,shown)=>shown<text.length?{text,ranges:ranges.filter(r=>r.from<shown).map(r=>({from:r.from,to:Math.min(r.to,shown)})),shown}:{text,ranges};
+/** What a title or caption shows at this frame. `shown` is present only while part of the text is still covered. */
 export function captionPresentation(item,offset) {
     const style={...WORD_STYLE,...item.wordStyle},words=item.words || [],active=words.filter(w=>offset>=w.start&&offset<w.start+w.len);
-    if(!words.length||style.mode==='none')return {text:revealedText(item,offset),ranges:[]};
-    if(style.mode==='word'){const text=active[0]?.text||'';return {text,ranges:text?[{from:0,to:text.length}]:[]};}
+    if(!words.length||style.mode==='none')return uncovered(item.text,[],revealedLength(item,offset));
+    if(style.mode==='word') {
+        // This style already brings in one word at a time, so Typewriter types each word as it is spoken.
+        const word=active[0],text=word?.text||'',a=item.animation;
+        const shown=word&&a?.in==='letters'?revealedLength({text,len:word.len,animation:{in:'letters',duration:Math.min(a.duration,Math.ceil(word.len/2))}},offset-word.start):text.length;
+        return uncovered(text,text?[{from:0,to:text.length}]:[],shown);
+    }
     const eligible=style.mode==='karaoke'?words.filter(w=>offset>=w.start):active,ranges=[];let cursor=0;
     for(const w of words){const re=new RegExp(w.text.trim().split(/\s+/).map(escape).join('\\s+'),'g');re.lastIndex=cursor;const m=re.exec(item.text);if(m){if(eligible.includes(w))ranges.push({from:m.index,to:m.index+m[0].length});cursor=m.index+m[0].length;}}
-    return {text:item.text,ranges};
+    return uncovered(item.text,ranges,revealedLength(item,offset));
 }

@@ -7953,7 +7953,7 @@ export default {
   "editorText.motion.look.orbit": "Umlaufbahn",
   "editorText.motion.look.heartbeat": "Herzschlag",
   "editorText.motion.look.glideLeft": "Nach links gleiten",
-  "editorText.motion.look.glideRight": "Nach rechts ziehen",
+  "editorText.motion.look.glideRight": "Nach rechts gleiten",
   "editorText.motion.look.pushIn": "Langsam heran",
   "editorText.motion.look.pullOut": "Langsam zurück",
   "editorText.motion.look.panLeft": "Schwenk links",

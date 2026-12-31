@@ -1,6 +1,6 @@
 import { t } from '../../../lib/i18n';
 import { animationApply, animationReset, motionLookEdit, textLookEdit, textStyleEdit, typographyEdit, titlePresetInsert,
-    type AnimationMode, type AnimationOptions, type TextEditResult, type TextLook, type TextStyleKey, type TypographyKey } from '../../../lib/editorTextEdit';
+    type AnimationMode, type AnimationOptions, type MotionTiming, type TextEditResult, type TextLook, type TextStyleKey, type TypographyKey } from '../../../lib/editorTextEdit';
 import type { Selection, Timeline } from '../../../lib/nativeEditorModel';
 import type { FrameStore } from '../editorFrameStore';
 import type { Tool } from './editorTools';
@@ -30,7 +30,7 @@ export function useTextActions({ timeline, selection, applyTimeline, setProblem,
             setSelection(next); setSelections([next]); setTool('text');
         },
         applyAnimation: (mode: AnimationMode, id: string, opts: AnimationOptions) => commit(animationApply(timeline, selection, mode, id, opts)),
-        motionLook: (group: MotionGroup, id: string, targets: readonly Selection[] = selection ? [selection] : []) => commit(motionLookEdit(timeline, targets, group, id)),
+        motionLook: (group: MotionGroup, id: string, targets: readonly Selection[] = selection ? [selection] : [], timing?: MotionTiming) => commit(motionLookEdit(timeline, targets, group, id, timing)),
         resetAnimation: () => commit(animationReset(timeline, selection)),
     };
 }

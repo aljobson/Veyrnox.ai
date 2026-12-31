@@ -8318,7 +8318,7 @@ export default {
   "editorText.motion.camera": "الكاميرا",
   "editorText.motion.words": "الكلمات",
   "editorText.motion.applyTitles": "تطبيق على كل العناوين",
-  "editorText.motion.applyCaptions": "تطبيق على كل التعليقات",
+  "editorText.motion.applyCaptions": "تطبيق على كل الترجمات",
   "editorText.motion.look.pop": "انبثاق",
   "editorText.motion.look.drop": "سقوط",
   "editorText.motion.look.shrink": "انكماش",

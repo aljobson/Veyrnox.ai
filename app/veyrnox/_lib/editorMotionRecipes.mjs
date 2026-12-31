@@ -53,19 +53,21 @@ export const CAMERA_MOTIONS=Object.freeze({
 
 /** Entrances and exits that uncover a title's words or letters. They move nothing, so they suit text only. */
 export const TEXT_REVEALS=Object.freeze(['words','letters']);
-const graphemes=text=>typeof Intl!=='undefined'&&Intl.Segmenter?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text)].map(part=>part.segment):[...text];
-/** The part of the text on screen at this frame; the whole text once the entrance is over or without a text reveal. */
-export function revealedText(item,offset) {
-    const a=item.animation;let text=item.text;
-    if(!a)return text;
+/** One visible letter: accents, emoji parts and flag pairs stay together. The phone has no Intl.Segmenter, so both platforms use this. */
+const LETTERS=/[\u{1f1e6}-\u{1f1ff}]{2}|[^](?:[\p{M}\u200c\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]|\u200d[^])*/gu;
+/** One word. Japanese and Chinese are written without spaces, so there each character counts and keeps the punctuation after it. */
+const WORDS=/\s*(?:[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]\p{M}*[、。，．！？：；」』）】〉》…]*|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+)/gu;
+/** How much of the text is uncovered at this frame, in UTF-16 units. The rest keeps its place, so nothing moves as it appears. */
+export function revealedLength(item,offset) {
+    const a=item.animation;let length=item.text.length;
+    if(!a)return length;
     const at=offset+(a.offset||0),span=a.span||item.len;
     for(const [name,progress] of [[a.in,(at+1)/a.duration],[a.out,(span-1-at)/a.duration]]) {
         if(!TEXT_REVEALS.includes(name)||progress>=1)continue;
-        const parts=name==='words'?item.text.match(/\s*\S+/g)||[]:graphemes(item.text);
-        const shown=parts.slice(0,Math.ceil(clamp(progress)*parts.length)).join('');
-        if(shown.length<text.length)text=shown;
+        const parts=item.text.match(name==='words'?WORDS:LETTERS)||[];
+        length=Math.min(length,parts.slice(0,Math.ceil(clamp(progress)*parts.length)).join('').length);
     }
-    return text;
+    return length;
 }
 export function moveEdge(name,t,p,exiting) {EDGE_MOTIONS[name]?.(t,p,exiting);}
 export function moveThroughout(name,t,{at,period,span,a}) {

@@ -12,11 +12,11 @@ export const motionGroupName = (group: MotionGroup) => t(GROUP_NAMES[group]);
 
 const EDGE_NAMES: Record<string, Key> = {
     fade: 'editorText.animationName1', 'slide-left': 'editorText.animationName2', 'slide-right': 'editorText.animationName3', 'slide-up': 'editorText.animationName4', 'slide-down': 'editorText.animationName5',
-    zoom: 'editorText.animationName6', spin: 'editorText.animationName7', 'wipe-left': 'editorText.animationName9', 'wipe-right': 'editorText.animationName10', 'wipe-up': 'editorText.animationName11', 'wipe-down': 'editorText.animationName12',
+    zoom: 'editorText.animationName6', spin: 'editorText.animationName7', bounce: 'editorText.animationName8', 'wipe-left': 'editorText.animationName9', 'wipe-right': 'editorText.animationName10', 'wipe-up': 'editorText.animationName11', 'wipe-down': 'editorText.animationName12',
     pop: 'editorText.motion.look.pop', drop: 'editorText.motion.look.drop', shrink: 'editorText.motion.look.shrink', rise: 'editorText.motion.look.rise', elastic: 'editorText.motion.look.elastic',
 };
 const LOOP_NAMES: Record<string, Key> = {
-    float: 'editorText.loopName1', pulse: 'editorText.loopName2', spin: 'editorText.loopName3', sway: 'editorText.loopName5', wobble: 'editorText.loopName6', bounce: 'editorText.loopName7',
+    float: 'editorText.loopName1', pulse: 'editorText.loopName2', spin: 'editorText.loopName3', drift: 'editorText.loopName4', sway: 'editorText.loopName5', wobble: 'editorText.loopName6', bounce: 'editorText.loopName7',
     breathe: 'editorText.motion.look.breathe', pendulum: 'editorText.motion.look.pendulum', shake: 'editorText.motion.look.shake', jitter: 'editorText.motion.look.jitter', orbit: 'editorText.motion.look.orbit',
     heartbeat: 'editorText.motion.look.heartbeat', 'glide-left': 'editorText.motion.look.glideLeft', 'glide-right': 'editorText.motion.look.glideRight',
     'camera-in': 'editorText.motion.look.pushIn', 'camera-out': 'editorText.motion.look.pullOut', 'camera-left': 'editorText.motion.look.panLeft', 'camera-right': 'editorText.motion.look.panRight',

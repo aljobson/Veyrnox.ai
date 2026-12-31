@@ -4526,8 +4526,8 @@
   {
     "id": "editorText.motion.look.glideRight",
     "english": "Glide right",
-    "translation": "Nach rechts ziehen",
-    "ratio": 1.64
+    "translation": "Nach rechts gleiten",
+    "ratio": 1.73
   },
   {
     "id": "editorText.motion.look.panLeft",

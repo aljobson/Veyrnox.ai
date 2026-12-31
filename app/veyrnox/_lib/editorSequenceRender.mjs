@@ -150,9 +150,12 @@ export function paintSequence(g, W, H, layers, pictures) {
     }
     g.restore();
 }
+const RIGHT_TO_LEFT=/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u;
 export function paintStyledText(g, W, H, item) {
     const s = { ...TEXT_DEFAULTS,...TEXT_EXTRAS, ...item.style }, t = evaluatedTransform(item, item.offset || 0);
     const reveal=evaluatedReveal(item,item.offset||0),presentation=captionPresentation(item,item.offset||0),px = Math.max(8, H * item.size / 100), lines = presentation.text.split('\n');
+    const shown=presentation.shown??presentation.text.length;
+    if(!shown)return;
     g.save(); g.translate(W * item.x + (t.x - 0.5) * W, H * item.y + (t.y - 0.5) * H); g.scale(t.scale, t.scale); g.rotate(t.rotation * Math.PI / 180); g.globalAlpha = t.opacity;
     g.font = `${s.italic?'italic ':''}${s.weight} ${px}px "${s.font}", ${s.font==='serif' || ['Georgia','Times New Roman'].includes(s.font)?'serif':s.font==='monospace' || s.font==='Courier New'?'monospace':'sans-serif'}`; g.letterSpacing=`${s.letterSpacing*H/720}px`; g.textAlign = s.align; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const h = px * s.lineHeight, y0 = -(lines.length - 1) * h / 2;
@@ -163,10 +166,20 @@ export function paintStyledText(g, W, H, item) {
         if (s.backgroundOpacity) { g.globalAlpha = t.opacity * s.backgroundOpacity; g.fillStyle = s.background; g.fillRect(s.align === 'center' ? -width / 2 - 8 : s.align === 'right' ? -width - 8 : -8, y - h / 2, width + 16, h); g.globalAlpha = t.opacity; }
         const rgb=s.shadowColor.slice(1).match(/../g).map(v=>parseInt(v,16));g.shadowColor=`rgba(${rgb.join(',')},${s.shadowOpacity})`;g.shadowBlur=s.shadowBlur*H/720;g.shadowOffsetX=s.shadowX*H/720;g.shadowOffsetY=s.shadowY*H/720;
         g.strokeStyle = s.stroke; g.lineWidth = s.strokeWidth; g.fillStyle = s.color;
-        if (s.strokeWidth) g.strokeText(line, 0, y, W * 0.92); g.fillText(line, 0, y, W * 0.92);
-        if(s.underline){g.fillRect(s.align==='center'?-width/2:s.align==='right'?-width:0,y+px*.4,width,Math.max(1,px/20));}
-        g.shadowColor='transparent';
         const ratio=width/Math.max(1,g.measureText(line).width),left=s.align==='center'?-width/2:s.align==='right'?-width:0;
+        const part=line.slice(0,Math.max(0,shown-lineOffset));
+        if(part.length===line.length) {
+            if (s.strokeWidth) g.strokeText(line, 0, y, W * 0.92); g.fillText(line, 0, y, W * 0.92);
+            if(s.underline)g.fillRect(left,y+px*.4,width,Math.max(1,px/20));
+        } else if(part) {
+            // The uncovered part is drawn where it sits in the whole line, so nothing moves as the rest appears.
+            const rtl=RIGHT_TO_LEFT.test(line),partWidth=g.measureText(part).width*ratio,x=rtl?left+width:left;
+            g.textAlign=rtl?'right':'left';
+            if(s.strokeWidth)g.strokeText(part,x,y,partWidth);g.fillText(part,x,y,partWidth);
+            if(s.underline)g.fillRect(rtl?x-partWidth:x,y+px*.4,partWidth,Math.max(1,px/20));
+            g.textAlign=s.align;
+        }
+        g.shadowColor='transparent';
         for(const range of presentation.ranges){const from=Math.max(0,range.from-lineOffset),to=Math.min(line.length,range.to-lineOffset);if(to<=from)continue;const x=left+g.measureText(line.slice(0,from)).width*ratio,end=left+g.measureText(line.slice(0,to)).width*ratio;g.save();g.beginPath();g.rect(x,y-h/2,end-x,h);g.clip();g.fillStyle=item.wordStyle?.color || WORD_STYLE.color;g.fillText(line,0,y,W*.92);if(s.underline)g.fillRect(left,y+px*.4,width,Math.max(1,px/20));g.restore();}
         lineOffset+=line.length+1;
     }

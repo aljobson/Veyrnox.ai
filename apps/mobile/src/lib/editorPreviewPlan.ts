@@ -100,7 +100,7 @@ export type EditorPreviewTextPlan = {
     offset: number;
     transform: Transform;
     reveal: Reveal;
-    presentation: { text: string; ranges: { from: number; to: number }[] };
+    presentation: { text: string; ranges: { from: number; to: number }[]; shown?: number };
     customFont: CustomFont | null;
 };
 

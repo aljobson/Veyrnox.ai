@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { emptySequence,addSequenceMedia,addSequenceClip,addSequenceText,updateSequenceClip,updateSequenceTrack,splitSequenceClip,trimSequence } from '../app/veyrnox/_lib/editorSequence.mjs';
 import { COMBOS,evaluatedTransform } from '../app/veyrnox/_lib/editorAnimation.mjs';
 import { ANIMATION_CATALOG,LOOP_CATALOG,MOTION_LOOKS,applyAnimationCatalog,applyMotionLook,motionLookOf } from '../app/veyrnox/_lib/editorAnimationCatalog.mjs';
-import { CAMERA_MOTIONS,EDGE_MOTIONS,LOOP_MOTIONS,revealedText } from '../app/veyrnox/_lib/editorMotionRecipes.mjs';
+import { CAMERA_MOTIONS,EDGE_MOTIONS,LOOP_MOTIONS,revealedLength } from '../app/veyrnox/_lib/editorMotionRecipes.mjs';
 import { captionPresentation } from '../app/veyrnox/_lib/editorWords.mjs';
+import { paintStyledText } from '../app/veyrnox/_lib/editorSequenceRender.mjs';
 import { validateSequence } from '../app/veyrnox/_lib/editorSequenceValidation.mjs';
 
 const fixture=()=>addSequenceText(addSequenceClip(addSequenceMedia(emptySequence(),{id:'source',kind:'video',frames:300,name:'Original',width:640,height:360,hasAudio:true}),'video','source',{len:120}),{text:'One two three four',start:0,len:120});
@@ -12,6 +13,7 @@ const video={track:'video',id:'v1'},title={track:'text',id:'t2'};
 const ok=tl=>{assert.equal(tl.error,undefined);assert.equal(validateSequence(tl),null);return tl;};
 const near=(actual,expected,tolerance=1e-9)=>{for(const key of Object.keys(expected))assert.ok(typeof expected[key]!=='number'?actual[key]===expected[key]:Math.abs(actual[key]-expected[key])<=tolerance,`${key}: ${actual[key]} != ${expected[key]}`);};
 const still={in:'none',out:'none',duration:30};
+const revealedText=(item,frame)=>item.text.slice(0,revealedLength(item,frame));
 
 test('every entrance starts hidden, settles exactly in place, and every exit ends hidden',()=>{
     const clip=fixture().video[0],base=evaluatedTransform(clip,0,false);
@@ -58,7 +60,7 @@ test('split and trim keep every new motion on the same frames',()=>{
 test('words and letters uncover a title in order and leave it whole',()=>{
     const item={...fixture().text[0],animation:{...still,in:'words',duration:40}};
     assert.equal(revealedText(item,0),'One');assert.equal(revealedText(item,10),'One two');assert.equal(revealedText(item,39),'One two three four');assert.equal(revealedText(item,80),'One two three four');
-    assert.equal(captionPresentation(item,10).text,'One two');
+    assert.deepEqual(captionPresentation(item,10),{text:item.text,ranges:[],shown:7});assert.deepEqual(captionPresentation(item,39),{text:item.text,ranges:[]});
     const leaving={...item,animation:{...still,out:'words',duration:40}};
     assert.equal(revealedText(leaving,60),'One two three four');assert.equal(revealedText(leaving,119),'');
     const typed={...item,text:'Hi 👩‍👩‍👧!',animation:{...still,in:'letters',duration:5}};
@@ -88,4 +90,48 @@ test('several titles change together or not at all, and text reveals are refused
     assert.match(applyMotionLook(locked,titles,'text','text-words').error,/Unlock/);assert.equal(JSON.stringify(locked),before);
     assert.ok(applyMotionLook(tl,[video],'text','text-words').error);assert.ok(applyAnimationCatalog(tl,video,'in','letters').error);
     assert.ok(applyMotionLook(tl,[title],'text','missing').error);assert.ok(applyMotionLook(tl,[title],'nope','none').error);assert.ok(applyMotionLook(tl,[],'in','in-pop').error);
+});
+test('Japanese and Chinese uncover a character at a time, and no accent, emoji or flag is ever split',()=>{
+    const reveal=(text,name,duration)=>Array.from({length:duration},(_,frame)=>revealedText({text,len:120,animation:{...still,in:name,duration}},frame));
+    assert.deepEqual(reveal('世界、元気',  'words',4),['世','世界、','世界、元','世界、元気']);
+    assert.deepEqual(reveal('コーヒー OK','words',5),['コ','コー','コーヒ','コーヒー','コーヒー OK']);
+    for(const text of ['नमस्ते दुनिया','e\u0301tude','🇬🇧🇫🇷 ok','👍🏽👩‍👩‍👧❤️','مرحبًا بكم']) {
+        const edges=new Set([0]);for(const part of new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text))edges.add(part.index+part.segment.length);
+        // A Hindi conjunct may be typed in its parts; a sign on its own may not.
+        for(const shown of reveal(text,'letters',40))assert.ok(edges.has(shown.length)||/[\u094d]$/.test(shown)&&!/^\p{M}/u.test(text.slice(shown.length)),`${text}: ${shown}`);
+    }
+});
+test('captions that follow the words are uncovered too',()=>{
+    const words=['One','two','three','four'].map((text,i)=>({text,start:i*30,len:30})),caption=mode=>({caption:true,text:'One two three four',start:0,len:120,words,wordStyle:{mode,color:'#ffe66d'},animation:{...still,in:'letters',duration:90}});
+    for(const mode of ['highlight','karaoke'])assert.deepEqual(captionPresentation(caption(mode),0),{text:'One two three four',ranges:[{from:0,to:1}],shown:1});
+    assert.deepEqual(captionPresentation(caption('karaoke'),119).shown,undefined);
+    // One word at a time: each word is typed as it is spoken.
+    assert.deepEqual([30,37,44,59].map(frame=>{const {text,shown=text.length}=captionPresentation(caption('word'),frame);return text.slice(0,shown);}),['t','tw','two','two']);
+});
+test('a half-uncovered title is painted where the whole title sits',()=>{
+    const painted=(item,offset)=>{const texts=[],boxes=[];const g=new Proxy({save(){},restore(){},translate(){},rotate(){},scale(){},beginPath(){},rect(){},clip(){},measureText:text=>({width:text.length*10}),strokeText(){},fillText(text,x,y){texts.push([text,g.textAlign,x,y]);},fillRect(...box){boxes.push(box);}},{});paintStyledText(g,640,360,{...item,offset});return {texts,boxes};};
+    const item={...fixture().text[0],text:'Hello\nthere',style:{...fixture().text[0].style,backgroundOpacity:.5},animation:{...still,in:'letters',duration:20}};
+    const early=painted(item,2),late=painted(item,13),whole=painted(item,60);
+    assert.deepEqual(early.boxes,whole.boxes);assert.deepEqual(late.boxes,whole.boxes);
+    assert.deepEqual(early.texts,[['He','left',-25,whole.texts[0][3]]]);
+    assert.deepEqual(late.texts,[whole.texts[0],['th','left',-25,whole.texts[1][3]]]);
+    assert.deepEqual(painted({...item,text:'مرحبا'},3).texts.map(([text,align,x])=>[text.length,align,x]),[[1,'right',25]]);
+    assert.deepEqual(painted({...item,animation:{...still,out:'letters',duration:20}},119),{texts:[],boxes:[]});
+});
+test('a new look fits a split clip without replaying what it does not own',()=>{
+    const half=(look,group,index)=>{const tl=ok(updateSequenceClip(fixture(),'video','v1',{animation:{...still,in:'pop',out:'fade',duration:15}}));const split=ok(splitSequenceClip(tl,'video','v1',60)),clip=split.video[index];
+        const next=ok(applyMotionLook(split,[{track:'video',id:clip.id}],group,look));return next.video.find(item=>item.id===clip.id);};
+    const leaving=half('out-shrink','out',0);assert.equal(evaluatedTransform(leaving,59).opacity,0);assert.equal(evaluatedTransform(leaving,0).opacity,0);
+    const second=half('out-shrink','out',1);assert.equal(evaluatedTransform(second,59).opacity,0);assert.equal(evaluatedTransform(second,0).opacity,1);
+    const entering=half('in-rise','in',1);assert.equal(evaluatedTransform(entering,0).opacity,0);assert.equal(evaluatedTransform(entering,59).opacity,0);
+    const first=half('in-rise','in',0);assert.equal(evaluatedTransform(first,59).opacity,1);
+    const camera=half('loop-camera-in','camera',1);assert.ok(Math.abs(evaluatedTransform(camera,59).scale-1.15)<1e-9);
+    const looped=half('loop-pulse','loop',1).animation;assert.deepEqual([looped.offset,looped.span],[60,120]);
+});
+test('a look given to several titles can carry one length, period and strength',()=>{
+    const tl=addSequenceText(fixture(),{text:'Second',start:10,len:60}),titles=tl.text.map(item=>({track:'text',id:item.id}));
+    const next=ok(applyMotionLook(tl,titles,'text','text-type-pulse',{duration:40,period:80,amount:.9}));
+    assert.ok(next.text.every(({animation:a})=>a.duration===40&&a.period===80&&a.amount===.9));
+    // An entrance has no period, so it leaves that of the loop alone.
+    assert.equal(ok(applyMotionLook(tl,titles,'in','in-pop',{duration:40,period:80})).text[0].animation.period,60);
 });
