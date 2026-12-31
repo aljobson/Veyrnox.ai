@@ -1,11 +1,13 @@
 import { EditorMotionHandle, type MotionHandleProps } from './EditorMotionHandle';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
-import { Platform, Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from 'react-native';
 import type { ApiClient, ClientTask } from '../../lib/api';
 import { touchTarget } from '../../lib/a11y';
 import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES, type EditorPreviewPlan } from '../../lib/editorPreviewPlan';
 import { cutsPassed, inDrawingOrder, isPlayable, nearsEnd, upcomingStarts, visualsAt, withHeld, withUpcoming, type PreviewLayer } from '../../lib/editorUpcomingVisuals';
 import { canShowLiveLook } from '../../lib/editorLiveLook';
+import { livePreviewDiffers } from '../../lib/editorLivePreview';
+import { editorVideoGain } from '../../lib/editorPreview';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import type { Timeline } from '../../lib/nativeEditorModel';
@@ -26,10 +28,6 @@ import { useStillSources } from './useStillSources';
 type Playback = { frameStore: FrameStore };
 /** How white a Flash transition gets at its brightest, as the exporter draws it. */
 const FLASH_STRENGTH = .75;
-
-export function isEditorPreviewApproximate(timeline: Timeline, frame: number) {
-    return !editorPreviewPlan(timeline, frame, LEGACY_EDITOR_PREVIEW_CAPABILITIES).capabilities.exact;
-}
 
 export function editorPreviewAccessibilityLabel(plan: EditorPreviewPlan) {
     const details = [
@@ -72,7 +70,7 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
     // and makes a correctly playing clip look frozen.
     const effectiveNative = !playing && nativeDisplay?.frame === frame ? nativeDisplay : null;
     const exactDisplay = effectiveNative ?? effectiveStatic;
-    const [canvas,setCanvas] = useState({width:0,height:0});
+    const [canvas,setCanvas] = useState({width:0,height:0}), { fontScale: textScale } = useWindowDimensions();
     const stillSources = useStillSources({ enabled: staticPreview && !!nativeIdentity?.beginTask && surfaceActive && !playing, api, account: nativeIdentity?.account ?? '',
         project: nativeIdentity?.project ?? '', beginTask: nativeIdentity?.beginTask, timeline, frame, localMediaUris });
     const [textPending, setTextPending] = useState(false);
@@ -138,11 +136,8 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
     const showWaiting = !showUnavailable && textPending && !effectiveNative && playing;
     const showSoundFailure = soundReady && failedSounds.length > 0;
     useAnnouncement(surfaceActive && showUnavailable ? t('editor.previewunavailable') : showSoundFailure ? t('editorAudioTools.prepareFailed') : null);
-    // The phone colours a video while it plays, but not a picture. A blur is only as strong as in the export when the video fills the frame.
-    const liveLooks = canShowLiveLook() && !onPreviewReady;
-    const blurred = new Set<string | undefined>(plan.visuals.filter(visual => visual.filter.blur > 0).map(visual => visual.clip.id));
-    const approximate = exactDisplay ? !exactDisplay.exact : plan.capabilities.unsupported.some(({ capability, mediaId, itemId }) =>
-        !(liveLooks && !blurred.has(itemId) && (capability === 'basic-filter' || capability === 'advanced-colour') && timeline.media[mediaId ?? '']?.kind === 'video'));
+    const approximate = exactDisplay ? !exactDisplay.exact
+        : livePreviewDiffers(plan, timeline, { coloursVideo: canShowLiveLook() && !onPreviewReady, textScale, fontReady });
     return <View style={StyleSheet.absoluteFill} onLayout={({nativeEvent:{layout:{width,height}}})=>setCanvas({width,height})}>
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
         <View pointerEvents="none" accessible={false} accessibilityElementsHidden={Boolean(exactDisplay)}
@@ -158,13 +153,13 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
                         onPreviewReady={onPreviewReady && (value => value ? onPreviewReady(true, clip.id) : onPreviewReady(false))}
                         onPreviewError={onPreviewError}
                         api={api} clip={clip} media={timeline.media[clip.mediaId]} frameStore={frameStore}
-                        fps={timeline.fps} playing={!standby && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[clip.mediaId]}/>
+                        fps={timeline.fps} gain={editorVideoGain(timeline, clip, timeline.media[clip.mediaId], frame)} playing={!standby && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[clip.mediaId]}/>
                 </View>;
             }) : layers.map(({ visual: { clip, media, transition }, standby, held }) =>
                 <View key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id} collapsable={false} style={[StyleSheet.absoluteFill, standby && previewStyles.waitingClip]}
                     accessibilityElementsHidden={standby} importantForAccessibility={standby ? 'no-hide-descendants' : undefined}>
                     <EditorMediaPreview standby={standby || undefined} held={held} transition={standby || held ? null : transition} onDrawn={onPreviewReady ? undefined : onDrawn} onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} api={api} clip={clip} media={media} frameStore={frameStore}
-                        fps={timeline.fps} playing={!standby && !held && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />
+                        fps={timeline.fps} gain={editorVideoGain(timeline, clip, media, frame)} playing={!standby && !held && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />
                     {!standby && !held && transition?.flash ? <View testID="editor-live-flash" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: transition.flash * FLASH_STRENGTH }]} /> : null}
                 </View>)}
             {soundReady ? <EditorAudioPreview api={api} timeline={timeline} frame={frame} localMediaUris={localMediaUris} onFailure={onSoundFailure}
