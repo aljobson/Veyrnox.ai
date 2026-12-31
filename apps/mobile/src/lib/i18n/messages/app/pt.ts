@@ -5834,7 +5834,7 @@ export default {
   "creditsPage.yearlyExpiry": "Cobrança anual. Os créditos são concedidos mensalmente e os não utilizados expiram um mês após a concessão. Não são acumulados.",
   "creditsPage.monthlyCredits": "Créditos por mês: {count}",
   "creditsPage.weeklyCredits": "Créditos por semana: {count}",
-  "creditsPage.storeBilled": "Você comprou este plano pela loja do seu dispositivo. Altere ou cancele nas suas assinaturas por lá.",
+  "creditsPage.storeBilled": "Você comprou este plano pela App Store ou pelo Google Play. Altere ou cancele nas suas assinaturas por lá.",
   "creditsPage.cancel": "Cancelar plano não utilizado em até 14 dias",
   "creditsPage.stopHelp": "Interrompa a próxima renovação. Os créditos já concedidos continuam expirando na data habitual.",
   "creditsPage.stopSuccess": "Renovação interrompida. Os créditos já concedidos continuam expirando na data habitual.",
