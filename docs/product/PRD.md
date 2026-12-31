@@ -113,7 +113,7 @@ the button."
 - Admin: Cloudflare Access + `aal2`; Cinema admin additionally needs MFA
   within 5 minutes.
 - Violation warnings and takedown notices are emailed to the user through
-  Resend from `support@veyrnox.ai` (reply-to `support@veyrnox.com`); the
+  Resend from `support@veyrnox.ai`, which also takes the replies; the
   violations page shows whether the user was emailed (#483, #485). The first
   real send has not been observed (unverified).
 

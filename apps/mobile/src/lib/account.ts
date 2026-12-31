@@ -11,7 +11,7 @@ export const LEGAL_LINKS = [
     { label: t('account.refunds'), labelKey: 'account.legal.refunds', route: '/legal/refund' },
 ] as const;
 
-export const SUPPORT_EMAIL = 'support@veyrnox.com';
+export const SUPPORT_EMAIL = 'support@veyrnox.ai';
 // The App Store page with the review form open. The system's own rating sheet (lib/storeReview.ts) may show nothing, so a
 // button that a person taps opens this page instead. The site links the same page once it is live (lib/appRating.js).
 export const APP_STORE_REVIEW_URL = 'https://apps.apple.com/app/id6824181474?action=write-review';

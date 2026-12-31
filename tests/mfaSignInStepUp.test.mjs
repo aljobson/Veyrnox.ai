@@ -148,7 +148,7 @@ test('aal1 with verified TOTP opens an accessible translated prompt', async ctx 
   assert.match(h.html(), /role="dialog" aria-modal="true" data-auth-prompt="true" aria-label="Two-factor authentication"/);
   assert.match(h.html(), /Verify and continue/);
   assert.match(h.html(), /Use a recovery code instead/);
-  assert.match(h.html(), /support@veyrnox\.com/);
+  assert.match(h.html(), /support@veyrnox\.ai/);
   assert.equal(h.input().props.inputMode, 'numeric');
   assert.equal(h.input().props.autoComplete, 'one-time-code');
   assert.equal(h.input().props.maxLength, 6);
@@ -478,11 +478,11 @@ test('REV-01: retry failure after account switch cannot complete the next challe
 
 test('REV-A: the recovery prompt retains the translated support fallback in all eleven locales', async ctx => {
   const h = harness(ctx); await h.flush();
-  assert.match(h.html(), /Use a recovery code instead/); assert.match(h.html(), /support@veyrnox\.com/);
-  recoveryMode(h); assert.match(h.html(), /support@veyrnox\.com/);
+  assert.match(h.html(), /Use a recovery code instead/); assert.match(h.html(), /support@veyrnox\.ai/);
+  recoveryMode(h); assert.match(h.html(), /support@veyrnox\.ai/);
   assert.ok(h.find(n => n.type === 'p' && n.props.children === translator('en')('authGate.mfa.lostAccess')));
   for (const locale of ['en', 'ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh']) {
     const catalog = (await import(`../lib/i18n/messages/${locale}.mjs`)).default;
-    assert.match(catalog['authGate.mfa.lostAccess'], /support@veyrnox\.com/, locale);
+    assert.match(catalog['authGate.mfa.lostAccess'], /support@veyrnox\.ai/, locale);
   }
 });
