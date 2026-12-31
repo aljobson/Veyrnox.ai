@@ -133,10 +133,11 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
     const showWaiting = !showUnavailable && textPending && !effectiveNative && playing;
     const showSoundFailure = soundReady && failedSounds.length > 0;
     useAnnouncement(surfaceActive && showUnavailable ? t('editor.previewunavailable') : showSoundFailure ? t('editorAudioTools.prepareFailed') : null);
-    // The phone colours a video while it plays, but not a picture.
+    // The phone colours a video while it plays, but not a picture. A blur is only as strong as in the export when the video fills the frame.
     const liveLooks = canShowLiveLook() && !onPreviewReady;
-    const approximate = exactDisplay ? !exactDisplay.exact : plan.capabilities.unsupported.some(({ capability, mediaId }) =>
-        !(liveLooks && (capability === 'basic-filter' || capability === 'advanced-colour') && timeline.media[mediaId ?? '']?.kind === 'video'));
+    const blurred = new Set<string | undefined>(plan.visuals.filter(visual => visual.filter.blur > 0).map(visual => visual.clip.id));
+    const approximate = exactDisplay ? !exactDisplay.exact : plan.capabilities.unsupported.some(({ capability, mediaId, itemId }) =>
+        !(liveLooks && !blurred.has(itemId) && (capability === 'basic-filter' || capability === 'advanced-colour') && timeline.media[mediaId ?? '']?.kind === 'video'));
     return <View style={StyleSheet.absoluteFill} onLayout={({nativeEvent:{layout:{width,height}}})=>setCanvas({width,height})}>
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
         <View pointerEvents="none" accessible={false} accessibilityElementsHidden={Boolean(exactDisplay)}

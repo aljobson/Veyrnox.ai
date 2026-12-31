@@ -46,6 +46,27 @@ describe('the filters', () => {
         const [clip] = applied(project({ parameterKeyframes: [key, { ...key, frame: 20, exposure: .5 }] as Clip['parameterKeyframes'] }), 'noir').video;
         expect(clip.parameterKeyframes).toEqual([expect.objectContaining({ frame: 0, saturate: 0, exposure: 0 }), expect.objectContaining({ frame: 20, saturate: 0, exposure: .5 })]);
     });
+    test('curves the person drew stay under every filter, and the filter is still recognised', () => {
+        const points = [{ x: 0, y: 0 }, { x: .4, y: .6 }, { x: 1, y: 1 }], colour = colourDefaults();
+        const drawn = { ...colour, curves: { ...colour.curves, master: points, red: points } };
+        let tl = project({ filter: undefined, colourAdjustment: drawn, parameterKeyframes: undefined });
+        expect(filterChoice(tl.video[0])?.id).toBe('none');
+        for (const id of ['mono', 'sunset', 'none'] as const) {
+            tl = applied(tl, id); const { curves } = tl.video[0].colourAdjustment!;
+            expect([curves.master, curves.red]).toEqual([points, points]); expect(filterChoice(tl.video[0])?.id).toBe(id);
+        }
+        expect(tl.video[0].colourAdjustment).toEqual(drawn);
+    });
+    test('a fade in brightness is still a fade with a filter on it, and comes back as it was with None', () => {
+        const key = { frame: 0, brightness: 0, contrast: 1, saturate: 1, hue: 0, blur: 0, exposure: 0, temperature: 0, tint: 0, easing: 'linear' };
+        const fade = [key, { ...key, frame: 20, brightness: 1 }] as NonNullable<Clip['parameterKeyframes']>;
+        // Adjust leaves the values of the last moment it changed on the clip itself.
+        const tl = project({ filter: { brightness: 0, contrast: 1, saturate: 1, hue: 0, blur: 0 }, colourAdjustment: undefined, parameterKeyframes: fade });
+        const golden = applied(tl, 'golden'), at = (now: Timeline) => now.video[0].parameterKeyframes!.map(({ brightness, contrast }) => [brightness, contrast]);
+        expect(at(golden)).toEqual([[0, 1.06], [1.04, 1.06]]); expect(filterChoice(golden.video[0])?.id).toBe('golden');
+        expect(at(applied(golden, 'golden', .5))).toEqual([[0, 1.03], [1.02, 1.03]]);
+        expect(applied(golden, 'none').video[0].parameterKeyframes).toEqual(fade);
+    });
     test('a locked track refuses the filter', () => {
         const tl = project(); expect(filterPresetSet({ ...tl, tracks: tl.tracks.map(track => ({ ...track, locked: true })) }, tl.video[0].id, 'warm', 1)).toEqual({ refused: 'locked' });
     });
@@ -73,6 +94,12 @@ describe('the picker', () => {
             await tap(t(group === 'warm' || group === 'mono' ? `editorParity.${group}` : `editorParity.filter.group.${group}`));
             expect(cards()).toEqual(FILTERS.filter(filter => filter.group === group).map(({ id }) => id)); expect(named(card('none'))).toBeDefined();
         }
+    });
+    test('a heart tapped before the saved ones have loaded joins them', async () => {
+        let loaded = (_: string | null) => {}; store.getItemAsync.mockReturnValue(new Promise(done => { loaded = done; }));
+        await show(); await tap(heart('noir')); expect(store.setItemAsync).not.toHaveBeenCalled();
+        await act(async () => loaded('["warm"]')); expect(store.setItemAsync).toHaveBeenLastCalledWith(expect.any(String), '["warm","noir"]');
+        await tap(t('library.type.favourites')); expect(cards()).toEqual(['warm', 'noir']);
     });
     test('a heart keeps a filter in Favourites on this phone, and the group goes with the last one', async () => {
         await show(); expect(named(t('library.type.favourites'))).toBeUndefined();

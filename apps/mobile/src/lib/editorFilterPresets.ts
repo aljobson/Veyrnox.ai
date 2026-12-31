@@ -1,4 +1,4 @@
-import { FILTER_DEFAULTS } from '../../../../app/veyrnox/_lib/editorAnimation.mjs';
+import { FILTER_DEFAULTS, PARAMETER_BOUNDS } from '../../../../app/veyrnox/_lib/editorAnimation.mjs';
 import { colourDefaults, curveValue, neutralColour } from '../../../../app/veyrnox/_lib/editorColour.mjs';
 import { isObject, type ProjectDocument } from './editorBridge';
 import { FILTERS, type FilterId, type FilterRecipe } from './editorFilterCatalogue';
@@ -42,13 +42,13 @@ export function filterSwatch(id: FilterPreset): string {
     return `rgb(${toned.map(value => Math.round(255 * Math.max(0, Math.min(1, grey + (value - grey) * filter.saturate)))).join(', ')})`;
 }
 
-/** The clip with this filter over all of it. Its own blur, exposure and temperature stay, and so do the moments they change at. */
+/** The clip with this filter over all of it. Its own blur, exposure, temperature and drawn curves stay, and so does what changes over time. */
 export function filterOn(clip: Clip, id: FilterPreset, strength: number): Clip {
     const look = editorFilterLook(id, strength), { filter: old, colourAdjustment, parameterKeyframes, ...rest } = clip;
     const { blur: _blur, ...tone } = look.filter, filter = { ...tone, blur: old?.blur ?? FILTER_DEFAULTS.blur };
-    const colour = { ...(colourAdjustment ?? colourDefaults()), curves: look.curves };
+    const { curves, ...sliders } = colourAdjustment ?? colourDefaults(), colour = { ...sliders, curves: { ...look.curves, ...drawnCurves(curves) } };
     return { ...rest, ...(near(filter, FILTER_DEFAULTS as EditorFilter, FILTER_KEYS) ? {} : { filter }), ...(neutralColour(colour) ? {} : { colourAdjustment: colour }),
-        ...(parameterKeyframes ? { parameterKeyframes: parameterKeyframes.map(key => ({ ...key, ...tone })) } : {}) } as Clip;
+        ...(parameterKeyframes ? { parameterKeyframes: tonedKeys(parameterKeyframes, toneOf(old), look.filter) } : {}) } as Clip;
 }
 
 const TONE_KEYS = ['brightness', 'contrast', 'saturate', 'hue'] as const;
@@ -58,11 +58,34 @@ const nearCurves = (a: Curves, b: Curves) => Object.keys(b).every(channel => a[c
 export type FilterChoice = { id: FilterPreset; strength: number };
 const CHOICES: readonly (FilterChoice & FilterLook)[] = [...RECIPES.keys()].flatMap(id => Array.from({ length: id === 'none' ? 1 : STRENGTH_STEPS },
     (_, step) => { const strength = (STRENGTH_STEPS - step) / STRENGTH_STEPS; return { id, strength, ...editorFilterLook(id, strength) }; }));
+const curveText = (points: Curves[string]) => points.map(({ x, y }) => `${short(x)},${short(y)}`).join(' ');
+const FILTER_CURVES = new Map(['red', 'green', 'blue'].map(channel => [channel, new Set(CHOICES.map(({ curves }) => curveText(curves[channel])))]));
+/** The curves the person drew: the ones that bend the picture and that no filter makes. */
+const drawnCurves = (curves: Curves): Curves => Object.fromEntries(Object.entries(curves)
+    .filter(([channel, points]) => points.some(({ x, y }) => x !== y) && !FILTER_CURVES.get(channel)?.has(curveText(points))));
+
+type Keys = NonNullable<Clip['parameterKeyframes']>;
+/** The part of a clip's look that its filter gave it. Adjust can leave one moment's values there, which are no filter's. */
+const toneOf = (saved: Clip['filter']) => {
+    const filter = { ...FILTER_DEFAULTS, ...saved } as EditorFilter;
+    return CHOICES.some(choice => near(choice.filter, filter, TONE_KEYS)) ? filter : FILTER_DEFAULTS as EditorFilter;
+};
+/** A value that is the same at every moment becomes the filter's. One that changes, like a fade, keeps changing, moved as far as the filter moves it. */
+function tonedKeys(keys: Keys, from: EditorFilter, to: EditorFilter): Keys {
+    const steady = new Set(TONE_KEYS.filter(name => keys.every(key => key[name] === keys[0][name])));
+    const moved = (name: (typeof TONE_KEYS)[number], value: number) => {
+        if (steady.has(name)) return to[name];
+        const [low, high] = PARAMETER_BOUNDS[name], next = name === 'hue' ? value - from.hue + to.hue : value * to[name] / (from[name] || 1);
+        return short(Math.max(low, Math.min(high, next)));
+    };
+    return keys.map(key => ({ ...key, ...Object.fromEntries(TONE_KEYS.map(name => [name, moved(name, Number(key[name]))])) }));
+}
+
 /** The filter and strength a clip's picture came from, or null for a picture made another way. `last` settles a strength of zero, which looks like none. */
 export function filterChoice(clip: Pick<Clip, 'filter' | 'colourAdjustment'> | null | undefined, last?: FilterChoice): FilterChoice | null {
-    const picture = { ...FILTER_DEFAULTS, ...clip?.filter } as EditorFilter, curves = clip?.colourAdjustment?.curves ?? colourDefaults().curves;
+    const picture = { ...FILTER_DEFAULTS, ...clip?.filter } as EditorFilter, curves = clip?.colourAdjustment?.curves ?? colourDefaults().curves, drawn = drawnCurves(curves);
     const found = [...(last ? [{ ...last, ...editorFilterLook(last.id, last.strength) }] : []), ...CHOICES]
-        .find(choice => near(choice.filter, picture, TONE_KEYS) && nearCurves(curves, choice.curves));
+        .find(choice => near(choice.filter, picture, TONE_KEYS) && nearCurves(curves, { ...choice.curves, ...drawn }));
     return found ? { id: found.id, strength: found.strength } : null;
 }
 

@@ -63,6 +63,20 @@ final class PixelTests: EditorMediaTestCase {
     XCTAssertLessThan(Date().timeIntervalSince(start), 3)
   }
 
+  func testBlurGlowAndPixelateLookTheSameInEverySize() throws {
+    let sources = ["picture": try still("halves.png", makeImage(720, 720) { x, _ in x < 0.5 ? (255, 0, 0, 255) : (0, 0, 255, 255) })]
+    let changes: [[String: Any]] = [["filter": filter(["blur": 30])], ["clip": ["effect": ["type": "soft-glow", "intensity": 1]]],
+      ["clip": ["effect": ["type": "pixelate", "intensity": 1]]]]
+    for change in changes {
+      let small = try render([visual("picture", change)], sources: sources, width: 360, height: 360)
+      let large = try render([visual("picture", change)], sources: sources, width: 1080, height: 1080)
+      for x in [0.44, 0.47, 0.53, 0.56] {
+        let a = small.pixel(x, 0.5), b = large.pixel(x, 0.5), apart = max(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
+        XCTAssertLessThanOrEqual(apart, 10, "\(change) at \(x): small \(a), large \(b)")
+      }
+    }
+  }
+
   func testFailedFilterStopsWithItsReason() throws {
     EditorCompositor.makeCoreImage = { _, _ in nil }
     let sources = try source()

@@ -77,6 +77,8 @@ test('the preview is called approximate only where the phone cannot draw the loo
     expect(badge()).toBe(false);
     await show(timelineWith(mono, 'image'));
     expect(badge()).toBe(true);
+    await show(timelineWith({ ...mono, filter: { ...mono.filter!, blur: 6 } }));
+    expect(badge()).toBe(true);
     mockNative = {};
     await show(timelineWith({ ...mono }));
     expect(badge()).toBe(true);

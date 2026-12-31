@@ -201,7 +201,7 @@ enum EditorCompositor {
     guard let scaled = resized(image, part: pixels, width: prepared.width, height: prepared.height) else {
       throw EditorMediaFailure.result(.corruptMedia, "compositor-resize-failed")
     }
-    let filtered = try filtered(scaled, visual: visual)
+    let filtered = try filtered(scaled, visual: visual, pixel: pixelSize(width, height))
     var alpha = CGFloat(opacity), tx = CGFloat(x) * CGFloat(width), ty = CGFloat(y) * CGFloat(height)
     var zoom: CGFloat = 1, spin: CGFloat = 0
     if let transition = visual["transition"] as? [String: Any] {

@@ -73,6 +73,8 @@ final class EditorLiveLook: @unchecked Sendable {
     let toned = EditorCompositor.toned(graded, filter: filter)
     let blur = min(30, EditorCompositor.number(filter["blur"]) ?? 0)
     guard blur > 0 else { return toned.cropped(to: source.extent) }
-    return toned.clampedToExtent().applyingGaussianBlur(sigma: blur).cropped(to: source.extent)
+    // The export blurs at its own size, with edges that fade out, so the blur follows the size of this picture.
+    let pixel = EditorCompositor.pixelSize(Int(source.extent.width), Int(source.extent.height))
+    return toned.applyingGaussianBlur(sigma: blur * pixel).cropped(to: source.extent)
   }
 }

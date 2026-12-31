@@ -76,6 +76,16 @@ final class LiveLookTests: EditorMediaTestCase {
     }
   }
 
+  func testAPlayingBlurIsAsStrongAsInTheExport() throws {
+    let source = try video(), look = ["filter": filter(["blur": 30])]
+    let saved = try exported(source, look), live = try played(source, look)
+    // On the line between two colours, just beside it, and at the edge of the picture.
+    for (x, y) in [(0.5, 0.25), (0.46, 0.25), (0.55, 0.75), (0.25, 0.53), (0.02, 0.25), (0.75, 0.98)] {
+      let a = saved.pixel(x, y), b = live.pixel(x, y), apart = max(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
+      XCTAssertLessThanOrEqual(apart, 10, "at \(x),\(y): exported \(a), playing \(b)")
+    }
+  }
+
   func testTakingTheLookOffLeavesTheVideoUntouched() throws {
     let player = AVPlayer(url: try XCTUnwrap(URL(string: try video())))
     EditorLiveLook.show(["filter": filter(["saturate": 0])], on: player)

@@ -4,17 +4,20 @@ import UIKit
 
 /// Colour, effects and Smart Picture for one picture.
 extension EditorCompositor {
-  static func filtered(_ image: CGImage, visual: [String: Any]) throws -> CGImage {
+  /// Blur, glow and pixelate are measured in the pixels of a 720p picture, so a video looks the same in every size.
+  static func pixelSize(_ width: Int, _ height: Int) -> Double { Double(min(width, height)) / 720 }
+
+  static func filtered(_ image: CGImage, visual: [String: Any], pixel: Double) throws -> CGImage {
     let picture = pixelAdjusted(image, smart: (visual["clip"] as? [String: Any])?["smartPicture"] as? [String: Any], colour: nil) ?? image
     let processed = try colourGraded(picture, colour: visual["colour"] as? [String: Any])
-    let special = try compositedEffect(processed, visual: visual)
+    let special = try compositedEffect(processed, visual: visual, pixel: pixel)
     if !needsCoreImage(visual) { return special }
     var value = CIImage(cgImage: special)
     if let raw = visual["filter"] as? [String: Any] {
       value = toned(value, filter: raw)
       let transitionBlur = (visual["transition"] as? [String: Any]).flatMap { number($0["blur"]) } ?? 0
       let blur = (number(raw["blur"]) ?? 0) + transitionBlur
-      if blur > 0 { let filter = CIFilter(name: "CIGaussianBlur")!; filter.setValue(value, forKey: kCIInputImageKey); filter.setValue(min(30, blur), forKey: kCIInputRadiusKey); value = (filter.outputImage ?? value).cropped(to: CIImage(cgImage: image).extent) }
+      if blur > 0 { let filter = CIFilter(name: "CIGaussianBlur")!; filter.setValue(value, forKey: kCIInputImageKey); filter.setValue(min(30, blur) * pixel, forKey: kCIInputRadiusKey); value = (filter.outputImage ?? value).cropped(to: CIImage(cgImage: image).extent) }
     }
     if let effect = (visual["clip"] as? [String: Any])?["effect"] as? [String: Any],
        let type = effect["type"] as? String, let intensity = number(effect["intensity"]), intensity > 0 {
@@ -23,7 +26,7 @@ extension EditorCompositor {
       case "mono": filter = CIFilter(name: "CIColorMonochrome", parameters: [kCIInputColorKey: CIColor(red: 0.5, green: 0.5, blue: 0.5), kCIInputIntensityKey: intensity])
       case "sepia", "old-film": filter = CIFilter(name: "CISepiaTone", parameters: [kCIInputIntensityKey: type == "old-film" ? 0.25 + 0.65 * intensity : intensity])
       case "posterize": filter = CIFilter(name: "CIColorPosterize", parameters: ["inputLevels": max(2, (8 - intensity * 5).rounded())])
-      case "pixelate": filter = CIFilter(name: "CIPixellate", parameters: [kCIInputScaleKey: max(1, intensity * 30)])
+      case "pixelate": filter = CIFilter(name: "CIPixellate", parameters: [kCIInputScaleKey: max(1, intensity * 30 * pixel)])
       case "pulse": let gain = 1 + (0.5 + 0.5 * sin((number(visual["offset"]) ?? 0) * 0.18)) * intensity * 0.75; filter = CIFilter(name: "CIColorMatrix", parameters: ["inputRVector": CIVector(x: gain, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: gain, z: 0, w: 0), "inputBVector": CIVector(x: 0, y: 0, z: gain, w: 0)])
       default: filter = nil
       }
@@ -65,14 +68,14 @@ extension EditorCompositor {
       || ["brightness", "contrast", "saturate"].contains { (number(filter[$0]) ?? 1) != 1 }
   }
 
-  private static func compositedEffect(_ image: CGImage, visual: [String: Any]) throws -> CGImage {
+  private static func compositedEffect(_ image: CGImage, visual: [String: Any], pixel: Double) throws -> CGImage {
     guard let effect = (visual["clip"] as? [String: Any])?["effect"] as? [String: Any], let type = effect["type"] as? String,
           let intensity = number(effect["intensity"]), intensity > 0, ["mirror", "tiles", "soft-glow", "chromatic"].contains(type) else { return image }
     let width = image.width, height = image.height, extent = CGRect(x: 0, y: 0, width: width, height: height)
     if type == "soft-glow" || type == "chromatic" {
       let base = CIImage(cgImage: image), overlay: CIImage
       if type == "soft-glow" {
-        let blur = CIFilter(name: "CIGaussianBlur")!; blur.setValue(base, forKey: kCIInputImageKey); blur.setValue(2 + intensity * 10, forKey: kCIInputRadiusKey)
+        let blur = CIFilter(name: "CIGaussianBlur")!; blur.setValue(base, forKey: kCIInputImageKey); blur.setValue((2 + intensity * 10) * pixel, forKey: kCIInputRadiusKey)
         let bright = CIFilter(name: "CIColorControls")!; bright.setValue(blur.outputImage ?? base, forKey: kCIInputImageKey); bright.setValue(intensity * 0.4, forKey: kCIInputBrightnessKey); overlay = (bright.outputImage ?? base).cropped(to: base.extent)
       } else {
         let shift = max(1, CGFloat(width) * CGFloat(intensity) * 0.025), left = base.transformed(by: CGAffineTransform(translationX: -shift, y: 0)), right = base.transformed(by: CGAffineTransform(translationX: shift, y: 0))
