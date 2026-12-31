@@ -211,6 +211,8 @@ internal final class EditorLookPicture: SharedRef<UIImage> {
 public final class VeyrnoxEditorCompositorModule: Module {
   public func definition() -> ModuleDefinition {
     Name("VeyrnoxEditorCompositor")
+    // Ready before the Editor opens, and away from the thread that starts the app.
+    OnCreate { DispatchQueue.global(qos: .userInitiated).async { _ = EditorFonts.areReady } }
     Function("measureTitle") { (text: String, width: Int, height: Int) -> [String: Double] in
       EditorCompositor.measureTitle(text, width: width, height: height)
     }

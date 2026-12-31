@@ -14,7 +14,10 @@ jest.mock('../src/components/editor/EditorNativePreviewSurface', () => ({
 }));
 void [Text, View];
 const fonts = [
-    ['sans-serif', 'Helvetica', 'sans-serif'], ['serif', 'Times New Roman', 'serif'], ['monospace', 'Courier', 'monospace'],
+    ['sans-serif', 'ui-sans-serif', 'sans-serif'], ['rounded', 'ui-rounded', 'sans-serif'], ['serif', 'ui-serif', 'serif'], ['monospace', 'ui-monospace', 'monospace'],
+    ['Figtree', 'Figtree', 'sans-serif'], ['Montserrat', 'Montserrat', 'sans-serif'], ['Inter', 'Inter', 'sans-serif'], ['Nunito', 'Nunito', 'sans-serif'],
+    ['Alan Sans', 'Alan Sans', 'sans-serif'], ['Quicksand', 'Quicksand', 'sans-serif'], ['Ubuntu', 'Ubuntu', 'sans-serif'],
+    ['Merriweather', 'Merriweather', 'serif'], ['PT Serif', 'PT Serif', 'serif'], ['Bangers', 'Bangers', 'sans-serif'],
     ['Arial', 'Arial', 'sans-serif'], ['Helvetica', 'Helvetica', 'sans-serif'], ['Verdana', 'Verdana', 'sans-serif'],
     ['Georgia', 'Georgia', 'serif'], ['Times New Roman', 'Times New Roman', 'serif'], ['Courier New', 'Courier New', 'monospace'],
     ['Impact', 'Impact', 'sans-serif-condensed'],
@@ -22,6 +25,10 @@ const fonts = [
 test('font table covers every web font', () => expect(fonts.map(f => f[0])).toEqual(TEXT_FONTS));
 test.each(fonts)('%s maps by platform', (font, ios, android) => {
     expect(platformFontFamily(font, 'ios')).toBe(ios); expect(platformFontFamily(font, 'android')).toBe(android);
+});
+test('a font without slanted letters stays upright and keeps its weight, as the export draws it', () => {
+    for (const font of ['Alan Sans', 'rounded']) expect(editorTextPreviewStyle({ font, italic: true, weight: 'bold' }, 6, 'ios')).toMatchObject({ fontStyle: 'normal', fontWeight: '700' });
+    expect(editorTextPreviewStyle({ font: 'Figtree', italic: true }, 6, 'ios').fontStyle).toBe('italic');
 });
 const customFamily = `VXFont_${'a'.repeat(64)}`;
 test('a verified custom family is passed through on both native platforms', () => {

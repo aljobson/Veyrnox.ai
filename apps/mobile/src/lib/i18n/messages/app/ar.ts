@@ -8288,6 +8288,7 @@ export default {
   "editorText.lowerThirdSample": "الاسم\nدورك",
   "editorText.font": "الخط",
   "editorText.sansSerif": "بلا زوائد",
+  "editorText.rounded": "مستدير",
   "editorText.serif": "بزوائد",
   "editorText.monospace": "ثابت العرض",
   "editorText.customFont": "خط مخصص",

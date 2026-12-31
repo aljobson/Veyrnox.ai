@@ -8004,6 +8004,7 @@ export default {
   "editorText.lowerThirdSample": "Nome\nSua função",
   "editorText.font": "Tipo de letra",
   "editorText.sansSerif": "Sem serifa",
+  "editorText.rounded": "Arredondada",
   "editorText.serif": "Com serifa",
   "editorText.monospace": "Monoespaçada",
   "editorText.customFont": "Fonte personalizada",

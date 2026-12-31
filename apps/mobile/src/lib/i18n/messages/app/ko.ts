@@ -7813,6 +7813,7 @@ export default {
   "editorText.lowerThirdSample": "이름\n내 역할",
   "editorText.font": "글꼴",
   "editorText.sansSerif": "산세리프",
+  "editorText.rounded": "둥근 글꼴",
   "editorText.serif": "세리프",
   "editorText.monospace": "고정폭",
   "editorText.customFont": "사용자 지정 글꼴",

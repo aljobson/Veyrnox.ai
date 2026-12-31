@@ -1,11 +1,15 @@
 import type { TextStyle, ViewStyle } from 'react-native';
+import { SHIPPED_FONTS, fontHasItalic } from '../../../../app/veyrnox/_lib/editorFonts.mjs';
 import { mergedTextStyle } from './editorTextEdit';
 import type { TextClip } from './nativeEditorModel';
 const families: Record<string, readonly [string, string]> = {
-    'sans-serif': ['Helvetica', 'sans-serif'], Helvetica: ['Helvetica', 'sans-serif'],
+    // The iPhone's own fonts, by the names React Native knows them. The export draws with the same ones.
+    'sans-serif': ['ui-sans-serif', 'sans-serif'], rounded: ['ui-rounded', 'sans-serif'],
+    serif: ['ui-serif', 'serif'], monospace: ['ui-monospace', 'monospace'], Helvetica: ['Helvetica', 'sans-serif'],
     Arial: ['Arial', 'sans-serif'], Verdana: ['Verdana', 'sans-serif'], Georgia: ['Georgia', 'serif'],
     'Times New Roman': ['Times New Roman', 'serif'], 'Courier New': ['Courier New', 'monospace'], Impact: ['Impact', 'sans-serif-condensed'],
-    serif: ['Times New Roman', 'serif'], monospace: ['Courier', 'monospace'],
+    // The native module adds these files to the iPhone app.
+    ...Object.fromEntries(Object.entries(SHIPPED_FONTS).map(([name, font]) => [name, [name, font.generic] as const])),
 };
 export function platformFontFamily(font: string, os: string): string | undefined {
     if (/^VXFont_[a-f0-9]{64}$/.test(font)) return font;
@@ -19,7 +23,7 @@ export function editorTextPreviewStyle(style: TextClip['style'], size: number, o
     const custom = /^VXFont_[a-f0-9]{64}$/.test(s.font), fontFamily = custom && !options.customFontReady ? undefined : platformFontFamily(s.font, os);
     return {
         fontSize: 18, fontFamily, color: s.color, fontWeight: custom && options.customFontReady ? '400' : s.weight === 'bold' ? '700' : '400',
-        fontStyle: custom && options.customFontReady ? 'normal' : s.italic ? 'italic' : 'normal', textDecorationLine: s.underline ? 'underline' : 'none',
+        fontStyle: custom && options.customFontReady ? 'normal' : s.italic && fontHasItalic(s.font) ? 'italic' : 'normal', textDecorationLine: s.underline ? 'underline' : 'none',
         textAlign: s.align as TextStyle['textAlign'],
         letterSpacing: s.letterSpacing * k, lineHeight: 18 * s.lineHeight,
         backgroundColor: s.backgroundOpacity > 0 ? rgba(s.background, s.backgroundOpacity) : 'transparent',

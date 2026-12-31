@@ -5,6 +5,7 @@ import {registerLocalVp9AlphaDecoder} from './editorAlphaVideo.mjs';
 // wins over a decode that is no longer wanted, but during playback a frame that arrives late is still painted: if every newer
 // request cancelled it, a decoder slower than the screen refresh would never paint anything.
 import { frameLayers, resolvePictures, paintFrame } from './editorRender.mjs';
+import { editorFontLoader } from './editorFonts.mjs';
 import { previewFrames } from './editorFrameCursor.mjs';
 
 export function createPreviewer(blobs,proxies=new Map(),loadMedia=() => import('mediabunny')) {
@@ -53,6 +54,7 @@ export function createPreviewer(blobs,proxies=new Map(),loadMedia=() => import('
                 const sink = await sinkFor(id, `${id}:${tl.video[k].id}`);
                 return sink && !disposed ? await sink.at(time) : null;
             });
+            await editorFontLoader.forPreview(tl);
             if (superseded()) return false;
             paintFrame(canvas.getContext('2d'), canvas.width, canvas.height, layers, pics);
             const active = layers.visuals || [layers.base, layers.over].filter(Boolean);

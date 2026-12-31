@@ -17,6 +17,7 @@ import {registerLocalVp9AlphaDecoder} from './editorAlphaVideo.mjs';
 import { FrameCursor } from './editorFrameCursor.mjs';
 import { FPS, videoLayout, totalFrames, effectiveTransition } from './editorTimeline.mjs';
 import { frameLayers, resolvePictures, paintFrame, timelineSize } from './editorRender.mjs';
+import { editorFontLoader } from './editorFonts.mjs';
 export { EXPORT_HEIGHTS, outputSize } from './editorRender.mjs';
 import { usesWebKit, canEncodeSafariVideo, createSafariCanvasSource } from './editorSafariEncoder.mjs';
 import { createSafariAudioSource } from './editorSafariAudio.mjs';
@@ -68,6 +69,8 @@ export async function exportTimeline(tl, blobs, { signal = new AbortController()
     const { width: W, height: H } = timelineSize(tl, height);
     const blocked = await exportBlocker({ width: W, height: H }, { frameRate, bitrate });
     if (blocked) throw new Error(blocked);
+    await editorFontLoader.forExport(tl);
+    if (signal.aborted) throw abortError();
 
     const inputs = new Map();
     const readers = [], relatedReaders = new Map(), images = new Map(), retired = new Set();

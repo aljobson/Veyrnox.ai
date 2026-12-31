@@ -7813,6 +7813,7 @@ export default {
   "editorText.lowerThirdSample": "姓名\n你的职位",
   "editorText.font": "字体",
   "editorText.sansSerif": "无衬线",
+  "editorText.rounded": "圆体",
   "editorText.serif": "衬线",
   "editorText.monospace": "等宽",
   "editorText.customFont": "自定义字体",

@@ -137,6 +137,13 @@ test('font styles sit under the words box, draw each font in itself, and change 
     await press('Underline'); expect(title()).toMatchObject({ font: 'Impact', underline: true });
     await press('Undo'); expect(title()).toEqual({ ...before, font: 'Impact' });
 });
+test('Italic is offered only for a font that has slanted letters', async () => {
+    const italic = () => labelled('Italic').find(n => n.props.accessibilityState && 'disabled' in n.props.accessibilityState)!.props.accessibilityState;
+    await textPanel({ ...TEXT_DEFAULTS, font: 'Alan Sans', italic: true }); expect(italic()).toEqual({ selected: false, disabled: true });
+    await textPanel({ ...TEXT_DEFAULTS, font: 'Figtree', italic: true }); expect(italic()).toEqual({ selected: true, disabled: false });
+    const samples = Object.fromEntries(root.container.queryAll(n => n.children.includes('Aa')).map(n => StyleSheet.flatten(n.props.style)).map(style => [style.fontFamily, style.fontStyle]));
+    expect(samples).toMatchObject({ Figtree: 'italic', 'Alan Sans': 'normal', 'ui-rounded': 'normal', Merriweather: 'italic' });
+});
 test('text guide controls align the selected layer to shared safe-edge and centre anchors', async () => {
     const tl = webSequenceV3(), patchSelected = jest.fn();
     await act(async () => root.render(<TextPanel timeline={tl} selection={{ track: 'text', id: 't3' }} selected={tl.text[0]}
