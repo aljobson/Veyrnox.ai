@@ -79,8 +79,8 @@ function geometryFor(item: TextClip, canvas: Canvas, style: TextStyle, fontScale
     const size = item.size * canvas.height / 100;
     const scale = size / Number(style.fontSize);
     const step = Number(style.lineHeight ?? Number(style.fontSize) * 1.2) * scale;
-    const scaled = { ...style, ...scaledShadow(item, style, scale), fontSize: size, lineHeight: step,
-        letterSpacing: Number(style.letterSpacing ?? 0) * scale, paddingHorizontal: 0 };
+    const scaled = { ...style, fontSize: size, lineHeight: step,
+        letterSpacing: Number(style.letterSpacing ?? 0) * scale, paddingHorizontal: 0, ...scaledShadow(item, style, scale) };
     // A late layout callback belongs to the old row and cannot resize its replacement.
     const geometry = JSON.stringify([canvas.width, canvas.height, fontScale, scaled, item.x, item.y]);
     // Text scales the line height natively. Match the distance between separate rows.
