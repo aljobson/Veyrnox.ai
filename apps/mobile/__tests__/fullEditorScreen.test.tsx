@@ -1104,6 +1104,19 @@ test('Duplicate in the simple view adds a second copy of the selected clip', asy
     expect((await savedTimeline()).video).toHaveLength(before + 1);
 });
 
+test('Separate audio in the simple view moves the sound of the selected clip onto its own track', async () => {
+    const base = cutTimeline as any;
+    serverDocument = { ...document, schema_version: 3, timeline: { ...base, media: { ...base.media, [base.video[0].mediaId]: { ...base.media[base.video[0].mediaId], hasAudio: true } } } };
+    await renderSimple();
+    await act(async () => root.container.queryAll(node => node.props.testID === 'clip-v1')[0].props.onAccessibilityTap());
+    await press('Separate audio');
+    // The sound clip is selected now, and it has nothing left to separate.
+    expect(labelled('Separate audio')).toHaveLength(0);
+    const saved = await savedTimeline();
+    expect(saved.video[0].volume).toBe(0);
+    expect(saved.audio.at(-1)).toMatchObject({ mediaId: base.video[0].mediaId, start: saved.video[0].start, len: saved.video[0].len });
+});
+
 test('Undo and Redo keep the clip selected, so its open panel stays usable', async () => {
     serverDocument = { ...document, schema_version: 3, timeline: cutTimeline };
     await renderSimple();

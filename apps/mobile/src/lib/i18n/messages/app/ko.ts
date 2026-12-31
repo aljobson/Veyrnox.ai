@@ -9338,6 +9338,7 @@ export default {
   "editorParity.source": "소스",
   "editorParity.sources": "소스",
   "editorParity.sourceVideos": "소스 비디오",
+  "editorParity.separateAudio": "오디오 분리",
   "editorParity.splitAtPlayhead": "재생헤드에서 분할",
   "editorParity.strength": "세기",
   "editorParity.tenMax": "최대 10",

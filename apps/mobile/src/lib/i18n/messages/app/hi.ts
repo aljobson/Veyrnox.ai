@@ -9456,6 +9456,7 @@ export default {
   "editorParity.source": "स्रोत",
   "editorParity.sources": "स्रोत",
   "editorParity.sourceVideos": "स्रोत वीडियो",
+  "editorParity.separateAudio": "ऑडियो अलग करें",
   "editorParity.splitAtPlayhead": "प्लेहेड पर विभाजित करें",
   "editorParity.strength": "ताकत",
   "editorParity.tenMax": "अधिकतम 10",

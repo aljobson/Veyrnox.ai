@@ -170,6 +170,7 @@ export default {
     'editorParity.source': 'source',
     'editorParity.sources': 'sources',
     'editorParity.sourceVideos': 'Source videos',
+    'editorParity.separateAudio': 'Separate audio',
     'editorParity.splitAtPlayhead': 'Split at Playhead',
     'editorParity.strength': 'Strength',
     'editorParity.tenMax': '10 max',
