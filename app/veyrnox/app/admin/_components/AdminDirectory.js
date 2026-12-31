@@ -14,7 +14,13 @@ export function AdminDirectory() {
     return () => { active = false; };
   }, []);
   return <nav aria-label="Admin sections" className="mt-12">
-    <h2 className="font-vx text-xl font-bold">Manage</h2>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="font-vx text-xl font-bold">Manage</h2>
+      {permissions?.includes('credits.write') && <Link href="/app/admin/users#top-up"
+        className="inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 text-sm font-bold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
+        Top up credits
+      </Link>}
+    </div>
     <div className="mt-4 gap-4 md:columns-2 xl:columns-3">{adminGroups(permissions).map(group => <section key={group.title} className="mb-4 break-inside-avoid rounded-2xl border border-vx-border bg-vx-panel p-5">
       <h3 className="text-sm font-semibold text-vx-fg-muted">{group.title}</h3>
       <ul className="mt-2 -mx-2">{group.items.map(item => <li key={item.id}>

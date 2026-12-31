@@ -111,15 +111,17 @@ function Account({ initialQuery }) {
       <Link href="/app/admin" className="flex min-h-11 w-fit items-center text-sm underline">Back to operations</Link>
       <Chip tone="danger" className="mt-5 mb-3">ADMIN · CUSTOMERS</Chip>
       <h1 className="font-vx text-3xl font-bold">Customers</h1>
-      <p className="my-5 text-vx-fg-body max-w-[640px]">
-        Find one account, or choose it from the list, to see its balance, every credit movement and what administrators did.
-        A grant adds Pack credits through the ledger with your email and a note that only administrators see; it cannot be edited afterwards.
-        Content warnings and takedowns are recorded on the <Link href="/app/admin/violations" className="underline">violations page</Link>.
+      <p className="mt-2 max-w-[640px] text-vx-fg-body">
+        Review balances and account history. Record warnings and takedowns on the <Link href="/app/admin/violations" className="underline">violations page</Link>.
+      </p>
+      <h2 id="top-up" tabIndex={-1} className="mt-7 scroll-mt-24 text-lg font-bold">Top up credits</h2>
+      <p className="mt-1 max-w-[640px] text-sm text-vx-fg-body">
+        Find a customer or select one from the list. Owners can choose <strong>Grant credits</strong> to add Pack credits without charging the customer.
       </p>
       {/* `action` covers a press before this page's code is ready: React holds that submit and runs it once the
           form is live, instead of letting the browser reload the page. After that, `onSubmit` takes every press. */}
       <form onSubmit={find} action={() => { find(); }} className="mt-6 flex flex-wrap items-end gap-3" aria-label="Find a user">
-        <label className="grow min-w-[260px]">
+        <label className="min-w-0 grow basis-64">
           <span className="block font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">EMAIL, USER ID OR JOB ID</span>
           <input ref={box} value={query} onChange={(e) => reset(e.target.value)} autoComplete="off" spellCheck={false}
             className="mt-1 w-full rounded-lg border border-vx-border bg-vx-panel p-3 text-sm font-vx-mono focus:outline-hidden focus:border-vx-accent" />
@@ -130,8 +132,9 @@ function Account({ initialQuery }) {
       {error && <p role="alert" className="mt-4 text-vx-danger">{error}</p>}
 
       {lookup && <Standing user={lookup.user} balance={ledger?.balance} />}
-      {lookup && <div className="grid gap-4 md:grid-cols-2">
-        <GrantForm key={`${lookup.user.id}-grant`} userId={lookup.user.id} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} />
+      {lookup && <div className="grid items-start gap-4 md:grid-cols-2">
+        <GrantForm key={`${lookup.user.id}-grant`} userId={lookup.user.id} recipient={lookup.user.email}
+          balance={ledger?.balance?.balance} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} />
         <GrantForm key={`${lookup.user.id}-clawback`} userId={lookup.user.id} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} clawback pack={ledger?.balance ? ledger.balance.balance - (ledger.balance.free_balance ?? 0) - ledger.balance.subscription_balance : null} />
       </div>}
       {!lookup && <CustomerList onOpen={choose} />}
@@ -177,7 +180,7 @@ function Standing({ user, balance }) {
   );
 }
 
-function GrantForm({ userId, onDone, clawback = false, pack }) {
+function GrantForm({ userId, recipient, balance, onDone, clawback = false, pack }) {
   const label = clawback ? 'Take back credits' : 'Grant credits';
   const [open, setOpen] = useState(false);
   const [credits, setCredits] = useState('');
@@ -187,11 +190,12 @@ function GrantForm({ userId, onDone, clawback = false, pack }) {
   const [result, setResult] = useState(null);
   const attempt = useRef(null);
   const amount = Number(credits);
-  const valid = Number.isInteger(amount) && amount >= 1 && amount <= 100000 && reason.trim().length >= 3 && reason.length <= 200;
+  const validAmount = Number.isInteger(amount) && amount >= 1 && amount <= 100000;
+  const valid = validAmount && reason.trim().length >= 3 && reason.length <= 200;
 
   async function submit(event) {
     event.preventDefault();
-    if (!valid) return;
+    if (!valid || busy) return;
     const body = JSON.stringify({ user_id: userId, credits: clawback ? -amount : amount, reason: reason.trim() });
     // One key per distinct attempt: a resubmit of the same form replays, a changed form is a new grant.
     if (attempt.current?.body !== body) attempt.current = { body, key: crypto.randomUUID() };
@@ -207,7 +211,7 @@ function GrantForm({ userId, onDone, clawback = false, pack }) {
     }
   }
 
-  if (!open) return <Button className="mt-4" size="sm" variant="ghost" onClick={() => setOpen(true)}>{label}</Button>;
+  if (!open) return <Button className="mt-4 min-h-11 justify-center" size="sm" variant={clawback ? 'ghost' : 'primary'} onClick={() => setOpen(true)}>{label}</Button>;
   if (result) {
     return (
       <div role="status" className="mt-4 rounded-lg border border-vx-border p-4 text-sm">
@@ -218,21 +222,28 @@ function GrantForm({ userId, onDone, clawback = false, pack }) {
     );
   }
   return (
-    <form onSubmit={submit} className="mt-4 rounded-lg border border-vx-border p-4 space-y-3" aria-label={label}>
-      <div className="flex flex-wrap gap-3">
+    <form onSubmit={submit} className="mt-4 min-w-0 rounded-xl border border-vx-border bg-vx-panel p-4 space-y-3" aria-label={label}>
+      {!clawback && <div>
+        <h3 className="font-bold">Top up Pack credits</h3>
+        <p className="mt-1 break-all text-sm text-vx-fg-body">{recipient || userId}</p>
+      </div>}
+      <div className="flex flex-wrap items-end gap-3">
         <label className="block text-sm w-40">
           Credits
-          <input type="number" min={1} max={100000} step={1} value={credits} onChange={(e) => setCredits(e.target.value)} required
+          <input type="number" min={1} max={100000} step={1} disabled={busy} value={credits} onChange={(e) => setCredits(e.target.value)} required
             className="mt-2 w-full rounded-lg border border-vx-border bg-vx-panel p-3 text-sm font-vx-mono" />
         </label>
-        <label className="block text-sm grow min-w-[260px]">
+        <label className="block text-sm grow basis-64 min-w-0">
           Reason (3 to 200 characters, administrators only)
-          <input value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} maxLength={200}
+          <input disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} maxLength={200}
             className="mt-2 w-full rounded-lg border border-vx-border bg-vx-panel p-3 text-sm" />
         </label>
       </div>
+      {!clawback && validAmount && Number.isFinite(balance) && <p aria-live="polite" className="rounded-lg bg-vx-base p-3 text-sm tabular-nums">
+        Current balance <strong>{nf.format(balance)}</strong> · After top-up <strong className="text-vx-accent">{nf.format(balance + amount)}</strong> credits
+      </p>}
       <p className="text-xs text-vx-fg-muted">
-        {clawback ? `Confirm taking back ${valid ? nf.format(amount) : '…'} Pack credits. Pack cap: ${pack == null ? 'loading' : nf.format(pack)}. Free and stored Subscription credits are protected.` : 'Appends a Pack grant to the ledger with your email as the actor. Name the ticket or the decision.'}
+        {clawback ? `Confirm taking back ${valid ? nf.format(amount) : '…'} Pack credits. Pack cap: ${pack == null ? 'loading' : nf.format(pack)}. Free and stored Subscription credits are protected.` : 'Enter 1 to 100,000 whole credits. Use your authenticator below if you haven’t verified in the last five minutes. Your email and reason are recorded in the admin log.'}
       </p>
       {error && <p role="alert" className="text-vx-danger text-sm">{error}</p>}
       <div className="flex gap-2">
@@ -344,6 +355,7 @@ function message(code, reasonMax = 200) {
     email_invalid: 'That does not look like an email address.',
     lookup_invalid: 'Enter one email, user id or job id.',
     insufficient_pack_credits: 'The amount exceeds the available Pack credits. Refresh the ledger.',
+    grants_not_open: 'Manual credit adjustments are currently disabled.',
     credits_invalid: 'Credits must be a whole number from 1 to 100,000.',
     idempotency_key_reused: 'That attempt key was used for a different grant. Cancel and start again.',
     grant_already_applied: 'The ledger already holds this grant. Refresh and check the ledger before trying again.',
