@@ -932,7 +932,7 @@
       "path": "lib/generatedProductInventory.js",
       "rule": "plaintext-b64-or-hex",
       "blaVersion": "3.0.1",
-      "sha256": "0527f100ce1dfcf5496c40814e0ee33be9794099623b40c746d65c657ad16ca3",
+      "sha256": "df683d1eef26205e4d1bdd7111ce2b53bbdec8e1d8f787fc6ae10806f6375dfb",
       "count": 3,
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
