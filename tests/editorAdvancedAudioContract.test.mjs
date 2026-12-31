@@ -34,6 +34,14 @@ test('advanced native audio transport follows audible tracks and retains the can
     assert.equal(advancedAudioMixClips(timeline({ freezeFrame: 2 })).length, 0);
 });
 
+test('a clip that comes in through a join fades in over it, as in the web export', () => {
+    const base = timeline({ transition: 0 });
+    const joined = fields => ({ ...base, video: [base.video[0], { ...base.video[0], id: 'v2', start: 75, in: 0, len: 60, transition: 30, ...fields }] });
+    assert.deepEqual(advancedAudioMixClips(joined({})).map(clip => clip.fadeIn), [0, 30]);
+    assert.equal(advancedAudioMixClips(joined({ fadeIn: 10 }))[1].fadeIn, 10);
+    assert.equal(advancedAudioMixClips(joined({ start: 90 }))[1].fadeIn, 0);
+});
+
 test('24fps and 60fps fixtures stay frame-domain until the native project-fps boundary', () => {
     for (const fps of [24, 60]) {
         const [clip] = advancedAudioMixClips(timeline({

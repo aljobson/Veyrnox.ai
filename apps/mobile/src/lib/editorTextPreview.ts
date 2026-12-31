@@ -39,6 +39,12 @@ export function textLayers<T extends Pick<TextClip, 'style'>>(item: T): readonly
     if (!(s.shadowOpacity > 0 && s.strokeWidth > 0)) return [item];
     return [{ ...item, style: { ...s, strokeWidth: 0 } }, { ...item, style: { ...s, shadowOpacity: 0, backgroundOpacity: 0 } }];
 }
+/** A shadow is measured against the canvas, so it grows with the letters. The soft edge standing in for an outline keeps its size. */
+export function scaledShadow(item: Pick<TextClip, 'style'>, { textShadowOffset, textShadowRadius }: TextStyle, scale: number): TextStyle {
+    if (mergedTextStyle(item).shadowOpacity <= 0) return {};
+    return { textShadowRadius: (textShadowRadius ?? 0) * scale,
+        textShadowOffset: { width: (textShadowOffset?.width ?? 0) * scale, height: (textShadowOffset?.height ?? 0) * scale } };
+}
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 /** Phone preview geometry for the canonical centre-anchored text coordinates. */
 export function editorTextOverlayStyles(item: Pick<TextClip, 'x' | 'y' | 'size' | 'style'>, os: string,
@@ -47,7 +53,7 @@ export function editorTextOverlayStyles(item: Pick<TextClip, 'x' | 'y' | 'size' 
     const factor = fontSize / 18;
     return {
         wrapper: { position: 'absolute', width: '84%', left: `${clamp(item.x) * 100 - 42}%`, top: `${clamp(item.y) * 100}%`, marginTop: -fontSize / 2, direction: 'ltr' },
-        text: { ...base, fontSize, lineHeight: typeof base.lineHeight === 'number' ? base.lineHeight * factor : undefined,
+        text: { ...base, ...scaledShadow(item, base, factor), fontSize, lineHeight: typeof base.lineHeight === 'number' ? base.lineHeight * factor : undefined,
             letterSpacing: typeof base.letterSpacing === 'number' ? base.letterSpacing * factor : undefined },
     };
 }

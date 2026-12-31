@@ -21,6 +21,8 @@ interface Props {
     readonly frameStore: FrameStore;
     readonly fps: number;
     readonly playing: boolean;
+    /** How loud the clip is at this frame on its timeline. On its own, a clip has only its volume and fades. */
+    readonly gain?: number;
     readonly standby?: boolean;
     /** The clip has ended: keep its last picture, still and silent. */
     readonly held?: boolean;
@@ -31,7 +33,7 @@ interface Props {
     readonly onPreviewError?: () => void;
 }
 
-export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, standby, held, transition, onDrawn, localUri, onPreviewError, onPreviewReady }: Props) {
+export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, gain, standby, held, transition, onDrawn, localUri, onPreviewError, onPreviewReady }: Props) {
     const localKind = media.kind === 'video' || media.kind === 'image' ? media.kind : null;
     const [state, setState] = useState<{ key: string; source: EditorMediaSource | null; error: boolean }>({ key: '', source: null, error: false });
     const sourceProjectId = media.assetSource?.projectId;
@@ -93,7 +95,7 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
         </EditorTransformLayer>;
     }
     return <><EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore} transition={transition}>
-        <EditorVideo standby={standby} held={held} onDrawn={onDrawn} onPreviewError={onPreviewError} onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
+        <EditorVideo standby={standby} held={held} onDrawn={onDrawn} onPreviewError={onPreviewError} onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} gain={gain} label={media.name || t('editor.video')}
             contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'} onDimensions={onDimensions} onFailure={onFailure} />
     </EditorTransformLayer>
         {videoFailure === key ? <View accessibilityLabel={t('editor.mediapreviewunavailable')} style={styles.center}>
@@ -166,11 +168,11 @@ function ComparisonStill({uri,clip,fps,store,standby,fit,dimensions,ready,fail}:
     </View>;
 }
 
-function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, playing, label, contentFit, onDimensions, onFailure, onPreviewReady, onPreviewError }: {
+function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, playing, gain, label, contentFit, onDimensions, onFailure, onPreviewReady, onPreviewError }: {
     standby?: boolean; held?: boolean; onDrawn?: (clipId: string, drawn: boolean) => void;
     onPreviewError?: () => void;
     onPreviewReady?: (ready: boolean) => void;
-    source: EditorMediaSource; clip: Clip; frameStore: FrameStore; fps: number; playing: boolean; label: string;
+    source: EditorMediaSource; clip: Clip; frameStore: FrameStore; fps: number; playing: boolean; gain?: number; label: string;
     contentFit: 'contain' | 'cover'; onDimensions(size?: { width: number; height: number }): void; onFailure(failed: boolean): void;
 }) {
     const frame = useEditorFrame(frameStore);
@@ -520,8 +522,8 @@ function EditorVideo({ standby, held, onDrawn, source, clip, frameStore, fps, pl
         const wanted = editorSourceTimeSeconds(clip, at, fps);
         // Assigning a rate starts AVPlayer, so a waiting clip is only parked on its first frame.
         if (standby) { player.volume = 0; player.pause(); player.currentTime = wanted; return; }
-        syncPlayer(player, clip, { wanted, playing, fps, rate: editorPlaybackRate(clip, at), gain: editorClipGain(clip, at) }, sync);
-    }, [clip, fps, at, player, playing, standby, held, comparison]);
+        syncPlayer(player, clip, { wanted, playing, fps, rate: editorPlaybackRate(clip, at), gain: gain ?? editorClipGain(clip, at) }, sync);
+    }, [clip, fps, at, player, playing, gain, standby, held, comparison]);
 
     if (comparison && covered) return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#000'}]} />;
     // iOS scans a paused video for text by laying its own still, at its own size, over ours: the picture looked doubled.
