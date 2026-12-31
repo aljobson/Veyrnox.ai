@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 0763 and 0764 (ADR-0413): reviews, feeds, shared brands and account deletion.
+// 0763, 0764 and 0792 (ADR-0413): reviews, feeds, shared brands, team removal and account deletion.
 // Runs against the full migration replay. Everything is rolled back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -51,7 +51,7 @@ const statusOf = async (id) => (await one('SELECT status FROM public.social_post
 
 await c.query('BEGIN');
 try {
-    for (const file of ['0763_social_review_and_feeds', '0764_account_deletion_publish_posts']) {
+    for (const file of ['0763_social_review_and_feeds', '0764_account_deletion_publish_posts', '0792_social_member_feeds_stop']) {
         const sql = (await readFile(new URL(`../packages/db/schema/supabase/${file}.sql`, import.meta.url), 'utf8')).replace(/^(BEGIN|COMMIT);$/gm, '');
         await c.query(sql); await c.query(sql);
     }
@@ -120,6 +120,131 @@ try {
     await q(`UPDATE public.social_publish_subscriptions SET status = 'ended', ended_at = now() WHERE user_id = $1`, [lapsed.id]);
     assert.equal((await call('claim_due_social_publish_autolists', 10)).autolists.some((a) => a.id === pictureFeed), false);
     assert.deepEqual(await call('schedule_social_publish_autolist_items', pictureFeed, 10), { ok: true, scheduled: 0 });
+
+    // A feed says what its address and its caption say. When the person behind either loses the right to schedule posts, it stops
+    // and what it had waiting becomes drafts.
+    const lead = await person();
+    const text = [await account(lead.brand, 'bluesky')];
+    const join = async (role) => {
+        const who = await person({ paid: false });
+        await q('INSERT INTO public.social_brand_members (brand_id, user_id, role, invited_by) VALUES ($1, $2, $3, $4)', [lead.brand, who.id, role, lead.id]);
+        return who;
+    };
+    const teamQueue = (await one(`INSERT INTO public.social_publish_queues (brand_id, name, timezone, account_ids)
+        VALUES ($1, 'Team', 'Europe/London', $2) RETURNING id`, [lead.brand, text])).id;
+    for (let day = 1; day <= 7; day++) for (const minute of [540, 600, 660]) {
+        await q('INSERT INTO public.social_publish_queue_slots (queue_id, iso_weekday, minute_of_day) VALUES ($1, $2, $3)', [teamQueue, day, minute]);
+    }
+    const saveFeed = (who, name, { id = null, url = 'https://example.com/feed', enabled = true, auto = true } = {}) =>
+        call('save_social_publish_autolist', who.auth, lead.brand, id, teamQueue, name, url, '{{title}}', 30, enabled, auto);
+    const feedState = async (id) => (await one('SELECT enabled, auto_schedule AS auto FROM public.social_publish_autolists WHERE id = $1', [id]));
+    const posts = (id) => q(`SELECT p.id, p.status, p.created_by_user_id AS author FROM public.social_publish_autolist_items i
+        JOIN public.social_posts p ON p.id = i.post_id WHERE i.autolist_id = $1 ORDER BY p.scheduled_at`, [id]);
+    const publishes = async (id, title) => { await items(id, title); return (await call('schedule_social_publish_autolist_items', id, 10)).scheduled; };
+    const change = (who, action, role = null) => call('change_social_team_member', lead.auth, lead.brand, who.id, action, role);
+    const RUNNING = { enabled: true, auto: true }, STOPPED = { enabled: false, auto: false };
+
+    const sam = await join('editor'), kim = await join('manager');
+    const ids = {};
+    for (const [name, who] of [['sam', sam], ['kim', kim], ['lead', lead], ['moved', lead]]) ids[name] = (await saveFeed(who, name)).autolist_id;
+    for (const id of Object.values(ids)) assert.equal(await publishes(id, 'First'), 1);
+    assert.equal((await posts(ids.sam))[0].author, sam.id, 'the post names the person whose feed it is');
+
+    // Pointing someone else's feed at your own address makes it yours; renaming it does not.
+    await saveFeed(sam, 'moved', { id: ids.moved, url: 'https://sam.example/feed' });
+    await saveFeed(lead, 'moved again', { id: ids.moved, url: 'https://sam.example/feed' });
+    await saveFeed(sam, 'lead renamed', { id: ids.lead });
+    assert.equal(await publishes(ids.sam, 'Second'), 1);
+    const [first] = await posts(ids.sam);
+    await q(`UPDATE public.social_post_targets SET publish_status = 'publishing', attempts = 1, claimed_at = now() WHERE post_id = $1`, [first.id]);
+    const byHand = await post({ brand: lead.brand, id: sam.id }, [[text[0], 'bluesky']]);
+
+    assert.equal((await change(sam, 'role', 'manager')).ok, true);
+    assert.deepEqual(await feedState(ids.sam), RUNNING, 'a role that can still schedule keeps its feeds');
+    assert.equal((await change(sam, 'remove')).ok, true);
+    assert.deepEqual([await feedState(ids.sam), await feedState(ids.moved)], [STOPPED, STOPPED]);
+    assert.deepEqual([await feedState(ids.kim), await feedState(ids.lead)], [RUNNING, RUNNING], 'nobody else is affected');
+    assert.equal(await publishes(ids.sam, 'After removal'), 0);
+    await q(`UPDATE public.social_publish_autolists SET next_refresh_at = now() - interval '10 years' WHERE id = ANY($1)`, [Object.values(ids)]);
+    const claimed = (await call('claim_due_social_publish_autolists', 10)).autolists.map((a) => a.id);
+    assert.deepEqual([claimed.includes(ids.sam), claimed.includes(ids.moved), claimed.includes(ids.kim)], [false, false, true]);
+    assert.deepEqual((await posts(ids.sam)).map((p) => p.status), ['scheduled', 'draft'], 'one being sent is left to finish');
+    assert.deepEqual((await posts(ids.kim)).map((p) => p.status), ['scheduled']);
+    assert.deepEqual((await posts(ids.moved)).map((p) => p.status), ['scheduled'], 'this one came from the owner\'s address');
+    assert.equal(await statusOf(byHand.id), 'scheduled', 'a post made by hand stays, as before');
+    assert.deepEqual((await one(`SELECT detail FROM public.social_team_events WHERE brand_id = $1 AND action = 'removed'`, [lead.brand])).detail,
+        { role: 'manager', feeds_paused: 2, posts_held: 1 });
+
+    // A teammate releases the drafts, and turning the feed on again makes it theirs.
+    const waiting = (await call('list_social_post_drafts', lead.auth, lead.brand)).drafts;
+    assert.equal(waiting.length, 1);
+    assert.equal((await call('approve_social_post_batch', lead.auth, lead.brand, waiting[0].draft_batch_id)).approved, 1);
+    assert.equal((await saveFeed(kim, 'sam', { id: ids.sam, url: 'https://example.com/feed' })).ok, true);
+    assert.equal(await publishes(ids.sam, 'Third'), 1);
+    assert.equal((await posts(ids.sam)).at(-1).author, kim.id);
+    assert.equal((await saveFeed(sam, 'sam', { id: ids.sam })).code, 'BRAND_NOT_FOUND');
+
+    // Losing the role stops them the same way, and a post a teammate has approved is not held twice.
+    assert.equal((await change(kim, 'role', 'viewer')).ok, true);
+    assert.deepEqual([await feedState(ids.kim), await feedState(ids.sam), await feedState(ids.lead)], [STOPPED, STOPPED, RUNNING]);
+    const parked = (await call('list_social_post_drafts', lead.auth, lead.brand)).drafts;
+    assert.deepEqual([parked.length, new Set(parked.map((d) => d.draft_batch_id)).size], [2, 1]);
+    await call('approve_social_post_batch', lead.auth, lead.brand, parked[0].draft_batch_id);
+    assert.equal((await change(kim, 'remove')).ok, true);
+    assert.equal((await call('list_social_post_drafts', lead.auth, lead.brand)).drafts.length, 0);
+
+    // Nothing a teammate does to the feed in the meantime keeps it running once its author has gone.
+    const ann = await join('editor'), CAPTION = 'Buy at https://ann.example';
+    const edit = (who, name, id, { url = `https://example.com/${name}`, caption = '{{title}}', on = true } = {}) =>
+        call('save_social_publish_autolist', who.auth, lead.brand, id, teamQueue, name, url, caption, 30, on, on);
+    const made = {};
+    for (const [name, who] of [['recaptioned', ann], ['toggled', ann], ['deleted', ann], ['captioned', lead],
+        ['untouched', lead], ['corrected', lead], ['unlisted', lead], ['restored', lead]]) {
+        made[name] = (await edit(who, name, null)).autolist_id;
+    }
+    await edit(lead, 'recaptioned', made.recaptioned, { caption: 'New: {{title}}' });
+    await edit(lead, 'toggled', made.toggled, { on: false });
+    await edit(lead, 'toggled', made.toggled);
+    await edit(ann, 'captioned', made.captioned, { caption: CAPTION });
+    await edit(ann, 'untouched', made.untouched);
+    for (const name of ['corrected', 'unlisted']) await edit(ann, name, made[name], { caption: CAPTION });
+    await edit(ann, 'restored', made.restored, { url: 'https://ann.example/feed' });
+    for (const id of Object.values(made)) assert.equal(await publishes(id, 'Ann'), 1);
+    // The owner tidies up before removing her. What she had already queued, or her address had already supplied, is still hers.
+    const queued = {};
+    for (const name of ['deleted', 'corrected', 'unlisted']) [queued[name]] = await posts(made[name]);
+    for (const name of ['deleted', 'unlisted']) assert.equal((await call('delete_social_publish_autolist', lead.auth, lead.brand, made[name])).ok, true);
+    await edit(lead, 'corrected', made.corrected);
+    await items(made.restored, 'Left over');
+    await edit(lead, 'restored', made.restored);
+    assert.equal((await call('schedule_social_publish_autolist_items', made.restored, 10)).scheduled, 0, 'items from her address go with it');
+    assert.equal((await change(ann, 'remove')).ok, true);
+    for (const name of ['recaptioned', 'toggled', 'captioned']) {
+        assert.deepEqual(await feedState(made[name]), STOPPED, name);
+        assert.deepEqual((await posts(made[name])).map((p) => p.status), ['draft'], name);
+    }
+    for (const [name, { id }] of Object.entries(queued)) assert.equal(await statusOf(id), 'draft', name);
+    assert.deepEqual((await posts(made.restored)).map((p) => p.status), ['draft']);
+    for (const name of ['corrected', 'restored']) assert.deepEqual(await feedState(made[name]), RUNNING, `${name} says nothing of hers now`);
+    assert.deepEqual(await feedState(made.untouched), RUNNING, 'saving a feed without changing what it says does not make it yours');
+    // Saved again by a teammate, it is theirs, words included.
+    const ben = await join('editor');
+    await edit(ben, 'captioned', made.captioned, { caption: CAPTION });
+    assert.deepEqual(await feedState(made.captioned), RUNNING);
+    await change(ben, 'remove');
+    assert.deepEqual(await feedState(made.captioned), STOPPED);
+
+    // Deleting your own account is leaving too.
+    const zoe = await join('editor');
+    const zoes = (await edit(zoe, 'zoe', null)).autolist_id;
+    assert.equal(await publishes(zoes, 'Zoe'), 1);
+    const goodbye = await call('prepare_account_deletion', zoe.auth);
+    assert.equal((await call('erase_account', zoe.auth, goodbye.confirmation_token)).ok, true);
+    assert.deepEqual([await feedState(zoes), (await posts(zoes)).map((p) => p.status)], [STOPPED, ['draft']]);
+    assert.deepEqual(await feedState(made.untouched), RUNNING);
+    assert.equal((await edit(lead, 'zoe', zoes)).ok, true);
+    assert.equal(await publishes(zoes, 'Taken over'), 1);
+    assert.equal((await posts(zoes)).at(-1).author, lead.id);
 
     // Shared brands and invitations.
     const boss = await person(), guest = await person({ paid: false });
