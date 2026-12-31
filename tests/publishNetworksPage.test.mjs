@@ -6,7 +6,9 @@ import { LOCALES } from '../lib/i18n/locales.mjs';
 import { SOCIAL_NETWORKS } from '../lib/social/networks.js';
 
 const wrangler = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
-const released = wrangler.match(/"PUBLISH_RELEASED_NETWORKS": "([^"]*)"/)[1].split(',');
+const releasedSetting = wrangler.match(/"PUBLISH_RELEASED_NETWORKS"\s*:\s*"([^"]*)"/);
+assert.ok(releasedSetting, 'PUBLISH_RELEASED_NETWORKS not found in wrangler.jsonc');
+const released = releasedSetting[1].split(',').map((key) => key.trim()).filter(Boolean);
 const label = (key) => SOCIAL_NETWORKS.find((network) => network.key === key).label.replace(/ \(.*\)$/, '');
 const names = (text, name) => new RegExp(`(?<![A-Za-z])${name}(?![A-Za-z])`).test(text);
 
