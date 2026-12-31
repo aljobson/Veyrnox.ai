@@ -132,7 +132,7 @@ function Account({ initialQuery }) {
       {error && <p role="alert" className="mt-4 text-vx-danger">{error}</p>}
 
       {lookup && <Standing user={lookup.user} balance={ledger?.balance} />}
-      {lookup && <div className="grid gap-4 md:grid-cols-2">
+      {lookup && <div className="grid items-start gap-4 md:grid-cols-2">
         <GrantForm key={`${lookup.user.id}-grant`} userId={lookup.user.id} recipient={lookup.user.email}
           balance={ledger?.balance?.balance} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} />
         <GrantForm key={`${lookup.user.id}-clawback`} userId={lookup.user.id} onDone={() => refresh(lookup.user.id, lookup.contextVersion)} clawback pack={ledger?.balance ? ledger.balance.balance - (ledger.balance.free_balance ?? 0) - ledger.balance.subscription_balance : null} />
@@ -227,7 +227,7 @@ function GrantForm({ userId, recipient, balance, onDone, clawback = false, pack 
         <h3 className="font-bold">Top up Pack credits</h3>
         <p className="mt-1 break-all text-sm text-vx-fg-body">{recipient || userId}</p>
       </div>}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-end gap-3">
         <label className="block text-sm w-40">
           Credits
           <input type="number" min={1} max={100000} step={1} disabled={busy} value={credits} onChange={(e) => setCredits(e.target.value)} required
