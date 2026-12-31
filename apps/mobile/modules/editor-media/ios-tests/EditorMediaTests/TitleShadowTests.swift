@@ -5,10 +5,10 @@ import XCTest
 final class TitleShadowTests: EditorMediaTestCase {
   private let size = 240
   private typealias Dot = (red: Int, green: Int, blue: Int)
-  private func dots(_ text: String, _ style: [String: Any]) throws -> [Dot] {
+  private func dots(_ text: String, _ style: [String: Any], ranges: [[String: Any]] = []) throws -> [Dot] {
     let item: [String: Any] = ["id": "title", "x": 0.5, "y": 0.5, "size": 40,
       "style": ["color": "#ffffff", "stroke": "#ff0000", "strokeWidth": 0, "shadowColor": "#00ff00", "shadowBlur": 0].merging(style) { $1 }]
-    let picture = try render([], texts: [["item": item, "presentation": ["text": text, "ranges": []], "transform": transform()]],
+    let picture = try render([], texts: [["item": item, "presentation": ["text": text, "ranges": ranges], "transform": transform()]],
                              sources: [:], width: size, height: size)
     return (0..<size * size).map { index in
       let pixel = picture.pixel((Double(index % size) + 0.5) / Double(size), (Double(index / size) + 0.5) / Double(size))
@@ -46,5 +46,14 @@ final class TitleShadowTests: EditorMediaTestCase {
       XCTAssertEqual(styled.contains(where: isOutline), style["strokeWidth"] != nil, "\(style)")
       XCTAssertEqual(styled.contains(where: isShadow), style["shadowOpacity"] != nil, "\(style)")
     }
+  }
+
+  func testTheShadowOfAHighlightedWordStaysBehindTheWordBeforeIt() throws {
+    let second = [["from": 1, "to": 2]], plain = try dots("HH", [:], ranges: second)
+    let first = plain.indices.filter { isLetter(plain[$0]) }
+    XCTAssertGreaterThan(first.count, 500)
+    let shaded = try dots("HH", ["shadowOpacity": 1, "shadowX": -90, "shadowY": 0], ranges: second)
+    XCTAssertEqual(first.filter { !isLetter(shaded[$0]) }.count, 0)
+    XCTAssertTrue(shaded.contains(where: isShadow))
   }
 }

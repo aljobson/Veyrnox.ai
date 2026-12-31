@@ -61,7 +61,7 @@ extension EditorCompositor {
     }
     else if let chosen = UIFont(name: family, size: size) { base = chosen }
     else { throw EditorMediaFailure.result(.invalidInput, "custom-font-unavailable") }
-    let (lines, lineHeight, y0, alignment, revealBounds, _) = textLayout(
+    let (lines, lineHeight, y0, alignment, revealBounds, paintBounds) = textLayout(
       base: base, size: size, style: style, item: item, text: text, presentation: presentation,
       width: width, height: height)
     context.saveGState(); defer { context.restoreGState() }
@@ -77,30 +77,34 @@ extension EditorCompositor {
         context.setFillColor(color(style["background"] as? String ?? "#000000").withAlphaComponent(backgroundOpacity).cgColor)
         context.fill(CGRect(x: left - 8, y: lineY - lineHeight / 2, width: drawnWidth + 16, height: lineHeight))
       }
-      context.saveGState(); context.translateBy(x: left, y: lineY - lineHeight / 2); context.scaleBy(x: squeeze, y: 1)
-      paintLine(line, in: context)
+      let place = CGAffineTransform(translationX: left, y: lineY - lineHeight / 2).scaledBy(x: squeeze, y: 1)
+      context.saveGState(); context.concatenate(place)
+      paintLine(line, in: context, within: paintBounds.applying(place.inverted()))
       context.restoreGState()
     }
   }
 
-  /// The outline lies behind the letters, and one shadow behind both, as on the website.
-  /// Drawn together, the outline would cross the letters and drop its shadow on them.
-  private static func paintLine(_ line: NSAttributedString, in context: CGContext) {
+  /// The outline lies behind the letters, and one shadow behind both. Drawn together, the outline would
+  /// cross the letters, and a highlighted word would drop its shadow on the word before it.
+  /// Without the area, the layer for the shadow would be as large as the frame.
+  private static func paintLine(_ line: NSAttributedString, in context: CGContext, within area: CGRect) {
+    guard line.length > 0 else { return }
     let all = NSRange(location: 0, length: line.length)
-    guard line.length > 0, let width = line.attribute(.strokeWidth, at: 0, effectiveRange: nil) as? CGFloat, width != 0 else {
-      line.draw(at: .zero); return
-    }
-    let letters = NSMutableAttributedString(attributedString: line)
-    letters.removeAttribute(.strokeWidth, range: all); letters.removeAttribute(.shadow, range: all)
-    let outline = NSMutableAttributedString(attributedString: letters)
-    outline.addAttributes([.strokeWidth: abs(width), .underlineStyle: 0], range: all)
+    let strokeWidth = line.attribute(.strokeWidth, at: 0, effectiveRange: nil) as? CGFloat ?? 0
     let shadow = line.attribute(.shadow, at: 0, effectiveRange: nil) as? NSShadow
     let shade = (shadow?.shadowColor as? UIColor).flatMap { $0.cgColor.alpha > 0 ? $0.cgColor : nil }
+    let letters = NSMutableAttributedString(attributedString: line)
+    letters.removeAttribute(.strokeWidth, range: all); letters.removeAttribute(.shadow, range: all)
     if let shadow, let shade {
       context.setShadow(offset: shadow.shadowOffset, blur: shadow.shadowBlurRadius, color: shade)
-      context.beginTransparencyLayer(auxiliaryInfo: nil)
+      context.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
     }
-    outline.draw(at: .zero); letters.draw(at: .zero)
+    if strokeWidth != 0 {
+      let outline = NSMutableAttributedString(attributedString: letters)
+      outline.addAttributes([.strokeWidth: abs(strokeWidth), .underlineStyle: 0], range: all)
+      outline.draw(at: .zero)
+    }
+    letters.draw(at: .zero)
     if shade != nil { context.endTransparencyLayer() }
   }
 
