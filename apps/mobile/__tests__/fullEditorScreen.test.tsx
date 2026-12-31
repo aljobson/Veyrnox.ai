@@ -995,7 +995,7 @@ test('timeline follow-scroll responds to subscribed playback frames', async () =
     await layoutPlaybackCanvas();
     const scroll = jest.spyOn(ScrollView.prototype, 'scrollTo');
     try {
-        const scroller = root.container.queryAll(n => n.props.scrollEventThrottle === 16 && typeof n.props.onLayout === 'function')[0];
+        const scroller = root.container.queryAll(n => n.props.testID === 'timeline-scroller' && typeof n.props.onLayout === 'function')[0];
         await act(async () => scroller.props.onLayout({ nativeEvent: { layout: { width: 40 } } }));
         await press('Play'); scroll.mockClear();
         const renders = mockScreenRender.mock.calls.length;
