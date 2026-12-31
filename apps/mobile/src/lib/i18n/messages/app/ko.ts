@@ -681,6 +681,7 @@ export default {
   "account.somethingelse": "기타",
   "account.stay": "요금제 유지 — {price}, {cycles}회 갱신 시 15% 할인",
   "account.stayCancelled": "제안이 취소되었습니다. 현재 요금제는 변경되지 않았습니다.",
+  "account.stay.one": "요금제 유지 — {price}, 다음 갱신 시 15% 할인",
   "account.stayDone": "15% 유지 할인이 적용되었습니다. 계속 이용해 주셔서 감사합니다.",
   "account.stayUnavailable": "이 스토어 계정에는 이 제안을 적용할 수 없습니다. 현재 요금제는 변경되지 않았습니다.",
   "account.tellusalittlemoreatleast": "조금 더 자세히 알려 주세요(최소 10자).",

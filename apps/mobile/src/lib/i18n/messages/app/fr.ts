@@ -694,6 +694,7 @@ export default {
   "account.somethingelse": "Autre chose",
   "account.stay": "Conserver mon forfait — {price}, 15 % de réduction pendant {cycles} renouvellements",
   "account.stayCancelled": "L’offre a été annulée. Votre forfait actuel n’a pas été modifié.",
+  "account.stay.one": "Conserver mon forfait — {price}, -15 % au prochain renouvellement",
   "account.stayDone": "Votre offre de fidélité de 15 % est active. Merci de rester avec nous.",
   "account.stayUnavailable": "Cette offre n’est pas disponible pour ce compte de boutique. Votre forfait actuel n’a pas été modifié.",
   "account.tellusalittlemoreatleast": "Donnez-nous quelques précisions (au moins 10 caractères).",

@@ -706,6 +706,7 @@ export default {
   "account.somethingelse": "شيء آخر",
   "account.stay": "الاحتفاظ بخطتي — {price}، خصم 15% لمدة {cycles} من التجديدات",
   "account.stayCancelled": "أُلغي العرض. لم تتغير خطتك الحالية.",
+  "account.stay.one": "الاحتفاظ بخطتي — {price}، خصم 15% على التجديد القادم",
   "account.stayDone": "عرض البقاء بخصم 15% نشط. شكرًا لبقائك معنا.",
   "account.stayUnavailable": "هذا العرض غير متاح لحساب المتجر هذا. لم تتغير خطتك الحالية.",
   "account.tellusalittlemoreatleast": "أخبرنا بالمزيد (10 أحرف على الأقل).",

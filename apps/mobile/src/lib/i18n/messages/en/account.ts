@@ -15,6 +15,7 @@ export default {
     'account.purchases': 'Purchases',
     'account.restore': 'Restore purchases',
     'account.stay': 'Keep my plan — {price}, 15% off for {cycles} renewals',
+    'account.stay.one': 'Keep my plan — {price}, 15% off your next renewal',
     'account.stayDone': 'Your 15% stay offer is active. Thank you for staying.',
     'account.stayCancelled': 'The offer was cancelled. Your current plan was not changed.',
     'account.stayUnavailable': 'This offer is not available for this store account. Your current plan was not changed.',
