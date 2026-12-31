@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardScreen } from '../../../components/KeyboardScreen';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
-import { UnlockCard } from '../../../components/UnlockCard';
+import { UnlockScreen } from '../../../components/UnlockScreen';
 import { touchTarget } from '../../../lib/a11y';
 import { ApiError } from '../../../lib/api';
 import { t } from '../../../lib/i18n';
@@ -92,7 +92,7 @@ export default function CommerceEdit() {
     }
 
     if (!ready) return <View style={styles.screen}><ActivityIndicator color={colors.accent} /></View>;
-    if (locked) return <View style={styles.screen}><UnlockCard feature="commerce" onUnlocked={() => { setReady(false); setReload((n) => n + 1); }} /></View>;
+    if (locked) return <View style={styles.screen}><UnlockScreen feature="commerce" onUnlocked={() => { setReady(false); setReload((n) => n + 1); }} /></View>;
 
     const input = (label: string, value: string, onChange: (v: string) => void, extra: object = {}) => (
         <>

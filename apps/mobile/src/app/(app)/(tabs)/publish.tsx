@@ -253,9 +253,7 @@ export default function Publish() {
                                     {chosenPlan?.trialDays === 3 ? <Text variant="footnote">{t('credits.trial.line')}</Text> : null}
                                     {chosenPlan?.interval ? <PriceText accessibilityLanguage="en" variant="caption" tone="secondary" text={renewalTerms(chosenPlan.interval, chosenPlan.priceString, store)} price={chosenPlan.priceString} /> : null}
                                     {!canPurchase ? <Text variant="footnote" style={styles.muted}>{t('unlock.notOpen')}</Text> : null}
-                                    <Button label={chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : t('unlock.subscribe')} variant="secondary" accessibilityRole="button" disabled={!canPurchase || busy || !chosenPlan}  onPress={() => void subscribe()}>
-                                        {busy ? <ActivityIndicator color={styles.textInk.color} /> : <Text variant="bodyStrong">{chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : t('unlock.subscribe')}</Text>}
-                                    </Button>
+                                    <Button label={chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : t('unlock.subscribe')} variant="primary" loading={busy} disabled={!canPurchase || busy || !chosenPlan} onPress={() => void subscribe()} />
                                     {paywallsEnabled() && canPurchase && !paidPackages.some(pkg => pkg.product.introPrice || subscriptionDays(pkg.product) === 3) ? <Button label={t('billing.paywall.seePublish')} variant="tertiary" accessibilityRole="button" disabled={busy} onPress={() => router.push({ pathname: '/paywall', params: { offering: 'publish' } })}><Text variant="footnote" style={styles.link}>{t('billing.paywall.seePublish')}</Text></Button> : null}
                                 </>
                             ) : <Text variant="footnote" style={styles.muted}>{t('plan.unavailable')}</Text>}

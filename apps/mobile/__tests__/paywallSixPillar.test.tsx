@@ -11,7 +11,7 @@ jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => [
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
-import { HardPaywallGate } from '../src/components/HardPaywallGate';
+import { HardPaywallGate, PLAN_CONFIRMATION_MS } from '../src/components/HardPaywallGate';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
 
 // PAYWALL-6PILLAR-MOBILE-01: the hard paywall's six-tool guide, paid-only plan cards, renewal summary and states.
@@ -302,6 +302,38 @@ test('verified plan access leaves a focus target after dismissal, ordinary dismi
         expect(active()[0].props.accessibilityLabel).toBe(t('paywallOffer.active'));
         expect(active()[0].props.accessible).toBe(true);
     } finally { mockBilling.paidAccess = false; }
+});
+
+test('the plan confirmation floats over the page, then leaves by itself', async () => {
+    const active = () => root.container.queryAll(n => n.props.testID === 'plan-active-confirmation');
+    await render();
+    const presented = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+    jest.useFakeTimers();
+    try {
+        mockBilling.paidAccess = true;
+        await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+        await act(async () => presented.onDismiss());
+        expect(RN.StyleSheet.flatten(active()[0].props.style)).toMatchObject({ position: 'absolute' });
+        await act(async () => { jest.advanceTimersByTime(PLAN_CONFIRMATION_MS - 1); });
+        expect(active()).toHaveLength(1);
+        await act(async () => { jest.advanceTimersByTime(1); });
+        expect(active()).toHaveLength(0);
+        expect(all()).toContain('Inside');
+    } finally { jest.useRealTimers(); mockBilling.paidAccess = false; }
+});
+test('the plan confirmation stays for a screen reader, which was moved to it', async () => {
+    const active = () => root.container.queryAll(n => n.props.testID === 'plan-active-confirmation');
+    const reader = jest.spyOn(RN.AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    await render();
+    const presented = root.container.queryAll(n => n.props.onDismiss && n.props.onRequestClose)[0].props;
+    jest.useFakeTimers();
+    try {
+        mockBilling.paidAccess = true;
+        await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+        await act(async () => presented.onDismiss());
+        await act(async () => { jest.advanceTimersByTime(PLAN_CONFIRMATION_MS * 2); });
+        expect(active()).toHaveLength(1);
+    } finally { jest.useRealTimers(); reader.mockRestore(); mockBilling.paidAccess = false; }
 });
 
 test.each([['Terms of Use', '/legal/terms'], ['Privacy Policy', '/legal/privacy']])('%s leaves chat hidden even on Back', async (label, path) => {

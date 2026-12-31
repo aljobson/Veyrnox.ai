@@ -5,7 +5,7 @@ import { onCelebrate, onCancelWinsCelebrations, onReadyFailure, type Celebration
 import { subscribeCacheUser } from '../lib/appCache';
 import { playSuccess } from '../lib/haptics';
 import { t } from '../lib/i18n';
-import { ds, tokensForScheme } from '../theme';
+import { ds, TOAST_ABOVE_TAB_BAR, tokensForScheme } from '../theme';
 import { Text, useAppearance, themedStyles, useThemedStyles } from './ui';
 import { useReducedMotion } from './ui/useReducedMotion';
 import { VeyCharacter } from './VeyCharacter';
@@ -15,8 +15,6 @@ import { READY_MOTION_MS, ReadyCard } from './ReadyCard';
 import { MomentCard } from './MomentCard';
 import type { ApiClient } from '../lib/api';
 
-// The routine Ready toast sits just above the tab bar (49 pt), clear of every screen's title.
-const TOAST_ABOVE_TAB_BAR = 49 + ds.space.md;
 // The mascot's centre, measured down from the top of the Ready card.
 const READY_MASCOT_OFFSET = 44;
 

@@ -5,7 +5,7 @@ import { LoadError } from '../../../components/publish/LoadError';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { UnlockCard } from '../../../components/UnlockCard';
+import { UnlockScreen } from '../../../components/UnlockScreen';
 import { touchTarget } from '../../../lib/a11y';
 import { ApiError } from '../../../lib/api';
 import { formatLocale, t } from '../../../lib/i18n';
@@ -76,7 +76,7 @@ export default function Ads() {
         <View style={styles.screen}>
             <Stack.Screen options={{ title: t('ads.title') }} />
             {locked ? (
-                <UnlockCard feature="ads" onUnlocked={() => setReload((n) => n + 1)} />
+                <UnlockScreen feature="ads" onUnlocked={() => setReload((n) => n + 1)} />
             ) : error && !campaigns ? (
                 <LoadError message={error} onRetry={() => { void load(); }} />
             ) : !campaigns ? (
