@@ -141,6 +141,8 @@ on:
       - "scripts/test-referral-sweep-fairness.mjs"
       - "packages/db/social-brand-kit-link.rebuild.test.ts"
       - "scripts/test-video-agent-inflight.mjs"
+      - "scripts/test-worker-task-names.mjs"
+      - "scripts/check-recovery-health.mjs"
       # A change to a route that alters RPC arguments could not run these.
       - "app/api/v1/**"
       # Nor could a webhook or an orchestrator, which call credit_top_up,
@@ -182,7 +184,7 @@ jobs:
             echo "relevant=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if grep -qE \
-            '^(packages/db/|packages/catalog/|app/api/v1/|app/api/webhook/|lib/)|^tests/multiReferenceAdmission\.test\.mjs$|^packages/adapters/fal\.js$|^scripts/lib/unknown-submit-fixtures\.mjs$|^docs/operations/(provider-spend-guards|fal-ended-places)\.md$|^docs/runbooks/crun-suno-music-activation\.md$|^scripts/(migrate|encode-supplier-id|test-[a-z0-9-]+)\.mjs$|^(worker\.js|package\.json|package-lock\.json|\.github/workflows/ledger-tests\.yml)$' <<<"$changed"; then
+            '^(packages/db/|packages/catalog/|app/api/v1/|app/api/webhook/|lib/)|^tests/multiReferenceAdmission\.test\.mjs$|^packages/adapters/fal\.js$|^scripts/lib/unknown-submit-fixtures\.mjs$|^docs/operations/(provider-spend-guards|fal-ended-places)\.md$|^docs/runbooks/crun-suno-music-activation\.md$|^scripts/(migrate|encode-supplier-id|check-recovery-health|test-[a-z0-9-]+)\.mjs$|^(worker\.js|package\.json|package-lock\.json|\.github/workflows/ledger-tests\.yml)$' <<<"$changed"; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "relevant=false" >> "$GITHUB_OUTPUT"
@@ -330,6 +332,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-plan-pass.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-recovery-health.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-video-agent-sweep-health.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-worker-task-names.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-video-agent-inflight.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-social-cinema-foundation.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-social-youtube-visibility.mjs
