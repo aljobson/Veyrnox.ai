@@ -47,3 +47,7 @@ Tested on local Postgres: 11 acceptance tests for 0346 (fresh base schema twice,
 The annual store product is priced $125.99 on both stores (Apple has no $126.00 price
 point), and the web plan row follows in migration 0555. See the ADR-0063 amendment of
 the same date.
+
+## Amendment 2 (2026-12-31): the web page follows the plan's source
+
+Amendment 1 left the web page unchanged, so for a plan bought in the App Store or Google Play it still offered "Manage billing" and "Cancel plan". Both need a Stripe subscription, so both failed and the page only said to try again. The page now reads `source`: a store plan shows neither action and says to change it in the App Store or Google Play subscriptions. Plans bought on the web and complimentary plans are unchanged, and so are the routes.
