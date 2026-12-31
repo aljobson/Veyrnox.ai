@@ -608,7 +608,7 @@
       "path": "lib/editorServerRenderTranslate.js",
       "rule": "per-lane-byte-compare-array",
       "blaVersion": "3.0.1",
-      "sha256": "dec0d191137aacb775fec63c5da442f0d26fbf4d3732aadf2fddadddbaf58677",
+      "sha256": "91b51f193fcef2c89282fc2af012da1c8134a8ce68182963eccd7aca72f32172",
       "count": 1,
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
