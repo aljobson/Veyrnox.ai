@@ -39,3 +39,18 @@ operator notification proof in #101/#204. A missing/failed task must be fixed
 rather than acknowledged away. Rollback disables the Worker flag; if the
 watcher was subsequently enabled, disable that too while explicitly retaining
 the monitoring gap in the launch checklist. Leave migration and audit rows intact.
+
+## Amendment: the editor render sweep (0791, 31 December 2026)
+
+The Worker reported the editor render sweep (ADR-0261) as `editor_server_render`, a name
+`worker_task_health_task_check` did not allow. Every report was refused with a 400, and the heartbeat wrapper
+logged and dropped the error as designed. The sweep itself ran: production logs for 30 to 31 December show 282
+runs, 282 refused reports, and success in every one.
+
+Migration 0791 allows the name. The snapshot expects the sweep only while a `concat-render` job has been
+SUBMITTED or FAILED and waiting for 20 minutes, so an environment with no renders never reads as unhealthy.
+The watcher (`scripts/check-recovery-health.mjs`) also learned `publish_sweep` and `crun_dispatch`: the snapshot
+could already return them, and the watcher answered `invalid task health` instead of naming the task.
+
+`scripts/test-worker-task-names.mjs` reads every task name from `worker.js` and `lib/` and fails when the
+database refuses one or the watcher does not know it. ledger-tests runs it on any change to those files.
