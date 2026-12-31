@@ -257,6 +257,14 @@ jobs:
             })();
           "
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/replay-migrations.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node --input-type=module -e "
+            import pg from 'pg';
+            import { readFile } from 'node:fs/promises';
+            const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+            await db.connect();
+            try { await db.query(await readFile('packages/db/tests/admin-affiliates.sql', 'utf8')); }
+            finally { await db.end(); }
+          "
           # Clone the fully replayed schema so mutation-heavy suites stay isolated
           # without replaying every migration three more times.
           node -e "
