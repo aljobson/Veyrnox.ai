@@ -61,7 +61,7 @@ extension EditorCompositor {
     }
     else if let chosen = UIFont(name: family, size: size) { base = chosen }
     else { throw EditorMediaFailure.result(.invalidInput, "custom-font-unavailable") }
-    let (lines, lineHeight, y0, alignment, revealBounds, _) = textLayout(
+    let (lines, lineHeight, y0, alignment, revealBounds, paintBounds) = textLayout(
       base: base, size: size, style: style, item: item, text: text, presentation: presentation,
       width: width, height: height)
     context.saveGState(); defer { context.restoreGState() }
@@ -77,10 +77,35 @@ extension EditorCompositor {
         context.setFillColor(color(style["background"] as? String ?? "#000000").withAlphaComponent(backgroundOpacity).cgColor)
         context.fill(CGRect(x: left - 8, y: lineY - lineHeight / 2, width: drawnWidth + 16, height: lineHeight))
       }
-      context.saveGState(); context.translateBy(x: left, y: lineY - lineHeight / 2); context.scaleBy(x: squeeze, y: 1)
-      line.draw(at: .zero)
+      let place = CGAffineTransform(translationX: left, y: lineY - lineHeight / 2).scaledBy(x: squeeze, y: 1)
+      context.saveGState(); context.concatenate(place)
+      paintLine(line, in: context, within: paintBounds.applying(place.inverted()))
       context.restoreGState()
     }
+  }
+
+  /// The outline lies behind the letters, and one shadow behind both. Drawn together, the outline would
+  /// cross the letters, and a highlighted word would drop its shadow on the word before it.
+  /// Without the area, the layer for the shadow would be as large as the frame.
+  private static func paintLine(_ line: NSAttributedString, in context: CGContext, within area: CGRect) {
+    guard line.length > 0 else { return }
+    let all = NSRange(location: 0, length: line.length)
+    let strokeWidth = line.attribute(.strokeWidth, at: 0, effectiveRange: nil) as? CGFloat ?? 0
+    let shadow = line.attribute(.shadow, at: 0, effectiveRange: nil) as? NSShadow
+    let shade = (shadow?.shadowColor as? UIColor).flatMap { $0.cgColor.alpha > 0 ? $0.cgColor : nil }
+    let letters = NSMutableAttributedString(attributedString: line)
+    letters.removeAttribute(.strokeWidth, range: all); letters.removeAttribute(.shadow, range: all)
+    if let shadow, let shade {
+      context.setShadow(offset: shadow.shadowOffset, blur: shadow.shadowBlurRadius, color: shade)
+      context.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
+    }
+    if strokeWidth != 0 {
+      let outline = NSMutableAttributedString(attributedString: letters)
+      outline.addAttributes([.strokeWidth: abs(strokeWidth), .underlineStyle: 0], range: all)
+      outline.draw(at: .zero)
+    }
+    letters.draw(at: .zero)
+    if shade != nil { context.endTransparencyLayer() }
   }
 
   // Measure exactly the lines used by the painter, including fallback fonts and kerning.
@@ -96,7 +121,8 @@ extension EditorCompositor {
     let foreground = color(style["color"] as? String ?? "#ffffff")
     let paragraph = NSMutableParagraphStyle(); paragraph.alignment = style["align"] as? String == "left" ? .left : style["align"] as? String == "right" ? .right : .center
     paragraph.lineHeightMultiple = CGFloat(number(style["lineHeight"]) ?? 1.2)
-    let shadow = NSShadow(); shadow.shadowColor = color(style["shadowColor"] as? String ?? "#000000").withAlphaComponent(CGFloat(number(style["shadowOpacity"]) ?? 0)); shadow.shadowBlurRadius = CGFloat(number(style["shadowBlur"]) ?? 4) * CGFloat(height) / 720; shadow.shadowOffset = CGSize(width: CGFloat(number(style["shadowX"]) ?? 2) * CGFloat(height) / 720, height: CGFloat(number(style["shadowY"]) ?? 2) * CGFloat(height) / 720)
+    // A shadow ignores the flip that puts the frame's top first, so down is negative here.
+    let shadow = NSShadow(); shadow.shadowColor = color(style["shadowColor"] as? String ?? "#000000").withAlphaComponent(CGFloat(number(style["shadowOpacity"]) ?? 0)); shadow.shadowBlurRadius = CGFloat(number(style["shadowBlur"]) ?? 4) * CGFloat(height) / 720; shadow.shadowOffset = CGSize(width: CGFloat(number(style["shadowX"]) ?? 2) * CGFloat(height) / 720, height: -CGFloat(number(style["shadowY"]) ?? 2) * CGFloat(height) / 720)
     let strokeWidth = number(style["strokeWidth"]) ?? 0
     let attributed = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: foreground,
       .paragraphStyle: paragraph, .kern: CGFloat(number(style["letterSpacing"]) ?? 0) * CGFloat(height) / 720,
