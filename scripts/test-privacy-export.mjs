@@ -362,6 +362,9 @@ try {
         'smart_cut_feedback', 'social_posts', 'social_publish_subscriptions', 'top_ups', 'user_blocks', 'voice_profiles',
     ]);
     const NOT_EXPORTED = new Set([
+        // Admin accounting (0786) stays private like referral earnings and admin receipts.
+        // Payment rows also contain the recording owner's ID and an external transfer reference.
+        'affiliate_rates', 'affiliate_payouts',
         'music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_reused_shots', 'music_video_dispatch',
         'account_deletions', 'account_read_rate_limits', 'api_requests', 'asset_link_rate_limits', 'chat_closed_sends',
         'cinema_audience_clock', 'cinema_competitions', 'cinema_creator_applications', 'cinema_free_plays', 'cinema_pass_plays',
