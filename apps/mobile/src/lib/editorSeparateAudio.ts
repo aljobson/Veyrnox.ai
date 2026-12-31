@@ -15,11 +15,14 @@ export function canSeparateAudio(timeline: Timeline, selection: Selection | null
     return !!clip && !!timeline.media[clip.mediaId ?? '']?.hasAudio && clip.freezeFrame === undefined && (clip.volume ?? 1) > 0 && trackAudible(timeline, clip);
 }
 
-/** A new sound track. While some tracks are soloed it is soloed too, or the sound moved onto it would go silent. */
-function withAudibleTrack(timeline: Timeline): Timeline | null {
+/** A new sound track right under the picture's, so it is in view. While some tracks are soloed it is soloed too, or the sound moved onto it would go silent. */
+function withSoundTrackUnder(timeline: Timeline, pictureTrackId?: string): { timeline: Timeline; trackId: string } | null {
     const next = withTopTrack(timeline, 'audio');
-    if (!next || !timeline.tracks.some(track => track.solo && track.kind !== 'text')) return next;
-    return { ...next, tracks: next.tracks.map((track, k) => k === next.tracks.length - 1 ? { ...track, solo: true } : track) };
+    if (!next) return null;
+    const soloed = timeline.tracks.some(track => track.solo && track.kind !== 'text'), created = next.tracks[next.tracks.length - 1];
+    const track = soloed ? { ...created, solo: true } : created, others = next.tracks.slice(0, -1);
+    const under = others.findIndex(other => other.id === pictureTrackId) + 1;
+    return { timeline: { ...next, tracks: [...others.slice(0, under), track, ...others.slice(under)] }, trackId: track.id };
 }
 
 /** Moves a video clip's sound onto a sound track at the same time and silences the picture, so it still plays once. */
@@ -32,9 +35,9 @@ export function separateAudio(timeline: Timeline, selection: Selection): Separat
     const end = clip.start + clip.len + dissolveTail(timeline, clip);
     const busy = (trackId: string) => timeline.audio.some(other => other.trackId === trackId && other.start < end && clip.start < other.start + other.len);
     const free = timeline.tracks.find(track => track.kind === 'audio' && !track.locked && trackAudible(timeline, { trackId: track.id }) && !busy(track.id));
-    const base = free ? timeline : withAudibleTrack(timeline);
-    if (!base) return { refused: 'full' };
-    const next = extractSequenceAudio(base, clip.id, free?.id ?? base.tracks[base.tracks.length - 1].id) as Timeline | { error: string };
+    const target = free ? { timeline, trackId: free.id } : withSoundTrackUnder(timeline, clip.trackId);
+    if (!target) return { refused: 'full' };
+    const next = extractSequenceAudio(target.timeline, clip.id, target.trackId) as Timeline | { error: string };
     if ('error' in next) return { refused: lookRefusal(next.error) === 'tooLarge' ? 'tooLarge' : 'invalid' };
     return { timeline: next, selection: { track: 'audio', id: next.audio[next.audio.length - 1].id } };
 }

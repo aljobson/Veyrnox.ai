@@ -11,6 +11,7 @@ import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, resolveEdi
 import { newPlayerSync, syncPlayer } from '../../lib/editorPlayerSync';
 import { liveLook, showLiveLook } from '../../lib/editorLiveLook';
 import type { Clip, Media } from '../../lib/nativeEditorModel';
+import type { EditorPreviewTransition } from '../../lib/editorPreviewPlan';
 import { VeyLoader } from '../VeyLoader';
 
 interface Props {
@@ -23,13 +24,14 @@ interface Props {
     readonly standby?: boolean;
     /** The clip has ended: keep its last picture, still and silent. */
     readonly held?: boolean;
+    readonly transition?: EditorPreviewTransition | null;
     readonly onDrawn?: (clipId: string, drawn: boolean) => void;
     readonly localUri?: string;
     readonly onPreviewReady?: (ready: boolean) => void;
     readonly onPreviewError?: () => void;
 }
 
-export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, standby, held, onDrawn, localUri, onPreviewError, onPreviewReady }: Props) {
+export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing, standby, held, transition, onDrawn, localUri, onPreviewError, onPreviewReady }: Props) {
     const localKind = media.kind === 'video' || media.kind === 'image' ? media.kind : null;
     const [state, setState] = useState<{ key: string; source: EditorMediaSource | null; error: boolean }>({ key: '', source: null, error: false });
     const sourceProjectId = media.assetSource?.projectId;
@@ -76,21 +78,21 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
         style={styles.detail}>{t('editor.theclipremainsonyourtimelineTry')}</Text></View>;
     }
     if (source.kind === 'image') {
-        return <EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
+        return <EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore} transition={transition}>
             <Image accessibilityLabel={rawText(t('editor.preview2', { value1: media.name || t('editor.imageFallback') }))}
                 alt={media.name || t('editor.imagePreviewAlt')} source={{ uri:
         source.uri }} onLoad={event => onDimensions(event.source)} contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'}
                 style={StyleSheet.absoluteFill} /></EditorTransformLayer>;
     }
     if (onPreviewReady && frameStore.comparison.keepBoth && clip.len <= 3) {
-        return <EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
+        return <EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore} transition={transition}>
             <ComparisonStill key={JSON.stringify([key,clip.id,clip.in,clip.start,clip.len,fps,clip.rate,clip.freezeFrame,clip.reverse,clip.speedCurve])}
                 uri={source.uri} clip={clip} fps={fps} store={frameStore} standby={standby}
                 fit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'}
                 dimensions={onDimensions} ready={onPreviewReady} fail={onPreviewError} />
         </EditorTransformLayer>;
     }
-    return <><EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore}>
+    return <><EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore} transition={transition}>
         <EditorVideo standby={standby} held={held} onDrawn={onDrawn} onPreviewError={onPreviewError} onPreviewReady={onPreviewReady} key={key} source={source} clip={clip} frameStore={frameStore} fps={fps} playing={playing} label={media.name || t('editor.video')}
             contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'} onDimensions={onDimensions} onFailure={onFailure} />
     </EditorTransformLayer>

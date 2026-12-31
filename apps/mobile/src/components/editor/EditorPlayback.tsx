@@ -1,7 +1,7 @@
 import { EditorMotionHandle, type MotionHandleProps } from './EditorMotionHandle';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { Platform, Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
-import type { ApiClient } from '../../lib/api';
+import type { ApiClient, ClientTask } from '../../lib/api';
 import { touchTarget } from '../../lib/a11y';
 import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES, type EditorPreviewPlan } from '../../lib/editorPreviewPlan';
 import { cutsPassed, inDrawingOrder, isPlayable, nearsEnd, upcomingStarts, visualsAt, withHeld, withUpcoming, type PreviewLayer } from '../../lib/editorUpcomingVisuals';
@@ -21,8 +21,11 @@ import { useEditorFrame, useVisibleFrames, type FrameStore } from './editorFrame
 import { PreparedText } from './CaptionWords';
 import { EditorTextOverlay } from './EditorTextOverlay';
 import { styles } from './fullEditorStyles';
+import { useStillSources } from './useStillSources';
 
 type Playback = { frameStore: FrameStore };
+/** How white a Flash transition gets at its brightest, as the exporter draws it. */
+const FLASH_STRENGTH = .75;
 
 export function isEditorPreviewApproximate(timeline: Timeline, frame: number) {
     return !editorPreviewPlan(timeline, frame, LEGACY_EDITOR_PREVIEW_CAPABILITIES).capabilities.exact;
@@ -47,7 +50,7 @@ export function PlaybackTimeline({ frameStore, ...props }: Playback & Omit<Compo
 export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, playing, localMediaUris, motionHandle, fontReady, staticPreview = false, compositionFrame = true, showApproximateBadge = true, preloadSound = false,
     nativeIdentity, surfaceActive = true, onTextPending, onTextTimeout, prepareCuts, onPreviewError, onPreviewReady }: Playback & {
     motionHandle?: MotionHandleProps; timeline: Timeline; api: Pick<ApiClient, 'request'>; playing: boolean; localMediaUris: Record<string, string>; fontReady?(family: string): boolean;
-    prepareCuts?: boolean; onPreviewReady?: (ready: boolean, clipId?: string) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; showApproximateBadge?: boolean; preloadSound?: boolean; nativeIdentity?: { readonly account: string; readonly project: string };
+    prepareCuts?: boolean; onPreviewReady?: (ready: boolean, clipId?: string) => void; onPreviewError?: () => void; staticPreview?: boolean; compositionFrame?: boolean; showApproximateBadge?: boolean; preloadSound?: boolean; nativeIdentity?: { readonly account: string; readonly project: string; readonly beginTask?: () => ClientTask };
     surfaceActive?: boolean; onTextPending?(pending: boolean): void; onTextTimeout?(): void;
 }) {
     // The preview behind full screen would otherwise seek and redraw on every tick, unseen. The comparison owns its own clock.
@@ -70,6 +73,8 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
     const effectiveNative = !playing && nativeDisplay?.frame === frame ? nativeDisplay : null;
     const exactDisplay = effectiveNative ?? effectiveStatic;
     const [canvas,setCanvas] = useState({width:0,height:0});
+    const stillSources = useStillSources({ enabled: staticPreview && !!nativeIdentity?.beginTask && surfaceActive && !playing, api, account: nativeIdentity?.account ?? '',
+        project: nativeIdentity?.project ?? '', beginTask: nativeIdentity?.beginTask, timeline, frame, localMediaUris });
     const [textPending, setTextPending] = useState(false);
     const [textUnavailable, setTextUnavailable] = useState(false);
     const [retryKey, setRetryKey] = useState(0);
@@ -142,7 +147,7 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
         <View pointerEvents="none" accessible={false} accessibilityElementsHidden={Boolean(exactDisplay)}
             importantForAccessibility={exactDisplay ? 'no-hide-descendants' : 'auto'}
-            style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+            style={[StyleSheet.absoluteFill, { direction: 'ltr', alignItems: 'center', justifyContent: 'center' }]}>
             <View pointerEvents="none" style={{ position: 'absolute', inset: 0, backgroundColor: timeline.background ?? '#000000' }} />
             {prepareCuts ? [...active.map(({clip})=>clip), ...(following?[following]:[])].map(clip=>{
                 if (!clip.mediaId || !timeline.media[clip.mediaId]) return null;
@@ -155,18 +160,19 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
                         api={api} clip={clip} media={timeline.media[clip.mediaId]} frameStore={frameStore}
                         fps={timeline.fps} playing={!standby && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[clip.mediaId]}/>
                 </View>;
-            }) : layers.map(({ visual: { clip, media }, standby, held }) =>
+            }) : layers.map(({ visual: { clip, media, transition }, standby, held }) =>
                 <View key={onPreviewReady && active.length === 1 ? 'comparison:' + media.id : clip.id} collapsable={false} style={[StyleSheet.absoluteFill, standby && previewStyles.waitingClip]}
                     accessibilityElementsHidden={standby} importantForAccessibility={standby ? 'no-hide-descendants' : undefined}>
-                    <EditorMediaPreview standby={standby || undefined} held={held} onDrawn={onPreviewReady ? undefined : onDrawn} onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} api={api} clip={clip} media={media} frameStore={frameStore}
+                    <EditorMediaPreview standby={standby || undefined} held={held} transition={standby || held ? null : transition} onDrawn={onPreviewReady ? undefined : onDrawn} onPreviewReady={onPreviewReady} onPreviewError={onPreviewError} api={api} clip={clip} media={media} frameStore={frameStore}
                         fps={timeline.fps} playing={!standby && !held && playing && surfaceActive && !textPending && !textUnavailable} localUri={localMediaUris[media.id]} />
+                    {!standby && !held && transition?.flash ? <View testID="editor-live-flash" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: transition.flash * FLASH_STRENGTH }]} /> : null}
                 </View>)}
             {soundReady ? <EditorAudioPreview api={api} timeline={timeline} frame={frame} localMediaUris={localMediaUris} onFailure={onSoundFailure}
                 playing={playing && !textPending && !textUnavailable} /> : null}
             {staticPreview ? <EditorStaticPreviewSurface enabled={!playing} timeline={timeline} frame={frame} api={api} localMediaUris={localMediaUris}
                 onDisplayed={onStaticDisplayed} /> : null}
             {staticPreview && nativeIdentity ? <EditorNativePreviewSurface enabled={!playing} account={nativeIdentity.account} project={nativeIdentity.project}
-                timeline={timeline} frame={frame} localMediaUris={localMediaUris} onDisplayed={onNativeDisplayed} /> : null}
+                timeline={timeline} frame={frame} localMediaUris={stillSources} onDisplayed={onNativeDisplayed} /> : null}
             {compositionFrame ? <View style={styles.safeFrame} /> : null}
             {!active.length && !plan.texts.length ? <><NativeText style={styles.previewMark}>{t('editor.v')}</NativeText><NativeText style={styles.previewLabel}>{timeline.video.length ? t('editor.movetheplayheadontoavisualclip') : t('editor.previewEmpty')}</NativeText></> : null}
             <PreparedText timeline={timeline} frame={frame} canvas={canvas} fontReady={fontReady}

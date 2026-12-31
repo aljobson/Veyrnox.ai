@@ -5334,12 +5334,6 @@
     "ratio": 1.62
   },
   {
-    "id": "editorLocalExport.finishing",
-    "english": "Finishing MP4…",
-    "translation": "MP4 wird fertiggestellt…",
-    "ratio": 1.71
-  },
-  {
     "id": "editorNativeMotion.analysing",
     "english": "Analysing",
     "translation": "Wird analysiert",

@@ -23,10 +23,10 @@ export function TextPanel({ timeline, selection, selected, addText, updateSelect
         <Pressable accessibilityRole="button" accessibilityLabel={t('editor.addText')} style={({ pressed }) => [styles.primary, touchTarget, pressed && styles.pressed]}
             onPress={addText}><Text style={styles.primaryText}>＋ {t('editor.addText')}</Text></Pressable>
         {selection?.track === 'text' && selected && 'text' in selected ? <>
-            <LabeledInput label={t('editor.words')} value={selected.text} onChangeText={updateSelectedText} />
+            <LabeledInput wraps label={t('editor.words')} value={selected.text} onChangeText={updateSelectedText} />
             <FontStyleSection key={selected.id} items={[selected]} fonts={customFonts} fontActions={fontActions} onChange={textActions?.look} />
         </> : null}
-        <TextStyleCatalog onInsert={name => textActions?.insertPreset(name)} />
+        <TextStyleCatalog onPick={name => textActions?.preset(name)} />
         {selection?.track === 'text' && selected && 'text' in selected ? <>
             <Stepper label={t('editor.textsize')} value={selected.size} min={2} max={40} step={1} onChange={(size) => patchSelected({ size })} />
             <Stepper label={t('editor.horizontalposition')} value={selected.x * 100} min={0} max={100} step={5} suffix="%" onChange={(value) => patchSelected({ x: value / 100 })} />

@@ -666,7 +666,8 @@ test('B1: flag off Export opens the private on-device MP4 flow without a server 
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(visible('Export on this device')).toBe(true);
     expect(visible('On-device export costs 0 credits and gives a private MP4, for supported projects. An imported edit may cost a one-time 5 credits to save or export.')).toBe(true);
-    expect(visible('Use cloud export instead')).toBe(true);
+    // This project is empty, so there is nothing to send to the cloud either.
+    expect(visible('Use cloud export instead')).toBe(false);
     expect(mockRequest.mock.calls.some(([path]) => path.includes('/editor/server-render'))).toBe(false);
 });
 
@@ -1021,11 +1022,24 @@ test('project bar shows recovered changes until a clean save includes its revisi
     expect(root.container.queryAll(node => StyleSheet.flatten(node.props.style)?.fontSize === styles.status.fontSize && node.children.includes('Saved · v5')).length).toBeGreaterThan(0);
 });
 
+test('Add text twice at one moment gives two titles that can both be read', async () => {
+    playbackDocument(); await render();
+    await press('Add text');
+    // The Text panel is open now and has the same button.
+    const again = root.container.queryAll(node => node.props.accessibilityLabel === 'Add text' && typeof node.props.onClick === 'function');
+    expect(again).toHaveLength(2);
+    await act(async () => again[1].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    const tl = await savedTimeline(), added = tl.text.filter((item: any) => item.text === 'Your title');
+    expect(added).toHaveLength(2);
+    expect(new Set([...added, tl.text[0]].map((item: any) => item.trackId)).size).toBe(3);
+    expect(Math.abs(added[0].y - added[1].y)).toBeGreaterThanOrEqual(0.07);
+});
+
 test('Add text at the end of the video puts the title inside the video and does not make the project longer', async () => {
     playbackDocument(); await render();
     await seekTime('00:00:02'); await press('Add text');
     const tl = await savedTimeline();
-    const title = tl.text.find((item: any) => item.id === 't3');
+    const title = tl.text.find((item: any) => item.text === 'Your title');
     const videoEnd = Math.max(...tl.video.map((clip: any) => clip.start + clip.len));
     expect(title.start).toBeGreaterThanOrEqual(0);
     expect(title.start + title.len).toBeLessThanOrEqual(videoEnd);

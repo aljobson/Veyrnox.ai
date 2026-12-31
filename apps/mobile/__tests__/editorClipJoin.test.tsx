@@ -248,3 +248,32 @@ test('no video changes place as clips are prepared, held and kept, because movin
     await act(async () => store.set(0));
     expect(order()).toEqual(first);
 });
+
+test('in a transition the ending clip is on screen once, even before the next one has drawn', async () => {
+    const store = createFrameStore(), timeline = twoClips({ transition: 30, transitionType: 'dissolve' });
+    store.set(50); await show(timeline, store, true); await draw('a');
+    const before = [player('a'), player('b')];
+    await act(async () => store.set(70));
+    expect(loaded('a')).toBe(1); expect(loaded('b')).toBe(1);
+    // The same players, not new ones. The third clip may be getting ready by now.
+    expect(mockPlayers.filter(item => item.uri !== uris.c)).toEqual(before);
+});
+
+test('a flash whitens the join and not the pictures on the track above it', async () => {
+    const store = createFrameStore(), base = twoClips({ transition: 30, transitionType: 'flash' });
+    const above = { ...base.tracks.find(track => track.kind === 'video')!, id: 'video-1', name: 'Video 2' };
+    const timeline = { ...base, tracks: [...base.tracks, above], video: [...base.video.slice(0, 2), { ...base.video[2], start: 0, len: 120, trackId: 'video-1' }] } as Timeline;
+    store.set(74); await show(timeline, store, true);
+    const order = root.container.queryAll(item => ['editor-live-flash', `video:${uris.b}`, `video:${uris.c}`].includes(item.props.testID as string)).map(item => item.props.testID);
+    expect(order).toEqual([`video:${uris.b}`, 'editor-live-flash', `video:${uris.c}`]);
+});
+
+test('the picture is laid out left to right in every language', async () => {
+    const timeline = { ...twoClips(), text: [{ id: 't1', text: 'Name', start: 0, len: 60, x: .08, y: .8, size: 6, trackId: 'text-0' }] } as Timeline;
+    await show(timeline, createFrameStore(), false);
+    let node = root.container.queryAll(item => item.props.testID === `video:${uris.a}`)[0] as unknown as { props: { style?: object }; parent: typeof node | null } | null;
+    const directions: unknown[] = [];
+    for (; node; node = node.parent) directions.push((StyleSheet.flatten(node.props.style as object) as { direction?: string } | undefined)?.direction);
+    // The clip keeps its own, and the layer that also holds the titles has one.
+    expect(directions.filter(value => value === 'ltr')).toHaveLength(2);
+});

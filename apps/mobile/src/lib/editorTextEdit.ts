@@ -1,7 +1,7 @@
 import { TEXT_DEFAULTS } from '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { TEXT_EXTRAS } from '../../../../app/veyrnox/_lib/editorTextStyle.mjs';
 import { updateSequenceClip } from '../../../../app/veyrnox/_lib/editorSequence.mjs';
-import { insertTitlePreset } from '../../../../app/veyrnox/_lib/editorPresets.mjs';
+import { insertTitlePreset, restyleTitle } from '../../../../app/veyrnox/_lib/editorPresets.mjs';
 import { applyAnimationCatalog, applyMotionLook, resetAnimationCatalog } from '../../../../app/veyrnox/_lib/editorAnimationCatalog.mjs';
 import { clipAt, type Selection, type TextClip, type Timeline } from './nativeEditorModel';
 export type TextStyleKey = 'color' | 'background' | 'backgroundOpacity' | 'stroke' | 'strokeWidth' | 'weight' | 'font' | 'align';
@@ -46,6 +46,9 @@ export function titlePresetInsert(tl: Timeline, name: string, frame: number, sam
         return 'error' in next ? next : updateSequenceClip(next, 'text', `t${next.seq}`, { text: sampleText }) as WebResult;
     });
 }
+/** A preset's look on the chosen title. Its words, time, height and motion stay. */
+export const titlePresetApply = (tl: Timeline, sel: Selection | null, name: string): TextEditResult =>
+    selectedEdit(tl, sel, true, selection => restyleTitle(tl, selection.id, name) as WebResult);
 export const animationApply = (tl: Timeline, sel: Selection | null, mode: AnimationMode, id: string, opts: AnimationOptions): TextEditResult =>
     selectedEdit(tl, sel, false, selection => applyAnimationCatalog(tl, selection, mode, id, opts) as WebResult);
 export type MotionTiming = Pick<AnimationOptions, 'duration' | 'period' | 'amount'>;

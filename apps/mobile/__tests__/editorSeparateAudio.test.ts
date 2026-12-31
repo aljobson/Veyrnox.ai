@@ -36,6 +36,12 @@ test('leaves music where it is and gives the sound a track of its own', () => {
     expect(timeline.tracks.find(track => track.id === timeline.audio[1].trackId)).toMatchObject({ kind: 'audio', muted: false, locked: false });
 });
 
+test('puts a new sound track right under its picture, where it can be seen, and leaves the other tracks in order', () => {
+    const song: Clip = { id: 'a2', mediaId: 'song', trackId: 'audio-0', start: 200, in: 0, len: 400, volume: 1 };
+    const { timeline } = separated(project({}, { audio: [song] }));
+    expect(timeline.tracks.map(track => track.id)).toEqual(['video-0', timeline.audio[1].trackId, 'audio-0', 'text-0']);
+});
+
 test('shares the track with sound that plays at another time', () => {
     const song: Clip = { id: 'a2', mediaId: 'song', trackId: 'audio-0', start: 330, in: 0, len: 100, volume: 1 };
     expect(separated(project({}, { audio: [song] })).timeline.audio[1].trackId).toBe('audio-0');
