@@ -246,8 +246,8 @@ export const mediaApi = (api: ApiClient) => ({
     },
     getJob: (id: string) =>
         api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; music_song?: MusicSongRef; output_type?: 'editor-render' | 'clip-edit'; render_id?: string | null; output_kind?: Kind; model_name?: string }>(`/api/v1/jobs/${encodeURIComponent(id)}`),
-    listJobs: (cursor?: JobPage['next']) => {
-        const q = new URLSearchParams({ limit: '24' });
+    listJobs: (cursor?: JobPage['next'], limit = 24) => {
+        const q = new URLSearchParams({ limit: String(limit) });
         if (cursor) {
             q.set('before', cursor.before);
             q.set('before_id', cursor.before_id);

@@ -1,0 +1,80 @@
+name: bla-expiry
+
+# Warns a week before the accepted scan findings in tools/bla/scope.json expire. They last 30 days at most.
+# After that the bla-policy gate (ci.yml) refuses every pull request except a renewal, and production
+# deploys stop. In January 2027 the date was noticed only by chance.
+#
+# It opens one issue and assigns it to the owner, so that GitHub notifies them. Then it adds one comment a
+# day while the issue is open, because an open issue alone notifies nobody after the first day. The first
+# run after the renewal closes the issue. A run that cannot read the date fails instead of passing.
+#
+# The findings need the owner's decision. Never add the ready-for-agent label: it starts agent-fixer.yml.
+
+on:
+  schedule:
+    - cron: '13 7 * * *' # daily 07:13 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bla-expiry
+  cancel-in-progress: false
+
+jobs:
+  warn:
+    # Only main, as the other watches: a dispatch on another branch would run that branch's copy.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Warn a week before the list expires
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          gh api "repos/$GH_REPO/contents/tools/bla/scope.json" -H 'Accept: application/vnd.github.raw+json' > scope.json
+          # The earliest date blocks first. A missing or broken date throws here, so the run fails.
+          node -e '
+            const { reviewedFindings } = JSON.parse(require("fs").readFileSync("scope.json", "utf8"));
+            const first = Math.min(...reviewedFindings.map((row) => Date.parse(row.expiresAt)));
+            console.log(new Date(first).toISOString().replace(".000Z", "Z"), Math.floor((first - Date.now()) / 86400000));
+          ' > expiry.txt
+          read -r expires days < expiry.txt
+          open=$(gh issue list --label bla-expiry --state open --json number --jq '.[0].number // empty')
+
+          if [ "$days" -gt 7 ]; then
+            echo "The list expires on $expires (days left: $days)"
+            if [ -n "$open" ]; then gh issue close "$open" --comment "Renewed. The list now expires on $expires."; fi
+            exit 0
+          fi
+
+          state="expires on $expires (days left: $days)"
+          if [ "$days" -lt 0 ]; then state="expired on $expires"; fi
+
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Reminder: the list of accepted scan findings $state."
+            exit 0
+          fi
+
+          {
+            printf 'The list of accepted scan findings in `tools/bla/scope.json` %s.\n\n' "$state"
+            cat <<'EOF'
+          Once it has expired, the `bla-policy` check refuses every pull request except a renewal, and production deploys stop.
+
+          To renew it:
+
+          1. Read every entry again next to its file. The finding must still be there, and its reason must still be true.
+          2. Give every entry the same later `expiresAt`, at most 30 days ahead. Change nothing else in the list.
+          3. Put the new SHA-256 of `JSON.stringify(reviewedFindings)` in `.github/workflows/ci.yml`, `tools/bla/check.mjs` and `tools/bla/check.test.mjs`.
+          4. Open a pull request with only these four files. The owner accepts the findings before it merges. #3766 is an example.
+
+          The first daily run after the renewal closes this issue.
+          EOF
+          } > body.md
+          gh label create bla-expiry --color B60205 --description 'The accepted scan findings need a renewal' 2>/dev/null || true
+          gh issue create --title "Accepted scan findings expire on ${expires%T*}" --label bla-expiry --assignee "$GITHUB_REPOSITORY_OWNER" --body-file body.md
