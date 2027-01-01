@@ -29,6 +29,14 @@ export async function readSubscription(api: ApiClient) { return parseSubscriptio
 export function visibleSubscription(s: CreditSubscription | null) {
     return s !== null && (s.status !== 'ended' || s.end_reason === 'cancelled_cooling_off');
 }
+/** An ended plan can be started again on the store's page, and the server no longer says it came from there. */
+export function canChangeInStore(s: CreditSubscription | null) {
+    return s !== null && (s.billed_by === 'store' || (s.status === 'ended' && s.billed_by !== 'web'));
+}
+/** Differs whenever the plan, its state or its paid period does. */
+export function planFingerprint(s: CreditSubscription | null) {
+    return JSON.stringify(s && [s.id, s.plan_id, s.status, s.current_period_end, s.cancel_at_period_end]);
+}
 export async function cancelSubscription(api: ApiClient, id: string, mode: CancelMode) {
     const result = await api.request<{ ok: boolean; mode: CancelMode; pending?: boolean; refunded?: boolean }>('/api/v1/subscriptions/cancel', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription_id: id, mode }),
