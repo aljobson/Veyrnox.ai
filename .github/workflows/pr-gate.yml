@@ -5,13 +5,19 @@ name: pr gate
 # (no gh, no push): the workflow posts the comment from structured output, so
 # nothing in a PR can talk the reviewer into acting.
 #
-# Needs the repository's ANTHROPIC_API_KEY. If the Claude review fails (an API
-# error such as an exhausted credit balance or spend limit, or no structured
-# result), the same review runs on OpenAI Codex with OPENAI_API_KEY, read-only.
+# Claude runs on the owner's Claude plan through CLAUDE_CODE_OAUTH_TOKEN (run
+# `claude setup-token`; it lasts a year). Never pass the paid Anthropic API key as
+# well: it would be used instead of the plan. If the Claude review fails (an error
+# such as the plan's usage limit, or no structured result), the same review runs on
+# OpenAI Codex with OPENAI_API_KEY, read-only.
 # If neither returns a result (or neither key is set), it runs on GitHub Copilot
 # CLI with the job's own GITHUB_TOKEN (ADR-0389): no stored secret, billed to the
 # repository owner's Copilot AI credits. No reviewer result fails the job.
 # Fork and Dependabot PRs get no secrets and are skipped.
+#
+# A pull request is reviewed until one review passes, then not again on later
+# pushes (ADR-0389 amendment 1). To review again after a large change, set the PR
+# to draft and back to ready.
 
 on:
   pull_request:
@@ -21,15 +27,46 @@ permissions: {}
 
 concurrency:
   group: pr-gate-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # A push waits for the running review instead of cancelling it, then `due` reads its verdict.
+  cancel-in-progress: ${{ github.event.action != 'synchronize' }}
 
 jobs:
-  review:
-    name: pr gate
+  # A separate job, so a push that needs no review leaves `pr gate` skipped. A success there
+  # would tell `agent daily` that the new commit was reviewed.
+  due:
+    name: pr gate due
     if: >-
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      review: ${{ steps.last.outputs.review }}
+    steps:
+      - name: Has a review already passed?
+        id: last
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          set -euo pipefail
+          review=true
+          if [ "$ACTION" = "synchronize" ]; then
+            # Anyone can comment on a public repository, so only this workflow's own comment counts.
+            last=$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- pr-gate -->"))) | .body' | sed -n '2p')
+            if [ "$last" = '### pr gate: **PASS**' ]; then review=false; fi
+          fi
+          echo "review=${review}" >> "$GITHUB_OUTPUT"
+
+  review:
+    name: pr gate
+    needs: due
+    if: needs.due.outputs.review == 'true'
     # ubuntu-24.04, not ubuntu-latest: openai/codex-action's drop-sudo safety strategy
     # cannot restrict /run/dbus/system_bus_socket on Ubuntu 26.04 (openai/codex-action#188).
     runs-on: ubuntu-24.04
@@ -48,10 +85,10 @@ jobs:
       - name: Check credentials
         id: key
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
-          if [ -n "$ANTHROPIC_API_KEY" ]; then echo "claude=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "claude=true" >> "$GITHUB_OUTPUT"; fi
           if [ -n "$OPENAI_API_KEY" ]; then echo "codex=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Find protected paths touched
@@ -105,7 +142,7 @@ jobs:
         continue-on-error: true
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           # Bots that open or push PRs here. Without them both actions refuse the run before reviewing.
           allowed_bots: 'claude,openbotgit'
@@ -114,13 +151,15 @@ jobs:
           claude_args: >-
             --model claude-sonnet-4-6
             --max-turns 60
+            --setting-sources user
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git merge-base:*)"
             --json-schema '{"type":"object","required":["verdict","summary","findings"],"properties":{"verdict":{"type":"string","enum":["PASS","BLOCK"]},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","required":["severity","file","rule","failure"],"properties":{"severity":{"type":"string","enum":["CRITICAL","HIGH","MEDIUM"]},"file":{"type":"string"},"line":{"type":"integer"},"rule":{"type":"string"},"failure":{"type":"string"}}}}}}'
 
       # The action hides why a review run failed (display_report is off on purpose: the repo is public).
       # When the CLI stopped after at most one turn, its result text is an API or setup error, not review
       # content, so print that short text only.
-      # It also names a billing failure (out of credit, quota or spend limit) so Post result can say so plainly.
+      # It also names the two failures a person can act on, so Post result can say so plainly: the plan's
+      # usage limit, and a refused or expired token. Only an error result is read, never review content.
       - name: Why the review failed
         id: why
         if: always() && steps.review.outcome == 'failure'
@@ -132,10 +171,14 @@ jobs:
               then "pr gate review error: is_error=\(.is_error) subtype=\(.subtype) api_status=\(.api_error_status // "none") turns=\(.num_turns) result=\((.result // "") | tostring | .[0:300])"
               else "pr gate review stopped after \(.num_turns) turns (no error text printed)" end' "$f" \
             | while IFS= read -r line; do echo "::warning::${line}"; done
-          if jq -e '[.[] | select(.type == "result")] | last | (.num_turns // 0) <= 1
-              and ((.result // "") | tostring | test("credit balance|billing|quota|spend limit|insufficient"; "i"))' "$f" > /dev/null; then
-            echo "billing=true" >> "$GITHUB_OUTPUT"
-          fi
+          reason=$(jq -r '[.[] | select(.type == "result")] | last
+            | ((.result // "") | tostring) as $text
+            | if .is_error != true then ""
+              elif $text | test("hit your .{0,40}limit|usage limit|limit reached|credit balance|spend limit"; "i") then "limit"
+              elif (.api_error_status == 401 or .api_error_status == 403)
+                or ($text | test("oauth token|bearer token|authenticat|/login"; "i")) then "token"
+              else "" end' "$f") || reason=""
+          if [ -n "$reason" ]; then echo "reason=${reason}" >> "$GITHUB_OUTPUT"; fi
 
       # Fallback: the same instructions and schema on OpenAI Codex, read-only (it cannot
       # write files or reach the network beyond the model). Runs only when Claude did not
@@ -268,10 +311,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CLAUDE_RESULT: ${{ steps.review.outputs.structured_output }}
           CODEX_RESULT: ${{ steps.codex.outputs.final-message }}
           PROTECTED_COUNT: ${{ steps.paths.outputs.count }}
-          CLAUDE_BILLING: ${{ steps.why.outputs.billing }}
+          CLAUDE_REASON: ${{ steps.why.outputs.reason }}
           CODEX_OUTCOME: ${{ steps.codex.outcome }}
           COPILOT_OUTCOME: ${{ steps.copilot.outcome }}
         run: |
@@ -285,11 +329,12 @@ jobs:
             RESULT=$(cat "$RUNNER_TEMP/copilot-result.json"); REVIEWER="Copilot CLI (fallback)"
           fi
           if ! printf '%s' "$RESULT" | jq -e '.verdict' > /dev/null 2>&1; then
-            # Say why in plain words: a billing stop needs a top-up, not a code fix.
+            # Say why in plain words: neither of these needs a code fix.
             why=""
-            if [ "${CLAUDE_BILLING:-}" = "true" ]; then
-              why="Claude: the Anthropic API account behind ANTHROPIC_API_KEY is out of credit; top it up."
-            fi
+            case "${CLAUDE_REASON:-}" in
+              limit) why="Claude: the plan behind CLAUDE_CODE_OAUTH_TOKEN reached its usage limit; it resets by itself, then re-run this job." ;;
+              token) why="Claude: CLAUDE_CODE_OAUTH_TOKEN was refused or has expired; run 'claude setup-token' and save the new one." ;;
+            esac
             if [ "${CODEX_OUTCOME:-}" = "failure" ]; then
               why="${why:+$why }Codex fallback: failed; if its log says 'Quota exceeded', raise the quota or billing for OPENAI_API_KEY."
             fi
@@ -305,7 +350,7 @@ jobs:
           {
             echo '<!-- pr-gate -->'
             echo "### pr gate: **${verdict}**"
-            echo "_Reviewed by ${REVIEWER}._"
+            echo "_Reviewed by ${REVIEWER} at \`${HEAD_SHA:0:7}\`. Once a review passes, later pushes are not reviewed. To review again, set the pull request to draft and back to ready._"
             echo
             printf '%s\n' "$(clip '.summary')"
             echo
@@ -322,6 +367,8 @@ jobs:
               echo "> This PR touches ${PROTECTED_COUNT} protected path(s) (ledger, webhooks, auth, workflows, config). Bots never merge it: a human decides."
             fi
           } > "$RUNNER_TEMP/comment.md"
+          # The repository is public, and log masking does not cover a comment.
+          sed -i -E 's/sk-ant-[A-Za-z0-9_-]{20,}/[removed]/g' "$RUNNER_TEMP/comment.md"
           cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
           id=$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate --jq '.[] | select(.body | startswith("<!-- pr-gate -->")) | .id' | head -n1)
           if [ -n "$id" ]; then

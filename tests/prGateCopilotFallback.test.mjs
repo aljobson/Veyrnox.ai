@@ -100,7 +100,11 @@ test('Copilot runs only after Claude and Codex gave no verdict, including with n
         assert.equal(readFileSync(box.output, 'utf8'), expected);
     }
     const none = sandbox(t);
-    assert.equal(none.run('Check credentials', { ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '' }).status, 0);
+    assert.equal(none.run('Check credentials', { CLAUDE_CODE_OAUTH_TOKEN: '', OPENAI_API_KEY: '' }).status, 0);
+    assert.equal(readFileSync(none.output, 'utf8'), '');
+    const plan = sandbox(t);
+    assert.equal(plan.run('Check credentials', { CLAUDE_CODE_OAUTH_TOKEN: 'x', OPENAI_API_KEY: '' }).status, 0);
+    assert.equal(readFileSync(plan.output, 'utf8'), 'claude=true\n');
     assert.doesNotMatch(wf, /outputs\.present/);
 });
 
@@ -182,7 +186,7 @@ function post(t, env, file) {
     const box = sandbox(t);
     box.tool('gh', `case "$*" in *POST*|*PATCH*) cp "$RUNNER_TEMP/comment.md" '${box.root}/posted' ;; esac`);
     if (file) writeFileSync(join(box.temp, 'copilot-result.json'), JSON.stringify(file));
-    const done = box.run('Post result', { REPO: 'o/r', PR: '1', CLAUDE_RESULT: '', CODEX_RESULT: '', ...env });
+    const done = box.run('Post result', { REPO: 'o/r', PR: '1', HEAD_SHA: 'abcdef1234567890', CLAUDE_RESULT: '', CODEX_RESULT: '', ...env });
     const posted = join(box.root, 'posted');
     return { done, comment: existsSync(posted) ? readFileSync(posted, 'utf8') : '' };
 }
@@ -191,7 +195,7 @@ test('the comment names Copilot, keeps the protected notice and fails on BLOCK',
     const ok = post(t, { COPILOT_OUTCOME: 'success', PROTECTED_COUNT: '2' }, PASS);
     assert.equal(ok.done.status, 0, ok.done.stderr);
     assert.match(ok.comment, /pr gate: \*\*PASS\*\*/);
-    assert.match(ok.comment, /Reviewed by Copilot CLI \(fallback\)\./);
+    assert.match(ok.comment, /Reviewed by Copilot CLI \(fallback\) at /);
     assert.match(ok.comment, /touches 2 protected path/);
     const block = post(t, { COPILOT_OUTCOME: 'success' }, { verdict: 'BLOCK', summary: 's', findings: [finding] });
     assert.equal(block.done.status, 1);
@@ -203,6 +207,76 @@ test('no verdict from any reviewer fails, and a result file from a failed step i
     assert.equal(done.status, 1);
     assert.equal(comment, '');
     assert.match(done.stdout, /no reviewer returned a structured result\. Copilot fallback: failed/);
+});
+
+test('the comment names the commit it reviewed and how to ask for another review', (t) => {
+    const { comment } = post(t, { CLAUDE_RESULT: JSON.stringify(PASS) });
+    assert.match(comment, /Reviewed by Claude at `abcdef1`\. Once a review passes, later pushes are not reviewed\./);
+    assert.match(comment, /draft and back to ready/);
+});
+
+test('a push is reviewed only until one review has passed', (t) => {
+    const comment = (verdict, login = 'github-actions[bot]') => ({ user: { login }, body: `<!-- pr-gate -->\n### pr gate: **${verdict}**\n_Reviewed by Claude._` });
+    const cases = [
+        ['synchronize', [comment('PASS')], 'false'],
+        ['synchronize', [comment('BLOCK')], 'true'],
+        ['synchronize', [], 'true'],
+        // Anyone can comment on a public repository: only the workflow's own comment counts.
+        ['synchronize', [comment('PASS', 'stranger')], 'true'],
+        ['synchronize', [comment('PASS', 'stranger'), comment('BLOCK')], 'true'],
+        ['opened', [comment('PASS')], 'true'],
+        ['ready_for_review', [comment('PASS')], 'true'],
+    ];
+    for (const [ACTION, comments, due] of cases) {
+        const box = sandbox(t);
+        writeFileSync(join(box.root, 'comments'), JSON.stringify(comments));
+        box.tool('gh', `while [ "$1" != "--jq" ]; do shift; done\nexec jq -r "$2" '${box.root}/comments'`);
+        const done = box.run('Has a review already passed?', { ACTION, REPO: 'o/r', PR: '1' });
+        assert.equal(done.status, 0, done.stderr);
+        assert.equal(readFileSync(box.output, 'utf8'), `review=${due}\n`, `${ACTION} ${JSON.stringify(comments)}`);
+    }
+});
+
+test('a token in the review text never reaches the public comment', (t) => {
+    const token = `sk-ant-oat01-${'a1B2_-'.repeat(8)}`;
+    const { comment } = post(t, { CLAUDE_RESULT: JSON.stringify({ ...PASS, summary: `see ${token} here` }) });
+    assert.match(comment, /see \[removed\] here/);
+    assert.ok(!comment.includes('oat01'));
+});
+
+test('an unreadable result file does not stop the fallbacks', (t) => {
+    const box = sandbox(t);
+    writeFileSync(join(box.temp, 'claude-execution-output.json'), '[{"type":"resu');
+    assert.equal(box.run('Why the review failed').status, 0);
+    assert.equal(readFileSync(box.output, 'utf8'), '');
+});
+
+test('why Claude gave no review is told apart: plan limit, refused token, anything else', (t) => {
+    const say = {
+        limit: /reached its usage limit; it resets by itself/,
+        token: /was refused or has expired/,
+        '': /no reviewer returned a structured result\.$/m,
+    };
+    const cases = [
+        [{ is_error: true, num_turns: 1, result: "You've hit your session limit · resets 3pm" }, 'limit'],
+        [{ is_error: true, num_turns: 23, result: "You've hit your weekly limit · resets Mon 9am" }, 'limit'],
+        [{ is_error: true, num_turns: 1, result: 'Claude AI usage limit reached|1798828800' }, 'limit'],
+        [{ is_error: true, num_turns: 1, api_error_status: 401, result: 'Failed to authenticate' }, 'token'],
+        [{ is_error: true, num_turns: 1, result: 'OAuth token has expired · Please run /login' }, 'token'],
+        [{ is_error: true, num_turns: 1, api_error_status: 529, result: 'Overloaded' }, ''],
+        // Review text about limits or tokens is not an error.
+        [{ is_error: false, num_turns: 9, result: 'The OAuth token check skips the usage limit reached case' }, ''],
+    ];
+    for (const [result, reason] of cases) {
+        const box = sandbox(t);
+        writeFileSync(join(box.temp, 'claude-execution-output.json'), JSON.stringify([{ type: 'system' }, { type: 'result', subtype: 'success', ...result }]));
+        const why = box.run('Why the review failed');
+        assert.equal(why.status, 0, why.stderr);
+        assert.equal(readFileSync(box.output, 'utf8'), reason ? `reason=${reason}\n` : '', result.result);
+        const { done } = post(t, { CLAUDE_REASON: reason });
+        assert.equal(done.status, 1);
+        assert.match(done.stdout, say[reason]);
+    }
 });
 
 test('the protected-path and failure-reason steps still run', (t) => {

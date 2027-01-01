@@ -30,13 +30,25 @@ test('the rules are still read from the base branch, never the PR', () => {
     assert.match(wf, /sed -i "s\|__BASE__\|\$\{BASE\}\|g"/);
 });
 
-test('a reviewer stopped by billing is named in the error, not just "no result"', () => {
+test('a reviewer stopped by a limit is named in the error, not just "no result"', () => {
     assert.match(wf, /- name: Why the review failed\n\s+id: why\n/);
-    assert.match(wf, /test\("credit balance\|billing\|quota\|spend limit\|insufficient"; "i"\)/);
-    assert.match(wf, /CLAUDE_BILLING: \$\{\{ steps\.why\.outputs\.billing \}\}/);
+    assert.match(wf, /CLAUDE_REASON: \$\{\{ steps\.why\.outputs\.reason \}\}/);
     assert.match(wf, /CODEX_OUTCOME: \$\{\{ steps\.codex\.outcome \}\}/);
-    assert.match(wf, /is out of credit; top it up/);
     assert.match(wf, /Quota exceeded/);
+});
+
+test('Claude reviews on the plan token and never sees the paid API key, which would win over it', () => {
+    assert.match(wf, /claude_code_oauth_token: \$\{\{ secrets\.CLAUDE_CODE_OAUTH_TOKEN \}\}/);
+    assert.doesNotMatch(wf, /ANTHROPIC_API_KEY|anthropic_api_key/);
+});
+
+test('a push waits for the running review, and the model job runs only when a review is due', () => {
+    assert.match(wf, /cancel-in-progress: \$\{\{ github\.event\.action != 'synchronize' \}\}/);
+    assert.match(wf, /\n  review:\n    name: pr gate\n    needs: due\n    if: needs\.due\.outputs\.review == 'true'\n/);
+});
+
+test('the reviewer loads no settings or hooks from the checkout', () => {
+    assert.match(wf, /--setting-sources user\n/);
 });
 
 test('both reviewer actions admit the bots that open or push PRs', () => {

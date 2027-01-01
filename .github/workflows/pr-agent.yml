@@ -1,13 +1,13 @@
 name: pr-agent
 
-# PR-Agent (github.com/The-PR-Agent/pr-agent) posts an AI review on each
-# same-repository PR and answers /review, /improve, /describe and /ask
-# comments from the owner and collaborators. It reads the PR through the
-# GitHub API and never checks out or runs PR code.
+# PR-Agent (github.com/The-PR-Agent/pr-agent) answers /review, /improve,
+# /describe and /ask comments on a PR from the owner and collaborators. It reads
+# the PR through the GitHub API and never checks out or runs PR code.
+#
+# It spends the paid Anthropic API key, so it runs only when asked. The automatic
+# review of each PR is `pr gate`, on the owner's Claude plan (ADR-0389 amendment 1).
 
 on:
-  pull_request:
-    types: [opened, reopened, ready_for_review]
   issue_comment: # zizmor: ignore[dangerous-triggers] guarded command-only integration; never checks out or runs PR code
     types: [created]
 
@@ -15,24 +15,17 @@ permissions: {}
 
 jobs:
   pr_agent:
-    # Bots (Dependabot, other agents) are skipped. Fork PRs get no secrets on
-    # pull_request, so they are skipped rather than failing. On a public repo
-    # anyone can comment, so only the owner and collaborators can spend a run.
+    # Bots are skipped. On a public repo anyone can comment, so only the owner
+    # and collaborators can spend a run.
     if: >-
       github.event.sender.type != 'Bot' &&
-      (
-        (github.event_name == 'pull_request' &&
-         github.event.pull_request.draft == false &&
-         github.event.pull_request.head.repo.full_name == github.repository) ||
-        (github.event_name == 'issue_comment' &&
-         github.event.issue.pull_request &&
-         startsWith(github.event.comment.body, '/') &&
-         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
-      )
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
     # Job-level, so a comment the `if` skips never takes the queued slot of a
     # real command.
     concurrency:
-      group: pr-agent-${{ github.event.pull_request.number || github.event.issue.number }}
+      group: pr-agent-${{ github.event.issue.number }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -49,9 +42,3 @@ jobs:
           ANTHROPIC.KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           config.model: anthropic/claude-sonnet-5-5
           config.fallback_models: '["anthropic/claude-haiku-5-5"]'
-          # Review automatically. Describe stays off: it would overwrite the
-          # PR template. Improve runs only when asked with /improve.
-          github_action_config.auto_review: "true"
-          github_action_config.auto_describe: "false"
-          github_action_config.auto_improve: "false"
-          github_action_config.pr_actions: '["opened", "reopened", "ready_for_review"]'
