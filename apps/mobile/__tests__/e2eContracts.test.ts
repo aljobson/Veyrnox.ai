@@ -166,8 +166,9 @@ test('the bounded landscape/keyboard smoke uses supported deterministic device A
     expect(source).toContain("getByTestId('editor-tool-rail')");
     expect(source).toContain("getByTestId('timeline-ruler')");
     expect(source).toContain("device.openLink('ai.veyrnox.app://email')");
-    expect(source).toContain("getByRole('radio', 'English')");
-    expect(source).toContain("getByRole('button', 'Continue', { exact: true }).tap()");
+    // A tapped language moves on by itself, so the flow waits for that page to go instead of tapping Continue.
+    expect(source).toContain("getByRole('button', 'English', { exact: true })");
+    expect(source).toContain('await expect(english).not.toBeVisible(');
     expect(source).toContain("getByRole('textbox', 'Email')");
     expect(source).toContain("getByRole('button', 'Sign in and start creating')");
     expect(paywall).toContain("getByTestId('hard-paywall')");

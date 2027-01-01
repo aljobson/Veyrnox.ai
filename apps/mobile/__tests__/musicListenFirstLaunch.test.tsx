@@ -59,8 +59,8 @@ test('fresh signed-out install defers language choice while listening, then chan
     expect(reloadAppAsync).not.toHaveBeenCalled(); expect(recallPendingLink()).toBeNull();
     // Choice and reload resume only after leaving the listen screen, as permitted by P4C-003.
     mockPathname = '/'; await render(); expect(button('Español')).toBeDefined();
-    await act(async () => button('Español').props.onClick({ nativeEvent: {} }));
-    await act(async () => button(t('vibe.language.continue')).props.onClick({ nativeEvent: {} }));
+    // A tapped language applies by itself after a beat.
+    await act(async () => { button('Español').props.onClick({ nativeEvent: {} }); await new Promise(resolve => setTimeout(resolve, 400)); });
     expect(readLanguage()).toBe('es'); expect(reloadAppAsync).toHaveBeenCalledTimes(1);
     setLocaleFromDevice(['es']); mockPathname = await redirectSystemPath({ path: `https://veyrnox.ai/listen/${token}`, initial: true }) as string;
     await render(); expect(texts(shared.song.title)).toHaveLength(1);
