@@ -75,4 +75,16 @@ The owner reported that 4K exports are not sharp. The only 4K file made so far w
 - A photo of another shape than the output is prepared at up to twice the pixels of the output where the photo has that detail. The old limit of 8 million pixels made a 12-megapixel photo soft in 4K. Nothing changes at 1080p.
 - The export screen says when a clip is enlarged more than 1.5 times, zoom keyframes included, because such a clip looks soft at any bit rate. Clips from Photos have their size in the project. Files clips are measured on the phone, and Library videos by `GET /api/v1/jobs/:id/media-info`. A size that cannot be read shows nothing.
 
-4K made on the phone is free, as 720p and 1080p are. The price of cloud export did not change. HDR recordings are still written in standard range. Speed, heat and memory of a 4K export on a real iPhone are still to be measured.
+4K made on the phone is free, as 720p and 1080p are. The price of cloud export did not change. HDR recordings are still written in standard range. Speed, heat and memory of a 4K export on a real iPhone were still to be measured; amendment 3 has the first numbers.
+
+## Amendment 3: the export screen opens on the right size (2027-01-01)
+
+The export screen opened on 720p each time and did not keep what a person picked, so an export was 720p unless the person picked another size again. Clips made with Veyrnox.ai are 720p or larger and iPhone clips are often 4K, so this alone made exports look poor.
+
+- The screen opens on the size that the account picked last on this phone. The size is kept on the phone, apart from the size of cloud export, because each cloud size has its own longest length (4K 30 seconds, 1080p two minutes, 720p five minutes).
+- Without a saved size it opens on 4K when one clip on show fills a 4K picture at an enlargement of 1.5 or less, and on 1080p otherwise. One such clip is enough: at 1080p it would lose detail. A clip whose size must be asked for starts at 1080p and can change to 4K when the answer arrives, but not after the person picked a size, and not while an export is being started or made.
+- It does not open on 4K when the project is so long that 4K gets less than its full rate. That starts a little over three minutes, where the export takes about ten minutes. The person can still pick it.
+- It never picks a size itself that the phone must send to cloud export, because that costs credits. A person can pick such a size. It then stays until they leave the project and is not saved.
+- "Use cloud export instead" takes along the size on show. A size that the person did not pick in this visit is lowered to the largest one that cloud export takes at that length, so the button does not lead to a refusal.
+
+Measured on an iPhone 17 Pro Max with build 126: 18.8 seconds of 720p clips to 3840x2160 at 30 fps, High, H.264, took about 55 seconds and gave a 99 MB file at 42 Mbps. The app was not closed by the system and the phone wrote no low-memory report. Heat was not measured.

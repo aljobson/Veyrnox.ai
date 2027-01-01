@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
-import { createNativeEditorAudioExportDependencies, createNativeEditorLocalExportDependencies, readEditorExportLimits } from '../../lib/editorCompositorNative';
+import { createNativeEditorAudioExportDependencies, createNativeEditorLocalExportDependencies } from '../../lib/editorCompositorNative';
 import { editorLocalExportSourceFrame, exportEditorMp4, type EditorLocalExportProgress, type EditorLocalExportResult } from '../../lib/editorLocalExport';
 import { editorExportCode, editorExportFailureDetail, editorExportMessage, type EditorExportFailureDetail } from '../../lib/editorExportFailure';
 import { exportEditorWav, releaseWavArtifact, type EditorAudioExportResult } from '../../lib/editorAudioExport';
 import { editorMediaArtifacts } from '../../lib/editorMedia/artifacts';
-import { FIRST_EXPORT_LIMITS, fitExportSize } from '../../lib/editorMedia/exportLimits';
+import { fitExportSize } from '../../lib/editorMedia/exportLimits';
 import { framesIn, type Canvas, type Timeline } from '../../lib/nativeEditorModel';
-import { estimatedLocalAudioBytes, estimatedLocalExportBytes, localExportRates, phoneResolutions, secondsIn, selectedLocalExportDimensions,
+import { cloudSize, cloudSizeWithin, estimatedLocalAudioBytes, estimatedLocalExportBytes, localExportRates, phoneResolutions, secondsIn, selectedLocalExportDimensions,
     type LocalExportCodec, type LocalExportFrameRate, type LocalExportQuality, type LocalExportResolution } from '../../lib/editorLocalExportSize';
 import { formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
@@ -25,6 +25,8 @@ import { EditorSheetHeader } from './EditorSheetHeader';
 import { confirmLibrarySave, LibrarySaveStatus, useLibrarySave } from './LocalExportLibrary';
 import { LocalExportStage } from './LocalExportStage';
 import { SoftClipsNote } from './SoftClipsNote';
+import { useClipSizes } from './useClipSizes';
+import { useExportLimits, useExportResolution } from './useExportResolution';
 import { FinishedActions, FinishedVideo, usePublishTakesPhoneFiles } from './LocalExportFinished';
 import { Button as UiButton, Chip, Icon, Text as UiText } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
@@ -99,15 +101,9 @@ function ExportSession({ visible, api, account, projectId, name = '', revision, 
         setError('interrupted'); setProgress(null); setPhase('error'); showFailure(editorExportFailureDetail(stage, { code: 'interrupted' })); };
     const [artifact, setArtifact] = useState<ExportArtifact | null>(null), [output, setOutput] = useState<Output>('video');
     const [quality, setQuality] = useState<LocalExportQuality>('standard'), [codec, setCodec] = useState<LocalExportCodec>('h264');
-    const [chosenResolution, setResolution] = useState<LocalExportResolution>('720p');
     const stillsOnPhone = useMemo(() => cloudExportRefusesStills(timeline), [timeline]);
-    const [limits, setLimits] = useState(FIRST_EXPORT_LIMITS);
-    useEffect(() => {
-        if (!visible) return;
-        let active = true;
-        void readEditorExportLimits().then(value => { if (active) setLimits(value); });
-        return () => { active = false; };
-    }, [visible]);
+    const controller = useRef<AbortController | null>(null), starting = useRef(false), limits = useExportLimits(visible), measure = useClipSizes(api, localMediaUris);
+    const { chosen: chosenResolution, isPicked, pick: pickResolution } = useExportResolution({ visible, account, timeline, canvas, limits, measure, isBusy: () => starting.current || controller.current !== null });
     const onPhone = phoneResolutions(limits), resolution: LocalExportResolution = stillsOnPhone && !onPhone.includes(chosenResolution) ? '720p' : chosenResolution;
     const chosenSize = selectedLocalExportDimensions(canvas, resolution), outputSize = onPhone.includes(resolution) ? fitExportSize(chosenSize, limits) : chosenSize;
     const [frameRate, setFrameRate] = useState<LocalExportFrameRate>([24, 25, 30, 60].includes(timeline.fps) ? timeline.fps as LocalExportFrameRate : 30);
@@ -116,7 +112,7 @@ function ExportSession({ visible, api, account, projectId, name = '', revision, 
     const library = useLibrarySave(api, artifact?.kind === 'mp4' ? artifact : null, name, visible), saving = savingPhoto || library.saving;
     const exportIdentity = `${projectId}:${revision}`;
     const contentIdentity = useMemo(() => JSON.stringify([timeline, canvas]), [timeline, canvas]);
-    const controller = useRef<AbortController | null>(null), starting = useRef(false), mounted = useRef(true), latestArtifact = useRef(artifact), lastIdentity = useRef(exportIdentity),
+    const mounted = useRef(true), latestArtifact = useRef(artifact), lastIdentity = useRef(exportIdentity),
         lastContentIdentity = useRef(contentIdentity), saveToken = useRef(0), fee = useRef<Fee>('none'), wanted = useRef<Hand>('save'), content = useRef({ timeline, canvas }); latestArtifact.current = artifact; content.current = { timeline, canvas };
     const releaseArtifact = (value: ExportArtifact) => value.kind === 'wav' ? Promise.resolve(releaseWavArtifact(value))
         : editorMediaArtifacts.release(projectId, value.artifactId).then(() => undefined);
@@ -318,7 +314,8 @@ function ExportSession({ visible, api, account, projectId, name = '', revision, 
     };
     const cloudIsPrimary = output === 'video' && !onPhone.includes(resolution);
     // Sizes are on show for video only, so a sound export leaves the cloud screen on its own last size.
-    const cloudResolution: EditorServerExportResolution | undefined = output === 'audio' ? undefined : resolution === '4k' ? '2160p' : resolution;
+    // A size that the person did not pick now is lowered to one that cloud export takes at this length.
+    const cloudResolution: EditorServerExportResolution | undefined = output === 'audio' ? undefined : isPicked ? cloudSize(resolution) : cloudSizeWithin(resolution, secondsIn(timeline));
     const start = async () => {
         if (controller.current || starting.current || confirming || detached.has(scope)) return;
         // A size that this phone cannot make goes to the server encoder, instead of silently
@@ -451,9 +448,9 @@ function ExportSession({ visible, api, account, projectId, name = '', revision, 
         {phase === 'idle' || phase === 'error' && pendingCredits === null ? <>{phase === 'idle' && empty ? <View style={styles.readyCard}><Text style={styles.readyTitle}>{t('editor.previewEmpty')}</Text></View> : phase === 'idle' ? <View style={styles.readyCard}><View style={styles.readyIcon}><Icon name={output === 'audio' ? 'audio' : 'video'} size={24} tint={colors.accent} /></View><View style={{ flex: 1 }}><Text style={styles.readyTitle}>{t('editorParity.readyToExport')}</Text><Text style={styles.readyMeta}>{output === 'audio' ? t('editorParity.audioExportMeta', { size: formatNumber(estimatedLocalAudioBytes(timeline) / 1_000_000, 1) }) : t('editorParity.videoExportMeta', { ...outputSize, fps: frameRate, size: formatNumber(estimatedLocalExportBytes(timeline, quality, outputSize, limits) / 1_000_000, 1) })}</Text></View></View> : null}
             <Label icon="film" text={t('editorParity.output')} /><View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.output')} style={styles.outputSegment}>{(['video', 'audio'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')} accessibilityState={{ checked: output === value }} onPress={() => setOutput(value)} style={[styles.outputChoice, output === value && styles.outputSelected]}><Text style={output === value ? styles.outputSelectedText : styles.outputChoiceText}>{t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')}</Text></Pressable>)}</View>
             {output === 'video' ? <><Label icon="monitorPlay" text={t('editorParity.resolution')} />
-            <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.resolution')} style={styles.row}>{(stillsOnPhone ? onPhone : ['720p', '1080p', '4k'] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value === '4k' ? t('editorParity.fourK') : value.toUpperCase()))} accessibilityLabel={value === '4k' ? t('editorParity.fourK') : value.toUpperCase()} accessibilityState={{ checked: resolution === value }} selected={resolution === value} onPress={() => setResolution(value)} />)}</View>
+            <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.resolution')} style={styles.row}>{(stillsOnPhone ? onPhone : ['720p', '1080p', '4k'] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value === '4k' ? t('editorParity.fourK') : value.toUpperCase()))} accessibilityLabel={value === '4k' ? t('editorParity.fourK') : value.toUpperCase()} accessibilityState={{ checked: resolution === value }} selected={resolution === value} onPress={() => pickResolution(value)} />)}</View>
             {resolution === '4k' && cloudIsPrimary ? <Text style={styles.help}>{t('editorParity.fourKHelp')}</Text> : null}
-            <SoftClipsNote api={api} timeline={timeline} localMediaUris={localMediaUris} width={outputSize.width} height={outputSize.height} sizeName={resolution === '4k' ? t('editorParity.fourK') : resolution.toUpperCase()} />
+            <SoftClipsNote timeline={timeline} measure={measure} width={outputSize.width} height={outputSize.height} sizeName={resolution === '4k' ? t('editorParity.fourK') : resolution.toUpperCase()} />
             {stillsOnPhone ? <Text style={styles.help}>{t('editorLocalExport.stillsPhoneOnly')}</Text> : null}
             <Label icon="gauge" text={t('editorParity.frameRate')} />
             <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.frameRate')} style={styles.row}>{([24, 25, 30, 60] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value))} accessibilityLabel={t('editorParity.fps', { n: value })} accessibilityState={{ checked: frameRate === value }} selected={frameRate === value} onPress={() => setFrameRate(value)} />)}</View>

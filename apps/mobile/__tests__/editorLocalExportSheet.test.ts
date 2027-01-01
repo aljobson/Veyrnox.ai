@@ -1,5 +1,5 @@
 import { localExportInterruptedState, saveLocalExportToPhotos } from '../src/components/editor/LocalExportSheet';
-import { estimatedLocalExportBytes, fittedLocalExportDimensions, LOCAL_EXPORT_QUALITY, localExportDimensions, localExportRates, phoneResolutions, selectedLocalExportDimensions,
+import { estimatedLocalExportBytes, fittedLocalExportDimensions, keepsFullRate, LOCAL_EXPORT_QUALITY, localExportDimensions, localExportRates, openingResolution, phoneResolutions, selectedLocalExportDimensions,
     type LocalExportQuality } from '../src/lib/editorLocalExportSize';
 import { FIRST_EXPORT_LIMITS, fitExportSize, LARGEST_EXPORT_LIMITS } from '../src/lib/editorMedia/exportLimits';
 import { validateBeginEncodeRequest } from '../src/lib/editorMedia/protocol';
@@ -84,4 +84,25 @@ test('photo saving is permission-gated, exclusive and rejects stale artifacts', 
     await expect(saveLocalExportToPhotos('file://export.mp4', () => true, {
         requestPermission: jest.fn().mockResolvedValue({ granted: true }), create: jest.fn().mockRejectedValue(new Error('disk full')),
     })).resolves.toBe('failed');
+});
+
+test('the export screen opens on the saved size, else 4K for a clip with that detail, else 1080p', () => {
+    const all = phoneResolutions(LARGEST_EXPORT_LIMITS);
+    expect(openingResolution(all, null, true)).toBe('4k');
+    expect(openingResolution(all, null, false)).toBe('1080p');
+    expect(openingResolution(all, '720p', true)).toBe('720p');
+    expect(openingResolution(all, '4k', false)).toBe('4k');
+});
+
+test('it never opens on a size that the phone would have to send to paid cloud export', () => {
+    for (const saved of [null, '1080p', '4k'] as const) {
+        expect(openingResolution(['720p', '1080p'], saved, true)).toBe('1080p');
+        expect(openingResolution(['720p'], saved, true)).toBe('720p');
+    }
+});
+
+test('a 4K export keeps its full rate for about three minutes', () => {
+    const uhd = { width: 3840, height: 2160 };
+    expect(keepsFullRate(uhd, 180, LARGEST_EXPORT_LIMITS)).toBe(true);
+    expect(keepsFullRate(uhd, 240, LARGEST_EXPORT_LIMITS)).toBe(false);
 });

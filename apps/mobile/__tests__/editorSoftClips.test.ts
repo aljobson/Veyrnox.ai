@@ -1,4 +1,4 @@
-import { hasSoftClips } from '../src/lib/editorSoftClips';
+import { hasSharpClip, hasSoftClips } from '../src/lib/editorSoftClips';
 import type { Clip, Media, Timeline } from '../src/lib/nativeEditorModel';
 
 const UHD = { width: 3840, height: 2160 }, HD = { width: 1280, height: 720 };
@@ -53,4 +53,14 @@ test('a Library clip is measured once, and measuring ends at the first soft one'
     expect(sharp).toHaveBeenCalledTimes(2);
     expect(await hasSoftClips(project([media(LIBRARY)]), UHD, sharp, () => true)).toBe(false);
     expect(sharp).toHaveBeenCalledTimes(2);
+});
+
+test('one clip with the detail for 4K is enough to start there, and small, hidden or unknown clips are not', async () => {
+    const sharp = (files: Media[], clips?: Partial<Clip>[], hidden?: string) => hasSharpClip(project(files, clips, hidden), UHD, unread);
+    expect(await sharp([media('l-1', HD), media('l-2', UHD)])).toBe(true);
+    expect(await sharp([media('l-1', { width: 4032, height: 3024 }, 'image')])).toBe(true);
+    expect(await sharp([media('l-1', HD), media('l-2', { width: 1920, height: 1080 })])).toBe(false);
+    expect(await sharp([media('l-1', UHD)], [{ mediaId: 'l-1', trackId: 'video-1' }], 'video-1')).toBe(false);
+    expect(await sharp([media(LIBRARY)])).toBe(false);
+    expect(await sharp([])).toBe(false);
 });

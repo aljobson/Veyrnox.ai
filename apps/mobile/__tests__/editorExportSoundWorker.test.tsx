@@ -118,6 +118,8 @@ jest.mock('../src/lib/editorFontFiles', () => ({ editorFontStore: { exportSource
 jest.mock('../src/auth/sessionTask', () => ({ useSessionTask: () => () => ({ current: () => true }) }));
 jest.mock('../src/components/editor/ExportFootagePreview', () => ({ ExportFootagePreview: () => null }));
 jest.mock('../src/components/editor/SoftClipsNote', () => ({ SoftClipsNote: () => null }));
+jest.mock('../src/lib/editorClipSize', () => ({ measureClip: async () => null }));
+jest.mock('../src/lib/editorExportPreferences', () => ({ readPhoneExportResolution: async () => null, writePhoneExportResolution: async () => true }));
 jest.mock('expo-video', () => ({ useVideoPlayer: () => ({ play: () => undefined }), VideoView: () => null }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn().mockResolvedValue(true), shareAsync: jest.fn() }));
 jest.mock('expo-media-library', () => ({ Asset: { create: (...args: unknown[]) => mockCreateAsset(...args) }, requestPermissionsAsync: jest.fn().mockResolvedValue({ granted: true }) }));
