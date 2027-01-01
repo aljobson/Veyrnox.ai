@@ -5,6 +5,7 @@ import { measureClip } from '../../lib/editorClipSize';
 import { hasSoftClips, type PictureSize } from '../../lib/editorSoftClips';
 import { t } from '../../lib/i18n';
 import type { Timeline } from '../../lib/nativeEditorModel';
+import { useAnnouncement } from '../../lib/useAnnouncement';
 import { studioColors as colors } from '../../theme';
 
 type Props = { api: Pick<ApiClient, 'request'>; timeline: Timeline; localMediaUris: Readonly<Record<string, string>>; width: number; height: number; sizeName: string };
@@ -22,7 +23,9 @@ export function SoftClipsNote({ api, timeline, localMediaUris, width, height, si
         }, () => stopped).then(soft => { if (!stopped) setSoftAt(soft ? size : null); });
         return () => { stopped = true; };
     }, [api, timeline, localMediaUris, width, height, size]);
-    return softAt === size ? <Text accessibilityLiveRegion="polite" style={styles.note}>{t('editorParity.softClips', { size: sizeName })}</Text> : null;
+    const note = softAt === size ? t('editorParity.softClips', { size: sizeName }) : null;
+    useAnnouncement(note, { everywhere: true });
+    return note ? <Text style={styles.note}>{note}</Text> : null;
 }
 
 const styles = StyleSheet.create({ note: { color: colors.muted, fontSize: 14, lineHeight: 20 } });

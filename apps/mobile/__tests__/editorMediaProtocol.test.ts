@@ -1,4 +1,4 @@
-import { EDITOR_MEDIA_LIMITS, frameTimestampUs, parseError, parseFrameArtifact, parseMediaInfo, parseMp4Artifact, parsePcmArtifact, validateBeginEncodeRequest,
+import { EDITOR_MEDIA_LIMITS, exportBatchFrames, frameTimestampUs, parseError, parseFrameArtifact, parseMediaInfo, parseMp4Artifact, parsePcmArtifact, validateBeginEncodeRequest,
     validateAudioMixRequest, validateDecodePcmRequest, validateFrameBatch, validateOwnedFileUri, validateSampleFramesRequest, type EncodeSession } from '../src/lib/editorMedia/protocol';
 import { LARGEST_EXPORT_LIMITS } from '../src/lib/editorMedia/exportLimits';
 
@@ -80,6 +80,17 @@ test('encode schema fixes pixel layout, exact timestamp rounding and batch bound
     expect(validateFrameBatch([{ ...frame(0), timestampUs: 33333 }], session)).toBe(false);
     expect(validateFrameBatch([{ ...frame(0), version: 2 }], session)).toBe(false);
     expect(8 * frame(0).byteLength).toBeLessThanOrEqual(EDITOR_MEDIA_LIMITS.batchBytes);
+});
+
+test('a 4K picture goes to the writer on its own, in both directions', () => {
+    for (const [width, height] of [[3840, 2160], [2160, 3840]]) {
+        const session: EncodeSession = { sessionId: 's1', token: 't1', project: 'p1', generation: 1, width, height, fps: 30, nextIndex: 0 };
+        const frame = (index: number) => ({ version: 1 as const, uri: `file:///cache/frame-${index}.rgba`, index, timestampUs: frameTimestampUs(index, 30),
+            byteLength: width * height * 4, width, height, stride: width * 4, pixelFormat: 'rgba8' as const, colorSpace: 'srgb' as const });
+        expect(exportBatchFrames(width, height)).toBe(1);
+        expect(validateFrameBatch([frame(0)], session)).toBe(true);
+        expect(validateFrameBatch([frame(0), frame(1)], session)).toBe(false);
+    }
 });
 
 test('native results are strictly bounded and native prose never escapes', () => {

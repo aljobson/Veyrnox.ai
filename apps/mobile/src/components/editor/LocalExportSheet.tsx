@@ -24,6 +24,7 @@ import { ExportFootagePreview } from './ExportFootagePreview';
 import { EditorSheetHeader } from './EditorSheetHeader';
 import { confirmLibrarySave, LibrarySaveStatus, useLibrarySave } from './LocalExportLibrary';
 import { LocalExportStage } from './LocalExportStage';
+import { SoftClipsNote } from './SoftClipsNote';
 import { FinishedActions, FinishedVideo, usePublishTakesPhoneFiles } from './LocalExportFinished';
 import { Button as UiButton, Chip, Icon, Text as UiText } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
@@ -451,7 +452,8 @@ function ExportSession({ visible, api, account, projectId, name = '', revision, 
             <Label icon="film" text={t('editorParity.output')} /><View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.output')} style={styles.outputSegment}>{(['video', 'audio'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')} accessibilityState={{ checked: output === value }} onPress={() => setOutput(value)} style={[styles.outputChoice, output === value && styles.outputSelected]}><Text style={output === value ? styles.outputSelectedText : styles.outputChoiceText}>{t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')}</Text></Pressable>)}</View>
             {output === 'video' ? <><Label icon="monitorPlay" text={t('editorParity.resolution')} />
             <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.resolution')} style={styles.row}>{(stillsOnPhone ? onPhone : ['720p', '1080p', '4k'] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value === '4k' ? t('editorParity.fourK') : value.toUpperCase()))} accessibilityLabel={value === '4k' ? t('editorParity.fourK') : value.toUpperCase()} accessibilityState={{ checked: resolution === value }} selected={resolution === value} onPress={() => setResolution(value)} />)}</View>
-            {resolution === '4k' ? <Text style={styles.help}>{t('editorParity.fourKHelp')}</Text> : null}
+            {resolution === '4k' && cloudIsPrimary ? <Text style={styles.help}>{t('editorParity.fourKHelp')}</Text> : null}
+            <SoftClipsNote api={api} timeline={timeline} localMediaUris={localMediaUris} width={outputSize.width} height={outputSize.height} sizeName={resolution === '4k' ? t('editorParity.fourK') : resolution.toUpperCase()} />
             {stillsOnPhone ? <Text style={styles.help}>{t('editorLocalExport.stillsPhoneOnly')}</Text> : null}
             <Label icon="gauge" text={t('editorParity.frameRate')} />
             <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.frameRate')} style={styles.row}>{([24, 25, 30, 60] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value))} accessibilityLabel={t('editorParity.fps', { n: value })} accessibilityState={{ checked: frameRate === value }} selected={frameRate === value} onPress={() => setFrameRate(value)} />)}</View>

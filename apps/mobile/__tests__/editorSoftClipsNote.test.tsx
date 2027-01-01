@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { SoftClipsNote } from '../src/components/editor/SoftClipsNote';
 import { t } from '../src/lib/i18n';
@@ -18,8 +19,11 @@ afterEach(async () => act(async () => root.unmount()));
 
 test('a 720p Library clip gets the warning at 4K only, and its size is asked for once', async () => {
     const api = { request: jest.fn().mockResolvedValue({ seconds: 3, width: 1280, height: 720 }) };
+    const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     await show(api, '720p'); expect(shows('720p')).toBe(false);
+    expect(spoken).not.toHaveBeenCalled();
     await show(api, '4K'); expect(shows('4K')).toBe(true);
+    expect(spoken.mock.calls).toEqual([[t('editorParity.softClips', { size: '4K' })]]);
     await show(api, '720p'); expect(shows('4K')).toBe(false);
     expect(api.request).toHaveBeenCalledTimes(1);
 });
