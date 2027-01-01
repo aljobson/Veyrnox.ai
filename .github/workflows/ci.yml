@@ -67,7 +67,8 @@ jobs:
             return git('cat-file', 'blob', meta.slice(-40));
           }
           const canonical = value => JSON.stringify(value, null, 2) + '\n';
-          function validate(id) {
+          // Only the base may be past its date, so that a late renewal can still land.
+          function validate(id, overdue = false) {
             const raw = decode(blob(id, scopeFile));
             const scope = JSON.parse(raw);
             // Exact round trip rejects duplicate keys (including escaped aliases).
@@ -93,7 +94,7 @@ jobs:
               assert.match(expiresAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
               const expiry = Date.parse(expiresAt);
               assert(new Date(expiry).toISOString() === expiresAt.replace('Z', '.000Z'));
-              assert(expiry > Date.now() && expiry <= Date.now() + policy.maxReviewWindowDays * 86400000, 'Invalid review window');
+              assert((overdue || expiry > Date.now()) && expiry <= Date.now() + policy.maxReviewWindowDays * 86400000, 'Invalid review window');
               assert.match(row.sha256, /^[a-f0-9]{64}$/);
               if (!sources.has(path)) sources.set(path, blob(id, path));
               assert(hash(sources.get(path)) === row.sha256, 'Source hash mismatch: ' + path);
@@ -113,23 +114,30 @@ jobs:
             if (base.raw === head.raw && base.raw === merge.raw) return;
             git('merge-base', '--is-ancestor', base.id, head.id);
             const expected = structuredClone(base.scope);
+            // A renewal gives every row the same later date and changes nothing else, in a pull request of its own.
+            const [{ expiresAt: date }] = head.scope.reviewedFindings;
+            const renewal = expected.reviewedFindings.every(row => row.expiresAt < date);
             for (const row of expected.reviewedFindings) {
               const source = head.sources.get(row.path);
               assert(source && merge.sources.get(row.path)?.equals(source), 'Head/merge source mismatch');
-              row.sha256 = hash(source);
+              if (renewal) row.expiresAt = date;
+              else row.sha256 = hash(source);
             }
             for (const revision of [head, merge]) {
-              assert(revision.raw === canonical(expected), 'Only source hashes may change');
+              assert(revision.raw === canonical(expected), renewal ? 'A renewal may only change dates' : 'Only source hashes may change');
               for (const [path, file] of base.files) {
                 assert(revision.files.get(path) === file.replace(base.digest, revision.digest), 'Unexpected pin file edits: ' + path);
               }
               const changed = decode(git('diff', '--no-renames', '--name-only', '-z', base.id, revision.id)).split('\0');
               for (const path of changed) {
-                if (path === scopeFile || pins.has(path)) continue;
+                if (!path || path === scopeFile || pins.has(path)) continue;
+                assert(!renewal, 'A renewal must be its own pull request');
                 assert(!/^(tools\/bla|scripts|\.github)(\/|$)|(^|\/)(package(-lock)?\.json|npm-shrinkwrap\.json|\.npmrc|yarn\.lock|pnpm-lock\.yaml|\.gitmodules|\.gitattributes|CODEOWNERS)$/i.test(path), 'Frozen policy input changed');
               }
             }
-            console.log('Hash refresh requires independent Code Owner review of actual findings, even for unchanged counts.');
+            console.log(renewal
+              ? 'Renewal requires an independent Code Owner review of every finding, even for unchanged files.'
+              : 'Hash refresh requires independent Code Owner review of actual findings, even for unchanged counts.');
           }
 
           const { GITHUB_EVENT_NAME: event, GITHUB_SHA, GITHUB_REF, BASE_SHA, HEAD_SHA } = process.env;
@@ -141,7 +149,7 @@ jobs:
             assert(text('show', '-s', '--format=%P', tested) === base + ' ' + head, 'Unexpected merge parents');
             const merge = validate(tested);
             assert(merge.digest === pin);
-            transition(validate(base), validate(head), merge);
+            transition(validate(base, true), validate(head), merge);
           } else {
             assert(['push', 'workflow_dispatch'].includes(event) && GITHUB_REF === 'refs/heads/main');
             assert(validate(tested).digest === pin);
