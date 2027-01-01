@@ -436,6 +436,7 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
           setNotice(translation.current("app.credits.subscription.confirmed"));
           celebrateWin(translation.current("app.credits.subscription.confirmed"));
           notifyBalanceChanged();
+          window.dispatchEvent(new Event('veyrnox:plan-live'));
         } else
           setNotice(
             translation.current("app.credits.subscription.unconfirmed"),

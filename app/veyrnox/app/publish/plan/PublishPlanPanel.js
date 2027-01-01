@@ -60,9 +60,11 @@ function Plan() {
     if (query.get('checkout') === 'done' && subscriptionId && sessionId) {
       window.history.replaceState(null, '', window.location.pathname);
       recoverPublishPlan(subscriptionId, sessionId)
-        .then((result) => setNotice(result.status === 'active'
-          ? t("app.publish.plan.activated")
-          : t("app.publish.plan.paymentReceived")))
+        .then((result) => {
+          const active = result.status === 'active';
+          setNotice(t(active ? "app.publish.plan.activated" : "app.publish.plan.paymentReceived"));
+          if (active) window.dispatchEvent(new Event('veyrnox:plan-live'));
+        })
         .catch(() => setNotice(t("app.publish.plan.checkoutUnconfirmed")))
         .finally(load);
     } else if (query.get('checkout') === 'cancelled') {

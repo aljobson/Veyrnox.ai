@@ -4,7 +4,7 @@ import * as ReactNative from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { CheckInModal } from '../src/components/CheckInModal';
 import { ApiError } from '../src/lib/api';
-import { requestCheckinOpen } from '../src/lib/checkinEntry';
+import { peekCheckin, requestCheckinOpen } from '../src/lib/checkinEntry';
 import { appStorage, bindCacheUser, getCacheUser, wipeCache } from '../src/lib/appCache';
 
 let mockPath = '/';
@@ -12,6 +12,8 @@ jest.mock('expo-router', () => ({ usePathname: () => mockPath }));
 const mockRequest = jest.fn();
 const mockApi = { request: mockRequest, getBalance: async () => ({ balance: 11, free_credits: 10, free_expires_at: null }) };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, status: 'signedIn' }) }));
+let mockBilling = { generationConfirmed: false, publishConfirmed: false };
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
 void [ReactNative.Modal, ReactNative.ScrollView, ReactNative.Text, ReactNative.Pressable];
 const status = { ok: true, claimed_today: false, streak: 0, next_day: 1, next_credits: 1, rewards: [1,1,2,2,2,3] };
 let root: Root;
@@ -24,7 +26,7 @@ async function press(label: string) {
 }
 async function mount() { await act(async () => root.render(createElement(CheckInModal))); }
 beforeEach(async () => {
-    setFirstRunPending(false); mockPath = '/';
+    setFirstRunPending(false); mockPath = '/'; mockBilling = { generationConfirmed: false, publishConfirmed: false };
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     mockRequest.mockReset(); mockRequest.mockResolvedValue(status);
     await wipeCache(); await bindCacheUser(`checkin-modal-${++serial}`);
@@ -34,6 +36,27 @@ afterEach(async () => { await act(async () => root.unmount()); await wipeCache()
 test('flag off renders no invitation', async () => {
     mockRequest.mockRejectedValue(new ApiError(404, 'not_found'));
     await mount(); expect(has('Earn Credits by Checking In')).toBe(false);
+});
+test('a person without a paid plan sees nothing, and buying one shows the invitation the same day', async () => {
+    mockRequest.mockResolvedValue({ ok: true, eligible: false });
+    await mount(); expect(has('Earn Credits by Checking In')).toBe(false);
+    await mount(); expect(mockRequest).toHaveBeenCalledTimes(1);
+    mockRequest.mockResolvedValue({ ...status, eligible: true });
+    mockBilling = { generationConfirmed: true, publishConfirmed: false };
+    await mount(); expect(has('Earn Credits by Checking In')).toBe(true);
+    await mount(); expect(mockRequest).toHaveBeenCalledTimes(2);
+});
+test('a paying member whose plan is confirmed late is read only once', async () => {
+    await mount();
+    mockBilling = { generationConfirmed: false, publishConfirmed: true };
+    await mount(); expect(has('Earn Credits by Checking In')).toBe(true);
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+});
+test('a claim refused because the plan has ended closes the invitation', async () => {
+    await mount();
+    mockRequest.mockRejectedValueOnce(new ApiError(403, 'membership_required'));
+    await press('Check in'); expect(has('Earn Credits by Checking In')).toBe(false);
+    expect(peekCheckin(getCacheUser())).toBeNull();
 });
 test('already-claimed status renders no invitation', async () => {
     mockRequest.mockResolvedValue({ ...status, claimed_today: true, streak: 1 });

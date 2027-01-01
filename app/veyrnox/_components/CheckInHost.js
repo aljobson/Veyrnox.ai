@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { useI18n } from '../../../components/I18nProvider';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { gatewayFetch } from '../_lib/gateway';
 import { checkinStatusReader } from '../_lib/checkinStatus';
@@ -48,17 +47,20 @@ function CheckInForUser({ user }) {
     void load();
     const reopen = () => void load(true);
     const poll = () => { if (reader.due()) void load(); };
+    const renew = () => { reader.renew(); void load(); };
     // Entries subscribe and request a snapshot regardless of mount order. No second GET.
     const snapshot = () => announce(user, reader.peek());
     window.addEventListener('veyrnox:checkin-open', reopen);
     window.addEventListener('veyrnox:checkin-status-request', snapshot);
     window.addEventListener('focus', poll);
+    window.addEventListener('veyrnox:plan-live', renew);
     const timer = setInterval(poll, 60_000);
     return () => {
       live = false; clearInterval(timer);
       window.removeEventListener('veyrnox:checkin-open', reopen);
       window.removeEventListener('veyrnox:checkin-status-request', snapshot);
       window.removeEventListener('focus', poll);
+      window.removeEventListener('veyrnox:plan-live', renew);
     };
   }, [user, reader]);
   if (!status || !open || (held && !asked)) return null;
@@ -72,24 +74,4 @@ function CheckInForUser({ user }) {
       reader.update(next); setStatus(next); announce(user, next);
       setOpen(false); setAsked(false);
     }} />;
-}
-
-export function CheckInEntry() {
-  const { t } = useI18n();
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    const receive = (event) => {
-      if (event.detail?.user === getStoredUserId()) setEnabled(!!event.detail.status);
-    };
-    const sync = () => {
-      setEnabled(false);
-      window.dispatchEvent(new Event('veyrnox:checkin-status-request'));
-    };
-    window.addEventListener('veyrnox:checkin-status', receive);
-    const unsubscribe = onSessionChange(sync);
-    sync();
-    return () => { unsubscribe(); window.removeEventListener('veyrnox:checkin-status', receive); };
-  }, []);
-  return enabled ? <button type="button" className="mt-4 min-h-11 rounded-full border border-vx-border px-5 text-sm font-bold"
-    onClick={() => window.dispatchEvent(new Event('veyrnox:checkin-open'))}>{t('checkin.entry')}</button> : null;
 }
