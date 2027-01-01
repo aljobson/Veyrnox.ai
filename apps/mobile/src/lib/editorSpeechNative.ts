@@ -30,8 +30,8 @@ const token = () => `speech-${Date.now().toString(36)}-${Math.random().toString(
 const identifier = (value: string) => /^[A-Za-z0-9_-]{1,100}$/.test(value);
 function nativeSpeech(): NativeSpeech | null { try { return requireOptionalNativeModule<NativeSpeech>('VeyrnoxEditorSpeech'); } catch { return null; } }
 
-function speechCues(segments: readonly EditorSpeechSegment[]) {
-    const grouped: EditorSpeechSegment[][] = [];
+function speechCues<Word extends EditorSpeechSegment>(segments: readonly Word[]) {
+    const grouped: Word[][] = [];
     for (const segment of segments) {
         const current = grouped.at(-1), first = current?.[0];
         if (!current || current.length >= 8 || !first || segment.startMs + segment.durationMs - first.startMs > 4_000) grouped.push([segment]);
@@ -128,31 +128,29 @@ export function createEditorSpeechClient(native: NativeSpeech | null = nativeSpe
     };
 }
 
-type WordFrames = { readonly segment: EditorSpeechSegment; readonly start: number; readonly end: number };
+type PlacedWord = EditorSpeechSegment & { readonly start: number; readonly end: number };
 /** Each word gets at least one frame, ends by the time the next begins and stays inside the project.
  *  Rounding a start and a length separately can overlap them. */
-function wordFrames(segments: readonly EditorSpeechSegment[], fps: number): WordFrames[] {
+function placeWords(segments: readonly EditorSpeechSegment[], fps: number): PlacedWord[] {
     const frame = (ms: number) => Math.round(ms * fps / 1_000);
     const starts = segments.reduce<number[]>((list, segment, index) =>
         [...list, Math.max(Math.min(frame(segment.startMs), SEQUENCE_MAX - segments.length + index), (list.at(-1) ?? -1) + 1)], []);
-    return segments.map((segment, index) => ({ segment, start: starts[index],
+    return segments.map((segment, index) => ({ ...segment, start: starts[index],
         end: Math.max(starts[index] + 1, Math.min(frame(segment.startMs + segment.durationMs), starts[index + 1] ?? SEQUENCE_MAX)) }));
 }
 
 export type AutomaticCaptionsRefusal = { readonly refused: 'empty' | 'locked' | 'full' | 'tooLarge' | 'invalid' };
 /** Convert Apple's timed words into ordinary web-compatible editable caption clips. */
 export function insertAutomaticCaptions(timeline: Timeline, transcript: EditorSpeechTranscript): Timeline | AutomaticCaptionsRefusal {
-    const groups = speechCues(transcript.segments).map(cue => cue.words.length);
+    const groups = speechCues(placeWords(transcript.segments, timeline.fps));
     if (!groups.length) return { refused: 'empty' };
     if (groups.length > SEQUENCE_LIMITS.maxTexts) return { refused: 'tooLarge' };
     if (timeline.text.length + groups.length > SEQUENCE_LIMITS.maxTexts) return { refused: 'full' };
     if (!timeline.tracks.some(track => track.kind === 'text' && !track.locked)) return { refused: 'locked' };
-    const frames = wordFrames(transcript.segments, timeline.fps);
-    const cues = groups.map((count, index) => {
-        const from = groups.slice(0, index).reduce((sum, size) => sum + size, 0), words = frames.slice(from, from + count), start = words[0].start;
-        return { start, len: words[words.length - 1].end - start, text: words.map(word => word.segment.text).join(' '),
-            words: words.map(word => ({ text: word.segment.text, start: word.start - start, len: word.end - word.start })),
-            wordsEstimated: words.some(word => word.segment.estimated === true) };
+    const cues = groups.map(({ words, text }) => {
+        const start = words[0].start;
+        return { start, len: words[words.length - 1].end - start, text, words: words.map(word => ({ text: word.text, start: word.start - start, len: word.end - word.start })),
+            wordsEstimated: words.some(word => word.estimated === true) };
     });
     const result = insertCaptions(timeline, cues) as Timeline | { error: string };
     if (!('error' in result)) return result;
