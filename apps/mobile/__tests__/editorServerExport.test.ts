@@ -105,7 +105,7 @@ test('neutral fade, pan and reverse defaults written by trim/fit are not sent, r
 });
 test('the unsupported message names the audio setting', () => {
     const error = new ApiError(422, 'editor_render_unsupported', { feature: 'fadeIn' });
-    expect(exportError(error)).toBe("Phone export can't include audio settings yet.");
+    expect(exportError(error)).toBe("Cloud export can't include audio settings yet.");
 });
 
 test('plain export style is independent of authoring defaults and preserves web styling', () => {

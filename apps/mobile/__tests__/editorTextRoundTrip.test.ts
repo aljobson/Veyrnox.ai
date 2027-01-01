@@ -43,7 +43,7 @@ test('a mixed web document survives the complete native edit chain and export co
     native = accepted(animationReset(native, caption)); web = resetAnimationCatalog(web, caption); check();
     const exported = exportCopy(envelope(native), {}).document.timeline as Timeline;
     expect(exported.text).toEqual(native.text);
-    expect(exportRefusal('text.style')).toBe("Phone export can't include text styling yet.");
-    expect(exportRefusal('text.animation')).toBe("Phone export can't include animation yet.");
+    expect(exportRefusal('text.style')).toBe("Cloud export can't include text styling yet.");
+    expect(exportRefusal('text.animation')).toBe("Cloud export can't include animation yet.");
     expect(JSON.stringify(fixture)).toBe(original);
 });
