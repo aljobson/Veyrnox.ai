@@ -270,6 +270,7 @@ deploy and watch it. Other queues/Workflows are a later step
 | `codeql.yml` | PR, push main, weekly | CodeQL static analysis |
 | `provider-balances.yml` | hourly | opens a `provider-balance` issue when a prepaid provider balance is at or under its floor (off until its secrets are set) |
 | `runner-health.yml` | 4 times a day | asks the video-agent runner's `/health`; opens a `runner-health` issue when it does not answer |
+| `bla-expiry.yml` | daily | opens a `bla-expiry` issue a week before the accepted scan findings in `tools/bla/scope.json` expire, and reminds daily until they are renewed |
 | `fal-dispatch-staging.yml`, `fal-queue-health-staging.yml` (manual), `fal-queue-watch-staging.yml` (every 10 min) | deploy and watch the isolated staging fal Queue consumer |
 
 Cloudflare Workers Builds uploads preview versions for every branch; only
