@@ -1,4 +1,5 @@
 import { createGenerationEta, generationEtaProps } from '../src/lib/generationEtaActivity';
+import { t } from '../src/lib/i18n';
 
 test('the countdown is generic and runs from the start to the usual finish time', () => {
     const value = generationEtaProps(1_000_000, 120_000);
@@ -30,7 +31,8 @@ test('a failed job ends the activity as not finished', async () => {
     const eta = createGenerationEta(factory);
     await eta.start('job-a', 'x', 0);
     await eta.end('job-a', 'failed');
-    expect(instance.end).toHaveBeenCalledWith('default', expect.objectContaining({ settled: 'failed' }), expect.any(Date));
+    // The activity ends on the job state alone, which does not say whether the credits are back.
+    expect(instance.end).toHaveBeenCalledWith('default', expect.objectContaining({ settled: 'failed', caption: t('job.failedPlain') }), expect.any(Date));
 });
 
 test('without the native module nothing happens and nothing throws', async () => {

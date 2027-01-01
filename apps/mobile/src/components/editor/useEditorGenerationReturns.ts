@@ -130,7 +130,7 @@ export function useEditorGenerationReturns(options: Options) {
                         if (!current() || !removed) return;
                         pending = pending.filter(row => row.jobId !== item.jobId);
                         setRows(all => all.filter(row => row.jobId !== item.jobId));
-                        setNote(`${item.name}: ${t('job.failed')}`);
+                        setNote(`${item.name}: ${t('job.failedPlain')}`);
                     }
                 } catch { /* A future activation or refresh retries the durable item. */ }
                 finally { if (watching.get(item.jobId) === controller) watching.delete(item.jobId); }
