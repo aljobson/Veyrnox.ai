@@ -187,7 +187,7 @@ jobs:
             echo "relevant=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if grep -qE \
-            '^(packages/db/|packages/catalog/|app/api/v1/|app/api/webhook/|lib/)|^tests/multiReferenceAdmission\.test\.mjs$|^packages/adapters/fal\.js$|^scripts/lib/unknown-submit-fixtures\.mjs$|^docs/operations/(provider-spend-guards|fal-ended-places)\.md$|^docs/runbooks/crun-suno-music-activation\.md$|^scripts/(migrate|encode-supplier-id|check-recovery-health|test-[a-z0-9-]+)\.mjs$|^(worker\.js|package\.json|package-lock\.json|\.github/workflows/ledger-tests\.yml)$' <<<"$changed"; then
+            '^(packages/db/|packages/catalog/|app/api/v1/|app/api/webhook/|lib/)|^tests/(multiReferenceAdmission\.test|fixtures/captionedProject)\.mjs$|^packages/adapters/fal\.js$|^scripts/lib/unknown-submit-fixtures\.mjs$|^docs/operations/(provider-spend-guards|fal-ended-places)\.md$|^docs/runbooks/crun-suno-music-activation\.md$|^scripts/(migrate|encode-supplier-id|check-recovery-health|test-[a-z0-9-]+)\.mjs$|^(worker\.js|package\.json|package-lock\.json|\.github/workflows/ledger-tests\.yml)$' <<<"$changed"; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "relevant=false" >> "$GITHUB_OUTPUT"

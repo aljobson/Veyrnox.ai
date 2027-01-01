@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { jsonbTextBytes } from '../lib/projectOddlingsDocument.js';
 import { captionedProject } from '../tests/fixtures/captionedProject.mjs';
 
+const APP_MAX_BYTES = 131072;
 const MAX_STORED_BYTES = 163840;
 const ODDLINGS_MAX_BYTES = 32768;
 const BULK_ROW_CHARS = 16 * 1024 * 1024;
@@ -46,6 +47,17 @@ function paddedTo(doc, bytes) {
     return { ...doc, timeline: { ...doc.timeline, text: [{ ...first, text: first.text + padding }, ...rest] } };
 }
 
+/** 64 MiB of revisions in four rows. Only a table without the size rule and compression takes them: the caller rolls back. */
+async function storeBulkRows(project, person, age) {
+    await admin();
+    await db.query('ALTER TABLE public.project_document_versions DROP CONSTRAINT project_document_versions_document_check');
+    await db.query('ALTER TABLE public.project_document_versions ALTER COLUMN document SET STORAGE EXTERNAL');
+    await db.query(
+        `INSERT INTO public.project_document_versions(project_id, revision, document, actor_id, created_at, expected_revision, request_key)
+         SELECT $1, g, jsonb_build_object('pad', repeat('x', $2::integer)), $3, now() - $4::interval, g - 1, 'bulk-row-' || g
+         FROM generate_series(1, 4) g`, [project, BULK_ROW_CHARS, person, age]);
+}
+
 async function newPerson() {
     await admin();
     const id = randomUUID();
@@ -66,7 +78,7 @@ try {
     const long = captionedProject(project, 150);
 
     await check('150 captions with word timing save, reopen and replay without a second revision', async () => {
-        assert.ok(jsonbTextBytes(long) > 131072, 'the stored text is over 128 KiB, so a 128 KiB ceiling here would refuse it');
+        assert.ok(jsonbTextBytes(long) > APP_MAX_BYTES, 'the stored text is over 128 KiB, so a 128 KiB ceiling here would refuse it');
         await actor(owner.id);
         const saved = await scalar(SAVE, [project, 0, long, 'size-long-save', null]);
         assert.equal(saved.revision, 1);
@@ -99,6 +111,23 @@ try {
         assert.equal(await revisions(edge), 1);
     });
 
+    await check('numbers written out in full count towards the ceiling, and the counter agrees with Postgres', async () => {
+        const numbers = await owner.project('Numbers');
+        const placedAt = (x) => {
+            const doc = captionedProject(numbers, 150);
+            return { ...doc, timeline: { ...doc.timeline, text: doc.timeline.text.map((title) => ({ ...title, x })) } };
+        };
+        const leftover = placedAt(0.3 - 0.2 - 0.1 + 1e-7), tiny = placedAt(Number.MIN_VALUE);
+        for (const doc of [leftover, tiny]) {
+            assert.ok(Buffer.byteLength(JSON.stringify(doc)) <= APP_MAX_BYTES, 'the JSON alone fits the app limit');
+            assert.equal(await scalar('SELECT octet_length($1::jsonb::text)', [doc]), jsonbTextBytes(doc));
+        }
+        await actor(owner.id);
+        assert.equal((await scalar(SAVE, [numbers, 0, leftover, 'size-number-leftover', null])).revision, 1);
+        assert.ok(jsonbTextBytes(tiny) > MAX_STORED_BYTES);
+        await rejects(SAVE, [numbers, 1, tiny, 'size-number-tiny', null], 'PT400');
+    });
+
     await check('the table itself holds the same ceiling, and Oddlings keep 32 KiB', async () => {
         const direct = await owner.project('Direct');
         const over = paddedTo(captionedProject(direct, 150), MAX_STORED_BYTES + 1);
@@ -115,14 +144,8 @@ try {
     await check('a person who stored 64 MiB in the last day is refused until it ages out; nobody else is', async () => {
         const daily = await owner.project('Daily'), bulk = await owner.project('Bulk');
         const doc = captionedProject(daily, 1, { wordTiming: false });
-        // Four rows reach 64 MiB only without the size rule and compression, so both are off inside this transaction.
         await db.query('SAVEPOINT bulk_rows');
-        await db.query('ALTER TABLE public.project_document_versions DROP CONSTRAINT project_document_versions_document_check');
-        await db.query('ALTER TABLE public.project_document_versions ALTER COLUMN document SET STORAGE EXTERNAL');
-        await db.query(
-            `INSERT INTO public.project_document_versions(project_id, revision, document, actor_id, created_at, expected_revision, request_key)
-             SELECT $1, g, jsonb_build_object('pad', repeat('x', $2::integer)), $3, now() - interval '25 hours', g - 1, 'bulk-row-' || g
-             FROM generate_series(1, 4) g`, [bulk, BULK_ROW_CHARS, owner.id]);
+        await storeBulkRows(bulk, owner.id, '25 hours');
         await actor(owner.id);
         assert.equal((await scalar(SAVE, [daily, 0, doc, 'size-daily-first', null])).revision, 1, 'rows older than a day do not count');
         await admin();
@@ -143,6 +166,43 @@ try {
         assert.equal((await scalar(SAVE, [theirs, 0, captionedProject(theirs, 1), 'size-other-save', null])).revision, 1);
         await admin();
         await db.query('ROLLBACK TO SAVEPOINT bulk_rows');
+    });
+
+    await check('a paid save refused for storage takes no credits and writes nothing', async () => {
+        const PAID_SAVE = 'SELECT public.save_paid_project_document($1,$2,$3,$4,$5)';
+        const payer = await newPerson(), paid = await payer.project('Paid'), bulk = await payer.project('Paid bulk');
+        const args = [paid, 0, captionedProject(paid, 1), 'size-paid-save', 5];
+        await admin();
+        const user = await scalar('SELECT id FROM public.users WHERE auth_id=$1', [payer.id]);
+        await db.query('SAVEPOINT paid_rows');
+        await db.query('UPDATE public.editor_manual_commit_config SET enabled=true');
+        // auth.mfa_factors is Supabase's own table and is not in a rebuilt schema, so the payer has already proved it.
+        await db.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: payer.id, aal: 'aal2' })]);
+        await db.query("SELECT public.ledger_grant($1, 10, 'grant:test', 'size-paid-grant')", [user]);
+        const state = async () => {
+            await admin();
+            return scalar(`SELECT jsonb_build_object(
+                'balance', (SELECT to_jsonb(b) FROM public.credit_balances b WHERE b.user_id=$1),
+                'ledger', (SELECT count(*) FROM public.ledger_entries WHERE user_id=$1),
+                'jobs', (SELECT count(*) FROM public.jobs WHERE user_id=$1),
+                'receipts', (SELECT count(*) FROM public.editor_manual_commit_receipts WHERE user_id=$1),
+                'operations', (SELECT count(*) FROM public.editor_manual_commit_operations WHERE user_id=$1),
+                'revisions', (SELECT count(*) FROM public.project_document_versions WHERE project_id=$2))`, [user, paid]);
+        };
+        const before = await state();
+        assert.equal(before.balance.balance, 10);
+        // The same save with room to store it does charge, so the refusal below is what keeps the credits.
+        await db.query('SAVEPOINT room');
+        await actor(payer.id);
+        assert.equal((await scalar(PAID_SAVE, args)).credits, 5);
+        const charged = await state();
+        assert.deepEqual([charged.balance.balance, charged.jobs, charged.operations, charged.revisions], [5, 1, 1, 1]);
+        await db.query('ROLLBACK TO SAVEPOINT room');
+        await storeBulkRows(bulk, payer.id, '2 hours');
+        await actor(payer.id);
+        await rejects(PAID_SAVE, args, 'PT429', 'daily_document_bytes');
+        assert.deepEqual(await state(), before);
+        await db.query('ROLLBACK TO SAVEPOINT paid_rows');
     });
 
     await check('no browser role can call the storage check', async () => {

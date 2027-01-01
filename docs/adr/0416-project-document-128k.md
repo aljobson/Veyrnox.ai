@@ -27,7 +27,9 @@ invalid.
 ## Decision
 
 1. **The app limit is 131,072 bytes (128 KiB) of JSON.** The server route, the shared validator, the website and the phone
-   use one shared constant.
+   use one shared constant. They also refuse a document whose stored text would pass the ceiling in point 2, counted with
+   `jsonbTextBytes`. Postgres writes every number out in full (`1e-7` is stored as `0.0000001`, and a rounding leftover such
+   as `5.5e-17` gains 13 bytes), so the JSON size alone does not promise that a document fits.
 2. **The database ceiling is 163,840 bytes (160 KiB) of stored text for schema versions 1, 2 and 3.** It has to be higher
    than the app limit for the reason above. The spaces add 11 to 14% to a captioned project and about 20% when every member
    is tiny. The validator and the table's CHECK hold the same number.

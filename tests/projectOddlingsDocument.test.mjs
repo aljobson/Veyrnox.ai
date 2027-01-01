@@ -81,6 +81,14 @@ test('every string rejects lone/reversed surrogates, but complete emoji pairs re
   assert.equal(jsonbTextBytes('😀'), 6); // Four UTF-8 bytes and two quotes.
 });
 
+test('jsonbTextBytes counts small and large numbers the way PostgreSQL writes them', () => {
+  for (const [number, stored] of [
+    [1e-7, '0.0000001'], [-9.87654321e-9, '-0.00000000987654321'], [5.551115123125783e-17, '0.00000000000000005551115123125783'],
+    [5e-324, `0.${'0'.repeat(323)}5`], [1e21, `1${'0'.repeat(21)}`], [-1.5e300, `-15${'0'.repeat(299)}`],
+    [0.000001, '0.000001'], [0.5, '0.5'], [-0, '0'],
+  ]) assert.equal(jsonbTextBytes({ x: [number] }), `{"x": [${stored}]}`.length, String(number));
+});
+
 test('jsonbTextBytes includes spaces, empty containers, escaped and multibyte strings', () => {
   for (const [value, stored] of [
     [{ a: 1, b: [1, 2] }, '{"a": 1, "b": [1, 2]}'],
