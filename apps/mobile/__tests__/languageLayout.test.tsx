@@ -116,14 +116,20 @@ test('after a reload nothing is behind the screen: Continue goes to Account inst
     expect(mockReplace).toHaveBeenCalledWith('/account');
 });
 test('Account chooser lists all eleven languages and applies a pick only on Continue', async () => {
-    mockStatus = 'signedIn';
-    await act(async () => root.render(<LanguageChoice returnPath="/account" />));
-    const chips = () => root.container.queryAll(n => n.type === 'chip');
-    expect(chips()).toHaveLength(11);
-    await act(async () => chips()[5].props.onPress());
-    expect(chips()[5].props.selected).toBe(true);
-    expect(getLocale()).toBe('en');
-    expect(reloadAppAsync).not.toHaveBeenCalled();
+    jest.useFakeTimers();
+    const change = jest.spyOn(require('../src/lib/languageTransition'), 'changeLanguage').mockResolvedValue(true);
+    try {
+        mockStatus = 'signedIn';
+        await act(async () => root.render(<LanguageChoice returnPath="/account" />));
+        const chips = () => root.container.queryAll(n => n.type === 'chip');
+        expect(chips()).toHaveLength(11);
+        expect(chips().every(n => n.props.accessibilityRole === 'radio')).toBe(true);
+        await act(async () => { chips()[5].props.onPress(); await jest.advanceTimersByTimeAsync(2000); });
+        expect(chips()[5].props.selected).toBe(true);
+        expect(change).not.toHaveBeenCalled();
+        await act(async () => { root.container.queryAll(n => n.type === 'button')[0].props.onPress(); await jest.advanceTimersByTimeAsync(0); });
+        expect(change).toHaveBeenCalledTimes(1);
+    } finally { change.mockRestore(); jest.useRealTimers(); }
 });
 test('the initially selected off-screen language scrolls into view once, not on unrelated rerenders', async () => {
     setLocaleFromDevice(['ko']);
@@ -265,15 +271,84 @@ test('a rejected direction reconciliation reports a fixed issue and leaves child
     } finally { report.mockRestore(); reconcile.mockRestore(); }
 });
 
-test('a new person who picks a language returns to the start, so the first-run questions still show', async () => {
-    const transition = require('../src/lib/languageTransition');
-    const change = jest.spyOn(transition, 'changeLanguage').mockResolvedValue(true);
-    const ready = jest.spyOn(direction.directionReconciler, 'beforeChoice').mockResolvedValue(true);
-    await act(async () => root.render(<LanguageGate active={['en', 'es']}><RN.Text>Sign-in fixture</RN.Text></LanguageGate>));
-    await pastSplash();
-    await act(async () => root.container.queryAll(n => n.props.label === 'Español')[0].props.onPress());
-    const go = root.container.queryAll(n => n.type === 'button' && n.props.label === t('vibe.language.continue'))[0];
-    await act(async () => { await go.props.onPress(); });
-    expect(change).toHaveBeenCalledWith('es', '/', expect.anything(), expect.anything());
-    change.mockRestore(); ready.mockRestore();
+describe('on first launch a tapped language moves on by itself', () => {
+    let change: jest.SpyInstance, ready: jest.SpyInstance;
+    const row = (label: string) => root.container.queryAll(n => n.type === 'chip' && n.props.label === label)[0];
+    const go = () => root.container.queryAll(n => n.type === 'button' && n.props.label === t('vibe.language.continue'))[0];
+    const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    const open = async () => {
+        await act(async () => root.render(<LanguageGate active={['en', 'es', 'de']}><RN.Text>Sign-in fixture</RN.Text></LanguageGate>));
+        await pastSplash();
+    };
+    const movedOn = () => root.container.queryAll(n => n.props.children === 'Sign-in fixture').length === 1;
+    beforeEach(() => {
+        jest.useFakeTimers();
+        change = jest.spyOn(require('../src/lib/languageTransition'), 'changeLanguage').mockResolvedValue(true);
+        ready = jest.spyOn(direction.directionReconciler, 'beforeChoice').mockResolvedValue(true);
+    });
+    afterEach(() => { change.mockRestore(); ready.mockRestore(); jest.useRealTimers(); });
+
+    test('another language shows as chosen for a moment, then returns to the start, so the first-run questions still show', async () => {
+        await open();
+        await act(async () => row('Español').props.onPress());
+        expect(row('Español').props.selected).toBe(true);
+        expect(change).not.toHaveBeenCalled();
+        await pass(400);
+        expect(change.mock.calls.map(call => call.slice(0, 2))).toEqual([['es', '/']]);
+    });
+
+    test('the language already chosen moves on from a tap as well as from Continue', async () => {
+        await open();
+        expect(go()).toBeDefined();
+        await act(async () => row('English').props.onPress());
+        expect(movedOn()).toBe(false);
+        await pass(400);
+        expect(saveLanguageSync).toHaveBeenCalledWith('en', true);
+        expect(movedOn()).toBe(true);
+        expect(change).not.toHaveBeenCalled();
+    });
+
+    test('a quick second tap, on another language or on Continue, never changes the language twice', async () => {
+        await open();
+        await act(async () => { row('Español').props.onPress(); row('Deutsch').props.onPress(); });
+        await act(async () => { await go().props.onPress(); });
+        await pass(1000);
+        expect(change.mock.calls.map(call => call[0])).toEqual(['es']);
+    });
+
+    test('once the app is restarting in the new language, another tap changes nothing', async () => {
+        await open();
+        await act(async () => row('Español').props.onPress());
+        await pass(400);
+        expect(row('Deutsch').props.disabled).toBe(true);
+        await act(async () => { row('Deutsch').props.onPress(); await go().props.onPress(); });
+        await pass(1000);
+        expect(change.mock.calls.map(call => call[0])).toEqual(['es']);
+    });
+
+    test('leaving the page straight after the tap cancels the change', async () => {
+        await open();
+        await act(async () => row('Español').props.onPress());
+        await act(async () => root.render(<></>));
+        await pass(1000);
+        expect(change).not.toHaveBeenCalled();
+    });
+
+    test('a change that fails says so, and Continue tries the same language again', async () => {
+        change.mockResolvedValueOnce(false);
+        await open();
+        await act(async () => row('Español').props.onPress());
+        await pass(400);
+        expect(root.container.queryAll(n => n.props.accessibilityRole === 'alert')).toHaveLength(1);
+        await act(async () => { await go().props.onPress(); });
+        expect(change.mock.calls.map(call => call[0])).toEqual(['es', 'es']);
+        expect(root.container.queryAll(n => n.props.accessibilityRole === 'alert')).toHaveLength(0);
+    });
+
+    test('a row that acts at once is a button to a screen reader, not a radio', async () => {
+        await open();
+        expect(['English', 'Español'].map(label => [row(label).props.accessibilityRole, row(label).props.selected])).toEqual([['button', true], ['button', false]]);
+        expect(row('English').props.accessibilityState?.checked).toBeUndefined();
+        expect(root.container.queryAll(n => n.props.accessibilityRole === 'radiogroup')).toHaveLength(0);
+    });
 });

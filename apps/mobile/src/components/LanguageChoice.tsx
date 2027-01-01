@@ -7,6 +7,7 @@ import { Button, Chip, Text, themedStyles, useThemedStyles } from './ui';
 import { BrandHeader } from './BrandHeader';
 import { Reveal } from './Reveal';
 import { useAuth } from '../auth/AuthProvider';
+import { ANSWER_HOLD_MS } from '../lib/answerHold';
 import { ACTIVE_LOCALES, getLocale, t, type LocaleCode } from '../lib/i18n';
 import { directionReconciler, reconcileLanguageDirection } from '../lib/languageDirection';
 import { activeLanguages, changeLanguage } from '../lib/languageTransition';
@@ -14,6 +15,8 @@ import { ds } from '../theme';
 
 // `brand` is the first-launch version: a compact brand header and rows that ease in once `reveal` turns true (the splash page
 // is dissolving over it). The account language screen uses neither.
+// With `onComplete` (first launch) a tapped language applies by itself, and Continue accepts the one already chosen. On the
+// account screen a pick waits for Continue, because applying it restarts an app that is in use.
 export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete, brand = false, reveal = true }: { returnPath: string; active?: readonly LocaleCode[]; onComplete?(): void; brand?: boolean; reveal?: boolean }) {
     const router = useRouter();
     const { status, api, canReloadSession } = useAuth();
@@ -21,6 +24,8 @@ export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const running = useRef(false);
+    const hop = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (hop.current) clearTimeout(hop.current); }, []);
     const insets = useSafeAreaInsets();
     const s = useThemedStyles(sheets);
     const scroll = useRef<ScrollViewInstance>(null);
@@ -48,18 +53,26 @@ export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete
     const onLayout = (e: LayoutChangeEvent) => { const view = e.nativeEvent.layout.height; setSize(v => ({ ...v, view })); };
     const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const offset = e.nativeEvent.contentOffset.y; setSize(v => ({ ...v, offset })); };
     useEffect(() => { revealInitial(); }, [revealInitial, size.content]);
-    async function apply() {
+    function choose(code: string) {
+        if (running.current || hop.current) return;
+        setPicked(code);
+        revealRow(code, true);
+        if (onComplete) hop.current = setTimeout(() => void apply(code), ANSWER_HOLD_MS);
+    }
+    async function apply(code: string) {
         if (running.current) return;
+        if (hop.current) clearTimeout(hop.current);
+        hop.current = null;
         running.current = true;
         setBusy(true);
         setFailed(false);
-        const unchanged = picked === getLocale();
+        const unchanged = code === getLocale();
         // First launch already uses the device locale and therefore cannot need a
         // direction reload. Persist the explicit choice and reveal sign-in without
         // waiting for the startup reconciler, which may still be finishing its own
         // Secure Store read on a cold native launch.
         if (unchanged && onComplete) {
-            const ok = saveLanguageSync(picked, true);
+            const ok = saveLanguageSync(code, true);
             if (ok) onComplete();
             else setFailed(true);
             setBusy(false);
@@ -69,10 +82,12 @@ export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete
         const ready = await directionReconciler.beforeChoice();
         const ok = ready && (unchanged
             ? await reconcileLanguageDirection(returnPath, { signedIn: status === 'signedIn', canReloadSession })
-            : await changeLanguage(picked, returnPath, { signedIn: status === 'signedIn', canReloadSession }, {
-                active, onChosen: code => status === 'signedIn' ? saveAccountLanguage(api, code) : Promise.resolve(),
+            : await changeLanguage(code, returnPath, { signedIn: status === 'signedIn', canReloadSession }, {
+                active, onChosen: chosen => status === 'signedIn' ? saveAccountLanguage(api, chosen) : Promise.resolve(),
             }));
-        if (ok && unchanged) {
+        // The app is restarting in the new language: stay busy, so a tap before it goes cannot start another change.
+        if (ok && !unchanged) return;
+        if (ok) {
             // A reload leaves nothing behind this screen: go to the return path instead of a back that does nothing.
             if (router.canGoBack()) router.back();
             else router.replace(returnPath as never);
@@ -87,7 +102,7 @@ export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete
                 {brand ? <BrandHeader /> : null}
                 <Text variant="title1" accessibilityRole="header">{t('vibe.language.title')}</Text>
                 <Text tone="secondary">{t('vibe.language.hint')}</Text>
-                <View style={s.options} accessibilityRole="radiogroup" accessibilityLabel={t('vibe.language.title')} onLayout={event => {
+                <View style={s.options} accessibilityRole={onComplete ? undefined : 'radiogroup'} accessibilityLabel={onComplete ? undefined : t('vibe.language.title')} onLayout={event => {
                     optionsY.current = event.nativeEvent.layout.y;
                     revealInitial();
                 }}>
@@ -95,10 +110,7 @@ export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete
                         const on = picked === l.code;
                         // The flag is decoration: the chip's own label (the plain native name) is what VoiceOver reads. A row (not a start-aligned
                         // column) puts the flag at the reading start in RTL too, and the name wraps beside it at large text sizes.
-                        const chip = <Chip label={l.name} accessibilityLanguage={l.tag} accessibilityRole="radio" accessibilityState={{ checked: on }} selected={on} disabled={busy} fullWidth onPress={() => {
-                                setPicked(l.code);
-                                revealRow(l.code, true);
-                            }}>
+                        const chip = <Chip label={l.name} accessibilityLanguage={l.tag} accessibilityRole={onComplete ? 'button' : 'radio'} accessibilityState={onComplete ? undefined : { checked: on }} selected={on} disabled={busy} fullWidth onPress={() => choose(l.code)}>
                                 <Text variant="caption" testID={`language-flag-${l.code}`} accessible={false} accessibilityElementsHidden importantForAccessibility="no">{l.flag}</Text>
                                 <Text variant="caption" style={s.name} tone={on ? 'primary' : 'secondary'}>{l.name}</Text>
                             </Chip>;
@@ -117,7 +129,7 @@ export function LanguageChoice({ returnPath, active = ACTIVE_LOCALES, onComplete
                 <View testID="language-more-cue" style={s.cue}><Text variant="title3" tone="secondary" accessible={false}>⌄</Text></View>
             </View> : null}
         </View>
-        <View style={s.footer}><Button label={t('vibe.language.continue')} disabled={busy || status === 'loading'} onPress={() => void apply()} /></View>
+        <View style={s.footer}><Button label={t('vibe.language.continue')} disabled={busy || status === 'loading'} onPress={() => void apply(picked)} /></View>
     </View>;
 }
 // Stepped bands of the screen colour, light to solid, stand in for a gradient (no gradient library in the app).
