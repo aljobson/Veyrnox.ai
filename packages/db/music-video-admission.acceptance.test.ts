@@ -72,7 +72,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     for (let i = 0; i < count; i++) {
       const id = randomUUID();
       await c.query(`INSERT INTO public.editor_library_renders(id,owner_id,label,r2_key,sha256,size_bytes,request_key)
-        VALUES($1::uuid,$2,'fixture',$3,$4,26214400,($1::uuid)::text)`, [id, f.auth, `editor-renders/${f.auth}/${id}.mp4`, 'a'.repeat(64)]);
+        VALUES($1::uuid,$2,'fixture',$3,$4,349175808,($1::uuid)::text)`, [id, f.auth, `editor-renders/${f.auth}/${id}.mp4`, 'a'.repeat(64)]);
     }
   };
   const store = async (job: string, db = c) => {
