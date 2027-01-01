@@ -1851,6 +1851,7 @@ test('policy accepts a renewal only as one later date on every record, in its ow
     pr({ ...overdue, 'README.md': 'unrelated' });
     pr(dated('2000-01-02T00:00:00Z'));
   }, overdue);
+  policyRepo(({ pr }) => pr(dated(day(3))), dated(day(0), rows => { rows[1].expiresAt = day(5); }));
 });
 
 for (const loader of ['import', 'require']) {
