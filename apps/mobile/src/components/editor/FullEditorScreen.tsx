@@ -6,6 +6,7 @@ import { captionTextEdit } from '../../lib/editorCaptionEdit';
 import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
 import { useTextActions } from './tools/useTextActions'; import { createSpeedActions } from './tools/useSpeedActions';
+import type { EditorServerExportResolution } from '../../lib/editorExportPreferences';
 import type { VoiceoverProps } from './useVoiceoverRecorder';
 import { ToolRail } from './tools/ToolRail'; import type { Tool } from './tools/editorTools'; import { clipToolRows, panelTitle } from './clipToolRows';
 import type { ToolPanelProps } from './tools/types';
@@ -133,7 +134,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const [addTo, setAddTo] = useState<{ kind: TrackKind; trackId: string } | null>(null);
     const [voiceoverMessage, setVoiceoverMessage] = useState<string | null>(null); useAnnouncement(voiceoverMessage); const onVoiceoverAdded = () => {
         setVoiceoverMessage(t('editorVoiceover.added')); setVoiceoverAt(null); };
-    const [exportVisible, setExportVisible] = useState(false);
+    const [exportVisible, setExportVisible] = useState(false), [cloudResolution, setCloudResolution] = useState<EditorServerExportResolution>();
     const [localExportVisible, setLocalExportVisible] = useState(false);
     const [canvasVisible, setCanvasVisible] = useState(false); const [shapeOpen, setShapeOpen] = useState(false);
     const [polishVisible, setPolishVisible] = useState(false);
@@ -642,7 +643,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         }
         catch { setProblem(t('editorManualCommit.connectionFailed')); return null; }
     };
-    const openCloudExport = async () => { setPlaying(false); const rawFonts = (timeline as unknown as { fonts?: unknown }).fonts, declaredFonts = validCustomFonts(timeline);
+    const openCloudExport = async (resolution?: EditorServerExportResolution) => { setPlaying(false); const rawFonts = (timeline as unknown as { fonts?: unknown }).fonts, declaredFonts = validCustomFonts(timeline);
         if (rawFonts !== undefined && (!Array.isArray(rawFonts) || rawFonts.length !== declaredFonts.length)) { setProblem(t('editorEditGate.invalid')); return; }
         if (declaredFonts.length) { setProblem(t('editorFont.exportNote')); return; }
         if (!exportGate.available) { if (await save()) setProblem(t(exportGate.messageKey)); return; } try { requireOnline(); } catch {
@@ -650,7 +651,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         // Cloud rendering owns its own admission price. The manual-edit fee
         // rollout must not hide the existing cloud-export entry point.
         if (dirty && !(await save())) return;
-        setExportVisible(true); };
+        setCloudResolution(resolution); setExportVisible(true); };
     const openExport = () => {
         setPlaying(false);
         setLocalExportVisible(true);
@@ -791,7 +792,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     }]}>
         <StatusBar style="light" />
         <LocalExportSheet visible={localExportVisible} api={api} account={getCacheUser() ?? ''} projectId={projectId} revision={getEditRevision()} timeline={timeline} canvas={canvas} localMediaUris={localMediaUris}
-            onClose={() => setLocalExportVisible(false)} onCloud={() => { setLocalExportVisible(false); void openCloudExport(); }}
+            onClose={() => setLocalExportVisible(false)} onCloud={resolution => { setLocalExportVisible(false); void openCloudExport(resolution); }}
             onPublish={() => runAfterSheetCloses(() => router.push('/publish/compose'))} onPrepare={() => prepareManualEdit('export')} onCommit={commitPreparedManualEdit}
             deliveryKey={sync.deliveryKey} onBeginDelivery={() => sync.beginPaidDelivery()}
             onFinalize={key => key ? sync.finishExport(key) : sync.finalizePaid()} onCancel={key => key ? sync.returnExport(key) : sync.cancelPaid()} />
@@ -805,7 +806,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             focus={clipAudioVisible ?? 'volume'} onClose={() => setClipAudioVisible(null)} onPatch={patchSelected} />
         <EditorFiltersSheet visible={filtersVisible} clip={selected && selection?.track === 'video' ? selected as Clip : null} onClose={() => setFiltersVisible(false)}
             timeline={timeline} pictures={panelProps.pictures} actions={lookActions} severalClips={timeline.video.length > 1} />
-        {EDITOR_SERVER_EXPORT_ENABLED ? <ServerExportSheet api={api} router={router} now={Date.now} projectId={projectId} name={displayName} document={document} localMediaUris={localMediaUris} dirty={dirty} visible={exportVisible}
+        {EDITOR_SERVER_EXPORT_ENABLED ? <ServerExportSheet api={api} router={router} now={Date.now} projectId={projectId} name={displayName} document={document} localMediaUris={localMediaUris} dirty={dirty} visible={exportVisible} requestedResolution={cloudResolution}
             onOpen={() => setExportVisible(true)} onClose={() => setExportVisible(false)} onFallback={() => { setExportVisible(false); setProblem(t('handoff.exportUnavailable')); }} /> : null}
         <Stack.Screen options={{ headerShown: false, gestureEnabled: !timelineTouch && !selection /* a selected clip is about to be dragged: swipe-back must not steal that drag; Done and the leave guard still exit */ }} />
         <View style={[styles.projectBar, !advanced && styles.simpleProjectBar]}>

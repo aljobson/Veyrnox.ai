@@ -539,3 +539,14 @@ Migration 0547 (owner decision 2026-11-16) moved the flat price of a server expo
 The runner still has one picture row and one sound row. A project with more rows is accepted when the clips of each kind never play at the same time; they are then placed on that one row in time order. Clips that do play together on different rows are refused as `multiple_tracks`, and on one row as `overlapping_clips`.
 
 A sound that was moved off its picture and still lines up with it (same file, start, in-point and length, with the picture at volume 0) is played from the picture again at the volume of the sound, which leaves the sound row to the music. The Editor writes `rate` 1 and fades of 0 on such a sound and on a trimmed clip; exactly those values are accepted because they change nothing, and any other speed or fade is still refused. Next to a dissolve this would sound different, so there it is refused.
+
+## Amendment (2027-01-01): finished 4K exports over 25 MiB can be saved
+
+Migration 0617 raised the 2160p limit to 50 MiB in admission, upload and settlement. The table `editor_library_renders` kept its own 25 MiB CHECK, and 0636 raised that for music video joins only. A 4K export between the two sizes was charged, rendered and uploaded, and then `finalize_server_render` failed on the INSERT on every sweep. The job stayed `SUBMITTED`: no video, and no refund unless the user cancelled. Seen in production on 2027-01-01 with a 16-second 4K export.
+
+- Migration 0794 allows 50 MiB for any row with a `source_job_id`. Only `finalize_server_render` writes those, and it checks the size for the job's own resolution first, so 1080p and 720p stay at 25 MiB. A browser save has no `source_job_id` and keeps 25 MiB. Price, debit and refund are unchanged.
+- A job already stuck this way needs no repair: the next five-minute sweep saves it.
+- Still open: when settlement of an uploaded render keeps failing for any other reason, no timeout refunds it. The sweep counts it in `errors`, which reports the sweep as unhealthy.
+- Phone: the Export sheet passes the size that was picked, so the cost screen quotes that size first and not the last one used. A Library clip may run up to two frames past the length this phone reads from its file, because the server and the phone can read one file's length slightly differently. An empty `speedCurve` is left out, because it means a constant speed.
+- Website: preparing a saved export for posting accepts up to 50 MiB, so a saved 4K export can be used there too. The cloud copy also leaves out an empty `speedCurve`.
+- Tests: `tests/helpers/editorServerRender4kDatabase.mjs` runs on PostgreSQL 17 and covers the stuck job, the replayed migration and the limits that stay at 25 MiB.

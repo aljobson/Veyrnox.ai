@@ -32,6 +32,9 @@ export function exportIdentity(document: ProjectDocument): string {
     }
     return documentIdentity(copy);
 }
+// A Library clip gets its length from the server when it is added and from this phone here. The two readings of one file
+// can differ by a frame or two, because one counts the end of the sound and the other the last picture.
+const REMOTE_LENGTH_TOLERANCE_FRAMES = 2;
 const SOURCE = /^([jef])-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 export type BlockReason = 'originalAudio' | 'notOnPhone' | 'unsupported' | 'durationUnknown' | 'clipLongerThanFile' | 'localType' | 'localSize' | 'localCount';
 export type Blocked = { id: string; name?: string; reason: BlockReason };
@@ -85,6 +88,7 @@ export function exportCopy(saved: ProjectDocument, localFiles: Record<string, De
     }
     for (const clip of [...clips, ...timeline.text]) {
         for (const field of ['keyframes', 'parameterKeyframes', 'maskKeyframes'] as const) if (clip[field]?.length === 0) delete clip[field];
+        if ('speedCurve' in clip && !clip.speedCurve?.length) delete clip.speedCurve;
         if ('transform' in clip && clip.transform && Object.entries(TRANSFORM_DEFAULTS)
             .every(([key, value]) => (clip.transform?.[key as keyof typeof TRANSFORM_DEFAULTS] ?? value) === value)) delete clip.transform;
         if ('mask' in clip && clip.mask === 'none' || !('mask' in clip) || !clip.mask) {
@@ -117,8 +121,10 @@ export function exportCopy(saved: ProjectDocument, localFiles: Record<string, De
         if (!['video', 'audio'].includes(media.kind || '')) continue;
         const seconds = durations[id] ?? (file?.verified ? file.seconds : undefined);
         if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) { block('durationUnknown'); continue; }
-        media.frames = Math.floor(seconds * 30);
-        if (clips.some(c => c.mediaId === id && (c.in ?? 0) + c.len > media.frames!)) block('clipLongerThanFile');
+        const measured = Math.floor(seconds * 30), needed = Math.max(0, ...clips.filter(c => c.mediaId === id).map(c => (c.in ?? 0) + c.len));
+        const tolerance = id.startsWith('l-') ? 0 : REMOTE_LENGTH_TOLERANCE_FRAMES;
+        media.frames = needed <= measured + tolerance ? Math.max(measured, needed) : measured;
+        if (needed > media.frames) block('clipLongerThanFile');
     }
     if (uploads.length > 10) blocked.push({ id: '', reason: 'localCount' });
     return { document, uploads, blocked };

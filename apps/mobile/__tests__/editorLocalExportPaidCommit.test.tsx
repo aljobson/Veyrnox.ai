@@ -28,6 +28,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import { requestPermissionsAsync } from 'expo-media-library';
 import { LocalExportSheet } from '../src/components/editor/LocalExportSheet';
+import { t } from '../src/lib/i18n';
 
 const projectId = '11111111-1111-4111-8111-111111111111';
 const timeline = { schemaVersion: 3, fps: 30, seq: 1, aspect: '16:9', background: '#000000', media: {},
@@ -60,6 +61,19 @@ test('1080p is handed to the cloud encoder without reserving a local-export char
     expect(root.container.queryAll(node => node.children.some(child => typeof child === 'string' && child.includes('1920×1080 · 30 FPS')))).not.toHaveLength(0);
     await press('Use cloud export instead');
     expect(onCloud).toHaveBeenCalledTimes(1); expect(onPrepare).not.toHaveBeenCalled(); expect(onCommit).not.toHaveBeenCalled();
+    expect(onCloud).toHaveBeenCalledWith('1080p');
+});
+test('4K is handed to the cloud encoder as 2160p, the size that was picked', async () => {
+    const onCloud = jest.fn();
+    await act(async () => root.render(<LocalExportSheet visible api={{ request: jest.fn() } as never} account="owner" projectId={projectId} revision={7}
+        timeline={timeline} canvas={canvas} localMediaUris={{}} onClose={jest.fn()} onCloud={onCloud} onPrepare={jest.fn()}
+        onCommit={jest.fn()} onFinalize={jest.fn()} onCancel={jest.fn()} />));
+    await press(t('editorParity.fourK'));
+    await press('Use cloud export instead');
+    expect(onCloud).toHaveBeenCalledTimes(1); expect(onCloud).toHaveBeenCalledWith('2160p');
+    await press(t('editorParity.audioOnly'));
+    await press('Use cloud export instead');
+    expect(onCloud).toHaveBeenLastCalledWith(undefined); // no size is on show for sound, so the cloud screen keeps its own
 });
 
 test('a successful paid local export keeps its artifact and exposes Save and Share', async () => {

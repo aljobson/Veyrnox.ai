@@ -7,6 +7,7 @@ import { ApiError, type ApiClient } from '../src/lib/api';
 import { emptyTimeline } from '../src/lib/nativeEditorModel';
 import { markOffline, markOnline, OFFLINE_PAID_MESSAGE } from '../src/lib/network';
 import { saveOutput, shareOutput } from '../src/lib/output';
+import { t } from '../src/lib/i18n';
 import { randomUUID } from 'expo-crypto';
 import { editorDeviceMedia } from '../src/lib/editorDeviceMedia';
 import * as exportUploads from '../src/lib/editorServerExportUploads';
@@ -46,7 +47,7 @@ beforeEach(() => {
         if (path.endsWith('/asset')) return { url: 'https://files.test/export', mime_type: 'video/mp4' };
         return { job_id: B, state: 'SUBMITTED' };
     });
-    props = { api: { request, getBalance: jest.fn().mockResolvedValue({ balance: 33 }) } as unknown as ApiClient, router: { push }, now: () => 100, projectId: B, name: ' Project ', document, dirty: false, visible: true, onOpen: open, onClose: close, onFallback: () => push('/publish/compose') };
+    props = { api: { request, getBalance: jest.fn().mockResolvedValue({ balance: 33 }) } as unknown as ApiClient, router: { push }, now: () => 100, projectId: B, name: ' Project ', document, dirty: false, visible: true, requestedResolution: undefined, onOpen: open, onClose: close, onFallback: () => push('/publish/compose') };
 });
 afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); markOnline(); jest.restoreAllMocks(); });
 test.each([new ApiError(501, 'editor_server_render_disabled'), new ApiError(403, 'preview_only')])('gate refusal quietly opens compose: %s', async error => {
@@ -68,6 +69,23 @@ test('offers 4K and sends a 2160p quote before any paid create', async () => {
     const quote = request.mock.calls.find(([path, init]) => path.endsWith('/quote') && JSON.parse(init.body).resolution === '2160p');
     expect(JSON.parse(quote![1].body)).toMatchObject({ resolution: '2160p' });
     expect(creates()).toHaveLength(0);
+});
+test('opens on the size picked on the Export sheet and never quotes another one first', async () => {
+    props.requestedResolution = '2160p';
+    await render();
+    expect(visible('Export at 2160p for 17 credits?')).toBe(true);
+    const quotes = request.mock.calls.filter(([path]) => path.endsWith('/quote')).map(([, init]) => JSON.parse(init.body).resolution);
+    expect(quotes[0]).toBe('2160p'); expect(creates()).toHaveLength(0);
+});
+test('opened again with another size, it shows that size', async () => {
+    props.requestedResolution = '2160p';
+    props.onClose = () => root.render(<ServerExportSheet {...props} visible={false} />); // the Editor hides the sheet in the same press
+    await render();
+    await press(t('editorServerExport.close'));
+    props.requestedResolution = '720p';
+    await render();
+    expect(visible('Export at 720p for 17 credits?')).toBe(true);
+    expect(visible('Export at 2160p for 17 credits?')).toBe(false);
 });
 test('402 offers credits', async () => {
     const normal = request.getMockImplementation()!;

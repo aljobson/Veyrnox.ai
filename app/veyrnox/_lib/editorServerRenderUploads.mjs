@@ -15,6 +15,9 @@ export function exportDocument(document) {
     const used = new Set([...tl.video, ...tl.audio].map(clip => clip.mediaId));
     // Only the export copy loses unused bin entries; cloud/local edits remain intact.
     tl.media = Object.fromEntries(Object.entries(tl.media).filter(([id]) => used.has(id)));
+    // An empty speed curve means a constant speed. The server accepts only fields that carry an edit.
+    const withoutEmptyCurve = ({ speedCurve, ...clip }) => speedCurve?.length ? { ...clip, speedCurve } : clip;
+    tl.video = tl.video.map(withoutEmptyCurve); tl.audio = tl.audio.map(withoutEmptyCurve);
     return copy;
 }
 export function localRenderFiles(document, blobs = new Map()) {

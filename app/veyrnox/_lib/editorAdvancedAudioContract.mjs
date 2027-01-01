@@ -30,7 +30,8 @@ export function advancedAudioMixClips(timeline) {
             rate: clip.rate ?? 1,
             reverse: !!clip.reverse,
             preservePitch: !!clip.preservePitch,
-            speedCurve: clip.speedCurve ?? undefined,
+            // A constant speed clears the curve with an empty list, which the phone exporter refuses.
+            speedCurve: clip.speedCurve?.length ? clip.speedCurve : undefined,
             audioProcessing: { ...AUDIO_DEFAULTS, ...clip.audioProcessing },
             audioEffects: { ...AUDIO_EFFECT_DEFAULTS, ...clip.audioEffects },
             pan: clip.pan ?? 0,

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { uploadDatabaseTests } from './helpers/editorServerRenderUploadDatabase.mjs';
 import { quoteDatabaseTests } from './helpers/editorServerRenderQuoteDatabase.mjs';
 import { fixtureSQL } from './helpers/editorServerRenderDatabase.mjs';
+import { fourKDatabaseTests } from './helpers/editorServerRender4kDatabase.mjs';
 
 const url = process.env.EDITOR_RENDER_TEST_DATABASE_URL;
 function query(text) {
@@ -319,5 +320,6 @@ SELECT private.remove_editor_library_render('${rid}'); ROLLBACK;`), error => err
         assert.equal((await json(`SELECT public.release_evidence_hold('${ADMIN}','${event.action_id}','Replay release');`)).released, 0);
         assert.equal(await query(`SELECT count(*) FROM public.asset_reap_queue WHERE r2_key=${q(row.r2_key)};`), '1');
     });
+    await fourKDatabaseTests(t, { query, json, authId: A, document });
     assert.equal(await query(`SELECT b.balance=coalesce(sum(e.delta),0) FROM public.credit_balances b JOIN public.ledger_entries e ON e.user_id=b.user_id WHERE b.user_id='${U}' GROUP BY b.balance;`), 't');
 });
