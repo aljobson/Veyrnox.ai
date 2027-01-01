@@ -16,8 +16,8 @@ export function editorSpeechMixRequest(source: EditorSpeechSource) {
 }
 export function placeEditorSpeechTranscript(transcript: EditorSpeechTranscript, source: EditorSpeechSource): EditorSpeechTranscript {
     const offsetMs = Math.round(source.startFrame * 1_000 / source.fps), clipMs = Math.round(source.lenFrames * 1_000 / source.fps);
-    return { ...transcript, segments: transcript.segments.map(segment => ({ ...segment, startMs: segment.startMs + offsetMs,
-        durationMs: Math.max(1, Math.min(segment.durationMs, clipMs - segment.startMs)) })) };
+    return { ...transcript, segments: transcript.segments.filter(segment => segment.startMs < clipMs).map(segment => ({ ...segment,
+        startMs: segment.startMs + offsetMs, durationMs: Math.min(segment.durationMs, clipMs - segment.startMs) })) };
 }
 type Options = { account: string; projectId: string; source?: EditorSpeechSource; sourceKey: string;
     currentTimeline(): Timeline; applyTimeline(timeline: Timeline): DocumentCommitResult };
