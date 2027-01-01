@@ -1825,6 +1825,35 @@ test('policy rejects wrong and duplicate pins and freezes verification inputs on
   });
 });
 
+test('policy accepts a renewal only as one later date on every record, in its own pull request', () => {
+  const day = (offset) => new Date(Date.parse(fixtureExpiry) + offset * 86400000).toISOString().replace('.000Z', 'Z');
+  const dated = (date, edit = () => {}, first) => candidate(first, undefined, rows => {
+    for (const row of rows) row.expiresAt = date;
+    edit(rows);
+  });
+  policyRepo(({ pr }) => {
+    assert.match(pr(dated(day(1)), true).stdout, /review of every finding/);
+    for (const files of [
+      { ...dated(day(1)), 'tests/feature.js': 'ok' },
+      dated(day(1), undefined, 'changed source'),
+      dated(day(1), rows => { rows[0].expiresAt = day(2); }),
+      dated(day(1), rows => { rows[1].expiresAt = fixtureExpiry; }),
+      dated(day(1), rows => { rows[0].rationale += ' changed'; }),
+      dated(day(1), rows => { rows[0].count++; }),
+      dated(day(1), rows => rows.pop()),
+      dated(day(-1)),
+      dated(day(31)),
+    ]) pr(files);
+  });
+  const overdue = dated('2000-01-01T00:00:00Z');
+  policyRepo(({ pr }) => {
+    pr(dated(day(1)), true);
+    pr({ ...overdue, 'README.md': 'unrelated' });
+    pr(dated('2000-01-02T00:00:00Z'));
+  }, overdue);
+  policyRepo(({ pr }) => pr(dated(day(3))), dated(day(0), rows => { rows[1].expiresAt = day(5); }));
+});
+
 for (const loader of ['import', 'require']) {
   test('static template ' + loader + ' rejects excluded dependencies', () => {
     withTempGitRepo({
