@@ -50,17 +50,25 @@ try {
         assert.ok(!('request_key' in page.renders[0])); assert.ok(!('owner_id' in page.renders[0]));
     });
     await check('direct RPC validation refuses consent, malformed metadata, unsafe labels and oversize files', async () => {
-        for (const args of [['Missing rights', 'a'.repeat(64), 1, false, randomUUID()], ['Bad hash', 'bad', 1, true, randomUUID()], ['Big', 'a'.repeat(64), 26214401, true, randomUUID()], ['Unsafe\x01', 'a'.repeat(64), 1, true, randomUUID()], ['No key', 'a'.repeat(64), 1, true, 'x']]) await reject('SELECT public.reserve_editor_library_render($1,$2,$3,$4,$5)', args, 'PT400');
+        for (const args of [['Missing rights', 'a'.repeat(64), 1, false, randomUUID()], ['Bad hash', 'bad', 1, true, randomUUID()], ['Big', 'a'.repeat(64), 524288001, true, randomUUID()], ['Unsafe\x01', 'a'.repeat(64), 1, true, randomUUID()], ['No key', 'a'.repeat(64), 1, true, 'x']]) await reject('SELECT public.reserve_editor_library_render($1,$2,$3,$4,$5)', args, 'PT400');
     });
-    await check('request throttling and 200-MiB quota apply, while matching idempotent replay survives rate limits', async () => {
+    await check('request throttling and 2-GiB quota apply, while matching idempotent replay survives rate limits', async () => {
         await admin(); const user = await scalar('SELECT id FROM public.users WHERE auth_id=$1', [owner]);
         await db.query('UPDATE public.upload_request_rate_limits SET request_count=60,window_started_at=now() WHERE user_id=$1', [user]); await actor(owner);
         await reject('SELECT public.reserve_editor_library_render($1,$2,1000,true,$3)', ['Rate limited', 'a'.repeat(64), randomUUID()], 'PT429');
         assert.equal((await reserve('Original local edit', 'a'.repeat(64), 1000, true, 'same-local-edit-save')).id, first.id);
         await admin(); await db.query('UPDATE public.upload_request_rate_limits SET request_count=1 WHERE user_id=$1', [user]);
-        for (let i = 0; i < 8; i++) { const id = randomUUID(); await db.query('INSERT INTO public.editor_library_renders(id,owner_id,label,r2_key,sha256,size_bytes,request_key) VALUES($1,$2,$3,$4,$5,26214400,$6)', [id, owner, 'Quota fixture', keyFor(owner, id), 'b'.repeat(64), `quota-fixture-${i}`]); }
-        await actor(owner); await reject('SELECT public.reserve_editor_library_render($1,$2,1,true,$3)', ['Over quota', 'a'.repeat(64), randomUUID()], 'PT429');
+        for (let i = 0; i < 4; i++) { const id = randomUUID(); await db.query('INSERT INTO public.editor_library_renders(id,owner_id,label,r2_key,sha256,size_bytes,request_key) VALUES($1,$2,$3,$4,$5,524288000,$6)', [id, owner, 'Quota fixture', keyFor(owner, id), 'b'.repeat(64), `quota-fixture-${i}`]); }
+        await actor(owner); await reject('SELECT public.reserve_editor_library_render($1,$2,$4,true,$3)', ['Over quota', 'a'.repeat(64), randomUUID(), 2147483648 - 4 * 524288000], 'PT429'); // The first save's 1,000 bytes count too.
+        assert.equal((await reserve('Fills the quota', 'a'.repeat(64), 2147483648 - 4 * 524288000 - 1000, true, 'quota-fixture-last')).state, 'quarantined');
         await admin(); await db.query("DELETE FROM public.editor_library_renders WHERE owner_id=$1 AND request_key LIKE 'quota-fixture-%'", [owner]); await actor(owner);
+    });
+    await check('a phone export of 500 MiB is reserved and stored; a cloud export row is still held to 50 MiB', async () => {
+        const large = await reserve('Seven scenes', 'c'.repeat(64), 524288000, true, 'large-phone-save');
+        await admin(); assert.equal((await scalar('SELECT public.record_editor_render_inspection($1,$2,524288000,1080,1920,105,30)', [large.id, 'c'.repeat(64)])).state, 'stored');
+        const definition = await scalar("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='editor_library_renders_size_bytes_check'");
+        assert.match(definition, /source_job_id IS NOT NULL\) THEN 52428800\s+ELSE 524288000/);
+        await db.query('DELETE FROM public.editor_library_renders WHERE id=$1', [large.id]); await actor(owner);
     });
     await check('remove immediately revokes reads, is idempotent and delays object reaping beyond live PUT grants', async () => {
         const removed = await scalar('SELECT public.remove_editor_library_render($1)', [first.id]); assert.equal(removed.removed, true);
