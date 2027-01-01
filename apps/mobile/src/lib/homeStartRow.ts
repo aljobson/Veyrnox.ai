@@ -1,3 +1,4 @@
+import { BODY_MAX_FONT_SCALE } from './a11y';
 import { ds } from '../theme';
 
 const TILES = 3;
@@ -20,6 +21,8 @@ export function homeStartRow(windowWidth: number, fontScale: number, titles: rea
     const gap = windowWidth < WIDE_FROM ? ds.space.sm : ds.space.lg;
     const share = Math.floor((windowWidth - 2 * ds.space.gutter - (TILES - 1) * gap) / TILES);
     const enlarged = fontScale > 1 ? Math.min(TILE_WIDTH * fontScale, MAX_SCALED_WIDTH) : 0;
-    const wordRoom = Math.ceil(widestWord(titles) * textScale) + 2 * ds.space.xs;
+    // The title is drawn at both sizes: the one set in the app and the system one, up to its cap.
+    const drawnScale = textScale * Math.min(Math.max(fontScale, 1), BODY_MAX_FONT_SCALE);
+    const wordRoom = Math.ceil(widestWord(titles) * drawnScale) + 2 * ds.space.xs;
     return { tile: Math.max(enlarged, share, wordRoom), gap };
 }
