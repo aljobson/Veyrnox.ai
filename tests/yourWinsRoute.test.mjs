@@ -57,11 +57,16 @@ test('wins projection recursively removes undocumented keys and respects existin
     const value=fixture(); value.secret='no'; value.all.secret='no'; value.all.creations.secret='no'; value.all.creations.by_type.secret='no'; value.streak.secret='no'; value.milestones[0].secret='no';
     value.all.views={total:8,networks:['instagram'],secret:'no'}; result(value);
     const r=await GET(req()); assert.equal(r.status,200); assert.equal(r.headers.get('Cache-Control'),'no-store');
-    const body=await r.json(); assert.doesNotMatch(JSON.stringify(body),/secret/); assert.equal(body.milestones.length,6);
+    const body=await r.json(); assert.doesNotMatch(JSON.stringify(body),/secret/); assert.equal(body.milestones.length,7); assert.equal(body.streak.best,7);
     assert.deepEqual(calls[0],{name:'read_your_wins',body:{p_auth_id:auth}});
     process.env.CHECKIN_ENABLED='false'; process.env.CREATOR_UPLOADS_ENABLED='false';
     const hidden=await (await GET(req())).json(); assert.equal('streak' in hidden,false); assert.equal(hidden.milestones.length,5);
     assert.ok(!hidden.milestones.some(m=>['streak_7','first_cinema_upload'].includes(m.key)));
+}));
+test('a person who has never checked in is not shown a streak or its award: only paying members can', () => setup(async ({ result }) => {
+    result({ ...fixture(), streak: { current: 0, best: 0, last7: Array(7).fill(false) } });
+    const body = await (await GET(req())).json();
+    assert.equal('streak' in body, false); assert.ok(!body.milestones.some(m => m.key === 'streak_7')); assert.equal(body.milestones.length, 6);
 }));
 test('the detail view reads the detail figures in the same shape and falls back only when that reader is not installed', () => setup(async ({ result, calls, missing }) => {
     const detail = () => new Request('https://v.test/api/v1/wins?view=detail', { headers: { 'x-veyrnox-auth-id': auth } });

@@ -104,6 +104,7 @@ CLAUDE.md went on saying it was on.
   new Worker shows nobody a claim that pays nothing while 0796 waits for approval, and 0796 is harmless under the old one.
 - **Both clients ask again after a purchase.** The phone reads the status once more when the server confirms a plan, the web
   when the page that waits for the plan says it is live (`veyrnox:plan-live`).
+- **Your wins.** The streak and the 7-day award return with the switch, for anyone who has checked in at least once.
 - **It stays.** `tests/checkinSurfaces.test.mjs` names each screen, the production switch and the newest database
   definition, and fails if any of them goes. Taking the check-in away again is an owner decision. The switch remains as
   the way to stop it in an incident.
