@@ -10,7 +10,7 @@ export function mockCheckin(method, viewer, state, enabled, now = Date.now()) {
     const claimed = old?.date === today;
     const streak = old && [today, yesterday].includes(old.date) ? old.streak : 0;
     const next = Math.min(streak + 1, 6);
-    if (method === 'GET') return { status: 200, body: { ok: true, claimed_today: claimed, streak, next_day: next, next_credits: rewards[next - 1], rewards } };
+    if (method === 'GET') return { status: 200, body: { ok: true, eligible: true, claimed_today: claimed, streak, next_day: next, next_credits: rewards[next - 1], rewards } };
     const n = claimed ? streak : streak + 1;
     const day = Math.min(n, 6);
     const credits = claimed ? 0 : rewards[day - 1];

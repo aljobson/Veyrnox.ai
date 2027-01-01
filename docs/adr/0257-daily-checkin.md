@@ -1,6 +1,6 @@
 # ADR-0257: Daily UTC check-in rewards
 
-Status: Accepted implementation; flag off pending host proof and owner rollout.
+Status: Accepted. On in production for paying members (amendment 2, 2027-01-01).
 
 A signed-in, eligible account may claim once per UTC date. Consecutive days earn
 1, 1, 2, 2, 2, then 3 credits each day. Missing a UTC day resets the next claim to
@@ -78,3 +78,33 @@ already exceed 500 lines; those receive only additive keys/routing. All new
 files stay below 500 lines. This records the limited exception to the file-size
 rule without restructuring unrelated code. The existing ADR index is generated
 on demand; its frozen baseline/README are not edited.
+
+## Amendment 2 (2027-01-01): restored for good, for paying members
+
+The owner asked for the daily check-in back, permanently, on web and mobile. It had been live from 2026-10-24 to
+2026-12-03, when the paid-only change (#2924, migration 0659) replaced `daily_checkin` with a stub that granted nothing,
+made `checkinEnabled` always false and took the dialog and buttons off every screen. `APP_RUNTIME_FLAGS.checkin` and
+CLAUDE.md went on saying it was on.
+
+- **Paying members only.** `private.paying_member(user)` (0796) is the one rule. It is true for an AI Generation plan that
+  is `active`, inside its period and has had a payment that granted Credits, and for a Publish plan that is `active`, inside
+  its period and not complimentary. No plan, a free trial, an overdue payment, an ended plan and a comped plan get nothing,
+  so the zero-grant rule for new accounts (0659) still holds.
+- **A trial after a paid period is still a trial.** A store keeps one row when a person comes back, so an old payment stays
+  on it. Only a payment newer than the last trial counts. Publish is sold with a 3-day trial on Google Play; the adapter
+  used to record it as `initial_purchase` and now records `initial_purchase_trial`, as it does for AI Generation. The trial
+  gives the same Publish access as before. A trial already running at release keeps its old label until it ends.
+- **Reward.** 1 ordinary Pack Credit a day (0386), through `ledger_grant`, keyed by the UTC date. Nothing about the
+  ledger, the streak or the replay rule changed. Credits already earned stay when a plan ends.
+- **What a person without a plan gets.** `GET /api/v1/checkin` answers 200 `{ok: true, eligible: false}` and both clients
+  show nothing. `POST` answers 403 `membership_required`. App builds that still carry the old dialog read that status as
+  malformed and hide it.
+- **Order of release.** The route treats a status without `eligible` as not eligible, and `FEATURE_DISABLED` as 404. So the
+  new Worker shows nobody a claim that pays nothing while 0796 waits for approval, and 0796 is harmless under the old one.
+- **Both clients ask again after a purchase.** The phone reads the status once more when the server confirms a plan, the web
+  when the page that waits for the plan says it is live.
+- **It stays.** `tests/checkinSurfaces.test.mjs` names each screen, the production switch and the newest database
+  definition, and fails if any of them goes. Taking the check-in away again is an owner decision. The switch remains as
+  the way to stop it in an incident.
+
+This replaces the sentence in ADR-0313 amendment 2 that says the daily check-in mints nothing.

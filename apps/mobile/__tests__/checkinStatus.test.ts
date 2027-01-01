@@ -28,3 +28,16 @@ test('a successful or disabled status is reused without fetching again', async (
     await reader.read(); await reader.read();
     expect(fetch).toHaveBeenCalledTimes(1);
 });
+test('a plan confirmed while the first read is still out gets one more read, only when that answer was none', async () => {
+    const waiting: ((value: never) => void)[] = [];
+    const fetchStatus = jest.fn(() => new Promise<never>(resolve => { waiting.push(resolve); }));
+    const reader = createCheckinStatusReader(fetchStatus);
+    const first = reader.read(); await Promise.resolve();
+    reader.renew(); waiting[0](null as never); await new Promise(resolve => setImmediate(resolve));
+    expect(fetchStatus).toHaveBeenCalledTimes(2);
+    waiting[1]({ claimed_today: false } as never);
+    expect(await first).toEqual({ claimed_today: false });
+    const other = createCheckinStatusReader(fetchStatus), second = other.read(); await Promise.resolve();
+    other.renew(); waiting[2]({ claimed_today: true } as never); await second;
+    expect(fetchStatus).toHaveBeenCalledTimes(3);
+});

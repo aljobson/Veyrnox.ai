@@ -11,12 +11,14 @@ export function createCheckinStatusReader(fetchStatus, now = Date.now) {
   function update(value) {
     state = { ...current(), value, complete: true, pending: null };
   }
+  // A plan bought today opens the check-in today: one more read, and only after an answer that there was none.
+  function renew() { if (current().none) state = undefined; }
   async function read() {
     const s = current();
     if (s.pending) return s.pending;
     if (!due()) return s.value;
     s.pending = (async () => {
-      try { s.value = await Promise.resolve().then(fetchStatus); s.complete = true; }
+      try { s.value = await Promise.resolve().then(fetchStatus); s.complete = true; s.none = !s.value; }
       catch (error) {
         s.value = null;
         const retryable = error?.status >= 500 || error?.code === 'network_error' || error?.code === 'network' || error instanceof TypeError;
@@ -27,11 +29,14 @@ export function createCheckinStatusReader(fetchStatus, now = Date.now) {
     })();
     return s.pending;
   }
-  return { due, read, peek: () => current().value, update, stop: () => update(null) };
+  return { due, read, renew, peek: () => current().value, update, stop: () => update(null) };
 }
+
+// A person without a paid plan has no check-in: the same as the feature being off.
+export const eligibleStatus = (status) => (status?.eligible === false ? null : status);
 
 const readers = new Map();
 export function checkinStatusReader(user, fetchStatus) {
-  if (!readers.has(user)) readers.set(user, createCheckinStatusReader(fetchStatus));
+  if (!readers.has(user)) readers.set(user, createCheckinStatusReader(async () => eligibleStatus(await fetchStatus())));
   return readers.get(user);
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { createCheckinStatusReader } from '../app/veyrnox/_lib/checkinStatus.js';
+import { checkinStatusReader, createCheckinStatusReader } from '../app/veyrnox/_lib/checkinStatus.js';
 
 for (const status of [401, 403, 404, 409, 429]) test(`web status ${status} stops reads through repeated focus/manual opens until tomorrow`, async () => {
     let clock = Date.parse('2026-10-23T12:00:00Z'), calls = 0;
@@ -31,6 +31,27 @@ test('web status readers share in-flight work; terminal claim refusal wins over 
     reader.stop(); resolve({ claimed_today: false });
     assert.equal(await a, null); assert.equal(await b, null);
     assert.equal(reader.due(), false);
+});
+test('web: a person without a paid plan has no check-in to show', async () => {
+    assert.equal(await checkinStatusReader('no-plan', async () => ({ ok: true, eligible: false })).read(), null);
+    const paying = { ok: true, eligible: true, claimed_today: false };
+    assert.equal(await checkinStatusReader('paying', async () => paying).read(), paying);
+});
+test('web: a plan bought today is read once more, and a refusal or a live status is not', async () => {
+    const answers = [null, { claimed_today: false }]; let calls = 0;
+    const reader = createCheckinStatusReader(async () => answers[calls++]);
+    assert.equal(await reader.read(), null);
+    assert.equal(await reader.read(), null); assert.equal(calls, 1);
+    reader.renew(); assert.deepEqual(await reader.read(), { claimed_today: false }); assert.equal(calls, 2);
+    reader.renew(); await reader.read(); assert.equal(calls, 2);
+    let refused = 0;
+    const off = createCheckinStatusReader(async () => { refused++; throw { status: 404 }; });
+    await off.read(); off.renew(); await off.read(); assert.equal(refused, 1);
+});
+test('web: the host renews when the balance moves, which is when a bought plan goes live', () => {
+    const host = readFileSync(new URL('../app/veyrnox/_components/CheckInHost.js', import.meta.url), 'utf8');
+    assert.match(host, /addEventListener\('veyrnox:balance-changed', renew\)/);
+    assert.match(host, /removeEventListener\('veyrnox:balance-changed', renew\)/);
 });
 test('credits entry uses host status events and never issues a GET', () => {
     let enabled, effect, reads = 0;

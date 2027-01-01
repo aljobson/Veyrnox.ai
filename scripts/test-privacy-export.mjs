@@ -185,8 +185,8 @@ try {
     await q(`INSERT INTO public.voice_profiles(user_id,provider_voice_id,name,language,status,consent_version,sample_count,sample_seconds)
         VALUES($1,'provider-secret','Alice voice','en','samples_pending','voice-owner-2026-10-25',2,1800),
               ($2,'bob-private-provider','Bob private voice','en','samples_pending','voice-owner-2026-10-25',1,900)`, [alice.id, bob.id]);
-    // New claims are off after the hard paywall, so an earlier streak is seeded directly.
-    assert.equal((await one('SELECT public.daily_checkin($1) AS r', [alice.auth])).r.code, 'FEATURE_DISABLED');
+    // Alice has no paid plan, so her claim is refused and an earlier streak is seeded directly.
+    assert.equal((await one('SELECT public.daily_checkin($1) AS r', [alice.auth])).r.code, 'MEMBERSHIP_REQUIRED');
     await q("INSERT INTO public.checkin_streaks(user_id,streak,last_checkin_date,updated_at) VALUES($1,1,(now() AT TIME ZONE 'utc')::date,now())", [alice.id]);
     // Bob fixtures use the same projection sources, but never appear in Alice's export.
     const bf = await fixture(bob, alice);
@@ -479,10 +479,9 @@ try {
     )).rows[0].r;
     assert.equal((await profileRead()).rows[0].checkin_streak, null);
     const claim = (await a.query('SELECT public.daily_checkin($1) AS r', [auth])).rows[0].r;
-    assert.deepEqual([claim.ok, claim.code, claim.credits], [false, 'FEATURE_DISABLED', 0]);
+    assert.deepEqual(claim, { ok: false, code: 'MEMBERSHIP_REQUIRED' });
     assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, moneyBefore.rows);
-    // Historical streaks remain exportable after the hard paywall disables new
-    // claims. Seed one directly in this disposable database to test visibility.
+    // A streak stays exportable when its owner no longer has a paid plan. Seed one directly in this disposable database to test visibility.
     const userId = (await a.query('SELECT id FROM public.users WHERE auth_id=$1', [auth])).rows[0].id;
     await a.query(`INSERT INTO public.checkin_streaks(user_id,streak,last_checkin_date,updated_at)
         VALUES($1,1,(now() AT TIME ZONE 'utc')::date,now())`, [userId]);
@@ -492,7 +491,7 @@ try {
     assert.equal(streak.streak, 1);
     assert.ok(Date.parse(streak.updated_at) > Date.parse(first.as_of), 'current streak remains visible after export start');
     assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, afterStreak);
-    console.log('Privacy export: two-client lock, disabled check-in and post-start historical streak visibility passed');
+    console.log('Privacy export: two-client lock, refused check-in and post-start historical streak visibility passed');
 } finally {
     await a?.end(); await b?.end();
     if (created) await admin.query('DROP DATABASE privacy_export_lock_check');

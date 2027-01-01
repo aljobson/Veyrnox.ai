@@ -1,5 +1,6 @@
 import { libraryItems, jobHref, withoutShots } from '../../../lib/music/video/library';
 import { YourWinsCard } from '../../../components/wins/YourWinsCard';
+import { CheckInEntry } from '../../../components/credits/CheckInEntry';
 import { categoryLabel } from '../../../lib/presetCategoryLabel';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -229,6 +230,7 @@ export default function Explore() {
                     body={t('explore.heroBody')}
                     action={t('explore.heroAction')}
                 />
+                <CheckInEntry unclaimedOnly />
                 <YourWinsCard />
                 <MotionRow catalog={catalog} moving={rows.isMoving('motion')} onLayout={rows.onRow('motion')} />
                 <View style={styles.headerRow}>

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
 import Link from 'next/link';
+import { CheckInEntry } from '../../_components/CheckInHost';
 import { Chip } from '../../_components/Chip';
 import { Button } from '../../_components/Button';
 import { TopUpPacks, TopUpReturn } from '../../_components/TopUpPacks';
@@ -142,6 +143,7 @@ export default function Credits() {
               </div>
             </div>
             )}
+            <CheckInEntry />
 
             {error === 'unavailable' && (
               <div role="alert" className="mt-6 rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">

@@ -26,6 +26,7 @@ import { VeyCardPeek } from '../../components/VeyCardPeek';
 import { ReceiptSlip } from '../../components/ReceiptSlip';
 import { englishRun } from '../../components/paywall/OfferSummary';
 import { BalanceCard } from '../../components/credits/BalanceCard';
+import { CheckInEntry } from '../../components/credits/CheckInEntry';
 import { PackCard, PackTaxNote } from '../../components/credits/PackCard';
 import { PlanCards } from '../../components/credits/PlanCards';
 import { CADENCE_COPY, defaultCadence } from '../../lib/planCadence';
@@ -271,6 +272,7 @@ export default function Credits() {
             <Text variant="callout" tone="secondary" style={styles.lead}>{t('credits.lead')}</Text>
 
             <BalanceCard details={balance.details} failed={balance.failed}>
+                <CheckInEntry />
                 <Link href="/history" asChild><Button variant="tertiary" label={t('credits.history')} /></Link>
             </BalanceCard>
             {/* Each charged pack gets the message its kind allows: only a store charge can be checked. */}

@@ -48,17 +48,21 @@ function CheckInForUser({ user }) {
     void load();
     const reopen = () => void load(true);
     const poll = () => { if (reader.due()) void load(); };
+    // Also how the page that waits for a bought plan says that it is live.
+    const renew = () => { reader.renew(); poll(); };
     // Entries subscribe and request a snapshot regardless of mount order. No second GET.
     const snapshot = () => announce(user, reader.peek());
     window.addEventListener('veyrnox:checkin-open', reopen);
     window.addEventListener('veyrnox:checkin-status-request', snapshot);
     window.addEventListener('focus', poll);
+    window.addEventListener('veyrnox:balance-changed', renew);
     const timer = setInterval(poll, 60_000);
     return () => {
       live = false; clearInterval(timer);
       window.removeEventListener('veyrnox:checkin-open', reopen);
       window.removeEventListener('veyrnox:checkin-status-request', snapshot);
       window.removeEventListener('focus', poll);
+      window.removeEventListener('veyrnox:balance-changed', renew);
     };
   }, [user, reader]);
   if (!status || !open || (held && !asked)) return null;
