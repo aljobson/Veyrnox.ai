@@ -5,7 +5,12 @@ import { choiceHue } from '../src/lib/firstRunChoices';
 import type { IntroDraft } from '../src/lib/introDraft';
 import { t } from '../src/lib/i18n';
 
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
+// The cleanup a real screen runs when another one opens over it while it stays mounted.
+let mockBlur: undefined | void | (() => void);
+jest.mock('expo-router', () => ({
+    Stack: { Screen: () => null },
+    useFocusEffect: (effect: () => void | (() => void)) => require('react').useEffect(() => { mockBlur = effect(); return mockBlur; }, [effect]),
+}));
 jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
 jest.mock('../src/components/OnboardingQuestionProgress', () => ({ OnboardingQuestionProgress: 'OnboardingQuestionProgress' }));
 jest.mock('../src/components/OnboardingChoice', () => ({ OnboardingChoice: 'OnboardingChoice' }));
@@ -103,6 +108,17 @@ describe('an answer moves on by itself', () => {
         await act(async () => root.render(<></>));
         await pass(400);
         expect(finish).not.toHaveBeenCalled();
+    });
+
+    test('another screen opening on top cancels the move, and the answer can be tapped again on return', async () => {
+        await render(last);
+        await act(async () => answer(t('create.firstRun.dest.private')).props.onPress());
+        await act(async () => { mockBlur?.(); });
+        await pass(400);
+        expect(finish).not.toHaveBeenCalled();
+        await act(async () => answer(t('create.firstRun.dest.private')).props.onPress());
+        await pass(400);
+        expect(finish).toHaveBeenCalledTimes(1);
     });
 
     test('a failed save offers Retry only when there is an answer to send again', async () => {

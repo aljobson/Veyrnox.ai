@@ -1,7 +1,7 @@
 import { scheduleIntroFocus } from './introFocus';
-import { type ComponentRef, useEffect, useRef } from 'react';
+import { type ComponentRef, useCallback, useEffect, useRef } from 'react';
 import { BackHandler, ScrollView, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import { defaultAspectFor, FIRST_DESTINATIONS, FIRST_ROLES } from '../lib/firstProfile';
 import { choiceHue, DESTINATION_LABEL } from '../lib/firstRunChoices';
 import { FIRST_RUN_CLOSING_SHOWCASE_CLIP } from '../lib/firstRunShowcaseClips';
@@ -43,7 +43,8 @@ export function IntroSteps({ draft, busy, error, change, finish, skip }: {
     useAnnouncement(rawText(t('onboarding.intro.step', { current: step, total }) + '. ' + title), { everywhere: true, onMount: true });
     const hop = useRef<ReturnType<typeof setTimeout> | null>(null);
     const cancelHop = () => { if (hop.current) clearTimeout(hop.current); hop.current = null; };
-    useEffect(() => () => { if (hop.current) clearTimeout(hop.current); }, []);
+    // Runs on leaving and when another screen opens on top, so a late move never replaces that screen.
+    useFocusEffect(useCallback(() => () => { if (hop.current) clearTimeout(hop.current); hop.current = null; }, []));
     const advance = (answers: IntroDraft) => { cancelHop(); if (step === total) finish(answers); else change({ ...answers, step: step + 1 }); };
     const choose = (value: typeof options[number]) => {
         if (busy || hop.current) return;
