@@ -30,7 +30,8 @@ test('a successful or disabled status is reused without fetching again', async (
 });
 test('an answer that there is no check-in is asked again after an hour, and a check-in is not', async () => {
     let clock = Date.parse('2027-01-01T09:00:00Z');
-    const fetch = jest.fn<Promise<never>, []>(async () => (fetch.mock.calls.length < 3 ? null : { claimed_today: false }) as never);
+    const answers = [null, null, { claimed_today: false }];
+    const fetch = jest.fn(async () => answers.shift() as never);
     const reader = createCheckinStatusReader(fetch, () => clock);
     await reader.read();
     clock += 3_599_999; expect(reader.due()).toBe(false); await reader.read(); expect(fetch).toHaveBeenCalledTimes(1);
