@@ -50,7 +50,14 @@ const otherModel: CatalogModel = { ...originalModel, id: 'other', name: 'Other m
 let root: Root;
 const controls = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label);
 async function click(label: string, index = 0) { await act(async () => controls(label)[index].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); mockSwapOffer = null; mockSwapRuntime = false; mockPlayers.length = 0; mockFetch.mockResolvedValue(feed); jest.mocked(fetchCatalog).mockResolvedValue([originalModel]); mockPopular.mockResolvedValue(['p-2', 'p-0']); mockCopy.mockResolvedValue(true); root = createRoot(); });
+const isPlaying = (name: string) => controls(`${t('music.pause')}, ${name}`).length === 1;
+const showFirst = (count: number) => act(async () => mockList.onViewableItemsChanged({ viewableItems: mockList.data.slice(0, count).map((item: any) => ({ item })) }));
+// The phone's own Reduce Motion switch: what it answers when asked, and what it tells every listener when it changes.
+const reduceMotion = (on: boolean) => {
+    jest.spyOn(RN.AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(on);
+    for (const [name, tell] of jest.mocked(RN.AccessibilityInfo.addEventListener).mock.calls as unknown as [string, (value: boolean) => void][]) if (name === 'reduceMotionChanged') tell(on);
+};
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); mockSwapOffer = null; mockSwapRuntime = false; mockPlayers.length = 0; mockFetch.mockResolvedValue(feed); jest.mocked(fetchCatalog).mockResolvedValue([originalModel]); mockPopular.mockResolvedValue(['p-2', 'p-0']); mockCopy.mockResolvedValue(true); reduceMotion(false); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); });
 test('filters chips, batches fifty, and opens a template page', async () => {
     await act(async () => root.render(<Templates />)); expect(mockList.data).toHaveLength(50);
@@ -69,6 +76,27 @@ test('previews on screen play by themselves, muted; a tap pauses one tile', asyn
     await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: mockList.data[0] }, { item: mockList.data[1] }] }));
     expect(mockPlayers).toHaveLength(2); expect(mockPlayers[0].muted).toBe(true); expect(mockPlayers[0].play).toHaveBeenCalledTimes(1); expect(mockPlayers[1].play).toHaveBeenCalledTimes(1);
     await click(`${t('music.pause')}, Template 0`); expect(mockPlayers[0].pause).toHaveBeenCalledTimes(1); expect(mockPlayers[1].pause).not.toHaveBeenCalled();
+});
+test('with Reduce Motion on no preview starts by itself, and a tap plays one at a time', async () => {
+    reduceMotion(true);
+    await act(async () => root.render(<Templates />)); await showFirst(2);
+    expect(mockPlayers).toHaveLength(0);
+    const before = mockList.extraData;
+    await click(`${t('music.play')}, Template 0`);
+    expect(mockPlayers[0].play).toHaveBeenCalledTimes(1); expect([isPlaying('Template 0'), isPlaying('Template 1')]).toEqual([true, false]);
+    expect(mockList.extraData).not.toBe(before);
+    await click(`${t('music.play')}, Template 1`);
+    expect(mockPlayers[0].pause).toHaveBeenCalledTimes(1); expect([isPlaying('Template 0'), isPlaying('Template 1')]).toEqual([false, true]);
+    await click(`${t('music.pause')}, Template 1`);
+    expect([isPlaying('Template 0'), isPlaying('Template 1')]).toEqual([false, false]);
+});
+test('turning Reduce Motion on stops the previews; turning it off brings back all but the one that was paused', async () => {
+    await act(async () => root.render(<Templates />)); await showFirst(3);
+    await click(`${t('music.pause')}, Template 0`);
+    await act(async () => reduceMotion(true));
+    expect([0, 1, 2].map(i => isPlaying(`Template ${i}`))).toEqual([false, false, false]);
+    await act(async () => reduceMotion(false));
+    expect([0, 1, 2].map(i => isPlaying(`Template ${i}`))).toEqual([false, true, true]);
 });
 test('template page copies the edited prompt and uses it with the validated template id', async () => {
     await act(async () => root.render(<TemplatePage />));
@@ -239,9 +267,8 @@ describe('CRUN template subjects', () => {
             await act(async () => root.render(<Templates />));
             await press(tab(t('templates.kind.crun')));
             if (provider !== 'Kling') await press(tab(provider));
-            await act(async () => mockList.onViewableItemsChanged({ viewableItems: mockList.data.slice(0, 2).map((item: any) => ({ item })) }));
+            await showFirst(2);
         };
-        const isPlaying = (name: string) => controls(`${t('music.pause')}, ${name}`).length === 1;
 
         test('Kling plays one large preview at a time, and a tap moves it to another tile', async () => {
             await openCrun('Kling');
@@ -264,6 +291,37 @@ describe('CRUN template subjects', () => {
         test('a supplier with small previews still plays every tile on screen', async () => {
             await openCrun('Seedance');
             expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([true, true]);
+        });
+
+        test.each(['Kling', 'Seedance'])('with Reduce Motion on no %s preview starts by itself, not even when the one being watched scrolls away', async provider => {
+            reduceMotion(true);
+            await openCrun(provider);
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, false]);
+            const before = mockList.extraData;
+            await click(`${t('music.play')}, Wiggle Faces`);
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([true, false]);
+            expect(mockList.extraData).not.toBe(before);
+            await click(`${t('music.play')}, Magic Carpet`);
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, true]);
+            await showFirst(1);
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, false]);
+        });
+
+        test('with Reduce Motion on a clip that cannot load goes back to its picture and no other tile takes over', async () => {
+            reduceMotion(true);
+            await openCrun('Kling');
+            await click(`${t('music.play')}, Wiggle Faces`);
+            await act(async () => mockPlayers[0].emit({ status: 'error' }));
+            await act(async () => mockPlayers[1].emit({ status: 'error' }));
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, false]);
+        });
+
+        test('turning Reduce Motion on does not start the Kling tile that was paused last', async () => {
+            await openCrun('Kling');
+            await click(`${t('music.pause')}, Wiggle Faces`);
+            await act(async () => reduceMotion(true));
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, false]);
+            expect(mockPlayers).toHaveLength(1);
         });
     });
 
