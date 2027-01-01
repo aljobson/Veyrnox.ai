@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import { LOCALES } from '../lib/i18n/locales.mjs';
+import { tOr, translator } from '../lib/i18n/translate.mjs';
 import { SAVED_RENDER_MAX_BYTES } from '../app/veyrnox/_lib/editorSavedRender.mjs';
 import { renderScenario } from './helpers/appI18nRound6.mjs';
 
@@ -23,4 +24,13 @@ test('a saved video that Publish can take keeps its rights confirmation', async 
     assert.match(html, /type="checkbox"/);
     assert.ok(html.includes(messages['app.editor.saved.prepare']));
     assert.ok(!html.includes(messages['app.editor.saved.tooLarge']));
+});
+
+test('the Editor says why a large saved video cannot be imported, in every language', async () => {
+    for (const { code } of LOCALES) {
+        const t = translator(code, await appMessagesFor(code)), general = t('app.editor.media.importFailed');
+        const shown = tOr(t, 'app.editor.media.error.saved_too_large', general);
+        assert.notEqual(shown, general, code);
+        assert.match(shown, /50/, code);
+    }
 });

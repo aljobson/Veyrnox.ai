@@ -14,7 +14,7 @@ export async function loadSavedRender(call, row, { signal, fetchBytes = fetch, s
         || !HOSTS.has(url.hostname)
         || asset.mime_type !== 'video/mp4' || !Number.isSafeInteger(asset.size_bytes) || asset.size_bytes < 1
         || !/^[a-f0-9]{64}$/.test(asset.sha256 || '')) throw new Error('The saved video metadata is invalid.');
-    if (asset.size_bytes > SAVED_RENDER_MAX_BYTES) throw new Error('This saved video is too large to use here. Download it instead.');
+    if (asset.size_bytes > SAVED_RENDER_MAX_BYTES) throw Object.assign(new Error('This saved video is too large to use here. Download it instead.'), { code: 'saved_too_large' });
     signal?.throwIfAborted();
     const response = await fetchBytes(url.href, { credentials: 'omit', redirect: 'error', signal });
     if (!response.ok || !response.body) throw new Error('The saved video could not be downloaded.');
