@@ -77,7 +77,6 @@ try {
         'a period that ran out': u => plan(u.id, { ends: '-1 minute' }),
         'a complimentary Publish plan': u => publishPlan(u.id, { comp: 'Given by the owner for acceptance testing' }),
         'a free trial of a Publish plan': async u => publishEvent(await publishPlan(u.id), 'initial_purchase_trial', '1 day'),
-        'a free trial of a Publish plan that was recorded as a purchase before 0796': async u => publishEvent(await publishPlan(u.id), 'initial_purchase', '1 day', '3 days'),
         'a free trial of a Publish plan that was paid for before': async u => {
             const sub = await publishPlan(u.id);
             await publishEvent(sub, 'initial_purchase', '60 days'); await publishEvent(sub, 'initial_purchase_trial', '1 day');
@@ -97,6 +96,11 @@ try {
     assert.equal((await claim(publisher)).credits, 1, 'a paid Publish plan counts');
     const weekly = await user(true, false); await publishEvent(await publishPlan(weekly.id), 'initial_purchase', '2 hours');
     assert.equal((await claim(weekly)).credits, 1, 'a Publish week bought in a store counts from its first day');
+    // RevenueCat can report a purchase or a recovered payment days into the week it paid for.
+    for (const type of ['initial_purchase', 'renewal']) {
+        const late = await user(true, false); await publishEvent(await publishPlan(late.id), type, '1 hour', '2 days');
+        assert.equal((await claim(late)).credits, 1, `a Publish ${type} reported late is still paid`);
+    }
     const publishTrialist = await user(true, false); const publishTrial = await publishPlan(publishTrialist.id);
     await publishEvent(publishTrial, 'initial_purchase_trial', '3 days', '3 days');
     assert.equal((await claim(publishTrialist)).code, 'MEMBERSHIP_REQUIRED');

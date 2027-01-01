@@ -1,5 +1,7 @@
-// One status read per viewer/UTC day. Only transport/server failures retry,
-// after 1, 2 and 4 minutes; focus, remounts and manual opens share this budget.
+const RECHECK_MS = 60 * 60_000;
+// One status read per viewer/UTC day once there is a check-in. "None" is asked again after an hour: a plan can start on
+// another device or be confirmed late. Transport/server failures retry after 1, 2 and 4 minutes; focus, remounts and
+// manual opens share this budget.
 export function createCheckinStatusReader(fetchStatus, now = Date.now) {
   let state;
   function current() {
@@ -11,11 +13,11 @@ export function createCheckinStatusReader(fetchStatus, now = Date.now) {
   function update(value) {
     state = { ...current(), value, complete: true, pending: null };
   }
-  // A plan bought today opens the check-in today: one more read, and only after an answer that there was none.
+  // A plan bought here opens the check-in at once: one more read, and only after an answer that there was none.
   function renew() {
     const s = current();
     if (s.pending) s.again = true;
-    else if (s.complete && !s.value) state = undefined;
+    else if (!s.value) state = undefined;
   }
   async function read() {
     const s = current();
@@ -25,7 +27,7 @@ export function createCheckinStatusReader(fetchStatus, now = Date.now) {
       try {
         s.value = await Promise.resolve().then(fetchStatus);
         if (!s.value && s.again) s.value = await fetchStatus();
-        s.complete = true;
+        if (s.value) s.complete = true; else s.next = now() + RECHECK_MS;
       }
       catch (error) {
         s.value = null;

@@ -5,8 +5,10 @@ type ReadState = {
     day: string; value: CheckinStatus | null; complete: boolean;
     failures: number; next: number; again?: boolean; pending: Promise<CheckinStatus | null> | null;
 };
-// Matches the web: at most three retries, after 1/2/4 minutes, and only for
-// network/5xx failures. A 403/404 (or other client refusal) stops for the UTC day.
+const RECHECK_MS = 60 * 60_000;
+// Matches the web: "no check-in" is asked again after an hour, since a plan can start on another device or be confirmed
+// late. At most three retries, after 1/2/4 minutes, and only for network/5xx failures. A 403 (or other client refusal)
+// stops for the UTC day.
 export function createCheckinStatusReader(fetchStatus: () => Promise<CheckinStatus | null>, now = Date.now) {
     let state: ReadState | undefined;
     function current(): ReadState {
@@ -16,11 +18,11 @@ export function createCheckinStatusReader(fetchStatus: () => Promise<CheckinStat
     }
     const due = () => { const s = current(); return !s.complete && !s.pending && now() >= s.next; };
     function update(value: CheckinStatus | null) { state = { ...current(), value, complete: true, pending: null }; }
-    // A plan bought today opens the check-in today: one more read, and only after an answer that there was none.
+    // A plan bought here opens the check-in at once: one more read, and only after an answer that there was none.
     function renew() {
         const s = current();
         if (s.pending) s.again = true;
-        else if (s.complete && !s.value) state = undefined;
+        else if (!s.value) state = undefined;
     }
     async function read(): Promise<CheckinStatus | null> {
         const s = current();
@@ -30,7 +32,7 @@ export function createCheckinStatusReader(fetchStatus: () => Promise<CheckinStat
             try {
                 s.value = await Promise.resolve().then(fetchStatus);
                 if (!s.value && s.again) s.value = await fetchStatus();
-                s.complete = true;
+                if (s.value) s.complete = true; else s.next = now() + RECHECK_MS;
             }
             catch (error) {
                 s.value = null;

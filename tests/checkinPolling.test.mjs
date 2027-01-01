@@ -37,6 +37,16 @@ test('web: a person without a paid plan has no check-in to show', async () => {
     const paying = { ok: true, eligible: true, claimed_today: false };
     assert.equal(await checkinStatusReader('paying', async () => paying).read(), paying);
 });
+test('web: an answer that there is no check-in is asked again after an hour, and a check-in is not', async () => {
+    let clock = Date.parse('2027-01-01T09:00:00Z'), calls = 0;
+    const answers = [null, null, { claimed_today: false }];
+    const reader = createCheckinStatusReader(async () => answers[calls++], () => clock);
+    await reader.read();
+    clock += 3_599_999; assert.equal(reader.due(), false); await reader.read(); assert.equal(calls, 1);
+    clock++; assert.equal(reader.due(), true); assert.equal(await reader.read(), null); assert.equal(calls, 2);
+    clock += 3_600_000; assert.deepEqual(await reader.read(), { claimed_today: false }); assert.equal(calls, 3);
+    clock += 7_200_000; assert.equal(reader.due(), false); await reader.read(); assert.equal(calls, 3);
+});
 test('web: a plan that goes live is read once more, and a status that is already there is not', async () => {
     const answers = [null, { claimed_today: false }]; let calls = 0;
     const reader = createCheckinStatusReader(async () => answers[calls++]);

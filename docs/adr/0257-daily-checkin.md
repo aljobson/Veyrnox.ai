@@ -93,8 +93,9 @@ CLAUDE.md went on saying it was on.
 - **A trial after a paid period is still a trial.** A store keeps one row when a person comes back, so an old payment stays
   on it. Only a payment newer than the last trial counts. Publish is sold with a 3-day trial on Google Play; the adapter
   used to record it as `initial_purchase` and now records `initial_purchase_trial`, as it does for AI Generation. The trial
-  gives the same Publish access as before. A trial recorded under the old label is known by its first period: 3 days, when
-  the shortest paid one is a week.
+  gives the same Publish access as before, and still opens on the account that took it when the store's row belonged to
+  another: 0796 adds the new label to that rule in `apply_store_publish_event`. No store Publish plan was live when this
+  shipped, so there is no older trial to recognise.
 - **Reward.** 1 ordinary Pack Credit a day (0386), through `ledger_grant`, keyed by the UTC date. Nothing about the
   ledger, the streak or the replay rule changed. Credits already earned stay when a plan ends.
 - **What a person without a plan gets.** `GET /api/v1/checkin` answers 200 `{ok: true, eligible: false}` and both clients
@@ -103,7 +104,9 @@ CLAUDE.md went on saying it was on.
 - **Order of release.** The route treats a status without `eligible` as not eligible, and `FEATURE_DISABLED` as 404. So the
   new Worker shows nobody a claim that pays nothing while 0796 waits for approval, and 0796 is harmless under the old one.
 - **Both clients ask again after a purchase.** The phone reads the status once more when the server confirms a plan, the web
-  when the page that waits for the plan says it is live (`veyrnox:plan-live`).
+  when the page that waits for the plan says it is live (`veyrnox:plan-live`). Any other way a plan can start (a late
+  confirmation, a trial that becomes paid, a purchase on another device) shows within the hour: an answer that there is no
+  check-in is asked again after 60 minutes, and only that answer.
 - **Your wins.** The streak and the 7-day award return with the switch, for anyone who has checked in at least once.
 - **It stays.** `tests/checkinSurfaces.test.mjs` names each screen, the production switch and the newest database
   definition, and fails if any of them goes. Taking the check-in away again is an owner decision. The switch remains as

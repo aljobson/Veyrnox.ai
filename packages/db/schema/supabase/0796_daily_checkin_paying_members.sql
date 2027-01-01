@@ -13,8 +13,6 @@ BEGIN;
 -- Paying now: a live plan, inside its period, that money has been paid for. A free trial is live too, but has no granted
 -- payment since it began (0186, 0793): a store reuses the row, so a payment from before the trial does not count.
 -- A Publish plan grants no Credits, so its store events say it: a trial counts once a paid period has followed it.
--- Before this release its 3-day trial was recorded as a purchase, so a first period too short to be paid is one too: the
--- shortest Publish plan is a week.
 -- A complimentary one carries comp_reason (0423).
 CREATE OR REPLACE FUNCTION private.paying_member(p_user_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -30,12 +28,28 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
         WHERE p.user_id = p_user_id AND p.status = 'active' AND p.current_period_end > now() AND p.comp_reason IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM public.social_publish_subscription_events t WHERE t.subscription_id = p.id
-               AND (t.type = 'initial_purchase_trial' OR (t.type = 'initial_purchase' AND t.period_end < t.occurred_at + interval '4 days'))
+               AND t.type = 'initial_purchase_trial'
                AND NOT EXISTS (SELECT 1 FROM public.social_publish_subscription_events e
                     WHERE e.subscription_id = p.id AND e.type IN ('initial_purchase', 'renewal') AND e.occurred_at > t.occurred_at))
     );
 $$;
 REVOKE ALL ON FUNCTION private.paying_member(uuid) FROM PUBLIC, anon, authenticated, service_role;
+
+-- A Publish trial used to be recorded as 'initial_purchase', and as that it opened on the account that took it even where
+-- the store's row belonged to another (0772). It keeps that under its own name. Patched in place, as in 0748 and 0751, so
+-- nothing else in the 0774 body changes.
+DO $patch$
+DECLARE
+    v_def TEXT := pg_get_functiondef('public.apply_store_publish_event(text,text,text,text,text,text,text,timestamptz,timestamptz)'::regprocedure);
+    c_old CONSTANT TEXT := 'v_moved := p_action = ''activate'' AND p_type IN (''initial_purchase'', ''renewal'')';
+    c_new CONSTANT TEXT := 'v_moved := p_action = ''activate'' AND p_type IN (''initial_purchase'', ''initial_purchase_trial'', ''renewal'')';
+BEGIN
+    IF position(c_new IN v_def) > 0 THEN RETURN; END IF;
+    IF length(v_def) - length(replace(v_def, c_old, '')) <> length(c_old) THEN
+        RAISE EXCEPTION '0796: expected one plan move rule in apply_store_publish_event';
+    END IF;
+    EXECUTE replace(v_def, c_old, c_new);
+END $patch$;
 
 CREATE OR REPLACE FUNCTION public.daily_checkin(p_auth_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
