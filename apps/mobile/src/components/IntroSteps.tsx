@@ -1,5 +1,5 @@
 import { scheduleIntroFocus } from './introFocus';
-import { type ComponentRef, useCallback, useEffect, useRef } from 'react';
+import { type ComponentRef, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { BackHandler, ScrollView, View } from 'react-native';
 import { Stack, useFocusEffect } from 'expo-router';
 import { defaultAspectFor, FIRST_DESTINATIONS, FIRST_ROLES } from '../lib/firstProfile';
@@ -26,8 +26,10 @@ const optionLabels = {
     other: () => t('onboarding.intro.other'),
 };
 
-// Long enough to see the tick, and for the second tap of a double tap not to land on the next question.
+// Long enough to see the tick.
 const ANSWER_HOLD_MS = 220;
+// A question takes taps this long after it opens, so the second half of a double tap on the page before is not its answer.
+const QUESTION_SETTLE_MS = 300;
 
 // The questions after the goal. Tapping an answer saves it, shows its tick for a moment and moves on; the last one finishes.
 export function IntroSteps({ draft, busy, error, change, finish, skip }: {
@@ -45,9 +47,15 @@ export function IntroSteps({ draft, busy, error, change, finish, skip }: {
     const cancelHop = () => { if (hop.current) clearTimeout(hop.current); hop.current = null; };
     // Runs on leaving and when another screen opens on top, so a late move never replaces that screen.
     useFocusEffect(useCallback(() => () => { if (hop.current) clearTimeout(hop.current); hop.current = null; }, []));
+    const settled = useRef(false);
+    useLayoutEffect(() => {
+        settled.current = false;
+        const timer = setTimeout(() => { settled.current = true; }, QUESTION_SETTLE_MS);
+        return () => clearTimeout(timer);
+    }, [step]);
     const advance = (answers: IntroDraft) => { cancelHop(); if (step === total) finish(answers); else change({ ...answers, step: step + 1 }); };
     const choose = (value: typeof options[number]) => {
-        if (busy || hop.current) return;
+        if (busy || hop.current || !settled.current) return;
         const answers: IntroDraft = { ...draft, [field]: value };
         change(answers);
         hop.current = setTimeout(() => advance(answers), ANSWER_HOLD_MS);
@@ -82,7 +90,7 @@ export function IntroSteps({ draft, busy, error, change, finish, skip }: {
             </View>
             {error ? <Text accessibilityRole="alert">{error}</Text> : null}
             {error && selected ? <Button disabled={busy} label={t('recovery.retry')} onPress={() => advance(draft)} /> : null}
-            <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => { cancelHop(); skip(); }} />
+            <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => { if (!settled.current) return; cancelHop(); skip(); }} />
         </ScrollView>
     </View>;
 }

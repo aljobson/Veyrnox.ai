@@ -44,8 +44,11 @@ const windowDimensions = jest.spyOn(require('react-native'), 'useWindowDimension
 const buttons = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' || n.props.accessibilityRole === 'radio');
 const labelled = (label: string) => buttons().find(n => n.props.accessibilityLabel === label);
 const hasText = (text: string) => root.container.queryAll(n => n.children.includes(text)).length > 0;
-// A chosen answer holds for a beat (so its tick shows) before the next question; the timers are advanced past it.
-const press = async (label: string) => { await act(async () => { labelled(label)!.props.onClick(event); jest.advanceTimersByTime(400); }); };
+// A chosen answer holds for a beat (so its tick shows) before the next question, which takes taps a beat after it opens.
+const press = async (label: string) => {
+    await act(async () => { labelled(label)!.props.onClick(event); jest.advanceTimersByTime(400); });
+    await act(async () => { jest.advanceTimersByTime(400); });
+};
 const skip = () => press(t('create.firstGoal.skip'));
 
 beforeEach(async () => {

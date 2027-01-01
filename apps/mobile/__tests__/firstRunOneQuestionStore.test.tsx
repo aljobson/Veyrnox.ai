@@ -136,8 +136,9 @@ describe('the signed-out screen', () => {
     const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
     const press = async (label: string, link = false) => {
         const node = root.container.queryAll(n => (link ? n.props.accessibilityRole === 'link' : n.props.accessibilityRole === 'button' || n.props.accessibilityRole === 'radio') && n.props.accessibilityLabel === label)[0];
-        // A chosen answer holds for a beat before the next question, so the clock is moved past it.
+        // A chosen answer holds for a beat before the next question, and that question takes taps a beat after it opens.
         await act(async () => { node.props.onClick(event); await jest.advanceTimersByTimeAsync(400); });
+        await act(async () => { await jest.advanceTimersByTimeAsync(400); });
     };
     const mount = async () => { await act(async () => { root.render(<PreAuthOneQuestion />); await Promise.resolve(); }); };
     const stored = () => JSON.parse(mockDisk.get(PRE_AUTH_ONBOARDING_SLOT)!);
@@ -184,6 +185,27 @@ describe('the signed-out screen', () => {
         expect(stored()).toMatchObject({ goal: edit ? 'edit' : choice, role: 'creator', destination: 'tiktok', completed: true, pending: true });
         expect(stored()).not.toHaveProperty('preset');
         if (edit) expect(stored().route).toBe(choice === 'editMusic' ? '/beats' : '/editor');
+    });
+
+    test('the second half of a double tap never answers or skips the page that just opened', async () => {
+        const tapAfter = async (ms: number, label: string) => {
+            await act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+            await act(async () => { root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label)[0].props.onClick(event); });
+        };
+        const settle = () => act(async () => { await jest.advanceTimersByTimeAsync(1000); });
+        await mount();
+        await tapAfter(0, t('create.firstGoal.image'));
+        await tapAfter(150, t('onboarding.intro.creator'));
+        await settle();
+        expect(hasText(t('onboarding.role.title'))).toBe(true);
+        await tapAfter(0, t('onboarding.intro.creator'));
+        await tapAfter(300, 'TikTok · 9:16');
+        await tapAfter(50, t('create.firstGoal.skip'));
+        await settle();
+        expect(hasText(t('onboarding.intro.where'))).toBe(true);
+        expect(mockReplace).not.toHaveBeenCalled();
+        await press('TikTok · 9:16');
+        expect(hasText(t('paywallOffer.title'))).toBe(true);
     });
 
     const failSlowly = () => jest.mocked(SecureStore.setItemAsync)

@@ -36,9 +36,11 @@ test.each([1, 2, 3])('step %i gives each answer the next card colour', async ste
 describe('an answer moves on by itself', () => {
     const change = jest.fn(), finish = jest.fn(), skip = jest.fn();
     const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
-    const render = (draft: IntroDraft, error?: string) => act(async () => root.render(
+    const open = (draft: IntroDraft, error?: string) => act(async () => root.render(
         <IntroSteps draft={draft} busy={false} error={error} change={change} finish={finish} skip={skip} />,
     ));
+    // A question that has been on screen long enough to be read.
+    const render = async (draft: IntroDraft, error?: string) => { await open(draft, error); await pass(400); };
     const answer = (label: string) => root.container.queryAll(n => n.type === 'OnboardingChoice' && n.props.label === label)[0];
     const button = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label)[0];
     const pass = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
@@ -78,6 +80,24 @@ describe('an answer moves on by itself', () => {
         await act(async () => { answer(t('onboarding.intro.creator')).props.onPress(); answer(t('onboarding.intro.pro')).props.onPress(); });
         await pass(400);
         expect(change.mock.calls.map(([next]) => [next.role, next.step])).toEqual([['creator', 1], ['creator', 2]]);
+    });
+
+    test('a question that has only just opened ignores taps, so a double tap on the page before never answers or skips it', async () => {
+        const tapBoth = () => act(async () => { answer(t('create.firstRun.dest.private')).props.onPress(); button(t('create.firstGoal.skip')).props.onClick(event); });
+        await open(last);
+        await pass(250);
+        await tapBoth();
+        await pass(1000);
+        expect(change).not.toHaveBeenCalled();
+        expect(finish).not.toHaveBeenCalled();
+        expect(skip).not.toHaveBeenCalled();
+        // Each new question starts its own pause.
+        await open({ ...role, choice: 'video', goal: 'video', step: 3 });
+        await act(async () => answer(t('onboarding.intro.story')).props.onPress());
+        expect(change).not.toHaveBeenCalled();
+        await pass(400);
+        await act(async () => answer(t('onboarding.intro.story')).props.onPress());
+        expect(change).toHaveBeenCalledTimes(1);
     });
 
     test('tapping the answer already chosen moves on, so coming Back never gets stuck', async () => {
