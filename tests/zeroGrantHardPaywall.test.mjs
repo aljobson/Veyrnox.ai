@@ -17,9 +17,8 @@ test('the database migration provisions accounts without minting free value', ()
   assert.doesNotMatch(sql, /DELETE FROM public\.(credit_ledger|credit_balances)/);
 });
 
-test('the server allowance switch and compatibility endpoint are permanently off', () => {
+test('the free-allowance switch and compatibility endpoint are permanently off', () => {
   assert.match(read('../lib/freeJob.js'), /freeAllowanceOn = \(\) => false/);
-  assert.match(read('../lib/checkin.js'), /checkinEnabled = \(\) => false/);
   const route = read('../app/api/v1/free-allowance/route.js');
   assert.match(route, /enabled: false, left: \{\}/);
   assert.doesNotMatch(route, /free_allowance_per_day|rpc\(/);
@@ -33,14 +32,6 @@ test('mobile authentication and the hard paywall contain no starter offer', () =
   const gate = read('../apps/mobile/src/components/HardPaywallGate.tsx');
   assert.match(gate, /t\('credits\.hardPaywall\.paidBody'\)/);
   assert.doesNotMatch(gate, /credits\.hardPaywall\.bodyFree|HARD_PAYWALL_STARTER_CREDITS/);
-  assert.doesNotMatch(read('../apps/mobile/src/app/(app)/_layout.tsx'), /CheckInModal/);
-  assert.doesNotMatch(read('../apps/mobile/src/app/(app)/credits.tsx'), /CheckInEntry/);
-  assert.doesNotMatch(read('../apps/mobile/src/app/(app)/(tabs)/index.tsx'), /CheckInEntry/);
-});
-
-test('daily reward surfaces are absent from the web shell and credits page', () => {
-  assert.doesNotMatch(read('../app/veyrnox/app/template.js'), /CheckInHost/);
-  assert.doesNotMatch(read('../app/veyrnox/app/credits/page.js'), /CheckInEntry/);
 });
 
 test('paid-only copy is explicit on web and mobile', () => {

@@ -47,6 +47,12 @@ export function createErrorMessage(errorCode: string | null | undefined, refunde
 // it is only used once the job is REFUNDED; before that the screen's own fallback stands.
 const STEP_ERROR_KEYS: Readonly<Record<string, string>> = { merge_failed: 'job.err.merge_failed' };
 
+/** A failed job with no message of its own. It says the credits are back only once the job itself is REFUNDED. */
+export function failedJobFallback(job: { refunded?: boolean; credits?: number }): string {
+    if (job.refunded === true) return t('job.failed');
+    return t((job.credits ?? 0) > 0 ? 'job.failedPending' : 'job.failedPlain');
+}
+
 export function failedJobMessage(errorCode: string | null | undefined, refunded?: boolean, fallback = t('library.status.failed')): string {
     // Cancellation retains each screen's existing cancellation/refund presentation.
     const stepKey = errorCode ? STEP_ERROR_KEYS[errorCode] : undefined;

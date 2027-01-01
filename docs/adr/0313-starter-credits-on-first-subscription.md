@@ -72,7 +72,7 @@ Options considered for point 4 and 6:
 
 Owner, in chat: "Give trial credits". Migration 0659 had set every free grant to zero, so a person on the 3-day App Store trial had a plan and nothing to create with.
 
-- **One path is opened.** `apply_store_generation_event` calls `grant_store_trial_credits` for an `initial_purchase_trial`. Sign-up, confirmation, a paid subscription, a Stripe trial and the daily check-in still mint nothing, and the 0659 constraints stay.
+- **One path is opened.** `apply_store_generation_event` calls `grant_store_trial_credits` for an `initial_purchase_trial`. Sign-up, confirmation, a paid subscription, a Stripe trial and the daily check-in still mint nothing, and the 0659 constraints stay. (The check-in pays paying members again since 2027-01-01: ADR-0257 amendment 2.)
 - **The amount is data.** `store_trial_credit_config.credits`, 0 to 100, ships 0. Only `set_store_trial_credits(n)` (service_role) changes it; 0 turns it off. Owner decision, 2026-12-24: 50. It is set after the migration is applied and before store sales open.
 - **Ordinary Free Credits.** Reason `grant:signup`, `free_delta` equal to `delta`: free-first spending, 90-day expiry and `reconcile_free_credits()` apply unchanged. One grant per account, ever. An account that had a sign-up grant, is Frozen or deleted, or has an erased email gets none.
 - **The paywall says what the server gives.** The public plan list returns `store_trial_credits`; the app names the credits only when it is above 0, and says they are for people who have not had free credits before.

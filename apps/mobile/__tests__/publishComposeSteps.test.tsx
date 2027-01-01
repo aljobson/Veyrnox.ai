@@ -78,7 +78,6 @@ test('Back returns to the content and keeps the caption and the account', async 
     expect(mockGuard.on).toBe(true);
     const repeat = await goBack();
     expect(repeat).not.toHaveBeenCalled(); expect(pickerHidden()).toBe(false); expect(setupShown()).toBe(false);
-    expect(mockGuard.on).toBe(false);
     await press(root, t('publishCompose.next'));
     const caption = root.container.queryAll(node => node.props.accessibilityLabel === t('publish.caption'))[0];
     expect(caption.props.value).toBe('Kept');
@@ -95,6 +94,76 @@ test('leaving the screen any other way is let through', async () => {
     await start(); await tap('Creation one');
     const repeat = await goBack('POP_TO_TOP');
     expect(repeat).toHaveBeenCalledTimes(1);
+});
+describe('leaving with a caption that is not saved', () => {
+    const question = () => alert.mock.calls.at(-1)!;
+    const answer = async (label: string) => { await act(async () => question()[2].find((b: { text: string }) => b.text === label).onPress?.()); };
+    const write = async () => { await start(); await tap('Creation one'); await input(root, t('publish.caption'), 'Hours of work'); };
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+    test('asks before the page closes, and Keep editing stays', async () => {
+        await write(); await goBack();
+        expect(mockGuard.on).toBe(true);
+        const repeat = await goBack();
+        expect(question().slice(0, 2)).toEqual([t('compose.leaveTitle'), t('compose.unsaved')]);
+        await answer(t('projectDocument.keepEditing'));
+        await act(async () => { jest.runAllTimers(); });
+        expect(repeat).not.toHaveBeenCalled();
+    });
+    test('Discard leaves', async () => {
+        await write(); await goBack();
+        const repeat = await goBack(); await answer(t('editor.discard'));
+        await act(async () => { jest.advanceTimersByTime(0); });
+        expect(repeat).toHaveBeenCalledTimes(1); expect(mockDocs.size).toBe(0);
+    });
+    test('Save keeps the caption as a private draft and then leaves', async () => {
+        await write(); await goBack();
+        const repeat = await goBack(); await answer(t('compose.save'));
+        await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+        expect([...mockDocs.values()].map(raw => JSON.parse(raw).text)).toEqual(['Hours of work']);
+        expect(repeat).toHaveBeenCalledTimes(1);
+    });
+    test('a save that fails stays on the page with the caption', async () => {
+        await write(); await goBack();
+        const repeat = await goBack();
+        const set = jest.spyOn(mockDocs, 'set').mockImplementation(() => { throw new Error('disk'); });
+        await answer(t('compose.save'));
+        await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+        set.mockRestore();
+        expect(repeat).not.toHaveBeenCalled(); expect(question()[0]).toBe(t('compose.draftError')); expect(mockGuard.on).toBe(true);
+    });
+    test('another way out, such as a tab, asks too', async () => {
+        await write();
+        const repeat = await goBack('POP_TO_TOP');
+        expect(repeat).not.toHaveBeenCalled(); expect(question()[0]).toBe(t('compose.leaveTitle'));
+    });
+    test('Publish this asks on its first Back, because that Back closes the page', async () => {
+        mockParams = { jobId: 'one' }; await start(); await input(root, t('publish.caption'), 'Hours of work');
+        const repeat = await goBack();
+        expect(repeat).not.toHaveBeenCalled(); expect(question()[0]).toBe(t('compose.leaveTitle'));
+    });
+    test('a saved caption leaves without a question, and a later change asks again', async () => {
+        await write(); await press(root, t('compose.save')); await goBack();
+        expect(mockGuard.on).toBe(false);
+        await press(root, t('publishCompose.next')); await input(root, t('publish.caption'), 'Changed'); await goBack();
+        expect(mockGuard.on).toBe(true);
+    });
+    test('deleting the draft makes the caption on screen the only copy, so leaving asks again', async () => {
+        await write(); await press(root, t('compose.save')); await goBack();
+        expect(mockGuard.on).toBe(false);
+        await press(root, t('compose.delete')); await answer(t('compose.delete'));
+        expect(mockDocs.size).toBe(0); expect(mockGuard.on).toBe(true);
+    });
+    test('Save is not offered while a file is still uploading', async () => {
+        await write(); await goBack();
+        await act(async () => mockPanel.onBusyChange!(true));
+        await goBack('POP_TO_TOP');
+        expect(question()[2].map((b: { text: string }) => b.text)).toEqual([t('projectDocument.keepEditing'), t('editor.discard')]);
+    });
+    test('spaces alone are not work', async () => {
+        await start(); await tap('Creation one'); await input(root, t('publish.caption'), '   '); await goBack();
+        expect(mockGuard.on).toBe(false);
+    });
 });
 test('Back is a step again when the page did not leave after all', async () => {
     await start(); await tap('Creation one');

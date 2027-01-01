@@ -38,6 +38,12 @@ export async function checkinConcurrency(url) {
             await a.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
             const id = (await a.query('SELECT id FROM public.users WHERE auth_id=$1', [auth])).rows[0].id;
             assert.notEqual(id, auth);
+            await a.query(`WITH s AS (INSERT INTO public.credit_subscriptions
+                (user_id,plan_id,idempotency_key,price_usd_cents,credits,consent_version,status,current_period_end)
+                SELECT $1,p.id,$2,p.price_usd_cents,p.credits,'terms-v1','active',now()+interval '20 days'
+                FROM public.credit_subscription_plans p ORDER BY p.id LIMIT 1 RETURNING id)
+                INSERT INTO public.credit_subscription_events(subscription_id,stripe_event_id,type,status,occurred_at)
+                SELECT id,$3,'invoice.paid','granted',now() FROM s`, [id, randomUUID(), `evt_${randomUUID().replaceAll('-', '')}`]);
             const balance = (await a.query('SELECT balance FROM public.credit_balances WHERE user_id=$1', [id])).rows[0].balance;
             return { auth, id, balance };
         }
@@ -69,6 +75,7 @@ export async function checkinConcurrency(url) {
 
         for (const action of ['freeze', 'erase']) {
             const u = await person();
+            if (action === 'erase') await a.query('UPDATE public.credit_subscriptions SET cancel_at_period_end=true WHERE user_id=$1', [u.id]); // a renewing plan blocks deletion
             const prep = action === 'erase' ? (await a.query('SELECT public.prepare_account_deletion($1) AS r', [u.auth])).rows[0].r : null;
             await a.query('BEGIN');
             await a.query('SELECT 1 FROM public.users WHERE id=$1 FOR UPDATE', [u.id]);

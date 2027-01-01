@@ -12,9 +12,15 @@ export type CheckinStatus = {
 export type CheckinClaim = {
     ok: true; already_claimed: boolean; streak: number; day: number; credits: number; balance_after: number;
 };
+// A person without a paid plan has no check-in: the same as the feature being off.
+const isNotEligible = (value: unknown): boolean => typeof value === 'object' && value !== null && (value as { eligible?: unknown }).eligible === false;
+/** A claim refused for the account itself (frozen, held, or no paid plan any more): the check-in goes away, with nothing to retry. */
+export const isCheckinRefusal = (err: unknown): boolean =>
+    err instanceof ApiError && err.status === 403 && (err.code === 'account_unavailable' || err.code === 'membership_required');
 export async function getCheckinStatus(api: ApiClient): Promise<CheckinStatus | null> {
     try {
         const result = await api.request<unknown>('/api/v1/checkin');
+        if (isNotEligible(result)) return null;
         if (!isCheckinStatus(result)) throw new ApiError(200, 'bad_response');
         return result;
     }

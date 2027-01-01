@@ -3,16 +3,17 @@ import { isCheckinStatus } from '../lib/responseShapes';
 import { Text as StatusText } from './ui/Text';
 import { Icon } from './ui/Icon';
 import { useFirstRunPending } from '../lib/firstRunPending';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'expo-router';
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
+import { useBilling } from '../billing/BillingProvider';
 import { appStorage, getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { celebrateMoment } from '../lib/veyMotion';
-import { claimCheckin, checkinErrorKey, type CheckinStatus } from '../lib/checkin';
+import { claimCheckin, checkinErrorKey, isCheckinRefusal, type CheckinStatus } from '../lib/checkin';
 import { announceCheckin, onCheckinOpenRequest } from '../lib/checkinEntry';
 import { checkinStatusReader } from '../lib/checkinStatus';
-import { ApiError, type ApiClient } from '../lib/api';
+import { type ApiClient } from '../lib/api';
 import { touchTarget } from '../lib/a11y';
 import { plural, t } from '../lib/i18n';
 import { checkinRouteEligible, holdCheckinDialog } from '../lib/checkinVisibility';
@@ -46,12 +47,18 @@ function CheckInForUser({ owner, api }: { owner: string; api: ApiClient }) {
     const onRoute = checkinRouteEligible(usePathname());
     // Before a new account's first result only the invitation waits (ADR-0380). Opening it by hand and claiming never do.
     const held = useOptionalPromptsHeld();
+    // The server itself has the plan, so its answer about the check-in can have changed.
+    const { generationConfirmed, publishConfirmed } = useBilling();
+    const member = generationConfirmed || publishConfirmed;
+    const wasMember = useRef(member);
     const open = asked || (due && onRoute && !held);
     const setOpen = (value: boolean) => { setDue(value); setAsked(value); };
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     useEffect(() => {
         let live = true;
+        if (member && !wasMember.current) reader.renew();
+        wasMember.current = member;
         async function load() {
             try {
                 const next = await reader.read();
@@ -66,7 +73,7 @@ function CheckInForUser({ owner, api }: { owner: string; api: ApiClient }) {
         const sub = AppState.addEventListener('change', state => { if (state === 'active') poll(); });
         const timer = setInterval(poll, 60_000);
         return () => { live = false; sub.remove(); clearInterval(timer); };
-    }, [reader, owner]);
+    }, [reader, owner, member]);
     useEffect(() => onCheckinOpenRequest(() => {
         if (owner !== getCacheUser()) return;
         const next = reader.peek();
@@ -92,7 +99,7 @@ function CheckInForUser({ owner, api }: { owner: string; api: ApiClient }) {
             }
         } catch (err) {
             if (owner !== getCacheUser()) return;
-            if (err instanceof ApiError && err.status === 403 && err.code === 'account_unavailable') {
+            if (isCheckinRefusal(err)) {
                 reader.stop(); announceCheckin(owner, null); setOpen(false); setStatus(null);
             } else setError(checkinErrorKey(err));
         }

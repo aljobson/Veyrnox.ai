@@ -119,6 +119,9 @@ function underLease<T>(kind: NativeLease['kind'], lease: NativeLease | undefined
     return run().finally(() => releaseNative(own));
 }
 
+// Waits before each repeat of a failed purchase setup. After the last one, a return to the app or a store screen tries again.
+const BIND_RETRY_MS: readonly number[] = [2_000, 5_000, 15_000, 60_000];
+
 const PAYMENT_PENDING = '20'; // RevenueCat PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR (Ask to Buy, deferred payment)
 export { storeChargedNothing };
 const isPaymentPending = (err: unknown) => (err as { code?: unknown } | null)?.code === PAYMENT_PENDING;
@@ -169,6 +172,9 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     const loggedIn = useRef(false);
     const bound = useRef<{ gen: number } | null>(null);
     const identityChain = useRef(Promise.resolve());
+    const binding = useRef<object | null>(null);
+    const bindRetries = useRef({ gen: -1, used: 0 });
+    const [bindAttempt, setBindAttempt] = useState(0);
     const [sales, setSales] = useState({ gen: -1, open: false });
     const salesRead = useRef(0);
     const salesOpen = sales.gen === generation && sales.open;
@@ -193,8 +199,15 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     const refreshSales = useCallback(async () => {
         const task = beginSessionTask();
         if (!ENABLED || !API_KEY || authStatus !== 'signedIn' || !task.current()) return false;
-        try { return (await readCustomer(task)).sales_open === true; }
-        catch { return false; }
+        try {
+            const open = (await readCustomer(task)).sales_open === true;
+            // The server answers again, but the setup that failed earlier left the store without this account.
+            if (task.current() && configured.current && bound.current?.gen !== task.gen && !binding.current) {
+                bindRetries.current = { gen: task.gen, used: 0 };
+                setBindAttempt(count => count + 1);
+            }
+            return open;
+        } catch { return false; }
     }, [authStatus, beginSessionTask, readCustomer]);
 
     const ensureSalesOpen = useCallback(async (task: SessionTask) => {
@@ -370,15 +383,30 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         const task = beginSessionTask();
         if (task.gen !== generation || !task.current() || !ENABLED || !API_KEY || !configured.current) return;
         let cancelled = false;
+        let retry: ReturnType<typeof setTimeout> | undefined;
         const live = () => !cancelled && task.current();
+        const run = {};
+        const settle = () => { if (binding.current === run) binding.current = null; };
+        const failed = (err: unknown) => {
+            settle();
+            if (!live() || isAccountChanged(err)) return;
+            setStore({ ...emptyStore(task.gen), resolved: true });
+            if (err instanceof ApiError && err.status === 404) return;
+            console.warn('[billing] customer id failed');
+            // Only a retry that runs is counted: at launch this effect runs again when the offerings arrive.
+            const used = bindRetries.current.gen === task.gen ? bindRetries.current.used : 0;
+            if (authStatus !== 'signedIn' || used >= BIND_RETRY_MS.length) return;
+            retry = setTimeout(() => {
+                if (!live()) return;
+                bindRetries.current = { gen: task.gen, used: used + 1 };
+                setBindAttempt(attempt => attempt + 1);
+            }, BIND_RETRY_MS[used]);
+        };
         const enqueue = (step: () => Promise<void>) => {
-            identityChain.current = identityChain.current.then(step).catch(err => {
-                if (!live() || isAccountChanged(err)) return;
-                setStore({ ...emptyStore(task.gen), resolved: true });
-                if (!(err instanceof ApiError && err.status === 404)) console.warn('[billing] customer id failed');
-            });
+            identityChain.current = identityChain.current.then(step).then(settle, failed);
         };
         if (authStatus === 'signedIn') {
+            binding.current = run;
             void readCustomer(task).then(({ rc_customer_id }) => {
                 if (!live()) return;
                 enqueue(async () => {
@@ -388,14 +416,11 @@ export function BillingProvider({ children }: { children: ReactNode }) {
                     loggedIn.current = true;
                     if (!live()) return;
                     bound.current = { gen: task.gen };
+                    bindRetries.current = { gen: task.gen, used: 0 };
                     setStore(storeInfo(task.gen, customerInfo));
                     reconcile(task.user, customerInfo);
                 });
-            }).catch(err => {
-                if (!live() || isAccountChanged(err)) return;
-                setStore({ ...emptyStore(task.gen), resolved: true });
-                if (!(err instanceof ApiError && err.status === 404)) console.warn('[billing] customer id failed');
-            });
+            }).catch(failed);
         } else {
             setStore(emptyStore(task.gen));
             enqueue(async () => {
@@ -407,8 +432,8 @@ export function BillingProvider({ children }: { children: ReactNode }) {
                 }
             });
         }
-        return () => { cancelled = true; };
-    }, [authStatus, readCustomer, status, generation, beginSessionTask, reconcile]);
+        return () => { cancelled = true; clearTimeout(retry); settle(); };
+    }, [authStatus, readCustomer, status, generation, beginSessionTask, reconcile, bindAttempt]);
 
     // Website and other-store access is owned by the same rendered generation.
     useEffect(() => {

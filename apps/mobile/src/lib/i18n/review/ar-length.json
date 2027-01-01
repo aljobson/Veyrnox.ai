@@ -630,6 +630,12 @@
     "ratio": 1.71
   },
   {
+    "id": "compose.leaveTitle",
+    "english": "Leave this post?",
+    "translation": "هل تريد مغادرة هذا المنشور؟",
+    "ratio": 1.69
+  },
+  {
     "id": "compose.queue",
     "english": "Next queue slot",
     "translation": "الموعد التالي في قائمة الانتظار",
