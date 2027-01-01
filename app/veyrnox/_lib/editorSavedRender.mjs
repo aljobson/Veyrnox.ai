@@ -1,4 +1,5 @@
-import { EDITOR_RENDER_MAX_BYTES } from './editorDelivery.mjs';
+// A finished 4K cloud export can be this large (ADR-0261). A save from the browser stays at EDITOR_RENDER_MAX_BYTES.
+const SAVED_RENDER_MAX_BYTES = 50 * 1024 * 1024;
 const HOSTS = new Set(['fb18d9f7052afbea5a5e0eae69948af2.r2.cloudflarestorage.com', 'fb18d9f7052afbea5a5e0eae69948af2.eu.r2.cloudflarestorage.com']);
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 /** Read a fresh owned link, stream within the saved byte count and verify its hash. */
@@ -10,7 +11,7 @@ export async function loadSavedRender(call, row, { signal, fetchBytes = fetch, s
     try { url = new URL(asset.url); } catch { throw new Error('The saved video link is invalid.'); }
     if (url.protocol !== 'https:' || url.username || url.password || url.port
         || !HOSTS.has(url.hostname)
-        || asset.mime_type !== 'video/mp4' || !Number.isSafeInteger(asset.size_bytes) || asset.size_bytes < 1 || asset.size_bytes > EDITOR_RENDER_MAX_BYTES
+        || asset.mime_type !== 'video/mp4' || !Number.isSafeInteger(asset.size_bytes) || asset.size_bytes < 1 || asset.size_bytes > SAVED_RENDER_MAX_BYTES
         || !/^[a-f0-9]{64}$/.test(asset.sha256 || '')) throw new Error('The saved video metadata is invalid.');
     signal?.throwIfAborted();
     const response = await fetchBytes(url.href, { credentials: 'omit', redirect: 'error', signal });

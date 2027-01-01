@@ -177,3 +177,11 @@ test('quote for local ids equals remapped document, with identical seconds and r
     const a = await quote(f.local), b = await quote(remapRenderDocument(f.local, new Map([['local-1', `u-${id}`]])));
     assert.equal(a.status, 200); assert.equal(b.status, 200); assert.deepEqual(await a.json(), await b.json()); assert.deepEqual(calls[0], calls[1]);
 });
+
+test('the cloud copy drops an emptied speed curve, which means a constant speed, and keeps a real one', () => {
+    const curve = [{ frame: 0, rate: 1 }, { frame: 30, rate: 2 }], clip = { id: 'v1', mediaId: 'j-1', rate: 1 };
+    const saved = { timeline: { media: { 'j-1': { id: 'j-1' } }, video: [{ ...clip, speedCurve: [] }, { ...clip, speedCurve: curve }], audio: [{ ...clip, speedCurve: [] }] } };
+    const before = structuredClone(saved), { video, audio } = exportDocument(saved).timeline;
+    assert.deepEqual(video, [clip, { ...clip, speedCurve: curve }]); assert.deepEqual(audio, [clip]);
+    assert.deepEqual(saved, before);
+});

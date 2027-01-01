@@ -5,6 +5,7 @@ import { advancedAudioMixClips } from '../app/veyrnox/_lib/editorAdvancedAudioCo
 import { peakNormalizeChannels } from '../app/veyrnox/_lib/editorAudioOutput.mjs';
 import { AUDIO_EFFECT_DEFAULTS } from '../app/veyrnox/_lib/editorAudioEffects.mjs';
 import { AUDIO_DEFAULTS } from '../app/veyrnox/_lib/editorAudioSettings.mjs';
+import { addSequenceClip, emptySequence, setSequenceRate } from '../app/veyrnox/_lib/editorSequence.mjs';
 
 const timeline = (clip, fps = 30) => ({
     schemaVersion: 3, fps, media: { source: { id: 'source', kind: 'video', frames: 600, hasAudio: true } },
@@ -24,6 +25,18 @@ test('advanced native audio transport preserves canonical frame-domain settings 
         speedCurve, audioProcessing, audioEffects, pan: -.4, eq: { low: 2, mid: -1, high: 3 } });
     assert.deepEqual(advancedAudioMixClips(timeline({}))[0].audioProcessing, AUDIO_DEFAULTS);
     assert.deepEqual(advancedAudioMixClips(timeline({}))[0].audioEffects, AUDIO_EFFECT_DEFAULTS);
+});
+
+test('a constant speed change sends its rate and no speed curve, because the phone exporter refuses an empty one', () => {
+    let source = emptySequence();
+    source = { ...source, media: { source: { id: 'source', kind: 'video', frames: 600, name: 'Clip', hasAudio: true, width: 1920, height: 1080 } } };
+    source = addSequenceClip(source, 'video', 'source', { start: 0, in: 0, len: 60 });
+    const sped = setSequenceRate(source, 'video', source.video[0].id, 2);
+    assert.equal(sped.error, undefined);
+    assert.deepEqual(sped.video[0].speedCurve, [], 'the editor clears the curve with an empty list');
+    const [clip] = advancedAudioMixClips(sped);
+    assert.equal(clip.rate, 2);
+    assert.equal(clip.speedCurve, undefined);
 });
 
 test('advanced native audio transport follows audible tracks and retains the canonical transition tail', () => {

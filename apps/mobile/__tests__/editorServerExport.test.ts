@@ -52,6 +52,21 @@ test('blocks an overlong clip and unverified source', () => {
     expect(exportCopy(fixture(`l-${id}`, 121), { [`l-${id}`]: file }).blocked[0].reason).toBe('clipLongerThanFile');
     expect(exportCopy(fixture(), { [`l-${id}`]: { ...file, verified: undefined } }).blocked[0].reason).toBe('durationUnknown');
 });
+test.each([241, 242])('a Library clip of %s frames still exports when this phone reads its file as 240', len => {
+    const media = `j-${id}`, result = exportCopy(fixture(media, len), {}, { [media]: 8 });
+    expect(result.blocked).toEqual([]);
+    const tl = result.document.timeline as Timeline;
+    expect(tl.video[0].len).toBe(len); expect(tl.media[media].frames).toBe(len);
+});
+test('a Library clip well past the end of its file is still blocked', () => {
+    const media = `j-${id}`;
+    expect(exportCopy(fixture(media, 243), {}, { [media]: 8 }).blocked[0].reason).toBe('clipLongerThanFile');
+});
+test('an emptied speed curve is not an edit, so it is left out of the cloud copy', () => {
+    const saved = fixture(); Object.assign((saved.timeline as Timeline).video[0], { rate: 1, speedCurve: [] });
+    const clip = (exportCopy(saved, { [`l-${id}`]: file }).document.timeline as Timeline).video[0];
+    expect(clip).not.toHaveProperty('speedCurve'); expect(clip).not.toHaveProperty('rate');
+});
 test.each([['j', 'audio', 'audio/mpeg', '/jobs/'], ['j', 'video', 'video/mp4', '/jobs/'], ['e', 'video', 'video/mp4', '/editor-renders/'], ['f', 'video', 'video/mp4', '/masters/']])('resolves %s %s source links', async (prefix, kind, mime, path) => {
     const request = jest.fn().mockResolvedValue({ url: 'https://files.test/source', mime_type: mime });
     expect(await exportSourceLink({ request } as unknown as ApiClient, { id: `${prefix}-${id}`, kind })).toBe('https://files.test/source'); expect(request.mock.calls[0][0]).toContain(path);

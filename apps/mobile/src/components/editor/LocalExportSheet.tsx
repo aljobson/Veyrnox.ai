@@ -28,9 +28,10 @@ import { Button as UiButton, Chip, Icon, Text as UiText } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { optionalEditorMediaModule } from '../../lib/editorMedia/native';
 import { holdEditorWorker } from '../../lib/editorMedia/turns';
+import type { EditorServerExportResolution } from '../../lib/editorExportPreferences';
 
 type Props = { visible: boolean; api: Pick<ApiClient, 'request'>; account: string; projectId: string; revision: number; timeline: Timeline; canvas: Canvas;
-    localMediaUris: Readonly<Record<string, string>>; onClose(): void; onCloud(): void; onPublish?(): void; onPrepare(): Promise<number | null | 'failed'>;
+    localMediaUris: Readonly<Record<string, string>>; onClose(): void; onCloud(resolution?: EditorServerExportResolution): void; onPublish?(): void; onPrepare(): Promise<number | null | 'failed'>;
     onCommit(credits: number): Promise<number | null>; onBeginDelivery?(): Promise<number | null>; deliveryKey?(): string | undefined; onFinalize(key?: string): Promise<number | null>; onCancel(key?: string): Promise<boolean> };
 type Phase = 'idle' | 'exporting' | 'verifying' | 'done' | 'error';
 type Output = 'video' | 'audio';
@@ -311,11 +312,13 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
         return { ...frozen, abort, task, expectedCredits, key: deliveryKey?.() };
     };
     const cloudIsPrimary = output === 'video' && !onPhone.includes(resolution);
+    // Sizes are on show for video only, so a sound export leaves the cloud screen on its own last size.
+    const cloudResolution: EditorServerExportResolution | undefined = output === 'audio' ? undefined : resolution === '4k' ? '2160p' : resolution;
     const start = async () => {
         if (controller.current || starting.current || confirming || detached.has(scope)) return;
         // A size that this phone cannot make goes to the server encoder, instead of silently
         // writing a smaller file while the sheet still names the larger one.
-        if (cloudIsPrimary) { onCloud(); return; }
+        if (cloudIsPrimary) { onCloud(cloudResolution); return; }
         // One press at a time, from the fee question until the export has its controller.
         starting.current = true;
         // The fee saves the document, and that starts new sound reads. They wait until the export ends.
@@ -407,7 +410,7 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
         lastIdentity.current = exportIdentity; lastContentIdentity.current = contentIdentity;
         clearExport();
     };
-    const openCloud = () => { if (locked()) return; dropUnsettled(); onCloud(); };
+    const openCloud = () => { if (locked()) return; dropUnsettled(); onCloud(cloudResolution); };
     const onReadyScreen = phase === 'idle' || phase === 'error' && pendingCredits === null;
     // Publish starts from Photos, so it comes after the save. By then any fee is settled.
     const publishOpen = usePublishTakesPhoneFiles(api, phase === 'done' && artifact?.kind === 'mp4');

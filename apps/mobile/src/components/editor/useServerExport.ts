@@ -25,14 +25,14 @@ export type ExportRouter = { push(path: never): void };
 export type ServerExportProps = {
     api: ApiClient; router: ExportRouter; now?: () => number; projectId: string; name: string; document: ProjectDocument;
     localMediaUris?: Readonly<Record<string, string>>;
-    dirty: boolean; visible: boolean; onOpen(): void; onClose(): void; onFallback(): void;
+    dirty: boolean; visible: boolean; requestedResolution: ExportBody['resolution'] | undefined; onOpen(): void; onClose(): void; onFallback(): void;
 };
 type Phase = 'idle' | 'preparing' | 'quoted' | 'uploading' | 'sending' | 'rendering' | 'done' | 'failed' | 'error';
 type Quote = { credits: number; seconds: number; resolution: ExportBody['resolution']; max_seconds: number };
 type Snapshot = { document: ProjectDocument; resolution: ExportBody['resolution']; label: string };
 export const SERVER_EXPORT_RESOLUTIONS = ['2160p', '1080p', '720p'] as const satisfies readonly ExportBody['resolution'][];
 export function useServerExport(props: ServerExportProps) {
-    const { api, router, projectId, document, dirty, visible, now = Date.now } = props;
+    const { api, router, projectId, document, dirty, visible, requestedResolution, now = Date.now } = props;
     const { enabled: progressNotificationsEnabled } = usePush();
     const latest = useRef(props); latest.current = props;
     const [phase, setPhase] = useState<Phase>('idle');
@@ -140,7 +140,7 @@ export function useServerExport(props: ServerExportProps) {
         if (busy.current || attempt.current || !current()) return;
         const token = ++generation.current;
         const live = () => current() && token === generation.current;
-        setPhase('preparing'); setMessage(null); setQuote(null); setBlocked([]);
+        setResolution(selected); setPreferencesReady(true); setPhase('preparing'); setMessage(null); setQuote(null); setBlocked([]);
         try {
             requireOnline();
             if (exportUnavailable()) { latest.current.onClose(); latest.current.onFallback(); return; }
@@ -173,9 +173,12 @@ export function useServerExport(props: ServerExportProps) {
         }
     }
     useEffect(() => {
-        if (visible && preferencesReady && phase === 'idle') void prepare();
+        if (!visible || phase !== 'idle') return;
+        // The size picked on the Export sheet wins over the last one used here.
+        if (requestedResolution) { preferenceGeneration.current++; void prepare(requestedResolution); }
+        else if (preferencesReady) void prepare();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [visible, preferencesReady, phase]);
+    }, [visible, preferencesReady, phase, requestedResolution]);
     useEffect(() => {
         if (!attempt.current && snapshot.current && exportIdentity(document) !== identity.current) {
             generation.current++; activeFile.current?.abort(); snapshot.current = null; setQuote(null);
@@ -283,7 +286,7 @@ export function useServerExport(props: ServerExportProps) {
         } catch (error) { if (current()) setMessage(exportError(error)); }
     }
     function close() { generation.current++; activeFile.current?.abort(); if (!attempt.current && (!job || job.phase !== 'rendering')) { setPhase('idle'); setQuote(null); setJob(null); snapshot.current = null; } latest.current.onClose(); }
-    function choose(value: ExportBody['resolution']) { if (busy.current || attempt.current) return; preferenceGeneration.current++; setPreferencesReady(true); setResolution(value); void writeEditorExportResolution(value); void prepare(value); }
+    function choose(value: ExportBody['resolution']) { if (busy.current || attempt.current) return; preferenceGeneration.current++; void writeEditorExportResolution(value); void prepare(value); }
     return { phase, message, resolution, preferencesReady, limits, quote, blocked, files, job, unavailable, progress, credits: attempt.current?.credits ?? quote?.credits ?? 0,
         confirm, cancel, retry, share, save, close, choose, publish: () => router.push({ pathname: '/publish/compose', params: { jobId: job?.jobId } } as never), library: () => router.push('/library/files' as never),
         fallback: () => { close(); latest.current.onFallback(); } };
