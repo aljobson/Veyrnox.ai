@@ -18,6 +18,7 @@ import { renewalTerms, toDisplayPackages, type Interval } from '../../../lib/bil
 import { cadenceValueLines } from '../../../lib/creditOffers';
 import { formatLocale, t } from '../../../lib/i18n';
 import { MENU_ICONS, type MenuIcon } from '../../../lib/menuIcons';
+import { defaultCadence } from '../../../lib/planCadence';
 import { fetchAccounts, fetchPosts, publishErrorMessage, type PublishAccountsState, type PublishPost } from '../../../lib/publish';
 import { brandStore, fetchBrands, reconcileBrand, roleLabel, type Brand } from '../../../lib/publishBrand';
 import { accessNotice, accountsRenewingSoon, canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, nextUpTitle, publishSummary, type PublishDestinationId } from '../../../lib/publishDashboard';
@@ -118,7 +119,7 @@ export default function Publish() {
     const paidPackages = paidPublishPackages(offerings?.all.publish?.availablePackages ?? []);
     const trialIds = new Set(paidPackages.filter(pkg => subscriptionDays(pkg.product) === 3).map(pkg => pkg.product.identifier));
     const plans = toDisplayPackages(paidPackages).map(plan => ({ ...plan, trialDays: trialIds.has(plan.productId) ? 3 : null })).filter((plan) => plan.interval !== null);
-    const chosenPlan = plans.find((plan) => plan.id === (selectedPlan ?? (plans.find((item) => item.interval === 'year') ?? plans[0])?.id)) ?? null;
+    const chosenPlan = plans.find((plan) => plan.id === (selectedPlan ?? plans.find((item) => item.interval === defaultCadence(plans))?.id)) ?? null;
     const canCreate = data ? canPublish(data.brandRole) : false;
     // Social OAuth currently belongs to the person's default brand. Never send a client-brand collaborator through a
     // flow that would silently connect the account somewhere else, and respect the account limit before offering it.
