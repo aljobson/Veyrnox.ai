@@ -8,6 +8,7 @@ import { Image } from 'expo-image';
 import { createAssetLinks, type AssetLink } from '../../../lib/libraryMedia';
 import { posterFor, clearPosters } from '../../../lib/videoPoster';
 import { playingPreviews, remember } from '../../../lib/libraryPreviews';
+import { OLDER_PAGE_SIZE, useOlderBlocks } from '../../../lib/useOlderBlocks';
 import { appendPage, applyStatus, inFlightIds, mergePage } from '../../../lib/libraryPoll';
 import { createReloadCoalescer, onLibraryChanged } from '../../../lib/libraryChanges';
 import { Text, Button, Chip, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
@@ -65,7 +66,6 @@ export default function Library() {
         return () => clearTimeout(timer);
     }, [waiting, retryWait]);
     const [saved, setSaved] = useState<CacheMeta | null>(null);
-    const loadingMore = useRef(false);
     const [stateFilter, setStateFilter] = useState<StateFilter>('all');
     const [shapeFilter, setShapeFilter] = useState<ShapeFilter>('all');
     const [visibleShapeIds, setVisibleShapeIds] = useState<string[]>([]);
@@ -87,11 +87,10 @@ export default function Library() {
     const [shapeRefreshKey, setShapeRefreshKey] = useState(0);
     const [active, setActive] = useState(AppState.currentState === 'active');
     const measurementIds = shapeMeasurementIds(libraryItems(jobs ?? []), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, visibleShapeIds, models);
-    const shapedJobs = useLibraryShapes(api, jobs ?? [], measurementIds, kinds, getCacheUser(), focused && active, shapeRefreshKey);
-    const shown = useMemo(() => filterJobs(libraryItems(shapedJobs.filter(job => !deleted.includes(job.job_id))), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, models), [deleted, shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds, models]);
+    const { jobs: shapedJobs, measuring } = useLibraryShapes(api, jobs ?? [], measurementIds, kinds, getCacheUser(), focused && active, shapeRefreshKey);
+    const matching = useMemo(() => filterJobs(libraryItems(shapedJobs.filter(job => !deleted.includes(job.job_id))), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, models), [deleted, shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds, models]);
 
     const [unreachable, setUnreachable] = useState(false);
-    const [olderFailed, setOlderFailed] = useState(false);
     const [media, setMedia] = useState<Record<string, LibraryFile>>({});
     const [songCovers, setSongCovers] = useState<ReadonlyMap<string, string>>(new Map());
     const links = useMemo(() => createAssetLinks({ getAsset: mediaApi(api).getAsset }), [api]);
@@ -102,6 +101,21 @@ export default function Library() {
     const failures = useRef(0);
     const version = useRef(0);
     const jobsRef = useRef(jobs); jobsRef.current = jobs;
+    async function readOlder() {
+        if (!next) return;
+        const generation = version.current;
+        const page = await observe(mediaApi(api).listJobs(next, OLDER_PAGE_SIZE));
+        if (generation !== version.current) return;
+        page.jobs.forEach(job => retentionPending.current.delete(job.job_id));
+        setJobs(rows => appendPage(rows ?? [], page.jobs));
+        setNext(current => current === next ? page.next : current);
+    }
+    const older = useOlderBlocks({
+        listKey: [version.current, kindFilter, shapeFilter, stateFilter, favOnly].join(), count: matching.length, hasOlder: !!next,
+        enabled: focused && active && !failed, isOnScreen: index => visibleShapeIds.includes(matching[index]?.job_id), readPage: readOlder,
+        measuring: () => kindFilter === 'video' && shapeFilter !== 'all' ? measuring() : 'done',
+    });
+    const shown = useMemo(() => matching.slice(0, older.limit), [matching, older.limit]);
     // What is on screen, known before the next render: a remembered file answers at once, and must not push out its neighbour.
     const visibleRef = useRef<readonly string[]>([]);
     const audio = useLibraryAudio(links);
@@ -250,8 +264,11 @@ export default function Library() {
                 onData: (page) => {
                     if (generation !== version.current) return;
                     page.jobs.forEach(job => retentionPending.current.delete(job.job_id));
+                    // Older pages stay loaded, so carry on below them, unless so much is new that the two no longer meet.
+                    const loaded = new Set(jobsRef.current?.map(job => job.job_id));
+                    const meets = page.jobs.some(job => loaded.has(job.job_id));
                     setJobs(rows => mergePage(rows ?? [], page.jobs));
-                    setNext(page.next);
+                    setNext(current => meets ? current : page.next);
                 },
             });
             if (generation === version.current) setSaved(out.meta);
@@ -311,24 +328,6 @@ export default function Library() {
         }, [reload, api, musicAvailable]),
     );
 
-    async function more() {
-        if (!next || loadingMore.current) return;
-        loadingMore.current = true;
-        setOlderFailed(false);
-        const generation = version.current;
-        try {
-            const page = await observe(mediaApi(api).listJobs(next));
-            if (generation !== version.current) return;
-            page.jobs.forEach(job => retentionPending.current.delete(job.job_id));
-            setJobs((j) => appendPage(j ?? [], page.jobs));
-            setNext(page.next);
-        } catch {
-            if (generation === version.current) setOlderFailed(true);
-        } finally {
-            loadingMore.current = false;
-        }
-    }
-
     const playingIds = useMemo(() => {
         const videos = new Set(shown.filter(job => job.state === 'succeeded' && job.has_asset && !job.held && expiryOf(job, now).kind !== 'gone' && job.music_video?.part !== 'shot' && jobKind(job, kinds) === 'video').map(job => job.job_id));
         return playingPreviews(visibleShapeIds, id => videos.has(id));
@@ -346,7 +345,7 @@ export default function Library() {
     const columns = view !== 'grid' ? 1 : kindFilter === 'video' ? 3 : 2;
     // Said once when the filters leave nothing to show.
     const narrowed = !!jobs && jobs.length > 0 && (activeFilters.length > 0 || !!next);
-    const noMatch = !failed && narrowed && shown.length === 0;
+    const noMatch = !failed && !older.searching && narrowed && shown.length === 0;
     useAnnouncement(noMatch ? t(next ? 'library.noMatchOlder' : 'library.noMatch') : null, { everywhere: true });
 
     return (
@@ -392,12 +391,12 @@ export default function Library() {
                     viewabilityConfig={{ itemVisiblePercentThreshold: 10 }}
                     ListHeaderComponent={<StaleNote meta={saved} />}
                     keyExtractor={(j) => j.job_id}
-                    onEndReached={more}
+                    onEndReached={older.onEndReached}
                     onRefresh={refresh}
                     refreshing={refreshing}
                     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={styles.accentInk.color} colors={[styles.accentInk.color]} />}
                     ListEmptyComponent={
-                        narrowed ? (
+                        older.searching ? <LoadingSkeleton variant={view === 'grid' ? 'cards' : 'rows'} /> : narrowed ? (
                             <View style={styles.noMatch}>
                                 <Text variant="body" tone="tertiary">{next ? t('library.noMatchOlder') : t('library.noMatch')}</Text>
                                 {activeFilters.length > 0 ? <Text variant="footnote" tone="secondary">{activeFilters.join(' · ')}</Text> : null}
@@ -408,8 +407,8 @@ export default function Library() {
                         )
                     }
                     ListFooterComponent={
-                        next ? (
-                            <View>{olderFailed ? <Text variant="body" tone="danger">{t('libraryCreate.olderFailed')}</Text> : null}<Button variant="secondary" accessibilityRole="button" onPress={more} label={t(olderFailed ? 'recovery.retry' : 'library.older')} /></View>
+                        older.hasMore && (shown.length > 0 || !older.searching) ? (
+                            <View>{older.failed ? <Text variant="body" tone="danger">{t('libraryCreate.olderFailed')}</Text> : null}<Button variant="secondary" accessibilityRole="button" loading={older.searching} onPress={() => { if (older.failed) setShapeRefreshKey(key => key + 1); older.more(); }} label={t(older.failed ? 'recovery.retry' : 'library.older')} /></View>
                         ) : undefined
                     }
                     renderItem={({ item }) => {

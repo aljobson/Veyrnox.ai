@@ -13,6 +13,7 @@ test('every production monitor can open an issue when it goes red', () => {
         ['reconcile-watch.yml', 'ledger-drift'],
         ['migration-ledger.yml', 'migration-drift'],
         ['signup-gate.yml', 'signup-gate'],
+        ['bla-expiry.yml', 'bla-expiry'],
     ]) {
         const s = wf(file);
         assert.match(s, /issues: write/, `${file}: no issue permission`);
