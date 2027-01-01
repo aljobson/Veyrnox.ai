@@ -130,7 +130,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const [timelineTouch, setTimelineTouch] = useState(false), rows = useRowsScroll(); useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     const [voiceoverAt, setVoiceoverAt] = useState<number | null>(null);
     const [assetPackAt, setAssetPackAt] = useState<number | null>(null);
-    const [targetTrackId, setTargetTrackId] = useState<string | null>(null), [swapTarget, setSwapTarget] = useState<Selection | null>(null);
+    const [targetTrackId, setTargetTrackId] = useState<string | null>(null), [swapTarget, setSwapTarget] = useState<Selection | null>(null), freshLayer = useRef<string | null>(null);
     const [addTo, setAddTo] = useState<{ kind: TrackKind; trackId: string } | null>(null);
     const [voiceoverMessage, setVoiceoverMessage] = useState<string | null>(null); useAnnouncement(voiceoverMessage); const onVoiceoverAdded = () => {
         setVoiceoverMessage(t('editorVoiceover.added')); setVoiceoverAt(null); };
@@ -214,20 +214,20 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     useEffect(() => { if (!ready && assetPackAt !== null) setAssetPackAt(null); }, [assetPackAt, ready]);
     const returns = useEditorGenerationReturns({ api, projectId, announce: tool !== 'generate', get ready() { return isReady(); }, currentDocument, get dirty() { return sync.dirty; }, get
         saving() { return sync.saving; }, get revision() { return sync.revision; }, beginImport, sessionLive: () => sync.live(), insert: insertMedia });
-    function insertMedia(media: Media, at: number, select = false, onPlaced?: (trimmed: boolean, at: Placed | null) => void, preferredTrackId?: string): InsertResult {
+    function insertMedia(media: Media, at: number, select = false, onPlaced?: (trimmed: boolean, at: Placed | null) => void, preferredTrackId?: string, overlay = false): InsertResult {
         const current = currentDocument(); if (!isReady() || !current || current.project_id !== projectId) return 'dropped';
-        const result = insertMediaAt(timelineOf(current.timeline), media, at, preferredTrackId, 'next');
+        const result = insertMediaAt(timelineOf(current.timeline), media, at, preferredTrackId, overlay && !preferredTrackId ? 'refuse' : 'next');
         if ('error' in result) { setProblem(result.error === 'full' ? t('editorAi.projectFull') : result.error === 'occupied' ? t('editorPack.cannotAdd')
             : t('editor.unlockoraddatrackfirst', { value1: media.kind === 'audio' ? 'audio' : 'video' }));
             return result.error; }
         const commit = markDocument({ ...current, schema_version: 3, timeline: result.timeline });
         if (commit.status !== 'accepted') return commit;
-        if (result.trimmed && (!media.originalAudio || Object.hasOwn(timelineOf(current.timeline).media, media.id))) { setProblem(t('editor.musicTrimmed')); setPlacement(value => value + 1); }
+        if (result.trimmed && (!media.originalAudio || Object.hasOwn(timelineOf(current.timeline).media, media.id))) { setProblem(t(media.kind === 'audio' ? 'editor.musicTrimmed' : 'editor.clipShortened')); setPlacement(value => value + 1); }
         if (select || media.kind === 'audio') { setSelection(result.selection); setSelections([result.selection]); }
         // A busy track put the clip further along: go there, or it looks as if nothing was added.
         const placed = clipAt(result.timeline, result.selection), placedAt = placed?.start;
         onPlaced?.(result.trimmed, placed?.trackId ? { trackId: placed.trackId, end: placed.start + placed.len } : null);
-        if (select && preferredTrackId && placedAt !== undefined && placedAt !== at) setFrame(placedAt);
+        if (select && (preferredTrackId || media.kind !== 'audio') && placedAt !== undefined && placedAt !== at) setFrame(placedAt);
         return 'placed';
     }
     const onTimelineTouch = (active: boolean) => { rows.hold(active); setTimelineTouch(active); returns.gestureActive(active); };
@@ -457,7 +457,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         setSelections(result.selections); setSelection(result.selections.at(-1) ?? null); };
     const toggleMultiSelect = () => { setMultiSelect((value) => !value); if (multiSelect && selection) setSelections([selection]); };
     const setGrouped = (grouped: boolean) => { const targets = selections.length ? selections : selection ? [selection] : []; applyTimeline(groupSelections(timeline, targets, grouped)); };
-    const addTimelineTrack = (kind: TrackKind) => applyTimeline(addTrack(timeline, kind)); const addTimelineMarker = () => applyTimeline(addMarker(timeline, frameStore.get()));
+    const addTimelineTrack = (kind: TrackKind) => { const next = addTrack(timeline, kind); applyTimeline(next); if (kind === 'video') freshLayer.current = next.tracks[next.tracks.length - 1].id; }; const addTimelineMarker = () => applyTimeline(addMarker(timeline, frameStore.get()));
     const swapMedia = (media: Media, target: Selection): InsertResult => {
         const current = currentDocument(); if (!isReady() || !current || current.project_id !== projectId) return 'dropped';
         const result = replaceClipMedia(timelineOf(current.timeline), target, media);
@@ -473,9 +473,10 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         // An undo or a lock while the next file was copying can take that track away; then this file is placed like a first one.
         if (after && timelineOf(currentDocument()?.timeline).tracks.some(track => track.id === after.trackId && track.kind === 'video' && !track.locked)) return insertMedia(media, after.end, true, onPlaced, after.trackId);
         const mediaTrackKind = media.kind === 'audio' ? 'audio' : 'video';
-        const preferred = targetTrackId && timeline.tracks.some(track => track.id === targetTrackId && track.kind === mediaTrackKind) ? targetTrackId : undefined;
+        const preferred = targetTrackId && timeline.tracks.some(track => track.id === targetTrackId && track.kind === mediaTrackKind) ? targetTrackId
+            : mediaTrackKind === 'video' ? timeline.tracks.find(track => track.id === freshLayer.current && !track.locked && !timeline.video.some(clip => clip.trackId === track.id))?.id : undefined; // A layer just made for it.
         const result = insertMedia(media, clampFrame(frameStore.get()), true, onPlaced, preferred);
-        if (result === 'placed') setTargetTrackId(null);
+        if (result === 'placed') { setTargetTrackId(null); if (preferred === freshLayer.current) freshLayer.current = null; }
         return result;
     };
     const addMediaToTimeline = (media: Media) => placeMedia(media, null);
@@ -566,7 +567,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             const mediaTrackKind = media.kind === 'audio' ? 'audio' : 'video';
             const liveTimeline = timelineOf(currentDocument()?.timeline);
             const preferred = targetTrackId && liveTimeline.tracks.some(track => track.id === targetTrackId && track.kind === mediaTrackKind) ? targetTrackId : undefined;
-            const result = insertMedia(media, assetPackAt ?? clampFrame(frameStore.get()), true, undefined, preferred);
+            const result = insertMedia(media, assetPackAt ?? clampFrame(frameStore.get()), true, undefined, preferred, true);
             if (result !== 'placed') {
                 await editorDeviceMedia.remove(projectId, id); session.setLocalMediaUris(current => { const next = { ...current }; delete next[id]; return next; });
                 if (!token.valid() || !operationLive() || result === 'dropped' || typeof result === 'object' && result.status === 'not-live') return 'changed' as const;
@@ -791,7 +792,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         paddingRight: insets?.right ?? 0,
     }]}>
         <StatusBar style="light" />
-        <LocalExportSheet visible={localExportVisible} api={api} account={getCacheUser() ?? ''} projectId={projectId} revision={getEditRevision()} timeline={timeline} canvas={canvas} localMediaUris={localMediaUris}
+        <LocalExportSheet visible={localExportVisible} api={api} account={getCacheUser() ?? ''} projectId={projectId} name={displayName} revision={getEditRevision()} timeline={timeline} canvas={canvas} localMediaUris={localMediaUris}
             onClose={() => setLocalExportVisible(false)} onCloud={resolution => { setLocalExportVisible(false); void openCloudExport(resolution); }}
             onPublish={() => runAfterSheetCloses(() => router.push('/publish/compose'))} onPrepare={() => prepareManualEdit('export')} onCommit={commitPreparedManualEdit}
             deliveryKey={sync.deliveryKey} onBeginDelivery={() => sync.beginPaidDelivery()}

@@ -6,7 +6,7 @@ import { getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
 import { gatewayFetch } from '../../_lib/gateway.js';
 import { accountBoundCall } from '../../_lib/editorDelivery.mjs';
 import { uploadSocialFile } from '../../../lib/socialUploadsClient.js';
-import { loadSavedRender } from '../../_lib/editorSavedRender.mjs';
+import { loadSavedRender, SAVED_RENDER_MAX_BYTES } from '../../_lib/editorSavedRender.mjs';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { VideoCover } from '../MediaTape';
 const noActor = () => null;
@@ -55,6 +55,7 @@ function RenderCard({ actor, row, onRemove }) {
             .catch(() => { if (alive.current && actor === getStoredUserId() && !abort.signal.aborted) setError(t("app.editor.saved.videoFailed")); });
         return () => abort.abort();
     }, [actor, row.id, t]);
+    const tooLarge = row.size_bytes > SAVED_RENDER_MAX_BYTES;
     async function download() {
         if (running.current) return;
         const abort = new AbortController(); controller.current = abort; running.current = true; setError(''); setStatus(t("app.editor.saved.downloading"));
@@ -81,9 +82,9 @@ function RenderCard({ actor, row, onRemove }) {
         <div className="flex flex-1 flex-col gap-2 p-3"><h3 className="font-semibold">{row.label}</h3><p className="text-xs text-vx-fg-muted">{t('app.editor.saved.details', { width: num(row.width), height: num(row.height), seconds: locale === 'en' ? Number(row.seconds).toFixed(2) : Number(row.seconds).toLocaleString(localeTag(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), rate: num(row.frame_rate) })}</p>
             <p className="text-xs text-vx-fg-muted">{t('app.editor.saved.expires', { date: new Date(row.expires_at).toLocaleDateString(localeTag(locale)) })}</p>
             <button type="button" className="self-start inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-40" disabled={!!status} onClick={download}>{t("app.editor.saved.download")}</button>
-            <label className="flex items-start gap-2 text-xs text-vx-fg-body"><input aria-label={t('app.editor.saved.rightsLabel', { name: row.label })} type="checkbox" className="mt-0.5 accent-vx-accent" checked={consent} disabled={!!status} onChange={e => setConsent(e.target.checked)} /><span>{t("app.editor.saved.rights")}</span></label>
+            {tooLarge ? <p className="text-xs text-vx-fg-body">{t("app.editor.saved.tooLarge")}</p> : <label className="flex items-start gap-2 text-xs text-vx-fg-body"><input aria-label={t('app.editor.saved.rightsLabel', { name: row.label })} type="checkbox" className="mt-0.5 accent-vx-accent" checked={consent} disabled={!!status} onChange={e => setConsent(e.target.checked)} /><span>{t("app.editor.saved.rights")}</span></label>}
             <div className="mt-auto flex flex-wrap gap-x-4">
-                {uploaded ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-40" href={`/app/publish?upload=${encodeURIComponent(uploaded.id)}`}>{t("app.editor.delivery.choose")}</a> : <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-40" disabled={!consent || !!status} onClick={prepare}>{t("app.editor.saved.prepare")}</button>}
+                {!tooLarge && (uploaded ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-40" href={`/app/publish?upload=${encodeURIComponent(uploaded.id)}`}>{t("app.editor.delivery.choose")}</a> : <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-40" disabled={!consent || !!status} onClick={prepare}>{t("app.editor.saved.prepare")}</button>)}
                 <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-danger hover:underline disabled:opacity-40" disabled={!!status} onClick={onRemove}>{t("app.editor.saved.remove")}</button>
             </div>
             {status && <p role="status" className="text-xs">{status}</p>}{error && <p role="alert" className="text-xs">{error}</p>}

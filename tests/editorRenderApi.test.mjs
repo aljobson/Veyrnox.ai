@@ -41,7 +41,7 @@ test('reservation forwards only validated caller payload and signs an immutable 
     const result = await response.json(); assert.equal(result.id, id); assert.equal(result.headers['If-None-Match'], '*'); assert.ok(!('r2_key' in result));
     assert.deepEqual(h.reads[0].init.body, { p_label: body.label, p_sha256: hash, p_size_bytes: bytes.length, p_rights_confirmed: true, p_idempotency_key: 'editor-save-request' });
     assert.deepEqual(h.signs[0].slice(0, 3), [key, 'video/mp4', 900]); assert.equal(h.signs[0][4], bytes.length);
-    for (const bad of [{ rights_confirmed: false }, { owner_id: actor }, { size_bytes: 26214401 }, { sha256: 'x' }, { label: 'unsafe\u0001' }]) assert.equal((await h.reserve(request('POST', { ...body, ...bad }))).status, 400);
+    for (const bad of [{ rights_confirmed: false }, { owner_id: actor }, { size_bytes: 500 * 1024 * 1024 + 1 }, { sha256: 'x' }, { label: 'unsafe\u0001' }]) assert.equal((await h.reserve(request('POST', { ...body, ...bad }))).status, 400);
     assert.equal(h.reads.length, 1);
 });
 test('owned bytes are fully hashed and packet-inspected before privileged settlement; no social or ledger write occurs', async () => {

@@ -137,7 +137,7 @@ immediately after finalization. This prevents a late PUT recreating an orphan.
 
 Browser admission, server admission before debit, and final-size reconciliation
 count reservations under the same owner lock. Active server jobs reserve one
-item and 25 MiB against the shared 100-item/200-MiB limits. The dedicated sweep
+item and 25 MiB against the shared 100-item/200-MiB limits (2 GiB since ADR-0089 amendment 1). The dedicated sweep
 re-inspects uploaded bytes after a lost callback, invokes the same finalize
 RPC, and refunds failed/lost/timed-out runs. It also queues closed output keys
 with `not_before` preserving outstanding grant expiry. `STORED` jobs never enter the shared no-asset

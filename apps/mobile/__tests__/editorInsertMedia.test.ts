@@ -224,3 +224,53 @@ test('the result says when music was trimmed to the video', () => {
     expect(inserted(withVideo, { id: 'song', kind: 'audio', frames: 1800 }, 0)).toMatchObject({ trimmed: true });
     expect(inserted(withVideo, { id: 'short', kind: 'audio', frames: 60 }, 0)).toMatchObject({ trimmed: false });
 });
+
+describe('a scene added without choosing a row plays after the last one', () => {
+    const add = (timeline: Timeline, id: string, frames = 150, at = 0) => {
+        const result = insertMediaAt(timeline, { id, kind: 'video', frames }, at, undefined, 'next');
+        if ('error' in result) throw new Error(result.error);
+        return result.timeline;
+    };
+
+    test('seven scenes added with the playhead at the start play one after another on one row', () => {
+        const timeline = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].reduce((next, id) => add(next, id), emptyTimeline());
+        expect(timeline.video.map(clip => clip.start)).toEqual([0, 150, 300, 450, 600, 750, 900]);
+        expect(new Set(timeline.video.map(clip => clip.trackId)).size).toBe(1);
+        expect(timeline.tracks).toHaveLength(emptyTimeline().tracks.length);
+        expect(framesIn(timeline)).toBe(1050);
+    });
+
+    test('it waits for a picture on a higher row to end, so it is never hidden underneath', () => {
+        const first = add(emptyTimeline(), 'main', 90);
+        const overlay = insertMediaAt(addTrack(first, 'video'), { id: 'overlay', kind: 'image', frames: 200 }, 0);
+        if ('error' in overlay) throw new Error(overlay.error);
+        const clip = add(overlay.timeline, 'next').video.at(-1)!;
+        expect(clip).toMatchObject({ mediaId: 'next', start: 200, trackId: first.video[0].trackId });
+    });
+
+    test('free space at the playhead is still used', () => {
+        expect(add(add(emptyTimeline(), 'a'), 'b', 60, 400).video[1].start).toBe(400);
+    });
+
+    test('a locked first row is left alone', () => {
+        const first = addTrack(add(emptyTimeline(), 'a'), 'video');
+        const locked = { ...first, tracks: first.tracks.map(track => track.id === first.video[0].trackId ? { ...track, locked: true } : track) };
+        expect(add(locked, 'b').video[1]).toMatchObject({ start: 150, trackId: first.tracks.at(-1)!.id });
+    });
+
+    test('a project with no time left says it is full instead of adding a one-frame clip', () => {
+        const whole = add(emptyTimeline(), 'long', 18000);
+        expect(insertMediaAt(whole, { id: 'more', kind: 'video', frames: 60 }, 0, undefined, 'next')).toEqual({ error: 'full' });
+        const almost = add(emptyTimeline(), 'long', 18000 - 29);
+        expect(insertMediaAt(almost, { id: 'more', kind: 'video', frames: 60 }, 0, undefined, 'next')).toEqual({ error: 'full' });
+        expect(insertMediaAt(almost, { id: 'short', kind: 'video', frames: 20 }, 0, undefined, 'next')).toMatchObject({ trimmed: false });
+    });
+
+    test('a scene that the time limit cuts short says so', () => {
+        const nearlyFull = add(emptyTimeline(), 'long', 18000 - 60);
+        const result = insertMediaAt(nearlyFull, { id: 'more', kind: 'video', frames: 600 }, 0, undefined, 'next');
+        expect(result).toMatchObject({ trimmed: true });
+        expect('timeline' in result && result.timeline.video.at(-1)).toMatchObject({ start: 18000 - 60, len: 60 });
+        expect(insertMediaAt(nearlyFull, { id: 'fits', kind: 'video', frames: 60 }, 0, undefined, 'next')).toMatchObject({ trimmed: false });
+    });
+});
