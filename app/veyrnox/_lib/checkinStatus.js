@@ -12,13 +12,21 @@ export function createCheckinStatusReader(fetchStatus, now = Date.now) {
     state = { ...current(), value, complete: true, pending: null };
   }
   // A plan bought today opens the check-in today: one more read, and only after an answer that there was none.
-  function renew() { if (current().none) state = undefined; }
+  function renew() {
+    const s = current();
+    if (s.pending) s.again = true;
+    else if (s.complete && !s.value) state = undefined;
+  }
   async function read() {
     const s = current();
     if (s.pending) return s.pending;
     if (!due()) return s.value;
     s.pending = (async () => {
-      try { s.value = await Promise.resolve().then(fetchStatus); s.complete = true; s.none = !s.value; }
+      try {
+        s.value = await Promise.resolve().then(fetchStatus);
+        if (!s.value && s.again) s.value = await fetchStatus();
+        s.complete = true;
+      }
       catch (error) {
         s.value = null;
         const retryable = error?.status >= 500 || error?.code === 'network_error' || error?.code === 'network' || error instanceof TypeError;

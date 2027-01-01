@@ -61,7 +61,7 @@ test('without a paid plan nothing shows, until a plan goes live on the page', as
   await expect(entry(page)).toHaveCount(0);
   await shot(page, 'checkin-4-no-plan');
   server.status = PAYING;
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent('veyrnox:balance-changed')));
+  await page.evaluate(() => window.dispatchEvent(new Event('veyrnox:plan-live')));
   await expect(dialog(page)).toBeVisible();
   expect(server.claims).toBe(0);
 });

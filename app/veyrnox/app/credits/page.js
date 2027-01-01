@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
 import Link from 'next/link';
-import { CheckInEntry } from '../../_components/CheckInHost';
+import { CheckInEntry } from '../../_components/CheckInEntry';
 import { Chip } from '../../_components/Chip';
 import { Button } from '../../_components/Button';
 import { TopUpPacks, TopUpReturn } from '../../_components/TopUpPacks';

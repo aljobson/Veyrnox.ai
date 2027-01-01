@@ -31,8 +31,8 @@ const publishPlan = async (id, { ends = '20 days', comp = null } = {}) => (await
     (user_id,plan_id,idempotency_key,price_usd_cents,consent_version,status,current_period_end,comp_reason,comp_days)
     SELECT $1,p.id,$2,p.price_usd_cents,'terms-v1','active',now()+$3::interval,$4::text,CASE WHEN $4::text IS NULL THEN NULL ELSE 7 END
     FROM public.social_publish_plans p ORDER BY p.id LIMIT 1 RETURNING id`, [id, randomUUID(), ends, comp])).id;
-const publishEvent = (sub, type, ago) => q(`INSERT INTO public.social_publish_subscription_events(subscription_id,stripe_event_id,type,status,occurred_at)
-    VALUES($1,$2,$3,'active',now()-$4::interval)`, [sub, `rc_${randomUUID().replaceAll('-', '')}`, type, ago]);
+const publishEvent = (sub, type, ago, lasts = '7 days') => q(`INSERT INTO public.social_publish_subscription_events(subscription_id,stripe_event_id,type,status,occurred_at,period_end)
+    VALUES($1,$2,$3,'active',now()-$4::interval,now()-$4::interval+$5::interval)`, [sub, `rc_${randomUUID().replaceAll('-', '')}`, type, ago, lasts]);
 async function user(confirmed = true, member = true) {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,$3)', [auth, `${auth}@example.invalid`, confirmed ? new Date() : null]);
@@ -77,6 +77,7 @@ try {
         'a period that ran out': u => plan(u.id, { ends: '-1 minute' }),
         'a complimentary Publish plan': u => publishPlan(u.id, { comp: 'Given by the owner for acceptance testing' }),
         'a free trial of a Publish plan': async u => publishEvent(await publishPlan(u.id), 'initial_purchase_trial', '1 day'),
+        'a free trial of a Publish plan that was recorded as a purchase before 0796': async u => publishEvent(await publishPlan(u.id), 'initial_purchase', '1 day', '3 days'),
         'a free trial of a Publish plan that was paid for before': async u => {
             const sub = await publishPlan(u.id);
             await publishEvent(sub, 'initial_purchase', '60 days'); await publishEvent(sub, 'initial_purchase_trial', '1 day');
@@ -94,8 +95,10 @@ try {
     const publisher = await user(true, false); await publishPlan(publisher.id);
     assert.equal((await status(publisher)).eligible, true);
     assert.equal((await claim(publisher)).credits, 1, 'a paid Publish plan counts');
+    const weekly = await user(true, false); await publishEvent(await publishPlan(weekly.id), 'initial_purchase', '2 hours');
+    assert.equal((await claim(weekly)).credits, 1, 'a Publish week bought in a store counts from its first day');
     const publishTrialist = await user(true, false); const publishTrial = await publishPlan(publishTrialist.id);
-    await publishEvent(publishTrial, 'initial_purchase_trial', '3 days');
+    await publishEvent(publishTrial, 'initial_purchase_trial', '3 days', '3 days');
     assert.equal((await claim(publishTrialist)).code, 'MEMBERSHIP_REQUIRED');
     await publishEvent(publishTrial, 'renewal', '0');
     assert.equal((await claim(publishTrialist)).credits, 1, 'the first payment after a Publish trial opens it');
