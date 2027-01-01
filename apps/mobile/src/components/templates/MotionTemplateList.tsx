@@ -6,9 +6,11 @@ import { rawText } from '../../lib/i18n/translate';
 import { fetchCatalogCached, type CatalogModel } from '../../lib/media';
 import { MOTION_COLLECTIONS, motionHref, motionOffer, searchMotion, type MotionOffer, type MotionTemplate } from '../../lib/motionTemplates';
 import { templateCountLabel } from '../../lib/templateCountLabel';
+import { tilesOnScreen } from '../../lib/tilesOnScreen';
 import { useScreenActive } from '../../lib/useScreenActive';
 import { ds, LIST_END_PADDING } from '../../theme';
 import { Chip, Text, TextField, themedStyles, useThemedStyles } from '../ui';
+import { useReducedMotion } from '../ui/useReducedMotion';
 import { MotionTemplateCard } from './MotionTemplateCard';
 
 const ALL = '';
@@ -28,7 +30,8 @@ function offersFor<T extends MotionTemplate>(catalog: readonly CatalogModel[] | 
 // Templates > Motion: every motion template, by collection or by words.
 export const MotionTemplateList = () => <ShotTemplateList groups={MOTION_COLLECTIONS} search={searchMotion} />;
 
-// Templates made shot by shot. Tiles on screen play; a tap pauses one.
+// Templates made shot by shot. Tiles at least half on screen play; a tap pauses or resumes one. The tile the person started
+// plays while any of it shows, and with Reduce Motion on it is the only one that plays.
 export function ShotTemplateList<T extends MotionTemplate>({ groups, search, priceOf = motionOffer, hrefOf = motionHref }: {
     readonly groups: readonly { readonly id: string; readonly name: string }[];
     readonly search: (group: string, query: string) => readonly T[];
@@ -36,10 +39,12 @@ export function ShotTemplateList<T extends MotionTemplate>({ groups, search, pri
     readonly hrefOf?: (item: T) => Href;
 }) {
     const styles = useThemedStyles(sheets);
-    const router = useRouter(), active = useScreenActive();
+    const router = useRouter(), active = useScreenActive(), reduced = useReducedMotion();
     const [catalog, setCatalog] = useState<readonly CatalogModel[] | null>(null);
     const [group, setGroup] = useState(ALL), [query, setQuery] = useState('');
     const [visible, setVisible] = useState<ReadonlySet<string>>(new Set()), [paused, setPaused] = useState<ReadonlySet<string>>(new Set());
+    const [started, setStarted] = useState<string | null>(null);
+    useEffect(() => { setStarted(null); }, [active, group, query]);
     useEffect(() => {
         let live = true;
         fetchCatalogCached((list) => { if (live) setCatalog(list); }).catch(() => { /* Cards stay without a price; the template page says why. */ });
@@ -47,13 +52,14 @@ export function ShotTemplateList<T extends MotionTemplate>({ groups, search, pri
     }, []);
     const offerOf = useMemo(() => offersFor(catalog, priceOf), [catalog, priceOf]);
     const shown = useMemo(() => search(group, query), [search, group, query]);
-    const viewable = useRef({
-        onViewableItemsChanged: ({ viewableItems }: { viewableItems: { item: T }[] }) => setVisible(new Set(viewableItems.map(({ item }) => item.id))),
-        viewabilityConfig: { itemVisiblePercentThreshold: 50 },
-    }).current;
-    const playing = (id: string) => active && visible.has(id) && !paused.has(id);
-    const toggle = (id: string) => setPaused((current) => new Set(current.has(id) ? [...current].filter((other) => other !== id) : [...current, id]));
-    return <FlatList {...LIST_WINDOW} {...viewable} extraData={{ active, visible, paused, offerOf }} data={shown} numColumns={2} keyExtractor={(item) => item.id}
+    const viewable = useRef(tilesOnScreen<T>((item) => item.id, setVisible, (showing) => setStarted((id) => (id !== null && showing.has(id) ? id : null)))).current;
+    const playing = (id: string) => active && (id === started || (!reduced && visible.has(id) && !paused.has(id)));
+    const toggle = (id: string) => {
+        const pausing = playing(id);
+        setPaused((current) => new Set(pausing ? [...current, id] : [...current].filter((other) => other !== id)));
+        setStarted(pausing ? null : id);
+    };
+    return <FlatList {...LIST_WINDOW} {...viewable} extraData={{ active, visible, paused, started, reduced, offerOf }} data={shown} numColumns={2} keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list} columnWrapperStyle={styles.columns} keyboardShouldPersistTaps="handled"
         ListHeaderComponent={<View style={styles.header}>
             <Text>{templateCountLabel({ t, plural }, shown.length)}</Text>
