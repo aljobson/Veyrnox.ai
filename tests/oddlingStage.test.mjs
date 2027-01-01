@@ -60,6 +60,13 @@ test('the same pick always gives the same figure, and no pick or a strange saved
   for (const picks of [undefined, {}, { hair: 'No Such Hair', character_type: 'No Such Being', wardrobe_style: '' }]) assert.ok(partsOf(oddlingStage(picks)).length > 3);
 });
 
+test('Clean Shaven never shows the heritage face that has a beard painted on', () => {
+  const faces = (picks) => oddlingStage(picks).ops.map((op) => op.id).filter((id) => id?.startsWith('face/'));
+  const man = { gender: 'Male', ethnicity_origin_base: 'Middle Eastern' };
+  assert.deepEqual(faces(man), ['face/middle-eastern']);
+  for (const facial_hair of ['Clean Shaven', 'Full Beard']) assert.ok(!faces({ ...man, facial_hair }).includes('face/middle-eastern'), facial_hair);
+});
+
 test('taking an arm off clears only that side', () => {
   const erased = (picks) => oddlingStage(picks).ops.filter((op) => op.erase).map((op) => op.erase);
   const [left] = erased({ ...HUMAN, left_arm: 'None' }), [right] = erased({ ...HUMAN, right_arm: 'None' });

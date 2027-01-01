@@ -3,7 +3,7 @@ import { oddlingStage } from './oddlingStage.js';
 import { STAGE_DIR } from './oddlingStageLayers.js';
 import { stageFrame, stageSteps } from './oddlingStageGeometry.js';
 
-const KEEP_TINTED = 24; // each is a full picture in memory
+const KEEP_TINTED = 24; // each is a full picture in memory; a character that needs more keeps all of its own
 const pictures = new Map(), tinted = new Map();
 
 function picture(id) {
@@ -19,7 +19,7 @@ function picture(id) {
   return pictures.get(id);
 }
 /** The picture with each colour channel multiplied, kept for the next paint. */
-function colour(id, img, tint) {
+function colour(id, img, tint, keep) {
   if (!tint) return img;
   const key = `${id}|${tint.map((v) => v.toFixed(3)).join()}`, held = tinted.get(key);
   if (held) { tinted.delete(key); tinted.set(key, held); return held; }
@@ -31,7 +31,7 @@ function colour(id, img, tint) {
   for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { data[i] *= r; data[i + 1] *= g; data[i + 2] *= b; }
   context.putImageData(pixels, 0, 0);
   tinted.set(key, canvas);
-  if (tinted.size > KEEP_TINTED) tinted.delete(tinted.keys().next().value);
+  if (tinted.size > keep) tinted.delete(tinted.keys().next().value);
   return canvas;
 }
 
@@ -52,12 +52,13 @@ export function paintStage(canvas, scene, frame) {
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingQuality = 'high';
   const view = () => context.setTransform(scale, 0, 0, scale, (canvas.width - fw * scale) / 2 - fx * scale, (canvas.height - fh * scale) / 2 - fy * scale);
+  const keep = Math.max(KEEP_TINTED, scene.parts.filter((part) => part.tint).length);
   for (const { id, tint, steps, place, erase } of scene.parts) {
     view();
     if (erase) { context.globalCompositeOperation = 'destination-out'; for (const step of steps) context.fillRect(...step.slice(4)); context.globalCompositeOperation = 'source-over'; continue; }
     const img = scene.images.get(id);
     if (!img) continue;
-    const source = colour(id, img, tint);
+    const source = colour(id, img, tint, keep);
     if (place) { context.translate(place.x, place.y); if (place.turn) context.rotate((place.turn * Math.PI) / 180); context.scale(place.sx, place.sy); }
     for (const step of steps) context.drawImage(source, ...step);
   }

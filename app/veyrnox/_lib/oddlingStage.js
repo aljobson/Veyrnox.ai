@@ -80,8 +80,9 @@ function chooseHead(picks) {
 function faceFor(picks) {
   const heritage = picks.ethnicity_origin_base || '';
   const face = picks.gender ? FACES[picks.gender]?.[heritage] : FACE_OF[heritage] || 'mixed';
-  const shaven = picks.facial_hair && face === 'middle-eastern'; // that face has its own beard
-  return shaven ? 'african' : face || 'mixed';
+  // That face has a beard painted on, so any facial hair pick, Clean Shaven included, needs a bare face instead.
+  const needsBareFace = picks.facial_hair && face === 'middle-eastern';
+  return needsBareFace ? 'african' : face || 'mixed';
 }
 
 /** The head picture, with its own ears left out or resized when the picks ask for that. */
