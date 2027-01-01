@@ -100,7 +100,6 @@ export default function Credits() {
         return access.status === 'fulfilled' && record.status === 'fulfilled' && record.value;
     }
     const planEnded = useRef<() => void>(() => undefined);
-    useEffect(() => { planEnded.current = () => { if (billing.generationActive) void refreshPlanAccess(); }; });
     useFocusEffect(useCallback(() => {
         void refreshSubscription().then(row => { if (row?.status === 'ended') planEnded.current(); }).catch(() => {});
     }, [refreshSubscription, owner]));
@@ -248,7 +247,7 @@ export default function Credits() {
         ? () => void Linking.openURL(managementURL).catch(() => undefined) : undefined;
     const planShown = visibleSubscription(subscription) ? subscription : null;
     const planFromStore = planShown !== null && (planShown.billed_by === 'store' || storeIds.includes(planShown.id));
-    useRereadOnReturn({
+    const retryOnReturn = useRereadOnReturn({
         shown: planFingerprint(subscription),
         reread: async () => {
             const row = await refreshSubscription();
@@ -258,6 +257,9 @@ export default function Credits() {
             const [credits, access] = await Promise.allSettled([refreshBalance(getCacheUser()), refreshPlanAccess()]);
             return credits.status === 'fulfilled' && access.status === 'fulfilled' && access.value;
         },
+    });
+    useEffect(() => {
+        planEnded.current = () => { if (billing.generationActive) void refreshPlanAccess().then(done => { if (!done) retryOnReturn(); }); };
     });
 
     return (

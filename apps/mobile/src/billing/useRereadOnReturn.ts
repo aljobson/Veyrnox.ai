@@ -11,7 +11,7 @@ type PlanRead = Readonly<{ shown: string; fromStore: boolean }>;
  * Reads the plan again when the app comes back to the front while the screen is in view. A store plan can have been
  * changed on the store's own page, so it is read until the time is up; any other plan once. `onChanged` runs each time
  * what was read differs (a store change can reach the server in two steps), and again after a later read until it
- * answers true.
+ * answers true. Returns a function that asks for `onChanged` on the next return even if the plan is the same then.
  */
 export function useRereadOnReturn({ shown, reread, onChanged }: {
     shown: string; reread: () => Promise<PlanRead>; onChanged: () => Promise<boolean>;
@@ -45,4 +45,5 @@ export function useRereadOnReturn({ shown, reread, onChanged }: {
         });
         return () => { front.remove(); poll?.dispose(); };
     }, []));
+    return useCallback(() => { behind.current = true; }, []);
 }

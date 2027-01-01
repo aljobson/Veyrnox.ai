@@ -155,6 +155,14 @@ test.each([[true, 1], [false, 0]])('opening the page after the plan ended elsewh
     expect(mockBilling.refetchStoreRecord).toHaveBeenCalledTimes(times);
 });
 
+test('a store record that could not be fetched when the page opened is fetched on return, though the plan is the same', async () => {
+    mockRow = ended; mockBilling.refetchStoreRecord.mockResolvedValueOnce(false);
+    await act(async () => root.unmount()); root = createRoot(); await act(async () => root.render(<Credits />));
+    expect(mockBilling.refetchStoreRecord).toHaveBeenCalledTimes(1);
+    await leaveAndReturn(); await after(60_000);
+    expect(mockBilling.refetchStoreRecord).toHaveBeenCalledTimes(2);
+});
+
 test('coming back several times does not multiply the checks', async () => {
     await leaveAndReturn(); const first = planReads(); await after(60_000); const once = planReads() - first;
     await leaveAndReturn(); await leaveAndReturn(); await leaveAndReturn(); const last = planReads(); await after(60_000);
