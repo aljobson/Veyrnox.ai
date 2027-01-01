@@ -72,7 +72,7 @@ function chooseHead(picks) {
     return { kind: 'skin', id: `skin/${prefix}-${slug(picks[group])}`, groups: ['character_type', group] };
   }
   if (isChildPicks(picks)) return { kind: 'child', id: 'head/human', groups: ['character_type', 'age', 'gender'] };
-  const shape = Object.keys(SKULLS).find((group) => SKULLS[group][picks[group]]);
+  const shape = Object.entries(SKULLS).find(([group, shapes]) => shapes[picks[group]])?.[0];
   if (shape) return { kind: 'shape', id: `skull/${SKULLS[shape][picks[shape]]}`, groups: ['character_type', shape] };
   if (['60s', '70+'].includes(picks.age)) return { kind: 'skin', id: 'skin/condition-wrinkled', groups: ['character_type', 'age'] };
   return { kind: 'person', id: '', groups: ['character_type', 'gender', 'ethnicity_origin_base'] };
