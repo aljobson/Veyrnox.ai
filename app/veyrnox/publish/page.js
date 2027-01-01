@@ -90,8 +90,9 @@ export default async function PublishPage() {
             <ul className="mt-6 grid gap-4 md:grid-cols-2">
               {PUBLISH_PLANS.map((plan) => (
                 <li key={plan.id} className={`flex flex-col border p-6 ${plan.bestValue ? 'border-vx-accent md:col-span-2' : 'border-vx-border'}`}>
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-semibold text-vx-accent">{t(`app.publish.plan.cadence.${plan.billingInterval}`)}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="me-auto text-xs font-semibold text-vx-accent">{t(`app.publish.plan.cadence.${plan.billingInterval}`)}</p>
+                    {plan.bestValue && <span className="border border-vx-accent px-2.5 py-1 text-xs font-semibold text-vx-accent">{t('pricing.subs.recommended')}</span>}
                     {plan.bestValue && <span className="bg-vx-accent px-2.5 py-1 text-xs font-semibold text-black">{t('app.publish.plan.save')}</span>}
                   </div>
                   <h3 className="mt-3 text-[44px] font-black leading-none">{money.format(plan.priceUsdCents / 100)}<span className="text-base font-normal text-vx-fg-muted"> / {t(`app.publish.plan.interval.${plan.billingInterval}`)}</span></h3>
@@ -101,7 +102,7 @@ export default async function PublishPage() {
                   <ul className="my-6 space-y-2.5 border-t border-vx-border pt-5 text-[13px] text-vx-fg-body">
                     {PUBLISH_PLAN_FEATURES.map((feature) => <li key={feature}>{t(`app.publish.plan.${feature}`)}</li>)}
                   </ul>
-                  <Link href="/app/publish/plan" className={planButton}>{t('app.publish.plan.choose', { interval: t(`app.publish.plan.cadence.${plan.billingInterval}`) })}</Link>
+                  <Link href={`/app/publish/plan?plan=${plan.id}`} className={planButton}>{t('app.publish.plan.choose', { interval: t(`app.publish.plan.cadence.${plan.billingInterval}`) })}</Link>
                 </li>
               ))}
             </ul>

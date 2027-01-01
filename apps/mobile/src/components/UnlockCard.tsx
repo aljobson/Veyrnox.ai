@@ -12,6 +12,7 @@ import { touchTarget } from '../lib/a11y';
 import { renewalTerms, toDisplayPackages } from '../lib/billing';
 import { cadenceValueLines } from '../lib/creditOffers';
 import { t } from '../lib/i18n';
+import { defaultCadence } from '../lib/planCadence';
 import { useAnnouncement } from '../lib/useAnnouncement';
 import { VeyCardPeek, peekRoom } from './VeyCardPeek';
 import { colors } from '../theme';
@@ -35,7 +36,7 @@ export function UnlockCard({ feature, onUnlocked, onBusy }: { feature: LockedFea
     const paidPackages = paidPublishPackages(offerings?.all.publish?.availablePackages ?? []);
     const trialIds = new Set(paidPackages.filter(pkg => subscriptionDays(pkg.product) === 3).map(pkg => pkg.product.identifier));
     const plans = toDisplayPackages(paidPackages).map(plan => ({ ...plan, trialDays: trialIds.has(plan.productId) ? 3 : null })).filter((p) => p.interval !== null);
-    const chosen = plans.find((p) => p.id === (selected ?? (plans.find((x) => x.interval === 'year') ?? plans[0])?.id)) ?? null;
+    const chosen = plans.find((p) => p.id === (selected ?? plans.find((x) => x.interval === defaultCadence(plans))?.id)) ?? null;
     const canBuy = status === 'ready' && plans.length > 0;
 
     useAnnouncement(t(`unlock.${feature}.body`), { onMount: true });

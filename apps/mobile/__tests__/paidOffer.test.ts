@@ -135,13 +135,13 @@ describe('resolvePaidPlans', () => {
 
 describe('selection', () => {
     const { plans } = resolvePaidPlans(all, catalog);
-    test('opens on monthly Starter', () => {
-        expect(initialSelection(plans)).toEqual({ cadence: 'month', chosenId: 'ai.veyrnox.generation.starter.monthly' });
+    test('opens on yearly Starter', () => {
+        expect(initialSelection(plans)).toEqual({ cadence: 'year', chosenId: 'ai.veyrnox.generation.starter.annual' });
     });
-    test('falls back to yearly, then the first eligible plan', () => {
-        expect(initialSelection(plans.filter(p => p.interval === 'year'))).toEqual({ cadence: 'year', chosenId: 'ai.veyrnox.generation.starter.annual' });
+    test('falls back to monthly when no yearly plan is sold, then to the first eligible plan', () => {
+        expect(initialSelection(plans.filter(p => p.interval === 'month'))).toEqual({ cadence: 'month', chosenId: 'ai.veyrnox.generation.starter.monthly' });
         expect(initialSelection(plans.filter(p => p.generationPlan === 'plus'))).toEqual({ cadence: 'month', chosenId: 'ai.veyrnox.generation.plus.monthly' });
-        expect(initialSelection([])).toEqual({ cadence: 'month', chosenId: null });
+        expect(initialSelection([])).toEqual({ cadence: 'year', chosenId: null });
     });
     test('a cadence change keeps the tier when it exists, otherwise clears the choice', () => {
         expect(chooseOnCadence(plans, 'ai.veyrnox.generation.starter.monthly', 'year')).toBe('ai.veyrnox.generation.starter.annual');
@@ -271,7 +271,7 @@ describe('weekly Generation plans', () => {
         store_plans: [{ id: 'starter-weekly', billing_interval: 'week', credits: 460 }] };
     const offerings = { all: { generation: { availablePackages: [all[2]] }, generation_weekly: { availablePackages: [weeklyPkg] } } };
 
-    test('both store lists are sold together, weekly first, and monthly stays the opening choice', () => {
+    test('both store lists are sold together, weekly first, and monthly opens when no yearly plan is sold', () => {
         const { plans } = resolvePaidPlans(generationPackages(offerings), parseGenerationCatalog(server));
         expect(plans.map(p => [p.productId, p.interval, p.grant])).toEqual([
             ['ai.veyrnox.generation.starter.weekly', 'week', 460], ['ai.veyrnox.generation.starter.monthly', 'month', 2000]]);

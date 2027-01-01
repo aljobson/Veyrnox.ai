@@ -41,17 +41,18 @@ test.each(PRICES.plans)('$family shows the same credits, yearly price per month 
     expect(monthly).toContain(`${usd(plan.monthlyCents)} / month`);
     // Only the period switch may name the yearly saving; the monthly card itself claims none.
     expect(monthly.replaceAll(`Yearly|\u2212${plan.savingOnMonthly}%`, '')).not.toContain('%');
-    expect(root.container.queryAll(n => n.props.accessibilityLabel === `Yearly \u2212${plan.savingOnMonthly}%`).length).toBeGreaterThan(0);
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === `Yearly \u2212${plan.savingOnMonthly}%, Recommended`).length).toBeGreaterThan(0);
 });
 
 test.each([{ disabled: false }, { disabled: true }])('a long period name keeps its own line and never hides the saving (disabled: $disabled)', async ({ disabled }) => {
     setLocaleFromDevice(['ru']);
     const own = plans.filter(p => p.generationPlan === 'starter');
     await act(async () => root.render(<PlanCards readOnly disabled={disabled} plans={own} packs={packs} credits={credits} cadence="year" />));
-    const tab = root.container.queryAll(n => n.props.accessibilityRole === 'tab' && /\u2212\d+%$/.test(String(n.props.accessibilityLabel)))[0];
+    const tab = root.container.queryAll(n => n.props.accessibilityRole === 'tab' && /\u2212\d+%, /.test(String(n.props.accessibilityLabel)))[0];
     const lines = tab.queryAll(n => n.type === 'Text');
-    expect(lines).toHaveLength(2);
-    expect(lines.map(textOf).join(' ')).toBe(tab.props.accessibilityLabel);
+    expect(lines).toHaveLength(3);
+    const [period, saving, mark] = lines.map(textOf);
+    expect(`${period} ${saving}, ${mark}`).toBe(tab.props.accessibilityLabel);
     for (const line of lines) expect(line.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
 });
 

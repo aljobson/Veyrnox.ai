@@ -15,7 +15,10 @@ test('public Publish page shows every plan before sign-in, and no free one', asy
   for (const cadence of ['week', 'month', 'year']) {
     assert.ok(html.includes(appMessages[`app.publish.plan.cadence.${cadence}`]));
   }
-  assert.equal(html.split('href="/app/publish/plan"').length - 1, 3);
+  // Each card's link names its own plan: choosing weekly here must not open on the yearly plan there.
+  assert.deepEqual([...html.matchAll(/href="\/app\/publish\/plan\?plan=([a-z-]+)"/g)].map((m) => m[1]), ['publish-weekly', 'publish', 'publish-annual']);
+  const cards = html.split(/<li class="flex flex-col/).slice(1);
+  assert.deepEqual(cards.map((card) => card.includes('>Recommended<')), [false, false, true], 'only the annual plan is recommended');
   assert.ok(html.includes(appMessages['app.publish.plan.accountsFeature']));
   assert.ok(html.includes(appMessages['app.publish.plan.commentsFeature']));
   assert.doesNotMatch(html, /Manage billing|Cancel plan|Current plan/);
