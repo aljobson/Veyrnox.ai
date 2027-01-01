@@ -134,9 +134,9 @@ test('a locked track leaves not-added; Add at playhead uses the current frame an
     await act(async () => mockSession.travel('undo')); expect(hasText(t('editorAi.removed'))).toBe(true);
     await press(t('editorAi.dismiss')); expect(await readPending(projectId)).toEqual([]);
 });
-test('failed removes the item and shows job.failed with its name', async () => {
+test('failed removes the item and shows that it did not finish, without claiming a refund', async () => {
     await open(); await generate(); await finish('failed');
-    expect(await readPending(projectId)).toEqual([]); expect(hasText(`Generated result: ${t('job.failed')}`)).toBe(true);
+    expect(await readPending(projectId)).toEqual([]); expect(hasText(`Generated result: ${t('job.failedPlain')}`)).toBe(true);
 });
 test('H1 the record survives insertion and is removed only after the save that holds the clip commits', async () => {
     const saved = deferred<{ revision: number }>(); mockPut.mockReturnValueOnce(saved.promise);
@@ -293,7 +293,7 @@ test('the Generate note remains visible and is announced once on iOS', async () 
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     try {
         await open(); await generate(); announce.mockClear(); await finish('failed');
-        const note = `Generated result: ${t('job.failed')}`;
+        const note = `Generated result: ${t('job.failedPlain')}`;
         expect(hasText(note)).toBe(true); expect(announce.mock.calls.filter(([text]) => text === note)).toHaveLength(1);
     } finally { Object.defineProperty(Platform, 'OS', { configurable: true, value: original }); }
 });

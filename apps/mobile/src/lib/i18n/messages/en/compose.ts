@@ -12,6 +12,7 @@ export default {
     'compose.keepMedia': 'Your media will stay in your Library or uploads.',
     'compose.replace': 'Replace this post with the saved draft?',
     'compose.unsaved': 'Unsaved changes will be lost.',
+    "compose.leaveTitle": "Leave this post?",
     'compose.missingMedia': 'Could not open all the media. The saved draft is unchanged.',
     'compose.draftError': 'Could not access private drafts on this device. Try again.',
     'compose.networkText': 'Different text for {network}',

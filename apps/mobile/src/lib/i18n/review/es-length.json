@@ -954,6 +954,12 @@
     "ratio": 1.69
   },
   {
+    "id": "compose.leaveTitle",
+    "english": "Leave this post?",
+    "translation": "¿Salir de esta publicación?",
+    "ratio": 1.69
+  },
+  {
     "id": "contacts.all",
     "english": "All",
     "translation": "Todos",

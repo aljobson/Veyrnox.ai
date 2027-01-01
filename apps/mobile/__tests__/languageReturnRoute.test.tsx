@@ -76,7 +76,7 @@ test.each(['/', '/explore'])('RootLayout cold start at %s restores Account with 
     await act(async () => root.render(<RootLayout />));
     expect(mockRouter.push.mock.calls).toEqual([['/account', { withAnchor: true }]]);
     expect(mockRouter.replace).not.toHaveBeenCalled();
-    expect(root.container.children).toContain('usable app');
+    expect(root.container.queryAll(node => node.children.includes('usable app'))).toHaveLength(1);
 });
 
 test.each([null, '/account'])('RootLayout skips an absent or already-current return (%s)', async next => {

@@ -157,7 +157,7 @@ export default function Account() {
                         {profile ? <Text variant="footnote" style={styles.note}>{t('acct.signedInWith', { method: t(signInMethodKey(profile.provider)) })}</Text> : null}
                     </Card>
                 )}
-                <Row label={t('public.account.signOut')} danger onPress={() => confirmSignOut(onSignOut)} />
+                <Row label={t('public.account.signOut')} danger onPress={() => void confirmSignOut(onSignOut)} />
                 <Link href="/security" asChild>
                     <Row icon="user" label={t('acct.securityRow')} />
                 </Link>

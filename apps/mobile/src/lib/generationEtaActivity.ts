@@ -18,7 +18,7 @@ const STALE_GRACE_MS = 2 * 60_000;
 export function generationEtaProps(startMs: number, expectedMs: number, settled: GenerationEtaLiveActivityProps['settled'] = 'running'): GenerationEtaLiveActivityProps {
     return {
         title: t('library.running'),
-        caption: t(settled === 'failed' ? 'job.failed' : 'job.eta.caption'),
+        caption: t(settled === 'failed' ? 'job.failedPlain' : 'job.eta.caption'),
         startMs,
         endMs: startMs + Math.max(10_000, expectedMs),
         settled,
