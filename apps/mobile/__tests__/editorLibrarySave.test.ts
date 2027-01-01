@@ -101,16 +101,32 @@ test('trying the same file again continues the same save, so it is counted once'
     expect(calls.map(call => call.key)).toEqual(['phone-save-vx-mp4-1', 'phone-save-vx-mp4-1', undefined]);
 });
 
+test('a finished upload whose check did not finish is only checked again', async () => {
+    const { calls, put, dependencies, save } = server({ inspect: n => n === 1 ? refuse(503, 'STORAGE_UNAVAILABLE')() : { id: ID, state: 'stored' } });
+    await expect(save({ id: 'vx-mp4-recheck' })).resolves.toBe('failed');
+    await expect(save({ id: 'vx-mp4-recheck' })).resolves.toBe('saved');
+    expect(calls.map(call => call.path.split('/').at(-1))).toEqual(['editor-renders', 'inspect', 'inspect']);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(dependencies.hash).toHaveBeenCalledTimes(1);
+});
+
+test.each([[404, 'NOT_FOUND'], [409, 'UPLOAD_INCOMPLETE']])('an upload that the server no longer has whole (%s) is sent again', async (status, code) => {
+    const { put, save } = server({ inspect: n => n === 1 ? refuse(503, 'STORAGE_UNAVAILABLE')() : n === 2 ? refuse(status, code)() : { id: ID, state: 'stored' } });
+    await expect(save({ id: `vx-mp4-gone-${status}` })).resolves.toBe('failed');
+    await expect(save({ id: `vx-mp4-gone-${status}` })).resolves.toBe('saved');
+    expect(put).toHaveBeenCalledTimes(2);
+});
+
 test('each refusal has its own answer', async () => {
     await expect(server({ reserve: refuse(429, 'RATE_LIMITED') }).save()).resolves.toBe('full');
     await expect(server({ reserve: refuse(0, 'network') }).save()).resolves.toBe('offline');
     await expect(server({ reserve: refuse(503, 'STORAGE_UNAVAILABLE') }).save()).resolves.toBe('failed');
     await expect(server({ reserve: () => ({ id: 'nope', state: 'quarantined' }) }).save()).resolves.toBe('failed');
     await expect(server({ reserve: () => ({ ...reserved, upload_url: 'http://storage.example/put' }) }).save()).resolves.toBe('failed');
-    await expect(server({ inspect: () => ({ id: ID, state: 'quarantined' }) }).save()).resolves.toBe('failed');
-    await expect(server({ inspect: refuse(429, 'RATE_LIMITED') }).save()).resolves.toBe('failed');
+    await expect(server({ inspect: () => ({ id: ID, state: 'quarantined' }) }).save({ id: 'vx-mp4-unstored' })).resolves.toBe('failed');
+    await expect(server({ inspect: refuse(429, 'RATE_LIMITED') }).save({ id: 'vx-mp4-busy' })).resolves.toBe('failed');
     const lost = server(); lost.put.mockRejectedValue(new ApiError(0, 'upload_failed'));
-    await expect(lost.save()).resolves.toBe('offline');
+    await expect(lost.save({ id: 'vx-mp4-lost' })).resolves.toBe('offline');
 });
 
 test('a file that cannot be read is a failure, not a crash', async () => {

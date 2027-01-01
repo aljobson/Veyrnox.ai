@@ -31,6 +31,8 @@ export const libraryRefusal = ({ size, videoCodec }: { size: number; videoCodec?
     size > LIBRARY_SAVE_MAX_BYTES ? 'too-large' : videoCodec !== undefined && videoCodec !== 'avc1' ? 'codec' : null;
 /** The key a file's save goes on under once its first one closed, so each further try is still the same save. */
 const reopened = new Map<string, string>();
+/** The server's id for a file that was sent in full but is not confirmed as stored, so a further try asks for the check alone. */
+const sent = new Map<string, string>();
 const labelFor = (name: string) => name.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, LABEL_MAX).trim() || t('libraryFiles.untitledvideo');
 const goOn = (signal: AbortSignal) => { if (signal.aborted) throw new ApiError(0, 'upload_cancelled'); };
 /** Reading a file cannot be stopped, so stopping only stops the wait for it. */
@@ -45,7 +47,21 @@ export async function saveExportToLibrary(api: Pick<ApiClient, 'request'>, file:
     { hash, put, newKey } = fromDisk): Promise<LibrarySaveResult> {
     if (!file.rightsConfirmed) return 'failed';
     if (file.size > LIBRARY_SAVE_MAX_BYTES) return 'too-large';
+    const check = async (id: string): Promise<LibrarySaveResult> => {
+        goOn(signal); onProgress(null);
+        // Here 429 means too many checks this minute, not a full Library.
+        const checked = await api.request<unknown>(`${PATH}/${id}/inspect`, { method: 'POST', signal }, { timeoutMs: CHECK_MS })
+            .catch(error => { throw error instanceof ApiError && error.status === 429 ? new ApiError(503, 'busy') : error; });
+        if (field(checked, 'state') !== 'stored') return 'failed';
+        sent.delete(file.id); return 'saved';
+    };
     try {
+        const earlier = sent.get(file.id), answer = earlier && await check(earlier).catch(error => {
+            // 404 or 409: the server does not have the whole file, so it is sent again.
+            if (!(error instanceof ApiError && (error.status === 404 || error.status === 409))) throw error;
+            sent.delete(file.id); return null;
+        });
+        if (answer) return answer;
         onProgress(null);
         const sha256 = (await untilStopped(hash(file.uri), signal)).toLowerCase();
         const reserve = (key: string) => { goOn(signal); return api.request<unknown>(PATH, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `phone-save-${key}` },
@@ -63,11 +79,8 @@ export async function saveExportToLibrary(api: Pick<ApiClient, 'request'>, file:
         // 412: an earlier try already sent these bytes.
         await put(url, headers as Record<string, string>, file.uri, onProgress, signal)
             .catch(error => { if (!(error instanceof ApiError && error.status === 412)) throw error; });
-        goOn(signal); onProgress(null);
-        // Here 429 means too many checks this minute, not a full Library.
-        const checked = await api.request<unknown>(`${PATH}/${id}/inspect`, { method: 'POST', signal }, { timeoutMs: CHECK_MS })
-            .catch(error => { throw error instanceof ApiError && error.status === 429 ? new ApiError(503, 'busy') : error; });
-        return field(checked, 'state') === 'stored' ? 'saved' : 'failed';
+        sent.set(file.id, id);
+        return await check(id);
     } catch (error) {
         if (signal.aborted) return 'cancelled';
         if (!(error instanceof ApiError)) return 'failed';
