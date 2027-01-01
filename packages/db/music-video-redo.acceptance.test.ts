@@ -312,7 +312,7 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     }
     await c.query('SAVEPOINT capacity');
     for (let i = 0; i < 7; i++) { const id = randomUUID(); await c.query(`INSERT INTO public.editor_library_renders(id,owner_id,label,r2_key,sha256,size_bytes,request_key)
-      VALUES($1,$2,'capacity',$3,$4,26214400,$5)`, [id, f.auth, `editor-renders/${f.auth}/${id}.mp4`, 'a'.repeat(64), id]); }
+      VALUES($1,$2,'capacity',$3,$4,303038464,$5)`, [id, f.auth, `editor-renders/${f.auth}/${id}.mp4`, 'a'.repeat(64), id]); }
     await refused(f, q, 'RENDER_LIMIT'); await c.query('ROLLBACK TO capacity');
     await c.query('SAVEPOINT rate');
     for (let i = 0; i < 5; i++) ok(await rpc('ledger_debit', [f.id, randomUUID(), 1, 'debit:generation', 'veo-3.1-lite-kie', {}]));

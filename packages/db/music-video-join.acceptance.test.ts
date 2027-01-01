@@ -139,15 +139,15 @@ describe('music video joins (0636)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABAS
     ok(await rpc('record_music_video_lip_sync', [claimed.job_id, claimed.attempt_token, 'ACCEPTED', 'task-2', null]));
     assert.equal((await job(f.final_job_id)).provider, 'fal');
   });
-  it('Library cap stays 25 MiB for ordinary rows and join provenance cannot be forged or changed', async () => {
+  it('Library cap is 500 MiB for what a person saves, and join provenance cannot be forged or changed', async () => {
     const f = await ready(), doc = await document(f);
     const ordinary = ok(await rpc('admit_server_render', [f.auth, randomUUID(), doc, '720p', 15, 'Ordinary']));
     const j = await job(ordinary.job_id);
     for (const music of [false, true]) {
       await c.query('SAVEPOINT ordinary_cap');
       await assert.rejects(c.query(`INSERT INTO public.editor_library_renders(id,owner_id,label,r2_key,sha256,size_bytes,request_key,source_job_id,asset_id,music_video_join)
-        VALUES($1,$2,'ordinary',$3,$4,52428800,$5,$6,NULL,$7)`,
-        [j.inputs.output_id, f.auth, j.inputs.output_key, 'a'.repeat(64), randomUUID(), music ? j.id : null, music]));
+        VALUES($1,$2,'ordinary',$3,$4,$8,$5,$6,NULL,$7)`,
+        [j.inputs.output_id, f.auth, j.inputs.output_key, 'a'.repeat(64), randomUUID(), music ? j.id : null, music, music ? 52428800 : 524288001]));
       await c.query('ROLLBACK TO ordinary_cap');
     }
     ok(await launch(f)); ok(await rpc('server_render_upload_grant', [f.join_job_id, 52428800]));
@@ -322,10 +322,10 @@ describe('music video joins (0636)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABAS
     assert.equal((await rpc('observe_server_render', [ordinary.job_id, 'ended', new Date()])).lost, true);
     for (let i = 0; i < 6; i++) {
       const id = randomUUID(); await c.query(`INSERT INTO public.editor_library_renders(id,owner_id,label,r2_key,sha256,size_bytes,request_key)
-        VALUES($1,$2,'reserved',$3,$4,26214400,$5)`, [id, f.auth, `editor-renders/${f.auth}/${id}.mp4`, 'a'.repeat(64), randomUUID()]);
+        VALUES($1,$2,'reserved',$3,$4,349175808,$5)`, [id, f.auth, `editor-renders/${f.auth}/${id}.mp4`, 'a'.repeat(64), randomUUID()]);
     }
     assert.equal((await rpc('admit_server_render', [f.auth, randomUUID(), doc, '720p', 15, 'Competing'])).code, 'RENDER_LIMIT');
-    ok(await launch(f)); // 150 MiB ordinary storage + this 50 MiB join = the 200 MiB owner cap.
+    ok(await launch(f)); // 1998 MiB ordinary storage + this 50 MiB join = the 2 GiB owner cap.
     assert.equal((await one('SELECT private.editor_render_capacity($1,$2,26214400) ok', [f.id, f.auth])).ok, false);
   });
   it('all cancellation/reconciliation paths refuse joining; real failures still refund', async () => {
