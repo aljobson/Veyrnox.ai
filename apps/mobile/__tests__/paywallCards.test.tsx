@@ -38,7 +38,7 @@ test('pack purchase progress is exposed as busy and selected without relying on 
 });
 test.each([true, false])('disabled plans block cadence and selection with readOnly=%s', async readOnly => {
     const choose = jest.fn(), cadence = jest.fn();
-    await act(async () => root.render(<PlanCards plans={plans} packs={[pack]} credits={new Map()} chosenId={plans[0].id} disabled readOnly={readOnly} onChoose={choose} onCadence={cadence} />));
+    await act(async () => root.render(<PlanCards plans={plans} packs={[pack]} credits={new Map()} chosenId={plans[1].id} disabled readOnly={readOnly} onChoose={choose} onCadence={cadence} />));
     for (const tab of controls('tab')) { expect(tab.props.accessibilityState.disabled).toBe(true); await click(tab); }
     expect(controls('radiogroup')).toHaveLength(readOnly ? 0 : 1);
     for (const radio of controls('radio')) { expect(radio.props.accessibilityState).toMatchObject({ checked: true, disabled: true }); await click(radio); }
@@ -46,8 +46,20 @@ test.each([true, false])('disabled plans block cadence and selection with readOn
 });
 const textOf = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
 const allTiers = packages(['lite', 'starter', 'plus', 'ultra'].flatMap(f => ['monthly', 'annual'].map(c => `ai.veyrnox.generation.${f}.${c}`)));
-test.each(['month', 'year'] as const)('only Starter carries the Recommended badge in the %s view', async cadence => {
-    await act(async () => root.render(<PlanCards plans={allTiers} packs={[pack]} credits={new Map()} cadence={cadence} onChoose={jest.fn()} />));
+test('the cards open on yearly, and no monthly card is ever recommended', async () => {
+    const view = (cadence?: 'month') => act(async () => root.render(<PlanCards plans={allTiers} packs={[pack]} credits={new Map()} cadence={cadence} onChoose={jest.fn()} />));
+    await view();
+    expect(controls('tab').find(tab => tab.props.accessibilityState.selected)?.props.accessibilityLabel).toMatch(/^Yearly.*Recommended$/);
+    await view('month');
+    expect(controls('radio')).toHaveLength(3);
+    for (const card of controls('radio')) {
+        expect(textOf(card)).not.toContain(t('creditsPage.recommended'));
+        expect(card.props.accessibilityLabel).not.toContain(t('creditsPage.recommended'));
+    }
+    expect(controls('tab').map(tab => tab.props.accessibilityLabel)).toEqual(['Monthly', expect.stringMatching(/Recommended$/)]);
+});
+test('only yearly Starter carries the Recommended badge', async () => {
+    await act(async () => root.render(<PlanCards plans={allTiers} packs={[pack]} credits={new Map()} cadence="year" onChoose={jest.fn()} />));
     const cards = controls('radio');
     expect(cards).toHaveLength(3);
     expect(cards.some(card => textOf(card).includes('Ultra'))).toBe(false);
@@ -58,14 +70,13 @@ test.each(['month', 'year'] as const)('only Starter carries the Recommended badg
     expect(textOf(badged[0])).toContain('Starter');
     expect(t('creditsPage.recommended')).toBe('Recommended');
 });
-test('plan cards lead with the included value, expose recommendation, and visibly select the chosen plan', async () => {
+test('plan cards lead with the included value and visibly select the chosen plan', async () => {
     const credits = new Map([['starter-monthly', 200]]);
     await act(async () => root.render(<PlanCards plans={plans} packs={[pack]} credits={credits} cadence="month" chosenId={plans[0].id} onChoose={jest.fn()} />));
     const card = controls('radio')[0], copy = textOf(card);
     expect(card.props.accessibilityState.checked).toBe(true);
     expect(root.container.queryAll(n => n.props.testID === 'plan-selected-indicator')).toHaveLength(1);
-    expect(copy).toContain(t('creditsPage.recommended'));
-    expect(card.props.accessibilityLabel).toContain('Starter plan, Recommended, 200 creation credits each month, £10.00 / month');
+    expect(card.props.accessibilityLabel).toContain('Starter plan, 200 creation credits each month, £10.00 / month');
     expect(copy.indexOf('200 creation credits each month')).toBeLessThan(copy.indexOf('£10.00 / month'));
     expect(RN.StyleSheet.flatten(card.props.style)).toMatchObject({ borderWidth: 2, borderColor: tokensForScheme('light', DEFAULT_APPEARANCE).accent,
         backgroundColor: tokensForScheme('light', DEFAULT_APPEARANCE).bgElevated2 });

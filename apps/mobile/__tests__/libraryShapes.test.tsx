@@ -11,7 +11,7 @@ const jobs: Job[] = ['a', 'b'].map(job_id => ({ job_id, state: 'succeeded', has_
 const shape = (job_id: string) => ({ job_id, width: 1080, height: 1920 });
 let root: Root, shown: Job[];
 function Probe({ focused, refreshKey, rows }: { focused: boolean; refreshKey: number; rows: Job[] }) {
-    const measured = useLibraryShapes(api, rows, rows.map(job => job.job_id), kinds, 'owner', focused, refreshKey);
+    const { jobs: measured } = useLibraryShapes(api, rows, rows.map(job => job.job_id), kinds, 'owner', focused, refreshKey);
     useEffect(() => { shown = measured; }, [measured]);
     return null;
 }

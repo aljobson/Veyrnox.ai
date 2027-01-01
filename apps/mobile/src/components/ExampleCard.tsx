@@ -7,6 +7,8 @@ import { rawText } from '../lib/i18n/translate';
 import { t } from '../lib/i18n';
 import { examplePlaysOn, type CreativeFeature } from '../lib/creativeFeatures';
 import { colors } from '../theme';
+import { TemplatePlayButton } from './templates/TemplatePreviewControls';
+import { useReducedMotionResolved } from './ui/useReducedMotion';
 
 // The "see the intended result" card shared by the guided tools and the studio screens (Text to speech).
 export function Example({ feature }: { feature: Pick<CreativeFeature, 'title' | 'example'> }) {
@@ -15,10 +17,23 @@ export function Example({ feature }: { feature: Pick<CreativeFeature, 'title' | 
 function ExampleStill({ uri, title }: { uri: string; title: string }) {
     return <Image source={{ uri }} style={styles.exampleMedia} contentFit="contain" accessibilityLabel={rawText(t('features.example', { value1: title }))} accessibilityIgnoresInvertColors />;
 }
-// The example starts on its own, muted and looping like the web preview, so it is visibly a moving result; the native
-// controls still unmute or pause it. Pages stay mounted under the one on top, so a covered example pauses: otherwise every
-// unmuted one would keep talking. A clip that cannot load falls back to its first-frame still.
-function ExampleVideo({ url, poster, title }: { url: string; poster?: string; title: string }) {
+interface ExampleVideoProps { readonly url: string; readonly poster?: string; readonly title: string }
+
+// The example starts on its own, muted and looping like the web preview, so it is visibly a moving result. With Reduce
+// Motion on it is its still until a tap plays it, each time its page is shown.
+function ExampleVideo(props: ExampleVideoProps) {
+    const focused = useIsFocused(), reduced = useReducedMotionResolved();
+    const [started, setStarted] = useState(false);
+    useEffect(() => { if (!focused) setStarted(false); }, [focused]);
+    if (started || reduced === false) return <ExamplePlayer {...props} />;
+    return <View>
+        <ExampleStill uri={props.poster ?? props.url} title={props.title} />
+        {reduced ? <TemplatePlayButton title={props.title} playing={false} onPress={() => setStarted(true)} /> : null}
+    </View>;
+}
+// The native controls unmute or pause it. Pages stay mounted under the one on top, so a covered example pauses: otherwise
+// every unmuted one would keep talking. A clip that cannot load falls back to its first-frame still.
+function ExamplePlayer({ url, poster, title }: ExampleVideoProps) {
     const [failed, setFailed] = useState(false);
     const player = useVideoPlayer(url, (instance) => { instance.loop = true; instance.muted = true; instance.play(); });
     const focused = useIsFocused();

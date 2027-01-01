@@ -85,7 +85,7 @@ describe('Templates > Trends', () => {
         await act(async () => mockField.onChangeText('ai podcast 3'));
         await press(`${adapted.name}, ${plural('credits.pack', trendOffer(adapted, [flash, full])!.credits)}`);
         expect(mockPush).toHaveBeenCalledWith({ pathname: '/templates/trend/[id]', params: { id: adapted.id } });
-        await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: adapted }] }));
+        await act(async () => mockList.viewabilityConfigCallbackPairs[0].onViewableItemsChanged({ viewableItems: [{ item: adapted }] }));
         expect(mockLayer).toHaveBeenCalledWith(motionVideoUrl(adapted));
         await act(async () => mockField.onChangeText(''));
         await press(t('presets.cat.CHRISTMAS'));

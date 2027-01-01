@@ -33,10 +33,18 @@ const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
 const byLabel = (label: string, role = 'button') => root.container.queryAll((n) => n.props.accessibilityRole === role && n.props.accessibilityLabel === label && typeof n.props.onClick === 'function');
 const press = (label: string, role?: string) => act(async () => byLabel(label, role)[0].props.onClick(event));
 const text = () => JSON.stringify(root.container.queryAll((n) => n.children.some((c) => typeof c === 'string')).map((n) => n.children.join('')));
+// The phone's own Reduce Motion switch: what it answers when asked, and what it tells every listener when it changes.
+const reduceMotion = (on: boolean) => {
+    jest.spyOn(RN.AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(on);
+    for (const [name, tell] of jest.mocked(RN.AccessibilityInfo.addEventListener).mock.calls as unknown as [string, (value: boolean) => void][]) if (name === 'reduceMotionChanged') tell(on);
+};
+// What the list reports as it scrolls: the tiles at least half on screen, then those with any part on screen.
+const report = (half: unknown[], any: unknown[] = half) => act(async () => [half, any].forEach((items, i) => mockList.viewabilityConfigCallbackPairs[i].onViewableItemsChanged({ viewableItems: items.map((item) => ({ item })) })));
+const appState = (state: RN.AppStateStatus) => { for (const [name, tell] of jest.mocked(RN.AppState.addEventListener).mock.calls) if (name === 'change') tell(state); };
 const cardLabel = (name: string) => `${name}, ${t('motionTemplates.price', { count: 3, credits: total })}`;
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); mockId = 'first-light';
-    mockCatalog.mockImplementation(async (cb: any) => { cb([veo]); return [veo]; }); root = createRoot();
+    mockCatalog.mockImplementation(async (cb: any) => { cb([veo]); return [veo]; }); reduceMotion(false); root = createRoot();
 });
 afterEach(async () => { await act(async () => root.unmount()); });
 
@@ -48,6 +56,14 @@ describe('the template page', () => {
         expect(text()).toContain(t('motionTemplates.cost', { credits: each, count: 3, total }));
         await press(t('motionTemplates.makeShot', { number: 2 }));
         expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: expect.objectContaining({ modelId: 'veo', prompt: motionShots(MOTION_TEMPLATES[0], '')[1].prompt, aspect: '9:16', duration: '8' }) });
+    });
+
+    test('its preview plays by itself, or with Reduce Motion on after a tap', async () => {
+        await act(async () => root.render(<MotionTemplatePage />));
+        expect(mockLayer).toHaveBeenCalledWith(motionVideoUrl('first-light'));
+        await act(async () => reduceMotion(true)); mockLayer.mockClear();
+        await press(`${t('music.play')}, First light`);
+        expect(mockLayer).toHaveBeenCalledWith(motionVideoUrl('first-light')); expect(byLabel(`${t('music.pause')}, First light`)).toHaveLength(1);
     });
 
     test('the person\'s own subject goes into every shot', async () => {
@@ -97,11 +113,70 @@ describe('the list on Templates', () => {
     test('only the tiles on screen play, and a tap pauses one', async () => {
         await act(async () => root.render(<MotionTemplateList />));
         expect(mockLayer).not.toHaveBeenCalled();
-        await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: MOTION_TEMPLATES[0] }] }));
+        await report([MOTION_TEMPLATES[0]]);
         expect(mockLayer).toHaveBeenCalledWith(motionVideoUrl('first-light'));
         mockLayer.mockClear();
         await press(`${t('music.pause')}, First light`);
         expect(mockLayer).not.toHaveBeenCalled();
+    });
+
+    const [first, second] = MOTION_TEMPLATES;
+    const playing = () => [first, second].filter((item) => byLabel(`${t('music.pause')}, ${item.name}`).length).map((item) => item.name);
+    const showBoth = () => report([first, second]);
+
+    test('with Reduce Motion on no tile starts by itself, a tap plays one at a time, and coming back to the app starts nothing', async () => {
+        reduceMotion(true);
+        await act(async () => root.render(<MotionTemplateList />)); await showBoth();
+        expect(mockLayer).not.toHaveBeenCalled();
+        await press(`${t('music.play')}, ${first.name}`);
+        expect(mockLayer).toHaveBeenCalledWith(motionVideoUrl(first)); expect(playing()).toEqual([first.name]);
+        await press(`${t('music.play')}, ${second.name}`);
+        expect(playing()).toEqual([second.name]);
+        await act(async () => appState('background')); await act(async () => appState('active'));
+        expect(playing()).toEqual([]);
+    });
+
+    test.each([false, true])('a tap plays a tile that is less than half on screen, until none of it shows (Reduce Motion %s)', async (reduced) => {
+        const byItself = reduced ? [] : [first.name];
+        reduceMotion(reduced);
+        await act(async () => root.render(<MotionTemplateList />)); await report([first], [first, second]);
+        expect(playing()).toEqual(byItself);
+        await press(`${t('music.play')}, ${second.name}`);
+        expect(playing()).toEqual([...byItself, second.name]);
+        await report([first]); await report([first], [first, second]);
+        expect(playing()).toEqual(byItself);
+    });
+
+    test('a tile resumed by a tap plays by itself again when it comes back', async () => {
+        await act(async () => root.render(<MotionTemplateList />)); await showBoth();
+        await press(`${t('music.pause')}, ${first.name}`); await report([second]); await showBoth();
+        expect(playing()).toEqual([second.name]);
+        await press(`${t('music.play')}, ${first.name}`); await report([second]); await showBoth();
+        expect(playing()).toEqual([first.name, second.name]);
+    });
+
+    test('with Reduce Motion on a tile waits for another tap after it scrolls away, or its collection or search changes', async () => {
+        reduceMotion(true);
+        await act(async () => root.render(<MotionTemplateList />)); await showBoth();
+        await press(`${t('music.play')}, ${first.name}`);
+        await report([second]); await showBoth();
+        expect(playing()).toEqual([]);
+        await press(`${t('music.play')}, ${first.name}`); expect(playing()).toEqual([first.name]);
+        await press('Fashion and styling'); await press(t('explore.type.all'));
+        expect(playing()).toEqual([]);
+        await press(`${t('music.play')}, ${first.name}`);
+        await act(async () => mockField.onChangeText('zzzz-none')); await act(async () => mockField.onChangeText(''));
+        expect(playing()).toEqual([]);
+    });
+
+    test('turning Reduce Motion on stops the tiles and does not start one that was paused', async () => {
+        await act(async () => root.render(<MotionTemplateList />)); await showBoth();
+        await press(`${t('music.pause')}, ${first.name}`);
+        expect(playing()).toEqual([second.name]);
+        await act(async () => reduceMotion(true));
+        expect(playing()).toEqual([]);
+        await act(async () => reduceMotion(false));
+        expect(playing()).toEqual([second.name]);
     });
 });
 

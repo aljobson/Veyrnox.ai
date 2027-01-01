@@ -25,3 +25,15 @@ The screen also discloses renewal cancellation, the conditional fourteen-day unu
 ## Evidence
 
 API/adapter tests cover ownership, signed return recovery, invoice grants and reversals, fixed snapshot prices, refund retries, private-field projection and continued management when sales close. The UI helper tests reject lookalike/unsafe redirect origins and ambiguous return parameters. Reticle produced net-grade `verified: yes` for explicit checkout consent with an honest unconfirmed response, period-end cancellation surviving reload, a pending refund remaining pending, and public prices matching the returned catalog. Browser billing endpoints and identities were synthetic; no real payment or refund was made. Real Stripe and customer acceptance remain open.
+
+## Amendment 1: yearly is the opening and recommended plan (owner, 2027-01-01)
+
+Every plan screen opens with the yearly plan chosen and recommended: the AI plans and the Publish Plan, on the website and in the mobile app. Where no yearly plan is sold, a screen opens on monthly, then weekly.
+
+- "Recommended" marks one AI plan, yearly Starter. Starter remains the tier we point people to (owner, 2026-11-16), so it stays first in each list and is the tier kept when the period changes. No monthly or weekly plan carries the badge. The Yearly side of the period switch carries the mark too, so it shows whichever period is open.
+- On Publish the badge is on the annual plan only.
+- Choosing is not agreeing. The website consent box starts unticked, names the yearly price and period, and checkout stays closed until it is ticked. In the app nothing is charged until the store's own sheet is confirmed.
+- The "Choose" links on the public Pricing and Publish pages name the plan (`?plan=`), so a visitor who picks a monthly or weekly plan does not arrive on the yearly one. The value only selects a plan that is on sale; the price and terms still come from the server.
+- The Cinema Pass has no yearly plan on sale (weekly and monthly only) and preselects nothing, so it does not change.
+
+Prices, grants, trials and consent texts do not change. Code: `defaultCadence` and `isRecommendedPlan` in `app/veyrnox/_lib/subscriptionPlans.js`, and the same names in `apps/mobile/src/lib/planCadence.ts` and `billing.ts`.

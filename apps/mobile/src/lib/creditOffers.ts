@@ -1,5 +1,5 @@
 import { formatNumber, isRtlLocale, t } from './i18n';
-import { isRecommendedPlan, type DisplayPackage, type Interval } from './billing';
+import { isRecommendedTier, type DisplayPackage, type Interval } from './billing';
 import { estimateCredits, kindOf, type CatalogModel } from './media';
 import { outputDurationLabel } from './modelFacts';
 import { CADENCE_COPY } from './planCadence';
@@ -43,15 +43,16 @@ export function cadenceSaving(plan: DisplayPackage, plans: readonly DisplayPacka
 }
 export const cadenceSavingLine = (saving: CadenceSaving | null): string | null => saving
     ? t(saving.against === 'week' ? 'creditsPage.saveVsWeekly' : 'creditsPage.yearlySave', { pct: saving.pct }) : null;
-/** "Monthly −37%": the saving of the chosen tier on the period switch, else of the recommended or first tier. The tabs show it on its own line (`separator` "\n"); a screen reader gets one phrase. */
+/** "Yearly −49%, Recommended": the saving of the chosen tier on the period switch, else of the recommended or first tier, and the mark that stays on yearly whichever period is open. The tabs show each on its own line (`separator` "\n"); a screen reader gets one phrase. */
 export function cadenceLabel(interval: Interval, chosenId: string | null | undefined, plans: readonly DisplayPackage[], separator: ' ' | '\n' = ' '): string {
-    const tier = (plans.find(p => p.id === chosenId) ?? plans.find(isRecommendedPlan) ?? plans[0])?.generationPlan;
+    const tier = (plans.find(p => p.id === chosenId) ?? plans.find(isRecommendedTier) ?? plans[0])?.generationPlan;
     const label = t(CADENCE_COPY[interval].label);
+    const mark = interval === 'year' ? `${separator === '\n' ? '\n' : ', '}${t('paywallOffer.recommended')}` : '';
     const plan = plans.find(p => p.interval === interval && p.generationPlan === tier);
     const saving = plan ? cadenceSaving(plan, plans) : null;
-    if (!saving) return label;
+    if (!saving) return `${label}${mark}`;
     const minus = `\u2212${formatNumber(saving.pct)}%`;
-    return `${label}${separator}${isRtlLocale() ? `\u2066${minus}\u2069` : minus}`;
+    return `${label}${separator}${isRtlLocale() ? `\u2066${minus}\u2069` : minus}${mark}`;
 }
 export function subscriptionSavingPercent(plan: DisplayPackage, credits: number | undefined, packs: readonly DisplayPackage[]): number | null {
     const rates = packRates(packs);

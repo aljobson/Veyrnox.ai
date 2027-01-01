@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { VeyCardPeek } from '../../../_components/VeyCardPeek';
 import { OfferHeader, HEADING } from '../../../_components/OfferHeader';
+import { defaultCadence } from '../../../_lib/subscriptionPlans';
 import { getSessionRestoreState, getStoredSession, onSessionChange } from '../../../../lib/authClient';
 import { watchNavSession } from '../../../_lib/navSession.mjs';
 import { cancelPublishPlan, getPublishPlan, openPublishBilling, recoverPublishPlan, startPublishPlan } from '../../../../lib/publishPlanClient';
@@ -40,11 +41,13 @@ function Plan() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
-  const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [selectedPlanId, setSelectedPlanId] = useState(new URLSearchParams(globalThis.window?.location.search).get('plan') || '');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
+    // A tick covers only the plan and price it was given for, so reading the plans again asks for a new one.
+    setAgreed(false);
     try { setData(await getPublishPlan()); }
     catch (error) {
       setNotice(error?.code === 'publish_plans_not_open' || error?.status === 503
@@ -107,7 +110,9 @@ function Plan() {
   const entitlement = data?.entitlement;
   const subscription = entitlement?.subscription;
   const paid = entitlement?.tier === 'publish';
-  const selectedPlan = data?.plans?.find((plan) => plan.id === selectedPlanId);
+  // Annual is chosen until the person picks another plan. Choosing is not agreeing: the consent box stays unticked.
+  const opening = defaultCadence(data?.plans);
+  const selectedPlan = data?.plans?.find((plan) => plan.id === selectedPlanId) || data?.plans?.find((plan) => plan.billing_interval === opening);
   const currentPlan = data?.plans?.find((plan) => plan.id === subscription?.plan_id);
   const currentInterval = currentPlan?.billing_interval
     || ({ 'publish-weekly': 'week', 'publish-annual': 'year' }[subscription?.plan_id] || 'month');
@@ -150,12 +155,13 @@ function Plan() {
       </OfferHeader>
       <ul className="mt-[4.5rem] grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-4">
         {data.plans.map((plan) => {
-          const on = selectedPlanId === plan.id;
+          const on = selectedPlan?.id === plan.id;
           const best = plan.billing_interval === 'year';
           return <li key={plan.id} className={`relative flex flex-col rounded-2xl border p-6 transition-[border-color,box-shadow] duration-150 ${on || best ? 'border-vx-accent' : 'border-vx-border'} ${on ? 'shadow-[inset_0_0_0_1px_rgb(var(--vx-accent))]' : ''} bg-vx-base/60`}>
             {on && <VeyCardPeek />}
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold text-vx-accent">{cadence(plan.billing_interval)}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="me-auto text-xs font-semibold text-vx-accent">{cadence(plan.billing_interval)}</p>
+              {best && data.plans.length > 1 && <span className="rounded-full border border-vx-accent px-2.5 py-1 text-xs font-semibold text-vx-accent">{t("pricing.subs.recommended")}</span>}
               {best && <span className="rounded-full bg-vx-accent px-2.5 py-1 text-xs font-semibold text-vx-accent-ink">{t("app.publish.plan.save")}</span>}
             </div>
             <p className="mt-2 text-sm font-bold">{t('app.paywall.publish.variant', { interval: interval(plan.billing_interval) })}</p>
