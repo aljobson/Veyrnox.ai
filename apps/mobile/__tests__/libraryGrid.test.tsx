@@ -30,7 +30,13 @@ const row = (id: string, state: Job['state'] = 'queued'): Job => ({ job_id: id, 
 const file = { url: 'https://file', mime_type: 'image/png', asset_expires_at: '2099-01-01' };
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 async function tick(ms = 3000) { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); }
-async function render(rows: Job[] = [row('a')], next: any = null) { mockMedia.listJobs.mockResolvedValueOnce({ jobs: rows, next }); await act(async () => root.render(<Library />)); }
+const OLDER = { before: 'date', before_id: 'a' };
+// A first page shorter than a block reads the next one by itself: `older` answers that read.
+async function render(rows: Job[] = [row('a')], older?: () => Promise<unknown>) {
+    mockMedia.listJobs.mockResolvedValueOnce({ jobs: rows, next: older ? OLDER : null });
+    if (older) mockMedia.listJobs.mockImplementationOnce(older);
+    await act(async () => root.render(<Library />));
+}
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks(); resetDeletedCreations();
     mockModality = 'text-to-image'; mockApi.request.mockReset().mockImplementation(async (path: string) => {
@@ -58,8 +64,7 @@ test('held lookup displays Under review', async () => {
     expect(text(t('library.status.held')).length).toBeGreaterThan(0);
 });
 test('a queued job on page two resolves through its asset endpoint without refreshing the list', async () => {
-    await render([row('a', 'succeeded')], { before: 'date', before_id: 'a' });
-    mockMedia.listJobs.mockResolvedValueOnce({ jobs: [row('b')], next: null }); await act(async () => mockList.onEndReached());
+    await render([row('a', 'succeeded')], async () => ({ jobs: [row('b')], next: null }));
     await tick(); expect(mockMedia.getAsset).toHaveBeenCalledWith('b'); expect(mockMedia.listJobs).toHaveBeenCalledTimes(2);
     expect(mockList.data.find((j: Job) => j.job_id === 'b')).toMatchObject({ state: 'succeeded', has_asset: true, asset_expires_at: '2099-01-01' });
 });
@@ -82,8 +87,7 @@ test('twenty failing ticks stop requests; Retry resumes; account change stops an
     expect(text(t('libraryCreate.generated'))).toHaveLength(0);
 });
 test('failed Show older is visible with Retry', async () => {
-    await render([], { before: 'date', before_id: 'a' }); mockMedia.listJobs.mockRejectedValueOnce(new Error('offline'));
-    await act(async () => mockList.onEndReached()); expect(text(t('libraryCreate.olderFailed'))).toHaveLength(1);
+    await render([], () => Promise.reject(new Error('offline'))); expect(text(t('libraryCreate.olderFailed'))).toHaveLength(1);
 });
 test('a listed succeeded row with no file says unavailable immediately', async () => {
     await render([{ ...row('a', 'succeeded'), has_asset: false }]);
@@ -114,9 +118,10 @@ test('a promoted row has no retention line during cooldown or after a failed loo
 });
 test.each(['refresh', 'older'] as const)('a replacement list row establishes retention after %s', async source => {
     mockMedia.getAsset.mockRejectedValue(new Error('offline'));
-    await render([row('a')], { before: 'date', before_id: 'a' }); await tick(); noRetention();
+    await render([row('a')], () => Promise.reject(new Error('offline'))); await tick(); noRetention();
     mockMedia.listJobs.mockResolvedValueOnce({ jobs: [{ ...row('a', 'succeeded'), has_asset: false }], next: null });
-    await act(async () => source === 'refresh' ? mockList.onRefresh() : mockList.onEndReached());
+    const retry = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('recovery.retry'))[0];
+    await act(async () => source === 'refresh' ? mockList.onRefresh() : retry.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     expect(text(t('library.fileUnavailable'))).toHaveLength(1);
 });
 test('account change clears retention uncertainty for the same id', async () => {
@@ -177,13 +182,13 @@ test('only trashed songs reads as an empty Library, not as filters that hide thi
 });
 test('switching to an empty type filter and back keeps today first after older pages load', async () => {
     const today = [row('today-running', 'running'), row('today-done', 'succeeded')];
-    await render(today, { before: '2026-11-14', before_id: 'today-done' });
+    let deliver!: (page: unknown) => void;
+    await render(today, () => new Promise(resolve => { deliver = resolve; }));
     const press = (label: string) => act(async () => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     await press(t('library.type.music'));
     expect(mockList.data).toHaveLength(0);
-    // An empty filtered list reaches its end at once, so older pages load while it is shown.
-    mockMedia.listJobs.mockResolvedValueOnce({ jobs: [{ ...row('nov-10', 'succeeded'), created_at: '2026-11-10' }], next: null });
-    await act(async () => mockList.onEndReached());
+    // Older pages load while an empty filtered list is shown.
+    await act(async () => deliver({ jobs: [{ ...row('nov-10', 'succeeded'), created_at: '2026-11-10' }], next: null }));
     await press(t('library.type.all'));
     expect(mockList.data.map((j: Job) => j.job_id)).toEqual(['today-running', 'today-done', 'nov-10']);
 });
@@ -191,7 +196,8 @@ test('switching to an empty type filter and back keeps today first after older p
 test('Portrait measures a loaded older video that has no viewable id, then shows it', async () => {
     mockModality = 'text-to-video';
     const today = { ...row('today', 'succeeded'), video_width: 1920, video_height: 1080 };
-    await render([today], { before: '2026-11-14', before_id: 'today' });
+    let deliver!: (page: unknown) => void;
+    await render([today], () => new Promise(resolve => { deliver = resolve; }));
     const press = (label: string) => act(async () => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     await press(t('library.type.video')); await press(t('videoShape.portrait'));
     expect(mockList.data).toHaveLength(0);
@@ -201,8 +207,7 @@ test('Portrait measures a loaded older video that has no viewable id, then shows
         throw new Error('offline');
     });
     const shapeCalls = () => mockApi.request.mock.calls.filter(([path]) => path.endsWith('/shapes'));
-    mockMedia.listJobs.mockResolvedValueOnce({ jobs: [{ ...row('older', 'succeeded'), created_at: '2026-11-10' }], next: null });
-    await act(async () => mockList.onEndReached());
+    await act(async () => deliver({ jobs: [{ ...row('older', 'succeeded'), created_at: '2026-11-10' }], next: null }));
     expect(mockList.data).toHaveLength(0);
     expect(shapeCalls()).toHaveLength(1);
     expect(JSON.parse(shapeCalls()[0][1].body).job_ids).toEqual(['older']);

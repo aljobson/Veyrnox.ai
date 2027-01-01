@@ -34,6 +34,20 @@ Everything below uses `GET /api/v1/jobs` as it is; no server change.
   server has it, with the server's own caveat. Without a digest it says the record cannot match a file you hold.
   A job without stored output (409) says there is no record yet.
 
+## Amendment 1 (2027-01-01): older creations come in blocks of 20
+
+The filters work on what is loaded, so a filter with few matches left a short list and a button to press again and
+again. The list now shows 20 matching creations at a time. Reaching the end asks for 20 more, and the app reads older
+pages (50 rows each, one at a time) until it has them or the account has no more (`lib/useOlderBlocks.ts`).
+
+- One block takes at most 20 reads (1,000 creations). A filter that matches less than that stops, and "Show older
+  creations" reads on. The read limit is 600 a minute for an account (migration `0115`).
+- A failed read stops and waits for Try again. Scrolling does not repeat it.
+- A shape filter measures the videos it has loaded before it reads another page.
+- Opening the Library again keeps its place below the pages already loaded.
+
+No server change. The "Show older creations" button stays for people who cannot scroll to the end.
+
 ## Gaps for the server (not built here)
 
 - `GET /api/v1/jobs` returns no `mime_type` or `modality`, no thumbnail URL and no prompt. A type filter that does
