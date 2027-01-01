@@ -1,5 +1,6 @@
 import { flushInstallResetIssue } from '../lib/installReset';
 import { holdLaunchSplash, useReleaseLaunchSplash } from '../lib/launchSplash';
+import { isPublicRoute } from '../lib/publicRoute';
 import { isListenRoute } from '../lib/secretRoutes';
 import { revokeDiscardedSession } from '../lib/auth/discardedSession';
 export { RootErrorBoundary as ErrorBoundary } from '../components/ErrorFallback';
@@ -15,6 +16,7 @@ import { BillingProvider } from '../billing/BillingProvider';
 import { PushProvider } from '../push/PushProvider';
 import { captureIssue, initCrashReporting, withCrashReporting } from '../lib/crash';
 import { LanguageGate } from '../components/LanguageGate';
+import { LaunchOfflineGate } from '../components/LaunchOfflineGate';
 import { setIssueReporter } from '../lib/requestGuard';
 import { getAppearance, takeThemeReturnPath } from '../theme';
 import { useAppearance } from '../components/ui/AppearanceContext';
@@ -44,7 +46,7 @@ function RootLayout() {
                     <PushProvider>
                         <ThemeRouteRestorer />
                         <StatusBar style={dark ? 'light' : 'dark'} />
-                        <LanguageGate><PublicLaunchSplash /><AnalyticsHost /><Slot /></LanguageGate>
+                        <LanguageGate><PublicLaunchSplash /><AnalyticsHost /><LaunchOfflineGate><Slot /></LaunchOfflineGate></LanguageGate>
                     </PushProvider>
                 </BillingProvider>
             </AuthProvider>
@@ -53,11 +55,9 @@ function RootLayout() {
 }
 
 function PublicLaunchSplash() {
-    const { status } = useAuth();
-    const segments = useSegments();
-    const pathname = usePathname();
-    const publicContent = ['music', 'editorial', 'review', '+not-found'].includes(segments[0] ?? '') || isListenRoute(pathname);
-    useReleaseLaunchSplash(status !== 'loading' && publicContent);
+    const { status, launchBlocked } = useAuth();
+    const publicContent = isPublicRoute(useSegments(), usePathname());
+    useReleaseLaunchSplash((status !== 'loading' || launchBlocked) && publicContent);
     return null;
 }
 

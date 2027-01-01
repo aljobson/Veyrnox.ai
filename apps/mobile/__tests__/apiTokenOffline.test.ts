@@ -108,7 +108,7 @@ describe('AuthProvider refresh through the real ApiClient', () => {
                 checks = Array.from({ length: count }, () => expect(auth.api.request('/api/v1/projects')).rejects.toMatchObject({ status: 0, code: 'network' }));
             });
             await act(async () => { await jest.advanceTimersByTimeAsync(30000); await Promise.all(checks); });
-            expect(auth.status).toBe(mode === 'startup' ? 'signedOut' : 'signedIn');
+            expect(auth.status).toBe(mode === 'startup' ? 'loading' : 'signedIn'); expect(auth.launchBlocked).toBe(mode === 'startup');
             expect(clearRefreshToken).not.toHaveBeenCalled(); expect(wipeCache).not.toHaveBeenCalled();
             expect(transport.mock.calls.filter(([url]) => String(url).includes('grant_type=refresh_token'))).toHaveLength(1);
             // A second refresh can run, proving refreshInFlight was cleared after timeout.

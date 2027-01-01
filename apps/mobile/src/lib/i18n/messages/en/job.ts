@@ -10,6 +10,8 @@ export default {
     'job.running': 'Creating…',
     'job.succeeded': 'Done',
     'job.failed': 'This did not finish. Your credits were refunded.',
+    "job.failedPending": "This did not finish. Your credits are on their way back.",
+    "job.failedPlain": "This did not finish.",
     'job.err.merge_failed': "These clips couldn't be joined. Your credits were refunded. Try again, or try clips of the same kind.",
     'job.title': 'Your creation',
     'job.savedPhotos': 'Saved to your photos.',
