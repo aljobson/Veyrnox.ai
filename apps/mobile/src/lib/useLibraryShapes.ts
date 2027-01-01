@@ -6,8 +6,10 @@ import { validDimension } from './videoShape';
 
 type Dimensions = { video_width: number; video_height: number };
 const UNMEASURED: Readonly<Record<string, Dimensions>> = {};
+/** Whether the loaded videos are measured yet: `failed` measures nothing more until a refresh. */
+export type Measuring = 'running' | 'failed' | 'done';
 type Pass = { owner: string | undefined; tried: Set<string>; returned: Set<string>; busy: boolean; stopped: boolean; live: boolean; restart: boolean; retryAt: number };
-export function useLibraryShapes(api: ApiClient, jobs: readonly Job[], candidateIds: readonly string[], kinds: ReadonlyMap<string, Kind>, owner: string | undefined, enabled = true, refreshKey = 0): Job[] {
+export function useLibraryShapes(api: ApiClient, jobs: readonly Job[], candidateIds: readonly string[], kinds: ReadonlyMap<string, Kind>, owner: string | undefined, enabled = true, refreshKey = 0): { jobs: Job[]; measuring: () => Measuring } {
     const [snapshot, setSnapshot] = useState<{ owner: string | undefined; items: Record<string, Dimensions> }>({ owner, items: {} });
     const measured = snapshot.owner === owner ? snapshot.items : UNMEASURED;
     const [sized] = useState(() => new WeakMap<Job, { size: Dimensions; job: Job }>());
@@ -55,7 +57,7 @@ export function useLibraryShapes(api: ApiClient, jobs: readonly Job[], candidate
         }).finally(() => { state.busy = false; if (state.live) wake(n => n + 1); });
     });
     // A job keeps its identity until something about it changes, so a memoised Library row is not drawn again for nothing.
-    return useMemo(() => jobs.map(job => {
+    const shaped = useMemo(() => jobs.map(job => {
         const size = measured[job.job_id];
         if (job.held || job.shape_ambiguous || !size) return job;
         const known = sized.get(job);
@@ -64,4 +66,10 @@ export function useLibraryShapes(api: ApiClient, jobs: readonly Job[], candidate
         sized.set(job, { size, job: next });
         return next;
     }), [jobs, measured, sized]);
+    const measuring = (): Measuring => {
+        const state = run.current;
+        if (state?.stopped) return 'failed';
+        return state && (state.busy || state.retryAt > Date.now()) ? 'running' : 'done';
+    };
+    return { jobs: shaped, measuring };
 }
