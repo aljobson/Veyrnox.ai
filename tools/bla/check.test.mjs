@@ -1641,7 +1641,8 @@ test('PASS 9 file-backed approvals bind all records despite copied reviewer stri
     const scopePath = path.join(repoRoot, 'scope.json');
     const run = (scope) => {
       writeFileSync(scopePath, JSON.stringify(scope));
-      return checkWithPinnedBaseline({ target: 'web', repoRoot, scopePath, now: FIXED_NOW });
+      // The live list carries real dates, so it is checked on the real clock.
+      return checkWithPinnedBaseline({ target: 'web', repoRoot, scopePath });
     };
     // The real approved files are absent in this fixture, so stale checks must still run.
     const approved = run(reviewed);
