@@ -90,12 +90,16 @@ CLAUDE.md went on saying it was on.
   is `active`, inside its period and has had a payment that granted Credits, and for a Publish plan that is `active`, inside
   its period and not complimentary. No plan, a free trial, an overdue payment, an ended plan and a comped plan get nothing,
   so the zero-grant rule for new accounts (0659) still holds.
-- **A trial after a paid period is still a trial.** A store keeps one row when a person comes back, so an old payment stays
-  on it. Only a payment newer than the last trial counts. Publish is sold with a 3-day trial on Google Play; the adapter
-  used to record it as `initial_purchase` and now records `initial_purchase_trial`, as it does for AI Generation. The trial
-  gives the same Publish access as before, and still opens on the account that took it when the store's row belonged to
-  another: 0796 adds the new label to that rule in `apply_store_publish_event`. No store Publish plan was live when this
-  shipped, so there is no older trial to recognise.
+- **A payment counts until a trial, a refund or an expiry comes after it.** A store keeps one row when a person comes back,
+  and makes it live again when renewal is switched back on, so an old payment stays on it. Only a payment newer than the
+  last of those three counts. On the web Publish is sold without a trial and goes live when it is paid, so there the plan
+  being live is enough.
+- **Two Publish store labels changed.** Publish is sold with a 3-day trial on Google Play; the adapter used to record it as
+  `initial_purchase` and now records `initial_purchase_trial`, as it does for AI Generation. The trial gives the same Publish
+  access as before, and still opens on the account that took it when the store's row belonged to another: 0796 adds the new
+  label to that rule in `apply_store_publish_event`. A Publish refund used to be recorded as a `cancellation`, like switching
+  renewal off, and is now a `refund`, as 0751 made it for AI Generation. No store Publish plan was live when this shipped,
+  so there is no older trial or refund to recognise.
 - **Reward.** 1 ordinary Pack Credit a day (0386), through `ledger_grant`, keyed by the UTC date. Nothing about the
   ledger, the streak or the replay rule changed. Credits already earned stay when a plan ends.
 - **What a person without a plan gets.** `GET /api/v1/checkin` answers 200 `{ok: true, eligible: false}` and both clients

@@ -31,8 +31,21 @@ const publishPlan = async (id, { ends = '20 days', comp = null } = {}) => (await
     (user_id,plan_id,idempotency_key,price_usd_cents,consent_version,status,current_period_end,comp_reason,comp_days)
     SELECT $1,p.id,$2,p.price_usd_cents,'terms-v1','active',now()+$3::interval,$4::text,CASE WHEN $4::text IS NULL THEN NULL ELSE 7 END
     FROM public.social_publish_plans p ORDER BY p.id LIMIT 1 RETURNING id`, [id, randomUUID(), ends, comp])).id;
-const publishEvent = (sub, type, ago, lasts = '7 days') => q(`INSERT INTO public.social_publish_subscription_events(subscription_id,stripe_event_id,type,status,occurred_at,period_end)
-    VALUES($1,$2,$3,'active',now()-$4::interval,now()-$4::interval+$5::interval)`, [sub, `rc_${randomUUID().replaceAll('-', '')}`, type, ago, lasts]);
+// A plan bought in a store, through the function the webhook calls. Each event is [action, type, days ago, days left of its period].
+const STORE = {
+    generation: ['apply_store_generation_event', "SELECT store_product_id p FROM public.credit_subscription_store_products WHERE channel='ios' AND store_product_id LIKE '%.monthly' ORDER BY 1 LIMIT 1", ',NULL'],
+    publish: ['apply_store_publish_event', "SELECT store_product_id p FROM public.social_publish_store_products WHERE channel='ios' ORDER BY 1 LIMIT 1", ''],
+};
+async function store(u, family, events, otx = `otx_${randomUUID().replaceAll('-', '')}`) {
+    const [fn, product, last] = STORE[family]; const day = n => new Date(Date.now() + n * 86400000);
+    const customer = (await call('get_or_create_store_customer', u.auth)).rc_customer_id;
+    for (const [action, type, ago, left = 20] of events) {
+        const { r } = await one(`SELECT public.${fn}($1,'ios',$2,$3,$4,$5,$6,$7,$8${last}) AS r`,
+            [customer, (await one(product)).p, otx, `evt_${randomUUID().replaceAll('-', '')}`, action, type, day(left), day(-ago)]);
+        assert.equal(r.ok, true, `${family} ${type}: ${r.code}`);
+    }
+    return otx;
+}
 async function user(confirmed = true, member = true) {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,$3)', [auth, `${auth}@example.invalid`, confirmed ? new Date() : null]);
@@ -76,36 +89,54 @@ try {
         'a plan that ended': u => plan(u.id, { status: 'ended' }),
         'a period that ran out': u => plan(u.id, { ends: '-1 minute' }),
         'a complimentary Publish plan': u => publishPlan(u.id, { comp: 'Given by the owner for acceptance testing' }),
-        'a free trial of a Publish plan': async u => publishEvent(await publishPlan(u.id), 'initial_purchase_trial', '1 day'),
-        'a free trial of a Publish plan that was paid for before': async u => {
-            const sub = await publishPlan(u.id);
-            await publishEvent(sub, 'initial_purchase', '60 days'); await publishEvent(sub, 'initial_purchase_trial', '1 day');
-        },
+        'a free trial of a Publish plan': u => store(u, 'publish', [['activate', 'initial_purchase_trial', 1, 2]]),
+        'a free trial of a Publish plan that was paid for before': u => store(u, 'publish',
+            [['activate', 'initial_purchase', 60, -53], ['activate', 'initial_purchase_trial', 1, 2]]),
+        // Switching renewal back on makes a plan live again, and is not a payment.
+        'a Publish trial switched back on before the store reports its start': u => store(u, 'publish', [['activate', 'uncancellation', 0.1, 2]]),
+        ...Object.fromEntries(['generation', 'publish'].flatMap(family => [
+            [`a refunded ${family} plan that was switched back on`, u => store(u, family,
+                [['activate', 'initial_purchase', 3], ['refund', 'cancellation', 2], ['activate', 'uncancellation', 1]])],
+            [`an expired ${family} plan that was switched back on`, u => store(u, family,
+                [['activate', 'initial_purchase', 30, 0], ['expire', 'expiration', 2, 0], ['activate', 'uncancellation', 1]])],
+        ])),
         'a Publish period that ran out': u => publishPlan(u.id, { ends: '-1 minute' }),
     };
     for (const [why, arrange] of Object.entries(refusals)) {
         const u = await user(true, false); await arrange(u);
         assert.deepEqual(await status(u), { ok: true, eligible: false }, why);
         assert.deepEqual(await claim(u), { ok: false, code: 'MEMBERSHIP_REQUIRED' }, why);
-        assert.equal(await balance(u), 0, why);
+        const before = await balance(u);
+        assert.equal((await claim(u)).ok, false, why); assert.equal(await balance(u), before, why);
         assert.deepEqual(await q('SELECT * FROM public.checkin_streaks WHERE user_id=$1', [u.id]), [], why);
-        assert.deepEqual(await q('SELECT * FROM public.ledger_entries WHERE user_id=$1', [u.id]), [], why);
+        assert.deepEqual(await q("SELECT * FROM public.ledger_entries WHERE user_id=$1 AND reason LIKE 'grant:checkin%'", [u.id]), [], why);
     }
     const publisher = await user(true, false); await publishPlan(publisher.id);
     assert.equal((await status(publisher)).eligible, true);
     assert.equal((await claim(publisher)).credits, 1, 'a paid Publish plan counts');
-    const weekly = await user(true, false); await publishEvent(await publishPlan(weekly.id), 'initial_purchase', '2 hours');
-    assert.equal((await claim(weekly)).credits, 1, 'a Publish week bought in a store counts from its first day');
-    // RevenueCat can report a purchase or a recovered payment days into the week it paid for.
-    for (const type of ['initial_purchase', 'renewal']) {
-        const late = await user(true, false); await publishEvent(await publishPlan(late.id), type, '1 hour', '2 days');
-        assert.equal((await claim(late)).credits, 1, `a Publish ${type} reported late is still paid`);
+    for (const family of ['generation', 'publish']) {
+        const buyer = await user(true, false); await store(buyer, family, [['activate', 'initial_purchase', 0.1]]);
+        assert.equal((await claim(buyer)).credits, 1, `a ${family} plan bought in a store counts from its first day`);
+        // RevenueCat can report a purchase or a recovered payment days into the period it paid for.
+        for (const type of ['initial_purchase', 'renewal']) {
+            const late = await user(true, false); await store(late, family, [['activate', type, 0.1, 2]]);
+            assert.equal((await claim(late)).credits, 1, `a ${family} ${type} reported late is still paid`);
+        }
+        const switched = await user(true, false);
+        await store(switched, family, [['activate', 'initial_purchase', 3], ['cancel_at_period_end', 'cancellation', 2], ['activate', 'uncancellation', 1]]);
+        assert.equal((await claim(switched)).credits, 1, `a ${family} plan with renewal switched off and on is still paid`);
+        const back = await user(true, false);
+        const otx = await store(back, family, [['activate', 'initial_purchase', 5], ['refund', 'cancellation', 4], ['activate', 'uncancellation', 3]]);
+        assert.equal((await claim(back)).code, 'MEMBERSHIP_REQUIRED');
+        await store(back, family, [['activate', 'renewal', 1]], otx);
+        assert.equal((await claim(back)).credits, 1, `a ${family} payment after a refund opens it again`);
+        const fromTrial = await user(true, false); const trialOtx = await store(fromTrial, family, [['activate', 'initial_purchase_trial', 3, 0.1]]);
+        assert.equal((await claim(fromTrial)).code, 'MEMBERSHIP_REQUIRED');
+        await store(fromTrial, family, [['activate', 'renewal', 0]], trialOtx);
+        assert.equal((await claim(fromTrial)).credits, 1, `the first payment after a ${family} trial opens it`);
     }
-    const publishTrialist = await user(true, false); const publishTrial = await publishPlan(publishTrialist.id);
-    await publishEvent(publishTrial, 'initial_purchase_trial', '3 days', '3 days');
-    assert.equal((await claim(publishTrialist)).code, 'MEMBERSHIP_REQUIRED');
-    await publishEvent(publishTrial, 'renewal', '0');
-    assert.equal((await claim(publishTrialist)).credits, 1, 'the first payment after a Publish trial opens it');
+    assert.deepEqual(await q("SELECT DISTINCT type FROM public.social_publish_subscription_events WHERE type IN ('refund','cancellation') ORDER BY 1"),
+        [{ type: 'cancellation' }, { type: 'refund' }], 'a Publish refund is recorded as one');
     const trialist = await user(true, false); const trial = await plan(trialist.id, { granted: false });
     await paid(trial, '60 days'); await event(trial, 'initial_purchase_trial', 'active', '3 days');
     assert.equal((await claim(trialist)).code, 'MEMBERSHIP_REQUIRED');

@@ -10,10 +10,10 @@
 -- status without "eligible" as not eligible, so either order of deploy and migration is safe. Idempotent.
 BEGIN;
 
--- Paying now: a live plan, inside its period, that money has been paid for. A free trial is live too, but has no granted
--- payment since it began (0186, 0793): a store reuses the row, so a payment from before the trial does not count.
--- A Publish plan grants no Credits, so its store events say it: a trial counts once a paid period has followed it.
--- A complimentary one carries comp_reason (0423).
+-- Paying now: a live plan, inside its period, that stands on a payment. A store reuses a plan's row when someone comes back
+-- and makes it live again when renewal is switched back on, so a payment counts only until a trial, a refund or an expiry
+-- comes after it. AI Generation marks a payment by the Credits it granted (0186). Publish grants none, so its store events
+-- say it; on the web it is sold without a trial and goes live when it is paid. A complimentary one carries comp_reason (0423).
 CREATE OR REPLACE FUNCTION private.paying_member(p_user_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     SELECT EXISTS (
@@ -22,33 +22,43 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
           AND EXISTS (
             SELECT 1 FROM public.credit_subscription_events e WHERE e.subscription_id = s.id AND e.status = 'granted'
                AND NOT EXISTS (SELECT 1 FROM public.credit_subscription_events t
-                    WHERE t.subscription_id = s.id AND t.type = 'initial_purchase_trial' AND t.occurred_at > e.occurred_at))
+                    WHERE t.subscription_id = s.id AND t.type IN ('initial_purchase_trial', 'refund', 'expiration') AND t.occurred_at > e.occurred_at))
     ) OR EXISTS (
         SELECT 1 FROM public.social_publish_subscriptions p
         WHERE p.user_id = p_user_id AND p.status = 'active' AND p.current_period_end > now() AND p.comp_reason IS NULL
-          AND NOT EXISTS (
-            SELECT 1 FROM public.social_publish_subscription_events t WHERE t.subscription_id = p.id
-               AND t.type = 'initial_purchase_trial'
-               AND NOT EXISTS (SELECT 1 FROM public.social_publish_subscription_events e
-                    WHERE e.subscription_id = p.id AND e.type IN ('initial_purchase', 'renewal') AND e.occurred_at > t.occurred_at))
+          AND (p.store_channel IS NULL OR EXISTS (
+            SELECT 1 FROM public.social_publish_subscription_events e WHERE e.subscription_id = p.id AND e.type IN ('initial_purchase', 'renewal')
+               AND NOT EXISTS (SELECT 1 FROM public.social_publish_subscription_events t
+                    WHERE t.subscription_id = p.id AND t.type IN ('initial_purchase_trial', 'refund', 'expiration') AND t.occurred_at > e.occurred_at)))
     );
 $$;
 REVOKE ALL ON FUNCTION private.paying_member(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
--- A Publish trial used to be recorded as 'initial_purchase', and as that it opened on the account that took it even where
--- the store's row belonged to another (0772). It keeps that under its own name. Patched in place, as in 0748 and 0751, so
--- nothing else in the 0774 body changes.
+-- Two changes to the store's Publish events, patched in place as in 0748 and 0751, so nothing else in the 0774 body changes.
+-- 1. A trial used to be recorded as 'initial_purchase', and as that it opened on the account that took it even where the
+--    store's row belonged to another (0772). It keeps that under its own name.
+-- 2. A refund was recorded as a 'cancellation', the same as switching renewal off. It is now a 'refund', as 0751 made it for
+--    AI Generation.
 DO $patch$
 DECLARE
-    v_def TEXT := pg_get_functiondef('public.apply_store_publish_event(text,text,text,text,text,text,text,timestamptz,timestamptz)'::regprocedure);
-    c_old CONSTANT TEXT := 'v_moved := p_action = ''activate'' AND p_type IN (''initial_purchase'', ''renewal'')';
-    c_new CONSTANT TEXT := 'v_moved := p_action = ''activate'' AND p_type IN (''initial_purchase'', ''initial_purchase_trial'', ''renewal'')';
+    v_fn CONSTANT regprocedure := 'public.apply_store_publish_event(text,text,text,text,text,text,text,timestamptz,timestamptz)'::regprocedure;
+    v_def TEXT;
+    patch RECORD;
 BEGIN
-    IF position(c_new IN v_def) > 0 THEN RETURN; END IF;
-    IF length(v_def) - length(replace(v_def, c_old, '')) <> length(c_old) THEN
-        RAISE EXCEPTION '0796: expected one plan move rule in apply_store_publish_event';
-    END IF;
-    EXECUTE replace(v_def, c_old, c_new);
+    FOR patch IN SELECT * FROM (VALUES
+        ('v_moved := p_action = ''activate'' AND p_type IN (''initial_purchase'', ''renewal'')',
+         'v_moved := p_action = ''activate'' AND p_type IN (''initial_purchase'', ''initial_purchase_trial'', ''renewal'')', 1),
+        ('VALUES (v_sub.id, v_event_key, p_type,',
+         'VALUES (v_sub.id, v_event_key, CASE WHEN p_action = ''refund'' THEN ''refund'' ELSE p_type END,', 3)
+    ) AS t(old_text, new_text, times)
+    LOOP
+        v_def := pg_get_functiondef(v_fn);
+        CONTINUE WHEN position(patch.new_text IN v_def) > 0;
+        IF length(v_def) - length(replace(v_def, patch.old_text, '')) <> patch.times * length(patch.old_text) THEN
+            RAISE EXCEPTION '0796: expected % of "%" in apply_store_publish_event', patch.times, patch.old_text;
+        END IF;
+        EXECUTE replace(v_def, patch.old_text, patch.new_text);
+    END LOOP;
 END $patch$;
 
 CREATE OR REPLACE FUNCTION public.daily_checkin(p_auth_id uuid)
