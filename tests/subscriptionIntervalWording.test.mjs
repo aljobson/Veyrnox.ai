@@ -38,13 +38,13 @@ test('the sentence above the plans follows the Monthly/Yearly choice on the bill
   }
 });
 
-test('the same on the public pricing page; the first render is the monthly one', () => {
+test('the same on the public pricing page; the first render is the yearly one', () => {
   for (const { code } of LOCALES) {
     const messages = code === 'en' ? en : CATALOGS[code], month = messages['public.subscription.terms'], year = messages['public.subscription.termsYearly'];
     assert.ok(year && year !== month, code);
-    const first = pricing(code), yearly = pricing(code, 'year');
-    assert.ok(first.includes(month) && !first.includes(year), `${code} first render`);
-    assert.ok(yearly.includes(year) && !yearly.includes(month), `${code} yearly`);
+    const first = pricing(code), monthly = pricing(code, 'month');
+    assert.ok(first.includes(year) && !first.includes(month), `${code} first render`);
+    assert.ok(monthly.includes(month) && !monthly.includes(year), `${code} monthly`);
   }
 });
 
@@ -79,7 +79,7 @@ test('an unfinished checkout and a running plan name the credits for the right p
 test('the nine prices: monthly amount to the nearest cent, every saving rounded down, credits with a comma', () => {
   assert.deepEqual(YEARLY.map((p) => yearlySaving(p, PLANS).pct), PRICES.plans.map((p) => p.savingOnMonthly));
   assert.deepEqual(YEARLY.map((p) => subscriptionSavingPercent({ ...p, credits: p.credits * 12 }, PACKS)), PRICES.plans.map((p) => p.savingOnBestPack));
-  const yearly = pricing('en', 'year'), monthly = pricing('en'), usd = (cents) => `$${(cents / 100).toFixed(2).replace('.00', '')}`;
+  const yearly = pricing('en', 'year'), monthly = pricing('en', 'month'), usd = (cents) => `$${(cents / 100).toFixed(2).replace('.00', '')}`;
   for (const p of PRICES.plans) {
     assert.ok(yearly.includes(`$${p.perMonth} a month, billed yearly`), p.perMonth);
     for (const text of [p.creditsText, usd(p.yearlyCents)]) assert.ok(yearly.includes(text), `yearly ${text}`);

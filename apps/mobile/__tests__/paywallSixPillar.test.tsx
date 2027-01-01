@@ -59,6 +59,7 @@ const radios = () => root.container.queryAll(n => n.props.accessibilityRole === 
 const radio = (id: string) => radios().find(n => n.props.testID === `plan-ai.veyrnox.generation.${id.replace('-', '.')}`)!;
 const cta = () => root.container.queryAll(n => n.props.testID === 'paywall-cta' && n.props.onClick)[0];
 const press = (node: TestInstance) => act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+const period = (value: 'month' | 'year') => press(root.container.queryAll(n => n.props.testID === `cadence-${value}` && n.props.onClick)[0]);
 const render = async () => { await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>)); await act(async () => requestOffer('image', { balance: 0, price: 1 })); };
 
 beforeEach(() => {
@@ -91,14 +92,25 @@ test('shows the header and all six tools in their three groups, with no icons', 
     expect(guide.queryAll(n => typeof n.type === 'string' && /icon|image|video/i.test(n.type))).toHaveLength(0);
 });
 
-test('three monthly cards show the store price verbatim and the server grant, with Starter recommended and selected', async () => {
+test('the offer opens on yearly Starter, chosen and recommended, and its button buys that plan', async () => {
     await render();
+    expect(radios().map(n => n.props.testID)).toEqual(['plan-ai.veyrnox.generation.starter.annual', 'plan-ai.veyrnox.generation.lite.annual']);
+    expect(radio('starter-annual').props.accessibilityState).toMatchObject({ checked: true });
+    expect(textOf(radio('starter-annual'))).toContain(t('paywallOffer.recommended'));
+    expect(textOf(radio('lite-annual'))).not.toContain(t('paywallOffer.recommended'));
+    expect(textOf(cta())).toBe(t('paywallOffer.ctaYearly', { plan: t('credits.plan.starter'), price: '£100.00' }));
+    await press(cta());
+    expect(mockStart).toHaveBeenCalledWith(expect.objectContaining({ kind: 'plan', pkg: YEARLY[1] }));
+});
+
+test('three monthly cards show the store price verbatim and the server grant, with Starter kept and none recommended', async () => {
+    await render();
+    await period('month');
     expect(radios().map(n => n.props.testID)).toEqual(['plan-ai.veyrnox.generation.starter.monthly', 'plan-ai.veyrnox.generation.lite.monthly', 'plan-ai.veyrnox.generation.plus.monthly']);
     expect(all()).toContain('£10.00 / month');
     expect(all()).toContain('200 creation credits each month');
     expect(all()).toContain('500 creation credits each month');
-    expect(textOf(radio('starter-monthly'))).toContain(t('paywallOffer.recommended'));
-    expect(textOf(radio('lite-monthly'))).not.toContain(t('paywallOffer.recommended'));
+    for (const card of radios()) expect(textOf(card)).not.toContain(t('paywallOffer.recommended'));
     expect(radio('starter-monthly').props.accessibilityState).toMatchObject({ checked: true });
     expect(radio('lite-monthly').props.accessibilityState).toMatchObject({ checked: false });
     expect(all()).not.toContain(t('paywallOffer.summaryMonthly'));
@@ -112,10 +124,10 @@ test('the saving sits centred on its own line under the period, and is read out 
     mockDimensions = { ...LARGE_TEXT, fontScale: 1 };
     await render();
     const tab = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0];
-    expect(tab.props.accessibilityLabel).toBe('Yearly \u221216%');
+    expect(tab.props.accessibilityLabel).toBe('Yearly \u221216%, Recommended');
     // Each line is its own one-line text: a word that is too long shrinks and cannot push the saving out.
     const lines = tab.queryAll(n => n.type === 'Text');
-    expect(lines.map(textOf)).toEqual(['Yearly', '\u221216%']);
+    expect(lines.map(textOf)).toEqual(['Yearly', '\u221216%', 'Recommended']);
     for (const line of lines) {
         expect(RN.StyleSheet.flatten(line.props.style)).toMatchObject({ textAlign: 'center' });
         expect(line.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
@@ -126,12 +138,13 @@ test('at large text sizes the full-width period rows keep the saving on the same
     mockDimensions = { ...LARGE_TEXT, fontScale: 2 };
     await render();
     const words = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0].queryAll(n => n.type === 'Text')[0];
-    expect(textOf(words)).toBe('Yearly \u221216%');
+    expect(textOf(words)).toBe('Yearly \u221216%, Recommended');
     expect(words.props.adjustsFontSizeToFit).toBeFalsy();
 });
 
 test('selecting a card never charges; only the CTA starts the chosen package', async () => {
     await render();
+    await period('month');
     await press(radio('plus-monthly'));
     expect(mockStart).not.toHaveBeenCalled();
     expect(radio('plus-monthly').props.accessibilityState).toMatchObject({ checked: true });
@@ -142,6 +155,7 @@ test('selecting a card never charges; only the CTA starts the chosen package', a
 
 test('both periods show monthly output and the yearly card announces its saving', async () => {
     await render();
+    await period('month');
     const checkCounts = () => {
         expect(all()).toContain('Up to 100 images each month at 2 credits each');
         expect(all()).toContain('Or 5 s clips with Clip Model: up to 10 each month, at 20 credits each');
@@ -162,10 +176,11 @@ test('both periods show monthly output and the yearly card announces its saving'
     }
 });
 
-test('switching to yearly keeps the tier and shows yearly terms with the store monthly equivalent', async () => {
+test('switching to monthly and back keeps the tier and shows yearly terms with the store monthly equivalent', async () => {
     await render();
-    const yearly = root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0];
-    await press(yearly);
+    await period('month');
+    expect(radio('starter-monthly').props.accessibilityState).toMatchObject({ checked: true });
+    await period('year');
     expect(radios().map(n => n.props.testID)).toEqual(['plan-ai.veyrnox.generation.starter.annual', 'plan-ai.veyrnox.generation.lite.annual']);
     expect(radio('starter-annual').props.accessibilityState).toMatchObject({ checked: true });
     expect(all()).toContain(t('paywallOffer.billedYearly'));
@@ -177,6 +192,7 @@ test('switching to yearly keeps the tier and shows yearly terms with the store m
 
 test('a tier missing in the new period clears the choice and disables the CTA', async () => {
     await render();
+    await period('month');
     await press(radio('plus-monthly'));
     await press(root.container.queryAll(n => n.props.testID === 'cadence-year' && n.props.onClick)[0]);
     expect(radios().every(n => n.props.accessibilityState.checked === false)).toBe(true);
@@ -216,6 +232,7 @@ test('a plan with no server grant is withheld; with none left the paywall says p
 });
 
 test('a changed price for the chosen plan asks for a fresh review before buying', async () => {
+    mockPackages = [...MONTHLY];
     await render();
     mockPackages = [pkg('lite', 'monthly', 5), pkg('starter', 'monthly', 12), pkg('plus', 'monthly', 25)];
     await render();
@@ -388,7 +405,7 @@ test.each([
 test('price, renewal and how to cancel stay in the panel with the buy button; the other notes scroll with the plans', async () => {
     await render();
     const panel = textOf(root.container.queryAll(n => n.props.testID === 'offer-summary')[0]);
-    expect(panel).toContain('£10.00');
+    expect(panel).toContain('£100.00');
     expect(panel).toContain(t('paywallOffer.renewal'));
     for (const note of [t('paywallOffer.noRollover'), t('paywallOffer.secure', { store: 'Apple' })]) {
         expect(panel).not.toContain(note);
