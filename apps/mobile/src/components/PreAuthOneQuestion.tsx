@@ -14,6 +14,8 @@ export function PreAuthOneQuestion() {
     useEffect(() => { navigation.current = router; }, [router]);
     const leaving = useRef(false);
     const alive = useRef(true);
+    // Every save holds all the answers, so only the newest one's failure is worth reporting.
+    const newestSave = useRef(0);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [draft, setDraft] = useState<IntroDraft | null>(null);
@@ -40,19 +42,21 @@ export function PreAuthOneQuestion() {
         if (leaving.current) return;
         setError(undefined);
         setDraft(next);
-        void storeIntro('guest', next).catch(() => { if (alive.current) setError(t('onboarding.intro.error')); });
+        const save = ++newestSave.current;
+        void storeIntro('guest', next).catch(() => { if (alive.current && save === newestSave.current) setError(t('onboarding.intro.error')); });
     }
-    async function transition(action: 'offer' | 'close' | 'review' | 'skip' | 'browse' | 'existing') {
+    async function transition(action: 'offer' | 'close' | 'review' | 'skip' | 'browse' | 'existing', answers?: IntroDraft) {
         if (leaving.current) return;
         leaving.current = true;
+        newestSave.current += 1;
         setBusy(true);
         setError(undefined);
         try {
-            if (action === 'offer' && draft) {
-                const next = { ...draft, offer: true };
+            if (action === 'offer' && answers) {
+                const next = { ...answers, offer: true };
                 await storeIntro('guest', next);
                 if (!alive.current) return;
-                captureEvent('onboarding_answered', { question: 'goal', answer: draft.goal });
+                captureEvent('onboarding_answered', { question: 'goal', answer: answers.goal });
                 setDraft(next);
             } else if ((action === 'close' || action === 'review') && draft) {
                 const { goal, role, destination, choice } = draft;
@@ -86,6 +90,6 @@ export function PreAuthOneQuestion() {
     }
     if (draft?.offer) return <OnboardingOffer error={error} close={() => void transition('close')} signIn={() => void transition('review')} />;
     return <FirstRunQuestion loading={loading} busy={busy} draft={draft} error={error} onChange={change}
-        onAnswer={goal => void transition(goal === 'skipped' ? 'skip' : 'offer')}
+        onAnswer={(goal, _choice, answers) => void transition(goal === 'skipped' ? 'skip' : 'offer', answers)}
         onBrowse={() => void transition('browse')} onExisting={() => void transition('existing')} />;
 }

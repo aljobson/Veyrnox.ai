@@ -35,6 +35,8 @@ export function FirstRunOneQuestion() {
     const loaded = useRef<ClientTask | null>(null);
     const finishing = useRef(false);
     const leaving = useRef(false);
+    // Every save holds all the answers, so only the newest one's failure is worth reporting.
+    const newestSave = useRef(0);
     const loadKey = `${user}:${generation}`;
     const [askingFor, setAskingFor] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -83,13 +85,15 @@ export function FirstRunOneQuestion() {
         if (!task?.user || !task.current() || finishing.current) return;
         setDraft(next);
         setError(undefined);
-        void storeIntro('user.' + task.user, next).catch(() => { if (task.current()) setError(t('onboarding.intro.error')); });
+        const save = ++newestSave.current;
+        void storeIntro('user.' + task.user, next).catch(() => { if (task.current() && save === newestSave.current) setError(t('onboarding.intro.error')); });
     }
     async function answer(goal: OneQuestionGoal, choice?: OneQuestionChoice, answers?: IntroDraft) {
         const task = loaded.current;
         if (!task?.user || !task.current() || finishing.current) return;
         const valid = () => loaded.current === task && task.current();
         finishing.current = true;
+        newestSave.current += 1;
         setBusy(true);
         setError(undefined);
         try {
