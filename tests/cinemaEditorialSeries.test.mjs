@@ -13,7 +13,7 @@ import {
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('the public catalog contains only long-form AI story series with at least 6 episodes (or a later season of one)', () => {
-  assert.equal(editorialSeries.length, 33);
+  assert.equal(editorialSeries.length, 32);
   assert.deepEqual(editorialSeries.map((series) => [series.slug, series.episodes.length]), [
     ['black-dwarf', 9],
     ['humanoid-space-odyssey', 8],
@@ -38,7 +38,6 @@ test('the public catalog contains only long-form AI story series with at least 6
     ['echo-season-two', 1],
     ['open-late', 7],
     ['the-grump-next-door', 6],
-    ['the-last-water-tanker', 10],
     ['green-lightning', 8],
     ['eclipse-of-the-goddess', 20],
     ['the-last-elven-kingdom', 24],
@@ -50,8 +49,8 @@ test('the public catalog contains only long-form AI story series with at least 6
     ['the-fae-prince-and-the-maiden', 8],
   ]);
   const allEpisodes = editorialSeries.flatMap((series) => series.episodes);
-  assert.equal(allEpisodes.length, 299);
-  assert.equal(new Set(allEpisodes.map((episode) => episode.id)).size, 299);
+  assert.equal(allEpisodes.length, 289);
+  assert.equal(new Set(allEpisodes.map((episode) => episode.id)).size, 289);
   assert.ok(editorialSeries.every((series) => series.episodes.length >= 6
     || editorialSeries.some((other) => series.title.startsWith(other.title) && other.season < series.season && other.episodes.length >= 6)));
   assert.ok(allEpisodes.every((episode) => episode.posterUrl?.startsWith('https://i.ytimg.com/vi/')));
@@ -64,7 +63,7 @@ test('the public catalog contains only long-form AI story series with at least 6
   assert.ok(series.posterUrl.startsWith('https://i.ytimg.com/vi/'));
 
   const cards = editorialSeriesCards();
-  assert.equal(cards.length, 33);
+  assert.equal(cards.length, 32);
   const [card] = cards;
   assert.equal(card.content_type, 'SERIES');
   assert.equal(card.episode_count, 9);
