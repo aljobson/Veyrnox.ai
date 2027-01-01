@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { createEditorSpeechClient, insertAutomaticCaptions, type EditorSpeechCapability, type EditorSpeechResult,
+import { createEditorSpeechClient, insertAutomaticCaptions, type AutomaticCaptionsRefusal, type EditorSpeechCapability, type EditorSpeechResult,
     type EditorSpeechTranscript } from '../../../lib/editorSpeechNative';
+import type { DocumentCommitResult } from '../../../lib/editorDocumentGate';
 import type { Timeline } from '../../../lib/nativeEditorModel';
 import { editorMediaArtifacts } from '../../../lib/editorMedia/artifacts';
 
 export type EditorSpeechCaptionStatus = 'checking' | 'idle' | 'requesting-permission' | 'transcribing' | 'translating' | 'applying' | 'done' | 'error';
-export type EditorSpeechCaptionError = Extract<EditorSpeechResult<never>, { ok: false }>['code'] | 'source-unavailable' | 'unsupported-edit' | 'stale' | 'timeline-full';
+export type EditorSpeechCaptionError = Extract<EditorSpeechResult<never>, { ok: false }>['code'] | 'source-unavailable' | 'unsupported-edit' | 'stale' | 'timeline-full' | 'timeline-locked' | 'timeline-too-large';
 export type EditorSpeechSource = { uri: string; mediaId: string; startFrame: number; inFrame: number; lenFrames: number; fps: number;
     rate?: number; reverse?: boolean; speedCurve?: readonly unknown[]; freezeFrame?: number };
 export function editorSpeechMixRequest(source: EditorSpeechSource) {
@@ -18,7 +19,9 @@ export function placeEditorSpeechTranscript(transcript: EditorSpeechTranscript, 
     return { ...transcript, segments: transcript.segments.map(segment => ({ ...segment, startMs: segment.startMs + offsetMs })) };
 }
 type Options = { account: string; projectId: string; source?: EditorSpeechSource; sourceKey: string;
-    currentTimeline(): Timeline; applyTimeline(timeline: Timeline): boolean };
+    currentTimeline(): Timeline; applyTimeline(timeline: Timeline): DocumentCommitResult };
+const refusalErrors: Record<AutomaticCaptionsRefusal['refused'], EditorSpeechCaptionError> = { empty: 'recognition-failed', invalid: 'recognition-failed',
+    locked: 'timeline-locked', full: 'timeline-full', tooLarge: 'timeline-too-large' };
 const unavailable: EditorSpeechCapability = { platform: 'android', minimumIos: '16.4', automaticCaptions: false,
     onDeviceRecognition: false, translation: false, translationGate: 'native-speech-module-missing' };
 // Speech owns a bounded editorMedia PCM artifact and wraps it in a temporary WAV internally.
@@ -81,7 +84,9 @@ export function useEditorSpeechCaptions({ account, projectId, source, sourceKey,
             const live = latest.current;
             if (live.account !== start.account || live.projectId !== start.projectId || live.sourceKey !== start.sourceKey || live.source?.uri !== start.source.uri) { setError('stale'); setStatus('error'); return; }
             setStatus('applying'); const before = live.currentTimeline(), next = insertAutomaticCaptions(before, value);
-            if (!next || !live.applyTimeline(next)) { setError('timeline-full'); setStatus('error'); return; }
+            if ('refused' in next) { setError(refusalErrors[next.refused]); setStatus('error'); return; }
+            const commit = live.applyTimeline(next);
+            if (commit.status !== 'accepted') { setError(commit.status === 'not-live' ? 'stale' : refusalErrors[commit.reason]); setStatus('error'); return; }
             setAdded(Math.max(0, next.text.filter(item => item.caption).length - before.text.filter(item => item.caption).length)); setStatus('done');
         } catch {
             if (token === generation.current && !abort.signal.aborted) { setError('recognition-failed'); setStatus('error'); }

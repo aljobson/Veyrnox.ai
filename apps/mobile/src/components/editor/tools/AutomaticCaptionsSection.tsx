@@ -10,18 +10,19 @@ import { styles } from '../fullEditorStyles';
 const languages = ['en', 'es', 'fr', 'de', 'pt', 'zh', 'hi', 'ar', 'ja', 'ko', 'ru'] as const;
 const locale = (value: typeof languages[number]) => value === 'en' ? 'en-US' : value;
 const language = (value: string) => (value.split('-')[0] || 'en') as typeof languages[number];
-const errorKey = (error: EditorSpeechCaptionError) => error === 'source-unavailable' ? 'editorSpeech.autoSource'
+export const automaticCaptionsErrorKey = (error: EditorSpeechCaptionError) => error === 'source-unavailable' ? 'editorSpeech.autoSource'
     : error === 'unsupported-edit' ? 'editorSpeech.autoEdit'
     : error === 'permission-denied' || error === 'permission-restricted' || error === 'permission-revoked' ? 'editorSpeech.autoPermission'
     : error === 'unsupported-platform' || error === 'module-missing' || error === 'on-device-unavailable' ? 'editorSpeech.autoUnavailable'
-    : error === 'stale' ? 'editorSpeech.autoStale' : error === 'timeline-full' ? 'editorSpeech.autoFull' : 'editorSpeech.autoFailed';
+    : error === 'stale' ? 'editorSpeech.autoStale' : error === 'timeline-full' ? 'editorSpeech.autoFull'
+    : error === 'timeline-locked' ? 'editorCaptionTools.locked' : error === 'timeline-too-large' ? 'editorEditGate.tooLarge' : 'editorSpeech.autoFailed';
 
 export function AutomaticCaptionsSection({ actions }: { actions: EditorSpeechCaptionActions }) {
     const busy = ['checking', 'requesting-permission', 'transcribing', 'translating', 'applying'].includes(actions.status);
     const status = actions.status === 'checking' ? t('editorScenes.checking') : actions.status === 'requesting-permission' ? t('editorSpeech.autoPermissionRequest')
         : actions.status === 'transcribing' ? t('editorSpeech.transcribing') : actions.status === 'translating' ? t('editorSpeech.autoTranslating')
         : actions.status === 'applying' ? t('editorSpeech.autoApplying') : null;
-    const error = actions.error ? t(errorKey(actions.error)) : null;
+    const error = actions.error ? t(automaticCaptionsErrorKey(actions.error)) : null;
     const done = actions.status === 'done' && actions.added ? plural('editorCaptionTools.added', actions.added) : null;
     useAnnouncement(error ?? done ?? status);
     const available = actions.boundedAudioReady && actions.capability.platform === 'ios' && actions.capability.automaticCaptions && actions.capability.onDeviceRecognition;
