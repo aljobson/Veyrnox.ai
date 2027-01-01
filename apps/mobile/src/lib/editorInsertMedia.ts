@@ -26,6 +26,9 @@ export function withTopTrack(timeline: Timeline, kind: TrackKind): Timeline | nu
     return spare ? addTrack({ ...timeline, tracks: timeline.tracks.filter(track => track.id !== spare.id) }, kind) : null;
 }
 
+/** One second. A scene cut shorter than this by the project's time limit could hardly be seen, so the project counts as full. */
+const SHORTEST_CUT_FRAMES = 30;
+
 /**
  * `whenBusy` is for a place that already has a clip at `at`: 'refuse' reports it, 'next' uses the next gap on the
  * preferred track, and only when the track has no gap left does it choose a track itself. Without a preferred track,
@@ -52,7 +55,7 @@ export function insertMediaAt(timeline: Timeline, media: Media, at: number, pref
         const row = open.find(track => !track.hidden);
         if (row && showing.some(clip => clip.start < start + len && start < clip.start + clip.len)) {
             const end = Math.max(...showing.map(clip => clip.start + clip.len));
-            return end < SEQUENCE_MAX ? insertMediaAt(timeline, media, end, row.id) : { error: 'full' };
+            return SEQUENCE_MAX - end >= Math.min(full, SHORTEST_CUT_FRAMES) ? insertMediaAt(timeline, media, end, row.id) : { error: 'full' };
         }
     }
     // QA build 50 (F10): never stack a clip over another one. When a visual overlaps any existing

@@ -261,5 +261,8 @@ describe('a scene added without choosing a row plays after the last one', () => 
     test('a project with no time left says it is full instead of adding a one-frame clip', () => {
         const whole = add(emptyTimeline(), 'long', 18000);
         expect(insertMediaAt(whole, { id: 'more', kind: 'video', frames: 60 }, 0, undefined, 'next')).toEqual({ error: 'full' });
+        const almost = add(emptyTimeline(), 'long', 18000 - 29);
+        expect(insertMediaAt(almost, { id: 'more', kind: 'video', frames: 60 }, 0, undefined, 'next')).toEqual({ error: 'full' });
+        expect(insertMediaAt(almost, { id: 'short', kind: 'video', frames: 20 }, 0, undefined, 'next')).toMatchObject({ trimmed: false });
     });
 });
