@@ -36,6 +36,9 @@ import { colors, noticeColor } from '../../../theme';
 import { usePublishApi } from '../../../lib/usePublishApi';
 
 const draftKeys = createDraftKeys(appStorage);
+const captionsKey = (text: string, networkText: Record<string, string>) =>
+    JSON.stringify([text.trim(), Object.entries(networkText).filter(([, value]) => value.trim()).sort()]);
+const NO_CAPTIONS = captionsKey('', {});
 
 export default function Compose() {
     const api = usePublishApi();
@@ -65,7 +68,6 @@ export default function Compose() {
         pending?.();
         setStep('content'); setHandedOff(false);
     }
-    const leave = useStepBack(posting && (!handedOff || busy), showContent);
     const [accountIds, setAccountIds] = useState<string[]>([]);
 
     const [gates, setGates] = useState<ReturnType<typeof composeGates> | null>(null);
@@ -92,6 +94,10 @@ export default function Compose() {
         captions.current.networkText = value;
         renderNetworkText(value);
     }
+    // The captions as last saved to, or opened from, a private draft. Anything else is work that leaving would lose.
+    const [savedCaptions, setSavedCaptions] = useState(NO_CAPTIONS);
+    const leave = useStepBack(posting && (!handedOff || busy), showContent,
+        { on: !busy && captionsKey(text, networkText) !== savedCaptions, ask: askToLeave });
     const [ytVisibility, setYtVisibility] = useState<YoutubeVisibility>('private');
     const [queues, setQueues] = useState<PublishQueue[]>([]);
     const [queueId, setQueueId] = useState<string | null>(null);
@@ -130,6 +136,7 @@ export default function Compose() {
     function applyDraft(item: PrivatePostDraft | null, media: MediaChoice[]) {
         setEditing(item?.id ?? null); setChoices(media); setText(item?.text ?? '');
         setNetworkText(gates?.variants && item ? item.networkText : {});
+        setSavedCaptions(captionsKey(captions.current.text, captions.current.networkText));
         setAccountIds([]); setQueueId(null); setDate(''); setTime('');
         setMode(gates?.schedule ? 'schedule' : 'now'); setYtVisibility('private');
         presetScope.current = null; setScopeNote(false); setProblem(null);
@@ -145,24 +152,34 @@ export default function Compose() {
         }
     }
 
-    function saveDraft() {
+    function saveDraft(onSaved: () => void = () => Alert.alert(t('compose.saved'), t('compose.draftHint'))) {
         const input = captionInput.current;
         if (input?.isFocused()) {
-            afterEditing.current = persistDraft;
+            afterEditing.current = () => persistDraft(onSaved);
             input.blur();
             return;
         }
-        if (!afterEditing.current) persistDraft();
+        if (!afterEditing.current) persistDraft(onSaved);
     }
 
-    function persistDraft() {
+    function persistDraft(onSaved: () => void) {
         void draftAction(async () => {
             const item = await savePrivatePost(scope, editing, choices, captions.current.text, captions.current.networkText);
             if (!current()) return;
             setEditing(item.id);
             setDrafts(old => [item, ...old.filter(row => row.id !== item.id)]);
-            Alert.alert(t('compose.saved'), t('compose.draftHint'));
+            setSavedCaptions(captionsKey(item.text, item.networkText));
+            onSaved();
         });
+    }
+
+    function askToLeave(go: () => void) {
+        Alert.alert(t('compose.leaveTitle'), t('compose.unsaved'), [
+            { text: t('projectDocument.keepEditing'), style: 'cancel' },
+            { text: t('editor.discard'), style: 'destructive', onPress: go },
+            // A draft needs its media: without any, or while a file is still uploading, there is nothing to save it with.
+            ...(choices.length && !preparingRef.current ? [{ text: t(editing ? 'compose.update' : 'compose.save'), onPress: () => saveDraft(go) }] : []),
+        ]);
     }
 
     function openDraft(item: PrivatePostDraft) {
@@ -186,7 +203,8 @@ export default function Compose() {
                 await deletePrivatePost(item);
                 if (!current()) return;
                 setDrafts(old => old.filter(row => row.id !== item.id));
-                if (editing === item.id) setEditing(null);
+                // The caption on screen is now the only copy.
+                if (editing === item.id) { setEditing(null); setSavedCaptions(NO_CAPTIONS); }
             }) },
         ]);
     }
@@ -195,7 +213,7 @@ export default function Compose() {
         const reset = () => {
             scopeGeneration.current++; prefillAllowed.current = false;
             afterEditing.current = null; working.current = false; setDraftBusy(false); setDrafts([]); setEditing(null);
-            setLoadDraftError(false); setText(''); setNetworkText({}); setDate(''); setTime(''); setYtVisibility('private');
+            setLoadDraftError(false); setText(''); setNetworkText({}); setSavedCaptions(NO_CAPTIONS); setDate(''); setTime(''); setYtVisibility('private');
             setAccountIds([]); setChoices([]); setQueueId(null); setAccounts(null); setQueues([]); setGates(null); setFreePlan(false); setMode('schedule'); setPicks(null); setError(null); setProblem(null);
             if (presetScope.current) { presetScope.current = null; setScopeNote(true); }
             setScopeVersion(v => v + 1);
@@ -425,7 +443,7 @@ export default function Compose() {
                 <Text style={styles.muted}>{text.length} / {MAX_TEXT}</Text>
                 {warn ? <Text style={styles.warn}>{warn}</Text> : null}
                 {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText({ ...captions.current.networkText, [n]: v })} /> : freePlan ? <PlanLocked message={t('publishCompose.differenttextforeachnetworkneedsthe')} /> : <ThemedText tone="secondary">{t('publishLinks.variantsOffNote')}</ThemedText>}
-                <Button variant="secondary" label={t(editing ? 'compose.update' : 'compose.save')} disabled={draftDisabled} onPress={saveDraft} />
+                <Button variant="secondary" label={t(editing ? 'compose.update' : 'compose.save')} disabled={draftDisabled} onPress={() => saveDraft()} />
                 <Text style={styles.muted}>{t('compose.draftHint')}</Text>
                 <NetworkPreviews api={api} accounts={selected} choice={chosen} text={text} networkText={networkText} variants={gates.variants} />
                 {showYoutube ? gates.youtubeVisibility ? <><YoutubeVisibilityChips value={ytVisibility} onChange={setYtVisibility} /><ThemedText tone="secondary">{t(`publishParity.youtube.${ytVisibility}`)}</ThemedText><ThemedText tone="secondary">{t('publishParity.youtube.only')}</ThemedText></> : <ThemedText tone="secondary">{t('publishParity.youtube.publicDefault')}</ThemedText> : null}

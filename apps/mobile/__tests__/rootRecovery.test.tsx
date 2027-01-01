@@ -36,7 +36,7 @@ test('a rejected theme return read reports only a fixed issue and leaves the roo
     try {
         await act(async () => root.render(<RootLayout />));
         expect(captureIssue).toHaveBeenCalledWith('theme_return_failed', {});
-        expect(root.container.children).toContain('usable app');
+        expect(root.container.queryAll(node => node.children.includes('usable app'))).toHaveLength(1);
     } finally { await act(async () => root.unmount()); }
 });
 test.each(['/listen/', '/music/listen/'])('theme return is not taken on %s until that screen is left', async prefix => {

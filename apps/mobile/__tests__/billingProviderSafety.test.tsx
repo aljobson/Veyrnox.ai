@@ -535,6 +535,59 @@ test('foreground closed-open-closed-open refreshes without sign-out or rebinding
     expect(Purchases.logIn).toHaveBeenCalledTimes(logins);
     await act(async () => root.unmount()); expect(remove).toHaveBeenCalled(); spy.mockRestore();
 });
+describe('a purchase setup that failed at launch', () => {
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+    const relaunch = async () => {
+        await act(async () => root.unmount()); listeners.length = 0;
+        jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => { listeners.push(listener); return { remove: jest.fn() }; });
+        jest.mocked(Purchases.logIn).mockClear();
+        root = createRoot(); await act(async () => root.render(<BillingProvider><Probe /></BillingProvider>));
+        expect(billing.canPurchase).toBe(false);
+    };
+    // React applies a state change when act ends, so each wait for a retry needs its own act.
+    const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+    test('is tried again by itself after a failed customer read', async () => {
+        routes['/api/v1/store-purchases/customer'] = new Error('offline');
+        await relaunch(); routes = {};
+        await pass(1_999); expect(billing.canPurchase).toBe(false);
+        await pass(1);
+        expect(billing.canPurchase).toBe(true); expect(Purchases.logIn).toHaveBeenCalledTimes(1);
+    });
+    test('is tried again by itself after the store refused the login', async () => {
+        jest.mocked(Purchases.logIn).mockRejectedValue(new Error('store'));
+        await relaunch();
+        jest.mocked(Purchases.logIn).mockResolvedValue({ customerInfo: info(), created: false });
+        await pass(2_000);
+        expect(billing.canPurchase).toBe(true);
+    });
+    test('stops its timed retries, and the next return to the app recovers it', async () => {
+        routes['/api/v1/store-purchases/customer'] = new Error('offline');
+        await relaunch();
+        for (let minute = 0; minute < 6; minute++) await pass(60_000);
+        const reads = () => mockApi.request.mock.calls.filter(([path]) => path.includes('/customer')).length;
+        const settled = reads();
+        for (let minute = 0; minute < 6; minute++) await pass(60_000);
+        expect(reads()).toBe(settled); expect(billing.canPurchase).toBe(false);
+        routes = {};
+        await act(async () => { listeners.forEach(listener => listener('active')); await jest.advanceTimersByTimeAsync(0); });
+        expect(billing.canPurchase).toBe(true); expect(Purchases.logIn).toHaveBeenCalledTimes(1);
+    });
+    test('an account the store does not know (404) is not retried on a timer', async () => {
+        const { ApiError } = require('../src/lib/api') as typeof import('../src/lib/api');
+        routes['/api/v1/store-purchases/customer'] = new ApiError(404, 'not_found');
+        await relaunch(); routes = {};
+        for (let minute = 0; minute < 3; minute++) await pass(60_000);
+        expect(Purchases.logIn).not.toHaveBeenCalled();
+    });
+    test('a retry never binds the account that was signed in before', async () => {
+        routes['/api/v1/store-purchases/customer'] = new Error('offline');
+        await relaunch(); routes = {}; mockGeneration++;
+        for (let minute = 0; minute < 3; minute++) await pass(60_000);
+        expect(Purchases.logIn).not.toHaveBeenCalled();
+    });
+});
 test('late sales reads cannot update another session or purchase under it', async () => {
     let resolve!: (v: any) => void;
     mockApi.request.mockImplementation(() => new Promise(done => { resolve = done; }));

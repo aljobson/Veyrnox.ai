@@ -147,7 +147,7 @@ export function MfaGate({ children }: { children: ReactNode }) {
             <View style={styles.screen}>
                 <Text variant="body" accessibilityRole="alert">{t('acct.mfa.unavailable')}</Text>
                 <Button variant="primary" label={t('acct.mfa.retry')} onPress={() => { setPhase('checking'); setAttempt((n) => n + 1); }} />
-                <Button variant="tertiary" tone="secondary" accessibilityRole="button" label={t('public.account.signOut')} onPress={() => confirmSignOut(signOut)} />
+                <Button variant="tertiary" tone="secondary" accessibilityRole="button" label={t('public.account.signOut')} onPress={() => void confirmSignOut(signOut)} />
             </View>
         );
     }
@@ -170,7 +170,7 @@ export function MfaGate({ children }: { children: ReactNode }) {
             <Button variant="primary" label={t('acct.mfa.verify')} disabled={busy || !(recovery ? validRecoveryCode(code) : validCode(code))} onPress={() => void (recovery ? submitRecovery() : submit())} />
             <Status text={error} error />
             <Button variant="tertiary" tone="secondary" label={t(recovery ? 'authGate.mfa.recovery.useAuthenticator' : 'authGate.mfa.recovery.useCode')} disabled={busy} onPress={() => { setRecovery((r) => !r); setCode(''); setError(null); }} />
-            <Button variant="tertiary" tone="secondary" accessibilityRole="button" label={t('public.account.signOut')} onPress={() => confirmSignOut(signOut)} />
+            <Button variant="tertiary" tone="secondary" accessibilityRole="button" label={t('public.account.signOut')} onPress={() => void confirmSignOut(signOut)} />
         </View>
     );
 }
