@@ -18,26 +18,36 @@ describe('grouped menu', () => {
     test('matches the web sidebar: same groups, same order, Help at the foot', () => {
         expect(MENU_SECTIONS.map((s) => s.id)).toEqual(['tools', 'assets']);
         expect(MENU_SECTIONS.map((s) => [s.id, s.items.map((i) => i.key)])).toEqual([
-            ['tools', ['create', 'tools', 'features', 'beats', 'smartCut', 'editor', 'publish', 'cinema']],
-            ['assets', ['library', 'brandKit', 'credits', 'chat']],
+            ['tools', ['create', 'tools', 'features', 'audio', 'beats', 'smartCut', 'editor', 'publish', 'cinema']],
+            ['assets', ['library', 'brandKit', 'credits', 'chat', 'templates']],
         ]);
         expect(MENU_FOOTER.map((i) => i.key)).toEqual(['help', 'rate', 'requestFeature']);
     });
 
     test('each drawer item opens its mobile screen', () => {
         expect(Object.fromEntries(ALL_ITEMS.map((i) => [i.key, i.href]))).toEqual({
-            create: '/create', tools: '/create/tools', features: '/features', beats: '/beats', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
-            library: '/library', brandKit: '/brand-kit', credits: '/credits', chat: '/chat', help: '/help', rate: '/rate', requestFeature: '/request-feature',
+            create: '/create', tools: '/create/tools', features: '/features', audio: '/audio', beats: '/beats', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
+            library: '/library', brandKit: '/brand-kit', credits: '/credits', chat: '/chat', templates: '/create/presets', help: '/help', rate: '/rate', requestFeature: '/request-feature',
         });
     });
 
     test('keeps the web key order inside each group', () => {
-        // Music Studio has its own phone row; the web sidebar reaches it through Audio, in the same place.
-        const web = { tools: ['create', 'tools', 'features', 'beats', 'smartCut', 'editor', 'publish', 'cinema'], assets: ['library', 'brandKit', 'credits', 'chat'] };
+        // Music Studio has its own phone row after Audio; the web sidebar reaches it through Audio.
+        const web = { tools: ['create', 'tools', 'features', 'audio', 'beats', 'smartCut', 'editor', 'publish', 'cinema'], assets: ['library', 'brandKit', 'credits', 'chat', 'templates'] };
         for (const section of MENU_SECTIONS) {
             const keys = section.items.map((i) => i.key);
             expect(web[section.id as 'tools' | 'assets'].filter((k) => keys.includes(k))).toEqual(keys);
         }
+    });
+
+    test('every row the web sidebar shows has a row here, except the ones held back in the app', () => {
+        const web = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'app', 'veyrnox', '_lib', 'studioNavigation.js'), 'utf8').split('export const STUDIO_HOME')[0];
+        const shown = web.split('\n').filter((line) => line.includes('section: ') && !line.includes('nav: false')).map((line) => line.match(/key: '([^']+)'/)?.[1]);
+        // Infinite Canvas is in the app behind EXPO_PUBLIC_CANVAS_V2, which no store build sets; its screen sends people to Create.
+        const heldBack = ['canvas'];
+        expect(shown).toContain('canvas');
+        const keys = MENU_SECTIONS.flatMap((s) => s.items.map((i) => i.key));
+        expect(shown.filter((key) => !keys.includes(key!))).toEqual(heldBack);
     });
 
     test('every entry and heading is in the English catalog', () => {
@@ -108,6 +118,8 @@ describe('the current screen in the menu', () => {
         expect(activeItemKey('/chat/abc-123')).toBe('chat');
         expect(activeItemKey('/credits')).toBe('credits');
         expect(activeItemKey('/create/agent')).toBe('create');
+        expect(activeItemKey('/create/presets')).toBe('templates');
+        expect(activeItemKey('/audio')).toBe('audio');
         expect(activeItemKey('/features/ai-avatar-generator')).toBe('features');
         expect(activeItemKey('/editor/p-1')).toBe('editor');
         expect(activeItemKey('/beats/b-1')).toBe('beats');

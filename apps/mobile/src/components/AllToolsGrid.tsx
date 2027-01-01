@@ -28,7 +28,6 @@ export function AllToolsGrid({ tasks }: { tasks: ToolAction[] }) {
     for (const item of MENU_SECTIONS.find(section => section.id === 'tools')?.items ?? []) {
         link(item.key, t(item.label), item.href);
     }
-    link('audio', t('menu.audio'), featureHref('audio'));
     for (const [slug, id] of [['text-to-speech', 'speech'], ['ai-talking-photo-generator', 'talkingPhoto'], ['singing-photo', 'singingPhoto']] as const) {
         const feature = creativeFeature(slug);
         if (feature) link(slug, feature.title, featureHref(id));

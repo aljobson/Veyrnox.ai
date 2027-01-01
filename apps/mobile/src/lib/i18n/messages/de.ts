@@ -1017,6 +1017,13 @@ const de = {
     'app.publish.workflows.keywordHint': 'Ein Wort oder eine Wortgruppe pro Regel.',
     'app.publish.workflows.keywordOne': 'Jede Regel sucht nach einem Wort oder einer Wortgruppe. Entferne das Komma und erstelle für jedes weitere Stichwort eine eigene Regel.',
     'app.publish.inbox.emptyConnected': 'Gespräche verbundener Plattformen erscheinen hier, sobald deren Posteingangsberechtigungen genehmigt und aktiviert sind.',
+    'presets.cat.CHRISTMAS': 'Weihnachten',
+    'trends.title': 'Trends',
+    'trends.featuring-you': 'Mit dir',
+    'trends.celebrations': 'Feiern',
+    'trends.adaptedHelp': 'Dieser ungetestete Entwurf passt die Vorschau an ein einzelnes Bild an. Öffne ihn kostenlos, füge dein Bild hinzu und prüfe vor dem Erstellen den Prompt und den Preis.',
+    'trends.draftHelp': 'Ungetesteter Entwurf. Füge ein Bild hinzu und prüfe vor dem Erstellen den Prompt und den Preis.',
+    'trends.previewHelp': 'Nur Vorschau. Dieses Video kann noch nicht erstellt werden.',
 } as const;
 
 export default de;

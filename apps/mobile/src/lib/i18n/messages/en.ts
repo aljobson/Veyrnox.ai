@@ -94,6 +94,7 @@ import area_editorCover from './en/editorCover';
 import area_editorEditGate from './en/editorEditGate';
 import area_editorExportRefusal from './en/editorExportRefusal';
 import area_editorFont from './en/editorFont';
+import area_editorLibrarySave from './en/editorLibrarySave';
 import area_editorLocalExport from './en/editorLocalExport';
 import area_editorLook from './en/editorLook';
 import area_editorManualCommit from './en/editorManualCommit';
@@ -265,6 +266,7 @@ import area_toolDirectory from './en/toolDirectory';
 import area_tools from './en/tools';
 import area_toolsDir from './en/toolsDir';
 import area_topup from './en/topup';
+import area_trends from './en/trends';
 import area_tryCreate from './en/tryCreate';
 import area_ui from './en/ui';
 import area_unlock from './en/unlock';
@@ -372,6 +374,7 @@ const catalog = {
     ...area_editorEditGate,
     ...area_editorExportRefusal,
     ...area_editorFont,
+    ...area_editorLibrarySave,
     ...area_editorLocalExport,
     ...area_editorLook,
     ...area_editorManualCommit,
@@ -543,6 +546,7 @@ const catalog = {
     ...area_tools,
     ...area_toolsDir,
     ...area_topup,
+    ...area_trends,
     ...area_tryCreate,
     ...area_ui,
     ...area_unlock,

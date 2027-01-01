@@ -34,6 +34,10 @@ test('404 hides the feature on GET and POST; BUSY has retry copy', async () => {
     request.mockRejectedValue(new ApiError(403, 'account_unavailable'));
     await expect(claimCheckin(mockApi)).rejects.toMatchObject({ code: 'account_unavailable' });
 });
+test('a person without a paid plan has no check-in', async () => {
+    request.mockResolvedValue({ ok: true, eligible: false });
+    expect(await getCheckinStatus(mockApi)).toBeNull();
+});
 test('claim updates the mounted HeaderChips CreditsChip and cache without navigation', async () => {
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const root = createRoot();

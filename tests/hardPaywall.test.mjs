@@ -69,10 +69,10 @@ test('the gate opens only for first-visit onboarding (closable) or a paid press 
   assert.doesNotMatch(gate, /HARD_PAYWALL_ENABLED/);
 });
 
-test('the app template wraps the page in the closable onboarding gate without a free-reward host or browsing flag', () => {
+test('the app template wraps the page in the closable onboarding gate with the daily check-in inside it and no browsing flag', () => {
   const template = readFileSync(new URL('../app/veyrnox/app/template.js', import.meta.url), 'utf8');
-  assert.match(template, /<HardPaywallGate onboarding firstRun=\{appRuntimeFlag\('firstRun'\)\}>\{children\}<FeatureTour \/><\/HardPaywallGate>/);
-  assert.doesNotMatch(template, /hardPaywallEnabled|CheckInHost/);
+  assert.match(template, /<HardPaywallGate onboarding firstRun=\{appRuntimeFlag\('firstRun'\)\}>\{children\}<CheckInHost \/><FeatureTour \/><\/HardPaywallGate>/);
+  assert.doesNotMatch(template, /hardPaywallEnabled/);
 });
 
 test('the gate reads the Publish plan from entitlement, uses the stored identity and keeps only the newest check', () => {

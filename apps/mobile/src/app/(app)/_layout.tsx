@@ -3,6 +3,7 @@ import { t } from '../../lib/i18n';
 import { useOfflineRecovery } from '../../lib/useOfflineRecovery';
 import { Text, useAppearance } from '../../components/ui';
 import { CelebrationHost } from '../../components/CelebrationHost';
+import { CheckInModal } from '../../components/CheckInModal';
 import { WinWatcher } from '../../components/WinWatcher';
 import { ReferralAttach } from '../../components/ReferralAttach';
 import { Redirect, Stack, useCanGoBack } from 'expo-router';
@@ -51,6 +52,7 @@ export default function AppLayout() {
                 <FirstRunGate />
                 <NotificationPrimerGate />
                 <ReferralAttach />
+                <CheckInModal />
                 <PaywallPrompt />
                 <HardPaywallGate>
                 <AppTabFrame>
@@ -120,6 +122,7 @@ export default function AppLayout() {
                     <Stack.Screen name="publish/post/[id]" options={{ title: t('publish.post') }} />
                     <Stack.Screen name="templates/[id]" options={{ title: t('presets.templates') }} />
                     <Stack.Screen name="templates/motion/[id]" options={{ title: t('motionTemplates.title') }} />
+                    <Stack.Screen name="templates/trend/[id]" options={{ title: t('trends.title') }} />
                 </Stack>
                 </PersistentAudioQueueProvider>
                 </AppTabFrame>

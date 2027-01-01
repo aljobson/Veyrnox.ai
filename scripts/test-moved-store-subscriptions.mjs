@@ -213,6 +213,20 @@ const cases = {
         await publish(b, `otx_${hex()}`, 'activate', 'initial_purchase', 8);
         assert.equal((await publish(b, otx, 'activate', 'renewal', 9)).flagged, true);
     },
+    async 'Publish plans: a trial taken on the second account opens there (0796)'() {
+        const product = (await one("SELECT store_product_id p FROM public.social_publish_store_products WHERE channel='ios' ORDER BY 1 LIMIT 1")).p;
+        const publish = (u, otx, action, type, day, id = `evt_${hex()}`) => rpc('public.apply_store_publish_event($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+            [u.customer, 'ios', product, otx, id, action, type, at(30), at(day - 20)]);
+        const [a, b] = [await user(), await user()]; const [otx, id] = [`otx_${hex()}`, `evt_${hex()}`];
+        await publish(a, otx, 'activate', 'initial_purchase', 1);
+        await publish(a, otx, 'expire', 'expiration', 2);
+        assert.equal((await publish(b, otx, 'activate', 'initial_purchase_trial', 3, id)).moved, true);
+        assert.deepEqual(await plan('social_publish_subscriptions', otx), { user_id: b.id, status: 'active' });
+        assert.equal((await publish(b, otx, 'activate', 'initial_purchase_trial', 3, id)).idempotent, true);
+        assert.equal((await one('SELECT private.paying_member($1) AS r', [b.id])).r, false, 'the first account\'s payment does not count for the trial');
+        await publish(b, otx, 'activate', 'renewal', 4);
+        assert.equal((await one('SELECT private.paying_member($1) AS r', [b.id])).r, true);
+    },
     async 'Publish plans: a plan change moves nothing, a lapsed free grant does not block a move, erased accounts take no plan'() {
         const product = (await one("SELECT store_product_id p FROM public.social_publish_store_products WHERE channel='ios' ORDER BY 1 LIMIT 1")).p;
         const publish = (u, otx, action, type, day) => rpc('public.apply_store_publish_event($1,$2,$3,$4,$5,$6,$7,$8,$9)',

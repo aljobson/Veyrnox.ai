@@ -1017,6 +1017,13 @@ const zh = {
     'app.publish.workflows.keywordHint': '每条规则只能使用一个词或短语。',
     'app.publish.workflows.keywordOne': '每条规则只匹配一个词或短语。请删除逗号，并为其他每个关键词单独创建规则。',
     'app.publish.inbox.emptyConnected': '已连接平台的收件箱权限获批并启用后，其会话将显示在此处。',
+    'presets.cat.CHRISTMAS': '圣诞节',
+    'trends.title': '热门趋势',
+    'trends.featuring-you': '你来出镜',
+    'trends.celebrations': '庆典',
+    'trends.adaptedHelp': '此草稿根据预览改编，仅需一张图片，尚未测试。免费打开并添加图片，生成前请核对提示词和价格。',
+    'trends.draftHelp': '此草稿未经测试。添加一张图片并在生成前确认提示词和价格。',
+    'trends.previewHelp': '仅供预览，暂时无法生成此视频。',
 } as const;
 
 export default zh;

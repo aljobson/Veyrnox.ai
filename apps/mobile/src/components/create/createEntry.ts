@@ -11,6 +11,7 @@ export type CreateEntry = {
     tid?: string;
     tmodel?: string;
     tneeds?: string;
+    tphotos?: string;
     tsource?: string;
     tratio?: string;
     tposter?: string;

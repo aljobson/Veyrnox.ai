@@ -26,7 +26,8 @@ jest.mock('../src/lib/analytics', () => ({ captureEvent: jest.fn(), setAnalytics
 jest.mock('../src/lib/auth/sessionStore', () => ({ readRefreshToken: jest.fn(async () => null), writeRefreshToken: jest.fn(async () => {}), clearRefreshToken: jest.fn(async () => {}) }));
 jest.mock('../src/lib/auth/supabaseAuth', () => ({ ...jest.requireActual('../src/lib/auth/supabaseAuth'), refreshSession: jest.fn(), signInWithPassword: jest.fn(), revokeSession: jest.fn(async () => {}) }));
 jest.mock('../src/lib/appCache', () => ({ userIdFromToken: jest.requireActual('../src/lib/auth/tokenUser').tokenUser,
-    bindCacheUser: jest.fn(async () => {}), wipeCache: jest.fn(async () => {}), clearExportFiles: jest.fn(), getCacheUser: jest.fn(() => 'A'), subscribeCacheUser: jest.fn(() => () => {}) }));
+    bindCacheUser: jest.fn(async () => {}), wipeCache: jest.fn(async () => {}), clearExportFiles: jest.fn(), getCacheUser: jest.fn(() => 'A'), subscribeCacheUser: jest.fn(() => () => {}),
+    userDocStorage: { keys: jest.fn(async () => []) } }));
 
 function deferred<T = void>() {
     let resolve!: (value: T) => void, reject!: (err: unknown) => void;

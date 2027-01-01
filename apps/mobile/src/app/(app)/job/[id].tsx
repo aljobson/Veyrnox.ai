@@ -33,7 +33,7 @@ import { REVIEW_ASK_DELAY_MS, claimReviewAsk, shouldAskForReview } from '../../.
 import { loadReviewAsk } from '../../../lib/storeReview';
 import { retentionOf, type Retention } from '../../../lib/libraryView';
 import { mediaApi, waitForJob, type Job, type JobState } from '../../../lib/media';
-import { failedJobMessage } from '../../../lib/failedJob';
+import { failedJobFallback, failedJobMessage } from '../../../lib/failedJob';
 import { askAboutHref, editHref, makeAnotherHref, nextStepsFor, publishHref } from '../../../lib/nextSteps';
 import { creativeReuseHref, kindForMime } from '../../../lib/creativeReuse';
 import { saveOutput, shareOutput } from '../../../lib/output';
@@ -53,7 +53,7 @@ const LABEL: Record<JobState, string> = {
     queued: 'job.queued',
     running: 'job.running',
     succeeded: 'job.succeeded',
-    failed: 'job.failed',
+    failed: 'job.failedPlain',
 };
 
 export default function JobScreen() {
@@ -82,7 +82,7 @@ export default function JobScreen() {
         routerRef.current.replace({ pathname: '/music/videos/[id]', params: { id: video } });
     }, []);
     useRatingFocusEffect(useCallback(() => { inFront.current = true; openJoinedVideo(); return () => { inFront.current = false; }; }, [openJoinedVideo]));
-    const [failedJob, setFailedJob] = useState<Pick<Job, 'error_code' | 'refunded'> | null>(null);
+    const [failedJob, setFailedJob] = useState<Pick<Job, 'error_code' | 'refunded' | 'credits'> | null>(null);
     const [asset, setAsset] = useState<{ url: string; mime: string } | null>(null);
     // A stem-splitting job has six tracks instead of one file.
     const [stems, setStems] = useState<string[]>([]);
@@ -384,7 +384,7 @@ export default function JobScreen() {
                         : hasFinishedWithoutFile ? t(lookup === 'missing' ? 'library.fileUnavailable' : 'common.loading')
                         : joinUnsure ? t('musicVideo.joinUnsure')
                         : pollEnded ? t('job.stillWorking') : state === 'failed' && failedJob
-                            ? failedJobMessage(failedJob.error_code, failedJob.refunded, t(LABEL[state]))
+                            ? failedJobMessage(failedJob.error_code, failedJob.refunded, failedJobFallback(failedJob))
                                 // Until the job record is read (and a music video ruled out) nothing is known of a refund.
                                 : t(state === 'failed' ? 'library.status.failed' : LABEL[state])}</Text>
                     {cancelNote ? <Text variant="body" tone="secondary" style={styles.note} accessibilityLiveRegion="polite">{cancelNote}</Text> : null}

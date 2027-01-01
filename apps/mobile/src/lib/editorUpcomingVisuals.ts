@@ -12,6 +12,11 @@ const SHORT_CLIP_SECONDS = 1;
 /** Long enough to cover a slow first picture, short enough that a clip that never draws is not hidden. */
 const HOLD_SECONDS = 2;
 
+/** Every open video holds its own decoder and buffers, and iOS closes an app that holds too many. */
+export const MAX_OPEN_VIDEOS = 4;
+/** A preview behind another one keeps only its main picture, so it is not black when it is shown again. */
+export const MAX_OPEN_VIDEOS_BEHIND = 1;
+
 export const isPlayable = (visual: EditorPreviewVisualPlan): visual is PlayableVisual => Boolean(visual.media);
 
 /** The next frame at which a visible clip starts, or null when none starts within the given time. */
@@ -45,6 +50,19 @@ export function withUpcoming(current: readonly PreviewLayer[], next: readonly Pl
 export function inDrawingOrder(timeline: Timeline, layers: readonly PreviewLayer[]): readonly PreviewLayer[] {
     const track = ({ visual }: PreviewLayer) => timeline.tracks.findIndex(({ id }) => id === visual.clip.trackId);
     return [...layers].sort((a, b) => track(a) - track(b) || a.visual.clip.start - b.visual.clip.start);
+}
+
+/**
+ * Keeps the videos that matter most when too many would be open: the bottom one on screen, which is the picture the
+ * others lie on, then the top ones, then a held one, then the next to start.
+ */
+export function withinOpenVideoLimit(timeline: Timeline, layers: readonly PreviewLayer[], most = MAX_OPEN_VIDEOS): readonly PreviewLayer[] {
+    const videos = layers.filter(({ visual }) => visual.media.kind === 'video');
+    if (videos.length <= most) return layers;
+    const [bottom, ...above] = inDrawingOrder(timeline, videos.filter(layer => !layer.standby && !layer.held));
+    const onScreen = bottom ? [bottom, ...above.reverse()] : [];
+    const kept = new Set([...onScreen, ...videos.filter(layer => layer.held), ...videos.filter(layer => layer.standby)].slice(0, most));
+    return layers.filter(layer => layer.visual.media.kind !== 'video' || kept.has(layer));
 }
 
 /** Counts the cuts up to a frame, so it changes only when other clips are on screen. */

@@ -9,6 +9,7 @@ import { setFirstRunPending } from '../src/lib/firstRunPending';
 const mockRequest = jest.fn();
 const mockApi = { request: mockRequest };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, status: 'signedIn' }) }));
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ generationConfirmed: true, publishConfirmed: false }) }));
 void [RN.Modal, RN.ScrollView, RN.Text, RN.Pressable];
 const status = { ok: true as const, claimed_today: false, streak: 0, next_day: 1, next_credits: 1, rewards: [1,1,2,2,2,3] };
 let root: Root, serial = 0;
