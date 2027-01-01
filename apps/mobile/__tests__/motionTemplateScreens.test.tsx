@@ -58,6 +58,14 @@ describe('the template page', () => {
         expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: expect.objectContaining({ modelId: 'veo', prompt: motionShots(MOTION_TEMPLATES[0], '')[1].prompt, aspect: '9:16', duration: '8' }) });
     });
 
+    test('its preview plays by itself, or with Reduce Motion on after a tap', async () => {
+        await act(async () => root.render(<MotionTemplatePage />));
+        expect(mockLayer).toHaveBeenCalledWith(motionVideoUrl('first-light'));
+        await act(async () => reduceMotion(true)); mockLayer.mockClear();
+        await press(`${t('music.play')}, First light`);
+        expect(mockLayer).toHaveBeenCalledWith(motionVideoUrl('first-light')); expect(byLabel(`${t('music.pause')}, First light`)).toHaveLength(1);
+    });
+
     test('the person\'s own subject goes into every shot', async () => {
         await act(async () => root.render(<MotionTemplatePage />));
         await act(async () => mockField.onChangeText('My red kettle'));
