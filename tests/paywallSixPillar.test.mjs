@@ -1,4 +1,4 @@
-// PAYWALL-6PILLAR-WEB-01: Lite / Starter (Recommended) / Plus as one radio group, a six-tool guide, a renewal
+// PAYWALL-6PILLAR-WEB-01: Lite / Starter / Plus as one radio group that opens on yearly Starter (Recommended), a six-tool guide, a renewal
 // summary with one checkout button, paid-only terms, and Generation, packs and Publish kept apart.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,7 +68,7 @@ const billing = (selected = '', extra = [], { catalog = CATALOG, loaded = true, 
   const { Billing } = load([catalog, sub, false, loaded, selected, ...extra]);
   return renderToStaticMarkup(React.createElement(Billing, { account: 'owner', recovery: null, setRecovery: () => {} }));
 };
-const starterKey = (catalog = CATALOG) => paidOffer.offerSnapshot('owner', catalog.plans.find((p) => p.id === 'starter-monthly'), catalog);
+const starterKey = (catalog = CATALOG) => paidOffer.offerSnapshot('owner', catalog.plans.find((p) => p.id === 'starter-yearly'), catalog);
 const CTA = /<button type="button"[^>]*?(disabled="")?[^>]*>Continue to secure checkout<\/button>/;
 // The plan name of the card whose radio is checked. Raw plan ids never reach the page, so the card is read by name.
 const checkedRadio = (html) => html.split(/<li /).slice(1).find((card) => /<input type="radio"[^>]*checked=""/.test(card))?.match(/<h3[^>]*>([^<]+)<\/h3>/)[1];
@@ -91,16 +91,45 @@ test('annual output uses twelve whole monthly allowances and requires current pr
   assert.doesNotMatch(cards('year', true), /Over 12 months|Clips are/);
 });
 
-test('the creation plans are one radio group with Starter preselected and the only one marked Recommended', () => {
+test('the creation plans are one radio group that opens on yearly Starter, the only plan marked Recommended', () => {
   const html = billing();
+  assert.match(html, /\$182\.99 \/ year/);
+  assert.match(html, /type="radio"[^>]*checked=""[^>]*\/>Yearly/);
   assert.match(html, /role="radiogroup"/);
-  assert.equal((html.match(/type="radio"/g) || []).length, 5, 'two billing periods and three monthly plans');
+  assert.equal((html.match(/type="radio"/g) || []).length, 5, 'two billing periods and three yearly plans');
   assert.equal(checkedRadio(html), 'Starter');
-  assert.equal((html.match(/>Recommended</g) || []).length, 1);
   const cards = html.split(/<li /).filter((card) => card.startsWith('data-plan-card'));
+  assert.deepEqual(cards.map((card) => card.includes('>Recommended<')), [true, false, false]);
   assert.deepEqual(cards.map((card) => /^data-plan-card="" role="none" class="[^"]*border-\[#FFD184\][^"]*bg-\[#29241B\]/.test(card)), [true, false, false], 'only the selected card is amber on warm charcoal');
   assert.doesNotMatch(html, /-monthly|-yearly/, 'a raw plan id never reaches the page');
   assert.match(html, />Selected</);
+});
+
+test('the monthly view recommends no monthly plan and still points to yearly on the period switch', () => {
+  const html = billing('starter-monthly');
+  const [top, ...cards] = html.split(/<li data-plan-card/);
+  assert.equal(cards.length, 3);
+  for (const card of cards) assert.doesNotMatch(card, />Recommended</);
+  assert.match(top, /\/>Yearly<span[^>]*>Recommended<\/span>/);
+  assert.doesNotMatch(top, /\/>Monthly<span/);
+});
+
+test('a link from Pricing opens on the plan the visitor picked there, with its own period and price', () => {
+  globalThis.window = { location: { search: '?plan=lite-monthly' } };
+  try {
+    const { Billing } = load([CATALOG, null, false, true]);
+    const html = renderToStaticMarkup(React.createElement(Billing, { account: 'owner', recovery: null, setRecovery: () => {} }));
+    assert.equal(checkedRadio(html), 'Lite');
+    assert.match(html, /type="radio"[^>]*checked=""[^>]*\/>Monthly</);
+    assert.match(html, /\$10 \/ month/);
+  } finally { delete globalThis.window; }
+});
+
+test('with no yearly plan on sale the offer opens on monthly Starter and recommends nothing', () => {
+  const html = billing('', [], { catalog: { ...CATALOG, plans: PLANS.filter((p) => p.billing_interval === 'month') } });
+  assert.equal(checkedRadio(html), 'Starter');
+  assert.match(html, /\$19 \/ month/);
+  assert.doesNotMatch(html, />Recommended</);
 });
 
 test('a choice cleared by a cadence change asks for a plan instead of keeping a hidden one', () => {
@@ -111,7 +140,7 @@ test('a choice cleared by a cadence change asks for a plan instead of keeping a 
 });
 
 test('the summary repeats the live row: name, price, period, the server grant and how credits end', () => {
-  const monthly = billing();
+  const monthly = billing('starter-monthly');
   assert.match(monthly, /data-offer-summary/);
   assert.match(monthly, /lg:sticky/);
   assert.match(monthly, /\$19 \/ month/);
@@ -148,9 +177,9 @@ test('web subscription UI stays paid-only at trial_days 0, shows 3-day trial cop
   assert.match(trialHtml, /data-paywall-trial-line/);
   assert.match(trialHtml, /Subscribe, 3 days free, cancel any time/);
   assert.match(trialHtml, /Start 3-day free trial/);
-  assert.match(trialHtml, /data-paywall-trust-renews[^>]*>Subscribe, 3 days free, cancel any time\. Then \$19 \/ month/);
+  assert.match(trialHtml, /data-paywall-trust-renews[^>]*>Subscribe, 3 days free, cancel any time\. Then \$182\.99 \/ year/);
   assert.match(trialHtml, /data-trial-consent-version="t"/);
-  assert.match(trialHtml, /Free for 3 days, then \$19 plus applicable tax every month\. No payment is due now\./);
+  assert.match(trialHtml, /Free for 3 days, then \$182\.99 plus applicable tax every year\. No payment is due now\./);
   assert.doesNotMatch(trialHtml, /I agree to .* after each confirmed/);
   // HardPaywallSteps (the legacy 3-step trial introduction) stays unmounted.
   assert.doesNotMatch(read(path.join(COMPONENTS, 'HardPaywallGate.jsx')), /HardPaywallSteps/);
@@ -188,7 +217,7 @@ test('each card is one radio in a radiogroup with no list items in between, name
   const text = (id) => selected.match(new RegExp(`id="${id.replace(/[:\]\[]/g, (c) => `\\${c}`)}"[^>]*>([^<]*)</(?:h3|p|span)>`))?.[1].trim(); // plain text only: a nested element fails rather than being stripped
   const name = ids.map(text).join(' ');
   assert.equal(ids.length, 4);
-  for (const part of ['Starter', 'Monthly', '$19 / month', '2,000']) assert.ok(name.includes(part), `${part} in "${name}"`);
+  for (const part of ['Starter', 'Yearly', '$182.99 / year', '2,000']) assert.ok(name.includes(part), `${part} in "${name}"`);
   assert.doesNotMatch(selected.match(/aria-labelledby="[^"]+"/)[0], /-monthly|-yearly/, 'ids never carry the raw plan id');
   assert.match(selected, /<label class="[^"]*after:absolute after:inset-0/, 'the label covers the whole card, so a click anywhere selects it');
   assert.match(selected, /<input type="radio"[^>]*class="[^"]*focus-visible:outline-\[#FFD184\]/);
@@ -201,7 +230,7 @@ test('checkout opens only on a consent tick given for exactly the terms on show'
   assert.doesNotMatch(fresh.match(CTA)[0], /disabled=""/, 'a tick for these exact terms opens checkout');
   assert.match(fresh, /<input type="checkbox"[^>]*checked=""/);
   // The same tick after the price changed: unticked, closed.
-  const repriced = { ...CATALOG, plans: CATALOG.plans.map((p) => (p.id === 'starter-monthly' ? { ...p, price_usd_cents: 2100 } : p)) };
+  const repriced = { ...CATALOG, plans: CATALOG.plans.map((p) => (p.id === 'starter-yearly' ? { ...p, price_usd_cents: 19000 } : p)) };
   const stale = billing('', [starterKey()], { catalog: repriced });
   assert.match(stale.match(CTA)[0], /disabled=""/);
   assert.doesNotMatch(stale, /<input type="checkbox"[^>]*checked=""/);

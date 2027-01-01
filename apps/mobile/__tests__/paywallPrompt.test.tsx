@@ -166,14 +166,14 @@ test('Publish-only access does not masquerade as an AI Generation subscription',
     expect(text()).not.toContain(t('credits.subscriptions.active'));
     expect(nodes('radio')).toHaveLength(1);
 });
-test('plans toggle uses Starter, renewal and expiry terms without a never-expire line', async () => {
+test('plans toggle opens on yearly Starter, with renewal and expiry terms without a never-expire line', async () => {
     await mount(); await click(nodes('tab').find(n => n.props.accessibilityLabel === t('credits.paywall.planTab'))!);
     expect(nodes('radio')).toHaveLength(1); expect(nodes('radio')[0].props.accessibilityState.checked).toBe(true);
     expect(text()).toContain(t('credits.paywall.emptyTitle'));
     expect(text()).not.toContain(t('credits.paywall.emptyBody'));
-    expect(text()).toContain('Renews automatically'); expect(text()).toContain(t('creditsPage.monthlyExpiry'));
+    expect(text()).toContain('Renews automatically'); expect(text()).toContain(t('creditsPage.yearlyExpiry'));
     expect(text()).not.toContain(t('credits.paywall.packsNeverExpire')); expect(text()).not.toContain('Credits never expire');
-    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(plans[0], expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 200 }));
+    await click(buy()); expect(mockBilling.purchase).toHaveBeenCalledWith(plans[1], expect.objectContaining({ kind: 'purchase' }), expect.objectContaining({ kind: 'generation', grant: 2400 }));
 });
 test.each(['generation-active', 'missing'])('plans toggle is absent for %s access/catalog', async kind => {
     if (kind === 'generation-active') { mockBilling.paidAccess = true; mockBilling.generationActive = true; }

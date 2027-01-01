@@ -96,7 +96,9 @@ test('the plan cards show a Monthly/Yearly choice, the yearly price, a monthly e
   ];
   const f = fixture('en', '/pricing');
   const { Plans } = f.load('app/veyrnox/_components/CreditSubscriptions.js');
-  const monthly = f.render(React.createElement(Plans, { plans: PLANS, packs: [], publicOnly: true }));
+  const opening = f.render(React.createElement(Plans, { plans: PLANS, packs: [], publicOnly: true }));
+  assert.match(opening, /type="radio"[^>]*checked=""[^>]*\/>Yearly/, 'yearly is the opening period');
+  const monthly = f.render(React.createElement(Plans, { plans: PLANS, packs: [], publicOnly: true, initialCadence: 'month' }));
   assert.match(monthly, /type="radio"[^>]*checked=""[^>]*\/>Monthly</);
   assert.match(monthly, /\$19 \/ month/);
   assert.doesNotMatch(monthly, /billed yearly/);
@@ -107,7 +109,9 @@ test('the plan cards show a Monthly/Yearly choice, the yearly price, a monthly e
   assert.match(yearly, /398 Credits a month, granted monthly/);
   assert.match(yearly, /<h3[^>]*>Starter<\/h3>/, 'the card carries the plan name, not its id');
   assert.match(yearly, /Choose Starter/);
-  assert.doesNotMatch(yearly, /starter-yearly/, 'a raw plan id must never reach the page');
+  assert.match(yearly, /href="\/app\/credits\?plan=starter-yearly#credit-subscriptions"/, 'the link keeps the plan the visitor picked');
+  assert.match(monthly, /href="\/app\/credits\?plan=starter-monthly#credit-subscriptions"/);
+  assert.doesNotMatch(yearly.replace(/href="[^"]*"/g, ''), /starter-yearly/, 'a raw plan id must never reach the page as text');
   assert.doesNotMatch(yearly, /<s[ >]|<del[ >]|line-through/, 'no struck-through list price');
   const onlyMonthly = f.render(React.createElement(Plans, { plans: [PLANS[0]], packs: [], publicOnly: true }));
   assert.doesNotMatch(onlyMonthly, /Yearly/, 'no toggle when there is no yearly plan');

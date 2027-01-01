@@ -209,7 +209,7 @@ export function paidPublishPackages<T extends RcPackage>(packages: readonly T[])
         && counts.get(pkg.product.identifier) === 1 && intervalFor(pkg.product.identifier) !== null && subscriptionDays(pkg.product) !== null);
 }
 
-/** Monthly first; Starter when offered, else the first eligible plan. Selecting never charges. */
+/** Yearly first; Starter when offered, else the first eligible plan. Selecting never charges. */
 export function initialSelection(plans: readonly PaidPlan[]): { cadence: PlanCadence; chosenId: string | null } {
     const cadence = defaultCadence(plans);
     const inCadence = plans.filter(p => p.interval === cadence);

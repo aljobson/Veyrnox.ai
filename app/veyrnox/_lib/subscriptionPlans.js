@@ -40,8 +40,28 @@ export function yearlySaving(plan, plans) {
 
 /** The tier we point people to (owner, 2026-11-16): every tier costs about the same per credit, so the middle one is recommended. */
 export const RECOMMENDED_PLAN_FAMILY = 'starter';
-export function isRecommendedPlan(plan) {
-  return typeof plan?.id === 'string' && plan.id.split('-')[0] === RECOMMENDED_PLAN_FAMILY;
+export const isRecommendedTier = (plan) => typeof plan?.id === 'string' && plan.id.split('-')[0] === RECOMMENDED_PLAN_FAMILY;
+/** The one plan with the Recommended badge: that tier paid yearly (owner, 2027-01-01). */
+export const isRecommendedPlan = (plan) => plan?.id === `${RECOMMENDED_PLAN_FAMILY}-yearly`;
+
+/** Yearly first on every plan screen (owner, 2027-01-01); monthly, then weekly, only where no yearly plan is sold. */
+export const defaultCadence = (plans) =>
+  ['year', 'month', 'week'].find((value) => plans?.some((p) => p?.billing_interval === value)) ?? 'year';
+
+/** The plan a public "Choose" link names (?plan=lite-monthly), so the visitor's pick is not replaced by the default. */
+export function linkedPlanId(search) {
+  const id = new URLSearchParams(search).get('plan') || '';
+  return /^(lite|starter|plus)-(monthly|yearly)$/.test(id) ? id : '';
+}
+
+/**
+ * The choice to keep after the plans are read. A plan that left the catalog is unchosen (null), except on the first
+ * read, where it came from a link and nobody chose it here: '' opens the default. `ids` is null when the read failed.
+ */
+export function selectionAfterRead(selected, ids, isFirstRead) {
+  if (!selected || ids?.includes(selected)) return selected;
+  if (!isFirstRead) return null;
+  return ids ? '' : selected;
 }
 
 // Keep retired names for owned subscriptions, but never offer them from stale catalogs.
