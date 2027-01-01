@@ -49,7 +49,7 @@ try {
     assert.equal((await prepare(randomUUID())).error, 'account_not_found');
     const alice = await signUp();
     const bob = await signUp();
-    assert.deepEqual(await call('daily_checkin', alice.authId), { ok: false, code: 'FEATURE_DISABLED', credits: 0, balance_after: 0 });
+    assert.deepEqual(await call('daily_checkin', alice.authId), { ok: false, code: 'MEMBERSHIP_REQUIRED' });
     assert.equal((await call('ledger_grant', alice.userId, 10, 'grant:test')).ok, true);
     assert.equal((await erase(alice.authId, 'x')).error, 'confirmation_invalid', 'a malformed token');
     assert.equal((await erase(alice.authId, 'a'.repeat(64))).error, 'confirmation_invalid', 'an unknown token');

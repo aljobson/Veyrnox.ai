@@ -26,7 +26,7 @@ export function CheckInDialog({ status, onClose, onClaim, onDisabled }) {
       signalVeyMood('checkin-claimed');
       window.dispatchEvent(new Event('veyrnox:balance-changed'));
     } catch (e) {
-      if (e.status === 404 || (e.status === 403 && e.code === 'account_unavailable')) { onDisabled(); return; }
+      if (e.status === 404 || (e.status === 403 && ['account_unavailable', 'membership_required'].includes(e.code))) { onDisabled(); return; }
       setError(e.code === 'checkin_busy' ? t('checkin.busy') : t('checkin.error'));
     } finally { setBusy(false); }
   }
