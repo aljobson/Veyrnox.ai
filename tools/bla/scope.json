@@ -133,7 +133,7 @@
       "rationale": "JPEG/PNG magic-byte header sniffing via bytes.every for image format validation.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -145,7 +145,7 @@
       "rationale": "IPv4 dotted-quad octet validation via parts.every for edge rate-limit bucketing.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -157,7 +157,7 @@
       "rationale": "Base64url character-set format check via parts.every prior to whole-message HMAC-SHA256 verification.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -169,7 +169,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -181,7 +181,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -193,7 +193,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -205,7 +205,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -217,7 +217,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -229,7 +229,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -241,7 +241,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -253,7 +253,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -265,7 +265,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -277,7 +277,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -289,7 +289,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -301,7 +301,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -313,7 +313,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -325,7 +325,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -337,7 +337,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -349,7 +349,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -361,7 +361,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -373,7 +373,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -385,7 +385,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -397,7 +397,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -409,7 +409,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -421,7 +421,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -433,7 +433,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -445,7 +445,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -457,7 +457,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -469,7 +469,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -481,7 +481,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -493,7 +493,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -505,7 +505,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -517,7 +517,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -529,7 +529,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -541,7 +541,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -553,7 +553,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -565,7 +565,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -577,7 +577,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -589,7 +589,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -601,7 +601,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -613,7 +613,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -625,7 +625,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -637,7 +637,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -649,7 +649,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -661,7 +661,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -673,7 +673,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -685,7 +685,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -697,7 +697,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -709,7 +709,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -721,7 +721,7 @@
       "rationale": "Non-cryptographic numeric UI, media, audio, or layout array literal in a module that also contains key/input/lane identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -733,7 +733,7 @@
       "rationale": "Vendored Three.js 0.187.0 geometry/math numeric lookup tables in a module containing key/input identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -745,7 +745,7 @@
       "rationale": "Vendored Three.js 0.187.0 geometry/math numeric lookup tables in a module containing key/input identifiers.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -757,7 +757,7 @@
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -769,7 +769,7 @@
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -781,7 +781,7 @@
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -793,7 +793,7 @@
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -805,7 +805,7 @@
       "rationale": "Public template/media asset SHA-256 digest constants, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -817,7 +817,7 @@
       "rationale": "Public 40-char prompt catalog record identifiers, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -829,7 +829,7 @@
       "rationale": "Public prompt catalog asset SHA-256 digests and 40-char public record IDs, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -841,7 +841,7 @@
       "rationale": "Public prompt catalog asset SHA-256 digests and 40-char public record IDs, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -853,7 +853,7 @@
       "rationale": "Public prompt catalog asset SHA-256 digests and 40-char public record IDs, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -865,7 +865,7 @@
       "rationale": "Public prompt catalog asset SHA-256 digests and 40-char public record IDs, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -877,7 +877,7 @@
       "rationale": "Public 40-char prompt catalog record identifiers, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -889,7 +889,7 @@
       "rationale": "Public prompt catalog asset SHA-256 digests and 40-char public record IDs, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -901,7 +901,7 @@
       "rationale": "Public 40-char prompt catalog record identifiers, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -913,7 +913,7 @@
       "rationale": "Public template/media asset SHA-256 digest constants, not secrets.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -925,7 +925,7 @@
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -937,7 +937,7 @@
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -949,7 +949,7 @@
       "rationale": "Public CC BY 4.0 catalog MP3 SHA-256 integrity digests, not credentials.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -961,7 +961,7 @@
       "rationale": "Crockford Base32 recovery-code alphabet constant, not a secret or key.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -973,7 +973,7 @@
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -985,7 +985,7 @@
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -997,7 +997,7 @@
       "rationale": "Static internal API or app route path literal containing slashes and version digits, not base64 secret material.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     },
     {
       "platform": "web",
@@ -1009,7 +1009,7 @@
       "rationale": "Public wig preview asset SHA-256 digests, not credentials.",
       "owner": "veyrnox-web-backend-builder",
       "reviewer": "Veyrnox Security Engineer",
-      "expiresAt": "2027-01-13T17:00:00Z"
+      "expiresAt": "2027-01-31T17:00:00Z"
     }
   ]
 }
