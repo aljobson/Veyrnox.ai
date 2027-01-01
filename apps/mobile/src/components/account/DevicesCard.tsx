@@ -1,6 +1,6 @@
 import { phoneOnlyWorkWarning } from '../../lib/confirmSignOut';
 import { isAccountChanged } from '../../auth/sessionTask';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { accountErrorKey } from '../../lib/accountSecurity';
@@ -24,6 +24,7 @@ export function DevicesCard() {
     const [current, setCurrent] = useState('');
     const [loadFailed, setLoadFailed] = useState(false);
     const [busy, setBusy] = useState(false);
+    const asking = useRef(false);
     const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
 
     const load = useCallback(async () => {
@@ -76,8 +77,12 @@ export function DevicesCard() {
     }
 
     async function confirm(scope: SessionScope) {
+        if (asking.current) return;
+        asking.current = true;
         const everywhere = scope === 'global';
+        // phoneOnlyWorkWarning never rejects: storage it cannot read counts as work at risk.
         const warning = everywhere ? await phoneOnlyWorkWarning() : undefined;
+        asking.current = false;
         const body = t(everywhere ? 'acct.dev.everywhereBody' : 'acct.dev.othersBody');
         Alert.alert(t(everywhere ? 'acct.dev.everywhereTitle' : 'acct.dev.othersTitle'), warning ? `${body}\n\n${warning}` : body, [
             { text: t('acct.cancel'), style: 'cancel' },

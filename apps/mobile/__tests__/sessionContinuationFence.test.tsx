@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { AuthProvider, useAuth } from '../src/auth/AuthProvider';
 import { AuthError, refreshSession, signInWithPassword, revokeSession, type Session } from '../src/lib/auth/supabaseAuth';
 import { readRefreshToken, writeRefreshToken, clearRefreshToken } from '../src/lib/auth/sessionStore';
-import { bindCacheUser, wipeCache, getCacheUser } from '../src/lib/appCache';
+import { bindCacheUser, wipeCache, getCacheUser, userDocStorage } from '../src/lib/appCache';
 import { setEditorMediaOwner } from '../src/lib/editorDeviceMedia';
 import { captureEvent } from '../src/lib/analytics';
 import { aiConsent } from '../src/lib/aiConsentStore';
@@ -102,6 +102,14 @@ test.each(['global', 'others'] as const)('DevicesCard %s finishing after B neith
 test('same-account global revoke still signs out once', async () => {
     jest.mocked(revokeSessions).mockResolvedValueOnce(); await mount(<DevicesCard />); await adopt(); await confirmButton(t('acct.dev.everywhere'));
     expect(auth.status).toBe('signedOut'); expect(revokeSession).toHaveBeenCalledTimes(1);
+});
+test('a second press of Sign out everywhere while the phone is being read does not stack two questions', async () => {
+    const gate = deferred<string[]>(); jest.mocked(userDocStorage.keys).mockReturnValueOnce(gate.promise);
+    await mount(<DevicesCard />); await adopt();
+    const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {}); alert.mockClear();
+    await press(t('acct.dev.everywhere')); await press(t('acct.dev.everywhere'));
+    await act(async () => gate.resolve([]));
+    expect(alert).toHaveBeenCalledTimes(1);
 });
 test('deletion finishing after B neither signs out B nor navigates', async () => {
     const gate = deferred<any>(); jest.mocked(confirmDeletion).mockReturnValueOnce(gate.promise);

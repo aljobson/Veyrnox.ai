@@ -217,6 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                             await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
                             if (!live()) return superseded();
                         } else {
+                            // foundSavedSession stays as it was: a token read earlier is still on this phone.
                             transientFailure.current = true;
                             captureIssue('session_read_failed', {});
                             return null;

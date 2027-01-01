@@ -109,6 +109,19 @@ test('an unreadable credential store never claims the person is signed in', asyn
     expect(auth.status).toBe('signedOut'); expect(shown()).toBe(false);
 });
 
+test('a credential store that fails on a retry keeps the sign-in it already found', async () => {
+    jest.mocked(refreshSession).mockRejectedValueOnce(offline()).mockResolvedValue(session);
+    const failed = new SessionReadError();
+    jest.mocked(readRefreshToken).mockResolvedValueOnce('saved').mockRejectedValueOnce(failed).mockRejectedValueOnce(failed).mockRejectedValueOnce(failed);
+    await start();
+    await act(async () => { await jest.advanceTimersByTimeAsync(LAUNCH_RETRY_MS); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(1_000); });
+    expect(readRefreshToken).toHaveBeenCalledTimes(4);
+    expect(auth.status).toBe('loading'); expect(shown()).toBe(true);
+    await act(async () => { await jest.advanceTimersByTimeAsync(LAUNCH_RETRY_MS); });
+    expect(auth.status).toBe('signedIn'); expect(shown()).toBe(false);
+});
+
 test('the person can leave the blocked launch by signing out', async () => {
     jest.mocked(refreshSession).mockRejectedValue(offline());
     const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
