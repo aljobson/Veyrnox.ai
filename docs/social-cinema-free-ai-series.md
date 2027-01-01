@@ -33,7 +33,6 @@ AI disclosure: the creator must state somewhere on the episode page (title, desc
 | ECHO: Season Two | 1 episode, season two, weekly | VANTA Studios, `youtube.com/channel/UC8AqeAUjjjp_O8haEe1U_vg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Later season of ECHO; AI use disclosed. Add new weekly episodes as they appear. |
 | Open Late | 7 of 10 planned episodes | Open Late, `youtube.com/channel/UCK_mAPv6674byT4fn-nItMg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Animated sitcom; AI use disclosed. |
 | The Grump Next Door | 6 episodes | Story from Someone, `youtube.com/channel/UCSudi4IvgF6u2p628pa3xlA` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Anime-style romantic comedy; AI use disclosed. |
-| The Last Water Tanker | 10 episodes, complete | Dust & Plasma, `youtube.com/channel/UC5w3T-ShFg0JokqNjkmZPFw` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Animated; AI use stated in tags only. |
 | Green Lightning | 8 episodes, complete | Hieu AI MEDIA, `youtube.com/channel/UCrK-sTAO_hRfxkq7TDCTbjg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). English versions only; AI use stated in titles. |
 | Eclipse of the Goddess | 20 episodes, complete | Baihe & Blade, `youtube.com/channel/UCbVR7iCDy7Om9LFFiJQ9KkA` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Narrated fantasy romance; AI use disclosed; descriptions promote a novel tie-in. |
 | The Last Elven Kingdom | 24 episodes, ongoing | Crownrift Studios, `youtube.com/channel/UCClfJBIw5T7lW3FKs_il0Rg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). AI use disclosed; 4K compilations and the full-movie cut are excluded. |
@@ -59,6 +58,7 @@ AI disclosure: the creator must state somewhere on the episode page (title, desc
 | Black Dwarf: Viaticum | Listed as episode 10 by third-party catalogs | No public upload was found on Shaun Dougherty’s official YouTube channel at the check date. Add it only after an official embeddable source appears. |
 | ROBOTIKO v2.0 | 10-episode complete arc | Episode four has embedding disabled, so the series cannot currently play through in order inside Social Cinema. |
 | Eve Andromeda: Bounty Hunter | Season-one playlist | One chapter is unavailable, so only the complete public season-two playlist is active. |
+| The Last Water Tanker | 10 episodes, complete (Dust & Plasma) | Removed 1 January 2027: all 10 videos are private on YouTube (oEmbed 403, "Private video"). Add it again only if the creator makes them public. |
 
 ## Provider rules for the active YouTube path
 
