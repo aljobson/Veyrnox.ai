@@ -10,6 +10,8 @@ import { createRoot, type Root } from 'test-renderer';
 import Templates from '../src/app/(app)/create/presets';
 import TemplatePage from '../src/app/(app)/templates/[id]';
 import { MOTION_TEMPLATES } from '../src/lib/motionTemplates';
+import { STUDIO_PROJECTS } from '../src/lib/studioProjects';
+import { TRENDS } from '../src/lib/trendTemplates';
 import { parsePresets } from '../src/lib/presets';
 import { t } from '../src/lib/i18n';
 import { fetchCatalog, type CatalogModel } from '../src/lib/media';
@@ -202,6 +204,20 @@ test('the Motion tab lists the motion templates, and the last tab is called Effe
     expect(tab('Effects')).toHaveLength(1);
     await act(async () => tab('Motion')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     expect(mockList.data.map((item: any) => item.id)).toEqual(MOTION_TEMPLATES.map(item => item.id));
+});
+
+test('the Collections tab lists the website\'s Studio projects', async () => {
+    await act(async () => root.render(<Templates />));
+    const tab = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === label && typeof n.props.onClick === 'function');
+    await act(async () => tab('Collections')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(mockList.data.map((item: any) => item.id)).toEqual(STUDIO_PROJECTS.map(item => item.id));
+});
+
+test('the Trends tab lists the website\'s Trends', async () => {
+    await act(async () => root.render(<Templates />));
+    const tab = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === label && typeof n.props.onClick === 'function');
+    await act(async () => tab('Trends')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(mockList.data.map((item: any) => item.id)).toEqual(TRENDS.map(item => item.id));
 });
 
 describe('CRUN template subjects', () => {

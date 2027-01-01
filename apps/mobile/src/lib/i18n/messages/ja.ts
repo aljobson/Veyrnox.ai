@@ -1017,6 +1017,13 @@ const ja = {
     'app.publish.workflows.keywordHint': 'ルールごとに単語またはフレーズを一つだけ入力します。',
     'app.publish.workflows.keywordOne': 'ルールごとに照合できる単語またはフレーズは一つだけです。カンマを削除し、ほかのキーワードごとに別のルールを作成してください。',
     'app.publish.inbox.emptyConnected': '連携プラットフォームの受信トレイ権限が承認され有効になると、ここに会話が表示されます。',
+    'presets.cat.CHRISTMAS': 'クリスマス',
+    'trends.title': 'トレンド',
+    'trends.featuring-you': 'あなたが主役',
+    'trends.celebrations': 'お祝い',
+    'trends.adaptedHelp': 'プレビューを画像1枚用にアレンジした未検証の下書きです。無料で開いて画像を追加し、生成前にプロンプトと料金を確認してください。',
+    'trends.draftHelp': '未検証の下書きです。画像を1枚追加し、生成前にプロンプトと料金を確認してください。',
+    'trends.previewHelp': 'プレビューのみ。まだこの動画は生成できません。',
 } as const;
 
 export default ja;

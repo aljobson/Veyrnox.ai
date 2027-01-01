@@ -1017,6 +1017,13 @@ const ko = {
     'app.publish.workflows.keywordHint': '규칙마다 단어 또는 문구 하나만 사용합니다.',
     'app.publish.workflows.keywordOne': '규칙 하나는 단어 또는 문구 하나와만 일치합니다. 쉼표를 지우고 키워드마다 규칙을 따로 만드세요.',
     'app.publish.inbox.emptyConnected': '연결된 플랫폼의 받은편지함 권한이 승인되고 활성화되면 여기에 대화가 표시됩니다.',
+    'presets.cat.CHRISTMAS': '크리스마스',
+    'trends.title': '트렌드',
+    'trends.featuring-you': '내가 주인공',
+    'trends.celebrations': '기념일',
+    'trends.adaptedHelp': '미리보기를 이미지 한 장에 맞게 바꾼 미검증 초안입니다. 무료로 열어 이미지를 추가하고 생성 전에 프롬프트와 가격을 확인하세요.',
+    'trends.draftHelp': '검증되지 않은 초안입니다. 이미지 한 장을 추가하고 생성 전 프롬프트와 가격을 확인하세요.',
+    'trends.previewHelp': '미리보기 전용입니다. 아직 이 영상을 생성할 수 없습니다.',
 } as const;
 
 export default ko;

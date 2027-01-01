@@ -7,11 +7,12 @@ export const sharedNavEnabled = (value: string | undefined = process.env.EXPO_PU
 
 export type SharedMenuSection = { readonly id: 'main' | 'more'; readonly label: string | null; readonly items: readonly MenuItem[] };
 
-const MAIN: readonly MobileFeatureId[] = ['create', 'editor', 'library'];
-const MORE: readonly MobileFeatureId[] = ['publish', 'features', 'beats', 'smartCut', 'cinema', 'brandKit', 'credits', 'chat'];
+const MAIN: readonly MobileFeatureId[] = ['create', 'audio', 'editor', 'library'];
+const MORE: readonly MobileFeatureId[] = ['publish', 'features', 'beats', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat'];
 const ALL: readonly MenuItem[] = MENU_SECTIONS.flatMap((section) => section.items);
 
-const row = (key: string): MenuItem[] => ALL.filter((item) => item.key === key);
+// With this menu on, the Audio hub's own title and search call it Music.
+const row = (key: string): MenuItem[] => ALL.filter((item) => item.key === key).map((item) => key === 'audio' ? { ...item, label: 'audioHub.music.title' } : item);
 
 // A row added to the drawer later is never lost: it joins the end of More.
 const unlisted = ALL.filter((item) => ![...MAIN, ...MORE].some((key) => key === item.key));

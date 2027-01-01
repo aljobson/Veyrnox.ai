@@ -70,8 +70,8 @@ test('the switch is its own: first run neither turns it on nor needs it', () => 
 
 test('on: the drawer lists the main five, then More', () => {
     expect(SHARED_MENU_SECTIONS.map((s) => [s.id, s.items.map((i) => i.key)])).toEqual([
-        ['main', ['create', 'editor', 'library']],
-        ['more', ['publish', 'features', 'beats', 'smartCut', 'cinema', 'brandKit', 'credits', 'chat', 'tools']],
+        ['main', ['create', 'audio', 'editor', 'library']],
+        ['more', ['publish', 'features', 'beats', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat', 'tools']],
     ]);
     const labels = [...SHARED_MENU_SECTIONS.flatMap((s) => s.items), ...MENU_FOOTER].map((i) => catalog[i.label]);
     expect(labels).toEqual([...SHARED_NAVIGATION_MENU_LABELS]);
@@ -92,12 +92,12 @@ test('on: every screen the drawer and the tab bar open today is still opened by 
     expect(items).toHaveLength(MENU_SECTIONS.flatMap((s) => s.items).length);
 });
 
-test('on: both editors stay named, and Audio and Instruments light Create', () => {
+test('on: both editors stay named, and Audio and Instruments light Audio', () => {
     const items = SHARED_MENU_SECTIONS.flatMap((s) => s.items);
     expect(items).toContainEqual(expect.objectContaining({ key: 'smartCut', href: '/smart-cut', hint: 'menu.smartCutHint' }));
     expect(items).toContainEqual(expect.objectContaining({ key: 'editor', href: '/editor' }));
-    expect(activeItemKey('/audio')).toBe('create');
-    expect(activeItemKey('/instruments')).toBe('create');
+    expect(activeItemKey('/audio')).toBe('audio');
+    expect(activeItemKey('/instruments')).toBe('audio');
     expect(activeItemKey('/publish/calendar')).toBe('publish');
 });
 

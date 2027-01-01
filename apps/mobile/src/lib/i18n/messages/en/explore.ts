@@ -2,10 +2,8 @@
 export default {
     'explore.start.title': 'Start creating',
     'explore.start.body': 'Create one asset, or plan with AI.',
-    'explore.start.create.hint': 'Opens Create.',
     'explore.start.cinema.hint': 'Opens AI Social Streaming.',
-    'explore.start.publish.hint': 'Opens Publish.',
-    'explore.start.editor.hint': 'Opens the video editor.',
+    'explore.start.features.hint': 'Opens Creative tools.',
     'explore.start.film.body': 'Build characters, locations and shots for a consistent film.',
     'explore.start.film.hint': 'Opens Film Studio.',
     'explore.presetsTitle': 'Explore presets',

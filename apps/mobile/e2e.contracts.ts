@@ -72,6 +72,7 @@ export const NAVIGATION_MENU_LABELS = [
     'Create',
     'Tools',
     'Creative tools',
+    'Audio',
     'Music Studio',
     'Smart Cut',
     'Editor',
@@ -81,14 +82,15 @@ export const NAVIGATION_MENU_LABELS = [
     'Brand kit',
     'Credits',
     'LLM Chat',
+    'Templates',
     'Help',
     'Rate the app', 'Request a feature',
 ] as const;
 
 /** The same drawer with EXPO_PUBLIC_SHARED_NAV_ENABLED (ADR-0380 phase 7), in order, after Home. */
 export const SHARED_NAVIGATION_MENU_LABELS = [
-    'Create', 'Editor', 'Library',
-    'Publish', 'Creative tools', 'Music Studio', 'Smart Cut', 'AI Social Streaming', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help',
+    'Create', 'Music', 'Editor', 'Library',
+    'Publish', 'Creative tools', 'Music Studio', 'Smart Cut', 'AI Social Streaming', 'Templates', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help',
     'Rate the app', 'Request a feature',
 ] as const;
 

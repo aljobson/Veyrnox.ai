@@ -1482,12 +1482,6 @@
     "ratio": 1.71
   },
   {
-    "id": "explore.start.create.hint",
-    "english": "Opens Create.",
-    "translation": "Открывает раздел «Создать».",
-    "ratio": 2.08
-  },
-  {
     "id": "explore.tryIt",
     "english": "Try it",
     "translation": "Попробовать",
@@ -5386,6 +5380,12 @@
     "english": "Use new",
     "translation": "Использовать новый",
     "ratio": 2.57
+  },
+  {
+    "id": "explore.start.features.hint",
+    "english": "Opens Creative tools.",
+    "translation": "Открывает раздел «Творческие инструменты».",
+    "ratio": 2
   },
   {
     "id": "musicLicensed.play",
