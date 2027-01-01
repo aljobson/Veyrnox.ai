@@ -29,7 +29,7 @@ const target = (role: string, name: string, options?: { selected?: boolean }) =>
     tap: async () => {
         taps.push(name);
         if (role === 'checkbox') checked = true;
-        else if (name === 'Continue') stage = firstRunDone ? 'sign-in' : 'intro';
+        else if (name === 'English') stage = firstRunDone ? 'sign-in' : 'intro';
         else if (name === 'I already have an account') firstRunDone = true;
         else if (name === 'Preview with demo data') { stage = 'home'; setTimeout(() => { stage = 'consent'; }, 750); }
         else if (name === 'Decline') stage = 'welcome';
@@ -52,7 +52,7 @@ test('takes the intro to the plain sign-in screen, signs in with demo data and w
     await jest.advanceTimersByTimeAsync(1500);
     expect(done).toBe(false);
     await jest.advanceTimersByTimeAsync(20_000); await pending;
-    expect(taps).toEqual(['English', 'Continue', 'I already have an account', ...SIGN_IN_TAPS]);
+    expect(taps).toEqual(['English', 'I already have an account', ...SIGN_IN_TAPS]);
     expect(app.restart).toHaveBeenCalledTimes(1);
     expect(stage).toBe('home');
 });
@@ -95,7 +95,7 @@ test('fresh first-run helper clears keychain then local state, opens the app, an
     await jest.advanceTimersByTimeAsync(3000); await pending;
     expect(done).toBe(true);
     expect(resetCalls.slice(0, 3)).toEqual(['clearKeychain', 'clearState', 'open']);
-    expect(taps).toEqual(['English', 'Continue']);
+    expect(taps).toEqual(['English']);
     expect(stage).toBe('intro');
 });
 test('missing onboarding and home screens fail within the overall timeout', async () => {

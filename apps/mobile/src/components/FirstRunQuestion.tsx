@@ -41,7 +41,7 @@ export function FirstRunQuestion({ loading = false, busy = false, draft, error, 
     useAnnouncement(loading || selection?.step ? null : rawText(t('create.firstRun.makeTitle')), { everywhere: true });
     if (!loading && selection?.step) return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <IntroSteps draft={selection} busy={busy} error={error} change={change} skip={() => onAnswer('skipped')}
-            finish={() => onAnswer(selection.goal, selection.choice === 'publish' ? undefined : selection.choice, selection)} />
+            finish={answers => onAnswer(answers.goal, answers.choice === 'publish' ? undefined : answers.choice, answers)} />
     </View>;
     return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
