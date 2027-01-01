@@ -2,6 +2,7 @@ import { scheduleIntroFocus } from './introFocus';
 import { type ComponentRef, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { BackHandler, ScrollView, View } from 'react-native';
 import { Stack, useFocusEffect } from 'expo-router';
+import { ANSWER_HOLD_MS } from '../lib/answerHold';
 import { defaultAspectFor, FIRST_DESTINATIONS, FIRST_ROLES } from '../lib/firstProfile';
 import { choiceHue, DESTINATION_LABEL } from '../lib/firstRunChoices';
 import { FIRST_RUN_CLOSING_SHOWCASE_CLIP } from '../lib/firstRunShowcaseClips';
@@ -26,8 +27,6 @@ const optionLabels = {
     other: () => t('onboarding.intro.other'),
 };
 
-// Long enough to see the tick.
-const ANSWER_HOLD_MS = 220;
 // A question takes taps this long after it opens, so the second half of a double tap on the page before is not its answer.
 const QUESTION_SETTLE_MS = 300;
 

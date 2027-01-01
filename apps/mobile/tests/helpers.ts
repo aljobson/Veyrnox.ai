@@ -11,7 +11,7 @@ export async function openFirstRun(app: App, device: Device, screen: Screen, aft
   await app.clearState();
   await app.open();
   const firstQuestion = screen.getByRole('button', FIRST_RUN_INTRO);
-  const english = screen.getByRole('radio', 'English');
+  const english = screen.getByRole('button', 'English', { exact: true });
   const agreement = screen.getByRole('checkbox', 'I agree to the Terms and Privacy Policy.');
   const decline = screen.getByRole('button', 'Decline');
   const deadline = Date.now() + 180_000;
@@ -20,10 +20,10 @@ export async function openFirstRun(app: App, device: Device, screen: Screen, aft
     if (await dismissAppleAccountAlert(screen)) {
       await pause(500);
     } else if (await english.isVisible()) {
-      await english.tap();
+      // A tapped language moves on by itself after a beat.
+      await tapIfStill(english);
       await afterTouch?.('language-english');
-      await screen.getByRole('button', 'Continue', { exact: true }).tap();
-      await afterTouch?.('language-continue');
+      await pause(1_000);
     } else if (await agreement.isVisible()) {
       if (!(await agreement.isChecked())) {
         await agreement.tap({ position: { x: 18, y: 22 } });
@@ -61,7 +61,7 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
   // The first tab is Home in a build with the shared menu (ADR-0380 phase 7).
   const firstTab = process.env.EXPO_PUBLIC_SHARED_NAV_ENABLED === 'true' ? 'Home' : 'Explore';
   const explore = screen.getByRole('button', firstTab, { selected: true });
-  const english = screen.getByRole('radio', 'English');
+  const english = screen.getByRole('button', 'English', { exact: true });
   const agreement = screen.getByRole('checkbox', 'I agree to the Terms and Privacy Policy.');
   const demo = screen.getByRole('button', 'Preview with demo data');
   const decline = screen.getByRole('button', 'Decline');
@@ -89,7 +89,6 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
       await pause(500);
     } else if (await english.isVisible()) {
       await tapIfStill(english);
-      await tapIfStill(screen.getByRole('button', 'Continue', { exact: true }));
       await pause(1_000);
     } else if (await agreement.isVisible()) {
       if (!(await agreement.isChecked())) await tapIfStill(agreement, { position: { x: 18, y: 22 } });
