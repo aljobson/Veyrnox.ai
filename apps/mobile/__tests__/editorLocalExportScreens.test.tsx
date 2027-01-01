@@ -139,9 +139,11 @@ describe('when the export is finished', () => {
         expect(mockCreateAsset).not.toHaveBeenCalled(); expect(labelled(t('tabs.publish'))).toHaveLength(0);
     });
 
-    test('asks about Publish only after an export, not each time the sheet opens', async () => {
+    test('asks about Publish and the Library once each, only after an export, not each time the sheet opens', async () => {
         const { api } = await show({ uploads: true }); expect(api.request).not.toHaveBeenCalled();
-        await press(t('editorLocalExport.start')); expect(api.request).toHaveBeenCalledTimes(1);
+        await press(t('editorLocalExport.start'));
+        const paths = api.request.mock.calls.map(([path]) => String(path));
+        expect(paths.filter(path => !path.startsWith('/api/v1/library/'))).toHaveLength(1); expect(paths).toHaveLength(2);
     });
 });
 
