@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer } from 'expo-video';
 import { subscribeCacheUser } from './appCache';
 import type { createAssetLinks } from './libraryMedia';
+import { createValueStore } from './valueStore';
 
-const empty = { loaded: null, playing: null, position: 0, duration: 0 };
-type Playback = { loaded: string | null; playing: string | null; position: number; duration: number };
+type Progress = { position: number; duration: number };
+type Playback = Progress & { loaded: string | null; playing: string | null };
+const empty: Playback = { loaded: null, playing: null, position: 0, duration: 0 };
+
+const sameMoment = (a: Progress, b: Progress) => a.position === b.position && a.duration === b.duration;
+export type LibraryAudio = ReturnType<typeof useLibraryAudio>;
 
 export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>, 'request'>) {
     const player = useVideoPlayer(null, p => { p.muted = true; p.loop = false; p.timeUpdateEventInterval = 0.5; });
-    const [state, setState] = useState<Playback>(empty);
+    const [state, setState] = useState<Pick<Playback, 'loaded' | 'playing'>>(empty);
+    // Where the song is now. Only the seek bar reads it, so a passing half second does not redraw the Library.
+    const [progress] = useState(() => createValueStore<Progress>({ position: 0, duration: 0 }, sameMoment));
     const current = useRef<Playback>(empty);
     const version = useRef(0);
     const atEnd = useRef(false);
@@ -18,7 +25,12 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
     const pending = useRef<string | null>(null);
     // Serialize native replacements: a late completion must never overwrite the newer source.
     const replacements = useRef<Promise<void>>(Promise.resolve());
-    const update = useCallback((next: Playback) => { current.current = next; setState(next); }, []);
+    const update = useCallback((next: Playback) => {
+        const { loaded, playing } = current.current;
+        current.current = next;
+        progress.set({ position: next.position, duration: next.duration });
+        if (loaded !== next.loaded || playing !== next.playing) setState({ loaded: next.loaded, playing: next.playing });
+    }, [progress]);
     const clear = useCallback(() => {
         version.current++;
         pending.current = null;
@@ -51,14 +63,14 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
         return () => { app.remove(); unsubscribe(); time.remove(); source.remove(); ended.remove(); clear(); };
     }, [player, clear, update, links]);
 
-    const seek = (seconds: number) => {
+    const seek = useCallback((seconds: number) => {
         if (!current.current.loaded) return;
         const position = Math.min(Math.max(0, seconds), Math.max(0, current.current.duration));
         atEnd.current = false;
         player.currentTime = position;
         update({ ...current.current, position });
-    };
-    const toggle = async (id: string) => {
+    }, [player, update]);
+    const toggle = useCallback(async (id: string) => {
         if (current.current.loaded === id) {
             if (current.current.playing === id) {
                 player.pause();
@@ -88,8 +100,8 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
             replacements.current = replace.catch(() => {});
             await replace;
         } catch { if (ticket === version.current) clear(); }
-    };
+    }, [clear, links, player, seek, update]);
     // For a creation that is going away: its row, and with it the pause control, will not be there.
-    const stop = (id: string) => { if (current.current.loaded === id || pending.current === id) clear(); };
-    return { ...state, toggle, seek, stop };
+    const stop = useCallback((id: string) => { if (current.current.loaded === id || pending.current === id) clear(); }, [clear]);
+    return useMemo(() => ({ loaded: state.loaded, playing: state.playing, progress, toggle, seek, stop }), [state, progress, toggle, seek, stop]);
 }

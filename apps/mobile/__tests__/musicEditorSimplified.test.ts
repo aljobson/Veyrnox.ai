@@ -14,7 +14,7 @@ test('music editor stays on the timeline, exposes AI editing and has no beat-mak
     expect(source).toContain('showPatterns={false} showHistory={false}');
     expect(source).toContain('onAdd={toggleAddTools} onAi={toggleAiTools}');
     expect(source).toContain("const [bottomTool, setBottomTool] = useState<BottomTool>(null)");
-    expect(source).toContain("bottomTool === 'mix' ? <MusicMixerTray");
+    expect(source).toContain("bottomTool === 'mix' ? <AtStep playhead={playhead}>{step => <MusicMixerTray");
     expect(source).toContain('subMenuEditing={bottomTool === \'mix\' && mixerDeepOpen}');
     expect(source).toContain('compactHeight={compactViewport || compactTimelineForTool}');
     expect(source).toContain("mixerDisabled={mixLocked && bottomTool !== 'mix'}");

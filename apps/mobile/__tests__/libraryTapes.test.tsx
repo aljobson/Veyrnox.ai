@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { LibraryMedia } from '../src/components/library/LibraryMedia';
 import { LibraryItem } from '../src/components/LibraryItem';
 import { setPreviewsPaused } from '../src/lib/previewMotion';
-import { rowsInView } from '../src/lib/useRowsOnScreen';
+import { createRowsOnScreen } from '../src/lib/useRowsOnScreen';
 import { deleteMessage } from '../src/lib/deleteCreation';
 import { ApiError } from '../src/lib/api';
 import { t } from '../src/lib/i18n';
@@ -124,9 +124,14 @@ test('three-across buttons drop their padding and keep 44 pt', async () => {
     expect(RN.StyleSheet.flatten(button.props.style)).toMatchObject({ minWidth: 44, paddingHorizontal: 0 });
 });
 test('only rows inside the scroll are on screen', () => {
-    const rows = new Map([['above', { y: 0, height: 80 }], ['part', { y: 80, height: 80 }], ['in', { y: 200, height: 80 }], ['below', { y: 500, height: 80 }]]);
-    expect(rowsInView(rows, 100, 400)).toEqual(['part', 'in']);
-    expect(rowsInView(rows, 0, 0)).toEqual([]);
+    const rows = createRowsOnScreen(), at = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 100, height } } }) as any;
+    rows.setFocused(true); rows.setActive(true);
+    const ids = ['above', 'part', 'in', 'below'];
+    [0, 80, 200, 500].forEach((y, n) => rows.onRow(ids[n])(at(y, 80)));
+    expect(ids.filter(rows.isMoving)).toEqual([]);
+    rows.scroll.onLayout(at(0, 400));
+    rows.scroll.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 100 } } } as any);
+    expect(ids.filter(rows.isMoving)).toEqual(['part', 'in']);
 });
 test.each([['used_by_music', 'deleteCreation.usedByMusic'], ['used_by_music_video', 'deleteCreation.usedByMusicVideo']] as const)('%s says why', (code, key) => {
     expect(deleteMessage(new ApiError(409, code))).toBe(t(key));

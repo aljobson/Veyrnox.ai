@@ -3,6 +3,7 @@ import { trackAudible } from '../../../../app/veyrnox/_lib/editorSelection.mjs';
 import { sequenceFadeIn, sequenceTransitionAfter } from '../../../../app/veyrnox/_lib/editorSequence.mjs';
 import { sourceFrame, speedAt } from '../../../../app/veyrnox/_lib/editorSpeed.mjs';
 import type { ApiClient } from './api';
+import { getCacheUser } from './appCache';
 import { config, DEV_MOCK } from './config';
 import type { Clip, Media, Timeline } from './nativeEditorModel';
 
@@ -45,25 +46,55 @@ export function activeEditorMedia(timeline: Timeline, frame: number): ActiveEdit
     return null;
 }
 
-export async function resolveEditorMediaSource(api: Pick<ApiClient, 'request'>, media: Media, signal?: AbortSignal): Promise<EditorMediaSource | null> {
-    const kind = PREVIEW_KINDS.find(item => item === media.kind);
-    if (!kind) return null;
+// Signed addresses for the person signed in now. Held in memory only, and only for the first half of their life, so a
+// clip never opens with one that is about to end.
+const MAX_ADDRESSES = 100;
+let addressOwner: string | undefined;
+const addresses = new Map<string, { source: EditorMediaSource; until: number }>();
+function knownAddress(key: string): EditorMediaSource | null {
+    const user = getCacheUser();
+    if (user !== addressOwner) { addresses.clear(); addressOwner = user; }
+    const known = addresses.get(key);
+    return known && Date.now() < known.until ? known.source : null;
+}
+function keepAddress(key: string, source: EditorMediaSource, lifetimeSeconds: unknown, user: string | undefined) {
+    if (!user || user !== getCacheUser() || user !== addressOwner) return;
+    if (typeof lifetimeSeconds !== 'number' || !Number.isFinite(lifetimeSeconds) || lifetimeSeconds <= 0) return;
+    addresses.delete(key);
+    addresses.set(key, { source, until: Date.now() + lifetimeSeconds * 500 });
+    if (addresses.size > MAX_ADDRESSES) addresses.delete(addresses.keys().next().value!);
+}
+/** An address that would not load: the next try asks the server for a new one. */
+export function forgetEditorMediaAddress(uri: string): void {
+    for (const [key, { source }] of addresses) if (source.uri === uri) addresses.delete(key);
+}
 
-    let body: { url?: unknown; content_type?: unknown; mime_type?: unknown };
+function addressPath(media: Media, kind: EditorMediaSource['kind']): string | null {
     if (media.assetSource) {
         const { projectId, assetId } = media.assetSource;
-        body = await api.request(`/api/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/download`, { signal });
-    } else {
-        const match = LIBRARY_ID.exec(media.id);
-        // Only a sound can be one separated part of a song.
-        if (!match || match[2] && kind !== 'audio') return null;
-        body = await api.request(`/api/v1/jobs/${encodeURIComponent(match[1])}/asset${match[2] ? `?stem=${encodeURIComponent(match[2])}` : ''}`, { signal });
+        return `/api/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/download`;
     }
+    const match = LIBRARY_ID.exec(media.id);
+    // Only a sound can be one separated part of a song.
+    if (!match || match[2] && kind !== 'audio') return null;
+    return `/api/v1/jobs/${encodeURIComponent(match[1])}/asset${match[2] ? `?stem=${encodeURIComponent(match[2])}` : ''}`;
+}
 
+export async function resolveEditorMediaSource(api: Pick<ApiClient, 'request'>, media: Media, signal?: AbortSignal): Promise<EditorMediaSource | null> {
+    const kind = PREVIEW_KINDS.find(item => item === media.kind);
+    const path = kind ? addressPath(media, kind) : null;
+    if (!kind || !path) return null;
+    const key = `${kind}:${path}`, user = getCacheUser();
+    const known = knownAddress(key);
+    if (known) return known;
+
+    const body = await api.request<{ url?: unknown; content_type?: unknown; mime_type?: unknown; expires_in?: unknown }>(path, { signal });
     const uri = safeEditorMediaUrl(body.url);
     const contentType = String(body.content_type || body.mime_type || '').toLowerCase();
     if (!uri || !contentType.startsWith(`${kind}/`)) return null;
-    return { uri, kind };
+    const source = { uri, kind };
+    keepAddress(key, source, body.expires_in, user);
+    return source;
 }
 
 export function editorSourceTimeSeconds(clip: Clip, frame: number, fps: number): number {

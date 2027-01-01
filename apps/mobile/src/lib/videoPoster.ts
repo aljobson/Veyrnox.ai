@@ -2,11 +2,19 @@ import type { VideoThumbnail } from 'expo-video';
 import { discardCacheCopy } from './cacheFiles';
 import { loadVideo, type FrameDeps } from './chatVideoFrames';
 
+/** Posters kept in memory, each a decoded picture. The one used longest ago goes first. */
+export const MAX_POSTERS = 60;
 const cache = new Map<string, VideoThumbnail>();
 const pending = new Map<string, Promise<VideoThumbnail | null>>();
 let active = 0, epoch = 0;
 const queue: (() => void)[] = [];
 function drain() { while (active < 3 && queue.length) { active++; queue.shift()!(); } }
+function keep(key: string, poster: VideoThumbnail) {
+    cache.delete(key);
+    cache.set(key, poster);
+    // Not released here: a picture on screen may still be drawing it.
+    if (cache.size > MAX_POSTERS) cache.delete(cache.keys().next().value!);
+}
 export function clearPosters() { epoch++; cache.clear(); pending.clear(); }
 
 export function defaultPosterTime(duration: number): number {
@@ -83,7 +91,7 @@ export type PosterDeps = Pick<FrameDeps, 'createPlayer'> & {
 export function posterFor(jobId: string, url: string, deps?: PosterDeps, timeSeconds?: number): Promise<VideoThumbnail | null> {
     const key = timeSeconds === undefined ? jobId : `${jobId}@${Math.max(0, timeSeconds).toFixed(3)}`;
     const cached = cache.get(key);
-    if (cached) return Promise.resolve(cached);
+    if (cached) { keep(key, cached); return Promise.resolve(cached); }
     const existing = pending.get(key);
     if (existing) return existing;
     const version = epoch;
@@ -116,7 +124,7 @@ export function posterFor(jobId: string, url: string, deps?: PosterDeps, timeSec
                     }
                 }
                 const thumbnail = version === epoch ? chosen : null;
-                if (thumbnail) cache.set(key, thumbnail);
+                if (thumbnail) keep(key, thumbnail);
                 resolve(thumbnail);
             } catch { resolve(null); }
             finally { clearTimeout(timer); player?.release(); active--; drain(); }

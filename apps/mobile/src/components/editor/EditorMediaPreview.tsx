@@ -7,7 +7,7 @@ import { useVideoPlayer, VideoView, type VideoThumbnail } from 'expo-video';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
-import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, resolveEditorMediaSource, type EditorMediaSource } from '../../lib/editorPreview';
+import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, forgetEditorMediaAddress, resolveEditorMediaSource, type EditorMediaSource } from '../../lib/editorPreview';
 import { newPlayerSync, syncPlayer } from '../../lib/editorPlayerSync';
 import { liveLook, showLiveLook } from '../../lib/editorLiveLook';
 import type { Clip, Media } from '../../lib/nativeEditorModel';
@@ -68,6 +68,11 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
         return () => { active = false; };
     }, [api, key, localKind, localUri, remoteMedia]);
 
+    const remoteUri = localSource ? undefined : source?.uri;
+    useEffect(() => {
+        if (videoFailure === key && remoteUri) forgetEditorMediaAddress(remoteUri);
+    }, [videoFailure, key, remoteUri]);
+
     useEffect(() => {
         if (failed && !standby) onPreviewError?.();
     }, [failed, standby, key, onPreviewError]);
@@ -83,7 +88,7 @@ export function EditorMediaPreview({ api, clip, media, frameStore, fps, playing,
         return <EditorTransformLayer clip={clip} media={fittedMedia} frameStore={frameStore} transition={transition}>
             <Image accessibilityLabel={rawText(t('editor.preview2', { value1: media.name || t('editor.imageFallback') }))}
                 alt={media.name || t('editor.imagePreviewAlt')} source={{ uri:
-        source.uri }} onLoad={event => onDimensions(event.source)} contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'}
+        source.uri }} onLoad={event => onDimensions(event.source)} onError={() => forgetEditorMediaAddress(source.uri)} contentFit={dimensions.key === key ? 'contain' : clip.fit ?? 'contain'}
                 style={StyleSheet.absoluteFill} /></EditorTransformLayer>;
     }
     if (onPreviewReady && frameStore.comparison.keepBoth && clip.len <= 3) {

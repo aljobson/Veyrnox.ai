@@ -1,9 +1,9 @@
-import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { ApiError, type ApiClient } from './api';
+import { exportFile } from './appCache';
 
 // ADR-0166: saved reports. The list comes from GET /reports; PDF and slide files come from
-// GET /reports/:id/export and are written to the cache, then handed to the system share sheet.
+// GET /reports/:id/export and are written to the export folder, then handed to the system share sheet.
 // ADR-0272 adds template editing over the same brand-scoped route.
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
@@ -82,18 +82,19 @@ export const fetchReports = async (api: ApiClient) => parseReports(await api.req
 export const fileNameFor = (id: string, format: ReportFormat): string => `veyrnox-report-${id.slice(0, 8).toLowerCase()}.${format}`;
 
 export async function exportReport(api: ApiClient, id: string, format: ReportFormat): Promise<string> {
-    const res = await api.stream(`/api/v1/social/reports/${encodeURIComponent(id)}/export?format=${format}`);
-    if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: unknown };
-        throw new ApiError(res.status, typeof body.error === 'string' ? body.error : 'unknown');
-    }
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) throw new ApiError(502, 'export_invalid');
-    const file = new File(Paths.cache, fileNameFor(id, format));
-    if (file.exists) file.delete();
-    file.create();
-    await file.write(bytes);
-    return file.uri;
+    const made = await exportFile(fileNameFor(id, format), async file => {
+        const res = await api.stream(`/api/v1/social/reports/${encodeURIComponent(id)}/export?format=${format}`);
+        if (!res.ok) {
+            const body = (await res.json().catch(() => ({}))) as { error?: unknown };
+            throw new ApiError(res.status, typeof body.error === 'string' ? body.error : 'unknown');
+        }
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) throw new ApiError(502, 'export_invalid');
+        if (file.exists) file.delete();
+        file.create();
+        await file.write(bytes);
+    });
+    return made.uri;
 }
 
 export async function shareReport(api: ApiClient, id: string, format: ReportFormat): Promise<void> {

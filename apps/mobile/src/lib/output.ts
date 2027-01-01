@@ -1,6 +1,7 @@
-import { File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
+import { exportFile } from './appCache';
 
 const EXTENSIONS: Record<string, string> = {
     'image/png': 'png',
@@ -25,9 +26,10 @@ export function fileNameFor(jobId: string, mime: string, stem?: string): string 
     return `veyrnox-${short}${part}.${extensionFor(mime)}`;
 }
 
-// The asset link lasts 15 minutes and is not kept: download it to the cache once, then hand the file on.
+// The asset link lasts 15 minutes and is not kept: download it once to the export folder, then hand the file on.
+// Sign-out and the next launch empty that folder, so the copy does not outlast the account.
 export async function downloadToCache(url: string, jobId: string, mime: string, stem?: string): Promise<string> {
-    const file = await File.downloadFileAsync(url, new File(Paths.cache, fileNameFor(jobId, mime, stem)), { idempotent: true });
+    const file = await exportFile(fileNameFor(jobId, mime, stem), target => File.downloadFileAsync(url, target, { idempotent: true }));
     return file.uri;
 }
 

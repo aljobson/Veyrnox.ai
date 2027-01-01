@@ -2,7 +2,9 @@
 const read = (file: string): string => require('fs').readFileSync(require('path').join(__dirname, '../../src', file), 'utf8');
 test('Library groups, polls, measures, opens and protects music videos as one card', () => {
     const source = read('app/(app)/(tabs)/library.tsx');
-    for (const line of ['filterJobs(libraryItems(shapedJobs', 'shapeMeasurementIds(libraryItems(jobs', 'inFlightIds(libraryItems(jobsRef.current', 'const onDelete = !video &&', 'canSchedule={!video &&', 'canReuse={!video &&', 'router.push(jobHref(item))', 'musicVideo={!!video}', "...(video?.part === 'shot' ? {} : media[item.job_id])", "?.music_video?.part !== 'shot') unresolved.current.set(id, 0)"]) expect(source).toContain(line);
+    const row = read('components/library/LibraryRow.tsx');
+    for (const line of ['filterJobs(libraryItems(shapedJobs', 'shapeMeasurementIds(libraryItems(jobs', 'inFlightIds(libraryItems(jobsRef.current', "?.music_video?.part !== 'shot') unresolved.current.set(id, 0)"]) expect(source).toContain(line);
+    for (const line of ['const onDelete = !video &&', 'canSchedule={!video &&', 'canReuse={!video &&', 'actions.open(jobHref(job))', 'musicVideo={!!video}', "...(video?.part === 'shot' ? {} : file)"]) expect(row).toContain(line);
     expect(source).not.toContain("router.push({ pathname: '/job/[id]'");
     expect(source).toMatch(/const changed = starred\.length \? starred : \[jobId\]/);
 });

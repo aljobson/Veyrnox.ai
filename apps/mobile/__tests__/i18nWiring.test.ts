@@ -81,6 +81,7 @@ const SCOPE = [
     'src/components/create/CreateForm.tsx',
     'src/app/(app)/job/[id].tsx',
     'src/app/(app)/(tabs)/library.tsx',
+    'src/components/library/LibraryRow.tsx',
     'src/app/(app)/account.tsx',
     'src/app/(app)/credits.tsx',
     'src/lib/auth/emailForm.ts',

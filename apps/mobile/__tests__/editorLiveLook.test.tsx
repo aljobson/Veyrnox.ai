@@ -18,6 +18,7 @@ jest.mock('expo-video', () => ({
         addListener: (name: string, run: () => void) => { (mockListeners[name] ??= []).push(run); return { remove() { mockListeners[name] = mockListeners[name].filter(item => item !== run); } }; } }))[0],
     VideoView: () => null,
 }));
+jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
 jest.mock('../src/components/editor/EditorAudioPreview', () => ({ EditorAudioPreview: () => null }));
 
 const plain: Clip = { id: 'clip-a', mediaId: 'a', start: 0, in: 0, len: 90, trackId: 'video-0' } as Clip;
