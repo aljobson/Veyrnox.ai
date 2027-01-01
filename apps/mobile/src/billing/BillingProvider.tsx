@@ -75,10 +75,10 @@ interface BillingValue {
     restore(lease?: NativeLease, required?: EntitlementKey): Promise<RestoreVerdict>;
     // Accepted only with a single-use claim from the live operation, for the same account, session and store binding.
     applyCustomerInfo(info: CustomerInfo, claim: StoreClaim | null | undefined): boolean;
-    // A fresh read of the bound account's own store record, independent of any callback.
-    refreshStoreRecord(): Promise<void>;
+    // A fresh read of the bound account's own store record, independent of any callback. False when it was not read.
+    refreshStoreRecord(): Promise<boolean>;
     // The same from the store's server: the saved record can still hold a plan that has just ended.
-    refetchStoreRecord(): Promise<void>;
+    refetchStoreRecord(): Promise<boolean>;
     refreshGenerationAccess(): Promise<boolean>;
     refreshPublishAccess(): Promise<boolean>;
     refreshAccess(): Promise<boolean>;
@@ -98,7 +98,7 @@ const BillingContext = createContext<BillingValue>({
     generationActive: false, generationConfirmed: false, generationAccessResolved: false, generationSource: null, generationPeriodEnd: null, generationPurchaseReady: false,
     paidAccess: false, accessResolved: false, activeProductIds: [], managementURL: null, debug: null,
     purchase: async () => 'cancelled', purchaseStayOffer: async () => 'cancelled', prepareStoreHandoff: async () => 'cancelled' as HandoffResult,
-    restore: async () => 'unverified' as RestoreVerdict, applyCustomerInfo: () => false, refreshStoreRecord: async () => undefined, refetchStoreRecord: async () => undefined,
+    restore: async () => 'unverified' as RestoreVerdict, applyCustomerInfo: () => false, refreshStoreRecord: async () => false, refetchStoreRecord: async () => false,
     refreshGenerationAccess: async () => false, refreshPublishAccess: async () => false, refreshAccess: async () => false, retryOfferings: () => undefined,
     chargedPacks: NO_CHARGED, checkChargedPacks: async () => undefined,
 });
@@ -424,13 +424,13 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     // A fresh read of the bound account's own store record: the only source that may settle pending attempts.
     const refreshStoreRecord = useCallback(async (task: SessionTask = beginSessionTask(), read = () => Purchases.getCustomerInfo()) => {
         const owner = getCacheUser();
-        if (!owner || !task.current() || bound.current?.gen !== task.gen) return;
+        if (!owner || !task.current() || bound.current?.gen !== task.gen) return false;
         try {
             const info = await read();
-            if (task.current() && bound.current?.gen === task.gen && owner === getCacheUser()) {
-                setStore(storeInfo(task.gen, info)); reconcile(owner, info);
-            }
-        } catch { /* The listener and the next launch read it again. */ }
+            if (!task.current() || bound.current?.gen !== task.gen || owner !== getCacheUser()) return false;
+            setStore(storeInfo(task.gen, info)); reconcile(owner, info);
+            return true;
+        } catch { return false; } // The listener and the next launch read it again.
     }, [beginSessionTask, reconcile]);
     const refetchStoreRecord = useCallback(() => refreshStoreRecord(undefined, freshRecord), [refreshStoreRecord]);
 

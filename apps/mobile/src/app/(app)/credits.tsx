@@ -42,7 +42,7 @@ import { publishBalance } from '../../lib/balanceEvents';
 import { bestPackId, packSavingPercent, planName, typicalCosts } from '../../lib/creditOffers';
 import { fetchCatalog } from '../../lib/media';
 import { ApiError } from '../../lib/api';
-import { cancelSubscription, creditsRemoved, planFingerprint, readSubscription, subscriptionErrorKey, visibleSubscription, type CancelMode, type CreditSubscription } from '../../lib/creditSubscription';
+import { cancelSubscription, canChangeInStore, creditsRemoved, planFingerprint, readSubscription, subscriptionErrorKey, visibleSubscription, type CancelMode, type CreditSubscription } from '../../lib/creditSubscription';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 
 const store = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -94,7 +94,16 @@ export default function Credits() {
             throw error;
         }
     }, [api]);
-    useFocusEffect(useCallback(() => { void refreshSubscription().catch(() => {}); }, [refreshSubscription, owner]));
+    // The server's answer and the store's own record, both read fresh: either can still hold a plan that has ended.
+    async function refreshPlanAccess() {
+        const [access, record] = await Promise.allSettled([billing.refreshGenerationAccess(), billing.refetchStoreRecord()]);
+        return access.status === 'fulfilled' && record.status === 'fulfilled' && record.value;
+    }
+    const planEnded = useRef<() => void>(() => undefined);
+    useEffect(() => { planEnded.current = () => { if (billing.generationActive) void refreshPlanAccess(); }; });
+    useFocusEffect(useCallback(() => {
+        void refreshSubscription().then(row => { if (row?.status === 'ended') planEnded.current(); }).catch(() => {});
+    }, [refreshSubscription, owner]));
     useOnPlanConfirmed(billing.generationConfirmed, () => { void Promise.allSettled([refreshSubscription(), balance.refresh()]); });
     useEffect(() => { let live = true; void fetchCatalog().then(models => { if (live) setCosts(typicalCosts(models)); }).catch(() => {}); return () => { live = false; }; }, []);
     async function refreshBalance(user: string | undefined) {
@@ -240,10 +249,15 @@ export default function Credits() {
     const planShown = visibleSubscription(subscription) ? subscription : null;
     const planFromStore = planShown !== null && (planShown.billed_by === 'store' || storeIds.includes(planShown.id));
     useRereadOnReturn({
-        // An ended store plan counts too: it can be started again on the store's page.
-        shown: planFingerprint(subscription), fromStore: planFromStore || subscription?.billed_by === 'store',
-        reread: async () => planFingerprint(await refreshSubscription()),
-        onChanged: () => { void Promise.allSettled([refreshBalance(getCacheUser()), billing.refreshGenerationAccess(), billing.refetchStoreRecord()]); },
+        shown: planFingerprint(subscription),
+        reread: async () => {
+            const row = await refreshSubscription();
+            return { shown: planFingerprint(row), fromStore: canChangeInStore(row) || storeIds.includes(row?.id ?? '') };
+        },
+        onChanged: async () => {
+            const [credits, access] = await Promise.allSettled([refreshBalance(getCacheUser()), refreshPlanAccess()]);
+            return credits.status === 'fulfilled' && access.status === 'fulfilled' && access.value;
+        },
     });
 
     return (

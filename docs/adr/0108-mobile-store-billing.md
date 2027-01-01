@@ -325,5 +325,7 @@ A customer changes or cancels a store plan on the store's own page. The Credits 
 
 - **On return.** When the app comes back to the front with the Credits page in view, the page reads the plan again. The server hears of a store change about 15 seconds after the store does, so a store plan, running or ended, is read for 45 seconds at growing intervals of up to five seconds. A plan billed on the website, or no plan, is read once.
 - **When the plan differs.** The balance and the account's access are read again, and the store's own record is fetched from its server: the copy saved on the phone still held a plan that had ended, which kept the plans to buy off the page. So the Credits change with the plan, and a plan that has ended makes room for a new one.
+- **When one of those reads fails.** It is made again after the next plan read, within the same 45 seconds or on the next return.
+- **On opening the page.** If the plan has ended but the app still counts it as active, access and the store's record are read fresh once, so a plan that ended while another page was open does not hide the plans to buy.
 
 It only reads. A change the server hears about later than that shows the next time the page is opened or the app comes back.

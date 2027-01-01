@@ -139,12 +139,12 @@ test('a plan that has ended is still active in the saved store record until it i
     jest.mocked(Purchases.invalidateCustomerInfoCache).mockImplementationOnce(async () => { jest.mocked(Purchases.getCustomerInfo).mockResolvedValue(infoWith()); });
     await act(async () => { await billing.refreshStoreRecord(); });
     expect(billing.generationActive).toBe(true);
-    await act(async () => { await billing.refetchStoreRecord(); });
+    await act(async () => { expect(await billing.refetchStoreRecord()).toBe(true); });
     expect(billing.generationActive).toBe(false);
 });
 test('a store record that cannot be fetched leaves the plan as it was', async () => {
     await open('generation');
     jest.mocked(Purchases.getCustomerInfo).mockRejectedValue(new Error('offline'));
-    await act(async () => { await billing.refetchStoreRecord(); });
+    await act(async () => { expect(await billing.refetchStoreRecord()).toBe(false); });
     expect(billing.generationActive).toBe(true);
 });

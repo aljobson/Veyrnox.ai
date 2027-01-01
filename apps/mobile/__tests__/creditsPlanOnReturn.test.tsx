@@ -11,6 +11,8 @@ const starter = {
     end_reason: null, billed_by: 'store',
 };
 const plus = { ...starter, plan_id: 'plus-weekly', credits: 1430, price_usd_cents: 1999 };
+// The server names the store only while a store plan runs.
+const ended = { ...starter, status: 'ended', end_reason: 'subscription_ended', ended_at: '2027-01-01T05:00:00Z', billed_by: null };
 let mockRow: unknown = starter;
 let mockBalance = { balance: 3110, free_credits: 50, free_expires_at: '2027-03-31T00:00:00Z' };
 const mockApi = {
@@ -20,7 +22,7 @@ const mockApi = {
 const mockBilling = {
     status: 'ready', chargedPacks: [], canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: true, generationConfirmed: true,
     generationAccessResolved: true, generationPurchaseReady: true, managementURL: null, offerings: { all: {} }, retryOfferings: jest.fn(),
-    refreshGenerationAccess: jest.fn(async () => false), refetchStoreRecord: jest.fn(async () => undefined),
+    refreshGenerationAccess: jest.fn(async () => false), refetchStoreRecord: jest.fn(async () => true),
 };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, generation: 0, beginSessionTask: () => ({ gen: 0, user: 'u', current: () => true }) }) }));
 jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
@@ -45,7 +47,7 @@ beforeEach(async () => {
         return { remove: () => listeners.delete(listener as (state: RN.AppStateStatus) => void) } as never;
     });
     mockRow = starter; mockBalance = { balance: 3110, free_credits: 50, free_expires_at: '2027-03-31T00:00:00Z' };
-    mockApi.request.mockClear(); mockApi.getBalance.mockClear(); mockBilling.refreshGenerationAccess.mockReset().mockResolvedValue(false); mockBilling.refetchStoreRecord.mockClear();
+    mockApi.request.mockClear(); mockApi.getBalance.mockClear(); mockBilling.refreshGenerationAccess.mockReset().mockResolvedValue(false); mockBilling.refetchStoreRecord.mockReset().mockResolvedValue(true); mockBilling.generationActive = true;
     await wipeCache(); await bindCacheUser(`return-${++serial}`); root = createRoot();
     await act(async () => root.render(<Credits />));
 });
@@ -75,7 +77,7 @@ test('a plan that did not change stops being asked about', async () => {
 });
 
 test('a plan bought on the website is read once on return: nobody changes it on a store page', async () => {
-    mockRow = { ...starter, billed_by: 'stripe' };
+    mockRow = { ...starter, billed_by: 'web' };
     await act(async () => root.unmount()); root = createRoot(); await act(async () => root.render(<Credits />));
     const opened = planReads();
     await leaveAndReturn(); await after(60_000);
@@ -83,7 +85,7 @@ test('a plan bought on the website is read once on return: nobody changes it on 
 });
 
 test('a plan that ended while the app was away asks the server and the store for access again, so a new plan can be bought', async () => {
-    mockRow = { ...starter, status: 'ended', end_reason: 'subscription_ended', ended_at: '2027-01-01T05:00:00Z' };
+    mockRow = ended;
     await leaveAndReturn();
     expect(text()).not.toContain('Starter plan');
     expect(mockBilling.refreshGenerationAccess).toHaveBeenCalledTimes(1);
@@ -91,12 +93,24 @@ test('a plan that ended while the app was away asks the server and the store for
 });
 
 test('a lapsed store plan started again on the store page shows when the server hears of it', async () => {
-    mockRow = { ...starter, status: 'ended', end_reason: 'subscription_ended', ended_at: '2027-01-01T05:00:00Z' };
+    mockRow = ended;
     await act(async () => root.unmount()); root = createRoot(); await act(async () => root.render(<Credits />));
     await leaveAndReturn(); await after(15_000);
     mockRow = starter;
     await after(6_000);
     expect(text()).toContain('Starter plan');
+});
+
+test('a store plan that had not loaded before the app was left is still followed on return', async () => {
+    mockApi.request.mockImplementation(async () => { throw new Error('offline'); });
+    await act(async () => root.unmount()); root = createRoot(); await act(async () => root.render(<Credits />));
+    expect(text()).not.toContain('Starter plan');
+    mockApi.request.mockImplementation(async path => path === '/api/v1/subscriptions' ? { subscription: mockRow } : { packs: [], plans: [] });
+    await leaveAndReturn(); await after(15_000);
+    expect(text()).toContain('Starter plan');
+    mockRow = plus;
+    await after(6_000);
+    expect(text()).toContain('Plus plan');
 });
 
 test('a change that arrives in two steps ends on the plan that was paid for', async () => {
@@ -112,9 +126,33 @@ test('a change that arrives in two steps ends on the plan that was paid for', as
 test('a failed read does not end the checks', async () => {
     mockApi.request.mockRejectedValueOnce(new Error('offline'));
     await leaveAndReturn();
+    expect(text()).toContain('Starter plan');
     mockRow = plus;
     await after(5_000);
     expect(text()).toContain('Plus plan');
+});
+
+test('credits that could not be read after a plan change are read again', async () => {
+    mockRow = plus; mockBalance = { ...mockBalance, balance: 4080 };
+    mockApi.getBalance.mockRejectedValueOnce(new Error('offline'));
+    await leaveAndReturn();
+    expect(text()).toContain('Plus plan'); expect(text()).toContain('3,110');
+    await after(5_000);
+    expect(text()).toContain('4,080');
+});
+
+test('a store record that could not be fetched is fetched again, and then left alone', async () => {
+    mockRow = ended;
+    mockBilling.refetchStoreRecord.mockResolvedValueOnce(false);
+    await leaveAndReturn(); await after(60_000);
+    expect(mockBilling.refetchStoreRecord).toHaveBeenCalledTimes(2);
+});
+
+test.each([[true, 1], [false, 0]])('opening the page after the plan ended elsewhere, with access still %s, asks for access %i times', async (access, times) => {
+    mockRow = ended; mockBilling.generationActive = access;
+    await act(async () => root.unmount()); root = createRoot(); await act(async () => root.render(<Credits />));
+    expect(mockBilling.refreshGenerationAccess).toHaveBeenCalledTimes(times);
+    expect(mockBilling.refetchStoreRecord).toHaveBeenCalledTimes(times);
 });
 
 test('coming back several times does not multiply the checks', async () => {
