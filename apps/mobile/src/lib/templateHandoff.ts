@@ -12,11 +12,14 @@ export interface TemplateInfo {
     // Width over height of the template's own preview, when the server said.
     readonly ratio: number | null;
     readonly poster: string | null;
+    // How many photos the words speak about. 0 when the template does not say.
+    readonly photos: number;
 }
 
 const TITLE_MAX = 80;
 const NEEDS_MAX = 200;
 const POSTER_MAX = 300;
+const PHOTOS = /^[1-9]$/;
 
 // The feed writes it "406 / 720" or "9 / 16"; a model lists its own as "9:16".
 export function parseRatio(raw: unknown): number | null {
@@ -46,7 +49,15 @@ export function nearestAspect(ratio: number | null, aspects: readonly string[]):
     return best;
 }
 
-export function templateParams(p: Pick<Preset, 'title' | 'needs' | 'posterUrl'> & { readonly sourceAspect?: string | null; readonly previewAspect?: string | null; readonly negativePrompt?: string }): Record<string, string> {
+// The shape a link asks for. One the model lists is taken as it is, 'auto' included, which has no ratio to compare.
+export const handedAspect = (value: string | null | undefined, aspects: readonly string[]): string | null =>
+    (value && aspects.includes(value) ? value : nearestAspect(parseRatio(value), aspects));
+
+// True while the form holds fewer pictures than the template's words speak about: it would be paid for and come out wrong.
+export const templatePhotosMissing = (template: TemplateInfo | null, references: readonly { readonly slot: string }[]): boolean =>
+    !!template && references.filter((reference) => reference.slot === 'image').length < template.photos;
+
+export function templateParams(p: Pick<Preset, 'title' | 'needs' | 'posterUrl'> & { readonly photos?: number;  readonly sourceAspect?: string | null; readonly previewAspect?: string | null; readonly negativePrompt?: string }): Record<string, string> {
     const aspect = p.previewAspect || p.sourceAspect;
     return {
         tpl: p.title.slice(0, TITLE_MAX),
@@ -55,6 +66,7 @@ export function templateParams(p: Pick<Preset, 'title' | 'needs' | 'posterUrl'> 
         ...(p.sourceAspect && /^(?:1:1|9:16|16:9)$/.test(p.sourceAspect) ? { tsource: p.sourceAspect } : {}),
         ...(aspect ? { tratio: aspect } : {}),
         ...(p.posterUrl && p.posterUrl.length <= POSTER_MAX ? { tposter: p.posterUrl } : {}),
+        ...(p.photos ? { tphotos: String(p.photos) } : {}),
     };
 }
 
@@ -86,6 +98,7 @@ export function readTemplate(params: Params, posterHosts: readonly string[]): Te
         sourceAspect: typeof params.tsource === 'string' && /^(?:1:1|9:16|16:9)$/.test(params.tsource) ? params.tsource : null,
         ratio: parseRatio(params.tratio),
         poster: poster && isPosterUrl(poster, posterHosts) ? poster : null,
+        photos: typeof params.tphotos === 'string' && PHOTOS.test(params.tphotos) ? Number(params.tphotos) : 0,
     };
 }
 

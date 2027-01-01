@@ -7,7 +7,7 @@ import { imageCount, optionsFor, resolveAudio, resolveResolution, seedIsInvalid,
 import { isFormType, type FormType } from './createType';
 import { kindOf, textInput, type CatalogModel } from './media';
 import { kindCap, slotsFor, type GenerationReference } from './sources';
-import { nearestAspect, parseRatio, normalizeTemplateCarry } from './templateHandoff';
+import { handedAspect, normalizeTemplateCarry } from './templateHandoff';
 import { stageCreativeSourceHandoff, type CreativeSourceHandoff, type LeftType } from './creativeSourceHandoff';
 
 export interface FormSnapshot {
@@ -23,7 +23,7 @@ export function acceptedSettings(model: CatalogModel, saved: FormSnapshot): Form
     const o = optionsFor(model), v = saved.opts, kind = kindOf(model.modality);
     const prompt = textInput(model)?.key === 'prompt';
     return {
-        opts: { aspect: nearestAspect(parseRatio(v.aspect), o.aspects), count: imageCount(model, v.count),
+        opts: { aspect: handedAspect(v.aspect, o.aspects), count: imageCount(model, v.count),
             seed: o.seed && !seedIsInvalid(v.seed) ? v.seed : '', negative: o.negativeMax === null ? '' : v.negative.slice(0, o.negativeMax),
             voice: o.voice ? v.voice : '', audioSeconds: o.audioLength && Number(v.audioSeconds) >= o.audioLength.min && Number(v.audioSeconds) <= o.audioLength.max ? v.audioSeconds : '',
             resolution: resolveResolution(model, o, v.resolution), audio: resolveAudio(model, o, v.audio),

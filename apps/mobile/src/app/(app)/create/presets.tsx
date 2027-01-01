@@ -9,6 +9,8 @@ import { AudioTemplateCard } from '../../../components/templates/AudioTemplateCa
 import { ImageTemplateCard } from '../../../components/templates/ImageTemplateCard';
 import { CrunTemplateCard } from '../../../components/templates/CrunTemplateCard';
 import { MotionTemplateList } from '../../../components/templates/MotionTemplateList';
+import { StudioProjectList } from '../../../components/templates/StudioProjectList';
+import { TrendList } from '../../../components/templates/TrendList';
 import { fetchImageTemplates, imageCategoriesOf, imageTemplatesIn, type ImageTemplate } from '../../../lib/imageTemplates';
 import { audioCategoriesOf, audioTemplateHref, audioTemplatesIn, fetchAudioTemplates, type AudioTemplate } from '../../../lib/audioTemplates';
 import { promptHref } from '../../../lib/explore';
@@ -26,8 +28,8 @@ import { useVibeAnswers } from '../../../lib/useVibeAnswers';
 import { CRUN_SUBJECT_FILTERS, CRUN_TEMPLATE_PROVIDERS, CRUN_TEMPLATE_PROVIDER_NAMES, crunTemplatesForSubject, fetchCrunTemplateCatalog, type CrunSubjectFilter, type CrunTemplateCatalog, type CrunTemplateProvider } from '../../../lib/crunTemplateSummary';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 
-type TemplateKind = 'video' | 'image' | 'motion' | 'audio' | 'crun';
-const KINDS: readonly TemplateKind[] = ['video', 'image', 'motion', 'crun'];
+type TemplateKind = 'video' | 'image' | 'trends' | 'motion' | 'projects' | 'audio' | 'crun';
+const KINDS: readonly TemplateKind[] = ['video', 'image', 'trends', 'motion', 'projects', 'crun'];
 // Kling's own previews are about 16 MB each and its covers several MB, so that list plays one preview at a time and
 // prepares about a screen of tiles either side. Every other list has small files.
 const HEAVY_PROVIDER: CrunTemplateProvider = 'kling';
@@ -183,6 +185,8 @@ export default function Templates() {
             {KINDS.map(k => <Chip key={k} selected={kind === k} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} label={t(`templates.kind.${k}`)} onPress={() => { setKind(k); setQuery(''); }} />)}
         </View>
         {kind === 'motion' ? <MotionTemplateList />
+        : kind === 'projects' ? <StudioProjectList />
+        : kind === 'trends' ? <TrendList />
         : kind === 'crun' ? (crunFailed && crun === null ? <View>{crunProviderTabs}{retry}</View>
             : crun === null ? <View>{crunProviderTabs}<LoadingSkeleton variant="grid" /></View> : <FlatList key={`crun-${crunProvider}`} {...CRUN_LIST_WINDOW} {...viewable} extraData={`${focused}${appActive}${visible.size}${paused.size}${heavyLead ?? ''}`} data={crunTemplatesForSubject(crun.templates, crunSubject)} numColumns={2} keyExtractor={item => item.catalogId} contentContainerStyle={styles.list}
                 ListHeaderComponent={<View style={styles.header}>{crunProviderTabs}{crunSubjectTabs}<Text>{t('crunTemplates.count', { loaded: crun.templates.length, total: crun.total })}</Text></View>}
