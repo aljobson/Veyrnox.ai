@@ -33,6 +33,12 @@ export const libraryRefusal = ({ size, videoCodec }: { size: number; videoCodec?
 const reopened = new Map<string, string>();
 const labelFor = (name: string) => name.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, LABEL_MAX).trim() || t('libraryFiles.untitledvideo');
 const goOn = (signal: AbortSignal) => { if (signal.aborted) throw new ApiError(0, 'upload_cancelled'); };
+/** Reading a file cannot be stopped, so stopping only stops the wait for it. */
+const untilStopped = <T>(work: Promise<T>, signal: AbortSignal): Promise<T> => new Promise((resolve, reject) => {
+    const stop = () => reject(new ApiError(0, 'upload_cancelled'));
+    if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+});
 const field = (body: unknown, name: string): unknown => body && typeof body === 'object' ? (body as Record<string, unknown>)[name] : undefined;
 
 export async function saveExportToLibrary(api: Pick<ApiClient, 'request'>, file: LibraryExport, { onProgress, signal }: Watch,
@@ -41,8 +47,8 @@ export async function saveExportToLibrary(api: Pick<ApiClient, 'request'>, file:
     if (file.size > LIBRARY_SAVE_MAX_BYTES) return 'too-large';
     try {
         onProgress(null);
-        const sha256 = (await hash(file.uri)).toLowerCase();
-        const reserve = (key: string) => { goOn(signal); return api.request<unknown>(PATH, { method: 'POST', signal, headers: { 'Idempotency-Key': `phone-save-${key}` },
+        const sha256 = (await untilStopped(hash(file.uri), signal)).toLowerCase();
+        const reserve = (key: string) => { goOn(signal); return api.request<unknown>(PATH, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `phone-save-${key}` },
             body: JSON.stringify({ label: labelFor(file.label), sha256, size_bytes: file.size, rights_confirmed: true }) }, { timeoutMs: RESERVE_MS }); };
         // 409: the 15 minutes to upload under that key are over, so this one save starts afresh.
         const grant = await reserve(reopened.get(file.id) ?? file.id).catch(error => {
@@ -58,7 +64,9 @@ export async function saveExportToLibrary(api: Pick<ApiClient, 'request'>, file:
         await put(url, headers as Record<string, string>, file.uri, onProgress, signal)
             .catch(error => { if (!(error instanceof ApiError && error.status === 412)) throw error; });
         goOn(signal); onProgress(null);
-        const checked = await api.request<unknown>(`${PATH}/${id}/inspect`, { method: 'POST', signal }, { timeoutMs: CHECK_MS });
+        // Here 429 means too many checks this minute, not a full Library.
+        const checked = await api.request<unknown>(`${PATH}/${id}/inspect`, { method: 'POST', signal }, { timeoutMs: CHECK_MS })
+            .catch(error => { throw error instanceof ApiError && error.status === 429 ? new ApiError(503, 'busy') : error; });
         return field(checked, 'state') === 'stored' ? 'saved' : 'failed';
     } catch (error) {
         if (signal.aborted) return 'cancelled';

@@ -1000,6 +1000,14 @@ test('a new layer takes the next scene at the playhead, and the one after that p
     expect(tl.video.slice(-2).map((clip: any) => [clip.start, clip.trackId])).toEqual([[0, layer], [60, 'video-0']]);
 });
 
+test('a layer that has had its scene is an ordinary layer again once it is empty', async () => {
+    playbackDocument(); await render(); await seekTime('00:00:00'); await press('Add video track'); await press('Media');
+    await press('Add First to timeline'); await press('Delete');
+    await seekTime('00:00:00'); await press('Add First to timeline');
+    const tl = await savedTimeline();
+    expect([tl.video.at(-1).start, tl.video.at(-1).trackId]).toEqual([60, 'video-0']);
+});
+
 test('scenes added one after another from the same place play one after another', async () => {
     playbackDocument(); await render(); await press('Media');
     for (let i = 0; i < 3; i++) { await seekTime('00:00:00'); await press('Add First to timeline'); }

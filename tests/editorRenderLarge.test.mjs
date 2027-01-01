@@ -56,6 +56,14 @@ test('a large upload is hashed as it streams, inspected in parts and then stored
     assert.deepEqual(h.calls.at(-1), { name: 'record_editor_render_inspection', args: { p_id: id, p_sha256: sha(large), p_size_bytes: large.length, p_width: 640, p_height: 360, p_seconds: 1, p_frame_rate: 30 } });
     assert.ok(h.ranges.length > 0);
 });
+test('checking a large upload costs the allowance of its size, and nothing is read once that is spent', async () => {
+    const cost = async size => { let asked = 0, read = 0;
+        const h = setup(large, { row: { size_bytes: size }, handler: { call: async () => ({ ok: ++asked <= 60 }), get: async () => { read++; return { ok: false }; } } });
+        const statuses = []; for (let n = 0; n < 4; n++) statuses.push((await h.inspectSaved(request('POST'), id)).status);
+        return { statuses, read }; };
+    assert.deepEqual(await cost(EDITOR_LIBRARY_MAX_BYTES), { statuses: [409, 409, 409, 429], read: 3 });
+    assert.deepEqual(await cost(1000), { statuses: [409, 409, 409, 409], read: 4 });
+});
 test('a large upload with the wrong bytes or the wrong length is never stored', async () => {
     const wrong = setup(large, { row: { sha256: 'a'.repeat(64) } }), short = setup(large, { handler: { get: async () => ({ ok: true,
         response: new Response(large.subarray(0, large.length - 1), { headers: { 'content-type': 'video/mp4', 'content-length': String(large.length) } }) }) } });

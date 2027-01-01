@@ -34,6 +34,23 @@ test('a large export is hashed, reserved with the rights, sent from disk, and do
     expect(seen).toEqual([null, 0, 0.5, null]);
 });
 
+test("the request passes the server's own checks of a save request", async () => {
+    const { readJson, exactKeys, idempotencyKey } = require('../../../packages/security/input.js');
+    const checked: unknown[] = [], api = { request: async (path: string, init: RequestInit) => {
+        if (path.endsWith('/inspect')) return { id: ID, state: 'stored' };
+        const headers = new Map(Object.entries(init.headers as Record<string, string>).map(([name, value]) => [name.toLowerCase(), value]));
+        let bytes: Uint8Array | undefined = new TextEncoder().encode(String(init.body));
+        const reader = { read: async () => { const value = bytes; bytes = undefined; return value ? { done: false, value } : { done: true }; }, releaseLock: () => undefined };
+        const request = { headers: { get: (name: string) => headers.get(name) ?? null }, body: { getReader: () => reader } };
+        const body = await readJson(request, 4096); exactKeys(body, ['label', 'sha256', 'size_bytes', 'rights_confirmed']);
+        checked.push(body, idempotencyKey(request));
+        return reserved;
+    } };
+    const { dependencies } = server();
+    await expect(saveExportToLibrary(api as never, { ...file, rightsConfirmed: true }, { onProgress: () => undefined, signal: new AbortController().signal }, dependencies)).resolves.toBe('saved');
+    expect(checked).toEqual([{ label: 'Seven scenes', sha256: SHA, size_bytes: 175_000_000, rights_confirmed: true }, 'phone-save-vx-mp4-1']);
+});
+
 test('nothing is sent without the rights, and nothing over the limit is started', async () => {
     for (const [over, answer] of [[{ rightsConfirmed: false }, 'failed'], [{ size: LIBRARY_SAVE_MAX_BYTES + 1 }, 'too-large']] as const) {
         const { calls, dependencies, save } = server();
@@ -91,6 +108,7 @@ test('each refusal has its own answer', async () => {
     await expect(server({ reserve: () => ({ id: 'nope', state: 'quarantined' }) }).save()).resolves.toBe('failed');
     await expect(server({ reserve: () => ({ ...reserved, upload_url: 'http://storage.example/put' }) }).save()).resolves.toBe('failed');
     await expect(server({ inspect: () => ({ id: ID, state: 'quarantined' }) }).save()).resolves.toBe('failed');
+    await expect(server({ inspect: refuse(429, 'RATE_LIMITED') }).save()).resolves.toBe('failed');
     const lost = server(); lost.put.mockRejectedValue(new ApiError(0, 'upload_failed'));
     await expect(lost.save()).resolves.toBe('offline');
 });
@@ -107,6 +125,14 @@ test('stopping it says so and asks the server for nothing more', async () => {
     put.mockImplementation(async () => { stop.abort(); throw new ApiError(0, 'upload_cancelled'); });
     await expect(save({}, undefined, stop.signal)).resolves.toBe('cancelled');
     expect(calls).toHaveLength(1);
+});
+
+test('stopping it while a long file is read does not wait for the reading to end', async () => {
+    const stop = new AbortController(), { calls, dependencies, save } = server();
+    (dependencies.hash as jest.Mock).mockReturnValue(new Promise(() => undefined));
+    const saving = save({}, undefined, stop.signal); stop.abort();
+    await expect(saving).resolves.toBe('cancelled');
+    expect(calls).toEqual([]);
 });
 
 test('a long or odd project name still makes a label the server takes', async () => {

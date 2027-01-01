@@ -5512,6 +5512,7 @@ export default {
   "editorServerExport.clipLongerThanFile": "请将此片段裁剪至文件的实际时长。",
   "editorServerExport.localType": "请使用 MP4 视频或 MP3/WAV 音频文件。",
   "editorServerExport.localSize": "文件过大：MP4 上限为 100 MiB；MP3/WAV 上限为 20 MiB。",
+  "editorServerExport.sourcesTooLarge": "云端导出的文件每个不超过 100 MiB，合计不超过 512 MiB。请替换最大的片段后重试。",
   "editorServerExport.localCount": "每次导出最多接受 10 个设备文件。",
   "editorServerExport.uploadBudget": "待处理的上传过多。请稍后重试。",
   "editorServerExport.uploadAdmission": "上传已暂停。请稍后重试。",

@@ -173,7 +173,7 @@ const ERRORS: Record<string, string> = {
     upload_consent_expired: 'uploadExpired', upload_reservation_unavailable: 'uploadFailed', upload_invalid_grant: 'uploadFailed', upload_failed: 'uploadFailed', upload_unreadable: 'localType', upload_type_mismatch: 'localType',
     render_busy: 'refunded', runner_submit_failed: 'refunded', editor_render_unsupported: 'unsupported', editor_render_duration_limit: 'duration', editor_render_clip_limit: 'clips',
     editor_render_media_not_owned: 'ownership', editor_render_upload_incomplete: 'uploadFailed', insufficient_balance: 'balanceLow', insufficient_credits: 'balanceLow',
-    rate_limited: 'rate', render_limit: 'rate', render_invalid: 'invalid', invalid_render: 'invalid', editor_render_invalid_document: 'invalid', render_too_large: 'tooLarge',
+    rate_limited: 'rate', render_limit: 'rate', render_invalid: 'invalid', invalid_render: 'invalid', editor_render_invalid_document: 'invalid', render_too_large: 'tooLarge', render_sources_too_large: 'sourcesTooLarge',
     render_refunded: 'refunded', editor_server_render_disabled: 'disabled', not_enabled: 'disabled', preview_only: 'disabled', price_changed: 'priceChanged', job_finished: 'finished',
     save_first: 'changed', quote_changed: 'changed', localType: 'localType', localSize: 'localSize', localCount: 'localCount', upload_cancelled: 'cancelled',
 };

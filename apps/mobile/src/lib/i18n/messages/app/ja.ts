@@ -5512,6 +5512,7 @@ export default {
   "editorServerExport.clipLongerThanFile": "クリップをファイルの長さに合わせてトリミングしてください。",
   "editorServerExport.localType": "MP4動画またはMP3/WAV音声を使用してください。",
   "editorServerExport.localSize": "ファイルが大きすぎます。MP4は100 MiB、MP3/WAVは20 MiBまでです。",
+  "editorServerExport.sourcesTooLarge": "クラウド書き出しで使えるファイルは1つ100 MiB、合計512 MiBまでです。大きいクリップを差し替えて、もう一度お試しください。",
   "editorServerExport.localCount": "書き出せる端末ファイルは最大10個です。",
   "editorServerExport.uploadBudget": "保留中のアップロードが多すぎます。後でお試しください。",
   "editorServerExport.uploadAdmission": "アップロードは一時停止中です。後でお試しください。",

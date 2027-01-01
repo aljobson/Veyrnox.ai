@@ -112,7 +112,7 @@ function ExportSession({ visible, api, account, projectId, name = '', revision, 
     const [frameRate, setFrameRate] = useState<LocalExportFrameRate>([24, 25, 30, 60].includes(timeline.fps) ? timeline.fps as LocalExportFrameRate : 30);
     const [autoSave, setAutoSave] = useState(true), [saved, setSaved] = useState(false), [savingPhoto, setSaving] = useState(false), [confirming, setConfirming] = useState(false);
     const [pendingCredits, setPendingCredits] = useState<number | null>(null);
-    const library = useLibrarySave(api, artifact?.kind === 'mp4' ? artifact : null, name), saving = savingPhoto || library.saving;
+    const library = useLibrarySave(api, artifact?.kind === 'mp4' ? artifact : null, name, visible), saving = savingPhoto || library.saving;
     const exportIdentity = `${projectId}:${revision}`;
     const contentIdentity = useMemo(() => JSON.stringify([timeline, canvas]), [timeline, canvas]);
     const controller = useRef<AbortController | null>(null), starting = useRef(false), mounted = useRef(true), latestArtifact = useRef(artifact), lastIdentity = useRef(exportIdentity),

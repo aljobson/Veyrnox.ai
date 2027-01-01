@@ -14,6 +14,8 @@ const HOLD_SECONDS = 2;
 
 /** Every open video holds its own decoder and buffers, and iOS closes an app that holds too many. */
 export const MAX_OPEN_VIDEOS = 4;
+/** A preview behind another one keeps only its main picture, so it is not black when it is shown again. */
+export const MAX_OPEN_VIDEOS_BEHIND = 1;
 
 export const isPlayable = (visual: EditorPreviewVisualPlan): visual is PlayableVisual => Boolean(visual.media);
 
@@ -54,12 +56,12 @@ export function inDrawingOrder(timeline: Timeline, layers: readonly PreviewLayer
  * Keeps the videos that matter most when too many would be open: the bottom one on screen, which is the picture the
  * others lie on, then the top ones, then a held one, then the next to start.
  */
-export function withinOpenVideoLimit(timeline: Timeline, layers: readonly PreviewLayer[]): readonly PreviewLayer[] {
+export function withinOpenVideoLimit(timeline: Timeline, layers: readonly PreviewLayer[], most = MAX_OPEN_VIDEOS): readonly PreviewLayer[] {
     const videos = layers.filter(({ visual }) => visual.media.kind === 'video');
-    if (videos.length <= MAX_OPEN_VIDEOS) return layers;
+    if (videos.length <= most) return layers;
     const [bottom, ...above] = inDrawingOrder(timeline, videos.filter(layer => !layer.standby && !layer.held));
     const onScreen = bottom ? [bottom, ...above.reverse()] : [];
-    const kept = new Set([...onScreen, ...videos.filter(layer => layer.held), ...videos.filter(layer => layer.standby)].slice(0, MAX_OPEN_VIDEOS));
+    const kept = new Set([...onScreen, ...videos.filter(layer => layer.held), ...videos.filter(layer => layer.standby)].slice(0, most));
     return layers.filter(layer => layer.visual.media.kind !== 'video' || kept.has(layer));
 }
 

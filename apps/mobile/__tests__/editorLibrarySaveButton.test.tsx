@@ -46,13 +46,15 @@ const answer = async (style: 'agree' | 'cancel') => {
 async function exported({ renders = { enabled: true, renders: [] } as unknown, fee = 0 } = {}) {
     const request = jest.fn(async (path: string) => { if (!path.startsWith('/api/v1/library/')) return { enabled: false }; if (renders instanceof Error) throw renders; return renders; });
     const handlers = { onClose: jest.fn(), onFinalize: jest.fn().mockResolvedValue(7), onBeginDelivery: jest.fn().mockResolvedValue(7) };
+    const api = { request } as never, files = {}, onCloud = jest.fn(), onPrepare = jest.fn().mockResolvedValue(fee), onCommit = jest.fn().mockResolvedValue(7), onCancel = jest.fn().mockResolvedValue(true);
     const projectId = `11111111-1111-4111-8111-${String(++project).padStart(12, '0')}`;
-    await act(async () => root.render(<LocalExportSheet visible api={{ request } as never} account="owner" projectId={projectId} name="Seven scenes"
-        revision={7} timeline={timeline} canvas={canvas} localMediaUris={{}} onCloud={jest.fn()} onPrepare={jest.fn().mockResolvedValue(fee)}
-        onCommit={jest.fn().mockResolvedValue(7)} onCancel={jest.fn().mockResolvedValue(true)} {...handlers} />));
+    const show = (visible: boolean) => act(async () => root.render(<LocalExportSheet visible={visible} api={api} account="owner" projectId={projectId} name="Seven scenes"
+        revision={7} timeline={timeline} canvas={canvas} localMediaUris={files} onCloud={onCloud} onPrepare={onPrepare}
+        onCommit={onCommit} onCancel={onCancel} {...handlers} />));
+    await show(true);
     await act(async () => labelled(t('editorLocalExport.autoSave'))[0].props.onChange({ nativeEvent: { value: false } }));
     await press(t('editorLocalExport.start'));
-    return handlers;
+    return { ...handlers, show, request };
 }
 
 beforeEach(() => {
@@ -85,6 +87,14 @@ test('saying no to the rights question sends nothing', async () => {
 test.each([['the Library is switched off', { enabled: false }], ['the Library did not answer', new Error('offline')]])('the button is not there when %s', async (_name, renders) => {
     await exported({ renders });
     expect(words()).toContain(t('editorServerExport.done')); expect(labelled(library())).toHaveLength(0);
+});
+
+test('a lost answer does not hide the button for good: opening the sheet again asks again', async () => {
+    const { show, request } = await exported({ renders: new Error('offline') });
+    expect(labelled(library())).toHaveLength(0);
+    request.mockImplementation(async () => ({ enabled: true, renders: [] }));
+    await show(false); await show(true);
+    expect(labelled(library())).not.toHaveLength(0);
 });
 
 test('while it is sent the share is shown, nothing else can take the file, and it can be stopped', async () => {

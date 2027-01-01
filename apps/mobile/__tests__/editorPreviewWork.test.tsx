@@ -118,6 +118,18 @@ test('the preview hidden behind full screen still loads the clip the playhead ha
     expect(mockPlayers[1].at).toBeCloseTo(100 * 1.1 / FPS);
 });
 
+test('a preview behind full screen opens only its main video, and the others when it is shown again', async () => {
+    const store = createFrameStore(), names = ['a', 'b', 'c'];
+    const tracks = names.map((name, n) => ({ ...timeline.tracks.find(track => track.kind === 'video')!, id: `row-${name}`, name: `Row ${n}` }));
+    const stack: Timeline = { ...timeline, tracks, media: Object.fromEntries(names.map(name => [name, { ...timeline.media.a, id: name }])),
+        video: names.map(name => ({ ...timeline.video[0], id: `clip-${name}`, mediaId: name, trackId: `row-${name}` })) };
+    const localMediaUris = Object.fromEntries(names.map(name => [name, `file:///${name}.mp4`]));
+    await show(store, false, { timeline: stack, localMediaUris, surfaceActive: false });
+    expect(mockPlayers).toHaveLength(1);
+    await show(store, false, { timeline: stack, localMediaUris, surfaceActive: true });
+    expect(mockPlayers).toHaveLength(3);
+});
+
 test('stopping always pauses the player, even one that has not reported yet that it started', async () => {
     const store = createFrameStore();
     await show(store, true);

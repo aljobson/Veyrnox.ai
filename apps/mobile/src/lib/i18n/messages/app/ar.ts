@@ -5912,6 +5912,7 @@ export default {
   "editorServerExport.clipLongerThanFile": "قص هذا المقطع إلى مدة ملفه.",
   "editorServerExport.localType": "استخدم فيديو MP4 أو صوت MP3/WAV.",
   "editorServerExport.localSize": "الملف كبير جدًا: حد MP4 هو 100 ميبيبايت؛ وحد MP3/WAV هو 20 ميبيبايت.",
+  "editorServerExport.sourcesTooLarge": "يقبل التصدير السحابي ملفات حتى 100 ميبيبايت لكل ملف و512 ميبيبايت إجمالًا. استبدل أكبر المقاطع وحاول مرة أخرى.",
   "editorServerExport.localCount": "يقبل التصدير 10 ملفات من الجهاز كحد أقصى.",
   "editorServerExport.uploadBudget": "عمليات رفع معلقة كثيرة. حاول لاحقًا.",
   "editorServerExport.uploadAdmission": "عمليات الرفع متوقفة مؤقتًا. حاول لاحقًا.",

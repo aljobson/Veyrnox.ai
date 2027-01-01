@@ -5512,6 +5512,7 @@ export default {
   "editorServerExport.clipLongerThanFile": "클립을 파일의 실제 길이로 자르세요.",
   "editorServerExport.localType": "MP4 동영상 또는 MP3/WAV 오디오를 사용하세요.",
   "editorServerExport.localSize": "파일이 너무 큽니다. MP4는 100 MiB, MP3/WAV는 20 MiB까지 허용됩니다.",
+  "editorServerExport.sourcesTooLarge": "클라우드 내보내기는 파일당 100 MiB, 합계 512 MiB까지 지원합니다. 가장 큰 클립을 바꾼 뒤 다시 시도하세요.",
   "editorServerExport.localCount": "기기 파일은 최대 10개까지 내보낼 수 있습니다.",
   "editorServerExport.uploadBudget": "대기 중인 업로드가 너무 많습니다. 나중에 시도하세요.",
   "editorServerExport.uploadAdmission": "업로드가 일시 중지되었습니다. 나중에 시도하세요.",

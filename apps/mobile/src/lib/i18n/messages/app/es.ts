@@ -5675,6 +5675,7 @@ export default {
   "editorServerExport.clipLongerThanFile": "Recorta este clip a la duración de su archivo.",
   "editorServerExport.localType": "Usa un vídeo MP4 o audio MP3/WAV.",
   "editorServerExport.localSize": "Archivo demasiado grande: MP4 admite 100 MiB; MP3/WAV admite 20 MiB.",
+  "editorServerExport.sourcesTooLarge": "La exportación en la nube admite archivos de hasta 100 MiB cada uno y 512 MiB en total. Sustituye los clips más grandes e inténtalo de nuevo.",
   "editorServerExport.localCount": "La exportación admite como máximo 10 archivos del dispositivo.",
   "editorServerExport.uploadBudget": "Demasiadas cargas pendientes. Inténtalo más tarde.",
   "editorServerExport.uploadAdmission": "Las cargas están pausadas. Inténtalo más tarde.",

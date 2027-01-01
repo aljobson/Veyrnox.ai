@@ -476,7 +476,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         const preferred = targetTrackId && timeline.tracks.some(track => track.id === targetTrackId && track.kind === mediaTrackKind) ? targetTrackId
             : mediaTrackKind === 'video' ? timeline.tracks.find(track => track.id === freshLayer.current && !track.locked && !timeline.video.some(clip => clip.trackId === track.id))?.id : undefined; // A layer just made for it.
         const result = insertMedia(media, clampFrame(frameStore.get()), true, onPlaced, preferred);
-        if (result === 'placed') setTargetTrackId(null);
+        if (result === 'placed') { setTargetTrackId(null); if (preferred === freshLayer.current) freshLayer.current = null; }
         return result;
     };
     const addMediaToTimeline = (media: Media) => placeMedia(media, null);

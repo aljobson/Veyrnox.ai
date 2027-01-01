@@ -133,7 +133,7 @@ test('a source the renderer would refuse is refused before the charge, and no li
         w.deps.rpc = async (name, args) => { const row = await rpc(name, args); return name === 'server_render_source' ? { ...row, size_bytes: size } : row; };
         const response = await w.handlers.create(request({ document: d, label: 'Large source' }));
         assert.equal(response.status, status); assert.equal(w.counts().debits, status === 202 ? 1 : 0);
-        if (status === 400) { assert.equal((await response.json()).error, 'render_too_large'); assert.equal(urls, 0); }
+        if (status === 400) { assert.equal((await response.json()).error, 'render_sources_too_large'); assert.equal(urls, 0); }
     }
     const many = doc(), [first] = Object.values(many.timeline.media).filter(m => m.kind === 'video');
     for (let n = 0; n < 5; n++) { const mediaId = `j-${crypto.randomUUID()}`; many.timeline.media[mediaId] = { ...first, id: mediaId }; }

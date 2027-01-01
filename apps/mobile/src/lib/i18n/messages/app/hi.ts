@@ -5593,6 +5593,7 @@ export default {
   "editorServerExport.clipLongerThanFile": "इस क्लिप को इसकी फ़ाइल की अवधि तक काटें।",
   "editorServerExport.localType": "MP4 वीडियो या MP3/WAV ऑडियो इस्तेमाल करें।",
   "editorServerExport.localSize": "फ़ाइल बहुत बड़ी है: MP4 के लिए 100 MiB; MP3/WAV के लिए 20 MiB की सीमा है।",
+  "editorServerExport.sourcesTooLarge": "क्लाउड एक्सपोर्ट में हर फ़ाइल 100 MiB तक और सब मिलाकर 512 MiB तक हो सकती हैं। सबसे बड़ी क्लिप बदलें और फिर कोशिश करें।",
   "editorServerExport.localCount": "निर्यात में अधिकतम 10 डिवाइस फ़ाइलें स्वीकार हैं।",
   "editorServerExport.uploadBudget": "बहुत सारे अपलोड लंबित हैं। बाद में कोशिश करें।",
   "editorServerExport.uploadAdmission": "अपलोड रुके हुए हैं। बाद में कोशिश करें।",

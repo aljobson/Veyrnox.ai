@@ -5752,6 +5752,7 @@ export default {
   "editorServerExport.clipLongerThanFile": "Обрежьте клип до длительности его файла.",
   "editorServerExport.localType": "Используйте видео MP4 или аудио MP3/WAV.",
   "editorServerExport.localSize": "Файл слишком большой: для MP4 доступно 100 МиБ, для MP3/WAV — 20 МиБ.",
+  "editorServerExport.sourcesTooLarge": "Облачный экспорт принимает файлы до 100 МиБ каждый и до 512 МиБ вместе. Замените самые большие клипы и повторите попытку.",
   "editorServerExport.localCount": "Экспорт принимает не более 10 файлов с устройства.",
   "editorServerExport.uploadBudget": "Слишком много ожидающих загрузок. Попробуйте позже.",
   "editorServerExport.uploadAdmission": "Загрузки приостановлены. Попробуйте позже.",

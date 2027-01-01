@@ -15,15 +15,20 @@ export type LibrarySave = { /** Whether the Library takes files now. No answer c
     save(file: ExportFile): Promise<boolean>; stop(): void };
 
 /** The private Library copy of one finished video (ADR-0089 amendment 1). Leaving the file, or the sheet going away, stops it. */
-export function useLibrarySave(api: Pick<ApiClient, 'request'>, file: ExportFile | null, name: string): LibrarySave {
+export function useLibrarySave(api: Pick<ApiClient, 'request'>, file: ExportFile | null, name: string, visible: boolean): LibrarySave {
     const [offered, setOffered] = useState(false), [latest, setStep] = useState<Step | null>(null);
     const running = useRef<AbortController | null>(null), id = file?.artifactId ?? null;
     useEffect(() => {
         if (!id) return;
-        let live = true;
-        fetchRenders(api as ApiClient).then(({ enabled }) => { if (live) setOffered(enabled); }, () => { if (live) setOffered(false); });
-        return () => { live = false; running.current?.abort(); setOffered(false); };
+        return () => { running.current?.abort(); setOffered(false); };
     }, [api, id]);
+    // Asked again each time the sheet opens, so one lost answer does not hide the button for good.
+    useEffect(() => {
+        if (!id || !visible) return;
+        let live = true;
+        fetchRenders(api as ApiClient).then(({ enabled }) => { if (live) setOffered(enabled); }, () => undefined);
+        return () => { live = false; };
+    }, [api, id, visible]);
     const save = async (target: ExportFile): Promise<boolean> => {
         if (running.current) return false;
         const stop = new AbortController(); running.current = stop;

@@ -1,4 +1,4 @@
-import { MAX_OPEN_VIDEOS, visualsAt, withinOpenVideoLimit, withUpcoming, type PreviewLayer } from '../src/lib/editorUpcomingVisuals';
+import { MAX_OPEN_VIDEOS, MAX_OPEN_VIDEOS_BEHIND, visualsAt, withinOpenVideoLimit, withUpcoming, type PreviewLayer } from '../src/lib/editorUpcomingVisuals';
 import { addTrack, emptyTimeline, type Timeline } from '../src/lib/nativeEditorModel';
 
 /** Each clip is [media kind, start, length]; every clip sits on its own row, later ones on top. */
@@ -18,6 +18,11 @@ test('seven videos on top of each other open only the one they lie on and the on
     const kept = withinOpenVideoLimit(timeline, showing(timeline, 0));
     expect(MAX_OPEN_VIDEOS).toBe(4);
     expect(ids(kept)).toEqual(['c0', 'c4', 'c5', 'c6']);
+});
+
+test('a preview behind another one keeps only the picture the others lie on', () => {
+    const timeline = stacked(Array.from({ length: 3 }, () => ['video', 0, 150] as const));
+    expect(ids(withinOpenVideoLimit(timeline, showing(timeline, 0), MAX_OPEN_VIDEOS_BEHIND))).toEqual(['c0']);
 });
 
 test('pictures open no video player, so they never count and are never dropped', () => {
