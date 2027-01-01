@@ -6,7 +6,6 @@ import { SKIN_TABLES } from '../app/veyrnox/_lib/oddlingSkinFx.js';
 import { SPECIES_TABLE } from '../app/veyrnox/_lib/oddlingSpecies.js';
 import { BODY_TABLES } from '../app/veyrnox/_lib/oddlingBodyParts.js';
 import { mannequinShapes, mannequinParams, mannequinViewBox } from '../app/veyrnox/_lib/oddlingMannequin.js';
-import { tileKind, tileFocus } from '../app/veyrnox/_lib/oddlingCatalog.js';
 
 const optionsOf = (id) => CHARACTER_GROUPS.find((group) => group.id === id).options.map(([value]) => value);
 const palette = { skin: '#dcb08a', hairFill: '#5a3a22', eyeFill: '#3f7fd0', eyeScale: 1, mouthScale: 1 };
@@ -25,11 +24,6 @@ test('every option of every slice-2 group has a drawing, and nothing is drawn th
     assert.deepEqual(options.filter((name) => !drawn.includes(name)), [], `${group}: options with no drawing`);
   }
   assert.deepEqual(optionsOf('exaggeration'), ['Natural', 'Bold', 'Extreme']);
-});
-
-test('every slice-2 group is a drawn tile with a sensible crop', () => {
-  for (const id of SLICE2) assert.equal(tileKind(id), 'mannequin', `${id} still shows icon tiles`);
-  assert.equal(tileFocus('neck'), 'neck'); assert.equal(tileFocus('left_leg'), 'legLeft'); assert.equal(tileFocus('right_arm'), 'armRight'); assert.equal(tileFocus('skin_conditions'), 'face');
 });
 
 test('within a slice-2 group every option draws differently, so no two tiles look the same', () => {

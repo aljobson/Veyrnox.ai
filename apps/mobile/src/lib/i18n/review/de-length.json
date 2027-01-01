@@ -1956,6 +1956,12 @@
     "ratio": 2.29
   },
   {
+    "id": "oddlings.figure.view",
+    "english": "Preview view",
+    "translation": "Ausschnitt der Vorschau",
+    "ratio": 1.92
+  },
+  {
     "id": "oddlings.show",
     "english": "Show",
     "translation": "Anzeigen",

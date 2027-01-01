@@ -79,19 +79,19 @@ export const SLIDER_SCALES = Object.freeze({
   nose_size: ['Small', 'Medium', 'Large', 'Extra Large'],
 });
 
-// Groups whose tile is a picture of the figure with that option applied, and how closely the tile is cropped: 'face', 'head' (with hair and
-// hats) or 'body'. Every other group still shows an icon tile until it gets a drawing.
-export const TILE_FOCUS = Object.freeze({
-  hair: 'head', headwear: 'head', wardrobe_style: 'body', body_type: 'body',
-  head_shape: 'face', chin_jaw: 'face', eye_shape: 'face', eyes_type: 'face', eyes_details: 'face', brows: 'face', nose_shape: 'face', cheeks: 'face', lips: 'face',
-  mouth: 'face', ears: 'face', horns: 'face', face_features: 'face', facial_hair: 'face',
-  skin_conditions: 'face', face_skin_material: 'face', face_surface_pattern: 'face',
-  character_type: 'head', exaggeration: 'body',
-  proportions: 'body', neck: 'neck', left_arm: 'armLeft', right_arm: 'armRight', left_leg: 'legLeft', right_leg: 'legRight',
+// How close the live preview moves while a group is being changed: 'face', 'head' (with hair, horns and hats) or 'body' (every other group).
+const near = (focus, ids) => Object.fromEntries(ids.map((id) => [id, focus]));
+export const PREVIEW_FOCUS = Object.freeze({
+  ...near('face', ['brows', 'nose_shape', 'nose_size', 'cheeks', 'lips', 'chin_jaw', 'mouth', 'mouth_size', 'face_features', 'eye_color', 'eye_shape', 'eye_size', 'eyes_type', 'eyes_details',
+    'skin_conditions', 'face_skin_material', 'face_surface_pattern']),
+  ...near('head', ['character_type', 'head_shape', 'hair', 'hair_color', 'ears', 'ear_size', 'horns', 'facial_hair', 'headwear', 'neck']),
 });
+// Options of the mixed groups that sit on the head; the others are carried or worn on the body.
+const ON_HEAD = ['Glasses', 'Round Glasses', 'Sunglasses', 'Jewellery', 'Geometric Veil', 'Object Jewellery', 'Chrome Brows', 'Bug Head Mask', 'Tiny Sunglasses', 'Tiny Monocle', 'Piercings', 'Cyber Markings'];
+export const previewFocus = (groupId, value) => PREVIEW_FOCUS[groupId] || (ON_HEAD.includes(value) ? 'head' : 'body');
 
-/** How the mobile app crops its big preview while a category is open: close on the face for face work, on the head for hair, whole body otherwise. */
-export const CATEGORY_FOCUS = Object.freeze({ head: 'face', eyes: 'face', hair: 'head', who: 'body', body: 'body', skin: 'body', clothes: 'body', extras: 'head', limbs: 'body', finish: 'body' });
+/** Where the live preview looks when a category is opened. */
+export const CATEGORY_FOCUS = Object.freeze({ head: 'face', eyes: 'face', hair: 'head', who: 'body', body: 'body', skin: 'body', clothes: 'body', extras: 'body', limbs: 'body', finish: 'body' });
 
 const byId = new Map(CHARACTER_GROUPS.map((group) => [group.id, group]));
 export const catalogGroup = (id) => byId.get(id) || null;
@@ -102,12 +102,6 @@ export function controlKind(groupId) {
   if (Object.hasOwn(SLIDER_SCALES, groupId)) return 'slider';
   return 'tiles';
 }
-
-/** 'mannequin' when the preview can draw this option on the figure, otherwise 'icon'. */
-export const tileKind = (groupId) => (Object.hasOwn(TILE_FOCUS, groupId) ? 'mannequin' : 'icon');
-
-/** The crop a tile of this group uses. */
-export const tileFocus = (groupId) => TILE_FOCUS[groupId] || 'body';
 
 /** The groups of a category, in order, as full group objects (ids that do not exist are skipped). */
 export const categoryGroups = (category) => category.groupIds.map(catalogGroup).filter(Boolean);
