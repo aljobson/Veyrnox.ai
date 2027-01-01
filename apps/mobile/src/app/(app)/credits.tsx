@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
 import { useStorePurchase } from '../../billing/useStorePurchase';
 import { useOnPlanConfirmed } from '../../billing/useServerCatchUp';
+import { useRereadOnReturn } from '../../billing/useRereadOnReturn';
 import { getPurchaseSnapshot, type PurchaseOutcome } from '../../billing/storePurchaseStore';
 import { chooseOnCadence, paidOnlyTerms, resolvePaidPlans, packageForPlan } from '../../billing/paidOffer';
 import { acceptOffer } from '../../billing/acceptedOffer';
@@ -41,7 +42,7 @@ import { publishBalance } from '../../lib/balanceEvents';
 import { bestPackId, packSavingPercent, planName, typicalCosts } from '../../lib/creditOffers';
 import { fetchCatalog } from '../../lib/media';
 import { ApiError } from '../../lib/api';
-import { cancelSubscription, creditsRemoved, readSubscription, subscriptionErrorKey, visibleSubscription, type CancelMode, type CreditSubscription } from '../../lib/creditSubscription';
+import { cancelSubscription, creditsRemoved, planFingerprint, readSubscription, subscriptionErrorKey, visibleSubscription, type CancelMode, type CreditSubscription } from '../../lib/creditSubscription';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 
 const store = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -87,6 +88,7 @@ export default function Credits() {
         try {
             const row = await readSubscription(api);
             if (user === getCacheUser() && version === subscriptionRevision.current) { setSubscription(row); setSubscriptionFailed(false); }
+            return row;
         } catch (error) {
             if (user === getCacheUser() && version === subscriptionRevision.current) setSubscriptionFailed(true);
             throw error;
@@ -237,6 +239,12 @@ export default function Credits() {
         ? () => void Linking.openURL(managementURL).catch(() => undefined) : undefined;
     const planShown = visibleSubscription(subscription) ? subscription : null;
     const planFromStore = planShown !== null && (planShown.billed_by === 'store' || storeIds.includes(planShown.id));
+    useRereadOnReturn({
+        // An ended store plan counts too: it can be started again on the store's page.
+        shown: planFingerprint(subscription), fromStore: planFromStore || subscription?.billed_by === 'store',
+        reread: async () => planFingerprint(await refreshSubscription()),
+        onChanged: () => { void Promise.allSettled([refreshBalance(getCacheUser()), billing.refreshGenerationAccess()]); },
+    });
 
     return (
         <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" scrollIndicatorInsets={{ bottom: ds.space.lg }} contentContainerStyle={[styles.content, {
