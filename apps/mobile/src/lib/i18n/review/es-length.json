@@ -1932,6 +1932,12 @@
     "ratio": 1.82
   },
   {
+    "id": "oddlings.figure.view",
+    "english": "Preview view",
+    "translation": "Encuadre de la vista previa",
+    "ratio": 2.25
+  },
+  {
     "id": "oddlings.puppet.play",
     "english": "Play preview",
     "translation": "Reproducir vista previa",

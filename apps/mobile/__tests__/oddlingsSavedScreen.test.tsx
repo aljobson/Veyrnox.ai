@@ -15,6 +15,7 @@ import { t } from '../src/lib/i18n';
 const mockRequest = jest.fn();
 const mockApi = { request: mockRequest };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
+jest.mock('../src/components/oddlings/OddlingStage', () => ({ OddlingStage: () => null })); // drawn with Skia, tested in oddlingsStage.test.ts
 jest.mock('expo-crypto', () => { let n = 0; return { randomUUID: () => `uuid-key-${++n}` }; });
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: jest.fn() }),
     useFocusEffect: (fn: () => void) => jest.requireActual('react').useEffect(fn, [fn]) }));

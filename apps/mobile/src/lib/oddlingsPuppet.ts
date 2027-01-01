@@ -16,8 +16,9 @@ export function toBase64(bytes: Uint8Array): string {
     return out;
 }
 
-// A WebP is "RIFF", four size bytes, then "WEBP". Anything else is never decoded.
+// A WebP is "RIFF", four size bytes, then "WEBP". Anything else, or a file cut short of that size, is never decoded.
 export function isWebp(bytes: Uint8Array): boolean {
     const at = (i: number, text: string) => [...text].every((ch, k) => bytes[i + k] === ch.charCodeAt(0));
-    return bytes.length > 12 && bytes.length <= PORTRAIT_BYTES_MAX && at(0, 'RIFF') && at(8, 'WEBP');
+    if (bytes.length <= 12 || bytes.length > PORTRAIT_BYTES_MAX || !at(0, 'RIFF') || !at(8, 'WEBP')) return false;
+    return bytes.length >= new DataView(bytes.buffer, bytes.byteOffset).getUint32(4, true) + 8;
 }

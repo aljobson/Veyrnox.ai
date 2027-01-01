@@ -26,15 +26,15 @@ function TraitControl({ group, picks, onPick, sectionId, soleGroup }) {
   const kind = controlKind(group.id);
   if (kind === 'swatch') return <SwatchGroup group={group} value={picks?.[group.id]} onChange={onPick} />;
   if (kind === 'slider') return <SliderGroup group={group} picks={picks} onChange={onPick} />;
-  return <TileGroup group={group} picks={picks} value={picks?.[group.id]} onChange={onPick} categoryId={sectionId} hideLegend={soleGroup} />;
+  return <TileGroup group={group} value={picks?.[group.id]} onChange={onPick} categoryId={sectionId} hideLegend={soleGroup} />;
 }
 
 /** The character choices as folding sections of picture tiles, swatches and sliders. They edit the same `picks` that prompts, saved passports and the Create handoff read. */
-export function OddlingCatalog({ picks, onPick }) {
+export function OddlingCatalog({ picks, onPick, onOpen }) {
   const { t, locale } = useI18n();
   const [openIds, setOpenIds] = useState([LEAD_GROUP_ID]);
   const number = (value) => locale === 'en' ? String(value) : new Intl.NumberFormat(localeTag(locale)).format(value);
-  const toggle = (id) => setOpenIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  const toggle = (id) => { if (!openIds.includes(id)) onOpen?.(id); setOpenIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]); };
 
   return (
     <div data-assistant-target="oddlings.doll-lab" role="group" aria-label={t("app.oddlings.catalog.title")} className="min-w-0 space-y-2">
