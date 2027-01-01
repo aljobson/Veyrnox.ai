@@ -26,9 +26,13 @@ export function withTopTrack(timeline: Timeline, kind: TrackKind): Timeline | nu
     return spare ? addTrack({ ...timeline, tracks: timeline.tracks.filter(track => track.id !== spare.id) }, kind) : null;
 }
 
+/** One second. A scene cut shorter than this by the project's time limit could hardly be seen, so the project counts as full. */
+const SHORTEST_CUT_FRAMES = 30;
+
 /**
- * `whenBusy` is for a preferred track that already has a clip at `at`: 'refuse' reports it, 'next' uses the next gap
- * on that track, and only when the track has no gap left does it choose a track itself.
+ * `whenBusy` is for a place that already has a clip at `at`: 'refuse' reports it, 'next' uses the next gap on the
+ * preferred track, and only when the track has no gap left does it choose a track itself. Without a preferred track,
+ * 'next' plays a new picture after the last one, so scenes added one by one do not pile up at the playhead.
  */
 export function insertMediaAt(timeline: Timeline, media: Media, at: number, preferredTrackId?: string, whenBusy: 'refuse' | 'next' = 'refuse'): { timeline: Timeline; selection: Selection; trimmed: boolean } | { error: 'track' | 'full' | 'occupied' } {
     const kind = media.kind === 'audio' ? 'audio' : 'video';
@@ -45,6 +49,15 @@ export function insertMediaAt(timeline: Timeline, media: Media, at: number, pref
     const start = videoEnd > 0 && wanted >= videoEnd ? Math.max(0, videoEnd - Math.min(full, videoEnd)) : wanted;
     const room = videoEnd > start ? videoEnd - start : SEQUENCE_MAX - start;
     const len = Math.max(1, Math.min(full, room, SEQUENCE_MAX - start));
+    if (kind === 'video' && !preferred && whenBusy === 'next') {
+        const hidden = new Set(timeline.tracks.filter(track => track.hidden).map(track => track.id));
+        const showing = timeline.video.filter(clip => !hidden.has(clip.trackId ?? ''));
+        const row = open.find(track => !track.hidden);
+        if (row && showing.some(clip => clip.start < start + len && start < clip.start + clip.len)) {
+            const end = Math.max(...showing.map(clip => clip.start + clip.len));
+            return SEQUENCE_MAX - end >= Math.min(full, SHORTEST_CUT_FRAMES) ? insertMediaAt(timeline, media, end, row.id) : { error: 'full' };
+        }
+    }
     // QA build 50 (F10): never stack a clip over another one. When a visual overlaps any existing
     // visual, append a new track so the imported photo/video is the uppermost canonical layer.
     // Non-overlapping clips can reuse the first unlocked gap; audio retains the same lane behaviour.
@@ -69,6 +82,6 @@ export function insertMediaAt(timeline: Timeline, media: Media, at: number, pref
     return {
         timeline: { ...base, seq, media: { ...base.media, [media.id]: media }, [kind]: [...base[kind], clip] },
         selection: { track: kind, id: clip.id },
-        trimmed: videoEnd > 0 && len < full,
+        trimmed: len < full && (kind === 'video' || videoEnd > 0),
     };
 }

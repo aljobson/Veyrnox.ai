@@ -979,14 +979,47 @@ test('split, paste, text, markers and media insertion read the position after se
     expect(title.start).toBe(0);
     expect(title.start + title.len).toBeLessThanOrEqual(70);
     expect(tl.markers[0].frame).toBe(45);
-    expect(tl.video.at(-1).start).toBe(50);
+    // A scene is showing at frame 50, so the new one plays after the last scene instead of on top of it.
+    expect(tl.video.at(-1).start).toBe(70);
 });
 
 test('a deferred media insertion uses the frame at completion after another seek', async () => {
-    playbackDocument(); const finish = deferLength(); await render();
+    playbackDocument();
+    // The title runs past the last scene, so the playhead can stand where no scene is showing.
+    serverDocument.timeline.text[1].len = 120;
+    const finish = deferLength(); await render();
     await seekTime('00:00:10'); await press('Library video'); await press('Choose Library item');
-    await seekTime('00:01:20'); await act(async () => finish({ seconds: 4 }));
-    expect((await savedTimeline()).video.at(-1).start).toBe(50);
+    await seekTime('00:03:00'); await act(async () => finish({ seconds: 4 }));
+    expect((await savedTimeline()).video.at(-1).start).toBe(90);
+});
+
+test('a new layer takes the next scene at the playhead, and the one after that plays last again', async () => {
+    playbackDocument(); await render(); await seekTime('00:00:00'); await press('Add video track'); await press('Media');
+    await press('Add First to timeline'); await seekTime('00:00:00'); await press('Add First to timeline');
+    const tl = await savedTimeline(), layer = tl.tracks.at(-1).id;
+    expect(tl.video.slice(-2).map((clip: any) => [clip.start, clip.trackId])).toEqual([[0, layer], [60, 'video-0']]);
+});
+
+test('a layer that has had its scene is an ordinary layer again once it is empty', async () => {
+    playbackDocument(); await render(); await seekTime('00:00:00'); await press('Add video track'); await press('Media');
+    await press('Add First to timeline'); await press('Delete');
+    await seekTime('00:00:00'); await press('Add First to timeline');
+    const tl = await savedTimeline();
+    expect([tl.video.at(-1).start, tl.video.at(-1).trackId]).toEqual([60, 'video-0']);
+});
+
+test('scenes added one after another from the same place play one after another', async () => {
+    playbackDocument(); await render(); await press('Media');
+    for (let i = 0; i < 3; i++) { await seekTime('00:00:00'); await press('Add First to timeline'); }
+    const tl = await savedTimeline();
+    expect(tl.video.map((clip: any) => [clip.start, clip.trackId])).toEqual([[0, 'video-0'], [30, 'video-0'], [60, 'video-0'], [120, 'video-0'], [180, 'video-0']]);
+});
+
+test('a scene that the project has no room for in full says that it was shortened', async () => {
+    playbackDocument(); serverDocument.timeline.video[1].len = 18_000 - 30 - 45; await render(); await press('Media');
+    await press('Add First to timeline');
+    expect((await savedTimeline()).video.at(-1)).toMatchObject({ start: 18_000 - 45, len: 45 });
+    expect(root.container.queryAll(node => node.type === 'Text' && node.props.children === "Clip shortened to fit the project's time limit.").length).toBeGreaterThan(0);
 });
 
 

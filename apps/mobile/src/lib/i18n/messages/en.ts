@@ -94,6 +94,7 @@ import area_editorCover from './en/editorCover';
 import area_editorEditGate from './en/editorEditGate';
 import area_editorExportRefusal from './en/editorExportRefusal';
 import area_editorFont from './en/editorFont';
+import area_editorLibrarySave from './en/editorLibrarySave';
 import area_editorLocalExport from './en/editorLocalExport';
 import area_editorLook from './en/editorLook';
 import area_editorManualCommit from './en/editorManualCommit';
@@ -372,6 +373,7 @@ const catalog = {
     ...area_editorEditGate,
     ...area_editorExportRefusal,
     ...area_editorFont,
+    ...area_editorLibrarySave,
     ...area_editorLocalExport,
     ...area_editorLook,
     ...area_editorManualCommit,
