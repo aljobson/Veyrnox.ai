@@ -40,6 +40,11 @@ test('adds captions for ordinary back-to-back speech', async () => {
     expect(result.applied[0].text[0]).toMatchObject({ text: 'Welcome to my', caption: true });
 });
 
+test('captions end with the clip they were made for', async () => {
+    const result = await run(empty(), [{ text: 'good', startMs: 299_700, durationMs: 200 }, { text: 'bye', startMs: 299_990, durationMs: 500 }]);
+    expect(Math.max(...result.applied[0].text.map(item => item.start + item.len))).toBe(source.startFrame + source.lenFrames);
+});
+
 const nearlyFull = () => {
     const filled = insertAutomaticCaptions(empty(), { locale: 'en-US', text: '', onDevice: true, segments: speech(149, 3_900, 500) });
     if ('refused' in filled) throw new Error(filled.refused);

@@ -132,20 +132,20 @@ export function createEditorSpeechClient(native: NativeSpeech | null = nativeSpe
 }
 
 type PlacedWord = EditorSpeechSegment & { readonly start: number; readonly end: number };
-/** Each word gets at least one frame, ends by the time the next begins and stays inside the project.
+/** Each word gets at least one frame, ends by the time the next begins and stays before `endFrame`.
  *  Rounding a start and a length separately can overlap them. */
-function placeWords(segments: readonly EditorSpeechSegment[], fps: number): PlacedWord[] {
+function placeWords(segments: readonly EditorSpeechSegment[], fps: number, endFrame: number): PlacedWord[] {
     const frame = (ms: number) => Math.round(ms * fps / 1_000);
     const starts = segments.reduce<number[]>((list, segment, index) =>
-        [...list, Math.max(Math.min(frame(segment.startMs), SEQUENCE_MAX - segments.length + index), (list.at(-1) ?? -1) + 1)], []);
+        [...list, Math.max(Math.min(frame(segment.startMs), endFrame - segments.length + index), (list.at(-1) ?? -1) + 1)], []);
     return segments.map((segment, index) => ({ ...segment, start: starts[index],
-        end: Math.max(starts[index] + 1, Math.min(frame(segment.startMs + segment.durationMs), starts[index + 1] ?? SEQUENCE_MAX)) }));
+        end: Math.max(starts[index] + 1, Math.min(frame(segment.startMs + segment.durationMs), starts[index + 1] ?? endFrame)) }));
 }
 
 export type AutomaticCaptionsRefusal = { readonly refused: 'empty' | 'locked' | 'full' | 'tooLarge' | 'invalid' };
-/** Convert Apple's timed words into ordinary web-compatible editable caption clips. */
-export function insertAutomaticCaptions(timeline: Timeline, transcript: EditorSpeechTranscript): Timeline | AutomaticCaptionsRefusal {
-    const groups = speechCues(placeWords(transcript.segments, timeline.fps));
+/** Convert Apple's timed words into ordinary web-compatible editable caption clips. `endFrame` is where the captioned clip ends. */
+export function insertAutomaticCaptions(timeline: Timeline, transcript: EditorSpeechTranscript, endFrame = SEQUENCE_MAX): Timeline | AutomaticCaptionsRefusal {
+    const groups = speechCues(placeWords(transcript.segments, timeline.fps, endFrame));
     if (!groups.length) return { refused: 'empty' };
     if (groups.length > SEQUENCE_LIMITS.maxTexts) return { refused: 'tooLarge' };
     if (timeline.text.length + groups.length > SEQUENCE_LIMITS.maxTexts) return { refused: 'full' };

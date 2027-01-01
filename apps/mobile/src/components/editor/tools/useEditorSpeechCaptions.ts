@@ -15,9 +15,8 @@ export function editorSpeechMixRequest(source: EditorSpeechSource) {
         sources: { [source.mediaId]: source.uri }, frames: source.lenFrames, fps: source.fps };
 }
 export function placeEditorSpeechTranscript(transcript: EditorSpeechTranscript, source: EditorSpeechSource): EditorSpeechTranscript {
-    const offsetMs = Math.round(source.startFrame * 1_000 / source.fps), clipMs = Math.round(source.lenFrames * 1_000 / source.fps);
-    return { ...transcript, segments: transcript.segments.filter(segment => segment.startMs < clipMs).map(segment => ({ ...segment,
-        startMs: segment.startMs + offsetMs, durationMs: Math.min(segment.durationMs, clipMs - segment.startMs) })) };
+    const offsetMs = Math.round(source.startFrame * 1_000 / source.fps);
+    return { ...transcript, segments: transcript.segments.map(segment => ({ ...segment, startMs: segment.startMs + offsetMs })) };
 }
 type Options = { account: string; projectId: string; source?: EditorSpeechSource; sourceKey: string;
     currentTimeline(): Timeline; applyTimeline(timeline: Timeline): DocumentCommitResult };
@@ -84,7 +83,8 @@ export function useEditorSpeechCaptions({ account, projectId, source, sourceKey,
             }
             const live = latest.current;
             if (live.account !== start.account || live.projectId !== start.projectId || live.sourceKey !== start.sourceKey || live.source?.uri !== start.source.uri) { setError('stale'); setStatus('error'); return; }
-            setStatus('applying'); const before = live.currentTimeline(), next = insertAutomaticCaptions(before, value);
+            setStatus('applying'); const before = live.currentTimeline();
+            const next = insertAutomaticCaptions(before, value, start.source.startFrame + start.source.lenFrames);
             if ('refused' in next) { setError(refusalErrors[next.refused]); setStatus('error'); return; }
             const commit = live.applyTimeline(next);
             if (commit.status !== 'accepted') { setError(commit.status === 'not-live' ? 'stale' : refusalErrors[commit.reason]); setStatus('error'); return; }
