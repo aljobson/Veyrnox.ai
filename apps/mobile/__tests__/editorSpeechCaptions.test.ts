@@ -12,3 +12,10 @@ test('maps bounded speech timestamps onto the selected clip timeline start', () 
     expect(placeEditorSpeechTranscript(transcript, source).segments).toEqual([{ text: 'hello', startMs: 10_250, durationMs: 400 }]);
     expect(transcript.segments[0].startMs).toBe(250);
 });
+
+test('a last word timed past the end of the clip ends with the clip', () => {
+    const transcript = { locale: 'en-US', text: 'hello there', onDevice: true as const, segments: [
+        { text: 'hello', startMs: 2_200, durationMs: 400 }, { text: 'there', startMs: 2_600, durationMs: 500 }] };
+    expect(placeEditorSpeechTranscript(transcript, source).segments).toEqual([
+        { text: 'hello', startMs: 12_200, durationMs: 400 }, { text: 'there', startMs: 12_600, durationMs: 400 }]);
+});
