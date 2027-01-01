@@ -1,15 +1,14 @@
 import { ds } from '../theme';
 
-const TILES = 5;
+const TILES = 3;
 const TILE_WIDTH = 104, MAX_SCALED_WIDTH = 240;
-// From iPad mini upright: all five tiles fit, so they share the row instead of bunching at its start.
+// From iPad mini upright the tiles sit further apart.
 const WIDE_FROM = 700;
 
-/** Home's row of destinations: tile width and the gap between tiles. Tiles grow with the reader's text size, so a title never breaks inside a word. */
+/** Home's row of destinations: tile width and the gap between tiles. The tiles share the row. With larger text they keep growing and the row scrolls, so a title does not break inside a word. */
 export function homeStartRow(windowWidth: number, fontScale: number): { tile: number; gap: number } {
-    const tile = Math.min(TILE_WIDTH * Math.max(1, fontScale), MAX_SCALED_WIDTH);
-    if (windowWidth < WIDE_FROM) return { tile, gap: ds.space.sm };
-    const gap = ds.space.lg;
+    const gap = windowWidth < WIDE_FROM ? ds.space.sm : ds.space.lg;
     const share = Math.floor((windowWidth - 2 * ds.space.gutter - (TILES - 1) * gap) / TILES);
-    return { tile: Math.max(tile, share), gap };
+    const enlarged = fontScale > 1 ? Math.min(TILE_WIDTH * fontScale, MAX_SCALED_WIDTH) : 0;
+    return { tile: Math.max(enlarged, share), gap };
 }

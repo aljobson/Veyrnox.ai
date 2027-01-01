@@ -41,7 +41,7 @@ test.each([
 ] as const)('%ipx header at %ix text scale keeps its accessible brand and wordmark visibility=%s', async (width, fontScale, wordmark) => {
     mockDimensions = { width, height: 844, scale: 3, fontScale };
     await act(async () => root.render(<TabsLayout />));
-    const title = mockScreenOptions({ route: { name: 'index' } }).headerTitle();
+    const title = mockScreenOptions.headerTitle();
     await act(async () => root.render(title));
     expect(root.container.queryAll(node => node.props.accessibilityLabel === 'Veyrnox.ai')).toHaveLength(1);
     expect(root.container.queryAll(node => node.children.includes(t('logo.vEYRNOX')))).toHaveLength(wordmark ? 1 : 0);
@@ -56,7 +56,7 @@ test.each([
     mockDimensions = { width, height: 678, scale: 3, fontScale: 1 };
     mockInsets = { top: 0, right, bottom: 0, left };
     await act(async () => root.render(<TabsLayout />));
-    await act(async () => root.render(mockScreenOptions({ route: { name: 'create' } }).headerTitle()));
+    await act(async () => root.render(mockScreenOptions.headerTitle()));
     expect(root.container.queryAll(node => node.children.includes(t('logo.vEYRNOX')))).toHaveLength(wordmark ? 1 : 0);
 });
 
@@ -64,7 +64,7 @@ test('the side space is taken off once, by the page, and not again inside its he
     mockDimensions = { width: 466, height: 678, scale: 3, fontScale: 1 };
     mockInsets = { top: 0, right: 84, bottom: 0, left: 12 };
     await act(async () => root.render(<TabsLayout />));
-    const options = mockScreenOptions({ route: { name: 'create' } });
+    const options = mockScreenOptions;
     expect(options.sceneStyle).toMatchObject({ paddingLeft: 12, paddingRight: 84 });
     expect(options.headerLeftContainerStyle).toMatchObject({ marginStart: 0 });
     expect(options.headerRightContainerStyle).toMatchObject({ marginEnd: 0 });

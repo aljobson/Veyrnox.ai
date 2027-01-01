@@ -5514,6 +5514,12 @@
     "ratio": 3
   },
   {
+    "id": "templates.kind.trends",
+    "english": "Trends",
+    "translation": "Tendencias",
+    "ratio": 1.67
+  },
+  {
     "id": "editorCaptionTools.allCaptions",
     "english": "All captions",
     "translation": "Todos los subtítulos",
@@ -5896,5 +5902,11 @@
     "english": "Saved an inbox workflow",
     "translation": "Guardó un flujo de bandeja de entrada",
     "ratio": 1.61
+  },
+  {
+    "id": "trends.title",
+    "english": "Trends",
+    "translation": "Tendencias",
+    "ratio": 1.67
   }
 ]

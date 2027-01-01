@@ -5334,6 +5334,12 @@
     "ratio": 3
   },
   {
+    "id": "templates.kind.trends",
+    "english": "Trends",
+    "translation": "Tendências",
+    "ratio": 1.67
+  },
+  {
     "id": "editorCaptionTools.case.upper",
     "english": "ALL CAPS",
     "translation": "TUDO EM MAIÚSCULAS",
@@ -5674,5 +5680,11 @@
     "english": "Sent an inbox reply",
     "translation": "Enviou uma resposta da caixa de entrada",
     "ratio": 2.05
+  },
+  {
+    "id": "trends.title",
+    "english": "Trends",
+    "translation": "Tendências",
+    "ratio": 1.67
   }
 ]

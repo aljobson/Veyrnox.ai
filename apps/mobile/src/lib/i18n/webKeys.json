@@ -1013,5 +1013,12 @@
   "app.publish.ads.error.dates",
   "app.publish.workflows.keywordHint",
   "app.publish.workflows.keywordOne",
-  "app.publish.inbox.emptyConnected"
+  "app.publish.inbox.emptyConnected",
+  "presets.cat.CHRISTMAS",
+  "trends.title",
+  "trends.featuring-you",
+  "trends.celebrations",
+  "trends.adaptedHelp",
+  "trends.draftHelp",
+  "trends.previewHelp"
 ]

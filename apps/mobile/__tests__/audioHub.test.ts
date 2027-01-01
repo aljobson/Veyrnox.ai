@@ -216,7 +216,7 @@ test('literal icon props and badge assignments in the affected screens all exist
     expect(keys.size).toBeGreaterThan(10);
     for (const key of keys) expect(Object.hasOwn(MENU_ICONS, key)).toBe(true);
     expect(mobileFeature('audio')).toMatchObject({ href: '/audio', icon: 'headphones' });
-    expect(MENU_SECTIONS.flatMap(section => section.items).some(item => item.key === 'audio')).toBe(false);
+    expect(MENU_SECTIONS.flatMap(section => section.items).some(item => item.key === 'audio')).toBe(true);
     const file = 'src/components/music/MusicPlayer.tsx';
     const icon = new Function('state', `return ${propExpression(file, 'Button', 'icon', 'pauseFill')}`);
     const label = new Function('state', 't', `return ${propExpression(file, 'Button', 'label', 'music.pause')}`);

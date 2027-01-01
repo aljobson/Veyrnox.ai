@@ -3136,5 +3136,11 @@
     "english": "Queued a post",
     "translation": "تمت إضافة منشور إلى قائمة الانتظار",
     "ratio": 2.62
+  },
+  {
+    "id": "presets.cat.CHRISTMAS",
+    "english": "Christmas",
+    "translation": "عيد الميلاد المجيد",
+    "ratio": 2
   }
 ]

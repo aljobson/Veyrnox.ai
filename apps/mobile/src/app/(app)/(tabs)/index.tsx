@@ -210,13 +210,11 @@ export default function Explore() {
                 </View>
 
                 <HomePrompt catalog={catalog} onStart={() => void recordHomeStart(api, 'create')} />
-                {/* Home destinations stay outcome-led. Audio and Instruments live under Create; completed opted-in work lives in AI Social Streaming. */}
+                {/* Owner, 2027-01-01: these three only. Create is the prompt box above and a tab; Publish and Editor are in the menu. */}
                 <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.startRow} contentContainerStyle={[styles.startGroup, { gap: startRow.gap }]}>
-                    <StartOption href="/create" hue="mint" onPress={() => void recordHomeStart(api, 'create')} width={startRow.tile} icon="sparkle" title={t('menu.create')} hint={t('explore.start.create.hint')} />
-                    <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} width={startRow.tile} icon="chat" title={t('menu.chat')} hint={t('explore.chat.hint')} />
                     <StartOption href="/cinema" hue="iris" width={startRow.tile} icon="slate" title={t('menu.cinema')} hint={t('explore.start.cinema.hint')} />
-                    <StartOption href="/publish" hue="rose" width={startRow.tile} icon="send" title={t('menu.publish')} hint={t('explore.start.publish.hint')} />
-                    <StartOption href="/editor" hue="amber" width={startRow.tile} icon="scissors" title={t('editor.title')} hint={t('explore.start.editor.hint')} />
+                    <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} width={startRow.tile} icon="chat" title={t('menu.chat')} hint={t('explore.chat.hint')} />
+                    <StartOption href="/features" hue="mint" width={startRow.tile} icon="magicWand" title={t('menu.features')} hint={t('explore.start.features.hint')} />
                 </ScrollView>
                 {/* Pictures come next, then Oddlings and Wins, then the templates: the list is long, so nothing below it is found. */}
                 <SwapRow previews={swapPreviews} />
