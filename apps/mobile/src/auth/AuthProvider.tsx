@@ -59,6 +59,10 @@ type Status = 'loading' | 'signedOut' | 'signedIn';
 
 interface AuthContextValue {
     readonly status: Status;
+    // A saved sign-in could not be refreshed at launch because the service was not reached. Status stays 'loading':
+    // the person is neither signed in yet nor signed out.
+    readonly launchBlocked: boolean;
+    resumeSession(): Promise<void>;
     readonly generation: number;
     sessionGeneration(): number;
     beginSessionTask(): SessionTask;
@@ -105,6 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const oauthInFlight = useRef(false);
     const persistedRefresh = useRef<string | null>(null);
     const transientFailure = useRef(false);
+    const foundSavedSession = useRef(false);
+    const [resumeFailed, setResumeFailed] = useState(false);
     const dropped = useRef(false);
     const refreshInFlight = useRef<{ run: Promise<Session | null>; gen: number; from: Session | null } | null>(null);
     // Notify effects when durability changes even if status remains signedIn.
@@ -219,6 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 }
                 if (!live()) return superseded();
             }
+            foundSavedSession.current = !!stored;
             if (!stored) { transientFailure.current = false; return null; }
             try {
                 const next = await refreshSession(stored);
@@ -289,21 +296,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         [getAccessToken, onSessionLost, beginSessionTask],
     );
 
+    const resumeSession = useCallback(async () => {
+        // A sign-out still clearing this phone shows the sign-in page itself, once it has finished.
+        if (dropped.current) return;
+        const gen = generationRef.current;
+        const next = await refresh();
+        if (generationRef.current !== gen || next || sessionRef.current) return;
+        if (foundSavedSession.current && transientFailure.current) setResumeFailed(true);
+        else setStatus('signedOut');
+    }, [refresh]);
+
     useEffect(() => {
         if (!exportFilesCleared) { clearExportFiles(); exportFilesCleared = true; }
         let cancelled = false;
-        const gen = generationRef.current;
-        void (async () => {
-            const next = await refresh();
-            if (!cancelled && generationRef.current === gen && !next && !sessionRef.current) setStatus('signedOut');
-        })();
+        void resumeSession();
         if (Platform.OS === 'ios') {
             void AppleAuthentication.isAvailableAsync().then((ok) => !cancelled && setAppleNativeAvailable(ok));
         }
         return () => {
             cancelled = true;
         };
-    }, [refresh]);
+    }, [resumeSession]);
 
     const finishSignIn = useCallback(async (session: Session, gen: number): Promise<number | null> => {
         if (generationRef.current !== gen) return null;
@@ -442,9 +455,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (token) await revokeSession(token);
     }, [drop]);
 
+    const launchBlocked = status === 'loading' && resumeFailed;
     const value = useMemo<AuthContextValue>(
-        () => ({ status, generation, sessionGeneration, beginSessionTask, canReloadSession, getDiscoveryToken, api, onSessionLost, getAccessToken, adoptSession, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, requestEmailSignInCode, verifyEmailSignInCode, signUpWithEmail, signInWithPasskey, signOut }),
-        [status, generation, sessionGeneration, beginSessionTask, canReloadSession, getDiscoveryToken, api, onSessionLost, getAccessToken, adoptSession, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, requestEmailSignInCode, verifyEmailSignInCode, signUpWithEmail, signInWithPasskey, signOut],
+        () => ({ status, launchBlocked, resumeSession, generation, sessionGeneration, beginSessionTask, canReloadSession, getDiscoveryToken, api, onSessionLost, getAccessToken, adoptSession, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, requestEmailSignInCode, verifyEmailSignInCode, signUpWithEmail, signInWithPasskey, signOut }),
+        [status, launchBlocked, resumeSession, generation, sessionGeneration, beginSessionTask, canReloadSession, getDiscoveryToken, api, onSessionLost, getAccessToken, adoptSession, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, requestEmailSignInCode, verifyEmailSignInCode, signUpWithEmail, signInWithPasskey, signOut],
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -60,7 +60,16 @@ test('a running job waits in a picture frame that shimmers, and the frame leaves
 test('poll-ended still-working status stays quiet', async () => {
     await render(); await complete('running'); expect(vey()).toHaveLength(0); live(t('job.stillWorking'));
 });
+test.each([
+    [{ credits: 17, refunded: true }, 'job.failed'],
+    [{ credits: 17, refunded: false }, 'job.failedPending'],
+    [{ credits: 0, refunded: false }, 'job.failedPlain'],
+])('a failed job says what happened to the credits, and no more: %j', async (job, key) => {
+    getJob.mockResolvedValue({ state: 'failed', model_id: 'model', ...job });
+    await render(); await complete('failed'); live(t(key));
+});
 test('failure uses worried Vey above the unchanged live error', async () => {
+    getJob.mockResolvedValue({ state: 'failed', model_id: 'model', credits: 17, refunded: true });
     await render(); await complete('failed'); expect(vey()[0].props.mood).toBe('worried'); live(t('job.failed'));
     const error = root.container.queryAll(n => n.children.includes(t('job.failed')))[0];
     expect(error.parent!.children.indexOf(vey()[0])).toBeLessThan(error.parent!.children.indexOf(error));
