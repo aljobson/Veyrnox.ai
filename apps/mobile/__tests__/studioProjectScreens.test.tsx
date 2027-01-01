@@ -8,15 +8,16 @@ import { motionPosterUrl, motionShots } from '../src/lib/motionTemplates';
 import { STUDIO_GROUPS, STUDIO_PROJECTS, studioProjectById } from '../src/lib/studioProjects';
 import type { CatalogModel } from '../src/lib/media';
 
-const mockPush = jest.fn(), mockCreate = jest.fn(), mockLayer = jest.fn(), mockPreview = jest.fn();
-let mockId = 'brief:marketplace-pocket', mockField: any, mockList: any, mockResults: Record<string, any> = {}, mockUser = 'me', users = 0;
+const mockPush = jest.fn(), mockCreate = jest.fn(), mockLayer = jest.fn(), mockPreview = jest.fn(), mockShortfall = jest.fn();
+let mockId = 'brief:marketplace-pocket', mockField: any, mockList: any, mockResults: Record<string, any> = {}, mockUser = 'me', mockBalance = 500, users = 0;
 const mockApi = {};
 jest.mock('expo-crypto', () => { let n = 0; return { randomUUID: () => `key-${++n}` }; });
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => ({ push: mockPush }), useLocalSearchParams: () => ({ id: mockId }), useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]) }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
 jest.mock('../src/lib/appCache', () => ({ ...jest.requireActual('../src/lib/appCache'), getCacheUser: () => mockUser, subscribeCacheUser: () => () => {} }));
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => undefined, hasAgreed: async () => true } }));
-jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 500 }));
+jest.mock('../src/lib/useBalance', () => ({ useBalance: () => mockBalance }));
+jest.mock('../src/lib/paywallPrompt', () => ({ requestShortfall: (...a: any[]) => mockShortfall(...a) }));
 jest.mock('../src/lib/useFreeLeft', () => ({ useFreeLeftState: () => ({ left: {}, loading: false }) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalogCached: async (cb: any) => { cb(mockCatalog); return mockCatalog; }, mediaApi: () => ({ createGeneration: mockCreate }) }));
 jest.mock('../src/components/ui', () => ({ ...jest.requireActual('../src/components/ui'), TextField: (props: any) => { mockField = props; return null; } }));
@@ -39,7 +40,7 @@ const press = (label: string) => act(async () => find(label)[0].props.onClick({ 
 const text = () => JSON.stringify(root.container.queryAll((n) => n.children.some((c) => typeof c === 'string')).map((n) => n.children.join('')));
 const open = (id: string) => act(async () => { mockId = id; root.render(<MotionTemplatePage />); });
 beforeEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); mockResults = {}; mockField = undefined; mockUser = `user-${++users}`; root = createRoot();
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); mockResults = {}; mockField = undefined; mockBalance = 500; mockUser = `user-${++users}`; root = createRoot();
     let n = 0; mockCreate.mockImplementation(async () => ({ job_id: `job-${++n}` }));
 });
 afterEach(async () => { await act(async () => root.unmount()); });
@@ -92,6 +93,14 @@ describe('a project page', () => {
         await press(t('paywallOffer.createPrice', { credits: 3 }));
         expect(mockCreate.mock.calls[0][0]).toMatchObject({ modelId: 'still', analyticsKind: 'image', durationSeconds: null, confirmedCredits: 3 });
         expect(mockResults['job-1'].batch).toMatchObject({ kind: 'image', duration: null, aspect: still.ratio });
+    });
+
+    test.each([['kit:car-detail', 'image'], ['brief:marketplace-pocket', 'video']] as const)('%s with no credits asks for the %s offer', async (id, kind) => {
+        mockBalance = 0;
+        await open(id);
+        await press(t('lowBalance.buy'));
+        expect(mockShortfall).toHaveBeenCalledWith(kind, 0);
+        expect(mockCreate).not.toHaveBeenCalled();
     });
 
     test.each([['brief:photo-ad', 'motionTemplates.addPhoto', 'film-photo'], ['brief:fitting', 'motionTemplates.addTwoPhotos', 'still-photo']] as const)('%s needs your photo: it is added in Create, and nothing is sent without it', async (id, note, modelId) => {

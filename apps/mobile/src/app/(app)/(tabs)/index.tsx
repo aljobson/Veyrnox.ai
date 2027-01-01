@@ -27,7 +27,7 @@ import { audioTemplateHref, fetchAudioTemplates, type AudioTemplate } from '../.
 import { fetchCrunTemplateSummary } from '../../../lib/crunTemplateSummary';
 import { isDirectTemplate, listedTemplates, mixKinds, withLiveCredits } from '../../../lib/exploreTemplates';
 import { fetchPopularIds, templateChips, templatesFor, templatePageHref } from '../../../lib/templateFilters';
-import { colors, ds, LIST_END_PADDING } from '../../../theme';
+import { colors, ds, LIST_END_PADDING, TEXT_SCALE } from '../../../theme';
 import { Button, Text, TextField, Chip, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
 
 import { recordHomeStart } from '../../../lib/firstGoalStore';
@@ -51,9 +51,9 @@ const RECENT = 6;
 // Explore is the home: say what to make, or start from a template, or pick up what you were making.
 export default function Explore() {
     const styles = useThemedStyles(sheets);
-    const { scheme } = useAppearance();
+    const { scheme, settings } = useAppearance();
     const { width: windowWidth, fontScale } = useWindowDimensions();
-    const startRow = homeStartRow(windowWidth, fontScale);
+    const startRow = homeStartRow(windowWidth, fontScale, [t('menu.cinema'), t('menu.chat'), t('menu.features')], TEXT_SCALE[settings.textSize]);
     const { api, generation, beginSessionTask } = useAuth();
     const router = useRouter();
     // null until the catalog arrives; only a confirmed (not stale saved) catalog, even an empty one, decides which templates are listed.

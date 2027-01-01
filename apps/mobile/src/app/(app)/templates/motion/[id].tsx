@@ -58,7 +58,7 @@ export default function MotionTemplatePage() {
             {all.error ? <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{all.error}</Text> : null}
             {all.needsCredits ? <View style={styles.cost}>
                 {all.error ? null : <Text accessibilityLiveRegion="polite">{t('form.err.insufficient')}</Text>}
-                <Button variant="secondary" label={t('lowBalance.buy')} onPress={() => requestShortfall('video', all.balance ?? 0)} />
+                <Button variant="secondary" label={t('lowBalance.buy')} onPress={() => requestShortfall(motionKind(item), all.balance ?? 0)} />
             </View> : null}
             {all.canReset ? <Button variant="secondary" label={t('libraryCreate.newGeneration')} onPress={() => { setSubject(all.subject); all.reset(); }} /> : null}
             {photos ? <Text variant="bodyStrong">{photos === 1 ? t('motionTemplates.addPhoto') : item.slots ? t('motionTemplates.addInOrder', { photos: item.slots.join(', ') }) : t('motionTemplates.addTwoPhotos')}</Text> : shots.length > 1 ? <Text variant="caption" tone="secondary">{t('motionTemplates.how')}</Text> : null}

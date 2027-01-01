@@ -20,7 +20,7 @@ jest.mock('../src/components/MenuDrawer', () => ({ MenuButton: () => null }));
 jest.mock('expo-router', () => {
     const React = require('react');
     const Tabs = (props: any) => { mockScreenOptions = props.screenOptions; return React.createElement('tabs', null, props.children); };
-    Tabs.Screen = () => null;
+    Tabs.Screen = function Screen() { return null; };
     return { Tabs, useRouter: () => ({ push: mockPush }), usePathname: () => '/' };
 });
 

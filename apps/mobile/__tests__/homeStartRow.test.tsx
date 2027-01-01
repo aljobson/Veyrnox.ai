@@ -19,6 +19,20 @@ test.each([['iPhone SE', 320, ds.space.sm], ['iPhone', 390, ds.space.sm], ['iPho
     expect(room - rowWidth(row)).toBeLessThan(TILES);
 });
 
+// The widths are measured: the longest word of each language's titles in the tile's own text style (13 pt semibold).
+test.each([['Spanish', 'Herramientas creativas', 86], ['Portuguese', 'Ferramentas criativas', 80], ['Russian', 'Творческие инструменты', 89], ['English', 'AI Social Streaming', 65]])('the longest %s word fits its tile on the narrowest phone and at the largest in-app text size', (_language, title, word) => {
+    for (const [width, textScale] of [[320, 1], [360, 1], [390, 1.25], [320, 1.25]]) {
+        expect(homeStartRow(width, 1, [title], textScale).tile - 2 * ds.space.xs).toBeGreaterThanOrEqual(word * textScale);
+    }
+});
+
+test('titles whose words already fit leave all three tiles in view', () => {
+    for (const titles of [['AI Social Streaming', 'LLM Chat', 'Creative tools'], ['LLM-Chat', 'Kreativ-Werkzeuge'], ['クリエイティブツール一覧'], ['创作工具']]) {
+        expect(homeStartRow(320, 1, titles)).toEqual(homeStartRow(320, 1));
+    }
+    for (const title of ['Творческие инструменты', 'Herramientas creativas', 'Ferramentas criativas']) expect(homeStartRow(360, 1, [title])).toEqual(homeStartRow(360, 1));
+});
+
 test('tiles still grow with the reader\'s text size, up to a limit', () => {
     expect(homeStartRow(390, 1.5).tile).toBe(156);
     expect(homeStartRow(390, 3).tile).toBe(240);
