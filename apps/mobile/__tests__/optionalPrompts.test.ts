@@ -26,6 +26,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 jest.mock('expo-router', () => ({ usePathname: () => mockPath, useRouter: () => mockRouter }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, status: 'signedIn', generation: 1 }) }));
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => ({ generationConfirmed: true, publishConfirmed: false }) }));
 jest.mock('../src/push/pushContext', () => ({ usePush: () => ({ enabled: false, supported: true }) }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 0 }));
 jest.mock('../src/components/paywall/PaywallSheet', () => ({ PaywallSheet: ({ reason }: { reason: string }) => {

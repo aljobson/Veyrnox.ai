@@ -119,13 +119,13 @@ export function parseStoreEvent(body) {
     if (action === 'activate' && expires === null) return { kind: 'ignore', reason: 'period_end' };
     // A lapsed subscriber's new trial can arrive as a RENEWAL. The RENEWAL that converts a trial is paid.
     const startsPeriod = type === 'INITIAL_PURCHASE' || (type === 'RENEWAL' && event.is_trial_conversion !== true);
-    const isGenerationTrial = startsPeriod && family === 'generation' && String(event.period_type || '').toUpperCase() === 'TRIAL';
+    const isTrial = startsPeriod && String(event.period_type || '').toUpperCase() === 'TRIAL';
     return {
-        // A generation free trial (e.g. 3-day intro offer) is told apart from a paid purchase: it entitles the
+        // A free trial (e.g. 3-day intro offer) is told apart from a paid purchase: it entitles the
         // account without minting paid plan credits (0422/0659). The RENEWAL that ends the trial is the paid grant.
-        // Publish is entitlement-only (no credits), so its trial activates under initial_purchase until RENEWAL/EXPIRATION.
+        // A Publish trial entitles the same as a paid Publish plan; the daily check-in tells them apart (0796).
         kind: 'subscription', family, eventId, action,
-        type: isGenerationTrial ? 'initial_purchase_trial' : type.toLowerCase(), channel, productId, originalTransactionId: original,
+        type: isTrial ? 'initial_purchase_trial' : type.toLowerCase(), channel, productId, originalTransactionId: original,
         periodEnd: expires === null ? null : new Date(expires).toISOString(),
         purchasedAt: purchased === null ? null : new Date(purchased).toISOString(),
         occurredAt: new Date(occurred ?? Date.now()).toISOString(), customerIds, sandbox,

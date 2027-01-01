@@ -25,7 +25,10 @@ async function handle(req, claim) {
     }
     try {
         const r = await rpc(claim ? 'daily_checkin' : 'read_checkin_status', { p_auth_id: authId }, cfg);
-        if (r?.ok === true) return json(r);
+        // Only a status that says so is a paying member's. Before 0796 is applied none does, so nobody is invited to a claim that pays nothing.
+        if (r?.ok === true) return json(claim || r.eligible === true ? r : { ok: true, eligible: false });
+        if (r?.code === 'MEMBERSHIP_REQUIRED') return json({ error: 'membership_required' }, 403);
+        if (r?.code === 'FEATURE_DISABLED') return json({ error: 'not_found' }, 404);
         if (r?.code === 'ACCOUNT_UNAVAILABLE') return json({ error: 'account_unavailable' }, 403);
         if (r?.code === 'CHECKIN_BUSY') return json({ error: 'checkin_busy' }, 409);
     } catch {
