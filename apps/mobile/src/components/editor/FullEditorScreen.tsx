@@ -222,7 +222,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             return result.error; }
         const commit = markDocument({ ...current, schema_version: 3, timeline: result.timeline });
         if (commit.status !== 'accepted') return commit;
-        if (result.trimmed && (!media.originalAudio || Object.hasOwn(timelineOf(current.timeline).media, media.id))) { setProblem(t('editor.musicTrimmed')); setPlacement(value => value + 1); }
+        if (result.trimmed && (!media.originalAudio || Object.hasOwn(timelineOf(current.timeline).media, media.id))) { setProblem(t(media.kind === 'audio' ? 'editor.musicTrimmed' : 'editor.clipShortened')); setPlacement(value => value + 1); }
         if (select || media.kind === 'audio') { setSelection(result.selection); setSelections([result.selection]); }
         // A busy track put the clip further along: go there, or it looks as if nothing was added.
         const placed = clipAt(result.timeline, result.selection), placedAt = placed?.start;

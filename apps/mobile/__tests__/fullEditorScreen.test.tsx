@@ -1015,6 +1015,13 @@ test('scenes added one after another from the same place play one after another'
     expect(tl.video.map((clip: any) => [clip.start, clip.trackId])).toEqual([[0, 'video-0'], [30, 'video-0'], [60, 'video-0'], [120, 'video-0'], [180, 'video-0']]);
 });
 
+test('a scene that the project has no room for in full says that it was shortened', async () => {
+    playbackDocument(); serverDocument.timeline.video[1].len = 18_000 - 30 - 45; await render(); await press('Media');
+    await press('Add First to timeline');
+    expect((await savedTimeline()).video.at(-1)).toMatchObject({ start: 18_000 - 45, len: 45 });
+    expect(root.container.queryAll(node => node.type === 'Text' && node.props.children === "Clip shortened to fit the project's time limit.").length).toBeGreaterThan(0);
+});
+
 
 test('timeline follow-scroll responds to subscribed playback frames', async () => {
     playbackDocument(); await render();

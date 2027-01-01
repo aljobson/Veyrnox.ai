@@ -10,7 +10,7 @@ export default {
     'editorExportRefusal.background': "Cloud export can't include custom backgrounds yet.",
     'editorExportRefusal.masks': "Cloud export can't include masks yet.",
     'editorExportRefusal.smart': "Cloud export can't include smart picture settings yet.",
-    'editorExportRefusal.transitions': '4K and cloud exports only support the Dissolve transition, so export on this device in 1080p to keep the others.',
+    'editorExportRefusal.transitions': '4K and cloud exports only support the Dissolve transition, so choose a lower resolution to keep the others.',
     'editorExportRefusal.text': "Cloud export can't include text styling yet.",
     'editorExportRefusal.captions': "Cloud export can't include captions or word timing yet.",
     'editorExportRefusal.position': "Cloud export can't include text positioning yet.",

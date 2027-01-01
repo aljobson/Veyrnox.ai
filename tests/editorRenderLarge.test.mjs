@@ -136,3 +136,17 @@ test('a save may be up to 500 MiB and not a byte more', async () => {
     assert.equal((await h.reserve(request('POST', body(EDITOR_LIBRARY_MAX_BYTES + 1)))).status, 400);
     assert.equal(h.reserved.length, 1);
 });
+test('a save that the phone stops while it is checked is neither stored nor removed', async () => {
+    const stop = new AbortController(), stopped = () => new Request(request('POST'), { signal: stop.signal });
+    const whileHashing = setup(large, { handler: { get: async () => { stop.abort(); return { ok: true, response: new Response(large, { headers: { 'content-type': 'video/mp4', 'content-length': String(large.length) } }) }; } } });
+    assert.equal((await whileHashing.inspectSaved(stopped(), id)).ok, false);
+    assert.deepEqual(whileHashing.ranges, []);
+
+    const later = new AbortController();
+    const whileReading = setup(large, { handler: { range: async (_url, start, end) => { later.abort(); return large.subarray(start, end + 1); } } });
+    assert.equal((await whileReading.inspectSaved(new Request(request('POST'), { signal: later.signal }), id)).ok, false);
+    for (const h of [whileHashing, whileReading]) {
+        assert.deepEqual(h.removed, []);
+        assert.ok(!h.calls.some(call => call.name === 'record_editor_render_inspection'));
+    }
+});

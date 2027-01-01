@@ -153,6 +153,7 @@ export default {
     "editor.snap": "Snap",
     "editor.ripple": "Ripple",
     "editor.musicTrimmed": "Music trimmed to fit your video.",
+    "editor.clipShortened": "Clip shortened to fit the project's time limit.",
     "editor.off": "Off",
     "editor.selectedtrack": "Selected track",
     "editor.alltracks": "All tracks",

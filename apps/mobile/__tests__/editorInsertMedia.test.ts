@@ -265,4 +265,12 @@ describe('a scene added without choosing a row plays after the last one', () => 
         expect(insertMediaAt(almost, { id: 'more', kind: 'video', frames: 60 }, 0, undefined, 'next')).toEqual({ error: 'full' });
         expect(insertMediaAt(almost, { id: 'short', kind: 'video', frames: 20 }, 0, undefined, 'next')).toMatchObject({ trimmed: false });
     });
+
+    test('a scene that the time limit cuts short says so', () => {
+        const nearlyFull = add(emptyTimeline(), 'long', 18000 - 60);
+        const result = insertMediaAt(nearlyFull, { id: 'more', kind: 'video', frames: 600 }, 0, undefined, 'next');
+        expect(result).toMatchObject({ trimmed: true });
+        expect('timeline' in result && result.timeline.video.at(-1)).toMatchObject({ start: 18000 - 60, len: 60 });
+        expect(insertMediaAt(nearlyFull, { id: 'fits', kind: 'video', frames: 60 }, 0, undefined, 'next')).toMatchObject({ trimmed: false });
+    });
 });

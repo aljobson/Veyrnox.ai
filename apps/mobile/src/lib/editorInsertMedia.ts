@@ -82,6 +82,6 @@ export function insertMediaAt(timeline: Timeline, media: Media, at: number, pref
     return {
         timeline: { ...base, seq, media: { ...base.media, [media.id]: media }, [kind]: [...base[kind], clip] },
         selection: { track: kind, id: clip.id },
-        trimmed: videoEnd > 0 && len < full,
+        trimmed: len < full && (kind === 'video' || videoEnd > 0),
     };
 }
