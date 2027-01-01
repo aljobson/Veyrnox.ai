@@ -19,7 +19,20 @@ const WHOLE = { x: 0, y: 0, width: 1, height: 1 };
 /** A clip that the phone has processed (editorMotionPreRender) can have parts that are see-through and the project does not say so. These are the heights it is made at. */
 const PROCESSED_HEIGHTS: readonly (number | undefined)[] = [480, 720];
 const mayBeCutOut = (media: Media) => media.id.startsWith('l-') && PROCESSED_HEIGHTS.includes(media.height);
-const end = ({ start, len }: { start: number; len: number }) => start + len;
+type Span = { readonly start: number; readonly len: number };
+export const end = ({ start, len }: Span) => start + len;
+export const range = (item: Span): Stretch => ({ from: item.start, to: end(item) });
+export const overlap = (a: Span, b: Span) => a.start < end(b) && b.start < end(a);
+/** Whether an item is on a row that is locked, or hidden. */
+export function heldBy(timeline: Timeline, state: 'locked' | 'hidden'): (item: { readonly trackId?: string }) => boolean {
+    const rows = new Set(timeline.tracks.filter(track => track[state]).map(({ id }) => id));
+    return ({ trackId }) => rows.has(trackId ?? '');
+}
+/** The pictures on rows that are shown. */
+export function shownClips(timeline: Timeline): Clip[] {
+    const hidden = heldBy(timeline, 'hidden');
+    return timeline.video.filter(clip => !hidden(clip));
+}
 
 /** What is left of some stretches once others are taken away: in order, and joined where they touch. */
 export function uncoveredStretches(stretches: readonly Stretch[], taken: readonly Stretch[]): Stretch[] {
@@ -36,14 +49,16 @@ function fillsFrame(visual: Visual, timeline: Timeline, shapes: ClipShapes, canv
     // Anything else on a layer belongs to a join that is still under way.
     const { clip, offset, alpha = 1, k: _k, time: _time, ...join } = visual as Visual & { k: number; time: number };
     if (alpha !== 1 || Object.keys(join).length || clip.behindSubject) return false;
+    // A camera move enlarges the picture first and goes one way. Any other movement may fade it or show an edge between the two frames that are looked at.
+    const combo = clip.animation?.combo ?? 'none', place = evaluatedTransform(clip, offset), reveal = evaluatedReveal(clip, offset);
+    if (clip.keyframes?.length || combo !== 'none' && !combo.startsWith('camera-') || place.opacity < 1 || reveal.width < 1 || reveal.height < 1) return false;
+    // A background fills the frame behind the picture with a colour first, whatever the picture itself looks like.
     if (clip.background && clip.background.type !== 'none') return true;
-    const media = timeline.media[clip.mediaId ?? ''], shape = shapes[clip.mediaId ?? ''], combo = clip.animation?.combo ?? 'none';
-    if (!shape || !['video', 'image'].includes(String(media?.kind)) || mayBeCutOut(media)) return false;
+    const media = timeline.media[clip.mediaId ?? ''], shape = shapes[clip.mediaId ?? ''], crop = clip.crop ?? WHOLE;
+    if (!shape || !['video', 'image'].includes(String(media?.kind)) || mayBeCutOut(media) || place.rotation % 90 !== 0) return false;
     if (clip.semanticMask || clip.smartPicture?.keyEnabled || (clip.mask ?? 'none') !== 'none' || (clip.blend ?? 'source-over') !== 'source-over') return false;
-    // A camera move enlarges the picture first and goes one way. Any other movement may show an edge between the two frames that are looked at.
-    if (clip.keyframes?.length || combo !== 'none' && !combo.startsWith('camera-')) return false;
-    const place = evaluatedTransform(clip, offset), reveal = evaluatedReveal(clip, offset), crop = clip.crop ?? WHOLE;
-    if (place.opacity < 1 || place.rotation % 90 !== 0 || reveal.width < 1 || reveal.height < 1) return false;
+    // The moving tiles leave strips between them.
+    if (clip.effect?.type === 'tiles' && clip.effect.intensity > 0) return false;
     const width = shape.width * crop.width, height = shape.height * crop.height;
     const scale = place.scale * (clip.fit === 'cover' ? Math.max : Math.min)(canvas.width / width, canvas.height / height);
     const turned = place.rotation % 180 !== 0;
@@ -62,7 +77,7 @@ function turningPoints(timeline: Timeline, clip: Clip, index: number): number[] 
 /** When each clip lies behind a picture that fills the frame. Between two turning points the first and the last frame speak for the rest. */
 function coveredClips(timeline: Timeline, shapes: ClipShapes): [string, Stretch][] {
     const { video } = timeline, canvas = timelineSize(timeline, 720) as ClipShape;
-    if (!video.some((clip, index) => video.slice(index + 1).some(other => other.start < end(clip) && clip.start < end(other)))) return [];
+    if (!video.some((clip, index) => video.slice(index + 1).some(other => overlap(clip, other)))) return [];
     const points = [...new Set(video.flatMap((clip, index) => turningPoints(timeline, clip, index)))].sort((a, b) => a - b);
     return points.slice(1).flatMap((to, index) => {
         const from = points[index], first = sequenceLayers(timeline, from).visuals as Visual[], last = sequenceLayers(timeline, to - 1).visuals as Visual[];
@@ -76,9 +91,8 @@ function coveredClips(timeline: Timeline, shapes: ClipShapes): [string, Stretch]
  * Only what is certain counts. A picture whose shape is not known yet never covers anything.
  */
 export function unseenClips(timeline: Timeline, shapes: ClipShapes): UnseenClips {
-    const hidden = new Set(timeline.tracks.filter(track => track.hidden).map(track => track.id));
-    const byHand = [...timeline.video, ...timeline.text].filter(item => hidden.has(item.trackId ?? '')).map((item): [string, Stretch] => [item.id, { from: item.start, to: end(item) }]);
-    const shown = { ...timeline, text: [], video: timeline.video.filter(clip => !hidden.has(clip.trackId ?? '') && timeline.media[clip.mediaId ?? '']) };
+    const byHand = [...timeline.video, ...timeline.text].filter(heldBy(timeline, 'hidden')).map((item): [string, Stretch] => [item.id, { from: item.start, to: end(item) }]);
+    const shown = { ...timeline, text: [], video: shownClips(timeline).filter(clip => timeline.media[clip.mediaId ?? '']) };
     const found = [...byHand, ...coveredClips(shown, shapes)];
     return Object.fromEntries([...new Set(found.map(([id]) => id))].map(id => [id, uncoveredStretches(found.filter(([of]) => of === id).map(([, stretch]) => stretch), [])]));
 }

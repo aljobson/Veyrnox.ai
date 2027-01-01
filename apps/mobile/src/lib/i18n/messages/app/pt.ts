@@ -9413,7 +9413,7 @@ export default {
   "editorSimple.photo": "Foto",
   "editorSimple.video": "Vídeo",
   "editorSimple.allLayers": "Todas as camadas",
-  "editorSimple.layersHelp": "As camadas de baixo ficam na frente e podem cobrir as de cima.",
+  "editorSimple.layersHelp": "As camadas de baixo ficam na frente e podem cobrir as de cima. O texto fica sempre na frente.",
   "editorSimple.covered": "Coberto",
   "editorSimple.coveredFully": "Coberto por uma camada da frente",
   "editorSimple.coveredPartly": "Coberto em parte por uma camada da frente",

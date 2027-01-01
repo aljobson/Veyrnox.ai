@@ -9297,7 +9297,7 @@ export default {
   "editorSimple.photo": "फ़ोटो",
   "editorSimple.video": "वीडियो",
   "editorSimple.allLayers": "सभी लेयर",
-  "editorSimple.layersHelp": "नीचे की लेयर आगे रहती हैं और ऊपर वाली लेयर को ढक सकती हैं।",
+  "editorSimple.layersHelp": "नीचे की लेयर आगे रहती हैं और ऊपर वाली लेयर को ढक सकती हैं। टेक्स्ट हमेशा सबसे आगे रहता है।",
   "editorSimple.covered": "ढका हुआ",
   "editorSimple.coveredFully": "आगे की लेयर से ढका हुआ",
   "editorSimple.coveredPartly": "आगे की लेयर से कुछ हद तक ढका हुआ",

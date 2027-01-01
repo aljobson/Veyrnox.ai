@@ -67,6 +67,16 @@ test('in the advanced view a delete still follows the Ripple choice there', asyn
     await select('v2'); await press('Delete');
     expect(places()).toEqual({ v1: before.v1, v3: before.v3 });
 });
+test.each([[false], [true]])('words set behind a person go with that person, unless their row is locked (%s)', async (locked) => {
+    const plain = film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90)), still = { kind: 'image', frames: 1, hasAudio: false, width: 1280, height: 720 };
+    const person = { ...clip('v2', 90, 60), semanticMask: { version: 1, mediaId: 'mask', category: 'person', sourceFrame: 0 } };
+    const words = { id: 't1', text: 'Hello', start: 100, len: 30, x: .5, y: .5, size: 8, trackId: 'text-0', behindSubject: 'v2' };
+    await open({ ...plain, media: { ...plain.media, mv2: { id: 'mv2', name: 'Portrait', ...still }, mask: { id: 'mask', name: 'Mask', ...still } }, video: [plain.video[0], person, plain.video[2]], text: [words],
+        tracks: plain.tracks.map(track => track.kind === 'text' ? { ...track, locked } : track) });
+    const before = places();
+    await select('v2'); await press('Delete');
+    expect([places(), visible('Unlock or add a text track first.')]).toEqual([locked ? before : { v1: before.v1, v3: before.v2 }, locked]);
+});
 test('a clip with another one over it says that it is covered, and deleting it leaves the film as it was', async () => {
     await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90), clip('v4', 90, 60, 'video-1')));
     expect(nodes(props => props.testID === 'unseen-v2-90')).toHaveLength(1);
@@ -79,7 +89,7 @@ test('All layers lists every row with what is on it, and can show what a covered
     await open(film(clip('v1', 0, 90), clip('v4', 0, 90, 'video-1')));
     await press('Layers'); await press('All layers');
     for (const text of ['Shot v1', 'Shot v4', 'Nothing on this track']) expect(visible(text)).toBe(true);
-    expect(visible('Lower layers sit in front and can cover the ones above.')).toBe(true);
+    expect(visible('Lower layers sit in front and can cover the ones above. Text is always in front.')).toBe(true);
     expect(nodes(props => props.testID === 'unseen-v1-0')).toHaveLength(1);
     await press('Hide, Video 2');
     expect(nodes(props => props.testID === 'unseen-v1-0')).toHaveLength(0);
@@ -91,5 +101,5 @@ test('the media of the project is still one tap away under Layers', async () => 
     await open(film(clip('v1', 0, 90)));
     await press('Layers'); await press('Media');
     expect(visible('Shot v1')).toBe(true);
-    expect(visible('Lower layers sit in front and can cover the ones above.')).toBe(false);
+    expect(visible('Lower layers sit in front and can cover the ones above. Text is always in front.')).toBe(false);
 });

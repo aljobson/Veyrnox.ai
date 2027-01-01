@@ -9179,7 +9179,7 @@ export default {
   "editorSimple.photo": "照片",
   "editorSimple.video": "视频",
   "editorSimple.allLayers": "所有图层",
-  "editorSimple.layersHelp": "下方的图层显示在前面，可能会遮住上方的图层。",
+  "editorSimple.layersHelp": "下方的图层显示在前面，可能会遮住上方的图层。文字始终显示在最前面。",
   "editorSimple.covered": "被遮住",
   "editorSimple.coveredFully": "被前面的图层遮住",
   "editorSimple.coveredPartly": "部分被前面的图层遮住",

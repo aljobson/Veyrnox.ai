@@ -3,7 +3,8 @@ import { Seedance25EditorActions } from '../Seedance25Actions';
 import { MotionPanel } from './tools/MotionPanel'; import { MaskPanel } from './tools/MaskPanel';
 import { useMotionActions } from './tools/useMotionActions'; import { useMaskActions } from './tools/useMaskActions';
 import { captionTextEdit } from '../../lib/editorCaptionEdit';
-import { removeAndClose } from '../../lib/editorCloseGap';
+import { deletedWith, removeAndClose } from '../../lib/editorCloseGap';
+import { documentProblem } from '../../lib/editorDocumentGate';
 import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
 import { useTextActions } from './tools/useTextActions'; import { createSpeedActions } from './tools/useSpeedActions';
@@ -244,7 +245,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const timeline = timelineOf(document?.timeline);
     const beginTask = useSessionTask();
     const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris, session.generation, session.replacements);
-    const { unseen, learn } = useUnseenClips(timeline);
+    const { unseen, learn } = useUnseenClips(document?.timeline);
     const fontActions = useEditorFonts({ projectId, timeline, ready, beginImport, currentTimeline: () => timelineOf(currentDocument()?.timeline),
         applyTimeline: next => { const current = currentDocument(); return !current || current.project_id !== projectId ? { status: 'not-live' as const }
             : markDocument({ ...current, schema_version: 3, timeline: next }); } });
@@ -341,8 +342,9 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const clipCount = timeline.video.length + timeline.audio.length + timeline.text.length; const selectedGroup = selected?.groupId;
     const availableMedia = [...Object.values(timeline.media), ...projectAssets.filter((asset) => !Object.values(timeline.media).some((item) => item.assetSource?.assetId ===
         asset.assetSource?.assetId))];
-    const commitTimeline = (next: Timeline) => { const current = currentDocument() ?? document;
-        return markDocument({ ...current, schema_version: 3, timeline: invalidateChangedSemanticMasks(timelineOf(current.timeline), next) }); };
+    const documentWith = (next: Timeline) => { const current = currentDocument() ?? document;
+        return { ...current, schema_version: 3 as const, timeline: invalidateChangedSemanticMasks(timelineOf(current.timeline), next) }; };
+    const commitTimeline = (next: Timeline) => markDocument(documentWith(next));
     const applyTimeline = (next: Timeline) => commitTimeline(next).status === 'accepted';
     const applySceneCuts = () => {
         const frames = sceneRows.filter(row => row.ticked).map(row => row.frame), current = currentDocument();
@@ -411,13 +413,13 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const canMove = (direction: -1 | 1) => !!selection && !timeline.tracks.find((track) => track.id === clipAt(timeline, selection)?.trackId)?.locked && moveClip(timeline, selection, direction)
         !== null; const moveSelection = (direction: -1 | 1) => { const next = selection && canMove(direction) ? moveClip(timeline, selection, direction) : null;
         if (next) applyTimeline(next); };
-    const removeSelection = () => { const targets = selections.length ? selections : selection ? [selection] : []; if (!targets.length) return;
-        if (targets.some(target => timeline.tracks.some(track => track.id === clipAt(timeline, target)?.trackId && track.locked))) {
-            setProblem(t('editor.unlockoraddatrackfirst', { value1: selection?.track ?? 'video' })); return; }
+    const removeSelection = () => { const targets = deletedWith(timeline, selections.length ? selections : selection ? [selection] : []); if (!targets.length) return;
+        const held = targets.find(target => timeline.tracks.some(track => track.id === clipAt(timeline, target)?.trackId && track.locked));
+        if (held) { setProblem(t('editor.unlockoraddatrackfirst', { value1: held.track })); return; }
         // An extra track emptied by this delete goes with it (one undo step); the first track of each kind always stays.
         // The advanced view has its own Ripple choice. Everywhere else the film closes up where the clip was.
         const next = advanced ? pruneEmptiedExtraTracks(removeSelections(timeline, targets, ripple), targets.map(target => clipAt(timeline, target)?.trackId))
-            : removeAndClose(timeline, targets, { unseen, waveforms: timelineWaveforms });
+            : removeAndClose(timeline, targets, { unseen, waveforms: timelineWaveforms, accepts: film => documentProblem(documentWith(film)) === null });
         if (!applyTimeline(next)) return;
         setSelection(null); setSelections([]); };
     const duplicateSelection = () => { const result = duplicateSelections(timeline, selections.length ? selections : selection ? [selection] : [], advanced && ripple === 'all'); if (!result) return;

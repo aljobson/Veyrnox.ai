@@ -9529,7 +9529,7 @@ export default {
   "editorSimple.photo": "Фото",
   "editorSimple.video": "Видео",
   "editorSimple.allLayers": "Все слои",
-  "editorSimple.layersHelp": "Нижние слои находятся впереди и могут закрывать верхние.",
+  "editorSimple.layersHelp": "Нижние слои находятся впереди и могут закрывать верхние. Текст всегда находится впереди.",
   "editorSimple.covered": "Перекрыто",
   "editorSimple.coveredFully": "Перекрыто слоем впереди",
   "editorSimple.coveredPartly": "Частично перекрыто слоем впереди",

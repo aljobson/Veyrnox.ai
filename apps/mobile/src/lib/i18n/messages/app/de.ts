@@ -9297,7 +9297,7 @@ export default {
   "editorSimple.photo": "Foto",
   "editorSimple.video": "Video",
   "editorSimple.allLayers": "Alle Ebenen",
-  "editorSimple.layersHelp": "Untere Ebenen liegen vorn und können die darüber verdecken.",
+  "editorSimple.layersHelp": "Untere Ebenen liegen vorn und können die darüber verdecken. Text liegt immer ganz vorn.",
   "editorSimple.covered": "Verdeckt",
   "editorSimple.coveredFully": "Von einer Ebene davor verdeckt",
   "editorSimple.coveredPartly": "Teilweise von einer Ebene davor verdeckt",

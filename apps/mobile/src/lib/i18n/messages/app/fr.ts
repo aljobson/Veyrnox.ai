@@ -9415,7 +9415,7 @@ export default {
   "editorSimple.photo": "Photo",
   "editorSimple.video": "Vidéo",
   "editorSimple.allLayers": "Tous les calques",
-  "editorSimple.layersHelp": "Les calques du bas passent devant et peuvent couvrir ceux du dessus.",
+  "editorSimple.layersHelp": "Les calques du bas passent devant et peuvent couvrir ceux du dessus. Le texte passe toujours devant.",
   "editorSimple.covered": "Couvert",
   "editorSimple.coveredFully": "Couvert par un calque placé devant",
   "editorSimple.coveredPartly": "Couvert en partie par un calque placé devant",

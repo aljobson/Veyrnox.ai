@@ -23,7 +23,7 @@ export default {
     "editorSimple.photo": "Photo",
     "editorSimple.video": "Video",
     "editorSimple.allLayers": "All layers",
-    "editorSimple.layersHelp": "Lower layers sit in front and can cover the ones above.",
+    "editorSimple.layersHelp": "Lower layers sit in front and can cover the ones above. Text is always in front.",
     "editorSimple.covered": "Covered",
     "editorSimple.coveredFully": "Covered by a layer in front",
     "editorSimple.coveredPartly": "Partly covered by a layer in front",

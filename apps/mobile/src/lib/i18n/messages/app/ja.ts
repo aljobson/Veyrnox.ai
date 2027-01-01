@@ -9179,7 +9179,7 @@ export default {
   "editorSimple.photo": "写真",
   "editorSimple.video": "動画",
   "editorSimple.allLayers": "すべてのレイヤー",
-  "editorSimple.layersHelp": "下のレイヤーほど手前に表示され、上のレイヤーを隠すことがあります。",
+  "editorSimple.layersHelp": "下のレイヤーほど手前に表示され、上のレイヤーを隠すことがあります。テキストは常に一番手前に表示されます。",
   "editorSimple.covered": "隠れています",
   "editorSimple.coveredFully": "手前のレイヤーに隠れています",
   "editorSimple.coveredPartly": "一部が手前のレイヤーに隠れています",

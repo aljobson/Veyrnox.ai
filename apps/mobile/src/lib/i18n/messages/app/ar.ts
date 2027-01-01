@@ -9765,7 +9765,7 @@ export default {
   "editorSimple.photo": "صورة",
   "editorSimple.video": "فيديو",
   "editorSimple.allLayers": "كل الطبقات",
-  "editorSimple.layersHelp": "الطبقات السفلى تظهر في المقدمة وقد تغطي الطبقات التي فوقها.",
+  "editorSimple.layersHelp": "الطبقات السفلى تظهر في المقدمة وقد تغطي الطبقات التي فوقها. ويظهر النص دائمًا أمام بقية الطبقات.",
   "editorSimple.covered": "مغطى",
   "editorSimple.coveredFully": "مغطى بطبقة في المقدمة",
   "editorSimple.coveredPartly": "مغطى جزئيًا بطبقة في المقدمة",

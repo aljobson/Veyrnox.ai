@@ -9179,7 +9179,7 @@ export default {
   "editorSimple.photo": "사진",
   "editorSimple.video": "동영상",
   "editorSimple.allLayers": "모든 레이어",
-  "editorSimple.layersHelp": "아래쪽 레이어가 앞에 표시되며 위쪽 레이어를 가릴 수 있습니다.",
+  "editorSimple.layersHelp": "아래쪽 레이어가 앞에 표시되며 위쪽 레이어를 가릴 수 있습니다. 텍스트는 항상 맨 앞에 표시됩니다.",
   "editorSimple.covered": "가려짐",
   "editorSimple.coveredFully": "앞쪽 레이어에 가려짐",
   "editorSimple.coveredPartly": "앞쪽 레이어에 일부 가려짐",

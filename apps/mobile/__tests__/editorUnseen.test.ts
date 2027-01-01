@@ -47,6 +47,19 @@ describe('a picture that leaves room around it hides nothing', () => {
         expect(over({ transform: { rotation: 90, scale: 1.8 } }, TALL)).toEqual(whole);
         expect(over({ transform: { rotation: 90 } })).toEqual({});
     });
+    test('when a background of its own fades, is see-through or is still being revealed', () => {
+        const background: Clip['background'] = { type: 'solid', color: '#000000', blur: 18, mediaId: '' };
+        expect(over({ background }, TALL)).toEqual(whole);
+        expect(over({ background, transform: { opacity: .3 } }, TALL)).toEqual({});
+        expect(over({ background, keyframes: [{ frame: 0, x: .5, y: .5, scale: 1, rotation: 0, opacity: 0, easing: 'linear' }, { frame: 299, x: .5, y: .5, scale: 1, rotation: 0, opacity: 1, easing: 'linear' }] }, TALL)).toEqual({});
+        expect(over({ background, animation: { in: 'fade', out: 'none', duration: 30, offset: 0, span: 300 } }, TALL).v1[0].from).toBeGreaterThanOrEqual(29);
+        expect(over({ background, animation: { in: 'wipe-left', out: 'none', duration: 30, offset: 0, span: 300 } }, TALL).v1[0].from).toBeGreaterThanOrEqual(29);
+    });
+    test('when it is broken up into moving tiles, which leave strips between them', () => {
+        expect(over({ effect: { type: 'tiles', intensity: .8 } })).toEqual({});
+        expect(over({ effect: { type: 'tiles', intensity: 0 } })).toEqual(whole);
+        expect(over({ effect: { type: 'mono', intensity: 1 } })).toEqual(whole);
+    });
     test('when it is cropped to another shape', () => {
         expect(over({ crop: { x: .25, y: 0, width: .5, height: 1 } })).toEqual({});
     });

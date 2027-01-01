@@ -9415,7 +9415,7 @@ export default {
   "editorSimple.photo": "Foto",
   "editorSimple.video": "Vídeo",
   "editorSimple.allLayers": "Todas las capas",
-  "editorSimple.layersHelp": "Las capas de abajo van delante y pueden tapar las de arriba.",
+  "editorSimple.layersHelp": "Las capas de abajo van delante y pueden tapar las de arriba. El texto siempre va delante.",
   "editorSimple.covered": "Tapado",
   "editorSimple.coveredFully": "Tapado por una capa que está delante",
   "editorSimple.coveredPartly": "Tapado en parte por una capa que está delante",
