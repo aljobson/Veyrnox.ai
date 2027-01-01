@@ -209,9 +209,8 @@ function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) 
     if (value.length >= 20 && value.length <= 320) descriptions.push(value);
   }
   for (const match of references.matchAll(/\bdata-assistant-target\s*=\s*(['"])(.*?)\1/gi)) if (!match[2].includes('${')) targets.push(match[2]);
-  for (const match of references.matchAll(/\bhref\s*=\s*(['"])(\/[^'"]*)\1/gi)) links.push(match[2]);
-  // A link that carries the chosen plan (?plan=${id}) is indexed by its page, without the choice.
-  for (const match of references.matchAll(/\bhref\s*=\s*\{`(\/[\w/-]+)\?plan=\$\{[^}]+\}(#[\w-]+)?`\}/g)) links.push(match[1] + (match[2] ?? ''));
+  // In page order. A link that carries the chosen plan (?plan=${id}) is indexed by its page, without the choice.
+  for (const match of references.matchAll(/\bhref\s*=\s*(?:(['"])(\/[^'"]*)\1|\{`(\/[\w/-]+)\?plan=\$\{[^}]+\}(#[\w-]+)?`\})/gi)) links.push(match[2] ?? match[3] + (match[4] ?? ''));
 
   const cleanHeadings = unique(headings, Infinity);
   const cleanControls = unique(controls, Infinity);
