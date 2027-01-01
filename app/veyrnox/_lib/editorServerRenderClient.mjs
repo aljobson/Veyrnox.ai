@@ -56,7 +56,7 @@ const ERRORS = Object.freeze({
     editor_render_clip_limit: 'clips', editor_render_media_not_owned: 'ownership', editor_render_upload_incomplete: 'upload',
     insufficient_balance: 'balanceLow', rate_limited: 'rate', runner_submit_failed: 'submitFailed',
     render_invalid: 'invalid', invalid_render: 'invalid', editor_render_invalid_document: 'invalid',
-    render_too_large: 'tooLarge', render_refunded: 'refunded', editor_server_render_disabled: 'disabled',
+    render_too_large: 'tooLarge', render_sources_too_large: 'sourcesTooLarge', render_refunded: 'refunded', editor_server_render_disabled: 'disabled',
     not_enabled: 'disabled', preview_only: 'previewOnly', price_changed: 'priceChanged', job_finished: 'finished',
 });
 export function renderError(error) {

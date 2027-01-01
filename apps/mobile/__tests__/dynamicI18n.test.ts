@@ -73,6 +73,7 @@ const domains: Record<string, readonly string[]> = {
     'speech.example.{}': TTS_EXAMPLES.map((_, index) => String(index)),
     'speech.gender.{}': ['all', ...voiceGenderOptions()],
     'editorEditGate.{}': ['invalid', 'tooLarge'],
+    'editorLibrarySave.{}': ['saved', 'too-large', 'codec', 'full', 'offline', 'failed'],
     'editorExportRefusal.{}': ['speed', 'audio', 'motion', 'animation', 'colour', 'crop', 'effects', 'blend', 'background', 'masks', 'smart', 'transitions', 'text', 'captions', 'position', 'fonts', 'images', 'originalAudio', 'assets', 'groups', 'unknown'],
     'musicDiscover.mood.{}': ['all', 'Hip-hop', 'Rock', 'Jazz'],
     'musicAlbums.status.{}': ['draft', 'published', 'unpublished', 'blocked'],
