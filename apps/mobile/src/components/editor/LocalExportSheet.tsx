@@ -22,6 +22,7 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { ExportFootagePreview } from './ExportFootagePreview';
 import { EditorSheetHeader } from './EditorSheetHeader';
+import { confirmLibrarySave, LibrarySaveStatus, useLibrarySave } from './LocalExportLibrary';
 import { LocalExportStage } from './LocalExportStage';
 import { FinishedActions, FinishedVideo, usePublishTakesPhoneFiles } from './LocalExportFinished';
 import { Button as UiButton, Chip, Icon, Text as UiText } from '../ui';
@@ -30,18 +31,19 @@ import { optionalEditorMediaModule } from '../../lib/editorMedia/native';
 import { holdEditorWorker } from '../../lib/editorMedia/turns';
 import type { EditorServerExportResolution } from '../../lib/editorExportPreferences';
 
-type Props = { visible: boolean; api: Pick<ApiClient, 'request'>; account: string; projectId: string; revision: number; timeline: Timeline; canvas: Canvas;
+type Props = { visible: boolean; api: Pick<ApiClient, 'request'>; account: string; projectId: string; name?: string; revision: number; timeline: Timeline; canvas: Canvas;
     localMediaUris: Readonly<Record<string, string>>; onClose(): void; onCloud(resolution?: EditorServerExportResolution): void; onPublish?(): void; onPrepare(): Promise<number | null | 'failed'>;
     onCommit(credits: number): Promise<number | null>; onBeginDelivery?(): Promise<number | null>; deliveryKey?(): string | undefined; onFinalize(key?: string): Promise<number | null>; onCancel(key?: string): Promise<boolean> };
 type Phase = 'idle' | 'exporting' | 'verifying' | 'done' | 'error';
 type Output = 'video' | 'audio';
-// Where the fee of a paid export is. A file goes to Photos or the share sheet only when it is 'none' (nothing to pay) or 'settled'.
+// Where the fee of a paid export is. A file goes to Photos, the Library or the share sheet only when it is 'none' (nothing to pay) or 'settled'.
 // Once authorization starts, only the server can confirm whether the fee is still refundable.
 type Fee = 'none' | 'reserved' | 'asking' | 'begun' | 'settled';
 type ExportArtifact = Extract<EditorLocalExportResult, { ok: true }>['artifact'] | Extract<EditorAudioExportResult, { ok: true }>['artifact'];
 // Only the original account and project can reclaim a detached export. No UI,
 // session tokens or editor callbacks are needed once the in-flight work ends.
-type Delivery = { file: ExportArtifact; key?: string; credits: number; hand: 'save' | 'share';
+type Hand = 'save' | 'share' | 'library';
+type Delivery = { file: ExportArtifact; key?: string; credits: number; hand: Hand;
     state: 'reserved' | 'asking' | 'unknown' | 'reconciling' | 'refunded' | 'begun' | 'settled'; delivered: boolean; flight?: Promise<void> };
 const detached = new Map<string, Promise<Delivery | null>>();
 type ExportError = EditorExportSourceFailureCode | 'invalid-timeline' | 'unsupported-frame' | ReturnType<typeof editorExportMessage> | 'save-permission' | 'save-failed' | 'share-unavailable' | 'share-failed' | 'share-removed' | 'credit-check-failed' | 'credit-failed';
@@ -80,7 +82,7 @@ export function LocalExportSheet(props: Props) {
     return <ExportSession key={JSON.stringify([props.account, props.projectId])} {...props} />;
 }
 
-function ExportSession({ visible, api, account, projectId, revision, timeline, canvas, localMediaUris, onClose, onCloud, onPublish, onPrepare, onCommit,
+function ExportSession({ visible, api, account, projectId, name = '', revision, timeline, canvas, localMediaUris, onClose, onCloud, onPublish, onPrepare, onCommit,
     onBeginDelivery = async () => revision, deliveryKey, onFinalize, onCancel }: Props) {
     const insets = useOptionalSafeAreaInsets();
     const beginSessionTask = useSessionTask();
@@ -108,12 +110,13 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
     const onPhone = phoneResolutions(limits), resolution: LocalExportResolution = stillsOnPhone && !onPhone.includes(chosenResolution) ? '720p' : chosenResolution;
     const chosenSize = selectedLocalExportDimensions(canvas, resolution), outputSize = onPhone.includes(resolution) ? fitExportSize(chosenSize, limits) : chosenSize;
     const [frameRate, setFrameRate] = useState<LocalExportFrameRate>([24, 25, 30, 60].includes(timeline.fps) ? timeline.fps as LocalExportFrameRate : 30);
-    const [autoSave, setAutoSave] = useState(true), [saved, setSaved] = useState(false), [saving, setSaving] = useState(false), [confirming, setConfirming] = useState(false);
+    const [autoSave, setAutoSave] = useState(true), [saved, setSaved] = useState(false), [savingPhoto, setSaving] = useState(false), [confirming, setConfirming] = useState(false);
     const [pendingCredits, setPendingCredits] = useState<number | null>(null);
+    const library = useLibrarySave(api, artifact?.kind === 'mp4' ? artifact : null, name), saving = savingPhoto || library.saving;
     const exportIdentity = `${projectId}:${revision}`;
     const contentIdentity = useMemo(() => JSON.stringify([timeline, canvas]), [timeline, canvas]);
     const controller = useRef<AbortController | null>(null), starting = useRef(false), mounted = useRef(true), latestArtifact = useRef(artifact), lastIdentity = useRef(exportIdentity),
-        lastContentIdentity = useRef(contentIdentity), saveToken = useRef(0), fee = useRef<Fee>('none'), wanted = useRef<'save' | 'share'>('save'), content = useRef({ timeline, canvas }); latestArtifact.current = artifact; content.current = { timeline, canvas };
+        lastContentIdentity = useRef(contentIdentity), saveToken = useRef(0), fee = useRef<Fee>('none'), wanted = useRef<Hand>('save'), content = useRef({ timeline, canvas }); latestArtifact.current = artifact; content.current = { timeline, canvas };
     const releaseArtifact = (value: ExportArtifact) => value.kind === 'wav' ? Promise.resolve(releaseWavArtifact(value))
         : editorMediaArtifacts.release(projectId, value.artifactId).then(() => undefined);
     const scope = JSON.stringify([account, projectId]);
@@ -278,13 +281,14 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
             await Sharing.shareAsync(target.uri, { mimeType });
         } catch { setError('share-failed'); }
     };
-    const deliver = async (target: ExportArtifact, hand: 'save' | 'share', sessionCurrent = beginSessionTask().current) => {
+    const libraryFile = async (target: ExportArtifact) => { const job = delivery.current; if (await library.save(target) && job) job.delivered = true; };
+    const deliver = async (target: ExportArtifact, hand: Hand, sessionCurrent = beginSessionTask().current) => {
         if (!mounted.current || latestArtifact.current !== target || delivery.current?.flight || !sessionCurrent()) return;
         wanted.current = hand;
         const job = delivery.current;
         const run = async () => {
             if (!await settle(target, sessionCurrent) || !mounted.current || latestArtifact.current !== target || !sessionCurrent()) return;
-            await (hand === 'save' ? saveFile(target, sessionCurrent) : shareFile(target));
+            await (hand === 'save' ? saveFile(target, sessionCurrent) : hand === 'library' ? libraryFile(target) : shareFile(target));
         };
         if (!job) return run();
         job.hand = hand; job.flight = run();
@@ -402,7 +406,8 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
     const retry = async () => { const kept = latestArtifact.current; if (kept && !confirming) await deliver(kept, wanted.current); };
     const save = async () => { if (!artifact || artifact.kind !== 'mp4' || saving) return; setError(null); await deliver(artifact, 'save'); };
     const share = async () => { if (!artifact || saving) return; if (fee.current !== 'none') setError(null); await deliver(artifact, 'share'); };
-    // A paid file that has not reached Photos or the share sheet yet is never thrown away for a new export.
+    const keepInLibrary = () => { if (!artifact || saving || library.refuses(artifact)) return; confirmLibrarySave(() => { setError(null); void deliver(artifact, 'library'); }); };
+    // A paid file that has not reached Photos, the Library or the share sheet yet is never thrown away for a new export.
     const canExportAgain = !saving && (delivery.current?.delivered ?? fee.current === 'none');
     const exportAgain = () => {
         if (!canExportAgain || locked()) return;
@@ -462,11 +467,13 @@ function ExportSession({ visible, api, account, projectId, revision, timeline, c
             {artifact.kind === 'mp4' ? <LocalExportStage canvas={canvas} percent={null}>{pendingCredits === null ? <FinishedVideo uri={artifact.uri} label={t('editorServerExport.done')} /> : <ExportFootagePreview timeline={timeline} frame={0} api={api} localMediaUris={localMediaUris} style={StyleSheet.absoluteFill} />}</LocalExportStage> : null}
             <UiText variant="body" style={styles.centered}>{t('editorLocalExport.done', { format, size: formatNumber(artifact.size / 1_000_000, 1) })}</UiText>
             {artifact.kind === 'wav' ? <Text style={styles.help}>{t('editorParity.shareWavHelp')}</Text>
-                : saving || saved ? <UiText variant="body" style={styles.centered}>{t(saving ? 'editorLocalExport.saving' : 'editorLocalExport.saved')}</UiText> : null}
+                : savingPhoto || saved ? <UiText variant="body" style={styles.centered}>{t(savingPhoto ? 'editorLocalExport.saving' : 'editorLocalExport.saved')}</UiText> : null}
+            <LibrarySaveStatus library={library} />
             {canPublish ? <UiText variant="body" style={styles.centered}>{t('editorLocalExport.publishHint')}</UiText> : null}
             <FinishedActions actions={[
                 ...(canPublish ? [{ icon: 'broadcast' as const, text: t('tabs.publish'), label: t('tabs.publish'), main: true, disabled: saving, onPress: publish }] : []),
                 ...(artifact.kind === 'mp4' && !saved && !saving ? [{ icon: 'arrowDown' as const, text: t('musicExport.save'), label: t('editorLocalExport.save'), main: true, onPress: () => void save() }] : []),
+                ...(library.offered && library.step?.result !== 'saved' ? [{ icon: 'folder' as const, text: t('tabs.library'), label: t('editorLibrarySave.save'), disabled: saving, onPress: keepInLibrary }] : []),
                 { icon: 'send', text: t('cinema.share.share'), label: t('editorServerExport.share'), disabled: saving, onPress: () => void share() },
                 ...(canExportAgain ? [{ icon: 'swap' as const, text: t('editorLocalExport.again'), label: t('editorLocalExport.again'), onPress: exportAgain }] : []),
             ]} /></> : null}

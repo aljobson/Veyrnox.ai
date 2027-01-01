@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, Text as NativeText, useWindowDimension
 import type { ApiClient, ClientTask } from '../../lib/api';
 import { touchTarget } from '../../lib/a11y';
 import { editorPreviewPlan, LEGACY_EDITOR_PREVIEW_CAPABILITIES, type EditorPreviewPlan } from '../../lib/editorPreviewPlan';
-import { cutsPassed, inDrawingOrder, isPlayable, nearsEnd, upcomingStarts, visualsAt, withHeld, withUpcoming, type PreviewLayer } from '../../lib/editorUpcomingVisuals';
+import { cutsPassed, inDrawingOrder, isPlayable, nearsEnd, upcomingStarts, visualsAt, withHeld, withinOpenVideoLimit, withUpcoming, type PreviewLayer } from '../../lib/editorUpcomingVisuals';
 import { canShowLiveLook } from '../../lib/editorLiveLook';
 import { livePreviewDiffers } from '../../lib/editorLivePreview';
 import { editorVideoGain } from '../../lib/editorPreview';
@@ -92,7 +92,8 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
     const onDrawn = useCallback((clipId: string, ready: boolean) => setDrawn(current => current.has(clipId) === ready ? current
         : new Set(ready ? [...current, clipId] : [...current].filter(id => id !== clipId))), []);
     const waiting = upcoming.reduce(withUpcoming, active.map((visual): PreviewLayer => ({ visual, standby: false })));
-    const layers = inDrawingOrder(timeline, playing && !onPreviewReady ? withHeld(timeline, frame, waiting, drawn) : waiting);
+    const layers = inDrawingOrder(timeline, withinOpenVideoLimit(timeline, playing && !onPreviewReady ? withHeld(timeline, frame, waiting, drawn) : waiting));
+    const leftOut = active.some(({ clip }) => !layers.some(({ visual }) => visual.clip.id === clip.id));
     const prevPlayingRef = useRef(playing);
     const surfaceRef = useRef({ active: surfaceActive, pending: false, reportedPending: false, onTextPending, onTextTimeout });
     surfaceRef.current.active = surfaceActive;
@@ -137,7 +138,7 @@ export function PlaybackPreview({ frameStore: sessionFrames, timeline, api, play
     const showSoundFailure = soundReady && failedSounds.length > 0;
     useAnnouncement(surfaceActive && showUnavailable ? t('editor.previewunavailable') : showSoundFailure ? t('editorAudioTools.prepareFailed') : null);
     const approximate = exactDisplay ? !exactDisplay.exact
-        : livePreviewDiffers(plan, timeline, { coloursVideo: canShowLiveLook() && !onPreviewReady, textScale, fontReady });
+        : leftOut || livePreviewDiffers(plan, timeline, { coloursVideo: canShowLiveLook() && !onPreviewReady, textScale, fontReady });
     return <View style={StyleSheet.absoluteFill} onLayout={({nativeEvent:{layout:{width,height}}})=>setCanvas({width,height})}>
         {exactDisplay ? <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel={editorPreviewAccessibilityLabel(plan)} style={StyleSheet.absoluteFill} /> : null}
         <View pointerEvents="none" accessible={false} accessibilityElementsHidden={Boolean(exactDisplay)}

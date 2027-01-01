@@ -454,7 +454,7 @@ export async function presignGetUrl(key, expiresSeconds, cfg, { downloadFilename
  * R2 keys are random UUIDs under a `user_id` prefix (CLAUDE.md).
  * Returns { url, expires, contentType } or throws for config errors.
  */
-export async function presignPutUrl(key, contentType, expiresSeconds, cfg, sizeBytes) {
+export async function presignPutUrl(key, contentType, expiresSeconds, cfg, sizeBytes, maxBytes = 100 * 1024 * 1024) {
     if (!isConfigured(cfg)) {
         throw new Error('R2 not configured');
     }
@@ -465,7 +465,7 @@ export async function presignPutUrl(key, contentType, expiresSeconds, cfg, sizeB
     if (!ct) throw new Error('contentType required');
 
     const strict = sizeBytes !== undefined;
-    if (strict && (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 100 * 1024 * 1024)) throw new Error('invalid upload size');
+    if (strict && (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > maxBytes)) throw new Error('invalid upload size');
     const signedHeaders = strict ? 'content-length;content-type;host;if-none-match' : 'content-type;host';
     const canonicalHeaders = (strict ? `content-length:${sizeBytes}\n` : '') + `content-type:${ct}\nhost:${endpointHost(cfg)}\n` + (strict ? 'if-none-match:*\n' : '');
     const expires = Math.max(60, Math.min(900, expiresSeconds | 0));

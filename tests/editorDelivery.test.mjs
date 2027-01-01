@@ -64,12 +64,13 @@ test('destination readiness uses actual media support, deployment readiness, con
     for (const key of ['instagram', 'facebook', 'tiktok']) assert.equal(editorDestinations({ ...data, networks: [{ key, available: true }], accounts: [{ network: key, status: 'active', publishingEnabled: true }] }).find(n => n.key === key).ready, false);
 });
 
-test('a saved 4K export of up to 50 MiB can be prepared for posting; a larger one is refused before any download', async () => {
+test('a saved export of up to 50 MiB can be prepared for posting; a larger one says so before any download', async () => {
     const { loadSavedRender } = await import('../app/veyrnox/_lib/editorSavedRender.mjs');
     const load = size_bytes => loadSavedRender(async () => ({ url: 'https://fb18d9f7052afbea5a5e0eae69948af2.eu.r2.cloudflarestorage.com/edit?signature=test',
         mime_type: 'video/mp4', size_bytes, sha256: 'a'.repeat(64) }), { id }, { fetchBytes: async () => { throw new Error('download started'); } });
     await assert.rejects(load(50 * 1024 * 1024), /download started/);
-    await assert.rejects(load(50 * 1024 * 1024 + 1), /metadata is invalid/);
+    await assert.rejects(load(50 * 1024 * 1024 + 1), /too large to use here. Download it instead/);
+    await assert.rejects(load(0), /metadata is invalid/);
 });
 
 test('saved render handoff uses a fresh owned R2 link and verifies exact bytes before posting preparation', async () => {

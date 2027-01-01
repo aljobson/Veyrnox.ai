@@ -125,6 +125,23 @@ test('upload reservations must have matching stored bytes before debit; held sou
     assert.equal((await w.handlers.create(request({ document: d, label: 'Held upload' }))).status, 403);
     assert.equal(urls, 0); assert.equal(w.counts().debits, 0);
 });
+test('a source the renderer would refuse is refused before the charge, and no link to it is made', async () => {
+    const MiB = 1024 * 1024, d = doc();
+    for (const [size, status] of [[100 * MiB, 202], [100 * MiB + 1, 400]]) {
+        const w = world(), rpc = w.deps.rpc, sign = w.deps.signGet; let urls = 0;
+        w.deps.signGet = async key => { urls++; return sign(key); };
+        w.deps.rpc = async (name, args) => { const row = await rpc(name, args); return name === 'server_render_source' ? { ...row, size_bytes: size } : row; };
+        const response = await w.handlers.create(request({ document: d, label: 'Large source' }));
+        assert.equal(response.status, status); assert.equal(w.counts().debits, status === 202 ? 1 : 0);
+        if (status === 400) { assert.equal((await response.json()).error, 'render_too_large'); assert.equal(urls, 0); }
+    }
+    const many = doc(), [first] = Object.values(many.timeline.media).filter(m => m.kind === 'video');
+    for (let n = 0; n < 5; n++) { const mediaId = `j-${crypto.randomUUID()}`; many.timeline.media[mediaId] = { ...first, id: mediaId }; }
+    const w = world(), rpc = w.deps.rpc;
+    w.deps.rpc = async (name, args) => { const row = await rpc(name, args); return name === 'server_render_source' ? { ...row, size_bytes: 100 * MiB } : row; };
+    assert.equal((await w.handlers.create(request({ document: many, label: 'Large together' }))).status, 400);
+    assert.equal(w.counts().debits, 0);
+});
 test('a full cleanup backlog cannot crowd live jobs out of recovery', async () => {
     const old = globalThis.fetch, queries = [];
     globalThis.fetch = async input => {

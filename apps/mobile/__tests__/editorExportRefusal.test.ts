@@ -12,7 +12,7 @@ test.each(advanced)('%s names its tool without internal codes', feature => {
     expect(exportError(new ApiError(422, 'editor_render_unsupported', { feature }))).toBe(message);
 });
 test.each([undefined, null, 'unknown', {}, 42])('unknown %s is plain and generic', feature => {
-    expect(exportRefusal(feature)).toBe("Phone export can't include one of this project's edits yet.");
+    expect(exportRefusal(feature)).toBe("Cloud export can't include one of this project's edits yet.");
 });
 test.each('multiple_tracks track_visibility overlapping_clips source_aspect schemaVersion canvas.frame_rate'.split(' '))('structural %s wording stays unchanged', feature => {
     expect(exportError(new ApiError(422, 'editor_render_unsupported', { feature }))).toBe(`${t('editorServerExport.unsupported')} ${exportFeature(feature)}`);
@@ -23,5 +23,10 @@ test.each(['clip', 'sequence'])('%s background has the same unambiguous message'
     tl.video = [{ id: 'v1', mediaId: 'm', start: 0, in: 0, len: 90, volume: 1, transition: 0, trackId: 'video-0' }];
     if (kind === 'sequence') tl.background = '#ffffff'; else Object.assign(tl.video[0], { background: { color: '#ffffff' } });
     const result = translateEditorRender(tl); expect(result).toMatchObject({ error: 'editor_render_unsupported', feature: 'background' });
-    expect(exportError(new ApiError(422, 'editor_render_unsupported', { feature: 'feature' in result ? result.feature : undefined }))).toBe("Phone export can't include custom backgrounds yet.");
+    expect(exportError(new ApiError(422, 'editor_render_unsupported', { feature: 'feature' in result ? result.feature : undefined }))).toBe("Cloud export can't include custom backgrounds yet.");
+});
+// The refusal comes from the cloud, and sending the person away from the phone export would send them the wrong way.
+test('no refusal blames the phone, and the transitions one says what works and where to go', () => {
+    for (const feature of advanced) expect(exportRefusal(feature)).not.toMatch(/phone/i);
+    expect(exportRefusal('transitionType')).toBe('4K and cloud exports only support the Dissolve transition, so export on this device in 1080p to keep the others.');
 });
