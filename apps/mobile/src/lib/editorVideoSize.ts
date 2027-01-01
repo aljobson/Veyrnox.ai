@@ -1,10 +1,10 @@
 import { createVideoPlayer, type VideoPlayer } from 'expo-video';
 
-const MAX_SIDE = 720;
+const MAX_SIDE = 720; // enough to read the shape
 
 // The size comes from a picture of the video, not from its track: a phone recording is often stored sideways with a
 // rotation, and only the picture is upright.
-export function probeVideoSize(uri: string, timeoutMs = 8000): Promise<{ width: number; height: number } | null> {
+export function probeVideoSize(uri: string, timeoutMs = 8000, maxSide = MAX_SIDE): Promise<{ width: number; height: number } | null> {
     return new Promise(resolve => {
         let player: VideoPlayer | undefined, finished = false, asked = false;
         const subscriptions: { remove(): void }[] = [];
@@ -19,7 +19,7 @@ export function probeVideoSize(uri: string, timeoutMs = 8000): Promise<{ width: 
         const measure = () => {
             if (asked || !player) return;
             asked = true;
-            player.generateThumbnailsAsync([0], { maxWidth: MAX_SIDE, maxHeight: MAX_SIDE }).then(([picture]) => finish(picture ?? null), () => finish(null));
+            player.generateThumbnailsAsync([0], { maxWidth: maxSide, maxHeight: maxSide }).then(([picture]) => finish(picture ?? null), () => finish(null));
         };
         const timer = setTimeout(() => finish(null), timeoutMs);
         try {

@@ -74,7 +74,7 @@ export async function fetchClipLength(api: ApiClient, jobId: string): Promise<nu
 }
 
 // The video's width / height from GET /api/v1/jobs/:id/media-info, or null on any failure (the server checks again).
-export async function fetchClipDimensions(api: Pick<ApiClient, 'request'>, jobId: string): Promise<{ width: number; height: number } | null> {
+export async function fetchClipDimensions(api: ApiClient, jobId: string): Promise<{ width: number; height: number } | null> {
     try {
         const res = await api.request<{ width: number; height: number } | null>(`/api/v1/jobs/${encodeURIComponent(jobId)}/media-info`);
         return res && shapeValue(res.width, res.height) ? { width: res.width, height: res.height } : null;

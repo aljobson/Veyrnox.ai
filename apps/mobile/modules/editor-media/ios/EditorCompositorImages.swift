@@ -48,6 +48,10 @@ extension EditorCompositor {
   /// The greatest size of one prepared picture. A normal picture stays below it; a very long and thin one is
   /// prepared smaller and then stretched to its place.
   static let maximumPixels = 8 * 1024 * 1024
+  /// A 4K picture filled by a photo of another shape needs more than that, and gets it where the photo has the detail.
+  static func preparedPixels(source: CGSize, output: Int) -> Int {
+    max(maximumPixels, min(2 * output, Int(source.width * source.height)))
+  }
   static func bounded(_ width: CGFloat, _ height: CGFloat, maximum: Int = maximumPixels) -> (width: Int, height: Int) {
     let scale = min(1, (CGFloat(maximum) / (width * height)).squareRoot(), 16_384 / max(width, height))
     return (max(1, Int((width * scale).rounded(.down))), max(1, Int((height * scale).rounded(.down))))

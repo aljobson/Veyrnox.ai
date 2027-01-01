@@ -6,11 +6,12 @@ import { t } from '../src/lib/i18n';
 const LIBRARY = 'j-11111111-1111-4111-8111-111111111111';
 const timeline = { fps: 30, media: { [LIBRARY]: { id: LIBRARY, kind: 'video', frames: 90 } }, tracks: [],
     video: [{ id: 'v1', mediaId: LIBRARY, start: 0, in: 0, len: 90, trackId: 'video-0' }] } as never;
+const NO_FILES = {};
 const SIZES = { '720p': [1280, 720], '4K': [3840, 2160] } as const;
 let root: Root;
 const shows = (sizeName: string) => root.container.queryAll(node => node.children.includes(t('editorParity.softClips', { size: sizeName }))).length > 0;
 const show = async (api: { request: jest.Mock }, sizeName: keyof typeof SIZES) => act(async () => root.render(
-    <SoftClipsNote api={api as never} timeline={timeline} width={SIZES[sizeName][0]} height={SIZES[sizeName][1]} sizeName={sizeName} />));
+    <SoftClipsNote api={api as never} timeline={timeline} localMediaUris={NO_FILES} width={SIZES[sizeName][0]} height={SIZES[sizeName][1]} sizeName={sizeName} />));
 
 beforeEach(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); });
 afterEach(async () => act(async () => root.unmount()));

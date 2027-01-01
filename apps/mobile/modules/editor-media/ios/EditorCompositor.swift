@@ -197,7 +197,7 @@ enum EditorCompositor {
     let ratio = fit == "cover" ? max(CGFloat(width) / pixels.width, CGFloat(height) / pixels.height)
       : min(CGFloat(width) / pixels.width, CGFloat(height) / pixels.height)
     let size = CGSize(width: max(1, (pixels.width * ratio).rounded()), height: max(1, (pixels.height * ratio).rounded()))
-    let prepared = bounded(size.width, size.height)
+    let prepared = bounded(size.width, size.height, maximum: preparedPixels(source: pixels.size, output: width * height))
     guard let scaled = resized(image, part: pixels, width: prepared.width, height: prepared.height) else {
       throw EditorMediaFailure.result(.corruptMedia, "compositor-resize-failed")
     }

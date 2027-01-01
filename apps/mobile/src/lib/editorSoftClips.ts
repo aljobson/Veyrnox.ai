@@ -1,5 +1,4 @@
-import type { ApiClient } from './api';
-import { fetchClipDimensions } from './clipEdit';
+import { evaluatedTransform } from '../../../../app/veyrnox/_lib/editorAnimation.mjs';
 import type { Clip, Media, Timeline } from './nativeEditorModel';
 
 export type PictureSize = { readonly width: number; readonly height: number };
@@ -12,10 +11,14 @@ const sizeIn = (media: Media): PictureSize | null => {
     return width > 0 && height > 0 ? { width, height } : null;
 };
 
+/** The most a clip is zoomed in, with its keyframes read as the export reads them. */
+const largestScale = (clip: Clip) => Math.max(...[0, ...(clip.keyframes ?? []).map(keyframe => keyframe.frame)]
+    .map(frame => Number(evaluatedTransform(clip, frame, false).scale)));
+
 const isSoft = (clip: Clip, source: PictureSize, output: PictureSize) => {
     const width = source.width * (clip.crop?.width ?? 1), height = source.height * (clip.crop?.height ?? 1);
     const fitted = (clip.fit === 'cover' ? Math.max : Math.min)(output.width / width, output.height / height);
-    return fitted * (clip.transform?.scale ?? 1) > MOST_ENLARGED;
+    return fitted * largestScale(clip) > MOST_ENLARGED;
 };
 
 /** The videos and photos that people see, each with its file. Drawn shapes have no size of their own. */
@@ -26,10 +29,6 @@ function shownClips(timeline: Timeline): { clip: Clip; media: Media }[] {
         return media && ['video', 'image'].includes(media.kind ?? '') && !hidden.has(clip.trackId ?? '') ? [{ clip, media }] : [];
     });
 }
-
-/** The real size of a Library video, whose project entry has none. */
-export const libraryClipSize = (api: Pick<ApiClient, 'request'>, media: Media): Promise<PictureSize | null> =>
-    media.kind === 'video' && media.id.startsWith('j-') ? fetchClipDimensions(api, media.id.slice(2)) : Promise.resolve(null);
 
 /**
  * True when a clip has to be enlarged so much that it looks soft in this export. Sizes that the project already

@@ -1,4 +1,4 @@
-import { hasSoftClips, libraryClipSize } from '../src/lib/editorSoftClips';
+import { hasSoftClips } from '../src/lib/editorSoftClips';
 import type { Clip, Media, Timeline } from '../src/lib/nativeEditorModel';
 
 const UHD = { width: 3840, height: 2160 }, HD = { width: 1280, height: 720 };
@@ -29,6 +29,14 @@ test('how large the clip is drawn counts, not only its file', async () => {
     expect(await at({ fit: 'cover' }, UHD, { width: 2160, height: 3840 })).toBe(true); // the same clip filling it
 });
 
+test('a zoom made with keyframes counts as the export draws it', async () => {
+    const zoomed = (scales: number[], base = 1) => hasSoftClips(project([media('l-1', UHD)], [{ mediaId: 'l-1', transform: { scale: base },
+        keyframes: scales.map((scale, index) => ({ frame: index * 30, scale })) }]), UHD, unread);
+    expect(await zoomed([1, 3, 1])).toBe(true); // it starts and ends sharp
+    expect(await zoomed([1, 1.2])).toBe(false);
+    expect(await zoomed([1, 1], 2)).toBe(false); // keyframes take the place of the base zoom
+});
+
 test('hidden rows, drawn shapes and sizes that nobody knows say nothing', async () => {
     expect(await hasSoftClips(project([media('l-1', HD)], [{ mediaId: 'l-1', trackId: 'video-1' }], 'video-1'), UHD, unread)).toBe(false);
     expect(await hasSoftClips(project([media('g-1', { width: 512, height: 512 }, 'graphic')]), UHD, unread)).toBe(false);
@@ -45,12 +53,4 @@ test('a Library clip is measured once, and measuring ends at the first soft one'
     expect(sharp).toHaveBeenCalledTimes(2);
     expect(await hasSoftClips(project([media(LIBRARY)]), UHD, sharp, () => true)).toBe(false);
     expect(sharp).toHaveBeenCalledTimes(2);
-});
-
-test('the real size of a Library video comes from the server, and nothing else is asked', async () => {
-    const request = jest.fn().mockResolvedValue({ seconds: 8, ...HD }), api = { request } as never;
-    expect(await libraryClipSize(api, media(LIBRARY))).toEqual(HD);
-    expect(request).toHaveBeenCalledWith(`/api/v1/jobs/${LIBRARY.slice(2)}/media-info`);
-    for (const other of [media('l-1'), media(LIBRARY, {}, 'image')]) expect(await libraryClipSize(api, other)).toBeNull();
-    expect(request).toHaveBeenCalledTimes(1);
 });

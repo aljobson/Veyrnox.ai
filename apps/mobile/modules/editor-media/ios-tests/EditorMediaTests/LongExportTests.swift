@@ -209,16 +209,17 @@ final class LongExportTests: EditorMediaTestCase {
   }
 
   /// Columns of one pixel, black and white in turn: a picture that was made smaller on the way turns grey.
+  /// The third is the shape of a phone's photo, which is larger than the part of it that shows.
   func testA4KPictureKeepsEveryPixel() throws {
-    for (width, height) in [(3840, 2160), (2160, 3840)] {
+    for (width, height, tall) in [(3840, 2160, 2160), (2160, 3840, 3840), (3840, 2160, 2880)] {
       var lines = Data([0, 0, 0, 255, 255, 255, 255, 255])
-      while lines.count < width * height * 4 { lines.append(lines) }
-      let source = try still("lines-\(width).png", XCTUnwrap(CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+      while lines.count < width * tall * 4 { lines.append(lines) }
+      let source = try still("lines-\(width)-\(tall).png", XCTUnwrap(CGImage(width: width, height: tall, bitsPerComponent: 8, bitsPerPixel: 32,
         bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
         provider: XCTUnwrap(CGDataProvider(data: lines as CFData)), decode: nil, shouldInterpolate: false, intent: .defaultIntent)))
       let result = try render([visual("picture", ["fit": "cover"])], sources: ["picture": source], width: width, height: height)
       let row = (0..<8).map { result.pixel((Double(width / 2 + $0) + 0.5) / Double(width), 0.5).red }
-      for (index, level) in row.enumerated() { XCTAssertEqual(level, index % 2 * 255, accuracy: 2, "\(width)x\(height), \(row)") }
+      for (index, level) in row.enumerated() { XCTAssertEqual(level, index % 2 * 255, accuracy: 2, "\(width)x\(tall) in \(width)x\(height), \(row)") }
     }
   }
 
