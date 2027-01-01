@@ -5,6 +5,8 @@ import { BLENDS } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { TITLE_STYLES } from '../../../app/veyrnox/_lib/editorPresets.mjs';
 import { TEXT_FONTS } from '../../../app/veyrnox/_lib/editorTextStyle.mjs';
 import { captionsLook, captionTextEdit, treatAsCaptions, wordsDistribute } from '../src/lib/editorCaptionEdit';
+import { removeAndClose } from '../src/lib/editorCloseGap';
+import { uncoveredStretches, unseenClips } from '../src/lib/editorUnseen';
 import { insertMediaAt } from '../src/lib/editorInsertMedia';
 import { backgroundSet, blendSet, colourSet, cropSet, effectSet, filterSet, transitionSet } from '../src/lib/editorLookEdit';
 import { maskShape, motionKeyAdd, motionKeysClear, motionPresetApply, parameterKeyAdd, transformEdit } from '../src/lib/editorMotionEdit';
@@ -52,6 +54,8 @@ const EDITS: Record<string, Edit> = {
     insert: (tl, _, r) => insertMediaAt(tl, r.pick(files), r.whole(0, framesIn(tl) + 60), undefined, r.pick(['refuse', 'next'] as const)),
     title: (tl, _, r) => titlePresetInsert(tl, r.pick(TITLE_STYLES).name, r.whole(0, framesIn(tl)), 'Hello there world'),
     split: (tl, c, r) => splitClip(tl, c, frameIn(tl, c, r)),
+    removeAndClose: (tl, c, r) => removeAndClose(tl, r.chance(.3) && tl.video.length ? [c, { track: 'video', id: r.pick(tl.video).id }] : [c],
+        { unseen: unseenClips(tl, Object.fromEntries(Object.keys(tl.media).map(id => [id, { width: 16, height: 9 }]))), waveforms: {} }),
     remove: (tl, c, r) => removeSelections(tl, [c], ripple(r)),
     duplicate: (tl, c, r) => duplicateSelections(tl, [c], r.chance(.3)),
     trim: (tl, c, r) => trimItem(tl, c, r.pick(['in', 'out'] as const), r.whole(-120, 120), r.chance(.5), r.whole(0, framesIn(tl)), ripple(r)),
@@ -107,6 +111,16 @@ function fault(before: Timeline, after: Timeline, r: Random): string | null {
     return null;
 }
 
+/** A delete that closes up leaves no more black in the film than there was, and sends nothing later. A locked clip keeps its place, and a freeze frame always gives its own row back the time it took. */
+function leavesGap(before: Timeline, after: Timeline): boolean {
+    const black = ({ tracks, video }: Timeline) => {
+        const shown = video.filter(clip => tracks.some(track => track.id === clip.trackId && !track.hidden));
+        return uncoveredStretches([{ from: 0, to: Math.max(0, ...shown.map(({ start, len }) => start + len)) }], shown.map(({ start, len }) => ({ from: start, to: start + len }))).reduce((sum, { from, to }) => sum + to - from, 0);
+    };
+    const held = before.video.some(clip => before.tracks.some(track => track.id === clip.trackId && track.locked) || clip.freezeFrame !== undefined && !clipAt(after, { track: 'video', id: clip.id }));
+    return !held && black(after) > black(before) || everything(before).some(chosen => (clipAt(after, chosen)?.start ?? 0) > clipAt(before, chosen)!.start);
+}
+
 /** Other edits may leave clips over each other (a paste, a slowed clip); moving one never may. */
 function landsOnAnother(timeline: Timeline, { track, id }: Selection): boolean {
     const clip = clipAt(timeline, { track, id })!;
@@ -124,7 +138,8 @@ function attack(seed: number, used: Map<string, number>): string[] {
         try {
             const next = timelineFrom(EDITS[name](timeline, chosen, r));
             if (!next || next === timeline) continue;
-            const wrong = fault(timeline, next, r) ?? (['move', 'drop'].includes(name) && landsOnAnother(next, chosen) ? 'lands on another clip' : null);
+            const wrong = fault(timeline, next, r) ?? (['move', 'drop'].includes(name) && landsOnAnother(next, chosen) ? 'lands on another clip' : null)
+                ?? (name === 'removeAndClose' && leavesGap(timeline, next) ? 'leaves a gap' : null);
             if (wrong) return [`seed ${seed} step ${step} ${name}: ${wrong} | ${trail.slice(-4).join(' ')}`];
             used.set(name, (used.get(name) ?? 0) + 1);
             if (!validateSequence(next)) timeline = frozen(next);

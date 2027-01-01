@@ -25,3 +25,15 @@ Verification covers pure timecode and timeline maths, source lengths, responder 
 - **Rows out of sight.** Two or three rows fit on a phone. A clip held at the top or bottom edge scrolls the rows, and a new row, or the row of the clip just picked, added or moved, is scrolled into view. Other edits leave the rows where they are.
 - **Sound row.** A video with sound shows it on a line under the picture. It is the same clip, drawn twice: a touch on either picks or moves both, and the saved project does not change. The line goes when the file has no sound track, when the sound was moved off the picture, and on a freeze frame. Android cannot tell a file without sound yet, so its line stays there, flat.
 - **The + on a row** asks where from in both views: this device, cloud storage through Files, or the Library. A video can be added from a sound or text row and goes on a video row.
+
+## Amendment (2027-01-01): a delete closes the film up, covered clips say so, All layers lists the layers
+
+On a real phone, clips put together in the Editor looked as if they did not play. Two lay behind a clip on a lower row, which is drawn in front, and a delete had left black in the film. Nothing on the timeline showed either.
+
+- **Delete closes up.** In the simple view a delete also takes out the stretch of film that would show nothing without the clip, as one step for Undo. Only that stretch closes. Deleting a picture that lies over the film, or a clip that could not be seen, moves nothing, and older gaps stay. Later pictures, sounds and words move up. Words and markers on the stretch go or shorten with it, and a title that runs across it stays in one piece.
+- **Sound.** Music plays on without a jump and still stops with the last picture. Sound that was taken out of a clip is cut where its pictures are cut. Captions of a voice-over on clips without sound stay with the voice, which is left to finish. A sound gives up its end only where a later one needs the room.
+- **What does not move.** A locked row keeps its place. When it holds a later picture, the gap stays, because closing it would put the film out of step. The advanced view keeps its own Ripple choice. A freeze frame gives its own row back the time it took, as before.
+- **Covered clips.** A stretch of a clip that lies behind a picture filling the frame is dimmed and marked Covered. On a row hidden by hand the mark says Hidden. Screen readers hear the same. Only what is certain is marked. The shape of a picture comes from the pictures already read for the clip strip, since saved projects often have no size for a Library file. Until it is known, and for any picture that may have see-through parts, nothing is marked. That includes clips processed on the phone at 480 or 720 lines, because the project does not say whether they were cut out.
+- **All layers** lists every row in timeline order with what is on it and its Lock, Mute and Hide switches, the same list that Adjust shows. It opened the media list before. The media list has its own button beside it.
+
+No change to the saved project, the database, the web Editor or the export.

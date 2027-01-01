@@ -1,6 +1,6 @@
 import { t } from '../../../lib/i18n';
 import type { MenuIcon } from '../../../lib/menuIcons';
-export type Tool = 'canvas' | 'media' | 'audio' | 'generate' | 'text' | 'captions' | 'transcript' | 'scenes' | 'clips' | 'effects' | 'transitions' | 'filters' | 'animation' | 'motion' | 'mask' | 'markers' | 'brand' | 'adjust' | 'speed';
+export type Tool = 'canvas' | 'media' | 'audio' | 'generate' | 'text' | 'captions' | 'transcript' | 'scenes' | 'clips' | 'effects' | 'transitions' | 'filters' | 'animation' | 'motion' | 'mask' | 'markers' | 'brand' | 'adjust' | 'speed' | 'layers';
 export const tools: readonly { id: Tool; icon: MenuIcon; label: string }[] = [
     { id: 'canvas', icon: 'crop', label: t('editor.shape') },
     { id: 'media', icon: 'image', label: t('editor.media2') },

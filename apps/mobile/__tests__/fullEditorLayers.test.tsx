@@ -1,0 +1,95 @@
+jest.mock('../src/lib/voiceoverRecorder', () => ({ VOICEOVER_AVAILABLE: false }));
+import { act } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { createRoot, type Root } from 'test-renderer';
+import { FullEditorScreen } from '../src/components/editor/FullEditorScreen';
+import { emptyTimeline, type Clip } from '../src/lib/nativeEditorModel';
+import { envelope } from './fixtures/webSequenceV3';
+
+void [AccessibilityInfo, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View];
+const projectId = '11111111-1111-4111-8111-111111111111';
+const mockRequest = jest.fn(), mockApi = { request: mockRequest, getBalance: jest.fn().mockResolvedValue({ balance: 30 }) }, mockTask = () => ({ current: () => true });
+jest.mock('../src/lib/projectSyncPreference', () => ({ projectSync: async () => 'on' }));
+jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => {} }));
+jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn().mockResolvedValue(null), writeDraft: jest.fn().mockResolvedValue(true), removeDraft: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn(async (_p: string, ids: string[]) => Object.fromEntries((ids ?? []).map(id => [id, `file:///${id}.mp4`]))), files: jest.fn().mockResolvedValue({}), copy: jest.fn().mockResolvedValue(null), backup: jest.fn().mockResolvedValue(null) } }));
+jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn().mockResolvedValue(4) }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'native-save-key' }));
+jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn().mockResolvedValue('seen'), setItemAsync: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' } }));
+jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
+jest.mock('expo-router', () => ({ Stack: { Screen: ({ options }: any) => options?.headerRight?.() ?? null }, usePreventRemove: () => () => {}, useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => true }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, beginSessionTask: mockTask }) }));
+jest.mock('../src/components/editor/EditorMediaPreview', () => ({ EditorMediaPreview: () => null }));
+jest.mock('../src/components/LibraryChooser', () => ({ LibraryChooser: () => null }));
+// Every film is wide, so a clip in front of another one fills the picture.
+jest.mock('../src/components/editor/EditorClipStrip', () => ({ EditorClipStrip: ({ media, onShape, over }: any) => {
+    require('react').useEffect(() => { onShape(media.id, { width: 132, height: 74 }); }, [media.id, onShape]);
+    return over;
+} }));
+
+let root: Root, serverDocument: unknown;
+const clip = (id: string, start: number, len: number, trackId = 'video-0'): Clip => ({ id, mediaId: `m${id}`, start, len, in: 0, trackId, volume: 1, transition: 0 });
+function film(...video: Clip[]) {
+    const base = emptyTimeline(), [first] = base.tracks;
+    return { ...base, seq: 9, aspect: '16:9', tracks: [first, { ...first, id: 'video-1', name: 'Video 2' }, ...base.tracks.slice(1)],
+        media: Object.fromEntries(video.map(({ id, mediaId }) => [mediaId!, { id: mediaId!, kind: 'video', name: `Shot ${id}`, frames: 900, hasAudio: false, width: 1280, height: 720 }])), video };
+}
+const nodes = (test: (props: any) => boolean) => root.container.queryAll(node => test(node.props));
+const labelled = (label: string) => nodes(props => props.accessibilityLabel === label && typeof props.onClick === 'function');
+const visible = (text: string) => root.container.queryAll(node => node.children.includes(text)).length > 0;
+async function press(label: string, nth = 0) { await act(async () => labelled(label)[nth].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
+const select = (id: string) => act(async () => nodes(props => props.testID === `clip-${id}`)[0].props.onAccessibilityTap());
+const places = () => Object.fromEntries(nodes(props => /^clip-v\d+$/.test(props.testID ?? '')).map(node => [node.props.testID.slice(5), StyleSheet.flatten(node.props.style).left]));
+async function open(timeline: unknown, startAdvanced = false) {
+    serverDocument = { ...envelope(timeline), project_id: projectId };
+    await act(async () => root.render(<FullEditorScreen projectId={projectId} startAdvanced={startAdvanced} />));
+    for (let turn = 0; turn < 4; turn++) await act(async () => Promise.resolve());
+}
+beforeEach(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks(); root = createRoot();
+    mockRequest.mockImplementation(async (path: string, init?: RequestInit) => init?.method === 'PUT' ? { revision: JSON.parse(init.body as string).expected_revision + 1 }
+        : path.endsWith('/document') ? { revision: 4, document: serverDocument } : { project: { id: projectId, workspace_id: 'workspace', name: 'Native cut', version: 1 } });
+});
+afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); });
+
+test('deleting a clip closes the gap it leaves, and one Undo brings back the clip and every place', async () => {
+    await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90)));
+    const before = places();
+    await select('v2'); await press('Delete');
+    expect(places()).toEqual({ v1: before.v1, v3: before.v2 });
+    await press('Undo');
+    expect(places()).toEqual(before);
+});
+test('in the advanced view a delete still follows the Ripple choice there', async () => {
+    await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90)), true);
+    const before = places();
+    await select('v2'); await press('Delete');
+    expect(places()).toEqual({ v1: before.v1, v3: before.v3 });
+});
+test('a clip with another one over it says that it is covered, and deleting it leaves the film as it was', async () => {
+    await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90), clip('v4', 90, 60, 'video-1')));
+    expect(nodes(props => props.testID === 'unseen-v2-90')).toHaveLength(1);
+    expect(nodes(props => /^unseen-v[134]-/.test(props.testID ?? ''))).toHaveLength(0);
+    const before = places();
+    await select('v2'); await press('Delete');
+    expect(places()).toEqual({ v1: before.v1, v3: before.v3, v4: before.v4 });
+});
+test('All layers lists every row with what is on it, and can show what a covered clip holds', async () => {
+    await open(film(clip('v1', 0, 90), clip('v4', 0, 90, 'video-1')));
+    await press('Layers'); await press('All layers');
+    for (const text of ['Shot v1', 'Shot v4', 'Nothing on this track']) expect(visible(text)).toBe(true);
+    expect(visible('Lower layers sit in front and can cover the ones above.')).toBe(true);
+    expect(nodes(props => props.testID === 'unseen-v1-0')).toHaveLength(1);
+    await press('Hide, Video 2');
+    expect(nodes(props => props.testID === 'unseen-v1-0')).toHaveLength(0);
+    expect(nodes(props => props.testID === 'unseen-v4-0')).toHaveLength(1);
+    await press('Hide, Video 2');
+    expect(nodes(props => props.testID === 'unseen-v1-0')).toHaveLength(1);
+});
+test('the media of the project is still one tap away under Layers', async () => {
+    await open(film(clip('v1', 0, 90)));
+    await press('Layers'); await press('Media');
+    expect(visible('Shot v1')).toBe(true);
+    expect(visible('Lower layers sit in front and can cover the ones above.')).toBe(false);
+});

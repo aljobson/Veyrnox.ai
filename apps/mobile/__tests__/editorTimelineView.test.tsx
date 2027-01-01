@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { EditorTimeline, type ClipRangeBand } from '../src/components/editor/EditorTimeline';
 import { emptyTimeline, type Timeline } from '../src/lib/nativeEditorModel';
+import type { UnseenClips } from '../src/lib/editorUnseen';
 import { playSelection } from '../src/lib/haptics';
 import { HEADER_MAX_FONT_SCALE } from '../src/lib/a11y';
 import { EDITOR_DECORATIVE_RULER_FONT_SIZE, EDITOR_MEANINGFUL_LABEL_MIN_SIZE } from '../src/components/editor/fullEditorStyles';
@@ -403,4 +404,20 @@ describe('simple view: dragging the timeline without a native scroll, as iPhone 
         await call('clip-v1', 'onResponderMove', event(240)); await call('clip-v1', 'onResponderRelease', event(240));
         expect(onSeek).toHaveBeenCalledTimes(1); expect(onApply.mock.calls.at(-1)![0].video[0].start).toBe(80);
     });
+});
+test('a stretch of a clip that cannot be seen is dimmed and named, on screen and aloud', async () => {
+    const draw = (unseen?: UnseenClips) => act(async () => root.render(<EditorTimeline timeline={timeline} unseen={unseen} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false}
+        onSeek={onSeek} onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    const says = (text: string) => node('clip-v1').queryAll(n => n.children.includes(text)).length > 0;
+    await draw();
+    expect([node('unseen-v1-60'), says('Covered'), node('clip-v1').props.accessibilityLabel]).toEqual([undefined, false, expect.not.stringContaining('overed')]);
+    await draw({ v1: [{ from: 60, to: 150 }] });
+    expect(StyleSheet.flatten(node('unseen-v1-60').props.style)).toMatchObject({ position: 'absolute', left: 0, width: 178 });
+    expect([says('Covered'), node('clip-v1').props.accessibilityLabel]).toEqual([true, expect.stringMatching(/Shot.*\. Covered by a layer in front$/)]);
+    await draw({ v1: [{ from: 120, to: 150 }] });
+    expect(StyleSheet.flatten(node('unseen-v1-120').props.style)).toMatchObject({ left: 120, width: 58 });
+    expect([node('icon:eyeOff') !== undefined, says('Covered'), node('clip-v1').props.accessibilityLabel]).toEqual([true, false, expect.stringMatching(/\. Partly covered by a layer in front$/)]);
+    timeline.tracks[0] = { ...timeline.tracks[0], hidden: true };
+    await draw({ v1: [{ from: 60, to: 150 }] });
+    expect([says('Hidden'), says('Covered'), node('clip-v1').props.accessibilityLabel]).toEqual([true, false, expect.stringMatching(/\. Hidden$/)]);
 });
