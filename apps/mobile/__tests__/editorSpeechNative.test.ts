@@ -58,8 +58,8 @@ test('translates complete cue phrases and estimates translated word timing insid
 
     const translated = await client.translate(transcript, 'fr-FR');
     expect(translated.ok).toBe(true);
-    if (translated.ok) expect(insertAutomaticCaptions({ ...emptyTimeline(), fps: 30 }, translated.value)?.text[0])
-        .toMatchObject({ start: 0, len: 24, text: 'Bonjour le monde', wordsEstimated: true });
+    if (translated.ok) expect(insertAutomaticCaptions({ ...emptyTimeline(), fps: 30 }, translated.value))
+        .toMatchObject({ text: [{ start: 0, len: 24, text: 'Bonjour le monde', wordsEstimated: true }] });
 });
 
 test('batches transcripts beyond the native 150-text translation bound', async () => {

@@ -267,7 +267,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             + `:${selected?.len ?? ''}:${selected && 'rate' in selected ? selected.rate ?? 1 : ''}:${selected && 'reverse' in selected ? selected.reverse === true : ''}`,
         currentTimeline: () => timelineOf(currentDocument()?.timeline), applyTimeline: next => {
             const current = currentDocument();
-            return !!current && current.project_id === projectId && markDocument({ ...current, schema_version: 3, timeline: next }).status === 'accepted';
+            return current?.project_id === projectId ? markDocument({ ...current, schema_version: 3, timeline: next }) : { status: 'not-live' };
         } });
     const selectedLocalSource = selection?.track === 'video' && selectedMedia ? localMediaUris[selectedMedia.id] : undefined;
     const nativeMotionSource = selectedMedia?.kind === 'video' ? selectedLocalSource : undefined;
