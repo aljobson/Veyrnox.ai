@@ -3,6 +3,7 @@ const mockRelease = jest.fn().mockResolvedValue(undefined);
 const mockCreateAsset = jest.fn().mockResolvedValue({});
 const mockNativeShare = jest.fn().mockResolvedValue({ ok: true, completed: true });
 const mockKeepAwake = jest.fn().mockResolvedValue(undefined);
+let mockLimits: 'FIRST_EXPORT_LIMITS' | 'LARGEST_EXPORT_LIMITS' = 'FIRST_EXPORT_LIMITS';
 const mockExpoShare = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('../src/lib/editorLocalExport', () => {
@@ -14,7 +15,7 @@ jest.mock('../src/lib/editorExportSources', () => ({
 }));
 jest.mock('../src/lib/editorCompositorNative', () => ({
     createNativeEditorLocalExportDependencies: () => ({}), createNativeEditorAudioExportDependencies: () => ({}),
-    readEditorExportLimits: async () => jest.requireActual('../src/lib/editorMedia/exportLimits').FIRST_EXPORT_LIMITS,
+    readEditorExportLimits: async () => jest.requireActual('../src/lib/editorMedia/exportLimits')[mockLimits],
 }));
 jest.mock('../src/lib/editorMedia/artifacts', () => ({ editorMediaArtifacts: { release: (...args: unknown[]) => mockRelease(...args) } }));
 jest.mock('../src/lib/editorMedia/native', () => ({ optionalEditorMediaModule: () => ({ share: (...args: unknown[]) => mockNativeShare(...args), keepAwake: (...args: unknown[]) => mockKeepAwake(...args) }) }));
@@ -44,7 +45,7 @@ function deferred<T>() { let resolve!: (value: T) => void; const promise = new P
 
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-    jest.clearAllMocks();
+    jest.clearAllMocks(); mockLimits = 'FIRST_EXPORT_LIMITS';
     mockExportMp4.mockReset().mockResolvedValue({ ok: true, artifact });
     mockNativeShare.mockResolvedValue({ ok: true, completed: true });
     root = createRoot();
@@ -74,6 +75,23 @@ test('4K is handed to the cloud encoder as 2160p, the size that was picked', asy
     await press(t('editorParity.audioOnly'));
     await press('Use cloud export instead');
     expect(onCloud).toHaveBeenLastCalledWith(undefined); // no size is on show for sound, so the cloud screen keeps its own
+});
+
+test('a phone that can make 4K makes it itself, and says when a clip is too small for it', async () => {
+    mockLimits = 'LARGEST_EXPORT_LIMITS';
+    const onCloud = jest.fn(), says = (text: string) => root.container.queryAll(node => node.children.includes(text)).length > 0;
+    const small = { ...(timeline as object), media: { m1: { id: 'm1', kind: 'video', frames: 30, width: 1280, height: 720 } } } as never;
+    await act(async () => root.render(<LocalExportSheet visible api={{ request: jest.fn() } as never} account="owner" projectId={projectId} revision={7}
+        timeline={small} canvas={canvas} localMediaUris={{}} onClose={jest.fn()} onCloud={onCloud} onPrepare={jest.fn().mockResolvedValue(0)}
+        onCommit={jest.fn().mockResolvedValue(7)} onFinalize={jest.fn()} onCancel={jest.fn()} />));
+    const warning = t('editorParity.softClips', { size: '4K' });
+    expect(warning).toContain('4K'); expect(says(warning)).toBe(false);
+    await press(t('editorParity.fourK'));
+    expect(says(warning)).toBe(true);
+    expect(says(t('editorParity.fourKHelp'))).toBe(false); // it says that 4K uses the cloud
+    await press('Export on this device');
+    expect(mockExportMp4.mock.calls[0][0]).toMatchObject({ width: 3840, height: 2160 });
+    expect(onCloud).not.toHaveBeenCalled();
 });
 
 test('a successful paid local export keeps its artifact and exposes Save and Share', async () => {

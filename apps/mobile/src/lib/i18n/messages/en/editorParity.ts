@@ -101,6 +101,7 @@ export default {
     'editorParity.format': 'Format',
     'editorParity.fourK': '4K',
     'editorParity.fourKHelp': '4K uses the cloud renderer. You can review any credit cost before confirming.',
+    'editorParity.softClips': 'Some clips are smaller than {size}, so those clips will look soft.',
     'editorParity.fps': '{n} FPS',
     'editorParity.frameRate': 'Frame Rate',
     'editorParity.gradient': 'Gradient',

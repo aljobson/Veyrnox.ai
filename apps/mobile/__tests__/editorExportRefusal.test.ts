@@ -28,5 +28,5 @@ test.each(['clip', 'sequence'])('%s background has the same unambiguous message'
 // The refusal comes from the cloud, and sending the person away from the phone export would send them the wrong way.
 test('no refusal blames the phone, and the transitions one says what works and where to go', () => {
     for (const feature of advanced) expect(exportRefusal(feature)).not.toMatch(/phone/i);
-    expect(exportRefusal('transitionType')).toBe('4K and cloud exports only support the Dissolve transition, so choose a lower resolution to keep the others.');
+    expect(exportRefusal('transitionType')).toBe('Cloud export only supports the Dissolve transition, so export on this device to keep the others.');
 });

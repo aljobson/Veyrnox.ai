@@ -52,7 +52,7 @@ The evidence record is [S9-EDITOR-MEDIA.md](../mobile/spikes/S9-EDITOR-MEDIA.md)
 
 The first limits (30 seconds, 720p, 25 MiB) stopped most real projects. Cloud export refuses styled captions, filters and effects (ADR-0261), so a 40-second video with styled captions could not be exported at all.
 
-- One export is now at most 600 seconds, 1920x1080 in any direction, 60 frames a second and 1 GiB. `EditorExportLimits.swift` holds the values. 4K still goes to cloud export.
+- One export is now at most 600 seconds, 1920x1080 in any direction, 60 frames a second and 1 GiB. `EditorExportLimits.swift` holds the values. 4K still goes to cloud export (changed by Amendment 2).
 - The module reports its limits in `capabilities().export`. The app asks for no more than that, and never for more than its own `LARGEST_EXPORT_LIMITS`. A build that reports nothing keeps the first limits and gets the same requests as before, so an over-the-air update is safe on it.
 - Export pictures go from the compositor to the writer through a bounded memory store (64 MiB, scoped to account and project) instead of a file for each picture. The preview still reads files.
 - A video is read from front to back while an export goes through it. The image generator still serves single pictures, backwards playback, HDR, skewed video and pixels that are not square.
@@ -64,3 +64,15 @@ The first limits (30 seconds, 720p, 25 MiB) stopped most real projects. Cloud ex
 **Before the export fee is turned on.** `manualCommit` is off in the app and on the server. With it on, the fee is reserved before the first picture and its job stays `DEBITED` while the phone works. `sweep_stuck_jobs` refunds a `DEBITED` job after 15 minutes, so an export that takes longer would lose its reservation and its finished file could not be handed over. The sweeper must first give a `PENDING` row of `editor_manual_commit_operations` a longer time. Do not turn the fee on before that migration is applied.
 
 These numbers replace the 30-second, 720p, 16 MiB sound and 25 MiB MP4 values above for exports. Frame sampling and single PCM decodes keep theirs. No price changed. Native tests cover the joins between pieces of sound, picture order, 1080p, upright video, a held picture and an export over 30 seconds. A long export on a real iPhone, with its heat and battery use, is still to be measured.
+
+## Amendment 2: 4K on the phone (2027-01-01)
+
+The owner reported that 4K exports are not sharp. The only 4K file made so far was 3840x2160 at 13 Mbps, from a 1280x720 Library clip: cloud export enlarged it three times and lost nothing else. Cloud export takes MP4 only, so a 4K video from an iPhone camera (MOV) was refused, and nobody could export real 4K footage.
+
+- One export picture is now at most 3840x2160 in any direction on a phone with more than 3 GB of memory. A phone with less keeps 1080p and sends 4K to cloud export. The module reports the limit it uses, so an installed build that reports 1080p is never asked for more.
+- 4K gets 19, 38 or 50 Mbps for the three qualities. Above 1080p the rate grows more slowly than the number of pixels, and 50 Mbps is the most the writer takes. The 1 GiB file limit still holds, so a long 4K export gets less: all three qualities meet at 13 Mbps for ten minutes. H.264 and HEVC both work.
+- A picture of 4K takes 33 MB, so one goes to the writer at a time and the 64 MiB picture store holds two. In the simulator reading held 118 MB and reading with drawing 300 MB, both flat. AVAssetWriter with the Mac's hardware encoder held 85 MB at the speed of an export and 330 MB at full speed. The simulator's software encoder holds more than 1 GB, so its totals say nothing about a phone.
+- A photo of another shape than the output is prepared at up to twice the pixels of the output where the photo has that detail. The old limit of 8 million pixels made a 12-megapixel photo soft in 4K. Nothing changes at 1080p.
+- The export screen says when a clip is enlarged more than 1.5 times, zoom keyframes included, because such a clip looks soft at any bit rate. Clips from Photos have their size in the project. Files clips are measured on the phone, and Library videos by `GET /api/v1/jobs/:id/media-info`. A size that cannot be read shows nothing.
+
+4K made on the phone is free, as 720p and 1080p are. The price of cloud export did not change. HDR recordings are still written in standard range. Speed, heat and memory of a 4K export on a real iPhone are still to be measured.
