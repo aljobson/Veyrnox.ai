@@ -281,13 +281,10 @@ describe('one question (ADR-0380 phase 4)', () => {
         expect(hasText(t('create.firstRun.roleTitle'))).toBe(false);
     });
 
-    const next = () => press(t('vibe.language.continue'));
-    const shared = async (work = false, finish = true) => {
+    const shared = async (work = false) => {
         await press(t(work ? 'onboarding.intro.business' : 'onboarding.intro.hobbyist'));
-        await next();
-        await press(work ? 'Instagram Reels · 9:16' : t('create.firstRun.dest.private'));
         expect(writeFirstOnboardingOver).not.toHaveBeenCalled();
-        if (finish) await next();
+        await press(work ? 'Instagram Reels · 9:16' : t('create.firstRun.dest.private'));
     };
     const complete = (goal: string, role = 'hobbyist', destination = 'private') =>
         ({ goal, role, destination, version: 1, currentStep: 'recap', completed: false, pending: true, completeRequested: true });
@@ -400,12 +397,12 @@ describe('one question (ADR-0380 phase 4)', () => {
         expect(mockReplace).not.toHaveBeenCalled();
     });
 
-    test('double tap on final Continue writes and routes only once', async () => {
+    test('double tap on the last answer writes and routes only once', async () => {
         await mount();
         await press(t('create.firstGoal.audio'));
-        await shared(false, false);
-        const button = labelled(t('vibe.language.continue'))!;
-        await act(async () => { button.props.onClick(event); button.props.onClick(event); });
+        await press(t('onboarding.intro.hobbyist'));
+        const last = labelled(t('create.firstRun.dest.private'))!;
+        await act(async () => { last.props.onClick(event); last.props.onClick(event); jest.advanceTimersByTime(400); });
         expect(writeFirstGoal).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledTimes(1);
     });
@@ -417,9 +414,8 @@ describe('one question (ADR-0380 phase 4)', () => {
         await mount();
         await press(t('create.firstGoal.video'));
         await shared();
-        await press(t('onboarding.intro.how'));
         expect(mockPush).not.toHaveBeenCalled();
-        await next();
+        await press(t('onboarding.intro.how'));
         expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: modelId === 'saved-video' ? modelId : video.id } });
         expect(replayFirstOnboarding).toHaveBeenCalledWith(expect.anything(), expect.anything(), complete('video'));
     });
@@ -432,13 +428,12 @@ describe('one question (ADR-0380 phase 4)', () => {
         await press(t('create.firstGoal.video'));
         await shared();
         await press(t('onboarding.intro.story'));
-        await next();
         const chosen = [slow, fast].find(m => m.id === mockPush.mock.calls[0][0].params.modelId)!;
         expect(chosen.id).toBe(fast.id);
         expect(estimateCredits(chosen, 5)).toBe(39);
     });
 
-    test('fresh headings receive focus once and Back returns focus to the checked role', async () => {
+    test('fresh headings receive focus once and Back returns focus to the chosen role', async () => {
         const focus = jest.spyOn(introFocus, 'scheduleIntroFocus');
         try {
             await mount();
@@ -446,14 +441,12 @@ describe('one question (ADR-0380 phase 4)', () => {
             expect(focus).toHaveBeenCalledTimes(1);
             const heading = focus.mock.calls[0][0];
             await press(t('onboarding.intro.creator'));
-            expect(focus).toHaveBeenCalledTimes(1);
-            await next();
             expect(focus).toHaveBeenCalledTimes(2);
             expect(focus.mock.calls[1][0]).toBe(heading);
             await press(t('onboarding.back'));
             expect(focus).toHaveBeenCalledTimes(3);
             expect(focus.mock.calls[2][0]).not.toBe(heading);
-            expect(labelled(t('onboarding.intro.creator'))?.props.accessibilityState.checked).toBe(true);
+            expect(labelled(t('onboarding.intro.creator'))?.props.accessibilityState.selected).toBe(true);
         } finally { focus.mockRestore(); }
     });
 
@@ -471,7 +464,6 @@ describe('one question (ADR-0380 phase 4)', () => {
         await press(t('create.firstGoal.video'));
         await shared();
         await press(t('onboarding.intro.story'));
-        await next();
         expect(mockReplace).not.toHaveBeenCalled();
         expect(writeFirstGoal).not.toHaveBeenCalled();
         jest.mocked(fetchCatalogCached).mockResolvedValue({ value: [{ ...mockPrompt, modality: 'text-to-video', id: 'v' }] } as never);

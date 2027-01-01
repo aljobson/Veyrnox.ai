@@ -26,8 +26,12 @@ const optionLabels = {
     other: () => t('onboarding.intro.other'),
 };
 
+// Long enough to see the tick, and for the second tap of a double tap not to land on the next question.
+const ANSWER_HOLD_MS = 220;
+
+// The questions after the goal. Tapping an answer saves it, shows its tick for a moment and moves on; the last one finishes.
 export function IntroSteps({ draft, busy, error, change, finish, skip }: {
-    draft: IntroDraft; busy: boolean; error?: string; change(next: IntroDraft): void; finish(): void; skip(): void;
+    draft: IntroDraft; busy: boolean; error?: string; change(next: IntroDraft): void; finish(answers: IntroDraft): void; skip(): void;
 }) {
     const { step, choice } = draft;
     const total = choice === 'video' ? 3 : 2;
@@ -37,7 +41,17 @@ export function IntroSteps({ draft, busy, error, change, finish, skip }: {
     const heading = useRef<ComponentRef<typeof View>>(null);
     const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
     useAnnouncement(rawText(t('onboarding.intro.step', { current: step, total }) + '. ' + title), { everywhere: true, onMount: true });
-    const back = () => { if (!busy) change({ ...draft, step: step - 1 }); };
+    const hop = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const cancelHop = () => { if (hop.current) clearTimeout(hop.current); hop.current = null; };
+    useEffect(() => () => { if (hop.current) clearTimeout(hop.current); }, []);
+    const advance = (answers: IntroDraft) => { cancelHop(); if (step === total) finish(answers); else change({ ...answers, step: step + 1 }); };
+    const choose = (value: typeof options[number]) => {
+        if (busy || hop.current) return;
+        const answers: IntroDraft = { ...draft, [field]: value };
+        change(answers);
+        hop.current = setTimeout(() => advance(answers), ANSWER_HOLD_MS);
+    };
+    const back = () => { if (busy) return; cancelHop(); change({ ...draft, step: step - 1 }); };
     useEffect(() => {
         const listener = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
         return () => listener.remove();
@@ -56,19 +70,18 @@ export function IntroSteps({ draft, busy, error, change, finish, skip }: {
             <View key={step} ref={heading} accessible accessibilityRole="header" accessibilityLabel={title}>
                 <Text variant="title1">{title}</Text>
             </View>
-            <View accessibilityRole="radiogroup" accessibilityLabel={title} style={{ gap: 8 }}>
+            <View style={{ gap: 8 }}>
                 {options.map((value, index) => {
                     const aspect = defaultAspectFor(value);
                     const label = value in DESTINATION_LABEL ? DESTINATION_LABEL[value as keyof typeof DESTINATION_LABEL]() + (aspect ? ' · ' + aspect : '')
                         : optionLabels[value as typeof FIRST_ROLES[number] | typeof presets[number]]();
                     return <OnboardingChoice key={value} index={index} label={label} selected={draft[field] === value} layout="row" tone={choiceHue(index)} icon="sparkle"
-                        restoreFocus={draft[field] === value} intro disabled={busy} onPress={() => change({ ...draft, [field]: value })} />;
+                        role="button" restoreFocus={draft[field] === value} intro disabled={busy} onPress={() => choose(value)} />;
                 })}
             </View>
             {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-            <Button disabled={busy || !draft[field]} label={error ? t('recovery.retry') : t('vibe.language.continue')}
-                onPress={() => { if (busy || !draft[field]) return; if (step === total) finish(); else change({ ...draft, step: step + 1 }); }} />
-            <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={skip} />
+            {error && selected ? <Button disabled={busy} label={t('recovery.retry')} onPress={() => advance(draft)} /> : null}
+            <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => { cancelHop(); skip(); }} />
         </ScrollView>
     </View>;
 }

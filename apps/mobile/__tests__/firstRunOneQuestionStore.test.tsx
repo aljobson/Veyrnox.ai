@@ -135,46 +135,44 @@ describe('the signed-out screen', () => {
     const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
     const press = async (label: string, link = false) => {
         const node = root.container.queryAll(n => (link ? n.props.accessibilityRole === 'link' : n.props.accessibilityRole === 'button' || n.props.accessibilityRole === 'radio') && n.props.accessibilityLabel === label)[0];
-        await act(async () => { node.props.onClick(event); await Promise.resolve(); });
+        // A chosen answer holds for a beat before the next question, so the clock is moved past it.
+        await act(async () => { node.props.onClick(event); await jest.advanceTimersByTimeAsync(400); });
     };
     const mount = async () => { await act(async () => { root.render(<PreAuthOneQuestion />); await Promise.resolve(); }); };
     const stored = () => JSON.parse(mockDisk.get(PRE_AUTH_ONBOARDING_SLOT)!);
-    beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); });
-    afterEach(async () => { await act(async () => root.unmount()); });
+    beforeEach(() => { jest.useFakeTimers(); (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); });
+    afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); });
 
     const hasText = (text: string) => root.container.queryAll(n => n.props.children === text).length > 0;
-    const next = () => press(t('vibe.language.continue'));
     const shared = async () => {
         await press(t('onboarding.intro.creator'));
-        await next();
         await press('TikTok · 9:16');
-        await next();
     };
     const restart = async () => { await act(async () => root.unmount()); root = createRoot(); await mount(); };
-    test.each(['image', 'video', 'audio', 'editVideo', 'editMusic', 'publish'] as const)('%s resumes exactly and offers once after final Continue', async choice => {
+    test.each(['image', 'video', 'audio', 'editVideo', 'editMusic', 'publish'] as const)('%s resumes exactly and offers once after the last answer', async choice => {
         await mount();
         await press(t(`create.firstGoal.${choice}`));
         const total = choice === 'video' ? 3 : 2;
         const step = (current: number) => expect(hasText(t('onboarding.intro.step', { current, total }))).toBe(true);
         step(1);
         await press(t('onboarding.intro.creator'));
-        await next();
         await restart();
         step(2);
         await press(t('onboarding.back'));
         step(1);
-        await next();
+        await press(t('onboarding.intro.creator'));
+        step(2);
         await press('TikTok · 9:16');
-        expect(mockDisk.has(PRE_AUTH_ONBOARDING_SLOT)).toBe(false);
-        await next();
         if (choice === 'video') {
             step(3);
-            await press(t('onboarding.intro.story'));
             await press(t('onboarding.back'));
-            await next();
+            step(2);
+            await press('TikTok · 9:16');
             step(3);
-            await next();
+            expect(hasText(t('paywallOffer.title'))).toBe(false);
+            await press(t('onboarding.intro.story'));
         }
+        expect(mockDisk.has(PRE_AUTH_ONBOARDING_SLOT)).toBe(false);
         expect(hasText(t('paywallOffer.title'))).toBe(true);
         await restart();
         expect(hasText(t('paywallOffer.title'))).toBe(true);
@@ -190,8 +188,8 @@ describe('the signed-out screen', () => {
     test.each([1, 2, 3])('skip on step %i discards partial answers', async step => {
         await mount();
         await press(t('create.firstGoal.video'));
-        if (step > 1) { await press(t('onboarding.intro.creator')); await next(); }
-        if (step > 2) { await press('TikTok · 9:16'); await next(); }
+        if (step > 1) await press(t('onboarding.intro.creator'));
+        if (step > 2) await press('TikTok · 9:16');
         await press(t('create.firstGoal.skip'));
         expect(stored()).toMatchObject({ goal: 'skipped', role: null, destination: null });
         expect(hasText(t('paywallOffer.title'))).toBe(false);
@@ -243,11 +241,12 @@ describe('the signed-out screen', () => {
         await mount();
         await press(t('create.firstGoal.video'));
         await shared();
-        await press(t('onboarding.intro.product'));
+        // Back straight after the last tap, so the video-only answer is saved but not finished.
+        const preset = root.container.queryAll(n => n.props.accessibilityLabel === t('onboarding.intro.product') && n.props.onClick)[0];
+        await act(async () => { preset.props.onClick(event); });
         for (let i = 0; i < 3; i++) await press(t('onboarding.back'));
         await press(t('create.firstGoal.editMusic'));
-        await next();
-        await next();
+        await shared();
         await press(t('credits.paywall.later'));
         expect(stored()).toMatchObject({ goal: 'edit', route: '/beats', role: 'creator', destination: 'tiktok' });
     });
