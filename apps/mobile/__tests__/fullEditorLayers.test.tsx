@@ -61,6 +61,15 @@ test('deleting a clip closes the gap it leaves, and one Undo brings back the cli
     await press('Undo');
     expect(places()).toEqual(before);
 });
+test.each([['a long song', 9000, true, false], ['a sound that had played most of its file', 300, true, true], ['a sound that plays to its own end', 240, false, false]])('deleting a clip over %s', async (_, frames, closes, says) => {
+    const silent = film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90)), song = { id: 'a4', mediaId: 'song', start: 0, len: 240, in: 0, trackId: 'audio-0', volume: 1, rate: 1, transition: 0 };
+    await open({ ...silent, media: { ...silent.media, song: { id: 'song', kind: 'audio', name: 'Song', frames, hasAudio: true, width: 0, height: 0 } }, audio: [song] });
+    const wide = () => StyleSheet.flatten(nodes(props => props.testID === 'clip-a4')[0].props.style).width, before = [places(), wide()];
+    await select('v2'); await press('Delete');
+    expect([places(), wide() < before[1], visible('Music trimmed to fit your video.')]).toEqual([{ v1: before[0].v1, v3: closes ? before[0].v2 : before[0].v3 }, closes, says]);
+    await press('Undo');
+    expect([places(), wide()]).toEqual(before);
+});
 test('in the advanced view a delete still follows the Ripple choice there', async () => {
     await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90)), true);
     const before = places();

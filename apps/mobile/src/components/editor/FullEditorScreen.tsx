@@ -3,7 +3,7 @@ import { Seedance25EditorActions } from '../Seedance25Actions';
 import { MotionPanel } from './tools/MotionPanel'; import { MaskPanel } from './tools/MaskPanel';
 import { useMotionActions } from './tools/useMotionActions'; import { useMaskActions } from './tools/useMaskActions';
 import { captionTextEdit } from '../../lib/editorCaptionEdit';
-import { deletedWith, removeAndClose } from '../../lib/editorCloseGap';
+import { deletedWith, removeAndClose, shortenedVoice } from '../../lib/editorCloseGap';
 import { documentProblem } from '../../lib/editorDocumentGate';
 import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
@@ -421,6 +421,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         const next = advanced ? pruneEmptiedExtraTracks(removeSelections(timeline, targets, ripple), targets.map(target => clipAt(timeline, target)?.trackId))
             : removeAndClose(timeline, targets, { unseen, waveforms: timelineWaveforms, accepts: film => documentProblem(documentWith(film)) === null });
         if (!applyTimeline(next)) return;
+        if (shortenedVoice(timeline, next)) { setProblem(t('editor.musicTrimmed')); setPlacement(value => value + 1); }
         setSelection(null); setSelections([]); };
     const duplicateSelection = () => { const result = duplicateSelections(timeline, selections.length ? selections : selection ? [selection] : [], advanced && ripple === 'all'); if (!result) return;
         if (!applyTimeline(result.timeline)) return; setSelections(result.selections); setSelection(result.selections.at(-1) ?? null); };
