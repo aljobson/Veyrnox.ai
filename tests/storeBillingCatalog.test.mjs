@@ -46,7 +46,7 @@ test('every saleable identifier is understood by the adapter for both normal and
             const trial = parseStoreEvent(trialBody);
             assert.equal(trial.kind, 'subscription', `${row.productId} trial`);
             assert.equal(trial.action, 'activate', `${row.productId} trial action`);
-            assert.equal(trial.type, row.entitlement === 'generation' ? 'initial_purchase_trial' : 'initial_purchase', `${row.productId} trial type`);
+            assert.equal(trial.type, 'initial_purchase_trial', `${row.productId} trial type`);
         }
     }
 });

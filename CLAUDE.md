@@ -91,10 +91,11 @@ If a build starts failing after a dependency change, bisect these three first.
   through the `*_developer_webhook*`, `watch_developer_job` and `developer_webhook_*` RPCs. A per-minute sweep sends them; it
   reads `jobs` and never writes one. Off unless `APP_RUNTIME_FLAGS` has `"developerWebhooks": true`.
 - **Daily check-in** (ADR-0257): `daily_checkin` is the only reward writer, grants
-  only through `ledger_grant`; ordinary non-expiring Pack credits. Off unless
-  `CHECKIN_ENABLED` is exactly `"true"` or `APP_RUNTIME_FLAGS` has `"checkin": true`.
-  Absent means off. On in production since 2026-10-24 (owner), in `APP_RUNTIME_FLAGS`
-  since 2026-11-16; set the key to false to turn it off.
+  only through `ledger_grant`; ordinary non-expiring Pack credits, 1 a day. Paying members
+  only: `private.paying_member` (0796) decides, and a trial or a comped plan does not count.
+  Permanent on web and mobile (owner, 2027-01-01): `tests/checkinSurfaces.test.mjs` fails if a
+  screen, the switch or the claim is dropped. On in production through `APP_RUNTIME_FLAGS`
+  `"checkin": true`; `CHECKIN_ENABLED` exactly `"true"` still works elsewhere. Absent means off.
 - **Referral programme v2** (ADR-0411): `referral_earnings_sweep` is the only writer of `referral_earnings`; a payment earns under it or under ADR-0071, never both. Off until
   `set_referral_program(true)`; the public page also needs `APP_RUNTIME_FLAGS` `"referralProgram": true`.
 - **Recap** (ADR-0407): `build_user_recap` is the only writer of `user_recaps`; it reads jobs and writes no money or job row. Only for the
