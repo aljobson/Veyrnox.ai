@@ -51,7 +51,11 @@ export async function saveExportToLibrary(api: Pick<ApiClient, 'request'>, file:
         goOn(signal); onProgress(null);
         // Here 429 means too many checks this minute, not a full Library.
         const checked = await api.request<unknown>(`${PATH}/${id}/inspect`, { method: 'POST', signal }, { timeoutMs: CHECK_MS })
-            .catch(error => { throw error instanceof ApiError && error.status === 429 ? new ApiError(503, 'busy') : error; });
+            .catch(error => {
+                // 400: what arrived is not the export, so a further try sends the file again.
+                if (error instanceof ApiError && error.status === 400) sent.delete(file.id);
+                throw error instanceof ApiError && error.status === 429 ? new ApiError(503, 'busy') : error;
+            });
         if (field(checked, 'state') !== 'stored') return 'failed';
         sent.delete(file.id); return 'saved';
     };

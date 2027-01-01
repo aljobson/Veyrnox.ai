@@ -117,6 +117,15 @@ test.each([[404, 'NOT_FOUND'], [409, 'UPLOAD_INCOMPLETE']])('an upload that the 
     expect(put).toHaveBeenCalledTimes(2);
 });
 
+test('an upload that arrived damaged can be sent again under a new save', async () => {
+    const { put, calls, save } = server({ reserve: n => n === 2 ? refuse(409, 'UPLOAD_CLOSED')() : reserved,
+        inspect: n => n === 1 ? refuse(400, 'RENDER_MISMATCH')() : { id: ID, state: 'stored' } });
+    await expect(save({ id: 'vx-mp4-damaged' })).resolves.toBe('failed');
+    await expect(save({ id: 'vx-mp4-damaged' })).resolves.toBe('saved');
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(calls.filter(call => call.key).map(call => call.key).at(-1)).not.toBe('phone-save-vx-mp4-damaged');
+});
+
 test('each refusal has its own answer', async () => {
     await expect(server({ reserve: refuse(429, 'RATE_LIMITED') }).save()).resolves.toBe('full');
     await expect(server({ reserve: refuse(0, 'network') }).save()).resolves.toBe('offline');
