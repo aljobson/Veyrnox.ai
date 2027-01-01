@@ -37,6 +37,17 @@ final class SpeechTests: XCTestCase {
     XCTAssertEqual(gathered([first, last, again]).words, first + again)
   }
 
+  func testAShortWordSentAgainALittleLaterIsNotRepeated() {
+    let first = words("Welcome to my coffee test", from: 0)
+    let word = [Word(text: "a", startMs: 3_000, durationMs: 40)], again = [Word(text: "A.", startMs: 3_030, durationMs: 40)]
+    XCTAssertEqual(gathered([first, word, again]).words, first + again)
+  }
+
+  func testTheSameWordSaidAgainAfterAPauseIsKept() {
+    let once = [Word(text: "No.", startMs: 0, durationMs: 1_000)], twice = [Word(text: "No.", startMs: 950, durationMs: 300)]
+    XCTAssertEqual(gathered([once, twice]).words, once + twice)
+  }
+
   func testAStretchThatBeginsWhileTheLastWordRunsOnKeepsBoth() {
     let first = words("Welcome to", from: 0) + [Word(text: "home.", startMs: 9_840, durationMs: 2_160)]
     let next = words("First warm the mug", from: 11_900)
