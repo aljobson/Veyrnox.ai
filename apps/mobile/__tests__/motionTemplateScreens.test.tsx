@@ -38,6 +38,8 @@ const reduceMotion = (on: boolean) => {
     jest.spyOn(RN.AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(on);
     for (const [name, tell] of jest.mocked(RN.AccessibilityInfo.addEventListener).mock.calls as unknown as [string, (value: boolean) => void][]) if (name === 'reduceMotionChanged') tell(on);
 };
+// What the list reports as it scrolls: the tiles at least half on screen, then those with any part on screen.
+const report = (half: unknown[], any: unknown[] = half) => act(async () => [half, any].forEach((items, i) => mockList.viewabilityConfigCallbackPairs[i].onViewableItemsChanged({ viewableItems: items.map((item) => ({ item })) })));
 const appState = (state: RN.AppStateStatus) => { for (const [name, tell] of jest.mocked(RN.AppState.addEventListener).mock.calls) if (name === 'change') tell(state); };
 const cardLabel = (name: string) => `${name}, ${t('motionTemplates.price', { count: 3, credits: total })}`;
 beforeEach(() => {
@@ -103,7 +105,7 @@ describe('the list on Templates', () => {
     test('only the tiles on screen play, and a tap pauses one', async () => {
         await act(async () => root.render(<MotionTemplateList />));
         expect(mockLayer).not.toHaveBeenCalled();
-        await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: MOTION_TEMPLATES[0] }] }));
+        await report([MOTION_TEMPLATES[0]]);
         expect(mockLayer).toHaveBeenCalledWith(motionVideoUrl('first-light'));
         mockLayer.mockClear();
         await press(`${t('music.pause')}, First light`);
@@ -112,7 +114,7 @@ describe('the list on Templates', () => {
 
     const [first, second] = MOTION_TEMPLATES;
     const playing = () => [first, second].filter((item) => byLabel(`${t('music.pause')}, ${item.name}`).length).map((item) => item.name);
-    const showBoth = () => act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: first }, { item: second }] }));
+    const showBoth = () => report([first, second]);
 
     test('with Reduce Motion on no tile starts by itself, a tap plays one at a time, and coming back to the app starts nothing', async () => {
         reduceMotion(true);
@@ -123,6 +125,39 @@ describe('the list on Templates', () => {
         await press(`${t('music.play')}, ${second.name}`);
         expect(playing()).toEqual([second.name]);
         await act(async () => appState('background')); await act(async () => appState('active'));
+        expect(playing()).toEqual([]);
+    });
+
+    test.each([false, true])('a tap plays a tile that is less than half on screen, until none of it shows (Reduce Motion %s)', async (reduced) => {
+        const byItself = reduced ? [] : [first.name];
+        reduceMotion(reduced);
+        await act(async () => root.render(<MotionTemplateList />)); await report([first], [first, second]);
+        expect(playing()).toEqual(byItself);
+        await press(`${t('music.play')}, ${second.name}`);
+        expect(playing()).toEqual([...byItself, second.name]);
+        await report([first]); await report([first], [first, second]);
+        expect(playing()).toEqual(byItself);
+    });
+
+    test('a tile resumed by a tap plays by itself again when it comes back', async () => {
+        await act(async () => root.render(<MotionTemplateList />)); await showBoth();
+        await press(`${t('music.pause')}, ${first.name}`); await report([second]); await showBoth();
+        expect(playing()).toEqual([second.name]);
+        await press(`${t('music.play')}, ${first.name}`); await report([second]); await showBoth();
+        expect(playing()).toEqual([first.name, second.name]);
+    });
+
+    test('with Reduce Motion on a tile waits for another tap after it scrolls away, or its collection or search changes', async () => {
+        reduceMotion(true);
+        await act(async () => root.render(<MotionTemplateList />)); await showBoth();
+        await press(`${t('music.play')}, ${first.name}`);
+        await report([second]); await showBoth();
+        expect(playing()).toEqual([]);
+        await press(`${t('music.play')}, ${first.name}`); expect(playing()).toEqual([first.name]);
+        await press('Fashion and styling'); await press(t('explore.type.all'));
+        expect(playing()).toEqual([]);
+        await press(`${t('music.play')}, ${first.name}`);
+        await act(async () => mockField.onChangeText('zzzz-none')); await act(async () => mockField.onChangeText(''));
         expect(playing()).toEqual([]);
     });
 

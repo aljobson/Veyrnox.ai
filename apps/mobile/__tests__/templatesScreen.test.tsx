@@ -18,8 +18,8 @@ import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 const mockRouter = { push: jest.fn() };
 const mockFetch = jest.fn(); const mockPopular = jest.fn(); const mockCopy = jest.fn();
 const mockPlayers: { play: jest.Mock; pause: jest.Mock; muted: boolean; loop: boolean; emit(event: { status: string }): void }[] = [];
-let mockList: any, mockTextField: any;
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => mockRouter, useLocalSearchParams: () => ({ id: 'p-0' }), useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]) }));
+let mockList: any, mockTextField: any, mockFocused = true;
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => mockRouter, useLocalSearchParams: () => ({ id: 'p-0' }), useFocusEffect: (cb: any) => require('react').useEffect(() => mockFocused ? cb() : undefined, [cb, mockFocused]) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
 jest.mock('../src/lib/presets', () => ({ ...jest.requireActual('../src/lib/presets'), fetchPresets: () => mockFetch() }));
 jest.mock('../src/lib/templateFilters', () => ({ ...jest.requireActual('../src/lib/templateFilters'), fetchPopularIds: () => mockPopular() }));
@@ -50,14 +50,17 @@ const otherModel: CatalogModel = { ...originalModel, id: 'other', name: 'Other m
 let root: Root;
 const controls = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label);
 async function click(label: string, index = 0) { await act(async () => controls(label)[index].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
+const pressTab = (label: string) => act(async () => root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === label && typeof n.props.onClick === 'function')[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
 const isPlaying = (name: string) => controls(`${t('music.pause')}, ${name}`).length === 1;
-const showFirst = (count: number) => act(async () => mockList.onViewableItemsChanged({ viewableItems: mockList.data.slice(0, count).map((item: any) => ({ item })) }));
+// What the list reports as it scrolls: the tiles at least half on screen, then those with any part on screen.
+const report = (half: any[], any: any[] = half) => act(async () => [half, any].forEach((items, i) => mockList.viewabilityConfigCallbackPairs[i].onViewableItemsChanged({ viewableItems: items.map(item => ({ item })) })));
+const showFirst = (count: number) => report(mockList.data.slice(0, count));
 // The phone's own Reduce Motion switch: what it answers when asked, and what it tells every listener when it changes.
 const reduceMotion = (on: boolean) => {
     jest.spyOn(RN.AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(on);
     for (const [name, tell] of jest.mocked(RN.AccessibilityInfo.addEventListener).mock.calls as unknown as [string, (value: boolean) => void][]) if (name === 'reduceMotionChanged') tell(on);
 };
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); mockSwapOffer = null; mockSwapRuntime = false; mockPlayers.length = 0; mockFetch.mockResolvedValue(feed); jest.mocked(fetchCatalog).mockResolvedValue([originalModel]); mockPopular.mockResolvedValue(['p-2', 'p-0']); mockCopy.mockResolvedValue(true); reduceMotion(false); root = createRoot(); });
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); mockSwapOffer = null; mockSwapRuntime = false; mockFocused = true; mockPlayers.length = 0; mockFetch.mockResolvedValue(feed); jest.mocked(fetchCatalog).mockResolvedValue([originalModel]); mockPopular.mockResolvedValue(['p-2', 'p-0']); mockCopy.mockResolvedValue(true); reduceMotion(false); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); });
 test('filters chips, batches fifty, and opens a template page', async () => {
     await act(async () => root.render(<Templates />)); expect(mockList.data).toHaveLength(50);
@@ -71,11 +74,14 @@ test('Popular is hidden on failed popular fetch and search uses the new placehol
     expect(controls(t('libraryCreate.popular'))).toHaveLength(0); expect(mockTextField.placeholder).toBe(t('libraryCreate.searchTemplates'));
     await act(async () => mockTextField.onChangeText('Template 50')); expect(mockList.data).toHaveLength(1);
 });
-test('previews on screen play by themselves, muted; a tap pauses one tile', async () => {
+test('previews on screen play by themselves, muted; a tap pauses one tile, and another tap resumes it', async () => {
     await act(async () => root.render(<Templates />)); expect(mockPlayers).toHaveLength(0);
-    await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: mockList.data[0] }, { item: mockList.data[1] }] }));
+    await showFirst(2);
     expect(mockPlayers).toHaveLength(2); expect(mockPlayers[0].muted).toBe(true); expect(mockPlayers[0].play).toHaveBeenCalledTimes(1); expect(mockPlayers[1].play).toHaveBeenCalledTimes(1);
     await click(`${t('music.pause')}, Template 0`); expect(mockPlayers[0].pause).toHaveBeenCalledTimes(1); expect(mockPlayers[1].pause).not.toHaveBeenCalled();
+    await report(mockList.data.slice(2, 4)); await showFirst(2); expect([isPlaying('Template 0'), isPlaying('Template 1')]).toEqual([false, true]);
+    await click(`${t('music.play')}, Template 0`);
+    await report(mockList.data.slice(2, 4)); await showFirst(2); expect([isPlaying('Template 0'), isPlaying('Template 1')]).toEqual([true, true]);
 });
 test('with Reduce Motion on no preview starts by itself, and a tap plays one at a time', async () => {
     reduceMotion(true);
@@ -90,11 +96,39 @@ test('with Reduce Motion on no preview starts by itself, and a tap plays one at 
     await click(`${t('music.pause')}, Template 1`);
     expect([isPlaying('Template 0'), isPlaying('Template 1')]).toEqual([false, false]);
 });
+const appState = (state: RN.AppStateStatus) => act(async () => { for (const [name, tell] of jest.mocked(RN.AppState.addEventListener).mock.calls) if (name === 'change') tell(state); });
+const focus = (focused: boolean) => act(async () => { mockFocused = focused; root.render(<Templates />); });
+const waysToLeave: [string, () => Promise<void>][] = [
+    ['scrolling away and back', async () => { await report(mockList.data.slice(2, 4)); await showFirst(2); }],
+    ['choosing another filter', () => click(t('libraryCreate.popular'))],
+    ['a search with no results', async () => { await act(async () => mockTextField.onChangeText('zzzz')); await act(async () => mockTextField.onChangeText('')); }],
+    ['looking at another tab', async () => { await pressTab('Motion'); await pressTab(t('templates.kind.video')); }],
+    ['opening a template and coming back', async () => { await focus(false); await focus(true); }],
+    ['leaving the app and coming back', async () => { await appState('background'); await appState('active'); }],
+];
+test.each(waysToLeave)('with Reduce Motion on a preview waits for another tap after %s', async (_way, leaveAndReturn) => {
+    reduceMotion(true);
+    await act(async () => root.render(<Templates />)); await showFirst(2);
+    await click(`${t('music.play')}, Template 0`); expect(isPlaying('Template 0')).toBe(true);
+    await leaveAndReturn();
+    expect(controls(`${t('music.play')}, Template 0`)).toHaveLength(1); expect(isPlaying('Template 0')).toBe(false);
+});
+test.each([false, true])('a tap plays a tile that is less than half on screen, until none of it shows (Reduce Motion %s)', async reduced => {
+    reduceMotion(reduced);
+    await act(async () => root.render(<Templates />));
+    const [top, next] = mockList.data; await report([top], [top, next]);
+    expect([isPlaying('Template 0'), isPlaying('Template 1')]).toEqual([!reduced, false]);
+    await click(`${t('music.play')}, Template 1`);
+    expect([isPlaying('Template 0'), isPlaying('Template 1')]).toEqual([!reduced, true]);
+    await report([top]); await report([top], [top, next]);
+    expect([isPlaying('Template 0'), isPlaying('Template 1')]).toEqual([!reduced, false]);
+});
 test('turning Reduce Motion on stops the previews; turning it off brings back all but the one that was paused', async () => {
     await act(async () => root.render(<Templates />)); await showFirst(3);
     await click(`${t('music.pause')}, Template 0`);
+    const before = mockList.extraData;
     await act(async () => reduceMotion(true));
-    expect([0, 1, 2].map(i => isPlaying(`Template ${i}`))).toEqual([false, false, false]);
+    expect([0, 1, 2].map(i => isPlaying(`Template ${i}`))).toEqual([false, false, false]); expect(mockList.extraData).not.toBe(before);
     await act(async () => reduceMotion(false));
     expect([0, 1, 2].map(i => isPlaying(`Template ${i}`))).toEqual([false, true, true]);
 });
@@ -305,6 +339,28 @@ describe('CRUN template subjects', () => {
             expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, true]);
             await showFirst(1);
             expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, false]);
+            await showFirst(2);
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, false]);
+        });
+
+        test('with Reduce Motion on a supplier preview waits for another tap after the subject or the supplier changes', async () => {
+            reduceMotion(true);
+            await openCrun('Seedance');
+            await click(`${t('music.play')}, Wiggle Faces`); expect(isPlaying('Wiggle Faces')).toBe(true);
+            await pressTab(t('crunTemplates.subject.filter.people')); await pressTab(t('crunTemplates.subject.filter.all'));
+            expect(controls(`${t('music.play')}, Wiggle Faces`)).toHaveLength(1);
+            await click(`${t('music.play')}, Wiggle Faces`); expect(isPlaying('Wiggle Faces')).toBe(true);
+            await pressTab('Kling');
+            expect(controls(`${t('music.play')}, Wiggle Faces`)).toHaveLength(1);
+        });
+
+        test('a tapped Kling tile plays alone until none of it shows, then the first tile on screen takes over', async () => {
+            await openCrun('Kling');
+            const [top, next] = mockList.data; await report([top], [top, next]);
+            await click(`${t('music.play')}, Magic Carpet`);
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([false, true]);
+            await report([top]);
+            expect([isPlaying('Wiggle Faces'), isPlaying('Magic Carpet')]).toEqual([true, false]);
         });
 
         test('with Reduce Motion on a clip that cannot load goes back to its picture and no other tile takes over', async () => {

@@ -65,7 +65,7 @@ describe('Templates > Collections', () => {
         const still = STUDIO_PROJECTS.find((item) => item.clip === null)!;
         await act(async () => mockField.onChangeText(still.name));
         expect(find(`${still.name}, ${plural('credits.pack', 3)}`)).toHaveLength(1);
-        await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: still }] }));
+        await act(async () => mockList.viewabilityConfigCallbackPairs[0].onViewableItemsChanged({ viewableItems: [{ item: still }] }));
         expect(mockLayer).not.toHaveBeenCalled();
         expect(find(`${t('music.pause')}, ${still.name}`)).toHaveLength(0);
         expect(find(`${t('music.play')}, ${still.name}`)).toHaveLength(0);
