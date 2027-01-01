@@ -662,11 +662,12 @@ private final class EditorSpeechWorker {
     request.requiresOnDeviceRecognition = true; request.shouldReportPartialResults = false
     request.addsPunctuation = true
     run.task = recognizer.recognitionTask(with: request) { result, error in
-      if let result, result.isFinal || result.speechRecognitionMetadata != nil {
+      if let result {
         run.speech.add(result.bestTranscription.segments.map { segment in
           .init(text: segment.substring, startMs: Int((segment.timestamp * 1_000).rounded()),
             durationMs: max(1, Int((segment.duration * 1_000).rounded())))
-        }, text: result.bestTranscription.formattedString)
+        }, text: result.bestTranscription.formattedString, isFinal: result.isFinal,
+          hasMetadata: result.speechRecognitionMetadata != nil)
       }
       if result?.isFinal == true {
         let segments = run.speech.words.prefix(1_000).map { word in

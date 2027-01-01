@@ -11,7 +11,11 @@ final class SpeechTests: XCTestCase {
     }
   }
   private func gathered(_ results: [[Word]]) -> EditorSpeechStretches {
-    results.reduce(into: EditorSpeechStretches()) { $0.add($1, text: $1.map(\.text).joined(separator: " ")) }
+    var speech = EditorSpeechStretches()
+    for (place, words) in results.enumerated() {
+      speech.add(words, text: words.map(\.text).joined(separator: " "), isFinal: place == results.count - 1, hasMetadata: true)
+    }
+    return speech
   }
 
   func testKeepsEveryStretchOfSpeechBetweenPauses() {
@@ -25,6 +29,30 @@ final class SpeechTests: XCTestCase {
   func testAStretchSentAgainIsNotRepeated() {
     let first = words("Welcome to my coffee test", from: 0), last = words("First warm the mug", from: 13_260)
     XCTAssertEqual(gathered([first, last, last]).words, first + last)
+  }
+
+  func testAStretchSentAgainALittleLaterIsNotRepeated() {
+    let first = words("Welcome to my coffee test", from: 0), last = words("First warm the mug", from: 13_260)
+    let again = words("First warm the mug", from: 13_290)
+    XCTAssertEqual(gathered([first, last, again]).words, first + again)
+  }
+
+  func testAStretchThatBeginsWhileTheLastWordRunsOnKeepsBoth() {
+    let first = words("Welcome to", from: 0) + [Word(text: "home.", startMs: 9_840, durationMs: 2_160)]
+    let next = words("First warm the mug", from: 11_900)
+    XCTAssertEqual(gathered([first, next]).words, first + next)
+  }
+
+  func testAResultStillBeingWorkedOutIsIgnored() {
+    var speech = EditorSpeechStretches()
+    speech.add(words("Welcome to", from: 0, each: 0), text: "Welcome to", isFinal: false, hasMetadata: false)
+    XCTAssertTrue(speech.words.isEmpty)
+  }
+
+  func testTheFinalResultCountsWithoutMetadata() {
+    var speech = EditorSpeechStretches(); let all = words("Welcome to my coffee test", from: 0)
+    speech.add(all, text: "Welcome to my coffee test", isFinal: true, hasMetadata: false)
+    XCTAssertEqual(speech.words, all)
   }
 
   func testAResultWithTheWholeSpeechReplacesItsParts() {

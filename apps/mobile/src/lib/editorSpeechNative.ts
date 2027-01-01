@@ -30,11 +30,14 @@ const token = () => `speech-${Date.now().toString(36)}-${Math.random().toString(
 const identifier = (value: string) => /^[A-Za-z0-9_-]{1,100}$/.test(value);
 function nativeSpeech(): NativeSpeech | null { try { return requireOptionalNativeModule<NativeSpeech>('VeyrnoxEditorSpeech'); } catch { return null; } }
 
+/** A longer silence than this starts a new caption, so no words show before they are spoken. */
+const CUE_PAUSE_MS = 700;
 function speechCues<Word extends EditorSpeechSegment>(segments: readonly Word[]) {
     const grouped: Word[][] = [];
     for (const segment of segments) {
-        const current = grouped.at(-1), first = current?.[0];
-        if (!current || current.length >= 8 || !first || segment.startMs + segment.durationMs - first.startMs > 4_000) grouped.push([segment]);
+        const current = grouped.at(-1), first = current?.[0], last = current?.at(-1);
+        if (!current || current.length >= 8 || !first || !last || segment.startMs + segment.durationMs - first.startMs > 4_000
+            || segment.startMs - last.startMs - last.durationMs > CUE_PAUSE_MS) grouped.push([segment]);
         else current.push(segment);
     }
     return grouped.map(words => ({ words, startMs: words[0].startMs,

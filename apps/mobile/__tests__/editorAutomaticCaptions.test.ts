@@ -57,6 +57,11 @@ test('keeps a real pause between words', () => {
         .toEqual([{ text: 'one', start: 0, len: 9 }, { text: 'two', start: 30, len: 9 }]);
 });
 
+test('starts a new caption after a pause, so no words show before they are spoken', () => {
+    const items = captions([word('Stop.', 0, 500), word('Now', 2_500, 300), word('go', 2_800, 300)]);
+    expect(items.map(({ text, start, len }) => ({ text, start, len }))).toEqual([{ text: 'Stop.', start: 0, len: 15 }, { text: 'Now go', start: 75, len: 18 }]);
+});
+
 test('keeps words timed at or past the end of a ten-minute project', () => {
     const items = captions([word('so', 599_400, 200), word('good', 599_700, 320), word('bye', 599_990, 5), word('now', 600_200, 100)]);
     expect(items.flatMap(item => item.words ?? []).map(w => w.text)).toEqual(['so', 'good', 'bye', 'now']);
