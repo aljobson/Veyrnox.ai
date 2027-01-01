@@ -83,7 +83,8 @@ export function useEditorSpeechCaptions({ account, projectId, source, sourceKey,
             }
             const live = latest.current;
             if (live.account !== start.account || live.projectId !== start.projectId || live.sourceKey !== start.sourceKey || live.source?.uri !== start.source.uri) { setError('stale'); setStatus('error'); return; }
-            setStatus('applying'); const before = live.currentTimeline(), next = insertAutomaticCaptions(before, value);
+            setStatus('applying'); const before = live.currentTimeline();
+            const next = insertAutomaticCaptions(before, value, start.source.startFrame + start.source.lenFrames);
             if ('refused' in next) { setError(refusalErrors[next.refused]); setStatus('error'); return; }
             const commit = live.applyTimeline(next);
             if (commit.status !== 'accepted') { setError(commit.status === 'not-live' ? 'stale' : refusalErrors[commit.reason]); setStatus('error'); return; }

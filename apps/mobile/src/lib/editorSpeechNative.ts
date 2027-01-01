@@ -30,11 +30,14 @@ const token = () => `speech-${Date.now().toString(36)}-${Math.random().toString(
 const identifier = (value: string) => /^[A-Za-z0-9_-]{1,100}$/.test(value);
 function nativeSpeech(): NativeSpeech | null { try { return requireOptionalNativeModule<NativeSpeech>('VeyrnoxEditorSpeech'); } catch { return null; } }
 
+/** A longer silence than this starts a new caption, so no words show before they are spoken. */
+const CUE_PAUSE_MS = 700;
 function speechCues<Word extends EditorSpeechSegment>(segments: readonly Word[]) {
     const grouped: Word[][] = [];
     for (const segment of segments) {
-        const current = grouped.at(-1), first = current?.[0];
-        if (!current || current.length >= 8 || !first || segment.startMs + segment.durationMs - first.startMs > 4_000) grouped.push([segment]);
+        const current = grouped.at(-1), first = current?.[0], last = current?.at(-1);
+        if (!current || current.length >= 8 || !first || !last || segment.startMs + segment.durationMs - first.startMs > 4_000
+            || segment.startMs - last.startMs - last.durationMs > CUE_PAUSE_MS) grouped.push([segment]);
         else current.push(segment);
     }
     return grouped.map(words => ({ words, startMs: words[0].startMs,
@@ -129,20 +132,20 @@ export function createEditorSpeechClient(native: NativeSpeech | null = nativeSpe
 }
 
 type PlacedWord = EditorSpeechSegment & { readonly start: number; readonly end: number };
-/** Each word gets at least one frame, ends by the time the next begins and stays inside the project.
+/** Each word gets at least one frame, ends by the time the next begins and stays before `endFrame`.
  *  Rounding a start and a length separately can overlap them. */
-function placeWords(segments: readonly EditorSpeechSegment[], fps: number): PlacedWord[] {
+function placeWords(segments: readonly EditorSpeechSegment[], fps: number, endFrame: number): PlacedWord[] {
     const frame = (ms: number) => Math.round(ms * fps / 1_000);
     const starts = segments.reduce<number[]>((list, segment, index) =>
-        [...list, Math.max(Math.min(frame(segment.startMs), SEQUENCE_MAX - segments.length + index), (list.at(-1) ?? -1) + 1)], []);
+        [...list, Math.max(Math.min(frame(segment.startMs), endFrame - segments.length + index), (list.at(-1) ?? -1) + 1)], []);
     return segments.map((segment, index) => ({ ...segment, start: starts[index],
-        end: Math.max(starts[index] + 1, Math.min(frame(segment.startMs + segment.durationMs), starts[index + 1] ?? SEQUENCE_MAX)) }));
+        end: Math.max(starts[index] + 1, Math.min(frame(segment.startMs + segment.durationMs), starts[index + 1] ?? endFrame)) }));
 }
 
 export type AutomaticCaptionsRefusal = { readonly refused: 'empty' | 'locked' | 'full' | 'tooLarge' | 'invalid' };
-/** Convert Apple's timed words into ordinary web-compatible editable caption clips. */
-export function insertAutomaticCaptions(timeline: Timeline, transcript: EditorSpeechTranscript): Timeline | AutomaticCaptionsRefusal {
-    const groups = speechCues(placeWords(transcript.segments, timeline.fps));
+/** Convert Apple's timed words into ordinary web-compatible editable caption clips. `endFrame` is where the captioned clip ends. */
+export function insertAutomaticCaptions(timeline: Timeline, transcript: EditorSpeechTranscript, endFrame = SEQUENCE_MAX): Timeline | AutomaticCaptionsRefusal {
+    const groups = speechCues(placeWords(transcript.segments, timeline.fps, endFrame));
     if (!groups.length) return { refused: 'empty' };
     if (groups.length > SEQUENCE_LIMITS.maxTexts) return { refused: 'tooLarge' };
     if (timeline.text.length + groups.length > SEQUENCE_LIMITS.maxTexts) return { refused: 'full' };

@@ -57,11 +57,24 @@ test('keeps a real pause between words', () => {
         .toEqual([{ text: 'one', start: 0, len: 9 }, { text: 'two', start: 30, len: 9 }]);
 });
 
+test('starts a new caption after a pause, so no words show before they are spoken', () => {
+    const items = captions([word('Stop.', 0, 500), word('Now', 2_500, 300), word('go', 2_800, 300)]);
+    expect(items.map(({ text, start, len }) => ({ text, start, len }))).toEqual([{ text: 'Stop.', start: 0, len: 15 }, { text: 'Now go', start: 75, len: 18 }]);
+});
+
 test('keeps words timed at or past the end of a ten-minute project', () => {
     const items = captions([word('so', 599_400, 200), word('good', 599_700, 320), word('bye', 599_990, 5), word('now', 600_200, 100)]);
     expect(items.flatMap(item => item.words ?? []).map(w => w.text)).toEqual(['so', 'good', 'bye', 'now']);
     expect(Math.max(...items.map(item => item.start + item.len))).toBe(18_000);
     expectInOrder(items);
+});
+
+test('keeps every word inside the clip, even one timed at or after its last frame', () => {
+    const result = insertAutomaticCaptions(timeline(), transcript([word('hello', 12_200, 400), word('there', 12_990, 10), word('now', 13_200, 200)]), 390);
+    if ('refused' in result) throw new Error(result.refused);
+    expect(result.text.flatMap(item => item.words ?? []).map(w => w.text)).toEqual(['hello', 'there', 'now']);
+    expect(Math.max(...result.text.map(item => item.start + item.len))).toBe(390);
+    expectInOrder(result.text);
 });
 
 test('reports speech too long to save as too large, not as a failure or a full track', () => {

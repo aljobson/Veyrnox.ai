@@ -557,6 +557,7 @@ public final class VeyrnoxEditorMotionModule: Module {
 private final class SpeechRun {
   let token: String, promise: Promise
   var task: SFSpeechRecognitionTask?
+  var speech = EditorSpeechStretches()
   let temporary: URL?
   var finished = false
   init(token: String, promise: Promise, temporary: URL? = nil) { self.token = token; self.promise = promise; self.temporary = temporary }
@@ -661,15 +662,20 @@ private final class EditorSpeechWorker {
     request.requiresOnDeviceRecognition = true; request.shouldReportPartialResults = false
     request.addsPunctuation = true
     run.task = recognizer.recognitionTask(with: request) { result, error in
-      guard result?.isFinal == true || error != nil else { return }
-      if let result, result.isFinal {
-        let segments = result.bestTranscription.segments.prefix(1_000).map { segment in
-          ["text": segment.substring, "startMs": Int((segment.timestamp * 1_000).rounded()),
-           "durationMs": max(1, Int((segment.duration * 1_000).rounded()))] as [String: Any]
+      if let result {
+        run.speech.add(result.bestTranscription.segments.map { segment in
+          .init(text: segment.substring, startMs: Int((segment.timestamp * 1_000).rounded()),
+            durationMs: max(1, Int((segment.duration * 1_000).rounded())))
+        }, text: result.bestTranscription.formattedString, isFinal: result.isFinal,
+          hasMetadata: result.speechRecognitionMetadata != nil)
+      }
+      if result?.isFinal == true {
+        let segments = run.speech.words.prefix(1_000).map { word in
+          ["text": word.text, "startMs": word.startMs, "durationMs": word.durationMs] as [String: Any]
         }
         self.finish(run, value: ["ok": true, "locale": locale, "onDevice": true,
-          "text": result.bestTranscription.formattedString, "segments": segments])
-      } else { self.finish(run, value: ["ok": false, "code": "recognition-failed"]) }
+          "text": run.speech.text, "segments": segments])
+      } else if error != nil { self.finish(run, value: ["ok": false, "code": "recognition-failed"]) }
     }
   }
   func cancel(_ token: String) {
