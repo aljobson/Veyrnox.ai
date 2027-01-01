@@ -243,7 +243,7 @@ export default function Credits() {
         // An ended store plan counts too: it can be started again on the store's page.
         shown: planFingerprint(subscription), fromStore: planFromStore || subscription?.billed_by === 'store',
         reread: async () => planFingerprint(await refreshSubscription()),
-        onChanged: () => { void Promise.allSettled([refreshBalance(getCacheUser()), billing.refreshGenerationAccess()]); },
+        onChanged: () => { void Promise.allSettled([refreshBalance(getCacheUser()), billing.refreshGenerationAccess(), billing.refetchStoreRecord()]); },
     });
 
     return (

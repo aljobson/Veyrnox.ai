@@ -20,7 +20,7 @@ const mockApi = {
 const mockBilling = {
     status: 'ready', chargedPacks: [], canPurchase: true, canRestore: true, refreshSales: jest.fn(), generationActive: true, generationConfirmed: true,
     generationAccessResolved: true, generationPurchaseReady: true, managementURL: null, offerings: { all: {} }, retryOfferings: jest.fn(),
-    refreshGenerationAccess: jest.fn(async () => false),
+    refreshGenerationAccess: jest.fn(async () => false), refetchStoreRecord: jest.fn(async () => undefined),
 };
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, generation: 0, beginSessionTask: () => ({ gen: 0, user: 'u', current: () => true }) }) }));
 jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
@@ -45,7 +45,7 @@ beforeEach(async () => {
         return { remove: () => listeners.delete(listener as (state: RN.AppStateStatus) => void) } as never;
     });
     mockRow = starter; mockBalance = { balance: 3110, free_credits: 50, free_expires_at: '2027-03-31T00:00:00Z' };
-    mockApi.request.mockClear(); mockApi.getBalance.mockClear(); mockBilling.refreshGenerationAccess.mockReset().mockResolvedValue(false);
+    mockApi.request.mockClear(); mockApi.getBalance.mockClear(); mockBilling.refreshGenerationAccess.mockReset().mockResolvedValue(false); mockBilling.refetchStoreRecord.mockClear();
     await wipeCache(); await bindCacheUser(`return-${++serial}`); root = createRoot();
     await act(async () => root.render(<Credits />));
 });
@@ -82,11 +82,12 @@ test('a plan bought on the website is read once on return: nobody changes it on 
     expect(planReads()).toBe(opened + 1);
 });
 
-test('a plan that ended while the app was away asks the server for access again, so a new plan can be bought', async () => {
+test('a plan that ended while the app was away asks the server and the store for access again, so a new plan can be bought', async () => {
     mockRow = { ...starter, status: 'ended', end_reason: 'subscription_ended', ended_at: '2027-01-01T05:00:00Z' };
     await leaveAndReturn();
     expect(text()).not.toContain('Starter plan');
     expect(mockBilling.refreshGenerationAccess).toHaveBeenCalledTimes(1);
+    expect(mockBilling.refetchStoreRecord).toHaveBeenCalledTimes(1);
 });
 
 test('a lapsed store plan started again on the store page shows when the server hears of it', async () => {

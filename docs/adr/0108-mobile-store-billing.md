@@ -324,6 +324,6 @@ Known limits:
 A customer changes or cancels a store plan on the store's own page. The Credits page read the plan only when it was opened, so after a switch it kept the old plan, its Credits and the old balance until the customer left the page. A sandbox switch from Starter to Plus on an iPhone showed it. The Credits themselves were right.
 
 - **On return.** When the app comes back to the front with the Credits page in view, the page reads the plan again. The server hears of a store change about 15 seconds after the store does, so a store plan, running or ended, is read for 45 seconds at growing intervals of up to five seconds. A plan billed on the website, or no plan, is read once.
-- **When the plan differs.** The balance and the account's access are read again: the Credits change with the plan, and a plan that has ended makes room for a new one.
+- **When the plan differs.** The balance and the account's access are read again, and the store's own record is fetched from its server: the copy saved on the phone still held a plan that had ended, which kept the plans to buy off the page. So the Credits change with the plan, and a plan that has ended makes room for a new one.
 
 It only reads. A change the server hears about later than that shows the next time the page is opened or the app comes back.

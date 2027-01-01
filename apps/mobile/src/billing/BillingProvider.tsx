@@ -77,6 +77,8 @@ interface BillingValue {
     applyCustomerInfo(info: CustomerInfo, claim: StoreClaim | null | undefined): boolean;
     // A fresh read of the bound account's own store record, independent of any callback.
     refreshStoreRecord(): Promise<void>;
+    // The same from the store's server: the saved record can still hold a plan that has just ended.
+    refetchStoreRecord(): Promise<void>;
     refreshGenerationAccess(): Promise<boolean>;
     refreshPublishAccess(): Promise<boolean>;
     refreshAccess(): Promise<boolean>;
@@ -96,7 +98,7 @@ const BillingContext = createContext<BillingValue>({
     generationActive: false, generationConfirmed: false, generationAccessResolved: false, generationSource: null, generationPeriodEnd: null, generationPurchaseReady: false,
     paidAccess: false, accessResolved: false, activeProductIds: [], managementURL: null, debug: null,
     purchase: async () => 'cancelled', purchaseStayOffer: async () => 'cancelled', prepareStoreHandoff: async () => 'cancelled' as HandoffResult,
-    restore: async () => 'unverified' as RestoreVerdict, applyCustomerInfo: () => false, refreshStoreRecord: async () => undefined,
+    restore: async () => 'unverified' as RestoreVerdict, applyCustomerInfo: () => false, refreshStoreRecord: async () => undefined, refetchStoreRecord: async () => undefined,
     refreshGenerationAccess: async () => false, refreshPublishAccess: async () => false, refreshAccess: async () => false, retryOfferings: () => undefined,
     chargedPacks: NO_CHARGED, checkChargedPacks: async () => undefined,
 });
@@ -420,16 +422,17 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     }, [authStatus, refreshAccess, generation, beginSessionTask]);
 
     // A fresh read of the bound account's own store record: the only source that may settle pending attempts.
-    const refreshStoreRecord = useCallback(async (task: SessionTask = beginSessionTask()) => {
+    const refreshStoreRecord = useCallback(async (task: SessionTask = beginSessionTask(), read = () => Purchases.getCustomerInfo()) => {
         const owner = getCacheUser();
         if (!owner || !task.current() || bound.current?.gen !== task.gen) return;
         try {
-            const info = await Purchases.getCustomerInfo();
+            const info = await read();
             if (task.current() && bound.current?.gen === task.gen && owner === getCacheUser()) {
                 setStore(storeInfo(task.gen, info)); reconcile(owner, info);
             }
         } catch { /* The listener and the next launch read it again. */ }
     }, [beginSessionTask, reconcile]);
+    const refetchStoreRecord = useCallback(() => refreshStoreRecord(undefined, freshRecord), [refreshStoreRecord]);
 
     // Everything that must still hold at the moment a store sheet opens, ending with the unresolved handoff durably
     // recorded. Any failure throws or returns before the record, so no sheet opens without its pending protection. On
@@ -652,11 +655,11 @@ export function BillingProvider({ children }: { children: ReactNode }) {
             publishActive: publishEntitled, publishConfirmed: serverPublishActive, publishAccessResolved, publishSource, publishPeriodEnd,
             generationActive: generationEntitled, generationConfirmed: serverGenerationActive, generationAccessResolved: serverGenerationResolved, generationSource, generationPeriodEnd,
             generationPurchaseReady, paidAccess, accessResolved: paidAccessResolved, activeProductIds, managementURL, debug,
-            purchase, purchaseStayOffer, prepareStoreHandoff, restore, applyCustomerInfo, refreshStoreRecord,
+            purchase, purchaseStayOffer, prepareStoreHandoff, restore, applyCustomerInfo, refreshStoreRecord, refetchStoreRecord,
             refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings, chargedPacks: chargedNow, checkChargedPacks: followCharged }),
         [status, offerings, canPurchase, canRestore, salesOpen, refreshSales, publishEntitled, serverPublishActive, publishAccessResolved, publishSource, publishPeriodEnd,
             generationEntitled, serverGenerationActive, serverGenerationResolved, generationSource, generationPeriodEnd, generationPurchaseReady, paidAccess, paidAccessResolved,
-            activeProductIds, managementURL, debug, purchase, purchaseStayOffer, prepareStoreHandoff, restore, applyCustomerInfo, refreshStoreRecord,
+            activeProductIds, managementURL, debug, purchase, purchaseStayOffer, prepareStoreHandoff, restore, applyCustomerInfo, refreshStoreRecord, refetchStoreRecord,
             refreshGenerationAccess, refreshPublishAccess, refreshAccess, retryOfferings, chargedNow, followCharged],
     );
     return <BillingContext.Provider value={value}>

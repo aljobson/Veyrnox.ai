@@ -133,3 +133,18 @@ test.each(both)('opening the app with a %s plan both sides know about asks once 
     expect(asked(kind)).toBe(1);
     expect(balances).toEqual([]);
 });
+test('a plan that has ended is still active in the saved store record until it is fetched again', async () => {
+    await open('generation');
+    expect(billing.generationActive).toBe(true);
+    jest.mocked(Purchases.invalidateCustomerInfoCache).mockImplementationOnce(async () => { jest.mocked(Purchases.getCustomerInfo).mockResolvedValue(infoWith()); });
+    await act(async () => { await billing.refreshStoreRecord(); });
+    expect(billing.generationActive).toBe(true);
+    await act(async () => { await billing.refetchStoreRecord(); });
+    expect(billing.generationActive).toBe(false);
+});
+test('a store record that cannot be fetched leaves the plan as it was', async () => {
+    await open('generation');
+    jest.mocked(Purchases.getCustomerInfo).mockRejectedValue(new Error('offline'));
+    await act(async () => { await billing.refetchStoreRecord(); });
+    expect(billing.generationActive).toBe(true);
+});
