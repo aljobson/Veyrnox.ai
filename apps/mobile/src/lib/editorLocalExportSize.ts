@@ -25,17 +25,20 @@ export const LOCAL_EXPORT_QUALITY: Readonly<Record<LocalExportQuality, { videoBi
 });
 /** The sizes that this phone makes itself. A larger one goes to cloud export. */
 export const phoneResolutions = (limits: EditorExportLimits): readonly LocalExportResolution[] =>
-    limits.pixels >= 1920 * 1080 ? ['720p', '1080p'] : ['720p'];
-const HD_PIXELS = 1280 * 720, MOST_VIDEO_BITS = 50_000_000, FILE_OVERHEAD_BYTES = 1024 * 1024;
+    limits.pixels >= UHD_PIXELS ? ['720p', '1080p', '4k'] : limits.pixels >= FULL_HD_PIXELS ? ['720p', '1080p'] : ['720p'];
+const HD_PIXELS = 1280 * 720, FULL_HD_PIXELS = 1920 * 1080, UHD_PIXELS = 3840 * 2160, MOST_VIDEO_BITS = 50_000_000, FILE_OVERHEAD_BYTES = 1024 * 1024;
 // The writer aims at a rate and can end above it, and a file over the limit is refused after the whole export.
 const SAFE_SHARE = .9, FIRST_VIDEO_BITS = 6_400_000;
+/** How many times the bits of a 720p picture this size gets. Above 1080p each pixel needs fewer of them. */
+const sizeShare = (pixels: number) => pixels <= FULL_HD_PIXELS ? Math.max(1, pixels / HD_PIXELS)
+    : FULL_HD_PIXELS / HD_PIXELS * (pixels / FULL_HD_PIXELS) ** .75;
 /** The chosen quality at this size, and never more than the file may hold. */
 export function localExportRates(quality: LocalExportQuality, size: { width: number; height: number }, seconds: number, limits: EditorExportLimits) {
     const { videoBitRate, audioBitRate } = LOCAL_EXPORT_QUALITY[quality];
     // An older build keeps the rates it always had: they fit its longest export.
     if (!exportsThroughMemory(limits)) return { videoBitRate: Math.min(videoBitRate, FIRST_VIDEO_BITS), audioBitRate };
     const room = Math.floor((limits.bytes - FILE_OVERHEAD_BYTES) * SAFE_SHARE * 8 / Math.max(1, Math.ceil(seconds))) - audioBitRate;
-    return { videoBitRate: Math.min(Math.round(videoBitRate * Math.max(1, size.width * size.height / HD_PIXELS)), room, MOST_VIDEO_BITS), audioBitRate };
+    return { videoBitRate: Math.min(Math.round(videoBitRate * sizeShare(size.width * size.height)), room, MOST_VIDEO_BITS), audioBitRate };
 }
 export const secondsIn = (timeline: Timeline) => framesIn(timeline) / Math.max(1, timeline.fps);
 export const estimatedLocalExportBytes = (timeline: Timeline, quality: LocalExportQuality, size = { width: 1280, height: 720 }, limits = FIRST_EXPORT_LIMITS): number => {

@@ -6,7 +6,7 @@ export type EditorExportLimits = { readonly seconds: number; readonly side: numb
 
 /** A build that reports nothing is one from the time when these were the limits. */
 export const FIRST_EXPORT_LIMITS: EditorExportLimits = Object.freeze({ seconds: 30, side: 1280, pixels: 1280 * 720, bytes: 25 * 1024 * 1024 });
-export const LARGEST_EXPORT_LIMITS: EditorExportLimits = Object.freeze({ seconds: 600, side: 1920, pixels: 1920 * 1080, bytes: 1024 * 1024 * 1024 });
+export const LARGEST_EXPORT_LIMITS: EditorExportLimits = Object.freeze({ seconds: 600, side: 3840, pixels: 3840 * 2160, bytes: 1024 * 1024 * 1024 });
 const NAMES = ['seconds', 'side', 'pixels', 'bytes'] as const;
 
 export function parseExportLimits(value: unknown): EditorExportLimits {

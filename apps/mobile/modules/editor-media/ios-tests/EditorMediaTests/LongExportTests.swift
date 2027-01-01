@@ -196,8 +196,44 @@ final class LongExportTests: EditorMediaTestCase {
       let picture = try picture(source, frame: frame, width: 1920, height: 1080)
       XCTAssertEqual([picture.name(0.5, 0.2), picture.name(0.5, 0.8)], [colours[frame].0, "white"], "frame \(frame)")
     }
-    for (width, height) in [(1922, 1080), (1920, 1082), (1080, 1922)] {
+  }
+
+  func testAPhoneWithEnoughMemoryMakes4KAndNothingLarger() throws {
+    let gigabyte: UInt64 = 1024 * 1024 * 1024
+    XCTAssertEqual(EditorExportLimits.largestPicture(memory: 3 * gigabyte).side, 1920)
+    XCTAssertEqual(EditorExportLimits.largestPicture(memory: 3 * gigabyte).pixels, 1920 * 1080)
+    XCTAssertEqual(EditorExportLimits.largestPicture(memory: 4 * gigabyte - gigabyte / 4).side, 3840, "a 4 GB phone reports a little less")
+    for (width, height) in [(3842, 2160), (3840, 2162), (2160, 3842)] {
       XCTAssertEqual(try answer([], sources: [:], width: width, height: height)["ok"] as? Bool, false)
+    }
+  }
+
+  /// Columns of one pixel, black and white in turn: a picture that was made smaller on the way turns grey.
+  func testA4KPictureKeepsEveryPixel() throws {
+    for (width, height) in [(3840, 2160), (2160, 3840)] {
+      var lines = Data([0, 0, 0, 255, 255, 255, 255, 255])
+      while lines.count < width * height * 4 { lines.append(lines) }
+      let source = try still("lines-\(width).png", XCTUnwrap(CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+        bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+        provider: XCTUnwrap(CGDataProvider(data: lines as CFData)), decode: nil, shouldInterpolate: false, intent: .defaultIntent)))
+      let result = try render([visual("picture", ["fit": "cover"])], sources: ["picture": source], width: width, height: height)
+      let row = (0..<8).map { result.pixel((Double(width / 2 + $0) + 0.5) / Double(width), 0.5).red }
+      for (index, level) in row.enumerated() { XCTAssertEqual(level, index % 2 * 255, accuracy: 2, "\(width)x\(height), \(row)") }
+    }
+  }
+
+  func testA4KVideoIsReadAndWrittenIn4K() throws {
+    let source = try video("uhd.mp4", frames: 4, width: 3840, height: 2160)
+    for frame in 0..<2 {
+      let picture = try picture(source, frame: frame, width: 3840, height: 2160)
+      XCTAssertEqual([picture.name(0.5, 0.2), picture.name(0.5, 0.8)], [colours[frame].0, "white"], "frame \(frame)")
+    }
+    for (codec, width, height) in [("h264", 3840, 2160), ("hevc", 2160, 3840)] {
+      let finished = try encode(frames: 2, announced: 2, fps: 30, width: width, height: height, codec: codec)
+      let file = try XCTUnwrap(URL(string: try XCTUnwrap(finished["uri"] as? String)))
+      defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+      let track = try XCTUnwrap(AVURLAsset(url: file).tracks(withMediaType: .video).first)
+      XCTAssertEqual(track.naturalSize, CGSize(width: width, height: height), codec)
     }
   }
 
@@ -212,19 +248,20 @@ final class LongExportTests: EditorMediaTestCase {
 
   // MARK: The file
 
-  private func encode(frames: Int, announced: Int?, fps: Int, sound: String? = nil) throws -> [String: Any] {
+  private func encode(frames: Int, announced: Int?, fps: Int, sound: String? = nil, width: Int = 64, height: Int = 64,
+                      codec: String? = nil) throws -> [String: Any] {
     var settings = BeginEncodeRequest()
-    settings.width = 64; settings.height = 64; settings.fps = fps; settings.frames = announced; settings.audioArtifactId = sound
+    settings.width = width; settings.height = height; settings.codec = codec; settings.fps = fps; settings.frames = announced; settings.audioArtifactId = sound
     let encoder = try EditorMp4Encoder(identity: identity, projectGeneration: 1, request: settings, paths: .shared)
     var isFinished = false
     defer { if !isFinished { encoder.cancel() } } // Cancel also removes a finished file.
     for index in 0..<frames {
       let name = "vx-frame-\(index).rgba"
-      EditorFrameStore.shared.put(Data(repeating: 128, count: 64 * 64 * 4), name: name, identity: identity)
+      EditorFrameStore.shared.put(Data(repeating: 128, count: width * height * 4), name: name, identity: identity)
       var record = FrameRecord()
       record.uri = folder.appendingPathComponent(name).absoluteString; record.index = index
-      record.timestampUs = Int64((Double(index) * 1_000_000 / Double(fps)).rounded()); record.byteLength = 64 * 64 * 4
-      record.width = 64; record.height = 64; record.stride = 256
+      record.timestampUs = Int64((Double(index) * 1_000_000 / Double(fps)).rounded()); record.byteLength = width * height * 4
+      record.width = width; record.height = height; record.stride = width * 4
       _ = try encoder.append([record], cancelledExternally: { false })
     }
     let result = try encoder.finish(audioArtifactId: nil, cancelledExternally: { false }, validBeforePublish: { true })

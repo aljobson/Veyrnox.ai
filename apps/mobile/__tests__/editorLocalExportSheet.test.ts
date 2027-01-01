@@ -41,11 +41,12 @@ test('quality presets produce honest duration-based output estimates', () => {
     }
 });
 
-test('a phone that can makes 1080p itself, in every shape and up to ten minutes', () => {
+test('a phone that can makes 1080p and 4K itself, in every shape and up to ten minutes', () => {
     expect(phoneResolutions(FIRST_EXPORT_LIMITS)).toEqual(['720p']);
-    expect(phoneResolutions(LARGEST_EXPORT_LIMITS)).toEqual(['720p', '1080p']);
-    for (const aspect_ratio of SHAPES) for (const quality of Object.keys(LOCAL_EXPORT_QUALITY) as LocalExportQuality[]) for (const seconds of [1, 40, 600]) {
-        const size = fitExportSize(selectedLocalExportDimensions({ aspect_ratio, frame_rate: 60 }, '1080p'), LARGEST_EXPORT_LIMITS);
+    expect(phoneResolutions({ ...LARGEST_EXPORT_LIMITS, side: 1920, pixels: 1920 * 1080 })).toEqual(['720p', '1080p']);
+    expect(phoneResolutions(LARGEST_EXPORT_LIMITS)).toEqual(['720p', '1080p', '4k']);
+    for (const resolution of ['1080p', '4k'] as const) for (const aspect_ratio of SHAPES) for (const quality of Object.keys(LOCAL_EXPORT_QUALITY) as LocalExportQuality[]) for (const seconds of [1, 40, 600]) {
+        const size = fitExportSize(selectedLocalExportDimensions({ aspect_ratio, frame_rate: 60 }, resolution), LARGEST_EXPORT_LIMITS);
         const rates = localExportRates(quality, size, seconds, LARGEST_EXPORT_LIMITS);
         expect({ aspect_ratio, quality, seconds, ok: validateBeginEncodeRequest({ ...size, fps: 60, frames: seconds * 60, ...rates, audioArtifactId: 'vx-pcm-1' }, LARGEST_EXPORT_LIMITS) })
             .toEqual({ aspect_ratio, quality, seconds, ok: true });
@@ -56,6 +57,9 @@ test('a larger picture gets more detail, and a very long one still fits its file
     const hd = { width: 1280, height: 720 }, full = { width: 1920, height: 1080 };
     expect(localExportRates('standard', hd, 60, LARGEST_EXPORT_LIMITS).videoBitRate).toBe(6_000_000);
     expect(localExportRates('standard', full, 60, LARGEST_EXPORT_LIMITS).videoBitRate).toBe(13_500_000);
+    // 4K keeps three real choices below the 50 Mbps that the writer takes.
+    expect((['compact', 'standard', 'high'] as const).map(quality => localExportRates(quality, { width: 3840, height: 2160 }, 60, LARGEST_EXPORT_LIMITS).videoBitRate / 1_000_000))
+        .toEqual([expect.closeTo(19.1, 1), expect.closeTo(38.2, 1), 50]);
     const longest = localExportRates('high', full, 600, LARGEST_EXPORT_LIMITS);
     expect(longest.videoBitRate).toBeLessThan(22_500_000);
     expect((longest.videoBitRate + longest.audioBitRate) * 600 / 8).toBeLessThan(LARGEST_EXPORT_LIMITS.bytes * .91);
