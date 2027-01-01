@@ -63,7 +63,7 @@ test('the real plan cards omit stale Ultra monthly and yearly rows', () => {
   ], packs: [], onSelect: () => {} }));
   assert.doesNotMatch(html, /Ultra|1,238|129/);
   assert.match(html, /Starter/);
-  assert.match(html, /Recommended/);
+  assert.doesNotMatch(html, /Recommended/, 'only a yearly plan is recommended, and none is on sale here');
 });
 
 // The state after the four shared values, in the order Billing declares it.

@@ -361,7 +361,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
     </View>;
 }
 
-// Monthly first and Starter when offered. The exact offer a choice was made at (product, price, currency, price text and
+// Yearly first and Starter when offered. The exact offer a choice was made at (product, price, currency, price text and
 // grant) is kept, so any change asks for a fresh review instead of charging something the person never saw. A period
 // change keeps the tier or clears the choice.
 function useOfferSelection(plans: readonly PaidPlan[]) {

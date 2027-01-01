@@ -21,7 +21,7 @@ import {
   subscriptionCheckoutUrl, canCancelHere, canCheckCoolingOffRefund, checkoutRecheckDelay,
   subscriptionReturnFrom,
 } from '../_lib/creditSubscriptionUi';
-import { isRecommendedPlan, subscriptionSavingPercent, yearlySaving, saleablePlans, ownedSubscriptionInterval } from '../_lib/subscriptionPlans';
+import { defaultCadence, isRecommendedPlan, isRecommendedTier, linkedPlanId, selectionAfterRead, subscriptionSavingPercent, yearlySaving, saleablePlans, ownedSubscriptionInterval } from '../_lib/subscriptionPlans';
 import { VeyCardPeek } from './VeyCardPeek';
 import { OfferCounts, OfferExample, useOfferCatalog } from './OfferExample';
 import { offerValues } from '../_lib/paidOffer.mjs';
@@ -98,11 +98,11 @@ async function publicOfferState() {
   }
 }
 const CADENCES = ['month', 'year'];
-export function Plans({ plans: catalogPlans, values, publish, packs, selected, onSelect, publicOnly = false, initialCadence = 'month', onCadence, intro }) {
+export function Plans({ plans: catalogPlans, values, publish, packs, selected, onSelect, publicOnly = false, initialCadence = 'year', onCadence, intro }) {
   const { t, locale } = useI18n();
   const uid = useId();
   const plans = saleablePlans(catalogPlans);
-  if (!publicOnly) plans.sort((a,b) => Number(isRecommendedPlan(b)) - Number(isRecommendedPlan(a)));
+  if (!publicOnly) plans.sort((a,b) => Number(isRecommendedTier(b)) - Number(isRecommendedTier(a)));
   const hasYearly = plans.some((p) => p.billing_interval === 'year') && plans.some((p) => p.billing_interval === 'month');
   const [cadence, setCadence] = useState(initialCadence);
   const shown = hasYearly ? plans.filter((p) => p.billing_interval === cadence) : plans;
@@ -119,6 +119,7 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
               <input type="radio" name={`cadence-${uid}`} checked={cadence === value}
                 onChange={() => { setCadence(value); onCadence?.(value); if (onSelect) onSelect(planForCadence(selected, plans, value)); }} />
               {value === CADENCES[1] ? t('public.subscription.cadence.year') : t('public.subscription.cadence.month')}
+              {value === CADENCES[1] && <span className="text-xs font-semibold">{t('pricing.subs.recommended')}</span>}
             </label>
           ))}
         </div>
@@ -184,7 +185,7 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
             </div>}
             {publicOnly ? (
               <Link
-                href="/app/credits#credit-subscriptions"
+                href={`/app/credits?plan=${p.id}#credit-subscriptions`}
                 className="mt-4 inline-block underline"
               >
                 {t('public.subscription.choose', { plan: planName })}
@@ -212,7 +213,7 @@ export function CreditSubscriptionOffer() {
     catalog: null,
   });
   // The plans leave the page while prices are read again: the choice of Monthly or Yearly stays here.
-  const [cadence, setCadence] = useState('month');
+  const [cadence, setCadence] = useState('year');
   const mounted = useRef(false);
   async function load() {
     setOfferState({ phase: 'loading', catalog: null });
@@ -324,7 +325,7 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
     [sub, setSub] = useState(null),
     [closed, setClosed] = useState(false),
     [loaded, setLoaded] = useState(false),
-    [selected, setSelected] = useState(''),
+    [selected, setSelected] = useState(linkedPlanId(globalThis.window?.location.search)),
     [agreedTo, setAgreedTo] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -351,9 +352,9 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
     shownTerms = useRef(null),
     // A row the server refused before it opened any checkout page: it can never be paid, so it is not a checkout.
     refusedRow = useRef(null);
-  // '' = nothing touched yet: Starter (or the first plan) is preselected. null = a cadence change cleared the choice.
+  // '' = nothing touched yet: yearly Starter (or the first plan) is preselected. null = a cadence change cleared the choice.
   const offered = catalog?.plans || [];
-  const chosen = selected === '' ? defaultPlanId(offered, offered.some((p) => p.billing_interval === 'month') ? 'month' : offered[0]?.billing_interval) : selected;
+  const chosen = selected === '' ? defaultPlanId(offered, defaultCadence(offered)) : selected;
   const load = useCallback(async () => {
     const seq = ++generation.current;
     const results = await Promise.allSettled([
@@ -381,11 +382,12 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
     const terms = plans.status === 'fulfilled'
       ? JSON.stringify([plans.value.plans, plans.value.trial_days, plans.value.consent_version, plans.value.consent_version_yearly, plans.value.consent_version_trial])
       : null;
+    const isFirstRead = shownTerms.current === null;
     setAgreedTo(false);
     if (shownTerms.current !== null && terms !== null && terms !== shownTerms.current) setOfferChanged(true);
     shownTerms.current = terms;
-    const ids = plans.status === 'fulfilled' ? plans.value.plans.map((p) => p.id) : [];
-    setSelected((was) => (was && !ids.includes(was) ? null : was));
+    const ids = plans.status === 'fulfilled' ? plans.value.plans.map((p) => p.id) : null;
+    setSelected((was) => selectionAfterRead(was, ids, isFirstRead));
     setUnread(own.status === 'rejected');
     if (own.status === 'fulfilled') {
       const read = own.value.subscription,
@@ -785,6 +787,7 @@ function Billing({ account, recovery, setRecovery, exampleKind }) {
               plans={catalog.plans}
               packs={catalog.packs}
               selected={chosen}
+              initialCadence={plan?.billing_interval}
               onSelect={(id) => {
                 setSelected(id ?? null);
                 setAgreedTo(false);

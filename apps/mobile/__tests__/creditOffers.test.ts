@@ -38,14 +38,18 @@ describe('with a weekly plan, monthly and yearly are compared with a year of wee
         expect(saving('year')).toEqual({ pct: year, against: 'week' });
     });
     test('the period switch shows the saving of the tier in view, and nothing it cannot work out', () => {
-        expect(['week', 'month', 'year'].map(i => cadenceLabel(i as 'week', 'starter-year', plans))).toEqual(['Weekly', 'Monthly \u221237%', 'Yearly \u221249%']);
+        expect(['week', 'month', 'year'].map(i => cadenceLabel(i as 'week', 'starter-year', plans))).toEqual(['Weekly', 'Monthly \u221237%', 'Yearly \u221249%, Recommended']);
         expect(cadenceLabel('month', 'lite-week', plans)).toBe('Monthly \u221242%');
         expect(cadenceLabel('month', null, plans)).toBe('Monthly \u221237%');
         expect(cadenceLabel('month', null, plans.filter(p => p.generationPlan === 'plus'))).toBe('Monthly \u221231%');
         expect(cadenceLabel('month', null, plans.filter(p => p.interval !== 'week'))).toBe('Monthly');
     });
+    test('yearly is the recommended period whichever plan is chosen, even when no saving can be worked out', () => {
+        for (const id of ['lite-week', 'plus-month', 'starter-year', null]) expect(cadenceLabel('year', id, plans)).toMatch(/, Recommended$/);
+        expect(cadenceLabel('year', null, plans.filter(p => p.interval === 'year'))).toBe('Yearly, Recommended');
+    });
     test('a tab can put the saving on its own line, and a tab without one stays a single line', () => {
-        expect(['week', 'month', 'year'].map(i => cadenceLabel(i as 'week', null, plans, '\n'))).toEqual(['Weekly', 'Monthly\n\u221237%', 'Yearly\n\u221249%']);
+        expect(['week', 'month', 'year'].map(i => cadenceLabel(i as 'week', null, plans, '\n'))).toEqual(['Weekly', 'Monthly\n\u221237%', 'Yearly\n\u221249%\nRecommended']);
     });
     test('right-to-left languages keep the minus sign in front of the number', () => {
         setLocaleFromDevice(['ar']);
