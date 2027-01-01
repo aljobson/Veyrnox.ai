@@ -1,4 +1,4 @@
-import { portraitBytesFor } from '../src/lib/oddlingsPortraitFile';
+import { portraitBytesFor, stageLayerBytes } from '../src/lib/oddlingsPortraitFile';
 import { PORTRAIT_BYTES_MAX } from '../src/lib/oddlingsPuppet';
 const mockFile = { exists: false, size: 32, arrayBuffer: jest.fn(), delete: jest.fn() };
 const mockDownload = jest.fn();
@@ -25,4 +25,19 @@ test('invalid IDs, oversized files and non-WebP data are refused', async () => {
     expect(await portraitBytesFor('duchess-volume')).toBeNull(); expect(mockFile.arrayBuffer).not.toHaveBeenCalled();
     mockFile.size = 32; mockFile.arrayBuffer.mockResolvedValue(new Uint8Array(32).buffer);
     expect(await portraitBytesFor('duchess-volume')).toBeNull(); expect(mockFile.delete).toHaveBeenCalledTimes(2);
+});
+test('a download that breaks off leaves nothing behind, so the next try starts again', async () => {
+    mockFile.exists = false;
+    mockDownload.mockImplementation(async () => { mockFile.exists = true; throw new Error('offline'); });
+    await expect(stageLayerBytes('cloth/goth')).rejects.toThrow('offline'); expect(mockFile.delete).toHaveBeenCalledTimes(1);
+});
+test('a picture cut short of its own size is refused and deleted', async () => {
+    const short = bytes.slice(); new DataView(short.buffer).setUint32(4, 5000, true);
+    mockFile.arrayBuffer.mockResolvedValue(short.buffer);
+    expect(await stageLayerBytes('cloth/goth')).toBeNull(); expect(mockFile.delete).toHaveBeenCalledTimes(1);
+});
+test('only a known layer is asked for, at its versioned address', async () => {
+    expect(await stageLayerBytes('constructor')).toBeNull(); expect(mockDownload).not.toHaveBeenCalled();
+    mockFile.exists = false; await stageLayerBytes('cloth/goth');
+    expect(mockDownload.mock.calls[0][0]).toBe('https://veyrnox.ai/oddlings/stage/v1/cloth/goth.webp');
 });

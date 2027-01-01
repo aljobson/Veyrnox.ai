@@ -5,7 +5,7 @@ import { pluralKey } from '../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { useI18n } from '../../../components/I18nProvider';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { getStoredSession, getStoredUserId, onSessionChange } from '../../lib/authClient';
@@ -19,6 +19,7 @@ import { OddlingExplore, OddlingHeroStrip, useOddlingExplore } from './OddlingEx
 import { useGalleryMotionAllowed } from './OddlingGalleryPreview';
 import { OddlingHistory } from './OddlingHistory';
 import { OddlingMotionPanel } from './OddlingMotionPanel';
+import { OddlingPreview } from './OddlingPreview';
 import { OddlingReferenceUpload } from './OddlingReferenceUpload';
 import { OddlingSheet } from './OddlingSheet';
 import { OddlingStorySections } from './OddlingStorySections';
@@ -32,6 +33,7 @@ import { writeStudioDraft } from '../_lib/landingDraft';
 import { writeOddlingChatHandoff } from '../_lib/oddlingChatHandoff';
 import { childSafePicks, isChildPicks } from '../_lib/characterChildren';
 import { changeCharacterPick } from '../_lib/characterOptions';
+import { CATEGORY_FOCUS, previewFocus } from '../_lib/oddlingCatalog';
 import { parseOddlingDeepLink, withoutDeepLink } from '../_lib/oddlingExplore';
 import {
   ODDLING_MOTIONS,
@@ -50,7 +52,8 @@ import {
   saveOddlingToLibrary,
 } from '../_lib/oddlingStudio';
 
-const PORTRAIT_INVALIDATING_KEYS = new Set([...CHARACTER_GROUPS.map((group) => group.id), 'oddling_rule']);
+const LOOK_IDS = new Set(CHARACTER_GROUPS.map((group) => group.id));
+const PORTRAIT_INVALIDATING_KEYS = new Set([...LOOK_IDS, 'oddling_rule']);
 
 export default function OddlingStudio() {
   const { t, locale } = useI18n();
@@ -68,7 +71,8 @@ export default function OddlingStudio() {
   const [mode, setMode] = useState('portrait');
   const [chosenPicks, setPicks] = useState(freshOddlingPicks);
   // A child shows, saves and sends only what a child may have; the other choices come back with an adult age.
-  const picks = childSafePicks(chosenPicks);
+  const picks = useMemo(() => childSafePicks(chosenPicks), [chosenPicks]);
+  const [focus, setFocus] = useState('body');
   const child = isChildPicks(picks);
   const [motionId, setMotionId] = useState(ODDLING_MOTIONS[0].id);
   const [scene, setScene] = useState(ODDLING_SCENES[0]);
@@ -161,6 +165,7 @@ export default function OddlingStudio() {
   function setPick(key, value) {
     setPicks((current) => changeCharacterPick(current, key, value));
     if (PORTRAIT_INVALIDATING_KEYS.has(key)) setPortraitId('');
+    if (LOOK_IDS.has(key)) setFocus(previewFocus(key, value));
     setNotice('');
   }
 
@@ -175,14 +180,15 @@ export default function OddlingStudio() {
 
   // Clears the look (every character choice) and keeps the name, voice and show the person typed.
   function clearLook() {
-    const ids = new Set(CHARACTER_GROUPS.map((group) => group.id));
-    setPicks((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !ids.has(key))));
+    setPicks((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !LOOK_IDS.has(key))));
+    setFocus('body');
     setPortraitId('');
     setNotice('');
   }
 
   function startFresh() {
     setPicks(freshOddlingPicks());
+    setFocus('body');
     setPortraitId('');
     setLoadedPassportId(null);
     setReferences([]);
@@ -198,6 +204,7 @@ export default function OddlingStudio() {
   function loadOddling(oddling) {
     setLoadedPassportId(null);
     setPicks({ ...oddling.picks });
+    setFocus('body');
     setPortraitId(oddling.id || '');
     setSheet(null);
     setNotice(t('app.oddlings.loaded',{name:oddling.name}));
@@ -214,12 +221,14 @@ export default function OddlingStudio() {
 
   function randomize() {
     setPicks((current) => randomizeOddlingStyle(current));
+    setFocus('body');
     setPortraitId('');
     setNotice(t("app.oddlings.remixed"));
   }
 
   function surprise() {
     setPicks((current) => randomizeOddlingAll(current));
+    setFocus('body');
     setPortraitId('');
     setNotice(t("app.oddlings.randomized"));
   }
@@ -353,27 +362,29 @@ export default function OddlingStudio() {
 
   return (
     <>
-      <div data-oddling-studio className="grid min-h-[calc(100dvh-4rem)] items-start gap-3 p-2 sm:p-3 lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-cols-[400px_minmax(0,1fr)]">
+      <div data-oddling-studio className={`grid min-h-[calc(100dvh-4rem)] items-start gap-3 p-2 sm:p-3 lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] ${mode === 'portrait' ? 'xl:grid-cols-[740px_minmax(0,1fr)]' : 'xl:grid-cols-[400px_minmax(0,1fr)]'}`}>
         <header className="min-w-0 px-2 pt-3 text-center lg:col-start-2 lg:row-start-1 lg:pt-5">
           <p className="text-sm font-semibold text-vx-accent">{humanCount} · {beingCount}</p>
           <h1 className="vx-display mx-auto mt-2 max-w-3xl text-4xl sm:text-5xl xl:text-6xl">{t("app.oddlings.libraryTitle")}</h1>
         </header>
-        <aside data-assistant-target="oddlings.builder" data-assistant-loaded-passport={loadedPassportId || undefined} className="flex min-w-0 flex-col rounded-2xl border border-vx-border bg-vx-panel lg:sticky lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:top-[4.75rem] lg:h-[calc(100dvh-5.5rem-var(--vx-notice-room,0px))]">
-          <div ref={builderScroll} className="space-y-2 p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-width:thin]">
+        <aside data-assistant-target="oddlings.builder" data-assistant-loaded-passport={loadedPassportId || undefined} className="flex min-w-0 flex-col rounded-2xl border border-vx-border bg-vx-panel lg:sticky lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:top-[4.75rem] lg:h-[calc(100dvh-5.5rem-var(--vx-notice-room,0px))] xl:data-[preview=true]:grid xl:data-[preview=true]:grid-cols-[minmax(0,1fr)_350px] xl:data-[preview=true]:grid-rows-[minmax(0,1fr)_auto]" data-preview={mode === 'portrait'}>
+          {/* Pinned above the choices on a phone, a full-height column beside them on a wide screen, so every pick is seen as it is made. */}
+          {mode === 'portrait' && <OddlingPreview picks={picks} focus={focus} onFocus={setFocus} className="sticky top-16 z-20 h-[min(19rem,38dvh)] shrink-0 rounded-t-2xl lg:relative lg:top-0 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:h-full xl:rounded-s-none xl:rounded-e-2xl" />}
+          <div ref={builderScroll} className="space-y-2 p-3 max-lg:[&_:is(a,button,input,select,summary,textarea,[data-assistant-target])]:scroll-mt-[min(19rem,38dvh)] lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-width:thin]">
             <div className="grid grid-cols-2 rounded-full bg-vx-base p-1" role="tablist" aria-label={t("app.oddlings.creationMode")}>
               <button type="button" role="tab" aria-selected={mode === 'portrait'} onClick={() => setMode('portrait')} className={segment(mode === 'portrait')}>{t("app.oddlings.create")}</button>
               <button type="button" role="tab" aria-selected={mode === 'motion'} onClick={() => setMode('motion')} className={segment(mode === 'motion')}>{t("app.oddlings.motion")}</button>
             </div>
-            <div className="relative overflow-hidden rounded-xl bg-black">
+            {mode === 'motion' && <div className="relative overflow-hidden rounded-xl bg-black">
               <Image src="/oddlings/oddling-hair-parade.webp" alt="" width={1600} height={800} priority sizes="(max-width: 1024px) 100vw, 400px" className="h-32 w-full object-cover object-[50%_12%] sm:h-40 lg:h-32" />
               <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/20 to-transparent" />
               <h2 data-testid="oddling-title" className="vx-display absolute inset-x-0 bottom-0 p-3.5 text-2xl text-white">{t("app.oddlings.title")}</h2>
-            </div>
+            </div>}
 
             {mode === 'motion' && <OddlingMotionPanel portrait={portrait} motionId={motionId} onMotion={setMotionId} priceLine={motionPrice} />}
             {!child && <OddlingReferenceUpload references={references} max={referenceMax} onAdd={uploadReference} onRemove={removeReference} onMove={moveReference} note={referenceNote} onNote={setReferenceNote} />}
             {child && <p className="rounded-xl border border-vx-border bg-vx-base p-3.5 text-xs leading-relaxed text-vx-fg-body">{t('app.oddlings.childMode')}</p>}
-            {mode === 'portrait' && <OddlingCatalog picks={picks} onPick={setPick} />}
+            {mode === 'portrait' && <OddlingCatalog picks={picks} onPick={setPick} onOpen={(id) => setFocus(CATEGORY_FOCUS[id] || previewFocus(id))} />}
             <OddlingStorySections mode={mode} picks={picks} onPick={setPick} scene={scene} onScene={setScene} />
 
             <details data-assistant-target="oddlings.prompt" className="rounded-xl border border-vx-border bg-vx-base p-3.5">

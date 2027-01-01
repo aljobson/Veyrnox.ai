@@ -1830,6 +1830,12 @@
     "ratio": 1.9
   },
   {
+    "id": "oddlings.figure.view",
+    "english": "Preview view",
+    "translation": "Enquadramento da prévia",
+    "ratio": 1.92
+  },
+  {
     "id": "oddlings.show",
     "english": "Show",
     "translation": "Programa",

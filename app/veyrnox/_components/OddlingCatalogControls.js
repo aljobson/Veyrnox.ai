@@ -4,10 +4,9 @@ import { useI18n } from '../../../components/I18nProvider';
 
 
 import { characterOptionLabel } from '../_lib/characterOptions';
-import { CATEGORY_ICONS, SLIDER_SCALES, SWATCHES, sliderPosition, sliderValue, tileFocus, tileKind } from '../_lib/oddlingCatalog';
+import { CATEGORY_ICONS, SLIDER_SCALES, SWATCHES, sliderPosition, sliderValue } from '../_lib/oddlingCatalog';
 import { pictureTileSrc } from '../_lib/oddlingPictureTiles';
 import { LiveSlider } from './LiveSlider';
-import { OddlingMannequin } from './OddlingMannequin';
 
 const legend = 'text-xs font-semibold text-vx-fg-muted';
 // Tiles are white in both themes, like the pictures on them, so their text and icons use fixed dark and light inks.
@@ -50,12 +49,10 @@ export function SliderGroup({ group, picks, onChange }) {
   );
 }
 
-/** Everything else: a grid of picture tiles. Pressing the chosen tile again clears it. An option without a picture is drawn on the figure, or shows an icon with its name. */
-export function TileGroup({ group, picks, value, onChange, categoryId, hideLegend = false }) {
+/** Everything else: a grid of picture tiles. Pressing the chosen tile again clears it. An option without a picture shows an icon with its name. */
+export function TileGroup({ group, value, onChange, categoryId, hideLegend = false }) {
   const { t } = useI18n();
   const groupLabel = tOr(t, `app.data.character.${group.id}`, group.label);
-  const drawn = tileKind(group.id) === 'mannequin';
-  const focus = tileFocus(group.id);
   const icon = CATEGORY_ICONS[categoryId];
   return (
     <fieldset className="space-y-2">
@@ -70,8 +67,6 @@ export function TileGroup({ group, picks, value, onChange, categoryId, hideLegen
               className={`${tileBase} ${tileTone(on)}`}>
               {picture
                 ? <img src={picture} alt="" width={256} height={256} loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                : drawn
-                ? <OddlingMannequin picks={{ ...picks, [group.id]: name }} focus={focus} />
                 : <span className="grid h-full w-full place-items-center pb-5 text-neutral-500" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg></span>}
               {/* A picture speaks for itself: its name shows when chosen, pointed at or focused, and always on a touch screen. */}
               <span data-quiet={!on && !!picture} className={`${tileLabel} data-[quiet=true]:opacity-0 group-hover:!opacity-100 group-focus-visible:!opacity-100 pointer-coarse:!opacity-100`}>{label}</span>

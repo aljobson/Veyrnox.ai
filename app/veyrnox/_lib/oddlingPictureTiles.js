@@ -93,7 +93,7 @@ export const PICTURE_TILES = Object.freeze({
   eyes_details: { dir: 'face/eyes_details', styles: EYES_DETAILS_TILE_STYLES },
 });
 
-/** The picture for an option of a group, or '' when it has none (the drawn tile is used). */
+/** The picture for an option of a group, or '' when it has none (the tile shows an icon). */
 export function pictureTileSrc(groupId, option) {
   if (groupId === 'hair') return hairTileSrc(option);
   const set = Object.hasOwn(PICTURE_TILES, groupId) ? PICTURE_TILES[groupId] : null;

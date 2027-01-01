@@ -9,13 +9,15 @@ import { ReferencePanel } from '../../../components/oddlings/ReferencePanel';
 import { fetchCatalogCached, type CatalogModel } from '../../../lib/media';
 import { portraitModel } from '../../../lib/oddlingsHandoff';
 import { slotsFor, type GenerationReference } from '../../../lib/sources';
-import { OddlingFigure } from '../../../components/oddlings/OddlingFigure';
+import { OddlingPreview } from '../../../components/oddlings/OddlingPreview';
 import { MIN_TARGET } from '../../../lib/a11y';
 import { plural, t } from '../../../lib/i18n';
 import { findOddling } from '../../../lib/oddlings';
 import { CATEGORIES, CATEGORY_FOCUS, GROUPS, MOTIONS, SCENES, buildStudioPrompt, changePick, childSafePicks, isChildPicks, randomizeAll, randomizeStyle, sanitizePicks, type Picks } from '../../../lib/oddlingsBuilder';
 import { useAuth } from '../../../auth/AuthProvider';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
+import { previewFocus } from '../../../../../../app/veyrnox/_lib/oddlingCatalog.js';
+import type { StageFocus } from '../../../lib/oddlings/stageNative';
 import { oddlingsStore } from '../../../lib/oddlingsAccountStore';
 import { createOddlingsProjects } from '../../../lib/oddlingsProjects';
 import { colors, LIST_END_PADDING } from '../../../theme';
@@ -43,6 +45,7 @@ export default function OddlingBuilder() {
     const [scene, setScene] = useState(SCENES[0]);
     const [motionId, setMotionId] = useState(MOTIONS[0].id);
     const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
+    const [focus, setFocus] = useState<StageFocus>('body');
     const [notice, setNotice] = useState<string | null>(null);
     const [showPrompt, setShowPrompt] = useState(false);
     const [loadedId, setLoadedId] = useState<string | null>(null);
@@ -73,7 +76,7 @@ export default function OddlingBuilder() {
     useEffect(() => subscribeCacheUser(() => {
         setReferenceGeneration(++referenceEpoch.current); setReferences([]); setReferenceNote(''); setReferenceBusy(false); setModels([]);
         setOwner(getCacheUser()); setPicks(START); setLoadedId(null); setNotice(null); setReady(false);
-        setScene(SCENES[0]); setMotionId(MOTIONS[0].id); setCategoryId(CATEGORIES[0].id);
+        setScene(SCENES[0]); setMotionId(MOTIONS[0].id); setCategoryId(CATEGORIES[0].id); setFocus('body');
         setShowPrompt(false); setChoose(false); lastSeen.current = ''; initial.current = ''; left.current = true;
     }), []);
     useFocusEffect(useCallback(() => {
@@ -120,6 +123,9 @@ export default function OddlingBuilder() {
     }, [picks, ready, owner]);
 
     const setPick = useCallback((key: string, value: string) => { setPicks((current) => changePick(current, key, value)); setNotice(null); }, []);
+    // The preview looks at the part that is being changed.
+    const pickLook = useCallback((key: string, value: string) => { setPick(key, value); setFocus(previewFocus(key, value) as StageFocus); }, [setPick]);
+    const openCategory = useCallback((id: string) => { setCategoryId(id); setFocus((CATEGORY_FOCUS[id] ?? 'body') as StageFocus); }, []);
     const prompt = useMemo(() => buildStudioPrompt({ picks, scene, referenceNote, hasReference: references.length > 0 }), [picks, scene, referenceNote, references]);
     const chosen = GROUPS.filter((g) => picks[g.id]).length;
 
@@ -141,25 +147,26 @@ export default function OddlingBuilder() {
     function clearLook() {
         const ids = new Set(GROUPS.map((g) => g.id));
         setPicks((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !ids.has(key))));
+        setFocus('body');
         setNotice(t('oddlings.build.cleared'));
     }
 
     return (
         <KeyboardScreen style={styles.screen}>
             <Stack.Screen options={{ title: t('oddlings.build.title') }} />
+            <OddlingPreview picks={picks} focus={focus} onFocus={setFocus} />
             <KeyboardFormScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-                <OddlingFigure picks={picks} focus={CATEGORY_FOCUS[categoryId] || 'body'} />
                 <StatusText variant="inherit" style={styles.count} accessibilityLiveRegion="polite">{plural('oddlings.build.chosen', chosen)}</StatusText>
                 <Text style={styles.note}>{t(child ? 'oddlings.build.child' : 'oddlings.build.adults')}</Text>
                 <View style={styles.actions}>
-                    <Action label={t('oddlings.build.randomize')} onPress={() => { setPicks((c) => randomizeStyle(c)); setNotice(t('oddlings.build.remixed')); }} />
-                    <Action label={t('oddlings.build.surprise')} onPress={() => { setPicks((c) => randomizeAll(c)); setNotice(t('oddlings.build.surprised')); }} />
+                    <Action label={t('oddlings.build.randomize')} onPress={() => { setPicks((c) => randomizeStyle(c)); setFocus('body'); setNotice(t('oddlings.build.remixed')); }} />
+                    <Action label={t('oddlings.build.surprise')} onPress={() => { setPicks((c) => randomizeAll(c)); setFocus('body'); setNotice(t('oddlings.build.surprised')); }} />
                     <Action label={t('oddlings.build.clear')} disabled={!chosen} onPress={clearLook} />
                 </View>
                 {notice ? <StatusText variant="inherit" style={styles.notice} accessibilityLiveRegion="polite">{notice}</StatusText> : null}
-                {choose ? <Action label={t('oddlingsProjects.choose')} onPress={() => router.push('/oddlings/saved')} /> : null}
+                {choose ? <View style={styles.actions}><Action label={t('oddlingsProjects.choose')} onPress={() => router.push('/oddlings/saved')} /></View> : null}
                 <Section>
-                    <OddlingCatalog categoryId={categoryId} picks={picks} onCategory={setCategoryId} onPick={setPick} />
+                    <OddlingCatalog categoryId={categoryId} picks={picks} onCategory={openCategory} onPick={pickLook} />
                 </Section>
                 <Section>
                     <BuilderFields picks={picks} scene={scene} motionId={motionId} onText={setPick} onMotion={setMotionId} onScene={setScene} />

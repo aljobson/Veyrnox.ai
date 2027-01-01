@@ -37,7 +37,7 @@ test('English rendered text stays on the approved baseline outside intentional O
   for (const [index, scenario] of scenarios.entries()) {
     const text = visibleText(withoutPromptCount(renderScenario(scenario, 'en', messages)));
     if (scenario.area === 'oddlings') {
-      assert.match(text, /^16 human originals · 4 other beingsYour original character, your recurring hit\.Create Oddling/, 'the count and headline lead the page');
+      assert.match(text, /^16 human originals · 4 other beingsYour original character, your recurring hit\.Design the whole character\.Close-upFull bodyCreate Oddling/, 'the count and headline lead the page, then the live preview');
       assert.match(text, /Start fresh/);
       assert.match(text, /Image to transform · optional/);
       assert.match(text, /Flux\.2 \[pro\] · Opens Create · no charge until confirmed/);

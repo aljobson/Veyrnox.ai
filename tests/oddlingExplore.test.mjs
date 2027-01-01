@@ -200,8 +200,8 @@ test('the selected list removes one choice at a time, and Clear all keeps what t
     assert.match(bar, /onClick=\{\(\) => onRemove\(group\.id, ''\)\} aria-label=\{t\('app\.oddlings\.removeTrait', \{ label \}\)\}/);
     assert.match(bar, /aria-expanded=\{selectedOpen\}/);
     const clear = studio.slice(studio.indexOf('function clearLook'), studio.indexOf('function startFresh'));
-    assert.match(clear, /new Set\(CHARACTER_GROUPS\.map/);
-    assert.match(clear, /filter\(\(\[key\]\) => !ids\.has\(key\)\)/, 'only look choices go; name, voice and show stay');
+    assert.match(studio, /LOOK_IDS = new Set\(CHARACTER_GROUPS\.map\(\(group\) => group\.id\)\)/);
+    assert.match(clear, /filter\(\(\[key\]\) => !LOOK_IDS\.has\(key\)\)/, 'only look choices go; name, voice and show stay');
 });
 
 test('every character has a white card the same size as its portrait, so one puppet rig fits both', async () => {
@@ -259,7 +259,7 @@ test('builder can carry the locked passport into multi-skill Chat without genera
     assert.match(chat, /oddlingHandoff=\{oddlingContext\}/);
     assert.match(cards, /stageChatStudioDraft\(d\.videoFit \? null : window\.sessionStorage, d, oddlingHandoff, Date\.now\(\), origin\)/);
     assert.match(cards, /if \(!destination\)/);
-    assert.match(studio, /PORTRAIT_INVALIDATING_KEYS = new Set\(\[\.\.\.CHARACTER_GROUPS\.map\(\(group\) => group\.id\), 'oddling_rule'\]\)/, 'free-form visual canon is a portrait-defining value');
+    assert.match(studio, /PORTRAIT_INVALIDATING_KEYS = new Set\(\[\.\.\.LOOK_IDS, 'oddling_rule'\]\)/, 'free-form visual canon is a portrait-defining value');
     assert.match(studio, /if \(PORTRAIT_INVALIDATING_KEYS\.has\(key\)\) setPortraitId\(''\)/, 'editing any visual source detaches the preset portrait');
     assert.match(studio, /if \(mode === 'motion' && portraitId\)/, 'a detached portrait is never silently handed to Create');
 });

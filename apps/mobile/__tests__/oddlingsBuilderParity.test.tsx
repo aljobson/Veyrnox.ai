@@ -20,7 +20,7 @@ jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi })
 jest.mock('../src/lib/appCache', () => ({ ...jest.requireActual('../src/lib/appCache'), getCacheUser: () => mockOwner, subscribeCacheUser: (fn: () => void) => { (mockListeners ??= new Set()).add(fn); return () => mockListeners.delete(fn); } }));
 jest.mock('../src/lib/oddlingsAccountStore', () => ({ oddlingsStore: { read: async () => null, draft: async () => {}, save: async () => ({ ok: false }) } }));
 jest.mock('../src/lib/oddlingsProjects', () => ({ createOddlingsProjects: () => mockEngine }));
-jest.mock('../src/components/oddlings/OddlingFigure', () => ({ OddlingFigure: () => null }));
+jest.mock('../src/components/oddlings/OddlingPreview', () => ({ OddlingPreview: () => null }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => mockBalance }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalogCached: async (cb: any) => cb(mockCatalog), fetchCatalog: () => mockFetch() }));
 jest.mock('../src/lib/chat', () => ({ ...jest.requireActual('../src/lib/chat'), chatApi: () => mockChat }));
