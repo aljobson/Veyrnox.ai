@@ -12,7 +12,6 @@ test('pr-agent runs a digest-pinned image, not a moving tag or branch', () => {
 test('pr-agent never runs with base-repo secrets on fork code', () => {
   assert.doesNotMatch(wf, /pull_request_target/);
   assert.doesNotMatch(wf, /actions\/checkout/);
-  assert.match(wf, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
 });
 
 test('only the owner and collaborators can trigger a paid run by comment', () => {
@@ -20,10 +19,11 @@ test('only the owner and collaborators can trigger a paid run by comment', () =>
   assert.match(wf, /github\.event\.sender\.type != 'Bot'/);
 });
 
-test('pr-agent reviews automatically but leaves the PR description alone', () => {
-  assert.match(wf, /github_action_config\.auto_review: "true"/);
-  assert.match(wf, /github_action_config\.auto_describe: "false"/);
-  assert.match(wf, /github_action_config\.auto_improve: "false"/);
+test('pr-agent spends the paid API key only when someone asks for it in a comment', () => {
+  assert.match(wf, /\non:\n  issue_comment:/);
+  assert.doesNotMatch(wf, /^  (pull_request|push|schedule|workflow_dispatch)/m);
+  assert.doesNotMatch(wf, /auto_(review|describe|improve)/);
+  assert.match(wf, /startsWith\(github\.event\.comment\.body, '\/'\)/);
   assert.match(wf, /ANTHROPIC\.KEY: \$\{\{ secrets\.ANTHROPIC_API_KEY \}\}/);
 });
 

@@ -2,7 +2,7 @@
 
 Date: 2026-12-01.
 
-Status: accepted.
+Status: superseded by amendment 1. The Codex and Copilot fallbacks were removed on 2027-01-01.
 
 ## Context
 
@@ -45,3 +45,33 @@ the same instructions, verdict rules, protected-path notice and result comment.
   reviewer has no tool that can use either.
 - The tool limits are enforced by the CLI. A version bump must keep them.
 - There is no spend cap in the workflow beyond the 10-minute step timeout.
+
+## Amendment 1: no paid model stands between a pull request and main (2027-01-01)
+
+On 2027-01-01 all three reviewers stopped for lack of credit on the same
+afternoon, and every pull request's `pr gate` failed. The owner decided that
+merging a pull request must not cost anything at a model provider.
+
+- **`pr gate` runs only when asked**, by adding the `ai-review` label. Opening or
+  pushing to a pull request starts no review, so no check goes red for lack of
+  credit. The tests, which are free, decide whether a pull request can merge.
+- **It uses the owner's Claude plan only**, through `CLAUDE_CODE_OAUTH_TOKEN`. The
+  paid `ANTHROPIC_API_KEY` is no longer passed to it: when both are present, Claude
+  Code uses the key. The Codex fallback (OpenAI API account) and the Copilot
+  fallback (Copilot credits) are removed, with the `copilot-requests` permission.
+- **PR-Agent runs only when asked** with a comment such as `/review`. It still uses
+  the paid API key.
+
+Consequences:
+
+- No pull request is reviewed by a model unless someone asks. A person, or a review
+  in a local session, is the review. `pr gate` was never a required check.
+- The comment names the commit it reviewed. A later push is not reviewed and does
+  not carry the earlier result. To review again, remove the label and add it back.
+- `agent daily` still merges only with a successful `pr gate` on the head commit, so
+  it merges nothing that was not reviewed. Its automatic merge is off.
+- The first run on the saved token answered "Credit balance is too low": it bills
+  API credits, not a plan. The label works once a token from the plan's account is
+  saved. The job says so, and tells that apart from a plan limit and an expired token.
+- The token is a person's and lasts one year. The reviewer loads no settings or hooks
+  from the checkout, and a token in its text is removed before the comment is posted.
