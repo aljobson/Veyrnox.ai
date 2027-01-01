@@ -1017,6 +1017,13 @@ const es = {
     'app.publish.workflows.keywordHint': 'Una palabra o frase por regla.',
     'app.publish.workflows.keywordOne': 'Cada regla busca una sola palabra o frase. Quita la coma y crea otra regla para cada palabra adicional.',
     'app.publish.inbox.emptyConnected': 'Las conversaciones de plataformas conectadas aparecerán aquí cuando se aprueben y activen sus permisos de bandeja de entrada.',
+    'presets.cat.CHRISTMAS': 'Navidad',
+    'trends.title': 'Tendencias',
+    'trends.featuring-you': 'Contigo',
+    'trends.celebrations': 'Celebraciones',
+    'trends.adaptedHelp': 'Este borrador sin probar adapta la vista previa a una imagen. Ábrelo gratis, añade tu imagen y revisa la instrucción y el precio antes de generar.',
+    'trends.draftHelp': 'Borrador sin probar. Añade una imagen y revisa la instrucción y el precio antes de generar.',
+    'trends.previewHelp': 'Solo vista previa. Este vídeo aún no se puede generar.',
 } as const;
 
 export default es;

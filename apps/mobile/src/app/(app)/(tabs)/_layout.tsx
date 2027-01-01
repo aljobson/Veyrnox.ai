@@ -27,7 +27,7 @@ export default function TabsLayout() {
         <View style={styles.fill} importantForAccessibility={menuOpen ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={menuOpen}>
         <Tabs
             tabBar={() => null}
-            screenOptions={({ route }) => ({
+            screenOptions={{
                 headerStyle: { backgroundColor: palette.background },
                 headerTintColor: palette.text,
                 // The action group is much wider than the menu button. Leading alignment keeps the complete
@@ -35,12 +35,12 @@ export default function TabsLayout() {
                 headerTitleAlign: 'left',
                 headerTitle: () => <Logo size={20} wordmark={tabHeaderShowsWordmark(width - insets.left - insets.right, fontScale)} palette={palette} />,
                 headerLeft: () => <MenuButton palette={palette} />,
-                headerRight: () => <HeaderRight palette={palette} showCredits={route.name !== 'index'} />,
+                headerRight: () => <HeaderRight palette={palette} />,
                 // sceneStyle pads the whole tab page, header included, so the header must not add the side insets again.
                 headerLeftContainerStyle: { marginStart: 0 },
                 headerRightContainerStyle: { marginEnd: 0 },
                 sceneStyle: { backgroundColor: palette.background, paddingLeft: insets.left, paddingRight: insets.right },
-            })}
+            }}
         >
             {APP_TABS.map(tab => <Tabs.Screen key={tab.name} name={tab.name} options={{ title: t(tab.name === 'index' ? home : tab.label) }} />)}
         </Tabs>

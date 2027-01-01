@@ -1017,6 +1017,13 @@ const fr = {
     'app.publish.workflows.keywordHint': 'Un mot ou une expression par règle.',
     'app.publish.workflows.keywordOne': 'Chaque règle recherche un seul mot ou une seule expression. Retirez la virgule, puis créez une règle pour chaque mot supplémentaire.',
     'app.publish.inbox.emptyConnected': 'Les conversations des plateformes connectées apparaîtront ici une fois les autorisations de messagerie approuvées et activées.',
+    'presets.cat.CHRISTMAS': 'Noël',
+    'trends.title': 'Tendances',
+    'trends.featuring-you': 'Avec vous',
+    'trends.celebrations': 'Fêtes',
+    'trends.adaptedHelp': 'Ce brouillon non testé adapte l’aperçu à une seule image. Ouvrez-le gratuitement, ajoutez votre image et vérifiez le prompt et le prix avant de générer.',
+    'trends.draftHelp': 'Ce brouillon n’a pas été testé. Ajoutez une image et vérifiez la consigne et le prix avant de générer.',
+    'trends.previewHelp': 'Aperçu uniquement. La génération de cette vidéo est indisponible pour le moment.',
 } as const;
 
 export default fr;

@@ -402,5 +402,6 @@
   "editorParity.filter.neon": "The same word is used in German for this filter name.",
   "editorParity.filter.cyber": "The same word is used in German for this filter name.",
   "editorParity.filter.pop": "The same word is used in German for this filter name.",
-  "editorParity.filter.noir": "The same word is used in German for this filter name."
+  "editorParity.filter.noir": "The same word is used in German for this filter name.",
+  "templates.kind.trends": "German uses the same word, and the website shows Trends too."
 }

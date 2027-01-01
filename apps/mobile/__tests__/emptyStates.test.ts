@@ -41,11 +41,9 @@ describe('where the empty states and prompt show', () => {
         expect(app('publish', 'posts.tsx')).toContain('<EmptyState');
     });
 
-    test('Explore hides the credit balance prompt and header pill, while LowBalanceNote keeps its credits route', () => {
+    test('Explore leaves out the low-balance prompt, which keeps its credits route', () => {
         const explore = app('(tabs)', 'index.tsx');
-        const tabsLayout = app('(tabs)', '_layout.tsx');
         expect(explore).not.toContain('<LowBalanceNote');
-        expect(tabsLayout).toContain("showCredits={route.name !== 'index'}");
         expect(src('components', 'LowBalanceNote.tsx')).toContain("router.push('/credits')");
     });
 

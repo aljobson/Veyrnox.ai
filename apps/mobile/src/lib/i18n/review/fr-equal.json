@@ -406,5 +406,6 @@
   "editorParity.filter.pastel": "The same word is used in French for this filter name.",
   "editorParity.filter.cyber": "The same word is used in French for this filter name.",
   "editorParity.filter.pop": "The same word is used in French for this filter name.",
-  "editorParity.filter.noir": "The same word is used in French for this filter name."
+  "editorParity.filter.noir": "The same word is used in French for this filter name.",
+  "templates.kind.projects": "The French word for a set of templates is the same, Collections."
 }

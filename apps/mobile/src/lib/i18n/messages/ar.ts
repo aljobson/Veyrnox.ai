@@ -1017,6 +1017,13 @@ const ar = {
     'app.publish.workflows.keywordHint': 'كلمة أو عبارة واحدة لكل قاعدة.',
     'app.publish.workflows.keywordOne': 'تطابق كل قاعدة كلمة أو عبارة واحدة. احذف الفاصلة ثم أنشئ قاعدة أخرى لكل كلمة إضافية.',
     'app.publish.inbox.emptyConnected': 'ستظهر محادثات المنصات المتصلة هنا عند الموافقة على أذونات صندوق الوارد وتفعيلها.',
+    'presets.cat.CHRISTMAS': 'عيد الميلاد المجيد',
+    'trends.title': 'الرائج',
+    'trends.featuring-you': 'بمشاركتك',
+    'trends.celebrations': 'احتفالات',
+    'trends.adaptedHelp': 'هذه مسودة غير مجرّبة مقتبسة من المعاينة لاستخدام صورة واحدة. افتحها مجانًا وأضف صورتك وراجع الوصف والسعر قبل الإنشاء.',
+    'trends.draftHelp': 'هذه المسودة غير مجرّبة. أضف صورة واحدة وراجع الوصف والسعر قبل الإنشاء.',
+    'trends.previewHelp': 'للمعاينة فقط. إنشاء هذا الفيديو غير متاح بعد.',
 } as const;
 
 export default ar;

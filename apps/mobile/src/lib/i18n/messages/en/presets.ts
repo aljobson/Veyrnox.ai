@@ -121,4 +121,5 @@ export default {
     "presets.cat.UGC": "UGC",
     "presets.cat.ADS": "Ads",
     "presets.cat.KIDS BIRTHDAY": "Kids birthday",
+    "presets.cat.CHRISTMAS": "Christmas",
 } as const;

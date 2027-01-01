@@ -60,6 +60,12 @@ describe('what travels in the link, and what is read back', () => {
         expect(read?.ratio).toBeCloseTo(0.5639, 3);
     });
 
+    test('a template can say how many photos it needs, and only a small whole number is believed', () => {
+        expect(templateParams({ title: 'T', needs: null, posterUrl: null, photos: 2 })).toEqual({ tpl: 'T', tphotos: '2' });
+        expect(readTemplate({ tpl: 'T', tphotos: '2' }, HOSTS)?.photos).toBe(2);
+        for (const bad of [undefined, '0', '-1', '1.5', '99', 'two', ['2', '2']]) expect(readTemplate({ tpl: 'T', tphotos: bad }, HOSTS)?.photos).toBe(0);
+    });
+
     test('a link without a name is not a template', () => {
         expect(readTemplate({}, HOSTS)).toBeNull();
         expect(readTemplate({ tpl: '  ' }, HOSTS)).toBeNull();

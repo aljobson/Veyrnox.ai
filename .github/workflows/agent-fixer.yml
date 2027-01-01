@@ -7,16 +7,17 @@ name: agent fixer
 #
 # Two jobs, so model-written code never runs next to a write credential:
 #   draft   - read-only token. Claude can only read and edit files: no shell, no
-#             git, no gh, and it runs no code (CI and the pr gate run the tests
-#             on the PR). The result is a patch artifact plus a small JSON verdict.
+#             git, no gh, and it runs no code (CI runs the tests on the PR).
+#             The result is a patch artifact plus a small JSON verdict.
 #   publish - no model, runs no generated code. Validates the patch against the
 #             protected paths (.github/agent-protected-paths.regex, read from
 #             main) and size limits BEFORE anything is pushed, then pushes the
 #             branch and opens the PR. Any error fails the job: nothing is pushed.
-# Bots open the PR and never merge it. The pr gate reviews it; a human merges.
+# Bots open the PR and never merge it. A human reviews and merges; the `ai-review`
+# label asks `pr gate` for a review.
 #
-# Needs CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY. For CI and the pr gate to
-# start on the PR, add a fine-grained token (contents + pull requests write) as
+# Needs CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY. For CI to start on
+# the PR, add a fine-grained token (contents + pull requests write) as
 # the secret AGENT_PUSH_TOKEN: PRs opened with GITHUB_TOKEN do not start
 # workflows. Without it the PR still opens, but checks do not run.
 
@@ -200,7 +201,7 @@ jobs:
           set -euo pipefail
           branch="fix/issue-${ISSUE}"
           title=$(jq -r '.title' out/result.json | tr -d '\r\n' | cut -c1-100)
-          { jq -r '.summary' out/result.json; printf '\n\nFixes #%s\n\nDrafted by the agent fixer. It could not run code; CI and the pr gate are the check.\n' "$ISSUE"; } > "$RUNNER_TEMP/body.md"
+          { jq -r '.summary' out/result.json; printf '\n\nFixes #%s\n\nDrafted by the agent fixer. It could not run code; CI is the check.\n' "$ISSUE"; } > "$RUNNER_TEMP/body.md"
           # A leftover branch from an earlier attempt with no open PR is stale.
           if git ls-remote --exit-code --heads origin "$branch" > /dev/null 2>&1; then
             [ "$(gh pr list --state open --head "$branch" --json number --jq length)" = "0" ] || { echo "::error::an open PR already exists for $branch"; exit 1; }

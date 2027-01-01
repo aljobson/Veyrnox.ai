@@ -19,11 +19,8 @@ describe('the native Explore dashboard mirrors the signed-in website', () => {
 
     test('keeps the creator-first website hierarchy and price-forward preset cards', () => {
         expect(explore).toContain("t('explore.start.title')");
-        expect(explore).toContain('<StartOption href="/create"');
-        expect(explore).toContain('<StartOption href="/chat"');
-        expect(explore).toContain('<StartOption href="/cinema"');
-        expect(explore).toContain('<StartOption href="/publish"');
-        expect(explore).toContain('<StartOption href="/editor"');
+        // Owner, 2027-01-01: only these three, in this order. Create, Publish and Editor stay in the tab bar and the menu.
+        expect([...explore.matchAll(/<StartOption href="([^"]+)"/g)].map((match) => match[1])).toEqual(['/cinema', '/chat', '/features']);
         expect(explore).not.toContain('href="/audio"');
         expect(explore).toContain('oddling-body-chaos.webp');
         expect(explore).toContain("t('explore.heroTitle')");

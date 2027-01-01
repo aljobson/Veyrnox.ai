@@ -61,7 +61,7 @@ import { clearDraft, connectDraftAccount } from '../../lib/createDraftStore';
 import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../lib/createOptions';
 import { loadVibe } from '../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../lib/creatorTaste';
-import { TemplatePromptReady } from '../templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../lib/privateTemplate'; import { hostOf, nearestAspect, parseRatio, activeTemplate, normalizeTemplateCarry, templateOnOriginalModel } from '../../lib/templateHandoff';
+import { TemplatePromptReady } from '../templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../lib/privateTemplate'; import { handedAspect, hostOf, nearestAspect, parseRatio, activeTemplate, templatePhotosMissing, normalizeTemplateCarry, templateOnOriginalModel } from '../../lib/templateHandoff';
 import { buildCharacterPrompt, isChildPicks, sanitizePicks, type Picks } from '../../lib/oddlingsBuilder';
 import { useBalance } from '../../lib/useBalance'; import { noteLocalSubmission, resizeLocalSubmissionBatch } from '../../lib/celebrate';
 import { shortfall } from '../../lib/lowBalance'; import { useFreeLeftState } from '../../lib/useFreeLeft';
@@ -78,9 +78,9 @@ const PLACEHOLDER: Record<string, string> = { topic: 'form.topicPlaceholder' };
 /** The one Image and Video form. The pushed page and the Create tab both show it. */
 export function CreateForm({ entry, host }: { readonly entry: CreateEntry; readonly host?: CreateHost }) {
     const styles = useThemedStyles(sheets);
-    const { modelId: linkedModelId, swap, prompt: presetPrompt, duration: presetDuration, aspect: presetAspect, startOddling, tpl, tid, tmodel, tneeds, tsource, tratio, tposter, tnegative, recipe, sourceHandoff, followup, kind, sourceJob, filmId, shotId, promptVersion, promptContext, photoGuide } = entry; useSwapRedirect(tid); const modelId = /* a link carries the public id (nano-banana-a1); the catalog uses the internal one */ typeof linkedModelId === 'string' ? internalModelId(linkedModelId) : linkedModelId;
+    const { modelId: linkedModelId, swap, prompt: presetPrompt, duration: presetDuration, aspect: presetAspect, startOddling, tpl, tid, tmodel, tneeds, tphotos, tsource, tratio, tposter, tnegative, recipe, sourceHandoff, followup, kind, sourceJob, filmId, shotId, promptVersion, promptContext, photoGuide } = entry; useSwapRedirect(tid); const modelId = /* a link carries the public id (nano-banana-a1); the catalog uses the internal one */ typeof linkedModelId === 'string' ? internalModelId(linkedModelId) : linkedModelId;
     // A template also brings its name, picture, shape and what it needs; each is checked before it is used.
-    const template = useMemo(() => activeTemplate({ tpl, tid, tmodel, tneeds, tsource, tratio, tposter, tnegative }, modelId, ['veyrnox.ai', hostOf(API_BASE)]), [tpl, tid, tmodel, tneeds, tsource, tratio, tposter, tnegative, modelId]);
+    const template = useMemo(() => activeTemplate({ tpl, tid, tmodel, tneeds, tphotos, tsource, tratio, tposter, tnegative }, modelId, ['veyrnox.ai', hostOf(API_BASE)]), [tpl, tid, tmodel, tneeds, tphotos, tsource, tratio, tposter, tnegative, modelId]);
     const templatePreset = templateOnOriginalModel({ tmodel }, modelId);
     const handedSources = useMemo(() => readCreativeSourceHandoff(typeof sourceHandoff === 'string' ? sourceHandoff : undefined, typeof recipe === 'string' ? recipe : undefined, modelId), [modelId, recipe, sourceHandoff]);
     const { api, generation: accountEpoch, beginSessionTask } = useAuth();
@@ -186,8 +186,8 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 if (!valid()) return;
                 // A template that has a shape of its own opens in the model's nearest one; otherwise the usual default.
                 const guidedAspect = handedSources?.aspect;
-                const handedAspect = nearestAspect(parseRatio(presetAspect), o.aspects);
-                const aspect = handedAspect ?? (guidedAspect && o.aspects.includes(guidedAspect) ? guidedAspect : null) ?? nearestAspect(template?.ratio ?? null, o.aspects) ?? nearestAspect(parseRatio(await (firstRunEnabled() ? readAccountDestinationAspect(sceneServices.current.api, session) : readDestinationAspect())), o.aspects) /* where it will go (ADR-0339) */ ?? defaultAspect(o.aspects, vibe?.answers ?? null);
+                const linkedAspect = handedAspect(presetAspect, o.aspects);
+                const aspect = linkedAspect ?? (guidedAspect && o.aspects.includes(guidedAspect) ? guidedAspect : null) ?? nearestAspect(template?.ratio ?? null, o.aspects) ?? nearestAspect(parseRatio(await (firstRunEnabled() ? readAccountDestinationAspect(sceneServices.current.api, session) : readDestinationAspect())), o.aspects) /* where it will go (ADR-0339) */ ?? defaultAspect(o.aspects, vibe?.answers ?? null);
                 if (!valid()) return;
                 const base: OptionValues = { aspect, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' };
                 // Defaults and handoff intent still apply when typing has cancelled ordinary draft recovery.
@@ -205,7 +205,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                 if (handedSources?.settings) {
                     const saved = acceptedSettings(found, handedSources.settings);
                     setPrompt(typeof presetPrompt === 'string' ? presetPrompt : '');
-                    setOpts({ ...saved.opts, aspect: handedAspect ?? saved.opts.aspect ?? aspect }); frame.set(saved.frame ?? '');
+                    setOpts({ ...saved.opts, aspect: linkedAspect ?? saved.opts.aspect ?? aspect }); frame.set(saved.frame ?? '');
                     setCameraOn(saved.cameraOn); setCinema(saved.cinema); setCharacterOn(saved.characterOn); setCharacter(saved.character);
                     draftReady.current = true;
                     return;
@@ -229,7 +229,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
                     if (valid()) finishRecovery(false);
                     return;
                 }
-                const shown = await recoverCreateDraft(found, base, handedAspect, {
+                const shown = await recoverCreateDraft(found, base, linkedAspect, {
                     userId: getCacheUser(), current: () => valid() && !recovery.edited(), api: sceneServices.current.api, words: draftForm.current,
                 }, { setPrompt, setRecoveredPrompt: (d: CreateDraft) => setRecoveredPrompt(d.prompt), setDuration, setOpts, setCameraOn, setCinema, setCharacterOn, setCharacter, setRestored });
                 if (valid()) finishRecovery(shown);
@@ -246,9 +246,9 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
         add('aspect', opts.aspect ?? undefined);
         add('recipe', recipe); add('followup', followup ?? handedSources?.followup); if (kind !== 'prompt-unavailable') add('kind', kind); add('sourceJob', sourceJob); add('startOddling', startOddling);
         add('filmId', filmId); add('shotId', shotId); add('promptVersion', promptVersion); add('promptContext', promptContext); add('photoGuide', photoGuide);
-        add('tpl', tpl); add('tid', tid); add('tmodel', tmodel); add('tneeds', tneeds); add('tsource', tsource); add('tratio', tratio); add('tposter', tposter); add('tnegative', opts.negative);
+        add('tpl', tpl); add('tid', tid); add('tmodel', tmodel); add('tneeds', tneeds); add('tphotos', tphotos); add('tsource', tsource); add('tratio', tratio); add('tposter', tposter); add('tnegative', opts.negative);
         return normalizeTemplateCarry(out, modelId);
-    }, [modelId, prompt, duration, opts.aspect, opts.negative, tpl, tid, tmodel, tneeds, tsource, tratio, tposter, recipe, followup, handedSources, kind, sourceJob, startOddling, filmId, shotId, promptVersion, promptContext, photoGuide]);
+    }, [modelId, prompt, duration, opts.aspect, opts.negative, tpl, tid, tmodel, tneeds, tphotos, tsource, tratio, tposter, recipe, followup, handedSources, kind, sourceJob, startOddling, filmId, shotId, promptVersion, promptContext, photoGuide]);
     const takesStartImage = !!model && slotsFor(model).some((s) => s.slot === 'image' && s.kind === 'image');
     useEffect(() => {
         if (!startId || !takesStartImage) return;
@@ -316,7 +316,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const boundCount = contract?.class === 'bound' && modelId === contract.modelId ? contract.slotCount || 0 : 0; const photosUnavailable = contract?.class === 'bound' && modelId === contract.modelId && templatePhotosUnavailable(contract, model?.capabilities?.media);
     const slots = slotsFor(model, swapScene).filter(slot => !photoContract || slot.slot === 'image' || references.some(ref => ref.slot === slot.slot)).map(slot => photoContract ? { ...slot, maxFiles: Math.min(slot.maxFiles ?? 1, photoContract.slotCount || 1), minSide: Math.max(slot.minSide || 0, photoContract.minPhotoDimension) } : slot);
     const hasReference = references.length > 0 || !!startFile;
-    const ready = !contractMissing && !photosUnavailable && (!boundCount || references.length === boundCount) && !fidelityBlocked(contract, template ? text : '') && (!photoContract || (references.length <= photoContract.requiredReferences.imageMax && references.every(ref => ref.slot === 'image'))) && (!swapScene || (references.length === swapScene.people && references.every(ref => ref.slot === 'image'))) && !waiting && !promptTooLong && slots.every(slot => (!slot.required || references.some(ref => ref.slot === slot.slot)) && references.filter(ref => ref.slot === slot.slot).length <= (slot.maxFiles ?? 1)) && (!promptRequired(model) || !!text.trim()) && !seedIsInvalid(opts.seed) && !voiceIsMissing(options, opts.voice) && !audioLengthInvalid(options, opts.audioSeconds);
+    const photosMissing = templatePhotosMissing(template, references), ready = !contractMissing && !photosUnavailable && !photosMissing && (!boundCount || references.length === boundCount) && !fidelityBlocked(contract, template ? text : '') && (!photoContract || (references.length <= photoContract.requiredReferences.imageMax && references.every(ref => ref.slot === 'image'))) && (!swapScene || (references.length === swapScene.people && references.every(ref => ref.slot === 'image'))) && !waiting && !promptTooLong && slots.every(slot => (!slot.required || references.some(ref => ref.slot === slot.slot)) && references.filter(ref => ref.slot === slot.slot).length <= (slot.maxFiles ?? 1)) && (!promptRequired(model) || !!text.trim()) && !seedIsInvalid(opts.seed) && !voiceIsMissing(options, opts.voice) && !audioLengthInvalid(options, opts.audioSeconds);
     const requestPrompt = !cameraOn && !characterOn ? templateBoundPrompt(contract, text, modelId, references.length) : text;
     let request: SubmitRequest = { analyticsKind: kindOf(model.modality), modelId: model.id, swap: swapScene?.id, prompt: requestPrompt, templateId: prompt === contract?.sourcePrompt && !cameraOn && !characterOn && (contract?.class !== 'bound' || references.length === contract.slotCount) ? fidelityTemplateId(contract, requestPrompt, modelId, { ...settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier, loop: opts.loop }), duration_seconds: !swapScene && isVideo ? duration : null }) : undefined, confirmedCredits: unit, durationSeconds: !swapScene && isVideo ? duration : null, references, sourceRights: hasReference ? true : undefined, textKey: text_?.key, extraInputs: settingsInputs(options, { seed: opts.seed, negative: opts.negative, aspect: opts.aspect, voice: opts.voice, audioSeconds: opts.audioSeconds, resolution, audio, tier, loop: opts.loop }), preset: !swapScene && templatePreset ? template?.id ?? undefined : undefined };
     if (request.templateId && typeof request.extraInputs?.negative_prompt === 'string') request = { ...request, extraInputs: { ...request.extraInputs, negative_prompt: request.extraInputs.negative_prompt.trimEnd() } };
@@ -328,7 +328,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     const price = quote.total;
     const media = (slot: SlotName) => slots.some(s => s.slot === slot && s.required);
     const action = t(createActionKey(kindOf(model.modality), media('image'), media('video'), n), { count: String(n) });
-    const missingPrompt = promptRequired(model) && !text.trim(), missingFiles = (!!boundCount && references.length !== boundCount) || (!!swapScene && references.length !== swapScene.people);
+    const missingPrompt = promptRequired(model) && !text.trim(), missingFiles = photosMissing || (!!boundCount && references.length !== boundCount) || (!!swapScene && references.length !== swapScene.people);
     const blockers = inputBlockers({ input: text_?.key === 'topic' ? 'topic' : speech ? 'script' : 'brief', missingPrompt, missingVoice: voiceIsMissing(options, opts.voice), missingSlots: missingRequiredSlots(model, references, !!startFile), missingSource: unresolvedFile || missingFiles });
     const modelLabel = swapScene?.name ?? creativeFeature(typeof recipe === 'string' ? recipe : undefined)?.title ?? model.name;
     async function generate() {
@@ -429,7 +429,7 @@ export function CreateForm({ entry, host }: { readonly entry: CreateEntry; reado
     return <SmartCutShapeSession key={owner}>
         <CreateComposer scrollRef={scrollRef} footer={footer} inTab={!!host} below={host?.below} result={results || question ? null : <CreateResultPlaceholder />}>
             {typed && !oneBox ? <CreateTypeTabs value={isVideo ? 'video' : 'image'} onChange={openType} disabled={busy || waiting} /> : null}{oneBox ? null : <CreateJourneyRail step={step} />}
-            {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
+            {template ? <TemplateBanner template={template} aspect={options.aspects.length && opts.aspect !== 'auto' ? opts.aspect : null} /> : null}
             {results ? <RevealOnFirstLayout scroll={scrollRef}><CreateResult api={api} batch={results} catalog={catalog} onTerminal={resultSettled} /></RevealOnFirstLayout> : null}
             <CreateBox on={oneBox} top={boxTop}>{oneBox ? null : files}{isVideo && intro && !prompt && !restored ? <Text tone="secondary">{intro.example}</Text> : null}
             {text_ && (!isVideo || intro !== undefined) ? templatePromptHidden ? <TemplatePromptReady status={revealing} onEdit={revealTemplatePrompt} /> : <PromptBox {...(revealedPrompt !== null && revealedPrompt === presetPrompt ? { autoFocus: true } : {})}
