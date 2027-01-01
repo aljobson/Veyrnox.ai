@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { t } from '../../lib/i18n';
 import type { CatalogModel } from '../../lib/media';
@@ -7,8 +7,9 @@ import { HOME_MOTION_TEMPLATES, motionHref, motionOffer } from '../../lib/motion
 import { ds } from '../../theme';
 import { MotionTemplateCard } from '../templates/MotionTemplateCard';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
+import { useReducedMotion } from '../ui/useReducedMotion';
 
-// The first two clips start by themselves. The row above and the grid below play their own, so this one stays small.
+// The first two clips start by themselves, unless Reduce Motion is on. The row above and the grid below play their own, so this one stays small.
 const AUTOPLAY_CARDS = 2;
 const CARD_RATIO = 9 / 16;
 
@@ -18,7 +19,10 @@ export function MotionRow({ catalog, moving, onLayout }: {
 }) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
+    const reduced = useReducedMotion();
     const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
+    // A flip is measured against the default, so a change of Reduce Motion starts the flips again.
+    useEffect(() => { setFlipped(current => current.size ? new Set() : current); }, [reduced]);
     const cards = useMemo(() => HOME_MOTION_TEMPLATES.map((item) => ({ item, offer: catalog ? motionOffer(item, catalog) : null })), [catalog]);
     const flip = (id: string) => setFlipped((current) => new Set(current.has(id) ? [...current].filter((other) => other !== id) : [...current, id]));
     return <View style={styles.section} onLayout={onLayout}>
@@ -29,7 +33,7 @@ export function MotionRow({ catalog, moving, onLayout }: {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.row} contentContainerStyle={styles.cards}>
             {cards.map(({ item, offer }, index) => <MotionTemplateCard key={item.id} item={item} offer={offer} ratio={CARD_RATIO} style={styles.card}
-                playing={moving && (index < AUTOPLAY_CARDS) !== flipped.has(item.id)} onPlay={() => flip(item.id)} onOpen={() => router.push(motionHref(item))} />)}
+                playing={moving && (!reduced && index < AUTOPLAY_CARDS) !== flipped.has(item.id)} onPlay={() => flip(item.id)} onOpen={() => router.push(motionHref(item))} />)}
         </ScrollView>
     </View>;
 }

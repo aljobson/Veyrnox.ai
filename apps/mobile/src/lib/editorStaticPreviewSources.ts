@@ -1,7 +1,7 @@
 import type { SkImage } from '@shopify/react-native-skia';
 import type { ApiClient } from './api';
 import type { EditorPreviewPlan } from './editorPreviewPlan';
-import { resolveEditorMediaSource, type EditorMediaSource } from './editorPreview';
+import { forgetEditorMediaAddress, resolveEditorMediaSource, type EditorMediaSource } from './editorPreview';
 import type { Media, Timeline } from './nativeEditorModel';
 
 declare const require: (id: string) => unknown;
@@ -278,12 +278,16 @@ export function createEditorStaticPreviewSourceLoader(dependencies: EditorStatic
                 try {
                     const probe = await dependencies.probe(source.uri, nextController.signal);
                     if (ticket !== generation || nextController.signal.aborted) return { stale: true as const };
-                    if (!probe.ok) return { issue: { ...requirement, code: probe.code } };
+                    if (!probe.ok) {
+                        forgetEditorMediaAddress(source.uri);
+                        return { issue: { ...requirement, code: probe.code } };
+                    }
                     const dimensionIssue = sourceDimensionIssue(probe.width, probe.height);
                     if (dimensionIssue) return { issue: { ...requirement, code: dimensionIssue } };
                     return { source: { requirement, uri: source.uri, width: probe.width, height: probe.height } };
                 } catch (error) {
                     if (ticket !== generation || nextController.signal.aborted || isAbort(error)) return { stale: true as const };
+                    forgetEditorMediaAddress(source.uri);
                     return { issue: { ...requirement, code: 'source-probe-failed' as const } };
                 }
             });
@@ -313,6 +317,7 @@ export function createEditorStaticPreviewSourceLoader(dependencies: EditorStatic
                     return { image: { mediaId: source.requirement.mediaId, image } };
                 } catch (error) {
                     if (ticket !== generation || nextController.signal.aborted || isAbort(error)) return { stale: true as const };
+                    forgetEditorMediaAddress(source.uri);
                     return { issue: { ...source.requirement, code: 'decode-failed' as const } };
                 }
             });

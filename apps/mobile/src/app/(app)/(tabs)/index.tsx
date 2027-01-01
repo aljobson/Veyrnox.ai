@@ -38,6 +38,7 @@ import { StartOption } from '../../../components/home/StartOption';
 import { EntryRow } from '../../../components/home/EntryRow';
 import { ExploreTemplateGrid } from '../../../components/home/ExploreTemplateGrid';
 import { MotionRow } from '../../../components/home/MotionRow';
+import { OnScreen } from '../../../components/home/OnScreen';
 import { SwapRow } from '../../../components/home/SwapRow';
 import { OddlingsBanner } from '../../../components/home/OddlingsBanner';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
@@ -171,7 +172,7 @@ export default function Explore() {
     const resume = useMemo(() => pickUp(jobs), [jobs]);
     const recent = useMemo(() => recentCreations(jobs, RECENT), [jobs]);
 
-    function openPreset(p: Preset) {
+    const openPreset = useCallback((p: Preset) => {
         // Audio discovery belongs to the Audio/Music workspaces; generic Create owns only visual template prompts.
         if (presetKind(p) === 'audio') {
             router.push(audioTemplateHref({ category: p.category, modelId: p.modelId, name: p.title, prompt: p.prompt }));
@@ -181,7 +182,7 @@ export default function Explore() {
         if (!isDirectTemplate(p.id)) { router.push(templatePageHref(p)); return; }
         const href = promptHref(p.modelId, p.prompt);
         router.push({ ...href, params: { ...href.params, ...templateParams(p), tmodel: p.modelId, ...(p.modality.endsWith('-to-image') ? { photoGuide: 'scene' } : {}) } });
-    }
+    }, [router]);
 
     const search = query.trim();
     const filtered = search.length > 0 || type !== ALL_TYPES || activeCategory !== ALL_CATEGORIES;
@@ -218,7 +219,7 @@ export default function Explore() {
                     <StartOption href="/features" hue="mint" width={startRow.tile} icon="magicWand" title={t('menu.features')} hint={t('explore.start.features.hint')} />
                 </ScrollView>
                 {/* Pictures come next, then Oddlings and Wins, then the templates: the list is long, so nothing below it is found. */}
-                <SwapRow previews={swapPreviews} />
+                <OnScreen rows={rows} id="swap">{(moving, onLayout) => <SwapRow previews={swapPreviews} moving={moving} onLayout={onLayout} />}</OnScreen>
                 <OddlingsBanner
                     href="/oddlings"
                     accessibilityLabel={t('explore.oddlings.title')}
@@ -230,7 +231,7 @@ export default function Explore() {
                 />
                 <CheckInEntry unclaimedOnly />
                 <YourWinsCard />
-                <MotionRow catalog={catalog} moving={rows.isMoving('motion')} onLayout={rows.onRow('motion')} />
+                <OnScreen rows={rows} id="motion">{(moving, onLayout) => <MotionRow catalog={catalog} moving={moving} onLayout={onLayout} />}</OnScreen>
                 <View style={styles.headerRow}>
                     <View style={styles.templateHeading}>
                         <Text variant="title2" style={styles.heading} accessibilityRole="header">
@@ -311,7 +312,7 @@ export default function Explore() {
                                 {filtered ? <Button variant="secondary" size="md" label={t('common.clearFilters')} onPress={clearFilters} /> : null}
                             </View>
                         ) : (
-                            <ExploreTemplateGrid shown={shown} audio={audioList} models={models} onOpen={openPreset} />
+                            <ExploreTemplateGrid shown={shown} audio={audioList} models={models} onScreen={rows} onOpen={openPreset} />
                         )}
                         {matching.length > shown.length ? (
                             <Button variant="secondary" label={t('libraryCreate.showMore')} onPress={() => setLimit((n) => n + PAGE)} />

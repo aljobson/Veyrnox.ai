@@ -24,7 +24,7 @@ A mistake here can lock someone out, so the rules below lean toward always leavi
   person on this step (they can still use the web's recovery or support).
 - **Fail open on a failed check:** if the profile cannot be read within 4 s (offline, server error) the app opens. The
   gate is a prompt, not the boundary: the server still demands `aal2` where it matters (admin). Failing closed would
-  lock people out of an app they can otherwise use on a bad connection.
+  lock people out of an app they can otherwise use on a bad connection. *Replaced: see Amendment 1.*
 - A refresh keeps the session's `aal`, so a returning launch is not asked again until the session itself ends.
 
 ## Not built
@@ -42,3 +42,23 @@ A mistake here can lock someone out, so the rules below lean toward always leavi
 - Whether `PUT /auth/v1/user` (password change) asks for the second factor on an `aal2`-less session: the error text
   covers it; the unlock card is the way through.
 - VoiceOver and TalkBack.
+
+## Amendment 1 (2027-01-01): what the gate does while the check is running
+
+**An unfinished check fails closed** (in the code since the 2026-10-27 audit, H2, and recorded here). Each finished check
+saves on the phone whether the account has a verified authenticator. When a check cannot finish, only an account saved as
+having none opens. An account saved as having one, or never seen on this phone, gets Try again and Sign out.
+
+**An account saved as having none now opens at once.** Before, it waited for the answer, or for the 4 s limit, and then
+opened on that same saved answer. The check still runs behind the open app:
+
+- it is not counted as passed until the server answers, so a screen that remounts asks again;
+- if the account has gained an authenticator since, the app closes and asks for the code;
+- an account saved as having one, or never seen here, waits as before.
+
+The gate is still a prompt and not the boundary. With `REQUIRE_AAL2_WHEN_ENROLLED` on, the server refuses `/api/v1`
+calls from a session that owes a code. Two things can still be seen in the moment before the check finishes, and only on
+a phone that last saw the account without an authenticator, on its first launch after one was added elsewhere: what is
+already saved on the phone, and server answers for up to 60 seconds after the authenticator was added (the server
+remembers "not enrolled" that long, `lib/mfaEnforcement.js`). The 4 s limit already allowed both on a slow connection.
+If the person has started something in that moment, the code screen replaces it and unsaved typing is lost.

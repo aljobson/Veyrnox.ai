@@ -14,8 +14,9 @@ jest.mock('expo-video', () => ({ useVideoPlayer: (_url: any, setup: any) => { je
 jest.mock('expo-router', () => ({ useFocusEffect: (cb: any) => jest.requireActual('react').useEffect(() => { mockBlur = cb(); return mockBlur; }, [cb]) }));
 jest.mock('../src/lib/appCache', () => ({ subscribeCacheUser: (cb: any) => { mockUser = cb; return jest.fn(); } }));
 const links = { request: jest.fn(async (id: string) => ({ kind: 'file' as const, url: `https://${id}`, mime: 'audio/mpeg', expiresAt: null })) };
-let audio: ReturnType<typeof useLibraryAudio>;
-function Harness() { const value = useLibraryAudio(links); useEffect(() => { audio = value; }); return null; }
+let audio: ReturnType<typeof useLibraryAudio> & { position: number; duration: number };
+let drawn = 0;
+function Harness() { drawn++; const value = useLibraryAudio(links); useEffect(() => { audio = { ...value, get position() { return value.progress.get().position; }, get duration() { return value.progress.get().duration; } }; }); return null; }
 let root: Root;
 let background: (value: AppStateStatus) => void;
 beforeEach(async () => {
@@ -101,4 +102,18 @@ test('pausing just before the end does not restart; seeking after end resumes th
     await toggle('a');
     expect(mockPlayer.currentTime).toBe(30);
     expect(mockPlayer.replaceAsync).toHaveBeenCalledTimes(1);
+});
+
+test('the passing seconds reach the seek bar without redrawing the Library', async () => {
+    await toggle('a');
+    const before = drawn, { toggle: sameToggle, seek: sameSeek } = audio, heard = jest.fn();
+    const stop = audio.progress.subscribe(heard);
+    await act(async () => { listeners.timeUpdate({ currentTime: 1 }); listeners.timeUpdate({ currentTime: 1.5 }); });
+    expect(audio.progress.get()).toEqual({ position: 1.5, duration: 90 });
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(drawn).toBe(before);
+    stop();
+    await toggle('a');
+    expect(drawn).toBeGreaterThan(before);
+    expect([audio.toggle, audio.seek]).toEqual([sameToggle, sameSeek]);
 });

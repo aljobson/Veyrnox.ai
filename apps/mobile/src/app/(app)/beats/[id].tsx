@@ -20,6 +20,7 @@ import { MusicAddTrackTray } from '../../../components/beats/MusicAddTrackSheet'
 import { BeatSoundsTray } from '../../../components/beats/BeatSoundsSheet';
 import { MusicInstrumentTray } from '../../../components/beats/MusicInstrumentTray';
 import { MusicMixerTray } from '../../../components/beats/MusicMixerTray';
+import { AtStep } from '../../../components/beats/AtStep';
 import { BeatArrangement } from '../../../components/beats/BeatArrangement';
 import { BeatSongLibrarySheet, type BeatSongPlacement } from '../../../components/beats/BeatSongLibrarySheet';
 import { createBeatAudio, type BeatAudio } from '../../../lib/beatNative/audio';
@@ -33,6 +34,7 @@ import {
 import { beatStore, getBeat, listBeats, newId, putBeat, subscribeBeats } from '../../../lib/beatNative/store';
 import { t } from '../../../lib/i18n';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
+import { createValueStore } from '../../../lib/valueStore';
 import { ds, TEXT_SCALE } from '../../../theme';
 
 import { createHistory, record, replacePresent, travel, canUndo, canRedo, type History } from '../../../lib/beatNative/history';
@@ -235,7 +237,7 @@ export default function BeatEditor() {
     const [playing, setPlaying] = useState(false);
     const [starting, setStarting] = useState(false);
     const startingRef = useRef(false);
-    const [step, setStep] = useState<number | null>(null);
+    const [playhead] = useState(() => createValueStore<number | null>(null));
     const [notice, setNotice] = useState<string | null>(null);
     const [midiNotice, setMidiNotice] = useState<string | null>(null);
     const saidSequence = useRef(0);
@@ -436,7 +438,7 @@ export default function BeatEditor() {
         if (lastAuthGeneration.current === generation) return;
         lastAuthGeneration.current = generation;
         activeImportAbort.current?.();
-        startingRef.current = false; setStarting(false); setPlaying(false); setOrdinaryRun(false); setStep(null);
+        startingRef.current = false; setStarting(false); setPlaying(false); setOrdinaryRun(false); playhead.set(null);
         const stale = audioSession.current;
         if (stale) {
             audioSession.current = null;
@@ -534,13 +536,13 @@ export default function BeatEditor() {
         startingRef.current = true; setStarting(true);
         try {
             let failed = false;
-            const outcome = await a.play(() => docRef.current as BeatDoc, n => setStep(n), undefined, 0, { onError: error => { failed = true; setPlaying(false); setOrdinaryRun(false); setStep(null); setNotice(playbackNotice(error)); }, onEffectError: () => setNotice(t('beatMix.fx.unavailable')) });
+            const outcome = await a.play(() => docRef.current as BeatDoc, n => playhead.set(n), undefined, 0, { onError: error => { failed = true; setPlaying(false); setOrdinaryRun(false); playhead.set(null); setNotice(playbackNotice(error)); }, onEffectError: () => setNotice(t('beatMix.fx.unavailable')) });
             if (!failed && outcome === 'started') { manualRun.current = false; setPlaying(true); setOrdinaryRun(true); setSaid(t('beat.playing')); }
             else setOrdinaryRun(false);
         } catch (error) { setOrdinaryRun(false); setNotice(playbackNotice(error)); }
         finally { startingRef.current = false; setStarting(false); }
     };
-    const stop = () => { startingRef.current = false; setStarting(false); audio.current?.stop(); setPlaying(false); setOrdinaryRun(false); setStep(null); setSaid(t('beat.stopped')); };
+    const stop = () => { startingRef.current = false; setStarting(false); audio.current?.stop(); setPlaying(false); setOrdinaryRun(false); playhead.set(null); setSaid(t('beat.stopped')); };
     const hit = (p: PadId) => {
         setPad(p);
         const current = docRef.current;
@@ -602,8 +604,10 @@ export default function BeatEditor() {
     // timeline back into a beat-editor screen.
     const padSurfaceAvailable = doc.view === 'pattern';
     const padRecordingState = !padRecord || readOnly ? 'off' : ordinaryPlaying ? 'recording' : 'armed';
-    const playheadTarget = playing && step !== null ? recordTarget(doc, step, resolvedEditTrackId) : null;
-    const patternPlayhead = playheadTarget?.pattern === doc.currentPattern ? playheadTarget.step : null;
+    const patternStep = (step: number | null) => {
+        const target = playing && step !== null ? recordTarget(doc, step, resolvedEditTrackId) : null;
+        return target?.pattern === doc.currentPattern ? target.step : null;
+    };
     const undoable = !locked && !!history.current && canUndo(history.current) && !historyBusy;
     const redoable = !locked && !!history.current && canRedo(history.current) && !historyBusy;
     const midiTrack = editTrack?.kind === 'midi' ? editTrack as unknown as MidiSoundTrack : null;
@@ -968,12 +972,12 @@ export default function BeatEditor() {
                 <View testID={`beat-editor-layout-${layout}`} style={[s.editor, layout === 'regular' && s.editorRegular]}>
                     <View style={[s.composer, layout === 'regular' && s.composerRegular]}>
                         <View testID="beat-editor-main" style={s.main}>
-                        <BeatArrangement manualRunRef={manualRun} key={doc.id} doc={doc} apply={apply} selectCurrentPattern={slot => { selectCurrentPattern(slot); }}
+                        <AtStep playhead={playhead}>{step => <BeatArrangement manualRunRef={manualRun} key={doc.id} doc={doc} apply={apply} selectCurrentPattern={slot => { selectCurrentPattern(slot); }}
                             editTrackId={resolvedEditTrackId} onEditTrackChange={setEditTrackId}
                             locator={arrangementLocator} onLocatorChange={setArrangementLocator} snap={arrangementSnap} onSnapChange={changeArrangementSnap}
                             playing={playing} step={step} disabled={patternLocked} navigationDisabled={locked || historyBusy}
                             announce={setSaid} onHold={setHeld} onRevealLane={revealLane} onAddTrack={openAddTools}
-                            layout={layout} compactHeight={compactViewport || compactTimelineForTool} />
+                            layout={layout} compactHeight={compactViewport || compactTimelineForTool} />}</AtStep>
                         <BeatRecordPanel doc={doc} controller={takes.controller} view={takes.view} playing={playing}
                             externalLocked={midiController.locked()} />
                         {midiVisible && midiTrack ? <BeatMidiRecordPanel track={midiTrack}
@@ -1000,9 +1004,9 @@ export default function BeatEditor() {
                             <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t(`beat.padRecord.status.${padRecordingState}`)}</Text>
                             <PadGrid selected={pad} onHit={hit} layout={layout} recordingState={padRecordingState} disabled={patternLocked} />
                             <Text variant="bodyStrong" accessibilityRole="header">{t('beat.steps', { pad: t(`beat.pad.${pad}`) })}</Text>
-                            <StepGrid doc={doc} pad={pad} current={patternPlayhead} layout={layout} disabled={patternLocked}
+                            <AtStep playhead={playhead}>{step => <StepGrid doc={doc} pad={pad} current={patternStep(step)} layout={layout} disabled={patternLocked}
                                 onToggle={n => apply(d => toggleStep(d, pad, n))}
-                                onVelocity={(n, direction) => apply(d => cycleVelocity(d, pad, n, direction))} />
+                                onVelocity={(n, direction) => apply(d => cycleVelocity(d, pad, n, direction))} />}</AtStep>
                         </> : null}
                         {doc.view === 'pattern' ? <BeatInstrumentsSection doc={doc} apply={apply} disabled={locked} notice={notice}
                             onOpen={regionId => { stop(); openPiano(doc.id, regionId); }} /> : null}
@@ -1059,7 +1063,7 @@ export default function BeatEditor() {
                             label={t('beat.back')} onPress={closeBottomTools} containerStyle={s.compactSaveBack} style={s.compactQuickButton} />
                         <BeatSaveControls id={doc.id} apply={apply} compact />
                     </View>
-                    : bottomTool === 'mix' ? <MusicMixerTray doc={doc} selectedTrackId={resolvedEditTrackId}
+                    : bottomTool === 'mix' ? <AtStep playhead={playhead}>{step => <MusicMixerTray doc={doc} selectedTrackId={resolvedEditTrackId}
                         audio={audio.current} playing={playing} step={step} layout={layout}
                         compact={compactViewport}
                         mixDisabled={mixLocked} structuralDisabled={patternLocked}
@@ -1072,7 +1076,7 @@ export default function BeatEditor() {
                         onMute={(trackId, value) => { const index = doc.tracks.findIndex(track => track.id === trackId); mix(trackId, d => setTrackMute(d, trackId, value), t(value ? 'beat.muted' : 'beat.unmuted', { track: doc.tracks[index]?.name ?? nameOf(index) })); }}
                         onSolo={(trackId, value) => { const index = doc.tracks.findIndex(track => track.id === trackId); mix(trackId, d => setTrackSolo(d, trackId, value), t(value ? 'beat.soloOn' : 'beat.soloOff', { track: doc.tracks[index]?.name ?? nameOf(index) })); }}
                         onKit={(trackId, kit) => { apply(d => setTrackKit(d, trackId, kit)); }}
-                        onRemove={trackId => { apply(d => removeTrack(d, trackId)); }} /> : null} />
+                        onRemove={trackId => { apply(d => removeTrack(d, trackId)); }} />}</AtStep> : null} />
             </KeyboardScreen>
             {exporting && <BeatExportSheet doc={doc} replacing={replacing}
                 recording={['opening', 'recording', 'finishing'].includes(takes.view.status) || midiPhase !== 'idle'}

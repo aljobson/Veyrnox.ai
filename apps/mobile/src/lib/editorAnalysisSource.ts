@@ -2,7 +2,7 @@ import { fetch as streamFetch } from 'expo/fetch';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import type { ApiClient } from './api';
 import { getCacheUser } from './appCache';
-import { resolveEditorMediaSource } from './editorPreview';
+import { forgetEditorMediaAddress, resolveEditorMediaSource } from './editorPreview';
 import type { Media } from './nativeEditorModel';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -111,6 +111,8 @@ export async function prepareEditorAnalysisSource(api: Pick<ApiClient, 'request'
         stopped(signal);
         if (!source || source.kind !== 'video') return { ok: false, code: 'unavailable' };
         pending = new File(directory, `analysis-${match[1].toLowerCase()}-${Date.now()}.pending`);
+        // Forgotten first and kept by nothing: a download that fails for any reason must not reuse the address.
+        forgetEditorMediaAddress(source.uri);
         if (!await downloadRemote(source.uri, pending, signal)) return { ok: false, code: 'invalid-source' };
         stopped(signal); await pending.move(destination, { overwrite: true }); moved = true;
         return { ok: true, uri: destination.uri, downloaded: true };

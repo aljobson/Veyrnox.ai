@@ -870,6 +870,21 @@ test('auto-scroll follows playback until a manual scroll and resets on the next 
     await act(async () => callback()(80)); expect(scrollTo).toHaveBeenLastCalledWith({ x: 450, animated: false });
 });
 
+test('a step moves the playhead without redrawing the editor around it', async () => {
+    await open();
+    await press(t('beat.play'));
+    const onStep = (mockAudio.play.mock.calls as unknown as [unknown, (step: number) => void][]).at(-1)![1];
+    const head = () => RN.StyleSheet.flatten(node('playhead').props.style).left;
+    // The editor announces with an event key each time it is drawn; a text label announces without one.
+    const editorDrawn = () => mockUseAnnouncement.mock.calls.filter(([, options]) => !!options && 'eventKey' in options).length;
+    await act(async () => onStep(0));
+    const before = head(), drawn = editorDrawn();
+    expect(drawn).toBeGreaterThan(0);
+    await act(async () => onStep(8));
+    expect(head()).toBeGreaterThan(before);
+    expect(editorDrawn()).toBe(drawn);
+});
+
 test('N3-R1 touches over the label use block coordinates and cross the real lane boundary', async () => {
     const before = await open(d => addKitTrack(d, '808')); await choose();
     const block = node('region-r1'), label = node('region-label-r1');

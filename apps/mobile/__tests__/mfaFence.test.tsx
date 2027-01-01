@@ -6,7 +6,7 @@ import { MfaGate } from '../src/components/account/MfaGate';
 import { MfaCard } from '../src/components/account/MfaCard';
 import { fetchProfile, verifyFactor } from '../src/lib/auth/accountCalls';
 import { AuthError } from '../src/lib/auth/supabaseAuth';
-import { markMfaCleared, rememberMfaEnrolment } from '../src/lib/mfaCheck';
+import { knownMfaEnrolment, markMfaCleared, rememberMfaEnrolment } from '../src/lib/mfaCheck';
 import { t } from '../src/lib/i18n';
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }), { virtual: true });
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: jest.fn() }));
@@ -110,4 +110,53 @@ test('launch splash releases on an actionable MFA error', async () => {
     await act(async () => root.render(<MfaGate><Text>Inside</Text></MfaGate>));
     expect(mockReleaseSplash).toHaveBeenCalledTimes(1);
     expect(root.container.queryAll(n => n.children.includes(t('acct.mfa.unavailable'))).length).toBeGreaterThan(0);
+});
+
+describe('an account this phone last saw without an authenticator', () => {
+    const inside = () => root.container.queryAll(n => n.children.includes('Inside')).length > 0;
+    const open = () => act(async () => root.render(<MfaGate><Text>Inside</Text></MfaGate>));
+    beforeEach(() => { jest.mocked(knownMfaEnrolment).mockResolvedValue(false); });
+    afterEach(() => { jest.mocked(knownMfaEnrolment).mockResolvedValue(true); });
+
+    test('opens without waiting for the server, and is not counted as checked until it answers', async () => {
+        const profile = deferred<any>(); jest.mocked(fetchProfile).mockReturnValueOnce(profile.promise);
+        await open();
+        expect(inside()).toBe(true);
+        expect(mockReleaseSplash).toHaveBeenCalledTimes(1);
+        expect(markMfaCleared).not.toHaveBeenCalled();
+        await act(async () => profile.resolve({ email: 'a', provider: 'email', factors: [] }));
+        expect(inside()).toBe(true);
+        expect(markMfaCleared).toHaveBeenCalledWith('A');
+    });
+    test('closes again and asks for the code when the server says it now has one', async () => {
+        const profile = deferred<any>(); jest.mocked(fetchProfile).mockReturnValueOnce(profile.promise);
+        await open();
+        expect(inside()).toBe(true);
+        await act(async () => profile.resolve({ email: 'a', provider: 'email', factors: [{ id: 'f', status: 'verified', friendlyName: 'auth' }] }));
+        expect(inside()).toBe(false);
+        expect(root.container.queryAll(n => n.children.includes(t('acct.mfa.verify'))).length).toBeGreaterThan(0);
+        expect(rememberMfaEnrolment).toHaveBeenCalledWith('A', true);
+        expect(markMfaCleared).not.toHaveBeenCalled();
+    });
+    test('a slow saved answer never opens an account the server has already stopped', async () => {
+        const saved = deferred<boolean | null>(); jest.mocked(knownMfaEnrolment).mockReturnValue(saved.promise);
+        await open();
+        expect(inside()).toBe(false);
+        await act(async () => saved.resolve(false));
+        expect(inside()).toBe(false);
+    });
+    test('a saved answer for an account that has since changed opens nothing', async () => {
+        const saved = deferred<boolean | null>(); jest.mocked(knownMfaEnrolment).mockReturnValue(saved.promise);
+        jest.mocked(fetchProfile).mockReturnValueOnce(new Promise(() => {}));
+        await open(); gen++;
+        await act(async () => saved.resolve(false));
+        expect(inside()).toBe(false);
+    });
+});
+test.each([true, null])('an account with an authenticator, or never seen here, still waits for the server (saved=%s)', async known => {
+    jest.mocked(knownMfaEnrolment).mockResolvedValueOnce(known);
+    jest.mocked(fetchProfile).mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => root.render(<MfaGate><Text>Inside</Text></MfaGate>));
+    expect(root.container.queryAll(n => n.children.includes('Inside'))).toHaveLength(0);
+    expect(mockReleaseSplash).not.toHaveBeenCalled();
 });

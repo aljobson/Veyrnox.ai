@@ -1,7 +1,7 @@
 import { rawText } from '../../lib/i18n/translate';
 import { Image } from 'expo-image';
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import type { FeatureIcon } from '../../lib/featureIcons';
 import { t } from '../../lib/i18n';
 import { kindOf, type Kind } from '../../lib/media';
@@ -18,7 +18,10 @@ const FALLBACK: Readonly<Record<Kind, FeatureIcon>> = {
 };
 const OTHER: FeatureIcon = { icon: 'squares', hue: 'mint' };
 
-export function PresetCard({ preset, price, playing = false, onPlay, onOpen }: { preset: Preset; price: string; playing?: boolean; onPlay?: () => void; onOpen: (preset: Preset) => void }) {
+/** `posterShown` is false while the card is far from the screen: its picture waits, and its place keeps the same size. */
+export function PresetCard({ preset, price, playing = false, posterShown = true, onPlay, onOpen, onLayout }: {
+    preset: Preset; price: string; playing?: boolean; posterShown?: boolean; onPlay?: () => void; onOpen: (preset: Preset) => void; onLayout?: (event: LayoutChangeEvent) => void;
+}) {
     const styles = useThemedStyles(sheets);
     const pressStyle = usePressStyle();
     const { scheme } = useAppearance();
@@ -28,11 +31,11 @@ export function PresetCard({ preset, price, playing = false, onPlay, onOpen }: {
     const wash = featureHue(fallback.hue, scheme).wash;
     const washStyle = useMemo(() => ({ backgroundColor: wash }), [wash]);
     return (
-        <View style={styles.presetCard}>
+        <View style={styles.presetCard} onLayout={onLayout}>
         <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} style={({ pressed }) => [pressed && pressStyle]} onPress={() => onOpen(preset)}>
             <Card style={styles.mediaCard}>
                 <View style={styles.presetMedia}>
-                    {preset.posterUrl ? (
+                    {preset.posterUrl && !posterShown ? null : preset.posterUrl ? (
                         <Image source={{ uri: preset.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" alt="" accessibilityIgnoresInvertColors />
                     ) : (
                         <View style={styles.posterEmpty}>

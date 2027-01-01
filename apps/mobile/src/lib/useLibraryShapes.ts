@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, type ApiClient } from './api';
 import { jobKind } from './jobKind';
 import type { Job, Kind } from './media';
 import { validDimension } from './videoShape';
 
 type Dimensions = { video_width: number; video_height: number };
+const UNMEASURED: Readonly<Record<string, Dimensions>> = {};
 type Pass = { owner: string | undefined; tried: Set<string>; returned: Set<string>; busy: boolean; stopped: boolean; live: boolean; restart: boolean; retryAt: number };
 export function useLibraryShapes(api: ApiClient, jobs: readonly Job[], candidateIds: readonly string[], kinds: ReadonlyMap<string, Kind>, owner: string | undefined, enabled = true, refreshKey = 0): Job[] {
     const [snapshot, setSnapshot] = useState<{ owner: string | undefined; items: Record<string, Dimensions> }>({ owner, items: {} });
-    const measured = snapshot.owner === owner ? snapshot.items : {};
+    const measured = snapshot.owner === owner ? snapshot.items : UNMEASURED;
+    const [sized] = useState(() => new WeakMap<Job, { size: Dimensions; job: Job }>());
     const [, wake] = useState(0);
     const run = useRef<Pass | null>(null);
     useEffect(() => {
@@ -52,5 +54,14 @@ export function useLibraryShapes(api: ApiClient, jobs: readonly Job[], candidate
             if (error instanceof ApiError && error.status === 429) state.retryAt = Date.now() + (error.retryAfterSeconds ?? 0) * 1000;
         }).finally(() => { state.busy = false; if (state.live) wake(n => n + 1); });
     });
-    return jobs.map(job => job.held || job.shape_ambiguous ? job : { ...job, ...measured[job.job_id] });
+    // A job keeps its identity until something about it changes, so a memoised Library row is not drawn again for nothing.
+    return useMemo(() => jobs.map(job => {
+        const size = measured[job.job_id];
+        if (job.held || job.shape_ambiguous || !size) return job;
+        const known = sized.get(job);
+        if (known && known.size === size) return known.job;
+        const next = { ...job, ...size };
+        sized.set(job, { size, job: next });
+        return next;
+    }), [jobs, measured, sized]);
 }

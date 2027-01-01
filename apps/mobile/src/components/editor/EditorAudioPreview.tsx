@@ -2,7 +2,7 @@ import { useVideoPlayer, type VideoPlayer } from 'expo-video';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { trackAudible } from '../../../../../app/veyrnox/_lib/editorSelection.mjs';
 import type { ApiClient } from '../../lib/api';
-import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, resolveEditorMediaSource } from '../../lib/editorPreview';
+import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, forgetEditorMediaAddress, resolveEditorMediaSource } from '../../lib/editorPreview';
 import { setIfChanged } from '../../lib/editorPlayerSync';
 import type { Clip, Media, Timeline } from '../../lib/nativeEditorModel';
 
@@ -80,11 +80,11 @@ function AudioPlayer({ uri, clip, frame, fps, gain, playing, onError }: Omit<Cli
     const [status, setStatus] = useState<string>(player.status);
     const soughtAt = useRef(-Infinity);
     useEffect(() => {
-        const update = (next: string) => { setStatus(next); if (next === 'error') onError(true); };
+        const update = (next: string) => { setStatus(next); if (next === 'error') { forgetEditorMediaAddress(uri); onError(true); } };
         const subscription = player.addListener('statusChange', event => update(event.status));
         update(player.status);
         return () => subscription.remove();
-    }, [player, onError]);
+    }, [player, onError, uri]);
     useEffect(() => {
         if (status !== 'readyToPlay') {
             if (!playing) player.pause();

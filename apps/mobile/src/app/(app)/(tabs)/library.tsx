@@ -1,14 +1,13 @@
 import { useOwnerProofCatalog } from '../../../lib/useOwnerProofModels';
 import { useLibraryShapes } from '../../../lib/useLibraryShapes';
 import { SHAPE_FILTERS, shapeMeasurementIds, type ShapeFilter } from '../../../lib/libraryView';
-import { libraryItems, songHref, jobHref } from '../../../lib/music/video/library';
-import { MusicVideoFacts } from '../../../components/music/video/MusicVideoFacts';
+import { libraryItems } from '../../../lib/music/video/library';
 import { useMusicAvailable } from '../../../lib/music/useMusicAvailable';
 import { loadJobSongCovers } from '../../../lib/music/songCovers';
 import { Image } from 'expo-image';
-import type { VideoThumbnail } from 'expo-video';
 import { createAssetLinks, type AssetLink } from '../../../lib/libraryMedia';
 import { posterFor, clearPosters } from '../../../lib/videoPoster';
+import { playingPreviews, remember } from '../../../lib/libraryPreviews';
 import { appendPage, applyStatus, inFlightIds, mergePage } from '../../../lib/libraryPoll';
 import { createReloadCoalescer, onLibraryChanged } from '../../../lib/libraryChanges';
 import { Text, Button, Chip, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
@@ -17,8 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { PreviewToggle } from '../../../components/library/PreviewToggle';
-import { LibraryItem } from '../../../components/LibraryItem';
-import { SwipeToDelete } from '../../../components/SwipeToDelete';
+import { LibraryRow, type LibraryFile, type LibraryRowActions } from '../../../components/library/LibraryRow';
 import { deleteConfirmMessage, editsUsing } from '../../../lib/editsUsing';
 import { loadDeletedCreations, markCreationDeleted, useDeletedCreations, withoutDeleted } from '../../../lib/deletedCreations';
 import { CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
@@ -27,11 +25,9 @@ import { appCache, getCacheUser, subscribeCacheUser } from '../../../lib/appCach
 import { POLICIES, type CacheMeta } from '../../../lib/cache';
 import { observe } from '../../../lib/network';
 import { jobKind } from '../../../lib/jobKind';
-import { KIND_FILTERS, STATE_FILTERS, expiryOf, canReuse, canSchedule, filterJobs, kindMap, readFavourites, toggled, writeFavourites, type KindFilter, type StateFilter, type View as LayoutView } from '../../../lib/libraryView';
+import { KIND_FILTERS, STATE_FILTERS, expiryOf, filterJobs, kindMap, readFavourites, toggled, writeFavourites, type KindFilter, type StateFilter, type View as LayoutView } from '../../../lib/libraryView';
 import { fetchLibrarySync, pushFavourite, reconcileFavourites } from '../../../lib/librarySync';
 import { fetchAllCatalog, fetchCatalogCached, mediaApi, type CatalogModel, type Job, type JobPage } from '../../../lib/media';
-import { publishHref, askAboutHref } from '../../../lib/nextSteps';
-import { creativeReuseHref } from '../../../lib/creativeReuse';
 import { ds, LIST_END_PADDING } from '../../../theme';
 import { t } from '../../../lib/i18n';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
@@ -40,6 +36,13 @@ import { retryDelayMs } from '../../../lib/retryDelay';
 
 import { LibraryEmpty } from '../../../components/library/LibraryEmpty';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
+
+/** The rows with this creation's file marked as there, or held. The same rows when they already say so. */
+function withFile(rows: Job[] | null, id: string, link: Extract<AssetLink, { kind: 'file' | 'held' }>): Job[] | null {
+    const row = rows?.find(job => job.job_id === id);
+    if (!rows || !row || (link.kind === 'held' ? row.held === true : row.has_asset && row.asset_expires_at === link.expiresAt)) return rows;
+    return rows.map(job => job !== row ? job : { ...job, ...(link.kind === 'held' ? { held: true } : { has_asset: true, asset_expires_at: link.expiresAt }) });
+}
 
 export default function Library() {
     const styles = useThemedStyles(sheets);
@@ -89,7 +92,7 @@ export default function Library() {
 
     const [unreachable, setUnreachable] = useState(false);
     const [olderFailed, setOlderFailed] = useState(false);
-    const [media, setMedia] = useState<Record<string, { link: AssetLink; poster?: VideoThumbnail | null }>>({});
+    const [media, setMedia] = useState<Record<string, LibraryFile>>({});
     const [songCovers, setSongCovers] = useState<ReadonlyMap<string, string>>(new Map());
     const links = useMemo(() => createAssetLinks({ getAsset: mediaApi(api).getAsset }), [api]);
     const retentionPending = useRef(new Set<string>());
@@ -99,6 +102,8 @@ export default function Library() {
     const failures = useRef(0);
     const version = useRef(0);
     const jobsRef = useRef(jobs); jobsRef.current = jobs;
+    // What is on screen, known before the next render: a remembered file answers at once, and must not push out its neighbour.
+    const visibleRef = useRef<readonly string[]>([]);
     const audio = useLibraryAudio(links);
     useEffect(() => {
         const sub = AppState.addEventListener('change', value => { setActive(value === 'active'); });
@@ -117,10 +122,11 @@ export default function Library() {
         if (result.kind === 'file' || result.kind === 'held') {
             unresolved.current.delete(id);
             retentionPending.current.delete(id);
-            setMedia(m => ({ ...m, [id]: { link: result } }));
-            setJobs(rows => rows?.map(j => j.job_id === id ? { ...j, ...(result.kind === 'held' ? { held: true } : { has_asset: true, asset_expires_at: result.expiresAt }) } : j) ?? null);
+            // Asked again on every scroll, mostly with the same answer: only a new one may redraw the row.
+            setMedia(m => m[id]?.link === result ? m : remember<LibraryFile>(m, id, { link: result }, visibleRef.current));
+            setJobs(rows => withFile(rows, id, result));
             if (result.kind === 'file' && result.mime.startsWith('video/')) {
-                void posterFor(id, result.url).then(poster => { if (generation === version.current) setMedia(m => ({ ...m, [id]: { link: result, poster } })); });
+                void posterFor(id, result.url).then(poster => { if (generation === version.current) setMedia(m => m[id]?.link === result && m[id].poster === poster ? m : remember<LibraryFile>(m, id, { link: result, poster }, visibleRef.current)); });
             }
         }
         return result;
@@ -128,6 +134,7 @@ export default function Library() {
     const resolveRef = useRef(resolveAsset); resolveRef.current = resolveAsset;
     const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: { item: Job }[] }) => {
         const ids = viewableItems.map(({ item }) => item.job_id);
+        visibleRef.current = ids;
         setVisibleShapeIds(current => current.length === ids.length && current.every((id, index) => id === ids[index]) ? current : ids);
         for (const { item } of viewableItems) {
             if (item.state === 'succeeded' && item.has_asset && !item.held && expiryOf(item).kind !== 'gone') void resolveRef.current(item.job_id);
@@ -322,6 +329,19 @@ export default function Library() {
         }
     }
 
+    const playingIds = useMemo(() => {
+        const videos = new Set(shown.filter(job => job.state === 'succeeded' && job.has_asset && !job.held && expiryOf(job, now).kind !== 'gone' && job.music_video?.part !== 'shot' && jobKind(job, kinds) === 'video').map(job => job.job_id));
+        return playingPreviews(visibleShapeIds, id => videos.has(id));
+    }, [shown, kinds, visibleShapeIds, now]);
+    const latest = useRef({ star, confirmDelete }); latest.current = { star, confirmDelete };
+    const { toggle: toggleAudio } = audio;
+    const actions = useMemo<LibraryRowActions>(() => ({
+        open: href => router.push(href),
+        star: id => latest.current.star(id),
+        remove: id => void latest.current.confirmDelete(id),
+        toggleAudio: id => void toggleAudio(id),
+    }), [router, toggleAudio]);
+
     // Videos are small thumbnails, three across; everything else is two.
     const columns = view !== 'grid' ? 1 : kindFilter === 'video' ? 3 : 2;
     // Said once when the filters leave nothing to show.
@@ -393,42 +413,13 @@ export default function Library() {
                         ) : undefined
                     }
                     renderItem={({ item }) => {
-                        const video = item.music_video;
-                        const kind = jobKind(item, kinds);
-                        const name = video ? video.song_title || t('app.music.video.title') : item.label || names.get(item.model_id) || item.model_name || item.model_id;
-                        // As on the creation's own screen (ADR-0119): only a finished creation that has a file.
-                        // A music video's card stands for several jobs, so it is deleted on its own screen.
-                        // Songs owns a saved song, so it is trashed there: a Delete here would only be refused (used_by_music).
-                        const song = item.music_song;
-                        const onDelete = !video && !song && item.state === 'succeeded' && item.has_asset ? () => void confirmDelete(item.job_id) : undefined;
-                        const row = <LibraryItem models={offers}
-                            onDelete={onDelete}
-                            onOpenSong={song ? () => router.push(songHref(song.id)) : undefined}
-                            job={item}
-                            musicVideo={!!video}
-                            facts={video && focused && active && visibleShapeIds.includes(item.job_id) ? <MusicVideoFacts id={video.id} done={video.part === 'join' && item.state === 'succeeded'} /> : undefined}
-                            retentionKnown={!retentionPending.current.has(item.job_id)}
-                            now={now}
-                            media={{ ...(video?.part === 'shot' ? {} : media[item.job_id]), coverUri: songCovers.get(item.job_id), title: name, moving: focused && active && visibleShapeIds.includes(item.job_id), audio: { playing: audio.playing === item.job_id, toggle: () => void audio.toggle(item.job_id) } }}
-                            audioSeek={audio.loaded === item.job_id ? { position: audio.position, duration: audio.duration, onSeek: audio.seek } : undefined}
-                            name={name}
-                            kind={kind}
-                            grid={view === 'grid'}
-                            columns={columns}
-                            starred={(item.member_ids ?? [item.job_id]).some(id => favourites.includes(id))}
-                            canSchedule={!video && canSchedule(item, kinds)}
-                            canAsk={kind === 'image' && item.state === 'succeeded' && item.has_asset}
-                            onAsk={() => router.push(askAboutHref(item.job_id))}
-                            canReuse={!video && canReuse(item, kinds)}
-                            onOpen={() => router.push(jobHref(item))}
-                            onStar={() => star(item.job_id)}
-                            onSchedule={() => router.push(publishHref(item.job_id))}
-                            onReuse={() => { if (kind) router.push(creativeReuseHref(item.job_id, kind)); }}
-                        />;
-                        // A two-column tile has no room to swipe; there it is long-press only.
-                        if (view === 'grid' || !onDelete) return row;
-                        return <SwipeToDelete label={t('job.delete')} name={name} disabled={deletingId !== null} busy={deletingId === item.job_id}
-                            locked={kind === 'audio' && audio.loaded === item.job_id} onDelete={onDelete}>{row}</SwipeToDelete>;
+                        const id = item.job_id, visible = focused && active && visibleShapeIds.includes(id);
+                        return <LibraryRow job={item} kinds={kinds} modelName={names.get(item.model_id)} offers={offers} file={media[id]} coverUri={songCovers.get(id)}
+                            now={now} retentionKnown={!retentionPending.current.has(id)} grid={view === 'grid'} columns={columns}
+                            starred={(item.member_ids ?? [id]).some(member => favourites.includes(member))}
+                            visible={visible} moving={visible && playingIds.includes(id)}
+                            audioPlaying={audio.playing === id} audioLoaded={audio.loaded === id} progress={audio.progress} onSeek={audio.seek}
+                            deleting={deletingId !== null} deletingThis={deletingId === id} actions={actions} />;
                     }}
                 />
             )}

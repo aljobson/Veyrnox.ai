@@ -48,6 +48,12 @@ export function MfaGate({ children }: { children: ReactNode }) {
             if (current()) setPhase((p) => (p === 'checking' ? (known === false ? 'clear' : 'unavailable') : p));
         };
         const timer = setTimeout(() => void undecided(), GATE_TIMEOUT_MS);
+        // Last seen here without an authenticator: open now and let the check finish behind, rather than wait and
+        // then open on the same saved answer. It is not marked as passed until the server answers, and that answer
+        // still closes the app for a code.
+        const openKnown = async () => {
+            if ((await knownMfaEnrolment(userId)) === false && current()) setPhase((p) => (p === 'checking' ? 'clear' : p));
+        };
         (async () => {
             try {
                 // Already passed in this launch: a remount of this gate must not ask the server again.
@@ -55,6 +61,7 @@ export function MfaGate({ children }: { children: ReactNode }) {
                     if (current()) setPhase('clear');
                     return;
                 }
+                void openKnown();
                 const profile = await fetchProfile(task.tokens, 'mfa-gate');
                 if (!current()) return;
                 const aal = aalFromToken(await task.tokens(false, task.gen));

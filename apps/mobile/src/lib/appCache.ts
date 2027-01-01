@@ -44,11 +44,28 @@ export function createFileStorage(dir: () => Directory, options: { synchronousWr
 }
 
 export const exportDirectory = () => new Directory(Paths.cache, 'veyrnox-export');
+/**
+ * Makes one file in that folder. If the person signed in changed while it was being made, sign-out has already emptied
+ * the folder, so the file is thrown away and nothing is handed on.
+ */
+export async function exportFile(name: string, make: (file: File) => Promise<unknown>): Promise<File> {
+    const owner = getCacheUser();
+    const directory = exportDirectory();
+    if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
+    const file = new File(directory, name);
+    await make(file);
+    if (getCacheUser() === owner) return file;
+    if (file.exists) file.delete();
+    throw new Error('account_changed');
+}
+// Copies that builds up to 125 left in the cache folder itself. Nothing else there has a name like these.
+const OLD_COPY = /^veyrnox-(?:(?:job|[0-9a-f]{8})(?:-[a-z]+)?\.(?:png|jpg|webp|mp4|mp3|wav|bin)|report-[0-9a-f]{8}\.(?:pdf|pptx))$/;
 // Best effort: a failed delete must never stop the cache wipe or the app launch that follows it.
 export function clearExportFiles(): void {
     try {
         const directory = exportDirectory();
         if (directory.exists) directory.delete();
+        for (const entry of Paths.cache.list()) if (entry instanceof File && OLD_COPY.test(entry.name)) entry.delete();
     } catch {
         // The OS may reclaim the cache directory; the next sign-out or launch retries.
     }
