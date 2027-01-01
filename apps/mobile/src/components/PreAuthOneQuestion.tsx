@@ -14,6 +14,8 @@ export function PreAuthOneQuestion() {
     useEffect(() => { navigation.current = router; }, [router]);
     const leaving = useRef(false);
     const alive = useRef(true);
+    // Every save holds all the answers, so only the newest one's failure is worth reporting.
+    const newestSave = useRef(0);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [draft, setDraft] = useState<IntroDraft | null>(null);
@@ -40,11 +42,13 @@ export function PreAuthOneQuestion() {
         if (leaving.current) return;
         setError(undefined);
         setDraft(next);
-        void storeIntro('guest', next).catch(() => { if (alive.current) setError(t('onboarding.intro.error')); });
+        const save = ++newestSave.current;
+        void storeIntro('guest', next).catch(() => { if (alive.current && save === newestSave.current) setError(t('onboarding.intro.error')); });
     }
     async function transition(action: 'offer' | 'close' | 'review' | 'skip' | 'browse' | 'existing', answers?: IntroDraft) {
         if (leaving.current) return;
         leaving.current = true;
+        newestSave.current += 1;
         setBusy(true);
         setError(undefined);
         try {

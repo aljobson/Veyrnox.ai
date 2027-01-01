@@ -186,6 +186,34 @@ describe('the signed-out screen', () => {
         if (edit) expect(stored().route).toBe(choice === 'editMusic' ? '/beats' : '/editor');
     });
 
+    const failSlowly = () => jest.mocked(SecureStore.setItemAsync)
+        .mockImplementationOnce(() => new Promise((_, reject) => { setTimeout(() => reject(new Error('keychain locked')), 300); }));
+    test('a save that fails after a newer one has taken over shows no error', async () => {
+        await mount();
+        await press(t('create.firstGoal.image'));
+        failSlowly();
+        await press(t('onboarding.intro.creator'));
+        expect(hasText(t('onboarding.intro.where'))).toBe(true);
+        expect(hasText(t('onboarding.intro.error'))).toBe(false);
+        failSlowly();
+        await press('TikTok · 9:16');
+        expect(hasText(t('paywallOffer.title'))).toBe(true);
+        expect(hasText(t('onboarding.intro.error'))).toBe(false);
+    });
+
+    test('a last answer that cannot be saved says so, and Retry finishes', async () => {
+        await mount();
+        await press(t('create.firstGoal.image'));
+        await press(t('onboarding.intro.creator'));
+        jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('keychain locked')).mockRejectedValueOnce(new Error('keychain locked'));
+        await press('TikTok · 9:16');
+        expect(hasText(t('onboarding.intro.error'))).toBe(true);
+        expect(hasText(t('paywallOffer.title'))).toBe(false);
+        await press(t('recovery.retry'));
+        expect(hasText(t('paywallOffer.title'))).toBe(true);
+        expect(hasText(t('onboarding.intro.error'))).toBe(false);
+    });
+
     test.each([1, 2, 3])('skip on step %i discards partial answers', async step => {
         await mount();
         await press(t('create.firstGoal.video'));

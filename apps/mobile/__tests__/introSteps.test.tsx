@@ -129,4 +129,10 @@ describe('an answer moves on by itself', () => {
         await act(async () => button(t('recovery.retry')).props.onClick(event));
         expect(finish.mock.calls).toEqual([[answered]]);
     });
+
+    test('Retry on an earlier question saves its answer again as it moves on', async () => {
+        await render({ ...role, role: 'creator' }, 'failed');
+        await act(async () => button(t('recovery.retry')).props.onClick(event));
+        expect(change.mock.calls).toEqual([[{ ...role, role: 'creator', step: 2 }]]);
+    });
 });
