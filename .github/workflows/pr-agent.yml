@@ -4,8 +4,8 @@ name: pr-agent
 # /describe and /ask comments on a PR from the owner and collaborators. It reads
 # the PR through the GitHub API and never checks out or runs PR code.
 #
-# It spends the paid Anthropic API key, so it runs only when asked. The automatic
-# review of each PR is `pr gate`, on the owner's Claude plan (ADR-0389 amendment 1).
+# It spends the paid Anthropic API key, so it runs only when asked. `pr gate` is the
+# review that uses the owner's Claude plan instead (ADR-0389 amendment 1).
 
 on:
   issue_comment: # zizmor: ignore[dangerous-triggers] guarded command-only integration; never checks out or runs PR code
