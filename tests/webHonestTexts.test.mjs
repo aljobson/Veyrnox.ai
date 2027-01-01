@@ -48,7 +48,7 @@ test('Refresh prices keeps the choice of Yearly', async () => {
   const plans = ['month', 'year'].map((interval) => ({ id: `plus-${interval}ly`, billing_interval: interval, price_usd_cents: 1900, credits: 1000 }));
   const f = fixture('en', '/pricing', { moduleMocks: { react: hooks,
     '../../../components/I18nProvider': { useI18n: () => ({ t: (key) => key, locale: 'en' }) },
-    '../_lib/subscriptionPlans': { saleablePlans: (list) => list, isRecommendedPlan() {}, subscriptionSavingPercent() {}, yearlySaving() {}, ownedSubscriptionInterval() {} } } });
+    '../_lib/subscriptionPlans': { saleablePlans: (list) => list, isRecommendedPlan() {}, isRecommendedTier() {}, defaultCadence: () => 'year', linkedPlanId: () => '', selectionAfterRead: (id) => id, subscriptionSavingPercent() {}, yearlySaving() {}, ownedSubscriptionInterval() {} } } });
   const { CreditSubscriptionOffer, Plans } = f.load('app/veyrnox/_components/CreditSubscriptions.js');
   const find = (node, match) => Array.isArray(node) ? node.map((each) => find(each, match)).find(Boolean)
     : node?.props ? (match(node) ? node : find(node.props.children, match)) : undefined;

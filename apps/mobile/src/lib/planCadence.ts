@@ -12,6 +12,6 @@ export const CADENCE_COPY = {
 type Offered = readonly Pick<DisplayPackage, 'interval'>[];
 export const offeredCadences = (plans: Offered): Interval[] => CADENCES.filter(value => plans.some(p => p.interval === value));
 
-/** Monthly first; weekly opens only when it is all there is. */
+/** Yearly first on every plan screen (owner, 2027-01-01); monthly, then weekly, only where no yearly plan is sold. */
 export const defaultCadence = (plans: Offered): Interval =>
-    (['month', 'year', 'week'] as const).find(value => plans.some(p => p.interval === value)) ?? 'month';
+    (['year', 'month', 'week'] as const).find(value => plans.some(p => p.interval === value)) ?? 'year';
