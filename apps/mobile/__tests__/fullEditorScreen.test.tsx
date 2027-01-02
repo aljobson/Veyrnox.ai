@@ -221,7 +221,7 @@ test('AI Edit opens the project Best Cut sheet while Cut, Sound, Text and Layers
     await press('Text');
     for (const label of ['Edit Text', 'Title', 'Captions', 'Report Issue', 'Open Settings']) expect(labelled(label)).toHaveLength(1);
     await press('Layers');
-    for (const label of ['Photo', 'Video', 'All layers']) expect(labelled(label)).toHaveLength(1);
+    for (const label of ['Photo', 'Video', 'All layers', 'Media']) expect(labelled(label)).toHaveLength(1);
     await press('Cut');
     expect(labelled('Add')).toHaveLength(1);
 });
@@ -886,7 +886,7 @@ test('curve and freeze clips enable Adjust duration controls', async () => {
 });
 test('a track locked while Library length resolves is rechecked at completion', async () => {
     const finish = deferLength(); await render(); await press('Library video'); await press('Choose Library item'); await press('Adjust');
-    const locks = root.container.queryAll(n => n.props.accessibilityLabel === 'Lock' && typeof n.props.onClick === 'function');
+    const locks = root.container.queryAll(n => n.props.accessibilityLabel === 'Lock, Video 1' && typeof n.props.onClick === 'function');
     await act(async () => locks[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     await act(async () => finish({ seconds: 4 })); expect((await savedTimeline()).video).toHaveLength(0);
 });

@@ -4,7 +4,7 @@ import type { SheetRow } from './SimpleEditorChrome';
 import { tools, type Tool } from './tools/editorTools';
 
 /** The name on an open panel. The colour sliders are called Adjust here, because Filters is the sheet of ready-made looks. */
-export const panelTitle = (tool: Tool) => tool === 'speed' ? t('editor.speed') : tool === 'filters' ? t('editor.adjust') : tools.find(item => item.id === tool)?.label ?? '';
+export const panelTitle = (tool: Tool) => tool === 'speed' ? t('editor.speed') : tool === 'layers' ? t('editorSimple.allLayers') : tool === 'filters' ? t('editor.adjust') : tools.find(item => item.id === tool)?.label ?? '';
 
 const STILL_KINDS = ['image', 'graphic'];
 
