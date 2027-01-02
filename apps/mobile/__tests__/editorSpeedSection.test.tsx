@@ -2,6 +2,7 @@ jest.mock('../src/lib/voiceoverRecorder', () => ({ VOICEOVER_AVAILABLE: false })
 import { act, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
+import { barSays } from './helpers/editorBar';
 import { SpeedSection } from '../src/components/editor/tools/SpeedSection';
 import type { Clip, Selection } from '../src/lib/nativeEditorModel';
 import { useSpeedActions } from '../src/components/editor/tools/useSpeedActions';
@@ -103,7 +104,7 @@ test.each([true, false])('Remove freeze frame clears both selection states only 
         const [timeline, setTimeline] = useState(initial);
         const [selection, setSelection] = useState<Selection | null>(freeze);
         const [selections, setSelections] = useState(selected);
-        const options = { timeline, selection, setSelection, setSelections, setProblem: jest.fn(), frameStore: createFrameStore(),
+        const options = { timeline, selection, setSelection, setSelections, setProblem: jest.fn(), note: jest.fn(), frameStore: createFrameStore(),
             applyTimeline: (next: typeof initial) => { if (accepted) setTimeline(next); return accepted; } };
         const actions = useSpeedActions(options);
         state = { selection, selections, hasFreeze: timeline.video.some(clip => clip.id === freeze.id) };
@@ -134,6 +135,14 @@ test('freeze shows help, length and remove without moving controls', async () =>
     expect(labelled('Freeze length').length).toBeGreaterThan(0);
     expect(labelled('Remove freeze frame').length).toBeGreaterThan(0);
     for (const label of ['Constant', 'Accelerate', 'Reverse', 'Freeze frame (2 s)']) expect(labelled(label)).toHaveLength(0);
+});
+test.each([['Accelerate', 'Speed edit applied.'], ['Reverse', 'Speed edit applied.'], ['Freeze frame (2 s)', 'This clip holds one source frame. Its source sound is muted.']])('what %s did is a plain note', async (name, says) => {
+    await setup(); await press(name);
+    expect(barSays(root, says)).toBe('note');
+});
+test('why a speed control can do nothing is a problem', async () => {
+    await setup('video', true, true); await press('Remove freeze frame');
+    expect(barSays(root, 'Unlock or add a video track first.')).toBe('problem');
 });
 test.each(['Delete', 'Duplicate'])('freeze insertion selects both selection sets for ordinary %s', async action => {
     await setup(); await press('Freeze frame (2 s)');

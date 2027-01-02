@@ -19,7 +19,7 @@ const WHOLE = { x: 0, y: 0, width: 1, height: 1 };
 /** A clip that the phone has processed (editorMotionPreRender) can have parts that are see-through and the project does not say so. These are the heights it is made at. */
 const PROCESSED_HEIGHTS: readonly (number | undefined)[] = [480, 720];
 const mayBeCutOut = (media: Media) => media.id.startsWith('l-') && PROCESSED_HEIGHTS.includes(media.height);
-type Span = { readonly start: number; readonly len: number };
+export type Span = { readonly start: number; readonly len: number };
 export const end = ({ start, len }: Span) => start + len;
 export const range = (item: Span): Stretch => ({ from: item.start, to: end(item) });
 export const overlap = (a: Span, b: Span) => a.start < end(b) && b.start < end(a);
