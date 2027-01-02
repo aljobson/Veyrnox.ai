@@ -66,7 +66,14 @@ export function MediaPreview({ api, choice, thumbnail = false }: { api: ApiClien
     const [failed, setFailed] = useState<string | null>(null);
     const label = t(choice.mediaType === 'image' ? 'publishParity.media.previewImage' : 'publishParity.media.previewVideo');
     if (uri && failed !== uri && choice.kind === 'job') {
-        if (choice.mediaType === 'video') return thumbnail ? <VideoThumbnail key={uri} uri={uri} label={label} /> : <InlineMedia url={uri} label={label} />;
+        // Like the first link, a new one is only for the account and brand that this pick belongs to.
+        const scope = publishScope();
+        const renew = async () => {
+            if (scope !== publishScope()) return null;
+            const { url } = await mediaApi(api).getAsset(choice.job.job_id);
+            return scope === publishScope() ? url : null;
+        };
+        if (choice.mediaType === 'video') return thumbnail ? <VideoThumbnail key={uri} uri={uri} label={label} /> : <InlineMedia url={uri} renew={renew} label={label} />;
         if (choice.mediaType === 'image') return <Image source={{ uri }} cachePolicy="none" contentFit="cover" accessibilityLabel={rawText(label)} style={s.media} onError={() => setFailed(uri)} />;
     }
     return <View style={s.placeholder} accessibilityLabel={rawText(label)}><Icon name={choice.mediaType === 'video' ? 'play' : 'image'} size={24} />
