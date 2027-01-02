@@ -104,17 +104,25 @@ export function speakingSounds(timeline: Timeline, waveforms: Waveforms): Readon
 const SLACK = 2;
 /**
  * By caption: the added sound that it goes with, if one speaks it. A recording comes before any other sound. One that was cut to fit the film is
- * most likely a song, so it only counts as a voice once it says a word that no clip can say. That a caption runs on past its clip is not enough.
+ * most likely a song. It only counts as a voice where the clips are silent or at most half as loud, where captions run across at least half of the
+ * cuts, as lyrics do, or where it plays most of its file and a caption has words that no single clip can say. One caption that runs on past its
+ * clip is not enough: that is also left when two were joined, or the clip was trimmed.
  */
 export function captionVoices(timeline: Timeline, waveforms: Waveforms): ReadonlyMap<string, Clip> {
     const spoken = (sound: Clip) => isSpoken(timeline, sound), voices = idsOf(timeline.audio.filter(sound => spoken(sound) || mayBeVoice(timeline, sound) && !cutToFit(timeline, sound)));
-    const isTimed = ({ wordsEstimated }: TextClip) => wordsEstimated === false;
-    const talking = talkingClips(timeline, waveforms), inClip = (word: Span) => talking.some(({ clip, until }) => clip.start - word.start <= SLACK && end(word) - until <= SLACK);
+    const isTimed = ({ wordsEstimated }: TextClip) => wordsEstimated === false, talking = talkingClips(timeline, waveforms);
     const wordsOf = (text: TextClip): readonly Span[] => { const said = spokenWords(text); return said.length ? said.map(({ start, len }) => ({ start: text.start + start, len })) : [text]; };
-    const beyondClips = new Set(timeline.text.filter(text => !wordsOf(text).every(inClip)).map(({ id }) => id));
-    const speakers = (known: ReadonlySet<string>) => new Map([...captionSpeakers(timeline, waveforms, known, isTimed)].flatMap(([caption, able]): [string, Clip][] => {
-        const speaker = able.find(spoken) ?? able.find(({ id }) => known.has(id)) ?? (beyondClips.has(caption) ? able[0] : undefined);
-        return speaker ? [[caption, speaker]] : [];
-    }));
+    const byOneClip = (text: TextClip) => talking.some(({ clip, until }) => wordsOf(text).every(word => clip.start - word.start <= SLACK && end(word) - until <= SLACK));
+    const cuts = talking.map(({ clip }) => clip.start).filter(cut => talking.some(({ clip }) => clip.start < cut) && !talking.some(({ clip, until }) => clip.start < cut && until > cut));
+    const crossed = cuts.filter(cut => timeline.text.some(text => isTimed(text) && cut - text.start > SLACK && end(text) - cut > SLACK)), areLyrics = crossed.length >= Math.max(1, cuts.length / 2);
+    const drowns = (sound: Clip, text: TextClip) => talking.every(({ clip }) => !overlap(clip, text) || loudness(clip) <= loudness(sound) / 2);
+    const speakers = (known: ReadonlySet<string>) => {
+        const able = captionSpeakers(timeline, waveforms, known, isTimed);
+        return new Map(timeline.text.flatMap((text): [string, Clip][] => {
+            const sounds = able.get(text.id) ?? [], isVoice = (sound: Clip) => areLyrics || drowns(sound, text) || mayBeVoice(timeline, sound) && !byOneClip(text);
+            const speaker = sounds.find(spoken) ?? sounds.find(({ id }) => known.has(id)) ?? sounds.find(isVoice);
+            return speaker ? [[text.id, speaker]] : [];
+        }));
+    };
     return speakers(new Set([...voices, ...idsOf([...speakers(voices).values()])]));
 }

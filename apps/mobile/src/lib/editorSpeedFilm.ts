@@ -170,8 +170,8 @@ function openedUp(change: Change): Timeline | null {
     const seenLast = (clip: Clip) => end(clip) === join && !(unseen[clip.id] ?? []).some(({ from, to }) => from < join && join <= to);
     const lower = shownClips(timeline).filter(clip => rowOf(timeline, clip) < rowOf(timeline, was) && (!isStill(timeline, clip) || locked(clip)));
     const goesOnBehind = (clip: Clip) => isOverFilm && overlap(clip, was) && end(clip) - end(now) >= MOMENT;
-    const isCutaway = lower.some(clip => goesOnBehind(clip) || (end(clip) > join || seenLast(clip)) && !belongsAfter(clip, next));
-    return isCutaway ? pushedAlong(change) : moving && madeRoom(change, moving);
+    const isCutaway = lower.some(clip => (end(clip) > join || seenLast(clip)) && !belongsAfter(clip, next));
+    return isCutaway ? pushedAlong(change) : lower.some(goesOnBehind) && pushedAlong(change) || moving && madeRoom(change, moving);
 }
 
 /** Whether the film shows no more black than before, or than when only the clip changes. A still picture such as a logo does not hide the black behind it, so this also holds for the rows up to each one without the still pictures above them. */

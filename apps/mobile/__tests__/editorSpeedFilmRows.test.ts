@@ -43,19 +43,39 @@ describe('captions and titles', () => {
         const each = [5, 95, 185, 275].map((start, k) => says(`t${k + 1}`, [start, 80], start)), put = (...changed: TextClip[]) => each.map(text => changed.find(({ id }) => id === text.id) ?? text);
         const JOINED_UP = { v1: [0, 180], v2: [180, 90], v3: [270, 90], v4: [360, 90], t1: [10, 160], t2: [185, 80], t3: [275, 80], t4: [365, 80] };
         const after = (text: TextClip[], mediaId: string, volume = 1) => slower({ video: four.map(one => ({ ...one, volume })), audio: [clip('a1', [0, 360], { mediaId })], text }, LOUD, 'v1');
-        for (const mediaId of ['take840', 'take600']) {
-            test(`that plays ${mediaId === 'take840' ? 'less' : 'more'} than half of its file, also when one runs on past its clip`, () => {
-                expect(after(put(says('t3', [185, 86], 185)), mediaId)).toMatchObject({ ...JOINED_UP, t3: [275, 86] });
-                expect(after(put(says('t2', [95, 92], 95)), mediaId)).toMatchObject({ ...JOINED_UP, t2: [185, 92] });
-                expect(after(put(says('t2', [102, 80], 102)), mediaId)).toMatchObject({ ...JOINED_UP, t2: [192, 80] });
-                expect(after([each[0], says('t2', [95, 170], 95, 185), each[3]], mediaId)).toMatchObject({ v4: [360, 90], t1: [10, 160], t2: [185, 170], t4: [365, 80] });
-            });
-            test(`or louder than the clips, for one of ${mediaId}`, () => { expect(after(each, mediaId, .8)).toMatchObject(JOINED_UP); });
-        }
-        test('but stay with a sound that says a word across a cut, and with the song of a film that is silent', () => {
-            const STAYS = { v2: [180, 90], t2: [95, 80], t3: [185, 80], t4: [255, 80] }, sung = put(says('t4', [255, 80], 255));
-            for (const mediaId of ['take840', 'take600']) expect(after(sung, mediaId)).toMatchObject(STAYS);
-            expect(slower({ video: four, audio: [clip('a1', [0, 360], { mediaId: 'take840' })], text: each }, { waveforms: Object.fromEntries(four.map(({ id }) => [id, []])) }, 'v1')).toMatchObject({ v2: [180, 90], t2: [95, 80], t4: [275, 80] });
+        const STAYS = { v2: [180, 90], t2: [95, 80], t3: [185, 80], t4: [275, 80] }, SHORT = 'take600', LONG = 'take840';
+        test.each([['less', LONG], ['more', SHORT]])('or a little louder, and plays %s than half of its file, also when one runs on past its clip', (_, mediaId) => {
+            expect(after(put(says('t3', [185, 86], 185)), mediaId)).toMatchObject({ ...JOINED_UP, t3: [275, 86] });
+            expect(after(put(says('t2', [95, 92], 95)), mediaId)).toMatchObject({ ...JOINED_UP, t2: [185, 92] });
+            expect(after(put(says('t2', [102, 80], 102)), mediaId)).toMatchObject({ ...JOINED_UP, t2: [192, 80] });
+            expect(after(each, mediaId, .8)).toMatchObject(JOINED_UP);
+        });
+        const joined = [says('t2', [5, 170], 5, 95), each[2], each[3]];
+        test('also when two of them were joined, or a clip was trimmed under one, where the song plays less than half of its file', () => {
+            expect(after(joined, LONG)).toMatchObject({ v4: [360, 90], t2: [10, 255], t3: [275, 80], t4: [365, 80] });
+            expect(after(put(says('t4', [255, 80], 255)), LONG)).toMatchObject({ ...JOINED_UP, t4: [345, 80] });
+        });
+        test('but stay with a voice that was cut to fit the film, with or without a word that runs across a cut', () => {
+            for (const mediaId of ['take400', SHORT]) {
+                expect(after(joined, mediaId)).toMatchObject({ v2: [180, 90], t2: [5, 170], t3: [185, 80], t4: [275, 80] });
+                expect(after(put(says('t4', [255, 80], 255)), mediaId)).toMatchObject({ ...STAYS, t4: [255, 80] });
+            }
+        });
+        test('and with a song that plays less than half of its file, once captions run across at least half of the cuts, as lyrics do', () => {
+            const lyrics = [says('t1', [5, 80], 5), says('t2', [60, 80], 60), says('t3', [150, 80], 150), says('t4', [275, 80], 275)];
+            expect(after(lyrics, LONG)).toMatchObject({ ...STAYS, t2: [60, 80], t3: [150, 80] });
+            expect(after(lyrics.map(text => text.id === 't3' ? { ...text, start: 185 } : text), LONG)).toMatchObject({ v4: [360, 90], t3: [275, 80], t4: [365, 80] });
+            const some = (count: number, text: TextClip[], volume = 1, more: Clip[] = []) => slower({ video: [...four.slice(0, count).map(one => ({ ...one, volume })), ...more], audio: [clip('a1', [0, count * 90], { mediaId: LONG })], text }, LOUD, 'v1');
+            const cutaways = [clip('v5', [10, 20], row2), clip('v6', [35, 20], row2), clip('v7', [150, 20], row2)];
+            for (const film of [some(2, [lyrics[1]]), some(3, [lyrics[1]]), some(2, [lyrics[1]], 1, cutaways)]) expect(film).toMatchObject({ v2: [180, 90], t2: [60, 80] });
+            expect(some(1, [each[0]], .8)).toMatchObject({ t1: [10, 160] });
+            expect(some(2, [each[0], each[1]], .8)).toMatchObject({ t1: [10, 160], t2: [185, 80] });
+            expect(some(3, [typed('t1', [60, 80]), typed('t2', [150, 80]), says('t3', [185, 80], 185)], .8)).toMatchObject({ t3: [275, 80] });
+        });
+        test('and with any sound over clips that are silent, or were turned down to half of it', () => {
+            for (const mediaId of [SHORT, LONG]) for (const volume of [.5, .3]) expect(after(each, mediaId, volume)).toMatchObject(STAYS);
+            expect(slower({ video: four.map((one, k) => ({ ...one, volume: k ? .3 : 1 })), audio: [clip('a1', [0, 360], { mediaId: LONG })], text: each.slice(1) }, LOUD, 'v1')).toMatchObject(STAYS);
+            expect(slower({ video: four, audio: [clip('a1', [0, 360], { mediaId: LONG })], text: each }, { waveforms: Object.fromEntries(four.map(({ id }) => [id, []])) }, 'v1')).toMatchObject(STAYS);
         });
     });
     test('of a voice stay with it, also where a shorter song plays, and those of a recording where any other shorter sound does', () => {
@@ -274,6 +294,8 @@ describe('a second video row', () => {
     test('which goes on behind it where it hides a cut, also when it ends just after that cut', () => {
         for (const len of [32, 40, 44, 46]) expect(slower({ video: [...THREE, clip('v4', [60, len], row2)] }, {}, 'v4')).toEqual({ v1: [0, 90], v2: [90, 90], v3: [180, 90], v4: [60, 2 * len] });
         expect(places(change(project({ video: [...THREE, clip('v4', [60, 40], row2)] }), rate(.25), 'v4'))).toEqual({ v1: [0, 90], v2: [210, 90], v3: [300, 90], v4: [60, 160] });
+        const inARow = [clip('v1', [0, 105]), clip('v2', [105, 150]), clip('v3', [255, 150]), clip('v4', [40, 75], row2), clip('v5', [115, 60], row2), clip('v6', [175, 60], row2)];
+        expect(slower({ video: inARow }, {}, 'v4')).toEqual({ v1: [0, 105], v2: [180, 150], v3: [330, 150], v4: [40, 150], v5: [190, 60], v6: [250, 60] });
     });
     test('but it does not cover the next one on its own row', () => {
         expect(slower(talk(400, [90, 90], [180, 90]))).toEqual({ v1: [0, 400], v2: [90, 180], v3: [270, 90] });
