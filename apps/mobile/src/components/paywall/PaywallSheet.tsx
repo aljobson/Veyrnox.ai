@@ -19,6 +19,7 @@ import { VeyCharacter } from '../VeyCharacter';
 import { VeyCardPeek } from '../VeyCardPeek';
 import { PackCard, PackTaxNote } from '../credits/PackCard';
 import { CADENCE_COPY, defaultCadence } from '../../lib/planCadence';
+import { trialThenLine } from '../../lib/trialCopy';
 import { PlanCards } from '../credits/PlanCards';
 import { PurchaseState } from '../credits/PurchaseState';
 import { PurchaseOutcomeState } from '../credits/PurchaseOutcomeState';
@@ -90,6 +91,7 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
     const unavailableCopy = billing.status === 'off' ? t('billing.paywall.unavailableBuild')
         : billing.canRestore ? t('credits.hardPaywall.unavailable')
         : `${t('credits.subscriptions.unavailable')} ${t('credits.unavailable')}`;
+    const trialThen = showingPlans ? trialThenLine(chosenPlan) : null;
     const primaryLabel = showingPlans && chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' })
         : showingPlans ? t('credits.paywall.buyPlan', { plan: planName(chosenPlan?.generationPlan ?? ''),
         price: chosenPlan?.priceString ?? '', period: t(CADENCE_COPY[chosenPlan?.interval ?? cadence].period) })
@@ -169,6 +171,7 @@ export function PaywallSheet({ visible = true, onDismiss, reason, onClose, onOpt
                 <View style={s.footer}>
                     {hasProducts ? <>
                         {!billing.canPurchase ? <Text variant="footnote" tone="secondary">{t('credits.notOpen')}</Text> : null}
+                        {trialThen ? <Text variant="bodyStrong">{trialThen}</Text> : null}
                         <Button label={primaryLabel} disabled={!canBuy} onPress={buy} />
                     </> : null}
                     <ScrollView style={{ maxHeight: height * 0.3 }} contentContainerStyle={s.actions}>

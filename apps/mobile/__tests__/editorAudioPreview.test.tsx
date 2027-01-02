@@ -42,6 +42,7 @@ function musicTimeline(change: Partial<Timeline['audio'][number]> = {}, muted = 
         tracks: base.tracks.map(track => track.kind === 'audio' ? { ...track, muted } : track) };
 }
 const song = () => mockPlayers.find(player => player.uri === SONG);
+const problem = () => root.container.queryAll(node => node.children.includes(t('editorAudioTools.prepareFailed'))).length;
 let root: ReturnType<typeof createRoot>;
 const show = (timeline: Timeline, store: FrameStore, playing: boolean, props: object = {}) => act(async () => root.render(
     <PlaybackPreview frameStore={store} timeline={timeline} api={{ request: jest.fn() }} playing={playing}
@@ -127,7 +128,6 @@ test('a sound that cannot load says so, and pressing Play again asks for a new a
         .mockResolvedValueOnce({ url: 'https://assets.example/new.mp3', mime_type: 'audio/mpeg' });
     const api = { request }, base = musicTimeline({ mediaId: `j-${JOB}` });
     const timeline = { ...base, media: { ...base.media, [`j-${JOB}`]: { ...base.media.m, id: `j-${JOB}` } } };
-    const problem = () => root.container.queryAll(node => node.children.includes(t('editorAudioTools.prepareFailed'))).length;
     await show(timeline, store, true, { api });
     await act(async () => mockPlayers[0].emit('error'));
     expect(problem()).toBeGreaterThan(0);
@@ -137,6 +137,68 @@ test('a sound that cannot load says so, and pressing Play again asks for a new a
     const fresh = mockPlayers.find(item => item.uri === 'https://assets.example/new.mp3')!;
     await act(async () => fresh.emit('readyToPlay'));
     expect(fresh.playing).toBe(true);
+});
+
+const PHONE_SOUND = `l-${JOB}`;
+function phoneSound(details: Partial<Timeline['media'][string]> = {}, change: Partial<Timeline['audio'][number]> = {}) {
+    const base = musicTimeline({ mediaId: PHONE_SOUND, ...change }), store = createFrameStore();
+    const timeline = { ...base, media: { ...base.media, [PHONE_SOUND]: { ...base.media.m, id: PHONE_SOUND, ...details } } };
+    const api = { request: jest.fn().mockRejectedValue(new Error('offline')) };
+    return { api, store, open: (playing: boolean, file?: string) => show(timeline, store, playing,
+        { api, preloadSound: true, localMediaUris: { v: 'file:///clip.mp4', ...(file ? { [PHONE_SOUND]: file } : {}) } }) };
+}
+
+test.each([
+    ["one of the Editor's own sounds", { originalAudio: { version: 1, presetId: 'soft-keys' } }],
+    ['a song kept only on this phone', {}],
+    ['a backed-up song opened offline', { assetSource: { projectId: JOB, assetId: JOB } }],
+] as const)('%s is not called a failure while its file is on the way', async (_name, details) => {
+    const { open } = phoneSound(details);
+    await open(false);
+    expect(problem()).toBe(0);
+    await open(false, SONG);
+    await open(true, SONG);
+    expect(problem()).toBe(0);
+    expect(song()!.playing).toBe(true);
+    expect(mockPlayers).toHaveLength(1);
+});
+
+test('a file that arrives after Play takes the message away and joins in', async () => {
+    const { open } = phoneSound();
+    await open(true);
+    expect(problem()).toBeGreaterThan(0);
+    await open(true, SONG);
+    expect(problem()).toBe(0);
+    expect(song()!.playing).toBe(true);
+});
+
+test('a file that arrives but cannot be read is still called a failure', async () => {
+    mockInitialStatus = 'error';
+    const { open } = phoneSound();
+    await open(true);
+    await open(true, SONG);
+    expect(problem()).toBeGreaterThan(0);
+});
+
+test('a sound that is missing says so when it is played, and keeps saying so after a pause until it is found', async () => {
+    const { open } = phoneSound();
+    await open(false);
+    await open(true);
+    expect(problem()).toBeGreaterThan(0);
+    await open(false);
+    expect(problem()).toBeGreaterThan(0);
+    await open(false, SONG);
+    expect(problem()).toBe(0);
+});
+
+test('a sound later in the film is tried again when the playhead gets there', async () => {
+    const { api, store, open } = phoneSound({ assetSource: { projectId: JOB, assetId: JOB } }, { start: 60 });
+    await open(true);
+    expect(api.request).toHaveBeenCalledTimes(1);
+    expect(problem()).toBe(0);
+    await act(async () => store.set(60));
+    expect(api.request).toHaveBeenCalledTimes(2);
+    expect(problem()).toBeGreaterThan(0);
 });
 
 test('music stops when the preview is hidden, and when the editor closes', async () => {

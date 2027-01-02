@@ -71,8 +71,8 @@ test('singular video paths redirect only valid list, new and UUID paths', async 
   const { isUuid } = await import('../lib/validate.js');
   const loaded = { exports: {} };
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  const navigation = { redirect: path => { throw new Error(`redirect:${path}`); }, notFound: () => { throw new Error('404'); } };
-  new Function('require', 'module', 'exports', code)(id => id === 'next/navigation' ? navigation : id.endsWith('/validate.js') ? { isUuid } : {}, loaded, loaded.exports);
+  const mocks = { 'next/navigation': { redirect: path => { throw new Error(`redirect:${path}`); } }, 'react/jsx-runtime': { jsx: type => type }, '../../../_components/music/MusicPreviewShell': { MusicPageMissing: '404' } };
+  new Function('require', 'module', 'exports', code)(id => mocks[id] ?? (id.endsWith('/validate.js') ? { isUuid } : {}), loaded, loaded.exports);
   const page = (path, query = {}) => loaded.exports.default({ params: Promise.resolve({ path }), searchParams: Promise.resolve(query) });
   const uuid = '12345678-1234-4234-8234-123456789abc';
   for (const tail of [[], ['new'], [uuid]]) {
@@ -80,7 +80,7 @@ test('singular video paths redirect only valid list, new and UUID paths', async 
   }
   await assert.rejects(page(['video', 'new'], { song: uuid }), { message: `redirect:/app/music/videos/new?song=${uuid}` });
   await assert.rejects(page(['video', 'new'], { song: 'bad' }), { message: 'redirect:/app/music/videos/new' });
-  for (const path of [['video', 'invalid'], ['video', 'new', 'extra'], ['unknown']]) await assert.rejects(page(path), { message: '404' });
+  for (const path of [['video', 'invalid'], ['video', 'new', 'extra'], ['unknown']]) assert.equal(await page(path), '404');
 });
 
 test('default music metadata uses plain product copy', () => {

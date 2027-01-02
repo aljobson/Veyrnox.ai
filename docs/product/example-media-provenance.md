@@ -78,3 +78,35 @@ The fictional Ellis photo was edited with Nano Banana Pro Edit (12 credits) to a
 | dance3-poster.png | 8fd80126a2b2557872b70cd8e18d3a103d0e1d0a01552cfa13f465b256ec17c7 |
 | public/examples/ellis-dance-trio.mp4 | 311d6cce85fb777889cdc0e5cb6aa4b5c9825113f5912c3f746ff05c5ec8ad57 |
 | public/examples/ellis-dance-trio.jpg | 84a8b72988c82bd852d75cf2f6c9a89abcf8d24390281e906b3a6363722238b5 |
+
+## Films on the first questions (2027-01-02)
+
+Each answer on the first questions has a silent 8-second film of that answer being used. The films are drawn in code and captured frame by frame by `scripts/onboarding-films`. No model was called for them and nothing was spent.
+
+- **Publish something**: pick the networks, write a caption, publish, and the video lands on each network in its own shape. The video is `public/motion-previews/drive.mp4`. It shows Instagram, YouTube and Facebook because a video posts to them directly. TikTok is left out because it takes a draft that is finished there. The logos are the ones in `apps/mobile/assets/networks`.
+- **Create a video**: the first words of a real prompt, and the real result: `public/showcase/veyrnox-muse-lantern-boat.mp4`, Muse Video 2.0. The full prompt is under "No photo needed" row above.
+- **Create an image**: the whole of a real prompt, and the real result: `public/examples/first-run-image.webp`, Nano Banana Pro.
+- **Create a Song**: the song, its name and its words are made up for the film. The cover is a frame of `public/motion-previews/drive.mp4`. No model made any of it, and no model is named.
+- **Edit a video**: cut a piece out, add a title, add a look, play the result. The footage is `public/motion-previews/film-traveller-follows-ferry-route-harbour-hilltop.mp4` and `public/motion-previews/drive.mp4`. The look is the Editor's own Faded print filter, run through the Editor's own pixel code.
+- **Edit music**: a drawing of a beat being rearranged. It has no source media.
+
+The phone app shows a price on the boat and the cabin only, and it is the price of the model that made them. Change `modelIds` in `apps/mobile/src/lib/firstRunShowcaseClips.ts` if either result is replaced.
+
+The phone app and the website play the same files, 1080 × 604. The phone app puts its play button over the bottom right corner, so nothing that matters is drawn there.
+
+| Asset | Answer | SHA-256 |
+| --- | --- | --- |
+| public/film/publish-a-video.mp4 | Publish something | b46ef8a1113ad5369e24daf6ca4de7a219d3a42125cccf1176be4f5f50573fdb |
+| public/film/publish-a-video.jpg | Publish something | 2acb55ee5901867a7cdb425546be01909fc95ce25ef573435a927264d241e164 |
+| public/film/create-a-video.mp4 | Create a video | ead589e9f7dd4f8c8c29176cc5abbf06902ec3ee4db040368dc9de6636f17135 |
+| public/film/create-a-video.jpg | Create a video | 7c3a2419d1dd69686522845df75d1cede82ff2e0c678f88796352514cce40ce4 |
+| public/film/create-an-image.mp4 | Create an image | 770ff982be2b5266ef3ae7b6e5094e0a7b23140e67abf94f662db6dbbd17db46 |
+| public/film/create-an-image.jpg | Create an image | d3f2bf4f059ed4cf8834d171ed85333d0412f978b4ab802bf285de671276d18e |
+| public/film/create-a-song.mp4 | Create a Song | fd7742c6449c447936f540689dbbc0d9d881b77719ac2160827db497d64f8828 |
+| public/film/create-a-song.jpg | Create a Song | d24fb8f02272fba35e0adae74bd16b5edfcba95a63f2918e66e56a41669002a8 |
+| public/film/edit-a-video.mp4 | Edit a video | 10862f89854d278a34804379ae463897bea5f2333e77116dd7fbd4e3343952f9 |
+| public/film/edit-a-video.jpg | Edit a video | 67b8598ef8eaa1e243c3dfb268bc185f6109101789cd3d6b2b2b9842a72c79ea |
+| public/film/edit-music.mp4 | Edit music | 06f6fe65cd4e4c73e1d8e56c6d917fe2edfad78cdb328d9f9e07862429de67a9 |
+| public/film/edit-music.jpg | Edit music | eea7e9c91daf5466315c8b516afd65f724a1a664a794274d80e98095a7e6774e |
+
+The first lines of `scripts/onboarding-films/render.mjs` give the command that renders them again.

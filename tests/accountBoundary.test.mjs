@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { hookHarness } from './helpers/editorRoundHarness.mjs';
 
 // AccountBoundary remounts the page when the signed-in identity changes. Hydration always
@@ -48,4 +49,9 @@ test('a signed-out visit hydrates without a remount', () => {
   const first = hydrate();
   assert.equal(key(), first);
   h.dispose();
+});
+
+test('every page sits inside the boundary, which the paywall gate relies on to start afresh for another account', () => {
+  const layout = readFileSync(new URL('../app/veyrnox/layout.js', import.meta.url), 'utf8');
+  assert.match(layout, /<AccountBoundary>[\s\S]*\{children\}[\s\S]*<\/AccountBoundary>/);
 });

@@ -30,6 +30,7 @@ import { CheckInEntry } from '../../components/credits/CheckInEntry';
 import { PackCard, PackTaxNote } from '../../components/credits/PackCard';
 import { PlanCards } from '../../components/credits/PlanCards';
 import { CADENCE_COPY, defaultCadence } from '../../lib/planCadence';
+import { trialThenLine } from '../../lib/trialCopy';
 import { PlanCatalogNotice } from '../../components/credits/PlanCatalogNotice';
 import { PurchaseState } from '../../components/credits/PurchaseState';
 import { PurchaseOutcomeState } from '../../components/credits/PurchaseOutcomeState';
@@ -157,6 +158,7 @@ export default function Credits() {
         ?? plans.find(plan => plan.interval === cadence)
         ?? null;
     // The plan button names the chosen plan, price and period, the same words the gate's button uses.
+    const trialThen = trialThenLine(chosenPlan);
     const planButtonLabel = chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : chosenPlan
         ? t(CADENCE_COPY[chosenPlan.interval].cta, { plan: planName(chosenPlan.generationPlan), price: chosenPlan.priceString })
         : t('credits.subscriptions.continue');
@@ -314,6 +316,7 @@ export default function Credits() {
                     </View>
                 )}
                 {!billing.generationActive && chosenPlan?.interval ? <Text accessibilityLanguage="en" variant="caption" tone="tertiary" style={styles.terms}>{englishRun(renewalTerms(chosenPlan.interval, chosenPlan.priceString, store))}</Text> : null}
+                {!billing.generationActive && !storeBusy && trialThen ? <Text variant="bodyStrong" tone="primary">{trialThen}</Text> : null}
                 {!billing.generationActive && !storeBusy ? <Button variant="primary" accessibilityRole="button" disabled={!purchase.actions.buy || !billing.generationPurchaseReady || !chosenPlan || busyId !== null} onPress={() => void buyPlan()} textStyle={styles.centred} label={planButtonLabel} loading={busyId === chosenPlan?.id} /> : null}
             </View>
 

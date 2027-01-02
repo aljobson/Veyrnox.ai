@@ -51,7 +51,7 @@ export function FirstRunQuestion({ loading = false, busy = false, draft, error, 
         </View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             {error ? <Text accessibilityRole="alert">{error}</Text> : null}
             <GoalPreviewStage firstRun selectedChoice={focusedChoice === 'publish' ? null : focusedChoice}
-                lockedClipId={focusedChoice === 'publish' ? FIRST_RUN_CLOSING_SHOWCASE_CLIP.id : undefined} hideCredits={focusedChoice === 'audio'} />
+                lockedClipId={focusedChoice === 'publish' ? FIRST_RUN_CLOSING_SHOWCASE_CLIP.id : undefined} />
             <Text maxFontSizeMultiplier={0} variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
             <Text maxFontSizeMultiplier={0} tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
             <View testID="first-run-journey" accessible accessibilityLabel={[t('create.firstRun.journey.title'), ...JOURNEY_STEPS.map(step => STEP[step]())].map(rawText).join(', ')} style={styles.journey}>

@@ -18,10 +18,13 @@ name: agent fixer
 #
 # Needs CLAUDE_CODE_OAUTH_TOKEN, made with `claude setup-token` on the account that has
 # the Claude plan. Never pass the paid Anthropic key as well: it would be used instead
-# of the plan (ADR-0389 amendment 2). For CI to start on
-# the PR, add a fine-grained token (contents + pull requests write) as
-# the secret AGENT_PUSH_TOKEN: PRs opened with GITHUB_TOKEN do not start
-# workflows. Without it the PR still opens, but checks do not run.
+# of the plan (ADR-0389 amendment 2).
+#
+# To open the PR it needs the repository setting "Allow GitHub Actions to create and
+# approve pull requests" (Settings > Actions > General). The checks on that PR wait until
+# a person presses "Approve workflows to run". For checks that start by themselves, add a
+# fine-grained token (contents, issues and pull requests write) as the secret
+# AGENT_PUSH_TOKEN; it does not need the setting.
 
 on:
   issues:
@@ -213,8 +216,11 @@ jobs:
             git push origin --delete "$branch"
           fi
           git checkout -b "$branch"
-          git apply out/fix.patch
-          git add -A -- . ':!out'
+          # --index stages exactly the patch. `git add` fails when it is told about the ignored out/.
+          git apply --index out/fix.patch
           git -c core.hooksPath=/dev/null -c user.name="agent-fixer" -c user.email="agent-fixer@users.noreply.github.com" commit -q -m "$title"
           git push origin "$branch"
-          gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md" || {
+            echo "::error::The pull request was not opened, see the line above. If GitHub Actions is not permitted to, turn on 'Allow GitHub Actions to create and approve pull requests' in Settings > Actions > General."
+            exit 1
+          }

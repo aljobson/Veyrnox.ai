@@ -180,7 +180,9 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const [sceneAnnouncement, setSceneAnnouncement] = useState<string | null>(null); useAnnouncement(sceneAnnouncement);
     const [clipAnnouncement, setClipAnnouncement] = useState<string | null>(null); useAnnouncement(clipAnnouncement);
     const [clipPreview, setClipPreview] = useState<{ id: string; endFrame: number } | null>(null);
-    const [placement, setPlacement] = useState(0);
+    const [placement, setPlacement] = useState(0), [noted, setNoted] = useState<string | null>(null);
+    // What the Editor did, such as a sound added or music trimmed. It shares the bar with problems but is not one. The count makes the same words heard again.
+    const note = (message: string) => { setProblem(message); setNoted(message); setPlacement(value => value + 1); };
     const { speechQuote, setSpeechQuote, speechMode, setSpeechMode } = useSpeechCutAvailability(api, projectId);
     const editFreshness = (): Freshness => ({ projectId, accountId: getCacheUser() ?? '', editRevision: getEditRevision() });
     const guard = useEditorLeaveGuard(leaveEditor, () => {
@@ -227,7 +229,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             return result.error; }
         const commit = markDocument({ ...current, schema_version: 3, timeline: result.timeline });
         if (commit.status !== 'accepted') return commit;
-        if (result.trimmed && (!media.originalAudio || Object.hasOwn(timelineOf(current.timeline).media, media.id))) { setProblem(t(media.kind === 'audio' ? 'editor.musicTrimmed' : 'editor.clipShortened')); setPlacement(value => value + 1); }
+        if (result.trimmed && (!media.originalAudio || Object.hasOwn(timelineOf(current.timeline).media, media.id))) note(t(media.kind === 'audio' ? 'editor.musicTrimmed' : 'editor.clipShortened'));
         if (select || media.kind === 'audio') { setSelection(result.selection); setSelections([result.selection]); }
         // A busy track put the clip further along: go there, or it looks as if nothing was added.
         const placed = clipAt(result.timeline, result.selection), placedAt = placed?.start;
@@ -254,14 +256,14 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             : markDocument({ ...current, schema_version: 3, timeline: next }); } });
     const textActions = useTextActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem,
         frameStore, setSelection, setSelections, setTool });
-    const captionActions = useCaptionActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem,
+    const captionActions = useCaptionActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, note,
         setSelection, setSelections, frameStore, beginImport, currentDocument, getEpoch: () => sync.epoch });
     const motionActions = useMotionActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, frameStore, setFrame, setPlaying });
     const maskActions = useMaskActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, frameStore });
     const lookActions = useLookActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, frameStore });
-    const audioActions = useAudioSettingsActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, frameStore });
+    const audioActions = useAudioSettingsActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, note, frameStore });
     const originalAudio = useOriginalAudio({ timeline, localMediaUris, setLocalMediaUris: session.setLocalMediaUris, playing, setProblem: message => { if (sync.live()) setProblem(message); },
-        insertMedia: returns.place, frameStore, currentTimeline: () => timelineOf(currentDocument()?.timeline), onPlacement: message => { setProblem(message); setPlacement(value => value + 1); } });
+        insertMedia: returns.place, frameStore, currentTimeline: () => timelineOf(currentDocument()?.timeline), onPlacement: note });
     const selected = clipAt(timeline, selection);
     const selectedMedia = selected && 'mediaId' in selected && selected.mediaId ? timeline.media[selected.mediaId] : undefined;
     const selectedTrack = selection ? timeline.tracks.find((track) => track.id === selected?.trackId) : undefined;
@@ -425,7 +427,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             : removeAndClose(timeline, targets, { unseen, waveforms: timelineWaveforms, accepts: film => documentProblem(documentWith(film)) === null });
         const { cover } = document, made = documentWith(next);
         if (markDocument(cover ? { ...made, cover: coverAfter(cover, timeline, next) } : made).status !== 'accepted') return;
-        if (shortenedVoice(timeline, next)) { setProblem(t('editor.musicTrimmed')); setPlacement(value => value + 1); }
+        if (shortenedVoice(timeline, next)) note(t('editor.musicTrimmed'));
         setSelection(null); setSelections([]); };
     const duplicateSelection = () => { const result = duplicateSelections(timeline, selections.length ? selections : selection ? [selection] : [], advanced && ripple === 'all'); if (!result) return;
         if (!applyTimeline(result.timeline)) return; setSelections(result.selections); setSelection(result.selections.at(-1) ?? null); };
@@ -547,7 +549,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         const live = () => mounted.current && readiness.current && sameRevision(expected, editFreshness());
         try {
             const result = await shareNativeProjectFile(current, displayName, live);
-            if (live()) setProblem(t(result === 'unavailable' ? 'editorSimple.projectFileShareUnavailable' : 'editorSimple.projectFileShared'));
+            if (live()) { if (result === 'unavailable') setProblem(t('editorSimple.projectFileShareUnavailable')); else note(t('editorSimple.projectFileShared')); }
         } catch { if (live()) setProblem(t('editorSimple.projectFileShareFailed')); }
         finally { if (mounted.current) setProjectFileBusy(false); }
     };
@@ -560,7 +562,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             if ('refused' in result) { setProblem(t(result.refused === 'tooLarge' ? 'editorSimple.projectFileTooLarge' : 'editorSimple.projectFileOpenFailed')); return; }
             const current = currentDocument(); if (!current || current.project_id !== projectId) return;
             const commit = markDocument({ ...current, schema_version: 3, timeline: result.timeline });
-            setProblem(t(commit.status === 'accepted' ? 'editorSimple.projectFileOpened' : 'editorSimple.projectFileOpenFailed'));
+            if (commit.status === 'accepted') note(t('editorSimple.projectFileOpened')); else setProblem(t('editorSimple.projectFileOpenFailed'));
         } finally { token.end(); if (mounted.current) setProjectFileBusy(false); }
     };
     const openAssetPacks = () => { setPlaying(false); setSheet(null); setAssetPackAt(clampFrame(frameStore.get())); };
@@ -842,7 +844,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
                 style={({ pressed }) => [styles.headerAction, !advanced && styles.simpleHeaderAction, pressed && styles.pressed]}><Text numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.headerActionText}>{advanced ? t('editor.done') : t('editor.export')}</Text></Pressable>
         </View>
         {!advanced && sync.phoneOnly ? <View testID="editor-save-state" style={styles.simpleSaveRow}>{saveButton}</View> : null}
-        {problem ? <EditorProblemBar key={placement} message={problem} onClose={() => setProblem(null)} /> : null}
+        {problem ? <EditorProblemBar key={placement} message={problem} note={problem === noted} onClose={() => setProblem(null)} /> : null}
         {fileImport.status !== 'idle' ? <View testID="editor-files-recovery" style={styles.workflowCard}>
             <StatusText variant="inherit" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.body}>{t(fileImport.status === 'waiting' ? 'files.preparing' : 'editor.filesUnavailable')}</StatusText>
             {fileImport.status === 'unavailable' && fileImport.asset ? <View style={styles.simpleActions}>

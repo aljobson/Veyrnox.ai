@@ -2,7 +2,11 @@ import { purchaseOutcomeText } from '../src/components/credits/PurchaseOutcomeSt
 import { verifiedProduct } from '../src/billing/paidOffer';
 import { requestOffer } from '../src/lib/paywallPrompt';
 import * as handoff from '../src/lib/offerDismissal';
-jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
+const mockPermission = jest.fn(async () => ({ granted: false, canAskAgain: true }));
+const mockAsk = jest.fn();
+jest.mock('expo-notifications', () => ({ getPermissionsAsync: () => mockPermission(), requestPermissionsAsync: () => mockAsk() }));
+const mockExample = jest.fn();
+jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: (props: unknown) => { mockExample(props); return null; } }));
 jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => [
     { modality: 'text-to-image', credits: 2 },
     { id: 'clip', name: 'Clip Model (5s)', modality: 'text-to-video', credits: 20, durations: [5] },
@@ -14,7 +18,7 @@ import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { HardPaywallGate, PLAN_CONFIRMATION_MS } from '../src/components/HardPaywallGate';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
 
-// PAYWALL-6PILLAR-MOBILE-01: the hard paywall's six-tool guide, paid-only plan cards, renewal summary and states.
+// PAYWALL-6PILLAR-MOBILE-01: the hard paywall's feature tour, paid-only plan cards, renewal summary and states.
 type Product = { identifier: string; title: string; price: number; priceString: string; currencyCode: string; introPrice?: unknown; pricePerMonthString?: string };
 const pkg = (tier: string, cadence: 'monthly' | 'annual', price: number, extra: Partial<Product> = {}) => ({
     identifier: `${tier}-${cadence}`,
@@ -57,6 +61,7 @@ const textOf = (node: TestInstance): string => node.children.map(c => typeof c =
 const all = () => textOf(root.container);
 const radios = () => root.container.queryAll(n => n.props.accessibilityRole === 'radio' && n.props.onClick && n.props.testID?.startsWith('plan-'));
 const radio = (id: string) => radios().find(n => n.props.testID === `plan-ai.veyrnox.generation.${id.replace('-', '.')}`)!;
+const bigPrice = () => root.container.queryAll(n => n.props.testID === 'plan-price')[0];
 const cta = () => root.container.queryAll(n => n.props.testID === 'paywall-cta' && n.props.onClick)[0];
 const press = (node: TestInstance) => act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
 const period = (value: 'month' | 'year') => press(root.container.queryAll(n => n.props.testID === `cadence-${value}` && n.props.onClick)[0]);
@@ -72,24 +77,37 @@ beforeEach(() => {
     mockBusy = false;
     mockRoute = '/';
     mockBilling.status = 'ready';
+    jest.spyOn(RN.AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
     mockApi.request.mockReset().mockImplementation(async () => CATALOG);
     root = createRoot();
 });
 afterEach(async () => act(async () => root.unmount()));
 
-test('shows the header and all six tools in their three groups, with no icons', async () => {
+const order = (...ids: string[]) => {
+    const seen = root.container.queryAll(n => ids.includes(n.props.testID)).map(n => n.props.testID);
+    return ids.map(id => seen.indexOf(id));
+};
+test.each(['video', 'image', 'song'] as const)('the tour opens above the plans for %s, with nothing to tap first', async kind => {
+    await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+    await act(async () => requestOffer(kind, { balance: 0, price: 1 }));
+    expect(order('feature-tour', 'plan-price')).toEqual([0, 1]);
+    expect(all()).toContain(t('paywallOffer.guide.studioBody'));
+    expect(all()).toContain(t('paywallOffer.publishSeparate'));
+    expect(root.container.queryAll(n => n.props.testID === 'toggle-tool-guide')).toHaveLength(0);
+});
+
+test('the video example waits for Play while the tour above it is playing', async () => {
+    await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+    mockExample.mockClear();
+    await act(async () => requestOffer('video', { balance: 0, price: 1 }));
+    const examples = mockExample.mock.calls.map(([props]) => props).filter(props => !props.firstRun);
+    expect(examples.length).toBeGreaterThan(0);
+    expect(examples.every(props => props.autoplay === false)).toBe(true);
+});
+
+test('the example of what the person was making stays, under the plans', async () => {
     await render();
-    expect(root.container.queryAll(n => n.props.testID === 'six-pillar-guide')).toHaveLength(0);
-    await press(root.container.queryAll(n => n.props.testID === 'toggle-tool-guide')[0]);
-    for (const key of ['paywallOffer.title', 'paywallOffer.body', 'paywallOffer.publishSeparate', 'paywallOffer.guide.title',
-        'paywallOffer.guide.credits', 'paywallOffer.guide.tools', 'paywallOffer.guide.toolsNote', 'paywallOffer.guide.discover',
-        'paywallOffer.guide.video', 'paywallOffer.guide.videoBody', 'paywallOffer.guide.audio', 'paywallOffer.guide.audioBody',
-        'paywallOffer.guide.image', 'paywallOffer.guide.imageBody', 'paywallOffer.guide.editing', 'paywallOffer.guide.editingBody',
-        'paywallOffer.guide.studio', 'paywallOffer.guide.studioBody', 'paywallOffer.guide.streaming', 'paywallOffer.guide.streamingBody'] as const) {
-        expect(all()).toContain(t(key));
-    }
-    const guide = root.container.queryAll(n => n.props.testID === 'six-pillar-guide')[0];
-    expect(guide.queryAll(n => typeof n.type === 'string' && /icon|image|video/i.test(n.type))).toHaveLength(0);
+    expect(order('feature-tour', 'plan-price', 'goal-image-example')).toEqual([0, 1, 2]);
 });
 
 test('the offer opens on yearly Starter, chosen and recommended, and its button buys that plan', async () => {
@@ -101,6 +119,15 @@ test('the offer opens on yearly Starter, chosen and recommended, and its button 
     expect(textOf(cta())).toBe(t('paywallOffer.ctaYearly', { plan: t('credits.plan.starter'), price: '£100.00' }));
     await press(cta());
     expect(mockStart).toHaveBeenCalledWith(expect.objectContaining({ kind: 'plan', pkg: YEARLY[1] }));
+});
+
+test.each([['side by side', 1], ['stacked for large text', 2]])('the words of a period button keep clear of its edge, %s', async (_layout, fontScale) => {
+    mockDimensions = { ...LARGE_TEXT, fontScale };
+    await render();
+    for (const value of ['month', 'year']) {
+        const button = root.container.queryAll(n => n.props.testID === `cadence-${value}` && n.props.onClick)[0];
+        expect(Number(RN.StyleSheet.flatten(button.props.style).paddingVertical)).toBeGreaterThanOrEqual(8);
+    }
 });
 
 test('three monthly cards show the store price verbatim and the server grant, with Starter kept and none recommended', async () => {
@@ -115,9 +142,20 @@ test('three monthly cards show the store price verbatim and the server grant, wi
     expect(radio('lite-monthly').props.accessibilityState).toMatchObject({ checked: false });
     expect(all()).not.toContain(t('paywallOffer.summaryMonthly'));
     expect(all()).toContain(t('paywallOffer.noRollover'));
+    // At this text size the amount and its period are two lines.
+    expect(textOf(bigPrice())).toBe('Starter plan£10.00/ month');
     // Only the period switch names the yearly saving; no monthly card claims one without a weekly plan.
     expect(all().replace('Yearly \u221216%', '')).not.toMatch(/save|saving|%/i);
     expect(textOf(cta())).toBe(t('paywallOffer.ctaMonthly', { plan: t('credits.plan.starter'), price: '£10.00' }));
+});
+
+test('at large text sizes the price has a line of its own that shrinks to fit, so an amount never splits over two lines', async () => {
+    mockDimensions = { ...LARGE_TEXT, fontScale: 3 };
+    await render();
+    const shrinking = bigPrice().queryAll(n => n.type === 'Text' && n.props.adjustsFontSizeToFit);
+    expect(shrinking.map(textOf)).toEqual(['£100.00', '/ year']);
+    for (const line of shrinking) expect(line.props.numberOfLines).toBe(1);
+    expect(bigPrice().queryAll(n => n.props.accessibilityLabel === '£100.00 / year')).not.toHaveLength(0);
 });
 
 test('the saving sits centred on its own line under the period, and is read out as one phrase', async () => {
@@ -170,10 +208,34 @@ test('both periods show monthly output and the yearly card announces its saving'
     checkCounts();
     expect(all()).toContain('Over 12 months, up to 1,200 images, 120 clips (5 s) or 480 songs');
     const annual = radio('starter-annual');
-    for (const line of ['Credits arrive monthly', 'Save 16% compared with paying monthly', 'About £8.33 per month']) {
-        expect(textOf(annual)).toContain(line);
+    for (const line of ['Credits arrive monthly', 'Save 16% compared with paying monthly', '£8.33 a month, billed yearly']) {
+        expect(all().split(line)).toHaveLength(2); // Said once on the page, for the chosen plan.
         expect(annual.props.accessibilityLabel).toContain(line);
     }
+    expect(radio('lite-annual').props.accessibilityLabel).toContain('Save 16%');
+});
+
+test('one big price follows the chosen plan and period, and what a plan makes is said for that plan only', async () => {
+    mockDimensions = { ...LARGE_TEXT, fontScale: 1 };
+    await render();
+    expect(textOf(bigPrice())).toBe('Starter plan£100.00 / year£8.33 a month, billed yearlySave 16% compared with paying monthly');
+    expect(all()).toContain('Up to 100 images each month');
+    expect(all()).not.toContain('Up to 50 images each month');
+    await press(radio('lite-annual'));
+    expect(textOf(bigPrice())).toContain('Lite plan£50.00 / year');
+    expect(all()).toContain('Up to 50 images each month');
+    expect(all()).not.toContain('Up to 100 images each month');
+    await period('month');
+    expect(textOf(bigPrice())).toBe('Lite plan£5.00 / month');
+    expect(mockStart).not.toHaveBeenCalled();
+});
+
+test.each([1, 2])('at text size %s a long price shrinks to fit its line instead of being cut', async fontScale => {
+    mockDimensions = { ...LARGE_TEXT, fontScale };
+    await render();
+    const price = bigPrice().queryAll(n => n.type === 'Text' && n.props.adjustsFontSizeToFit)[0];
+    expect(price.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(RN.StyleSheet.flatten(price.props.style)).toMatchObject({ fontVariant: ['tabular-nums'], fontSize: 34 });
 });
 
 test('switching to monthly and back keeps the tier and shows yearly terms with the store monthly equivalent', async () => {
@@ -184,10 +246,27 @@ test('switching to monthly and back keeps the tier and shows yearly terms with t
     expect(radios().map(n => n.props.testID)).toEqual(['plan-ai.veyrnox.generation.starter.annual', 'plan-ai.veyrnox.generation.lite.annual']);
     expect(radio('starter-annual').props.accessibilityState).toMatchObject({ checked: true });
     expect(all()).toContain(t('paywallOffer.billedYearly'));
-    expect(all()).toContain(t('paywallOffer.aboutMonthly', { amount: '£8.33' }));
+    expect(all()).toContain(t('creditsPage.yearlyMonthly', { amount: '£8.33' }));
     expect(all()).not.toContain(t('paywallOffer.summaryYearly'));
     await press(cta());
     expect(mockStart).toHaveBeenCalledWith({ kind: 'plan', pkg: YEARLY[1], accepted: expect.objectContaining({ kind: 'generation', productId: YEARLY[1].product.identifier, grant: 200 }) });
+});
+
+test('a period that is tapped keeps a readable label until the pill has slid under it', async () => {
+    mockDimensions = { ...LARGE_TEXT, fontScale: 1 };
+    let arrive: ((result: { finished: boolean }) => void) | undefined;
+    const timing = jest.spyOn(RN.Animated, 'timing').mockImplementation(() => ({ start: (done?: typeof arrive) => { arrive = done ?? arrive; }, stop: () => undefined, reset: () => undefined }) as never);
+    try {
+        await render();
+        const group = root.container.queryAll(n => n.props.accessibilityLabel === t('paywallOffer.billingPeriod') && n.props.onLayout)[0];
+        await act(async () => { group.props.onLayout({ nativeEvent: { layout: { width: 360 } } }); });
+        const weight = (option: string) => RN.StyleSheet.flatten(root.container.queryAll(n => n.props.testID === `cadence-${option}` && n.props.onClick)[0].queryAll(n => n.type === 'Text')[0].props.style).fontWeight;
+        expect(weight('year')).toBe('700');
+        await period('month');
+        expect([weight('month'), weight('year')]).not.toContain('700');
+        await act(async () => { arrive?.({ finished: true }); });
+        expect(weight('month')).toBe('700');
+    } finally { timing.mockRestore(); }
 });
 
 test('a tier missing in the new period clears the choice and disables the CTA', async () => {
@@ -299,7 +378,6 @@ test('largest text stacks periods and places the inline renewal after account co
         const periods = nodes.find(n => n.props.accessibilityRole === 'radiogroup')!;
         expect(RN.StyleSheet.flatten(periods.props.style).flexDirection).toBe('column');
         expect(nodes.find(n => n.props.testID === 'hard-paywall')?.props.experimental_accessibilityOrder).toEqual(['offer-body', 'offer-dismiss']);
-        expect(nodes.find(n => n.props.testID === 'toggle-tool-guide')?.props.accessibilityState.expanded).toBe(false);
     } finally { dims.mockRestore(); }
 });
 
@@ -399,7 +477,47 @@ test.each([
     const times = (text: string) => all().split(text).length - 1;
     expect(times('Plan credits start at the first paid renewal.')).toBe(1);
     expect(times('trial credits')).toBe(line ? 1 : 0);
-    if (line) expect(textOf(radio('starter-monthly'))).toContain(line);
+    if (line) expect(all()).toContain(line);
+});
+
+const TRIAL = { introPrice: { price: 0, period: 'P3D', periodUnit: 'DAY', periodNumberOfUnits: 3, cycles: 1 } };
+const trialStep = (id: string) => root.container.queryAll(n => n.props.testID === `trial-${id}`)[0];
+test.each([true, false])('the trial is shown day by day, with a reminder day only when the phone can send one: %s', async possible => {
+    jest.useFakeTimers({ now: new Date(2027, 0, 2, 10), doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
+    mockPermission.mockResolvedValue({ granted: false, canAskAgain: possible });
+    try {
+        const starter = pkg('starter', 'monthly', 10, TRIAL);
+        mockPackages = [{ ...starter, product: verifiedProduct(starter.product, 2) }];
+        await render();
+        expect(textOf(trialStep('today'))).toContain('TodayYour 3 free days start. You pay nothing today.');
+        expect(Boolean(trialStep('reminder'))).toBe(possible);
+        if (possible) expect(textOf(trialStep('reminder'))).toMatch(/^Tomorrow.*if you allow notifications/);
+        expect(textOf(trialStep('charge'))).toContain('5 January£10.00 / month is charged, unless you cancel at least a day before.');
+        // The length and the price after it also sit beside the button, which has not charged or asked for anything.
+        expect(textOf(root.container.queryAll(n => n.props.testID === 'offer-summary')[0])).toContain('3 days free, then £10.00 / month');
+        expect(mockStart).not.toHaveBeenCalled();
+        expect(mockAsk).not.toHaveBeenCalled();
+    } finally { jest.useRealTimers(); }
+});
+
+test.each([['a store account that already used its trial', 1], ['an unknown answer from the store', 0]] as const)('%s sees no trial', async (_who, status) => {
+    const starter = pkg('starter', 'monthly', 10, TRIAL);
+    mockPackages = [{ ...starter, product: verifiedProduct(starter.product, status) }];
+    await render();
+    expect(trialStep('today')).toBeUndefined();
+    expect(all()).not.toMatch(/trial|days free/i);
+});
+
+test('a grey block holds the price\u2019s place while plans load, and goes when they arrive', async () => {
+    let answer!: (value: unknown) => void;
+    mockApi.request.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    await render();
+    const block = () => root.container.queryAll(n => n.props.testID === 'price-placeholder');
+    expect(block()).toHaveLength(1);
+    expect(bigPrice()).toBeUndefined();
+    await act(async () => answer(CATALOG));
+    expect(block()).toHaveLength(0);
+    expect(bigPrice()).toBeDefined();
 });
 
 test('price, renewal and how to cancel stay in the panel with the buy button; the other notes scroll with the plans', async () => {

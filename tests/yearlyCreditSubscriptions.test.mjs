@@ -8,6 +8,7 @@ import { createCreditSubscriptionCheckout, creditInvoice } from '../packages/ada
 import { subscriptionHandler, SUBSCRIPTION_CONSENT_VERSION, SUBSCRIPTION_CONSENT_VERSION_YEARLY } from '../lib/subscriptions/api.js';
 import { offerFor, signedIn } from './helpers/creditOfferQuote.mjs';
 import { SUBSCRIPTION_CONSENT_VERSION_TRIAL } from '../lib/subscriptions/trial.js';
+import { visibleText } from './helpers/visibleText.mjs';
 
 const ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
 const CALLER_ID = '1b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
@@ -100,10 +101,10 @@ test('the plan cards show a Monthly/Yearly choice, the yearly price, a monthly e
   assert.match(opening, /type="radio"[^>]*checked=""[^>]*\/>Yearly/, 'yearly is the opening period');
   const monthly = f.render(React.createElement(Plans, { plans: PLANS, packs: [], publicOnly: true, initialCadence: 'month' }));
   assert.match(monthly, /type="radio"[^>]*checked=""[^>]*\/>Monthly</);
-  assert.match(monthly, /\$19 \/ month/);
+  assert.match(visibleText(monthly), /\$19 \/ month/);
   assert.doesNotMatch(monthly, /billed yearly/);
   const yearly = f.render(React.createElement(Plans, { plans: PLANS, packs: [], publicOnly: true, initialCadence: 'year' }));
-  assert.match(yearly, /\$205\.20 \/ year/);
+  assert.match(visibleText(yearly), /\$205\.20 \/ year/);
   assert.match(yearly, /\$17\.10 a month, billed yearly/);
   assert.match(yearly, /Save \$22\.80 a year \(10%\)/);
   assert.match(yearly, /398 Credits a month, granted monthly/);

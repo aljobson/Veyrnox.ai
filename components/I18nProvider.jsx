@@ -4,6 +4,13 @@ import { DEFAULT_LOCALE, localizedHref } from '../lib/i18n/locales.mjs';
 import { isAppLocalePath } from '../lib/i18n/localeCookie.mjs';
 import { ENGLISH, translator } from '../lib/i18n/translate.mjs';
 
+const reader = (locale, languagesEnabled, messages) => ({
+  locale,
+  languagesEnabled,
+  t: translator(locale, messages),
+  href: (path) => localizedHref(locale, path),
+});
+
 // The language of the page being read, for client components. The root layout
 // mounts this with the request's language and that language's own strings
 // (lib/i18n/server.js); English is in the bundle, so an English reader gets no
@@ -13,7 +20,7 @@ import { ENGLISH, translator } from '../lib/i18n/translate.mjs';
 // layout persists across client navigation, so after a public page in another
 // language the app's public chrome reads English until a full load). With no
 // provider (a test, a page outside the layout) everything reads as English.
-const LocaleContext = createContext({ locale: DEFAULT_LOCALE, enabled: false });
+const LocaleContext = createContext(reader(DEFAULT_LOCALE, false, ENGLISH));
 
 export function I18nProvider({ locale, enabled = false, messages, children }) {
   const parent = useContext(LocaleContext);
@@ -32,22 +39,15 @@ export function I18nProvider({ locale, enabled = false, messages, children }) {
     return () => document.removeEventListener('click', navigate, true);
   }, []);
   const activeLocale = enabled ? locale : DEFAULT_LOCALE;
-  const inherited = parent.locale === activeLocale ? parent.messages : undefined;
-  const value = useMemo(() => ({
-    locale: activeLocale,
-    enabled,
-    messages: inherited || messages ? { ...inherited, ...messages } : undefined,
-  }), [activeLocale, enabled, inherited, messages]);
+  const inherited = parent.locale === activeLocale ? parent.t.messages : ENGLISH;
+  const value = useMemo(
+    () => reader(activeLocale, enabled, messages ? { ...inherited, ...messages } : inherited),
+    [activeLocale, enabled, inherited, messages],
+  );
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 
 /** { locale, languagesEnabled, t, href } for a client component. `href` adds the language prefix where a translation exists. */
 export function useI18n() {
-  const { locale, enabled, messages } = useContext(LocaleContext);
-  return useMemo(() => ({
-    locale,
-    languagesEnabled: enabled,
-    t: translator(locale, messages ? { ...ENGLISH, ...messages } : ENGLISH),
-    href: (path) => localizedHref(locale, path),
-  }), [locale, enabled, messages]);
+  return useContext(LocaleContext);
 }

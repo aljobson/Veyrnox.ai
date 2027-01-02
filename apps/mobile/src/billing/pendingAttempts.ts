@@ -340,6 +340,10 @@ export const familyEntitled = (info: ReconcileInfo, productId: string): boolean 
     return key === null || !active || typeof active !== 'object' || Object.prototype.hasOwnProperty.call(active, key);
 };
 
+/** True when the record proves a plan this phone sent to the store and has not settled yet. */
+export const provesPendingPlan = (owner: string, info: ReconcileInfo): boolean => attempts.some(item => item.owner === owner
+    && item.kind === 'plan' && planEntitled(info as Parameters<typeof planEntitled>[0], item.productId));
+
 /**
  * Settles what this bound account's own fresh store record proves: an exact plan entitlement clears its attempt; a plan
  * handoff past its time limit with no entitlement in its family is known uncharged; a pack transaction this attempt had

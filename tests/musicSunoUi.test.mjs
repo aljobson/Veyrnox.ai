@@ -219,6 +219,7 @@ function chatHookFixture({ generations = [], premium = {} } = {}) {
   const { useChatMusicGeneration } = load('app/veyrnox/_components/chat/useChatMusicGeneration.js', {
     react: harness.hooks,
     '../music/useMusicCustomDraft': { useMusicCustomDraft: () => custom },
+    '../music/useMusicOrder': { useMusicOrder: () => ({ lost: null }) },
     '../music/useMusicServerState': { useMusicServerState: () => server },
     '../music/musicSunoForm': { isSunoContract, SUNO_CONTROL_DEFAULTS: { instrumental: false, rightsConfirmed: false, sunoModel: 'v6', vocalGender: 'auto', styleWeight: 0.5, weirdness: 0.5, durationSeconds: 60, variety: 1, excludeStyles: '' }, sunoCustomBlockReason, sunoCustomQuoteRequest, sunoCustomReady, sunoControlsForModel, sunoLimit, sunoSimpleQuoteRequest },
   });
@@ -289,11 +290,12 @@ test('Chat composer keeps editing enabled during generation but disables Send wi
     '../../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en' }) },
     '../../../../lib/i18n/translate.mjs': { pluralKey: () => 'app.music.suno.credits.other', tOr },
     '../music/musicSunoForm': { capSunoText, sunoLimit },
+    '../music/MusicOrderNotice': { MusicOrderNotice: () => null },
   }, '\nexport { ChatSunoComposer };');
   const media = {
     model, availableModels: [model], offerId: model.id, selectOffer() {}, customMode: false, setCustom() {},
     custom: { draft: {}, notice: '' }, controls: { instrumental: false }, updateControl() {}, updateDraft() {},
-    quote: null, busy: '', error: '', action() {}, canAct: true, promptMax: 417, loading: false, reload() {},
+    quote: null, order: { lost: null }, busy: '', error: '', action() {}, canAct: true, promptMax: 417, loading: false, reload() {},
     generating: true, hasSharedSlot: false, blockReason: 'concurrency_limit',
   };
   const tree = ChatSunoComposer({ media, prompt: 'keep editing', onPrompt() {} });
@@ -391,7 +393,10 @@ test('web candidate cancel re-probes a transient GET and a claimed-then-deferred
   assert.equal(nodes.some(node => node.props.role === 'status'), false);
 });
 
-test('web generation refresh sequence rejects older responses in both completion orders', async () => {
+test('web generation refresh sequence rejects older responses in both completion orders', async t => {
+  const previous = globalThis.sessionStorage, tab = new Map();
+  globalThis.sessionStorage = { getItem: key => tab.get(key) ?? null, setItem: (key, value) => tab.set(key, value), removeItem: key => tab.delete(key) };
+  t.after(() => { globalThis.sessionStorage = previous; });
   const harness = hookHarness(), pending = [], notifications = [];
   let generationReads = false, rejectNext = false, entitlementReads = 0;
   const gatewayFetch = async (path) => {
@@ -407,6 +412,7 @@ test('web generation refresh sequence rejects older responses in both completion
   const { useMusicServerState } = load('app/veyrnox/_components/music/useMusicServerState.js', {
     './musicConfirmation': confirmation,
     react: harness.hooks,
+    '../../../lib/authClient': { getStoredUserId: () => 'owner' },
     '../../../../lib/quoteRevisionGate.js': { createQuoteGate },
     '../../_lib/gateway': { gatewayFetch, makeIdempotencyKey: () => 'key', notifyBalanceChanged: () => notifications.push(true) },
     '../../_lib/useMusicCelebrations': { useMusicCelebrations: () => () => {} },
@@ -471,8 +477,8 @@ test('draft saves and pair confirmation carry contract identity and refresh stal
   assert.match(draft, /copyPreviousText/);
   assert.match(draft, /await onContractStale\?\.\(\)/);
   assert.match(state, /provider_contract: quote\.provider_contract/);
-  assert.match(state, /REQUOTE_ERRORS[\s\S]*contract_stale/);
-  assert.match(state, /REQUOTE_ERRORS[\s\S]*draft_stale/);
+  assert.match(state, /STALE_TERMS[\s\S]*contract_stale/);
+  assert.match(state, /STALE_TERMS[\s\S]*draft_stale/);
   assert.match(state, /await loadEntitlements\(\)/);
   assert.match(draft, /needsReview/);
   assert.match(draft, /refresh/);

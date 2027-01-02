@@ -26,7 +26,13 @@ For authenticated checks add `QA_STORAGE_STATE=/absolute/private/path/session.js
 
 Authenticated projects must prove a same-origin protected `GET /api/v1/account` returns 200 and the private “Set a new password” controls and account menu are visible, with no Sign in button, both before and after the sweep. Merely loading an account shell is not authentication evidence. Context-level account/session 401 monitoring survives replacement pages and fails the run on session loss. Checks use normal locator waits for late hydration; they do not inspect tokens or response bodies. Reports retain the before/after verification flags even on failure, not account identity or session data.
 
-Budgets are 5 seconds cold TTFB, 800 KiB uncompressed HTML, fewer than 3,000 DOM nodes, at most 2 pixels document overflow, and no critical/serious WCAG A/AA axe violations in the first-party document. Third-party player frames are outside this accessibility check. `/app` and `/presets` initially show 12 cards, capped at 20 total image nodes; Show more must reveal the next 12 without losing filter access. One worker runs at a time; accessibility scans have a 20-second deadline. Failures and partial JSON are saved after each page so a stalled page does not hide the remaining results. HTML reports and JSON attachments are retained on CI/nightly runs.
+Budgets are 5 seconds cold TTFB, 800 KiB uncompressed HTML, fewer than 3,000 DOM nodes, at most 2 pixels document overflow, and no critical/serious WCAG A/AA axe violations in the first-party document. Third-party player frames are outside this accessibility check. `/presets` first shows 50 cards with one image each, and at most 110 images on the whole page; Show more must reveal the next batch without losing filter access. A page stops at its first failure, so a page that is over one budget can hide another fault until that is fixed. One worker runs at a time; accessibility scans have a 20-second deadline. Failures and partial JSON are saved after each page so a stalled page does not hide the remaining results. HTML reports and JSON attachments are retained on CI/nightly runs.
+
+### Pages behind a switch
+
+A page that staging answers with a 404 because its switch is off belongs in `DARK_ROUTES` (`e2e/page-manifest.mjs`). The sweep then expects that 404, and checks the page as a normal one again once it answers anything else. `tests/pageManifest.test.mjs` fails when a page that can call `notFound()` is on none of its lists, so sort a new one in the pull request that adds it.
+
+An app page has often started sending before it finds that something does not exist, so its status is 200. If the section's layout has a script of its own that is still loading, React then reports error 419 in the browser and the sweep fails the page. Let the browser give that answer instead, as `MusicPageMissing` and `EditorUnavailable` do.
 
 ## Isolated authenticated feature journeys
 

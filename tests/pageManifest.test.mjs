@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { buildPageManifest, DARK_ROUTES, PAGE_TEMPLATES, sitemapPaths, templateMatches } from '../e2e/page-manifest.mjs';
 import { photoStudioRouteDisabled } from '../lib/photoStudioGate.mjs';
 import { FILM_STUDIO_ENABLED } from '../app/veyrnox/_lib/filmStudioSwitch.js';
+import { remakeChallenge } from '../lib/remakeChallenge.js';
+import { referralProgramOpen } from '../lib/referralProgram.js';
 
 test('page sweep covers every canonical template and expands all concrete public paths', () => {
   const manifest = buildPageManifest(['/presets/a', '/presets/b', '/legal/privacy']);
@@ -58,23 +62,42 @@ test('only an explicit valid saved-version fixture can classify Editor Review as
   }
 });
 
-test('a route the Worker answers 404 while its flag is off is swept as a dark route, not a render', () => {
-  assert.deepEqual([...DARK_ROUTES], ['/app/photo-studio', '/app/film-studio']);
-  for (const route of DARK_ROUTES) {
+const DARK = {
+  '/app/photo-studio': { access: 'account', off: () => photoStudioRouteDisabled('/app/photo-studio', {}) },
+  '/app/film-studio': { access: 'account', off: () => !FILM_STUDIO_ENABLED },
+  '/challenge/remake': { access: 'public', off: () => remakeChallenge({}) === null },
+  '/referral-program': { access: 'public', off: () => !referralProgramOpen({}) },
+};
+
+test('a route that answers 404 while its flag is off is swept as a dark route, not a render', () => {
+  assert.deepEqual([...DARK_ROUTES].sort(), Object.keys(DARK).sort());
+  assert.equal(photoStudioRouteDisabled('/app/photo-studio', { PHOTO_STUDIO_ENABLED: 'true' }), false);
+  for (const [route, { access, off }] of Object.entries(DARK)) {
     assert.ok(PAGE_TEMPLATES.some(entry => entry.route === route), `${route} is still in the route inventory`);
-    if (route === '/app/photo-studio') {
-      assert.equal(photoStudioRouteDisabled(route, {}), true, 'with the flag off the Worker answers 404');
-      assert.equal(photoStudioRouteDisabled(route, { PHOTO_STUDIO_ENABLED: 'true' }), false);
-    } else {
-      assert.equal(route, '/app/film-studio');
-      assert.equal(FILM_STUDIO_ENABLED, false, 'Film Studio stays hidden (ADR-0344), so its page answers 404');
-    }
+    assert.equal(off(), true, `${route} is off unless its switch is set`);
     for (const sitemap of [[], [route]]) {
       const entries = buildPageManifest(sitemap).filter(entry => entry.template === route);
-      assert.deepEqual(entries.map(({ pathname, mode, access }) => ({ pathname, mode, access })), [{ pathname: route, mode: 'dark-route', access: 'account' }]);
+      assert.deepEqual(entries.map(({ pathname, mode, access }) => ({ pathname, mode, access })), [{ pathname: route, mode: 'dark-route', access }]);
     }
   }
   const modes = new Set(buildPageManifest([]).map(({ mode }) => mode));
   assert.deepEqual([...modes].sort(), ['dark-route', 'negative-path', 'render']);
   assert.equal(buildPageManifest([]).filter(({ mode }) => mode === 'dark-route').length, DARK_ROUTES.size);
+});
+
+const ON_IN_STAGING = ['/app/brand-kit', '/app/editor/review', '/app/music/beats', '/app/music/labs', '/app/projects', '/app/publish', '/oddlings'];
+// Off in staging too, but they answer "not found" once the page has started, so its status is 200.
+const OFF_WITH_STATUS_200 = ['/app/account/recap', '/music/soundcloud/callback'];
+
+function answersNotFound(source) {
+  const files = [source];
+  for (let dir = path.dirname(source); dir !== '.'; dir = path.dirname(dir)) files.push(path.join(dir, 'layout.js'));
+  return files.some(file => existsSync(file) && /\bnotFound\(\)/.test(readFileSync(file, 'utf8')));
+}
+
+test('a page behind a switch is on a list before the nightly sweep meets it', () => {
+  const switched = PAGE_TEMPLATES.filter(({ route, source }) => !route.includes('[') && answersNotFound(source)).map(({ route }) => route);
+  const answers200 = route => [...ON_IN_STAGING, ...OFF_WITH_STATUS_200].some(open => route === open || route.startsWith(`${open}/`));
+  assert.deepEqual(switched.filter(route => !answers200(route)).sort(), [...DARK_ROUTES].sort(),
+    'add a new page that can answer notFound() to DARK_ROUTES while staging answers it 404, else to a list above');
 });

@@ -329,3 +329,45 @@ A customer changes or cancels a store plan on the store's own page. The Credits 
 - **On opening the page.** If the plan has ended but the app still counts it as active, access and the store's record are read fresh once, and again on the next return if that failed, so a plan that ended while another page was open does not hide the plans to buy.
 
 It only reads. A change the server hears about later than that shows the next time the page is opened or the app comes back.
+
+## Amendment 26 (2027-01-02): one big price, the trial shown day by day, and a real reminder before it ends
+
+The plan screens put three full cards side by side in weight, each with its own price, examples and Publish note. The free trial was one sentence, and nobody was told before it became a paid plan: ADR-0316 left that reminder as not done.
+
+- **One big price.** The chosen plan's store price and renewal period are the largest words on the locked screen. The monthly equivalent and the saving sit below it. Lite, Starter and Plus are short rows, and what a plan makes is said once, for the chosen plan. The Credits plan cards and both Publish plan lists put the price first as well. Every price is still the store's own text, yearly is still the default, and choosing a row still buys nothing.
+- **The trial, day by day.** A plan the store offers a trial on shows Today, Tomorrow and the date of the first charge, with the amount. "3 days free, then" and the price sit beside every buying button. Nothing about a trial appears for a person the store says cannot have one, or when the store does not say.
+- **The reminder.** The phone sets one notification two days before the trial ends, which is a day after it starts and a day before the stores' last moment to cancel. The phone asks to send notifications only when the trial has just been bought on it, and never before. A trial the store confirms only later, such as one a parent has to approve, still counts while the phone is waiting for that purchase. The Tomorrow step is left out when the phone can no longer ask, so the page promises no reminder it cannot send.
+- **When it is taken away.** The store's record decides: a renewal that is off, a paid plan or no plan removes it. Each store account on the phone has its own reminder, so signing in to a second account never touches the first one's.
+- **Without push.** The phone sets and shows the reminder itself, so it works in a build with `EXPO_PUBLIC_PUSH_ENABLED` off, as the iPhone builds are today. `TrialReminderTaps` opens Credits on a tap in every build, and shows the reminder while the app is open when push is off; with push on, the push provider shows it. It sits inside the signed-in layout because the index screen replaces anything opened earlier in a launch with Home. The native module is read only when it is used, so a client without it still starts.
+- **On the website.** The chosen plan has the largest price, what plans leave out is said once below them, and the Publish plan list no longer shows two ticks on a line.
+
+Known limits:
+
+- The reminder lives on the phone that saw the trial. Deleting the app or turning notifications off loses it, and a cancellation is noticed only the next time the app reads the store's record. So its text says how to avoid the charge, not that a charge is certain.
+- The date of the charge is counted from now on the phone. The store's own sheet shows the exact one.
+- The store's test trials last minutes, so no reminder is set for them.
+
+## Amendment 27 (2027-01-02): the trial is named on the Credits cards, and the recommended plan leads every list
+
+A look at the new screens on a real iPhone found three faults, and checking the fix at the largest text size found a fourth. Two of the four came from amendment 26.
+
+- **The trial on each card.** Amendment 26 took the trial line off the Credits cards, so the page first named the trial below three full cards. Each card the store offers a trial on now says it right under its price. What the trial credits are is said in the day by day steps once a plan with a trial is chosen, and on the cards until then.
+- **One order.** Credits, the plan sheet and the signed-out price list now show Starter, Lite, Plus, as the locked screen does. `recommendedFirst` in `src/lib/billing.ts` sets the order for all of them. The website keeps Lite, Starter, Plus.
+- **Room in the period buttons.** The three lines on Yearly touched the edge of the button, on Credits and on the locked screen. Both now keep 8 points above and below.
+- **The price at large text.** From 1.6 times the normal text size, a price could split between its digits. The amount and the period now have a line each there, and each shrinks to fit.
+
+No price, product, trial or purchase step changes.
+
+## Amendment 28 (2027-01-02): a three page tour opens the locked screen
+
+The locked screen described the app in words only, in a list of six tools behind a link that had to be tapped. The owner asked for a tour people can swipe, and named its pages: Music Studio, Editor and AI Social Streaming.
+
+- **What it shows.** `FeatureTour.tsx` sits above the plans. Music Studio and Editor each play their first-run film from the website, one at a time, and only while their page is on show. AI Social Streaming shows the posters of four titles that anyone can watch there.
+- **Where the price is.** The tour is in the page that scrolls. The price summary and the button below it do not move when the page turns.
+- **How it moves.** It turns by itself after one film, counted from the film's first picture, until the person touches it. A film that has not appeared after twice that time is passed over. It never turns by itself with Reduce Motion, with a screen reader, or before both settings are known. A screen reader meets only the page on show, and the three bars are tabs with the tool's name.
+- **What it promises.** Nothing that a plan does not change is sold as part of the plan: the streaming line says that free watching is by the month, which is the limit in place, and that showing a film needs an application. Publishing to other channels keeps its own line under the plans, because it has its own plan.
+- **What moved.** The list of six tools is gone. The example of what the person was making (Ellis for video, the picture for image) stays and is now under the plans, so the plans are not pushed further down. The Ellis film waits for Play there, so two films never start together.
+
+The films are files on the website. A phone update with the tour must wait until they are live there; until a film loads, its still picture shows.
+
+No price, product, trial or purchase step changes.

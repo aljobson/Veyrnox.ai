@@ -35,7 +35,8 @@ import { OfferLinks, OfferNotes, OfferSummary, offerSummaryInline } from './payw
 import { offerStatusText } from './paywall/offerStatus';
 import { OFFER, offerColors } from './paywall/offerPalette';
 import { PaidPlanCards } from './paywall/PaidPlanCards';
-import { SixPillarGuide } from './paywall/SixPillarGuide';
+import { PricePlaceholder } from './paywall/PlanPrice';
+import { FeatureTour } from './paywall/FeatureTour';
 import { modalSafePadding } from '../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
 import { TOAST_ABOVE_TAB_BAR } from '../theme';
@@ -218,6 +219,7 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
 }
 
 export const PLAN_CONFIRMATION_MS = 5000;
+const CONTENT_WIDTH = 720;
 
 // Floats over the page: in the page's own flow it pushed every screen down and stayed until the next navigation.
 function PlanConfirmation({ onDone }: { onDone: () => void }) {
@@ -291,7 +293,6 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
     const styles = useThemedStyles(sheets);
     const safe = modalSafePadding(insets, OFFER.inset);
     const inline = offerSummaryInline(dimensions);
-    const [guide, setGuide] = useState(false);
     // Only the one-time signup offer falls back to the onboarding answer.
     const kind = unknown ? null : requested === undefined ? goalKind : requested;
     const title = useRef<React.ComponentRef<typeof View>>(null);
@@ -319,7 +320,8 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
                         : t('credits.hardPaywall.firstRun.saved')}
                 </Text> : null}
             </View>
-            {kind === 'video' ? <GoalPreviewStage presented={presented} models={live} /> : kind === 'image' ? <GoalImageExample models={live} /> : null}
+            {unknown ? null : <FeatureTour presented={presented} width={Math.min(dimensions.width, CONTENT_WIDTH) - safe.paddingLeft - safe.paddingRight} />}
+            {!unknown && !showPlans && (checking || billing.status === 'loading' || catalogStatus === 'loading') ? <PricePlaceholder /> : null}
             {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={styles.spinner.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /><Text maxFontSizeMultiplier={0} style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
             {unknown ? <View style={styles.block}>
                 <Text maxFontSizeMultiplier={0} variant="bodyStrong" style={styles.fg}>{t('paywallOffer.accessFailed')}</Text>
@@ -341,15 +343,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
                 {showPlans ? <PaidPlanCards examples={creationExamples(live)} publish={publish} plans={plans} cadence={offer.cadence} chosenId={chosen?.id ?? null} disabled={purchase.busy}
                     onCadence={offer.setCadence} onChoose={offer.choose} /> : null}
                 {showPlans ? <OfferNotes /> : null}
-                <OfferButton testID="toggle-tool-guide" expanded={guide} variant="link" label={t(guide ? 'paywallOffer.less' : 'paywallOffer.guide.title')} onPress={() => setGuide(!guide)} />
-                {guide ? <>
-                <View style={styles.block}>
-                    <Text maxFontSizeMultiplier={0} variant="title2" accessibilityRole="header" style={styles.fg}>{t('paywallOffer.title')}</Text>
-                    <Text maxFontSizeMultiplier={0} style={styles.secondary}>{t('paywallOffer.body')}</Text>
-                    <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.secondary}>{t('paywallOffer.publishSeparate')}</Text>
-                </View>
-                <SixPillarGuide />
-                </> : null}
+                {kind === 'video' ? <GoalPreviewStage presented={presented} models={live} autoplay={false} /> : kind === 'image' ? <GoalImageExample models={live} /> : null}
             </>}
             <View style={styles.account}>
                 <OfferButton variant="link" label={t('public.account.signOut')} onPress={() => confirmSignOut(signOut)} />
@@ -390,7 +384,7 @@ const sheets = themedStyles(p => {
         confirmation: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
         confirmationPill: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: c.outline, backgroundColor: c.canvas },
         scroll: { flex: 1 },
-        content: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: OFFER.inset, paddingBottom: 24, gap: 20 },
+        content: { width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center', paddingHorizontal: OFFER.inset, paddingBottom: 24, gap: 20 },
         topBar: { alignItems: 'flex-end', backgroundColor: c.canvas, paddingBottom: 4 },
         header: { gap: 8 },
         rule: { width: 40, height: 3, borderRadius: 2, backgroundColor: c.accent },

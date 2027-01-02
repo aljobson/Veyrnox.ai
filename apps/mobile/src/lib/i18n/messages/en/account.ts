@@ -1,7 +1,7 @@
 // English strings for account. Add keys here; keep their original wording and placeholders.
 export default {
     'account.signOutConfirm': 'Sign out of Veyrnox.ai?',
-    "account.signOutLoses": "Some work is saved only on this phone, such as drafts and Canvas boards. Signing out deletes it.",
+    "account.signOutLoses": "Some work is saved only on this phone, such as drafts and Canvas boards. Signing out deletes it. Editor projects also lose the videos and other files you added from this phone. Creations in your Library stay in your account.",
     'account.legal.terms': 'Terms of service',
     'account.legal.privacy': 'Privacy policy',
     'account.legal.aup': 'Acceptable use policy',

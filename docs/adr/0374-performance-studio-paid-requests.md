@@ -48,3 +48,38 @@ The shared attempt path also changed, for both:
 When the outcome is unknown the sheet says so, and says that trying again will not charge twice. The Create error is shown next to the button; it was below the visible area.
 
 No ledger, catalog or server route changes.
+
+## Amendment 2 (2027-01-02): the song windows
+
+The paid windows on a song's page (Cover, Extend, Replace a section, Add a section, Mashup, Sample, Get stems, Isolate, Add vocals or instrumental) kept their key only while the window was open. After a lost reply the window said that no credits were spent. Closing it and ordering again made a new key and charged again.
+
+- The key is made from the quote id (`cover.<quote id>`), so one price is never sent under two keys.
+- The browser keeps the order in `localStorage`, by account, tool and song. It is kept from just before a request leaves until the server turns it down or an open window has shown it accepted. If the browser cannot keep it, nothing is sent. An order is sent only for the account that opened its window. An order that could not leave keeps its price.
+- While an order is kept, its window shows the ordered words, the time and the price, and offers only the same press again. Once it has been sent again with no clear answer the person can start over, after a warning that they may pay for a second order.
+- An order that was sent again is marked, also when the person started over and came back to the same price. Two requests may then be on their way, and a refusal speaks only for its own. Only an answer that means the price can never be bought ends a marked order: `quote_expired`, `quote_stale`, `revision_conflict`, `source_changed` or `not_found`.
+- So the server must not use those answers for a problem that passes. Isolate and Add vocals or instrumental answered `revision_conflict` when the song file could not be read for a moment. They now answer `source_unavailable`, as Get stems does.
+- One order is kept at a time. A window that still shows an older one shows the kept one instead of sending its own. If none is kept any more, it was bought, refused or given up meanwhile. Then nothing is sent, and the window says to look in the songs before ordering again.
+- Signing out removes the words and keeps the order. Forgetting the order could charge twice.
+- When a price or an order fails, the window says what failed. It does not say that nothing was spent, because an earlier order may have been charged.
+
+Two more rules make the price match the words. A song window locks its form while the price loads. In the Lyrics form and in Chat, Create first saves words that are not saved yet, and asks for no price if that fails. Chat also takes the price off whenever the words it would sell change. When the same words were changed here and in another tab, it asks which version to keep before it sells either.
+
+Another browser or device does not know about a kept order, and clearing the site's storage loses it. Ordering there can still charge again.
+
+No ledger or catalog change. The phone app already kept its keys (ADR-0354), already knows `source_unavailable`, and is unchanged.
+
+## Amendment 3 (2027-01-02): Chat's song box
+
+Chat made a random key for each price and held it only in the open page. After a lost reply, a reload, a changed word or the Custom switch dropped that key. The next Send was then a new order for the same song, and it was charged again. Chat also said that the order had not been confirmed when it may have been charged.
+
+- Chat now sends its song through the kept order of amendment 2, with the key `chat.<quote id>`. Chat keeps its own order, apart from the song windows and the Create page.
+- While an order is kept, Chat shows it in place of the form, also when its models cannot be loaded. It shows the brief, or the title, lyrics and style of a Custom song.
+- Every clear refusal takes the price off. A second press at the same price counts as a repeat, and a refusal of a repeat does not end its order. When the terms of a Custom song changed, Chat still asks for the new price at once, and its form stays locked until that price is there.
+- `music_unavailable` with status 503 is a clear refusal. The server gives it before it buys anything.
+- A repeated order can name a song that has finished. Chat and the Create page read such a song once more, so that it appears.
+- When the progress of an accepted song cannot be read, the form shows no error, and the page reads again. This also holds for the Create page.
+- The general Music error says only that Music is unavailable, in all languages. It also appears after an order that was charged, so it makes no statement about orders.
+
+The Create page keeps its own record of an unanswered order, as before. The limits of amendment 2 hold for Chat too: another browser or device does not know about a kept order.
+
+No ledger or catalog change. The phone app is unchanged.

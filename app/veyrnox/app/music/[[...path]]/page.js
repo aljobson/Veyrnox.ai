@@ -1,9 +1,9 @@
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { getT } from '../../../../../lib/i18n/server';
 import { appRuntimeFlag } from '../../../../../lib/appRuntime.js';
 import { musicUiEnabled, ownAudioOpen } from '../../../../../lib/musicBackend.js';
 import { isUuid } from '../../../../../lib/validate.js';
-import { MusicVideoLoader } from '../../../_components/music/MusicPreviewShell';
+import { MusicPageMissing, MusicVideoLoader } from '../../../_components/music/MusicPreviewShell';
 
 // /app/music sends to Create. The music video pages (/app/music/videos...) share its route and load in the browser only:
 // every page route carries about 90 KiB of manifest, and the Worker has a size budget (scripts/check-worker-size.mjs).
@@ -37,7 +37,7 @@ export default async function MusicPage({ params, searchParams }) {
   // behind both rollout gates.
   const enabled = process.env.NODE_ENV !== 'production' || (appRuntimeFlag('musicVideo') && musicUiEnabled());
   // One video stays open when the flag is off: work that was paid for stays reachable. Only buying is hidden.
-  if (!view || (!enabled && view !== 'video')) notFound();
+  if (!view || (!enabled && view !== 'video')) return <MusicPageMissing />;
   // Lyric captions stay off until a timing source can follow sung words: whisper-tiny matched none on staging (2026-12-06).
   return <MusicVideoLoader view={view} id={view === 'video' ? path[1] : null} enabled={enabled} initialSong={typeof song === 'string' && isUuid(song) ? song : null} beats={appRuntimeFlag('musicVideoBeats')} speech={appRuntimeFlag('musicVideoCaptions')} ownAudio={ownAudioOpen()} models={appRuntimeFlag('musicVideoModels')} />;
 }

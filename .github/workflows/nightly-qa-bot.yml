@@ -13,8 +13,8 @@ name: nightly qa bot
 # Claude plan. Never pass the paid Anthropic key as well: it would be used instead of
 # the plan (ADR-0389 amendment 2). Without the staging account the run skips with a
 # notice; without the login only the diagnosis is skipped.
-# Security findings are never filed: this repository is public, so the issue
-# would disclose them. The run stays red and the daily alert triage reports it.
+# Security findings are never filed or printed: this repository is public, so that
+# would disclose them. The run stays red and withholds the details.
 
 on:
   schedule:
@@ -110,16 +110,17 @@ jobs:
       - name: File issue and start fixer
         if: steps.diagnose.outcome == 'success'
         env:
-          RESULT: ${{ steps.diagnose.outputs.structured_output }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          # The repository is public, and log masking does not cover an issue.
-          RESULT=$(sed -E 's/sk-ant-[A-Za-z0-9_-]{20,}/[removed]/g' <<<"$RESULT")
+          # Read from the file Claude leaves: GitHub prints every step's env in the public log.
+          # Log masking does not cover an issue, so a login is removed here.
+          RESULT=$(jq -c '[.[] | select(.type == "result")] | last | .structured_output' "$RUNNER_TEMP/claude-execution-output.json" |
+            sed -E 's/sk-ant-[A-Za-z0-9_-]{20,}/[removed]/g')
           risk=$(jq -r '.risk' <<<"$RESULT")
           title="[qa-bot] $(jq -r '.title' <<<"$RESULT" | tr -d '\r\n' | cut -c1-120)"
           case "$risk" in
-            security) echo "::warning::qa bot found a possible security cause; not filed on a public repo. See the run."; exit 1 ;;
+            security) echo "::warning::qa bot found a possible security cause; not filed, and the details are withheld because this log is public."; exit 1 ;;
             flaky)    echo "::notice::qa bot judged the failure flaky; not filed"; exit 0 ;;
           esac
           gh label create qa-bot --color 5319e7 --description "Filed by the nightly QA bot" 2>/dev/null || true
