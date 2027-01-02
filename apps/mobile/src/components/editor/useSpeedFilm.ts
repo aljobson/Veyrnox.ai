@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import type { Closing } from '../../../../../app/veyrnox/_lib/editorClosing.mjs';
+import { speedFilm } from '../../../../../app/veyrnox/_lib/editorSpeedFilm.mjs';
 import type { ProjectDocument } from '../../lib/editorBridge';
-import { shortenedVoice, type Closing } from '../../lib/editorCloseGap';
+import { shortenedVoice } from '../../lib/editorCloseGap';
 import { documentProblem } from '../../lib/editorDocumentGate';
 import type { SpeedResult } from '../../lib/editorSpeedEdit';
-import { coverAfterSpeed, speedFilm } from '../../lib/editorSpeedFilm';
 import { clipAt, invalidateChangedSemanticMasks, timelineOf, type Clip, type Timeline } from '../../lib/nativeEditorModel';
+import { coverAfterSpeed } from '../../lib/projectCover';
 
 type Heard = Pick<Closing, 'unseen' | 'waveforms'>;
 type FirstFilm = Heard & { readonly id: string; readonly lastTry: number; readonly document: ProjectDocument };

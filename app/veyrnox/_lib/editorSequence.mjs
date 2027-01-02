@@ -166,12 +166,16 @@ export function moveSequence(tl, kind, id, start, trackId, snap = true, frame = 
     }
     return updateSequenceClip(tl, kind, id, { start: Math.min(at, SEQUENCE_MAX - item.len), trackId: trackId || item.trackId });
 }
+/** What is left of a clip or words without these frames of their start and end. A number below 0 adds frames there. */
+export function trimmedEnds(item, head, tail) {
+    const len = item.len - head - tail, isClip = item.mediaId !== undefined;
+    return { ...item, len, ...slicedWords(item, head), ...slicedAnimation(item, head), ...(item.speedCurve ? { speedCurve: shiftedSpeedKeys(item, head) } : {}), ...(item.maskKeyframes ? { maskKeyframes: sliceMaskKeyframes(item, head) } : {}),
+        ...(isClip ? { fadeIn: Math.min(item.fadeIn || 0, len), fadeOut: Math.min(item.fadeOut || 0, len) } : {}),
+        ...(head ? { start: item.start + head, ...(isClip ? { in: sourceFrame(item, head) } : {}) } : {}) };
+}
 export function trimSequence(tl, kind, id, edge, delta) {
     const item = editable(tl, kind, id); if (item.error) return item;
-    const fromStart = edge === 'in', len = item.len + (fromStart ? -delta : delta);
-    return updateSequenceClip(tl, kind, id, { len, ...slicedWords(item,fromStart?delta:0), ...slicedAnimation(item,fromStart?delta:0), ...(item.speedCurve ? {speedCurve:shiftedSpeedKeys(item,fromStart?delta:0)}:{}), ...(item.maskKeyframes ? { maskKeyframes: sliceMaskKeyframes(item, fromStart ? delta : 0, len) } : {}), ...(kind !== 'text' ? { fadeIn: Math.min(item.fadeIn || 0, len), fadeOut: Math.min(item.fadeOut || 0, len) } : {}),
-        ...(fromStart ? { start: item.start + delta, ...(kind !== 'text' ? { in: sourceFrame(item, delta) } : {}) } : {}),
- });
+    return updateSequenceClip(tl, kind, id, edge === 'in' ? trimmedEnds(item, delta, 0) : trimmedEnds(item, 0, -delta));
 }
 export function sequenceBackground(tl, background) { return checked({ ...tl, background }); }
 

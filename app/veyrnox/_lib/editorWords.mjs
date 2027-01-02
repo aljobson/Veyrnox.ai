@@ -16,6 +16,13 @@ export function distributeWords(clip) {
     return {words:parts.map((text,i)=>({text,start:Math.floor(i*clip.len/parts.length),len:Math.floor((i+1)*clip.len/parts.length)-Math.floor(i*clip.len/parts.length)})),wordsEstimated:true};
 }
 export const slicedWords=(clip,from)=>clip.words?{words:clip.words.map(w=>({...w,start:w.start-from}))}:{};
+/** A caption cut or trimmed on the timeline still carries every word it had. Only those spoken inside it belong to it. */
+export function spokenWords(cue) {
+    return (cue.words || []).flatMap(word=>{
+        const middle=word.start+word.len/2,start=Math.max(0,word.start);
+        return middle<0 || middle>=cue.len?[]:[{...word,start,len:Math.max(1,Math.min(cue.len,word.start+word.len)-start)}];
+    });
+}
 export function timestampSeconds(value) {
     const m=/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?$/.exec(value);
     return !m||Number(m[2])>=60||Number(m[3])>=60?NaN:Number(m[1]||0)*3600+Number(m[2])*60+Number(m[3])+Number(`0.${m[4]||0}`);

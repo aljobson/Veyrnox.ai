@@ -11,7 +11,8 @@ import { SPEED_PRESETS, sourceFrame } from '../../../app/veyrnox/_lib/editorSpee
 import { TEXT_FONTS } from '../../../app/veyrnox/_lib/editorTextStyle.mjs';
 import { captionsLook, captionTextEdit, treatAsCaptions, wordsDistribute } from '../src/lib/editorCaptionEdit';
 import { deletedWith, removeAndClose } from '../src/lib/editorCloseGap';
-import { uncoveredStretches, unseenClips } from '../src/lib/editorUnseen';
+import { uncoveredStretches } from '../../../app/veyrnox/_lib/editorSpans.mjs';
+import { unseenClips } from '../src/lib/editorUnseen';
 import { insertMediaAt } from '../src/lib/editorInsertMedia';
 import { backgroundSet, blendSet, colourSet, cropSet, effectSet, filterSet, transitionSet } from '../src/lib/editorLookEdit';
 import { maskShape, motionKeyAdd, motionKeysClear, motionPresetApply, parameterKeyAdd, transformEdit } from '../src/lib/editorMotionEdit';
@@ -19,7 +20,7 @@ import { originalAudioMedia } from '../src/lib/editorOriginalAudio';
 import { editorPreviewPlan } from '../src/lib/editorPreviewPlan';
 import { separateAudio } from '../src/lib/editorSeparateAudio';
 import { freezeInsert, speedCurve, speedRate, speedReverse, type SpeedResult } from '../src/lib/editorSpeedEdit';
-import { speedFilm } from '../src/lib/editorSpeedFilm';
+import { speedFilm } from '../../../app/veyrnox/_lib/editorSpeedFilm.mjs';
 import { titlePresetInsert, typographyEdit } from '../src/lib/editorTextEdit';
 import { dropItems } from '../src/lib/editorDragDrop';
 import { SEQUENCE_MAX, fitToMedia, moveItems, trimInPlace, trimItem } from '../src/lib/editorTimeline';
@@ -221,11 +222,12 @@ function deletedBadly(before: Timeline, after: Timeline, { targets, unsaved }: {
     if (kept.some(({ was, now }) => now.start > was.start || now.trackId !== was.trackId)) return 'sends a clip later or to another row';
     if (kept.some(({ was, now }) => isLocked(was) && (was.start !== now.start || was.len !== now.len) && !(freezes && gone.some(clip => clip.trackId === was.trackId)))) return 'moves something on a locked row';
     // Something that was left on the last clip keeps its time. If nothing was, the film ends there, and so does the music.
+    // A sound that already ran two seconds past the film was never cut to fit it, so it may run on for longer.
     const words = (timeline: Timeline) => Math.max(0, ...timeline.text.map(until)), film = Math.max(lastPicture(after), words(after)), lastLeft = Math.max(0, ...shownIn(before).filter(clip => !picked(clip)).map(until), ...of('text').map(({ was }) => until(was)));
     const last = seenGone.every(clear) && !sounds.some(({ was }) => until(was) > lastLeft && !['song', 'own-music'].includes(was.mediaId!)) ? Math.max(lastPicture(before), words(before)) : lastLeft;
     const isCut = (sound: Clip) => !before.audio.some(other => other.id !== sound.id && other.mediaId === sound.mediaId && other.start >= until(sound)) && (sound.mediaId === 'own-music' || sound.mediaId === 'song' && !sound.reverse && 2400 - sourceFrame(sound, sound.len - 1) > sourceFrame(sound, sound.len - 1) - sourceFrame(sound, 0) + 15
         && !before.text.some(said => !!said.words && said.start >= sound.start && until(said) <= until(sound))); // That one may be the voice.
-    if (film > 0 && moved && sounds.some(({ was, now }) => (isCut(was) && !isLocked(was) || !freezes && gone.some(clip => touch(clip, was))) && now.start < film && !sounds.some(({ was: other, now: still }) => other.id !== was.id && (until(other) > lastLeft || !isCut(other) && until(still) > film)) && until(now) - film - Math.max(0, until(was) - last) >= leeway(was))) return 'lets a sound run on over black';
+    if (film > 0 && moved && sounds.some(({ was, now }) => (isCut(was) && !isLocked(was) || !freezes && gone.some(clip => touch(clip, was))) && now.start < film && !sounds.some(({ was: other, now: still }) => other.id !== was.id && (until(other) > lastLeft || !isCut(other) && until(still) > film)) && until(was) - Math.max(lastPicture(before), words(before)) < 60 && until(now) - film - Math.max(0, until(was) - last) >= leeway(was))) return 'lets a sound run on over black';
     if (freezes) return null;
     if (pictures.some(({ was, now }) => now.len !== was.len && (before.media[was.mediaId!].kind !== 'image' || !!was.semanticMask || !seenGone.some(clip => touch(clip, was) && rowOf(was) > rowOf(clip))))) return 'cuts a picture';
     if (sounds.some(({ was, now }) => now.len < was.len && now.start > 0 && (voice(was) || inStepBefore(was) || until(was) - was.start <= 0 || was.mediaId !== 'own-music' && (before.media[was.mediaId!].frames ?? 0) - 1 - sourceFrame(was, was.len - 1) < 15 && !was.reverse))) return 'cuts a sound that has to stay whole';

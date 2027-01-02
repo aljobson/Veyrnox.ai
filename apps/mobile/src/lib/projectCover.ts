@@ -1,3 +1,6 @@
+import { isStill } from '../../../../app/veyrnox/_lib/editorClosing.mjs';
+import { sameMoment } from '../../../../app/veyrnox/_lib/editorFilmTime.mjs';
+import type { UnseenClips } from '../../../../app/veyrnox/_lib/editorSpans.mjs';
 import { activeEditorMedia, editorSourceTimeSeconds } from './editorPreview';
 import { timelineOf, type Timeline } from './nativeEditorModel';
 
@@ -82,4 +85,11 @@ export function coverAfter<T extends { readonly frame: number }>(cover: T, befor
     const was = shown(before.video.filter(({ id, len }) => left.get(id)?.len === len)) ?? shown(before.video.filter(({ id }) => left.has(id)));
     const now = was && left.get(was.id);
     return now ? { ...cover, frame: now.start + Math.min(cover.frame - was.start, now.len - 1) } : cover;
+}
+
+/** The cover once a clip plays at another speed: it stays the picture that it was. */
+export function coverAfterSpeed<T extends { readonly frame: number }>(cover: T, before: Timeline, after: Timeline, id: string, unseen: UnseenClips): T {
+    const playing = before.video.filter(clip => !isStill(before, clip)), isHidden = unseen[id]?.some(({ from, to }) => from <= cover.frame && cover.frame < to);
+    const was = activeEditorMedia({ ...before, video: playing }, cover.frame)?.clip, now = after.video.find(clip => clip.id === id);
+    return was?.id === id && now && !isHidden ? { ...cover, frame: sameMoment(was, now, cover.frame) } : coverAfter(cover, before, after);
 }

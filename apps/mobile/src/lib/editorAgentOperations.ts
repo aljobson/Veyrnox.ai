@@ -2,6 +2,7 @@ import type { Timeline, Clip, TextClip, TrackKind } from './nativeEditorModel';
 // The document boundary stays shared with the web (including extensions and byte limits).
 import { validateSequence as validateWebSequence } from '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { sourceAdvance, sourceFrame } from '../../../../app/veyrnox/_lib/editorSpeed.mjs';
+import { speedFilm } from '../../../../app/veyrnox/_lib/editorSpeedFilm.mjs';
 export const validateAgentTimeline: (timeline: unknown) => string | null = validateWebSequence;
 export type Command = { op: string; kind?: TrackKind; id?: string; frame?: number; edge?: string; frames?: number; start?: number; ripple?: boolean; volume?: number; rate?: number; text?: string; len?: number; mediaId?: string };
 type Key = { frame: number; [key: string]: unknown };
@@ -71,8 +72,8 @@ export function runCommand(tl: Timeline, a: Command, visibleTitle = false): Time
             if (kind === 'text' || ['image', 'graphic'].includes(tl.media[item.mediaId!].kind!)) return fail();
             const rate = a.rate!, len = Math.max(1, Math.floor(sourceAdvance(item, item.len) / rate));
             const lower = Math.min(sourceFrame(item, 0), sourceFrame(item, item.len - 1));
-            return update({ rate, len, speedCurve: [], ...(item.animation ? { animation: { ...item.animation, offset: 0, span: len } } : {}),
-                ...(item.reverse ? { in: lower + (len - 1) * rate } : {}), keyframes: [], parameterKeyframes: [], maskKeyframes: [], ...fades(item, kind, len) });
+            return speedFilm(tl, update({ rate, len, speedCurve: [], ...(item.animation ? { animation: { ...item.animation, offset: 0, span: len } } : {}),
+                ...(item.reverse ? { in: lower + (len - 1) * rate } : {}), keyframes: [], parameterKeyframes: [], maskKeyframes: [], ...fades(item, kind, len) }), item.id);
         }
         default: return fail();
     }

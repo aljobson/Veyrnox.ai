@@ -7,6 +7,7 @@ import {
     SEQUENCE_LIMITS, SEQUENCE_MAX, addSequenceClip, addSequenceText, duplicateSequence, moveSequence, removeSequenceClip,
     sequenceEnd, setSequenceRate, splitSequenceClip, trimSequence, updateSequenceClip,
 } from './editorSequence.mjs';
+import { speedFilm } from './editorSpeedFilm.mjs';
 
 export const AGENT_LIMITS = Object.freeze({
     maxCommands: 20, maxPlanBytes: 16 * 1024, maxInstructionChars: 500, maxTranscriptChars: 6000, maxTextChars: 200,
@@ -64,7 +65,7 @@ export const AGENT_COMMANDS = Object.freeze({
     },
     setSpeed: {
         check: (tl, a) => clipArgs(a, ['rate']) && MEDIA_KINDS.includes(a.kind) && num(a.rate, 0.25, 4) && exists(tl, a),
-        run: (tl, a) => setSequenceRate(tl, a.kind, a.id, a.rate),
+        run: (tl, a) => speedFilm(tl, setSequenceRate(tl, a.kind, a.id, a.rate), a.id),
         say: (tl, a) => `Play ${labelOf(tl, a.kind, tl[a.kind].find(c => c.id === a.id))} at ${a.rate}x speed`,
     },
     addText: {

@@ -9,6 +9,7 @@ import { canvasAspectRatio } from '../app/veyrnox/_lib/editorCanvasFormat.mjs';
 import { validateSequence } from '../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { emptySequence, addSequenceMedia, addSequenceClip, addSequenceText } from '../app/veyrnox/_lib/editorSequence.mjs';
 import { sourceAdvance, sourceFrame } from '../app/veyrnox/_lib/editorSpeed.mjs';
+import { speedFilm } from '../app/veyrnox/_lib/editorSpeedFilm.mjs';
 describe('editor AI parity', () => {
 const require = createRequire(new URL('../apps/mobile/package.json', import.meta.url));
 let ts;
@@ -30,6 +31,7 @@ function load(file, deps) {
 const operations = load('editorAgentOperations', {
     '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs': { validateSequence },
     '../../../../app/veyrnox/_lib/editorSpeed.mjs': { sourceAdvance, sourceFrame },
+    '../../../../app/veyrnox/_lib/editorSpeedFilm.mjs': { speedFilm },
 });
 const phone = load('editorAgentPlan', {
     './editorAgentOperations': operations,
@@ -94,6 +96,16 @@ test('limits, unknown ops and removal guard match web', () => {
     parity(max, { commands: [{ op: 'move', kind: 'video', id: 'v1', start: 18000 }] }, true);
     const full = base(); full.video = Array.from({ length: 40 }, (_, i) => ({ ...full.video[0], id: `v${i + 4}` })); full.seq = 43;
     parity(full, { commands: [{ op: 'split', kind: 'video', id: 'v4', frame: 30 }] }, false);
+});
+test('a speed moves what comes later in the same way on both, and closes the film up under a song', () => {
+    let tl = emptySequence();
+    for (const id of ['l-one', 'l-two', 'l-three']) tl = addSequenceClip(addSequenceMedia(tl, { id, kind: 'video', frames: 90, name: id, hasAudio: true }), 'video', id);
+    tl = addSequenceText(addSequenceClip(addSequenceMedia(tl, { id: 'l-song', kind: 'audio', frames: 5400, name: 'Song', hasAudio: true }), 'audio', 'l-song', { start: 0 }), { text: 'Last', start: 190, len: 60 });
+    for (const [rate, start] of [[2, 135], [.5, 270]]) {
+        const { next } = parity(tl, { commands: [{ op: 'setSpeed', kind: 'video', id: 'v2', rate }, { op: 'setSpeed', kind: 'audio', id: 'a4', rate: .5 }] }, true);
+        assert.equal(next.video[2].start, start);
+        assert.equal(next.text[0].start, start + 10);
+    }
 });
 test('remove ripple moves only later clips in the same lane', () => {
     let tl = base(); tl = addSequenceClip(tl, 'video', 'l-media', { start: 150, len: 60 });

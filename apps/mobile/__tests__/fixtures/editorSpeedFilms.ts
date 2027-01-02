@@ -1,6 +1,6 @@
 import { validateSequence } from '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { speedRate, type SpeedResult } from '../../src/lib/editorSpeedEdit';
-import { speedFilm } from '../../src/lib/editorSpeedFilm';
+import { speedFilm } from '../../../../app/veyrnox/_lib/editorSpeedFilm.mjs';
 import type { Selection, Timeline } from '../../src/lib/nativeEditorModel';
 import { clip, filmOf, places, type Film, type Known } from './editorFilms';
 

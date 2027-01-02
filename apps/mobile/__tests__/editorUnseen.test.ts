@@ -1,4 +1,5 @@
-import { unseenClips, uncoveredStretches } from '../src/lib/editorUnseen';
+import { uncoveredStretches } from '../../../app/veyrnox/_lib/editorSpans.mjs';
+import { unseenClips } from '../src/lib/editorUnseen';
 import { emptyTimeline, type Clip, type TextClip, type Timeline } from '../src/lib/nativeEditorModel';
 
 const WIDE = { width: 1920, height: 1080 }, TALL = { width: 1080, height: 1920 };
