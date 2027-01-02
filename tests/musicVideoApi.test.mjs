@@ -148,7 +148,7 @@ test('every code the migrations return for these functions is in the table above
         ['redo', body(redo, 'public.music_video_redo_quote') + body(redo, 'private.music_video_make_quote'), source],
         ['redo', body(now, 'public.music_video_redo_text'), source],
         ['submit', body(now, 'public.music_video_submit'), source],
-        ['submit', body(sql('0623_editor_manual_commit_credits.sql'), 'private.ledger_debit_for_admission'), []],
+        ['submit', body(sql('0799_debit_key_one_order.sql'), 'private.ledger_debit_for_admission'), []],
         ['get', body(now, 'public.music_video_get'), []], ['list', body(now, 'public.music_video_list'), []],
         ['cancel', join36.slice(join36.indexOf('FUNCTION public.music_video_cancel'), join36.indexOf('FUNCTION public.sweep_stuck_jobs')), []],
         ['song', body(sql('0634_music_video_admission.sql'), 'public.music_video_song_source'), []],
