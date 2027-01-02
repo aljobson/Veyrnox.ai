@@ -100,3 +100,16 @@ Amendment 2 said that the phone app already kept its keys. It kept them only whi
 Another phone or browser does not know about a kept order. Ordering there can still charge again.
 
 No ledger, catalog or server route changes.
+
+## Amendment 5 (2027-01-02): one key, one order
+
+Amendments 2 to 4 rely on the server: the same press sent again gets the order it already has, and is not charged again. The database now holds the other half of that rule for every debit: a key belongs to one order.
+
+- Creations and Chat keep their own comparison (ADR-0263). For every other debit, also one added later, the model, the price and the inputs must all be the same.
+- A key that already has another order is refused with `idempotency_conflict` (409). Nothing is charged, booked or sent, and the price stays valid for a press with a key of its own.
+- A song order looks for its own earlier press first, under the account's lock. The same press sent twice, also at the same moment, still returns the first order.
+- The free daily song, which is switched off, follows the same rule.
+
+The website and the phone app make each key from a quote id or a random id, so two of their orders never share one. The routes already answer `idempotency_conflict` with 409.
+
+Migration `0799_debit_key_one_order.sql` replaces `private.ledger_debit_for_admission` and `private.music_admit_daily_free_job`, with the same arguments and grants. No price, route or app change.
