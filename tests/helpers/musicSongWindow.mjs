@@ -108,14 +108,15 @@ const words = (tree) => [tree].flat(Infinity).map(draw)
   .map((node) => (node?.props ? words(node.props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '')).join('');
 const isField = (node) => ['input', 'textarea', 'select'].includes(node.type) || (node.type === 'button' && 'aria-pressed' in node.props);
 
-/** A browser's storage. It outlives a window, as the real one does. */
-export function browserStorage({ blocked = false } = {}) {
+/** A browser's storage. It outlives a window, as the real one does. Values longer than `limit` do not fit. */
+export function browserStorage({ limit = Infinity } = {}) {
   const kept = new Map();
   return {
+    limit,
     get length() { return kept.size; },
     key: (index) => [...kept.keys()][index] ?? null,
     getItem: (name) => kept.get(name) ?? null,
-    setItem(name, value) { if (blocked) throw new Error('storage is off'); kept.set(name, String(value)); },
+    setItem(name, value) { if (String(value).length > this.limit) throw new Error('no room'); kept.set(name, String(value)); },
     removeItem: (name) => { kept.delete(name); },
   };
 }
@@ -131,8 +132,10 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
   const start = (fn) => { timers.set(++nextTimer, fn); return nextTimer; };
   const listening = { addEventListener() {}, removeEventListener() {} };
   let yes = true;
+  let question = '';
+  let focused = null;
   const globals = {
-    window: { ...listening, confirm: () => yes, localStorage: storage, sessionStorage: storage, setTimeout: start, setInterval: start, clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id) },
+    window: { ...listening, confirm: (asked) => { question = asked; return yes; }, localStorage: storage, sessionStorage: storage, setTimeout: start, setInterval: start, clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id) },
     document: listening, localStorage: storage, sessionStorage: storage,
   };
   const enter = () => { for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }); };
@@ -152,7 +155,13 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
   });
   const Component = typeof source === 'function' ? source(load) : load(source)[name];
   let tree;
-  const settle = () => { enter(); return run.settle(() => { tree = Component(props); }); };
+  const settle = () => {
+    enter();
+    return run.settle(() => {
+      tree = Component(props);
+      for (const { node } of walk(tree)) if (node.props.ref) node.props.ref.current = { focus() { focused = words(node); } };
+    });
+  };
   const button = (label) => [...walk(tree)].find(({ node }) => node.type === 'button' && (label instanceof RegExp ? label.test(words(node)) : words(node) === label));
   await settle();
   return {
@@ -160,12 +169,17 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
     get tree() { return tree; },
     text: () => words(tree),
     fields: () => [...walk(tree)].filter(({ node }) => isField(node)),
+    /** The words of whatever the keyboard is on. */
+    focused: () => focused,
+    /** The last "are you sure" the person was asked. */
+    asked: () => question,
     /** What each field shows now. */
     shown: () => [...walk(tree)].filter(({ node }) => isField(node)).map(({ node }) => node.props.checked ?? node.props['aria-pressed'] ?? node.props.value),
     canPress: (label) => { const found = button(label); return Boolean(found && !found.off); },
     async press(label) {
       const found = button(label);
       if (!found || found.off) throw new Error(`No usable button ${label} in: ${words(tree)}`);
+      focused = words(found.node);
       if (found.node.props.type === 'submit') [...walk(tree)].find(({ node }) => node.type === 'form').node.props.onSubmit({ preventDefault() {} });
       else found.node.props.onClick({});
       await settle();

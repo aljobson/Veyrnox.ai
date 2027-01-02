@@ -30,13 +30,19 @@ const replyLost = (order) => { order(); throw failure('network_error'); };
 const neverArrives = () => { throw failure('network_error'); };
 const refuse = (code, status) => () => { throw failure(code, status); };
 const acceptedBut = (code, status) => (order) => { order(); throw failure(code, status); };
+/** A request that stays on its way until the test lets it arrive. */
+function held(step = (order) => order()) {
+  let arrive;
+  const arrived = new Promise((resolve) => { arrive = resolve; });
+  return { step: async (order) => { await arrived; return step(order); }, arrive };
+}
 
 /** The shop as the server runs it: one debit per key, and a repeated key is told about the order it already made. */
 function shop() {
   const quotes = new Map();
   const orders = new Map();
   const next = [];
-  const state = { spent: 0, sent: [], statusFails: false, holding: null };
+  const state = { spent: 0, sent: [], statusFails: false, holding: null, signedOut: false };
   const order = ({ quote_id: quote, idempotency_key: key }) => {
     const earlier = orders.get(key);
     if (earlier && earlier.quote !== quote) throw failure('idempotency_conflict', 409);
@@ -70,6 +76,7 @@ function shop() {
         quotes.set(quote.quote_id, { used: false, asked: body });
         return quote;
       }
+      if (state.signedOut) throw failure('no_token', 401);
       init.beforeSend?.();
       state.sent.push(body);
       const step = next.shift();
@@ -107,6 +114,7 @@ for (const tool of TOOLS) {
 
   test(`${tool.tool}: what is paid for is what the window shows`, async (t) => {
     const { length } = await open(t, tool, shop()).then(async (view) => { await view.fill(WORDS); return view.fields(); });
+    assert.ok(length > 0);
     for (let i = 0; i < length; i += 1) {
       const server = shop();
       const view = await open(t, tool, server);
@@ -117,7 +125,10 @@ for (const tool of TOOLS) {
       await view.change(view.fields()[i]);
       release();
       await view.settle();
-      if (view.canPress(CONFIRM)) assert.deepEqual(view.shown(), priced, `field ${i + 1} changed under the price`);
+      assert.ok(view.canPress(CONFIRM));
+      assert.deepEqual(view.shown(), priced, `field ${i + 1} changed under the price`);
+      await view.change(view.fields()[i]);
+      assert.equal(view.canPress(CONFIRM), false, `field ${i + 1} changed and the old price is still for sale`);
       view.close();
     }
   });
@@ -125,12 +136,12 @@ for (const tool of TOOLS) {
   test(`${tool.tool}: an order accepted after its window was closed is offered back, not sold again`, async (t) => {
     const server = shop();
     const storage = browserStorage();
-    let arrive;
-    server.then(async (order) => { await new Promise((resolve) => { arrive = resolve; }); return order(); });
+    const request = held();
+    server.then(request.step);
     const first = await open(t, tool, server, { storage });
     await buy(first, tool);
     first.close();
-    arrive();
+    request.arrive();
     await first.settle();
     assert.equal(server.spent, PRICE);
 
@@ -150,6 +161,7 @@ test('a lost order says what it was for, and is gone once its result is shown', 
   server.then(replyLost);
   await buy(first, COVER);
   assert.match(first.text(), /We could not confirm your last press/);
+  assert.match(first.text(), /Send the same press again to find out/);
   assert.match(first.text(), new RegExp(WORDS));
   await first.press(AGAIN);
   await first.tick();
@@ -180,7 +192,7 @@ for (const [name, answer] of Object.entries({
   });
 }
 
-for (const [code, status] of [['insufficient_balance', 402], ['concurrency_limit', 409], ['quote_expired', 409], ['rate_limited', 429], ['plan_unavailable', 503]]) {
+for (const [code, status] of [['insufficient_balance', 402], ['concurrency_limit', 409], ['quote_expired', 409], ['rate_limited', 429], ['plan_unavailable', 503], ['model_unavailable', 503], ['format_unavailable', 503], ['provider_admission_paused', 503]]) {
   test(`an order the server turned down (${code}) is not kept, and its old price is taken off`, async (t) => {
     const server = shop();
     const storage = browserStorage();
@@ -195,7 +207,7 @@ for (const [code, status] of [['insufficient_balance', 402], ['concurrency_limit
 }
 
 // The first request can still be running when the repeat is answered, so a refusal that may pass proves nothing about it.
-for (const [code, status] of [['source_duration_unavailable', 400], ['insufficient_balance', 402], ['concurrency_limit', 409], ['rate_limited', 429], ['unauthenticated', 401], ['music_cover_unavailable', 404], ['plan_unavailable', 503]]) {
+for (const [code, status] of [['source_duration_unavailable', 400], ['insufficient_balance', 402], ['concurrency_limit', 409], ['rate_limited', 429], ['unauthenticated', 401], ['account_changed', 409], ['source_unavailable', 400], ['music_cover_unavailable', 404], ['plan_unavailable', 503]]) {
   test(`a lost order outlives a repeat answered ${code}`, async (t) => {
     const server = shop();
     const storage = browserStorage();
@@ -213,7 +225,7 @@ for (const [code, status] of [['source_duration_unavailable', 400], ['insufficie
   });
 }
 
-for (const [code, status] of [['quote_expired', 409], ['revision_conflict', 409], ['not_found', 404]]) {
+for (const [code, status] of [['quote_expired', 409], ['quote_stale', 409], ['revision_conflict', 409], ['source_changed', 409], ['not_found', 404]]) {
   test(`a repeat answered ${code} can never be bought, so the form comes back`, async (t) => {
     const server = shop();
     const storage = browserStorage();
@@ -226,6 +238,88 @@ for (const [code, status] of [['quote_expired', 409], ['revision_conflict', 409]
     assert.ok(view.canPress(COVER.review));
   });
 }
+
+test('a late refusal of the first press does not end an order that was sent again', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  const first = held(refuse('rate_limited', 429));
+  const repeat = held();
+  server.then(first.step, repeat.step);
+  const one = await open(t, COVER, server, { storage });
+  await buy(one, COVER);
+  one.close();
+  const two = await open(t, COVER, server, { storage });
+  await two.press(AGAIN);
+  first.arrive();
+  await one.settle();
+  two.close();
+  repeat.arrive();
+  await two.settle();
+  assert.equal(server.spent, PRICE);
+
+  const later = await open(t, COVER, server, { storage });
+  await tryAgain(later, COVER);
+  assert.equal(server.spent, PRICE, 'credits spent');
+});
+
+test('an order sent again is kept again, even after another window dropped it', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  const repeat = held();
+  server.then(neverArrives, neverArrives, repeat.step);
+  const one = await open(t, COVER, server, { storage });
+  await buy(one, COVER);
+  const two = await open(t, COVER, server, { storage });
+  await two.press(AGAIN);
+  await two.press('Start over');
+  await one.press(AGAIN);
+  one.close();
+  repeat.arrive();
+  await one.settle();
+
+  const later = await open(t, COVER, server, { storage });
+  await tryAgain(later, COVER);
+  assert.equal(server.spent, PRICE, 'credits spent');
+});
+
+test('a late refusal of a dropped order leaves the order that replaced it alone', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  const dropped = held(refuse('rate_limited', 429));
+  server.then(dropped.step, neverArrives, replyLost);
+  const one = await open(t, COVER, server, { storage });
+  await buy(one, COVER);
+  const two = await open(t, COVER, server, { storage });
+  await two.press(AGAIN);
+  await two.press('Start over');
+  await buy(two, COVER);
+  two.close();
+  dropped.arrive();
+  await one.settle();
+
+  const later = await open(t, COVER, server, { storage });
+  await tryAgain(later, COVER);
+  assert.equal(server.spent, PRICE, 'credits spent');
+});
+
+test('a window still showing a dropped order shows the newer one instead of pushing it out', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  server.then(neverArrives, neverArrives, replyLost);
+  const one = await open(t, COVER, server, { storage });
+  await buy(one, COVER);
+  const two = await open(t, COVER, server, { storage });
+  await two.press(AGAIN);
+  await two.press('Start over');
+  await buy(two, COVER, 'Loud punk');
+  two.close();
+
+  await one.press(AGAIN);
+  assert.equal(server.sent.length, 3, 'the old order is not sent');
+  assert.match(one.text(), /Loud punk/);
+  await one.press(AGAIN);
+  assert.equal(server.spent, PRICE, 'credits spent');
+});
 
 test('a second window sends nothing while an order waits, and shows that order instead of its own', async (t) => {
   const server = shop();
@@ -273,12 +367,84 @@ test('signing out takes the words of a lost order out of this browser and keeps 
   assert.equal(server.spent, PRICE);
 });
 
+test('a press that never left this browser is not kept as an order, and a repeat that never left keeps the one before', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  const view = await open(t, COVER, server, { storage });
+  server.signedOut = true;
+  await buy(view, COVER);
+  assert.equal(storage.length, 0);
+  assert.equal(view.canPress(AGAIN), false);
+
+  server.signedOut = false;
+  server.then(replyLost);
+  await buy(view, COVER);
+  server.signedOut = true;
+  await view.press(AGAIN);
+  assert.doesNotMatch(view.text(), FALSE_CLAIM);
+  server.signedOut = false;
+  await view.press(AGAIN);
+  assert.equal(server.spent, PRICE);
+});
+
+test('a repeat on its way cannot be sent again or given up', async (t) => {
+  const server = shop();
+  const view = await open(t, COVER, server);
+  const repeat = held();
+  server.then(neverArrives, neverArrives, repeat.step);
+  await buy(view, COVER);
+  await view.press(AGAIN);
+  await view.press(AGAIN);
+  assert.equal(view.canPress(/^Checking/), false);
+  assert.equal(view.canPress('Start over'), false);
+  assert.doesNotMatch(view.text(), /No clear answer yet/);
+  repeat.arrive();
+  await view.settle();
+  assert.equal(server.spent, PRICE);
+});
+
 test('an order this browser cannot keep is not sent, and the window says why', async (t) => {
   const server = shop();
-  const view = await open(t, COVER, server, { storage: browserStorage({ blocked: true }) });
+  const view = await open(t, COVER, server, { storage: browserStorage({ limit: 0 }) });
   await buy(view, COVER);
   assert.equal(server.sent.length, 0);
   assert.match(view.text(), /Allow site storage and try again/);
+});
+
+test('an order whose words do not fit in this browser leaves nothing behind that looks sent', async (t) => {
+  const server = shop();
+  const storage = browserStorage({ limit: 400 });
+  const view = await open(t, COVER, server, { storage });
+  await buy(view, COVER, 'la '.repeat(200));
+  assert.equal(server.sent.length, 0);
+  assert.equal((await open(t, COVER, server, { storage })).canPress(AGAIN), false);
+});
+
+test('a repeat this browser cannot keep is not sent, and can be tried again', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  const view = await open(t, COVER, server, { storage });
+  server.then(replyLost);
+  await buy(view, COVER);
+  storage.limit = 0;
+  await view.press(AGAIN);
+  assert.equal(server.sent.length, 1);
+  assert.match(view.text(), /Allow site storage and try again/);
+  storage.limit = Infinity;
+  await view.press(AGAIN);
+  assert.equal(server.spent, PRICE);
+  assert.doesNotMatch(view.text(), /Allow site storage/);
+});
+
+test('the keyboard is moved to the notice each time it has something new to say', async (t) => {
+  const server = shop();
+  const view = await open(t, COVER, server);
+  server.then(replyLost, neverArrives);
+  await buy(view, COVER);
+  assert.equal(view.focused(), 'We could not confirm your last press');
+  await view.press(AGAIN);
+  assert.match(view.text(), /No clear answer yet/);
+  assert.equal(view.focused(), 'We could not confirm your last press');
 });
 
 test('a person is never stuck behind an order with no clear answer', async (t) => {
@@ -291,6 +457,7 @@ test('a person is never stuck behind an order with no clear answer', async (t) =
   await view.press(AGAIN);
   view.answer(false);
   await view.press('Start over');
+  assert.match(view.asked(), /you will pay for a second one/);
   assert.ok(view.canPress(AGAIN), 'a second thought keeps the order');
   view.answer(true);
   await view.press('Start over');
