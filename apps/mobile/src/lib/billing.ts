@@ -76,6 +76,8 @@ export function parsePackCatalog(value: unknown): PackCatalogRow[] {
 /** The tier we point people to (owner, 2026-11-16): every tier costs about the same per credit, so the middle one is recommended. */
 export const RECOMMENDED_GENERATION_PLAN: GenerationPlan = 'starter';
 export const isRecommendedTier = (plan: Pick<DisplayPackage, 'generationPlan'>): boolean => plan.generationPlan === RECOMMENDED_GENERATION_PLAN;
+/** The recommended tier leads every phone list of AI Generation plans; the others keep their order. */
+export const recommendedFirst = <T extends Pick<DisplayPackage, 'generationPlan'>>(plans: readonly T[]): T[] => [...plans].sort((a, b) => Number(isRecommendedTier(b)) - Number(isRecommendedTier(a)));
 /** The one plan with the Recommended badge: that tier paid yearly (owner, 2027-01-01). */
 export const isRecommendedPlan = (plan: Pick<DisplayPackage, 'generationPlan' | 'interval'>): boolean => isRecommendedTier(plan) && plan.interval === 'year';
 

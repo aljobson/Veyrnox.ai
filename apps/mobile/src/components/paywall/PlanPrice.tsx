@@ -13,15 +13,20 @@ const ROLL_PT = 14;
 const SMALLEST_PRICE_SCALE = 0.4;
 const LARGE_TEXT = 1.6;
 
-/** The store's price as the biggest words, with its renewal period small beside it in the order each language uses. */
+/** The store's price as the biggest words, with its renewal period small beside it in the order each language uses.
+ *  At large text sizes each part has a line of its own, because a shared line would split the amount between digits. */
 export function StorePrice({ price, interval, size = 'display', ink }: { price: string; interval: Interval; size?: 'display' | 'title1' | 'title2'; ink?: ColorValue }) {
     const styles = useThemedStyles(sheets);
-    const lines = useWindowDimensions().fontScale >= LARGE_TEXT ? 2 : 1;
+    const stack = useWindowDimensions().fontScale >= LARGE_TEXT;
     const whole = t(CADENCE_COPY[interval].offerPrice, { price });
     const at = whole.indexOf(price);
     const parts = at < 0 ? ['', whole, ''] : [whole.slice(0, at), price, whole.slice(at + price.length)];
-    const period = [styles.period, ink ? { color: ink } : null];
-    return <Text variant={size} accessibilityRole="text" maxFontSizeMultiplier={0} numberOfLines={lines} adjustsFontSizeToFit minimumFontScale={SMALLEST_PRICE_SCALE} style={[styles.price, ink ? { color: ink } : null]}>
+    const period = [styles.period, ink ? { color: ink } : null], amount = [styles.price, ink ? { color: ink } : null];
+    const fitted = { maxFontSizeMultiplier: 0, numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: SMALLEST_PRICE_SCALE } as const;
+    if (stack) return <View accessible accessibilityRole="text" accessibilityLabel={whole}>
+        {parts.map((part, index) => part.trim() ? <Text key={index} {...fitted} variant={index === 1 ? size : 'callout'} style={index === 1 ? amount : period}>{part.trim()}</Text> : null)}
+    </View>;
+    return <Text variant={size} accessibilityRole="text" {...fitted} style={amount}>
         {parts[0] ? <Text maxFontSizeMultiplier={0} variant="callout" style={period}>{parts[0]}</Text> : null}
         {parts[1]}
         {parts[2] ? <Text maxFontSizeMultiplier={0} variant="callout" style={period}>{parts[2]}</Text> : null}

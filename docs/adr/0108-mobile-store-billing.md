@@ -346,3 +346,14 @@ Known limits:
 - The reminder lives on the phone that saw the trial. Deleting the app or turning notifications off loses it, and a cancellation is noticed only the next time the app reads the store's record. So its text says how to avoid the charge, not that a charge is certain.
 - The date of the charge is counted from now on the phone. The store's own sheet shows the exact one.
 - The store's test trials last minutes, so no reminder is set for them.
+
+## Amendment 27 (2027-01-02): the trial is named on the Credits cards, and the recommended plan leads every list
+
+A look at the new screens on a real iPhone found three faults, and checking the fix at the largest text size found a fourth. Two of the four came from amendment 26.
+
+- **The trial on each card.** Amendment 26 took the trial line off the Credits cards, so the page first named the trial below three full cards. Each card the store offers a trial on now says it right under its price. What the trial credits are is said in the day by day steps once a plan with a trial is chosen, and on the cards until then.
+- **One order.** Credits, the plan sheet and the signed-out price list now show Starter, Lite, Plus, as the locked screen does. `recommendedFirst` in `src/lib/billing.ts` sets the order for all of them. The website keeps Lite, Starter, Plus.
+- **Room in the period buttons.** The three lines on Yearly touched the edge of the button, on Credits and on the locked screen. Both now keep 8 points above and below.
+- **The price at large text.** From 1.6 times the normal text size, a price could split between its digits. The amount and the period now have a line each there, and each shrinks to fit.
+
+No price, product, trial or purchase step changes.
