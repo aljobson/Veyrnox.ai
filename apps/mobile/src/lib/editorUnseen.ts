@@ -82,7 +82,8 @@ function coveredClips(timeline: Timeline, shapes: ClipShapes): [string, Stretch]
     return points.slice(1).flatMap((to, index) => {
         const from = points[index], first = sequenceLayers(timeline, from).visuals as Visual[], last = sequenceLayers(timeline, to - 1).visuals as Visual[];
         const fills = first.map((visual, layer) => fillsFrame(visual, timeline, shapes, canvas) && !!last[layer] && fillsFrame(last[layer], timeline, shapes, canvas));
-        return first.slice(0, Math.max(0, fills.lastIndexOf(true))).filter(({ clip }) => clip.start <= from && end(clip) >= to).map(({ clip }): [string, Stretch] => [clip.id, { from, to }]);
+        // A picture set behind a person is drawn with that person, so it can lie in front of what comes before them.
+        return first.slice(0, Math.max(0, fills.lastIndexOf(true))).filter(({ clip }) => !clip.behindSubject && clip.start <= from && end(clip) >= to).map(({ clip }): [string, Stretch] => [clip.id, { from, to }]);
     });
 }
 

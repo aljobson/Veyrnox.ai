@@ -18,6 +18,11 @@ test('a clip is unseen for as long as a full picture lies in front of it', () =>
     expect(unseen(film(clip('v1', 0, 300), clip('v2', 100, 50, 2)))).toEqual({ v1: [{ from: 100, to: 150 }] });
     expect(unseen(film(clip('v1', 100, 100), clip('v2', 0, 150, 2), clip('v3', 180, 90, 2)))).toEqual({ v1: [{ from: 100, to: 150 }, { from: 180, to: 200 }] });
 });
+test('a picture set behind a person is drawn with that person, so a clip on a row between them does not cover it', () => {
+    const between = clip('v2', 0, 300), person = clip('v3', 0, 300, 2, { transform: { scale: .5 } });
+    expect(unseen(film(clip('v1', 0, 300), between, person))).toEqual({ v1: [{ from: 0, to: 300 }] });
+    expect(unseen(film(clip('v1', 0, 300, 1, { behindSubject: 'v3' }), between, person))).toEqual({});
+});
 test('two full pictures in a row in front of a clip make one unseen stretch, with no seam between them', () => {
     expect(unseen(film(clip('v1', 0, 300), clip('v2', 50, 50, 2), clip('v3', 100, 50, 2)))).toEqual({ v1: [{ from: 50, to: 150 }] });
 });
@@ -37,7 +42,7 @@ describe('a picture that leaves room around it hides nothing', () => {
     test('when it is small, moved aside or turned a little', () => {
         expect(over({ transform: { scale: .4 } })).toEqual({});
         expect(over({ transform: { x: .7 } })).toEqual({});
-        expect(over({ transform: { rotation: 20 } })).toEqual({});
+        for (const scale of [1, 2]) expect(over({ transform: { scale, rotation: 20 } })).toEqual({});
         expect(over({ transform: { scale: 1.2, x: .55 } })).toEqual(whole);
     });
     test('when it is tall and the film is wide, unless it fills the frame or has a background of its own', () => {
@@ -83,6 +88,17 @@ describe('a picture that can be seen through hides nothing', () => {
         ['behind a person', { behindSubject: 'v1' }], ['always moving', { animation: { in: 'none', out: 'none', duration: 15, combo: 'sway' } }],
         ['moved along a path', { keyframes: [{ frame: 0, x: .5, y: .5, scale: 1, rotation: 0, opacity: 1, easing: 'linear' }, { frame: 90, x: .9, y: .5, scale: 1, rotation: 0, opacity: 1, easing: 'linear' }] }],
     ])('%s', (_, extra) => expect(over(extra)).toEqual({}));
+    test('one that moves away and comes back: in its first and last frame it fills the picture', () => {
+        const path = [.5, .9, .5].map((x, k) => ({ frame: k * 60, x, y: .5, scale: 1, rotation: 0, opacity: 1, easing: 'linear' }));
+        const over = (extra: Partial<Clip>) => unseen(film(clip('v1', 0, 300), clip('v2', 0, 121, 2, extra)));
+        expect(over({ keyframes: path } as Partial<Clip>)).toEqual({});
+        expect(over({ animation: { in: 'none', out: 'none', duration: 30, combo: 'sway' } })).toEqual({});
+        expect(over({})).toEqual({ v1: [{ from: 0, to: 121 }] });
+    });
+    test('a shape drawn in the Editor', () => {
+        const timeline = film(clip('v1', 0, 300), clip('v2', 0, 300, 2));
+        expect(unseen({ ...timeline, media: { ...timeline.media, v2: { ...timeline.media.v2, kind: 'graphic' } } })).toEqual({});
+    });
     test('a see-through clip made on the phone has the size of the film, so a clip like that is never said to hide anything', () => {
         const timeline = film(clip('v1', 0, 300), clip('l-made', 0, 300, 2));
         const sized = (width: number, height: number) => unseen({ ...timeline, media: { ...timeline.media, 'l-made': { ...timeline.media['l-made'], width, height } } });

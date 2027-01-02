@@ -1,5 +1,5 @@
 import { activeEditorMedia, editorSourceTimeSeconds } from './editorPreview';
-import { timelineOf } from './nativeEditorModel';
+import { timelineOf, type Timeline } from './nativeEditorModel';
 
 // Which creation stands for a saved editor project in a list: the first picture or clip on its
 // timeline, then any other media. Returns a job id, or null for an empty project.
@@ -70,4 +70,10 @@ export function projectCover(document: unknown): ProjectCover | null {
         textColor: typeof saved.text_color === 'string' && /^#[0-9a-fA-F]{6}$/.test(saved.text_color) ? saved.text_color : '#FFFFFF',
         background: /^#[0-9a-fA-F]{6}$/.test(timeline.background) ? timeline.background : '#000000',
     };
+}
+
+/** The cover once a delete has closed the film up: it stays the picture that it was, wherever that is now. */
+export function coverAfter<T extends { readonly frame: number }>(cover: T, before: Timeline, after: Timeline): T {
+    const shown = activeEditorMedia(before, cover.frame)?.clip, now = after.video.find(({ id }) => id === shown?.id);
+    return shown && now ? { ...cover, frame: now.start + Math.min(cover.frame - shown.start, now.len - 1) } : cover;
 }

@@ -4,6 +4,7 @@ import { MotionPanel } from './tools/MotionPanel'; import { MaskPanel } from './
 import { useMotionActions } from './tools/useMotionActions'; import { useMaskActions } from './tools/useMaskActions';
 import { captionTextEdit } from '../../lib/editorCaptionEdit';
 import { deletedWith, removeAndClose, shortenedVoice } from '../../lib/editorCloseGap';
+import { coverAfter } from '../../lib/projectCover';
 import { documentProblem } from '../../lib/editorDocumentGate';
 import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
@@ -420,7 +421,8 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         // The advanced view has its own Ripple choice. Everywhere else the film closes up where the clip was.
         const next = advanced ? pruneEmptiedExtraTracks(removeSelections(timeline, targets, ripple), targets.map(target => clipAt(timeline, target)?.trackId))
             : removeAndClose(timeline, targets, { unseen, waveforms: timelineWaveforms, accepts: film => documentProblem(documentWith(film)) === null });
-        if (!applyTimeline(next)) return;
+        const { cover } = document, made = documentWith(next);
+        if (markDocument(cover ? { ...made, cover: coverAfter(cover, timeline, next) } : made).status !== 'accepted') return;
         if (shortenedVoice(timeline, next)) { setProblem(t('editor.musicTrimmed')); setPlacement(value => value + 1); }
         setSelection(null); setSelections([]); };
     const duplicateSelection = () => { const result = duplicateSelections(timeline, selections.length ? selections : selection ? [selection] : [], advanced && ripple === 'all'); if (!result) return;

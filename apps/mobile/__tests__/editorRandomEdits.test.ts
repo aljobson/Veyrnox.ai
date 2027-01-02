@@ -62,7 +62,7 @@ const EDITS: Record<string, Edit> = {
     removeAndClose: (tl, c, r) => {
         const targets = r.chance(.3) && tl.video.length ? [c, { track: 'video' as const, id: r.pick(tl.video).id }] : [c];
         let unsaved = false;
-        const waveforms = tl.seq % 2 ? {} : Object.fromEntries(tl.video.map(({ id }) => [id, []])), accepts = (film: Timeline) => validateSequence(film) === null || !(unsaved = true);
+        const waveforms = tl.seq % 3 ? Object.fromEntries([...tl.video, ...tl.audio].map(({ id }) => [id, tl.seq % 3 === 1 ? [] : [1]])) : {}, accepts = (film: Timeline) => validateSequence(film) === null || !(unsaved = true);
         return { targets: deletedWith(tl, targets), timeline: removeAndClose(tl, targets, { unseen: unseenClips(tl, SHAPES), waveforms, accepts }), unsaved };
     },
     insertSound: (tl, _, r) => insertMediaAt(tl, r.pick(sounds), r.whole(0, framesIn(tl)), undefined, 'next'),
@@ -165,10 +165,13 @@ function deletedBadly(before: Timeline, after: Timeline, { targets, unsaved }: {
     const kept = pairs.filter((pair): pair is typeof pair & { now: Clip } => !!pair.now), of = (kind: Selection['track']) => kept.filter(pair => pair.kind === kind), sounds = of('audio'), pictures = of('video');
     const gone = before.video.filter(picked), seen = shownIn(before), seenGone = gone.filter(clip => seen.includes(clip)), freezes = gone.some(clip => clip.freezeFrame !== undefined), rowOf = (item: Span) => before.tracks.findIndex(({ id }) => id === item.trackId), isLocked = (item: Span) => !!before.tracks[rowOf(item)]?.locked;
     const black = (timeline: Timeline) => uncoveredStretches([{ from: 0, to: lastPicture(timeline) }], shownIn(timeline).map(clip => ({ from: clip.start, to: until(clip) }))).reduce((sum, { from, to }) => sum + to - from, 0);
-    const voice = ({ mediaId }: Clip) => mediaId === 'take', inStepBefore = (sound: Clip) => before.video.some(clip => inStep(sound, clip) === true);
-    // Nothing else lies on the picture that goes, except a song that plays across it: then no black may be left.
-    const clear = (clip: Clip) => !pictures.some(({ was }) => touch(was, clip)) && sounds.every(({ was }) => !touch(was, clip) || was.mediaId === 'song' && !inStepBefore(was) && was.in === 0 && !was.reverse && was.len < 1000 && (was.rate ?? 1) === 1 && !was.speedCurve
-        && uncoveredStretches([{ from: was.start, to: until(was) }], seenGone.map(({ start, len }) => ({ from: start, to: start + len }))).reduce((sum, { from, to }) => sum + to - from, 0) >= 15 && sounds.length === 1 && !before.text.some(({ words }) => words));
+    const voice = ({ mediaId }: Clip) => mediaId === 'take' || before.media[mediaId!].kind === 'video', inStepBefore = (sound: Clip) => before.video.some(clip => inStep(sound, clip) === true);
+    // Short, and not a piece of something longer. One that lies across a cut belongs to the cut, and may play over anything.
+    const effect = (sound: Clip) => sound.len <= 60 && !voice(sound) && !before.audio.some(other => other.mediaId === sound.mediaId && sourceFrame(other, 0) !== sourceFrame(sound, 0));
+    const off = (sound: Clip) => uncoveredStretches([{ from: sound.start, to: until(sound) }], seenGone.map(({ start, len }) => ({ from: start, to: start + len }))).reduce((sum, { from, to }) => sum + to - from, 0);
+    // Nothing else lies on the picture that goes, except a song that plays across it or an effect on a cut: then no black may be left.
+    const clear = (clip: Clip) => !pictures.some(({ was }) => touch(was, clip)) && sounds.every(({ was }) => !touch(was, clip) || effect(was) && off(was) >= was.len / 4 || was.mediaId === 'song' && !inStepBefore(was) && was.in === 0 && !was.reverse && was.len < 1000 && (was.rate ?? 1) === 1 && !was.speedCurve
+        && off(was) >= 15 && sounds.filter(({ was }) => !effect(was)).length === 1 && !before.text.some(({ words }) => words));
     if (!freezes && seenGone.length && seenGone.every(clear) && shownIn(before).some(clip => !picked(clip)) && !pairs.some(({ was }) => isLocked(was)) && black(after) > black(before)) return 'leaves a gap where nothing is left';
     const moved = kept.some(({ was, now }) => was.start !== now.start || was.len !== now.len);
     if (pairs.length !== kept.length && !moved && !gone.length) return 'loses something with a sound or a title';
@@ -190,7 +193,7 @@ function deletedBadly(before: Timeline, after: Timeline, { targets, unsaved }: {
     // Words that a recording says stay where it says them.
     if (sounds.some(({ was: s0, now: s1 }) => voice(s0) && of('text').some(({ was: t0, now: t1 }) => touch(s0, t0) && t0.start >= s0.start && until(t0) <= until(s0) && !gone.some(clip => touch(clip, t0)) && s1.start > 0 && t0.start - s0.start !== t1.start - s1.start))) return 'parts a recording and its captions';
     const together = (a: Span, b: Span) => Math.max(0, Math.min(until(a), until(b)) - Math.max(a.start, b.start));
-    if (sounds.some(({ was: a0, now: a1 }, k) => sounds.slice(k + 1).some(({ was: b0, now: b1 }) => together(a1, b1) - together(a0, b0) >= (inStepBefore(a0) || inStepBefore(b0) ? 60 : 15)))) return 'plays two sounds at once';
+    if (sounds.some(({ was: a0, now: a1 }, k) => sounds.slice(k + 1).some(({ was: b0, now: b1 }) => !effect(a0) && !effect(b0) && together(a1, b1) - together(a0, b0) >= (inStepBefore(a0) || inStepBefore(b0) ? 60 : 15)))) return 'plays two sounds at once';
     if ((['video', 'text'] as const).some(kind => of(kind).some(({ was: a0, now: a1 }, k, all) => all.slice(k + 1).some(({ was: b0, now: b1 }) => a1.trackId === b1.trackId && touch(a1, b1) && !(touch(a0, b0) && a0.trackId === b0.trackId))))) return 'puts a clip on another one';
     return null;
 }

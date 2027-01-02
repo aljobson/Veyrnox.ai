@@ -154,6 +154,10 @@ describe('only the clip goes while its time is still needed by a sound', () => {
         const pieces = silently(THREE).map(piece => ({ ...piece, mediaId: 'film1', in: piece.start })), film = { video: pieces, audio: [clip('a1', [0, 240], { mediaId: 'film1' })] };
         expect(after(film, 'v2')).toEqual(only(film, 'v2'));
     });
+    test('taken out of a video, once its picture is gone too', () => {
+        const film = { video: PHOTOS, audio: [clip('a1', [0, 240], { mediaId: 'film9' })] };
+        for (const id of ['v2', 'v3']) expect(after(film, id)).toEqual(only(film, id));
+    });
     test('that was put on the clip and nowhere else, until that is deleted too', () => {
         const film = { video: PHOTOS, audio: [take('a1', [90, 60])] };
         expect(after(film, 'v2')).toEqual(only(film, 'v2'));
@@ -180,6 +184,15 @@ describe('only the clip goes while its time is still needed by a sound', () => {
         const blink = { video: [PHOTOS[0], { ...PHOTOS[1], len: 10 }, { ...PHOTOS[2], start: 100 }], audio: [voice('a1', [0, 190])] };
         expect(after(blink, 'v2')).toEqual(only(blink, 'v2'));
     });
+    test('and an older gap closes too, once the last sound on it is deleted', () => {
+        const film = { video: [THREE[0], THREE[2]], audio: [take('a1', [95, 20]), take('a2', [125, 20])] };
+        expect(after({ ...film, audio: [take('a1', [105, 20])] }, 'a1')).toEqual({ v1: [0, 90], v3: [90, 90] });
+        expect(after(film, 'a1 a2')).toEqual({ v1: [0, 90], v3: [90, 90] });
+        expect(after(film, 'a1')).toEqual({ v1: [0, 90], v3: [130, 90], a2: [105, 20] });
+        // What the deleted sound played under the pictures beside the gap stays.
+        expect(after({ ...film, audio: [take('a1', [80, 40]), film.audio[1]] }, 'a1')).toEqual({ v1: [0, 90], v3: [120, 90], a2: [95, 20] });
+        expect(after({ ...film, audio: [film.audio[0], take('a2', [125, 40])] }, 'a2')).toEqual({ v1: [0, 90], v3: [125, 90], a1: [95, 20] });
+    });
     test('but deleting a sound closes nothing else: not a gap that it only played across, nor one with words on it', () => {
         const gap = [THREE[0], THREE[2]], across = { video: gap, audio: [clip('a1', [0, 240])] }, title = { video: gap, audio: [take('a1', [90, 60])], text: [words('t1', [95, 50])] };
         expect(after(across, 'a1')).toEqual(only(across, 'a1'));
@@ -205,6 +218,18 @@ describe('a voice is told from music by its captions', () => {
         expect(after(spoken, 'v2', LOUD)).toEqual(only(spoken, 'v2'));
         expect(after({ audio: [clip('a1', [0, 240])], text: captions }, 'v2', LOUD)).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 180], ...closed });
     });
+    test('and when it is not known yet that the pictures have any sound, as with a clip from the Library, or their sound is silence', () => {
+        const film = { audio: [clip('a1', [0, 240])], text: captions };
+        for (const levels of [[], [0, 0]]) expect(after(film, 'v2', { waveforms: { v1: levels, v2: levels, v3: levels } })).toEqual(only(film, 'v2'));
+        expect(after(film, 'v2')).toEqual(only(film, 'v2'));
+    });
+    test('and when they were translated, typed or imported, as long as it is not a song that was cut to fit', () => {
+        const translated = captions.map(text => ({ ...text, wordsEstimated: true })), plain = captions.map(({ id, start, len }) => typed(id, [start, len]));
+        for (const text of [translated.slice(0, 2), plain.slice(0, 2)]) { const film = { video: PHOTOS, audio: [take('a1', [0, 170])], text }; expect(after(film, 'v2')).toEqual(only(film, 'v2')); }
+        expect(after({ video: PHOTOS, audio: [clip('a1', [0, 240])], text: plain }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 180], ...closed });
+        // A title says nothing about who speaks.
+        expect(after({ video: PHOTOS, audio: [take('a1', [0, 170])], text: [words('t1', [10, 60])] }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 170], t1: [10, 60] });
+    });
     test('and from longer music under it', () => {
         const film = { audio: [clip('a1', [0, 240]), clip('a2', [5, 230], { trackId: 'audio-1' })], text: captions, tracks: { 'audio-1': {} } };
         expect(after(film, 'v2', SILENT)).toEqual(only(film, 'v2'));
@@ -216,10 +241,10 @@ describe('a voice is told from music by its captions', () => {
         expect(after(film, 'v2 a2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 90], a3: [90, 90], ...closed });
     });
     test('but music under clips that talk is not the voice, from whatever row they talk', () => {
-        const music = clip('a9', [0, 240], { trackId: 'audio-1' }), tracks = { 'audio-1': {} }, pictures = silently(THREE);
-        expect(after({ video: pictures, audio: [...pictures.map((picture, k) => taken(`a${k + 1}`, picture)), music], text: captions, tracks }, 'v2 a2')).toMatchObject({ a9: [0, 180], ...closed });
+        const music = clip('a9', [0, 240], { trackId: 'audio-1' }), tracks = { 'audio-1': {} }, pictures = silently(THREE), talk = { waveforms: { a1: [1], a2: [1], a3: [1], v4: [1], v5: [1] } };
+        expect(after({ video: pictures, audio: [...pictures.map((picture, k) => taken(`a${k + 1}`, picture)), music], text: captions, tracks }, 'v2 a2', talk)).toMatchObject({ a9: [0, 180], ...closed });
         // A talking clip on a hidden row is still heard.
-        expect(after({ video: [...PHOTOS, clip('v4', [0, 90], row2), clip('v5', [150, 90], row2)], audio: [music], text: [captions[0], captions[2]], tracks: { ...tracks, 'video-1': { hidden: true } } }, 'v2')).toMatchObject({ a9: [0, 180], ...closed });
+        expect(after({ video: [...PHOTOS, clip('v4', [0, 90], row2), clip('v5', [150, 90], row2)], audio: [music], text: [captions[0], captions[2]], tracks: { ...tracks, 'video-1': { hidden: true } } }, 'v2', talk)).toMatchObject({ a9: [0, 180], ...closed });
     });
     test('and neither is a sound that is not heard', () => {
         const film = { audio: [clip('a1', [0, 240])], text: captions };
@@ -259,7 +284,7 @@ describe('music and effects', () => {
         expect(after({ audio: [clip('a1', [0, 120]), clip('a2', [145, 95])] }, 'v2')).toMatchObject({ a1: [0, 85], a2: [85, 95] });
     });
     test('a sound that plays to its own end stays whole, or the gap stays', () => {
-        for (const audio of [[take('a1', [0, 240])], [take('a1', [0, 200])], [take('a1', [0, 120]), take('a2', [150, 30])], [take('a1', [120, 60]), take('a2', [180, 30])], [take('a1', [20, 250])]]) {
+        for (const audio of [[take('a1', [0, 240])], [take('a1', [0, 200])], [take('a1', [0, 120]), take('a2', [150, 70])], [take('a1', [115, 65]), take('a2', [180, 65])], [take('a1', [20, 250])]]) {
             const film = { video: PHOTOS, audio };
             expect(after(film, 'v2')).toEqual(only(film, 'v2'));
         }
@@ -282,6 +307,12 @@ describe('music and effects', () => {
         expect(after(film, 'v3')).toEqual(only(film, 'v3'));
         expect(after(film, 'v1 v3')).toEqual({ v2: [0, 150], v4: [300, 150], a1: [160, 280] });
     });
+    test('nor does an older gap beside it', () => {
+        const film = { video: [PHOTOS[0], PHOTOS[1], { ...PHOTOS[2], start: 200 }], audio: [take('a1', [152, 16]), take('a2', [170, 125])] };
+        expect(after(film, 'v2 a1')).toEqual({ v1: [0, 90], v3: [140, 90], a2: [110, 125] });
+        // Where both close they are one stretch: this sound began well before the next clip, not just before it.
+        expect(after({ ...film, audio: [film.audio[0], take('a2', [140, 85])] }, 'v2 a1')).toEqual({ v1: [0, 90], v3: [90, 90], a2: [90, 85] });
+    });
     test('the first piece of a song gives way once the second is deleted too', () => {
         expect(after({ audio: [clip('a1', [10, 190]), clip('a2', [200, 40], { in: 190 })] }, 'v1 a2')).toEqual({ v2: [0, 60], v3: [60, 90], a1: [0, 110] });
     });
@@ -292,15 +323,32 @@ describe('music and effects', () => {
     test('one that began on the deleted clip begins where that was, whole while there is room', () => {
         for (const sound of [take('a1', [120, 80]), clip('a1', [120, 80])]) expect(after({ audio: [sound] }, 'v2')).toMatchObject({ a1: [90, 80] });
     });
+    test('a sound taken out of a picture still begins as long before it as it did', () => {
+        const [v1, v2, v3] = silently(THREE), film = { video: [v1, v2, { ...v3, in: 100 }], audio: [clip('a3', [120, 120], { mediaId: 'film3', in: 70 })] };
+        expect(after(film, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a3: [60, 120] });
+    });
     test('one that begins just before a later clip still does', () => {
         for (const sound of [take('a1', [140, 60]), clip('a1', [140, 100])]) expect(after({ audio: [sound] }, 'v2')).toMatchObject({ v3: [90, 90], a1: [80, sound.len] });
         const [first] = remove(project({ audio: [take('a1', [80, 60])] }), 'v1').audio;
         expect([first.start, first.len, first.in]).toEqual([0, 50, 10]);
     });
+    test.each([[135, 30], [138, 30], [132, 30], [120, 60]])('a short effect on every cut stays on its cut, and two may play at once (%i, %i)', (start, len) => {
+        const film = { video: inARow(4), audio: [0, 1, 2].map(k => take(`a${k + 5}`, [start + k * 150, len])) };
+        expect(after(film, 'v2')).toEqual({ v1: [0, 150], v3: [150, 150], v4: [300, 150], a5: [start, len], a6: [start, len], a7: [start + 150, len] });
+        expect(after(film, 'v4')).toEqual({ v1: [0, 150], v2: [150, 150], v3: [300, 150], a5: [start, len], a6: [start + 150, len], a7: [start + 300, len] });
+    });
+    test('but a short piece of a longer sound is not an effect, so it never lies over the next piece', () => {
+        const pieces = { video: inARow(3), audio: [take('a5', [110, 50]), take('a6', [290, 50])].map((piece, k) => ({ ...piece, mediaId: 'take100', in: k * 50 })) };
+        expect(after(pieces, 'v2')).toEqual(only(pieces, 'v2'));
+    });
+    test('and neither does one keep the gap under the end or the start of a longer sound', () => {
+        expect(after({ video: inARow(3), audio: [take('a5', [60, 140]), take('a6', [285, 30])] }, 'v2')).toEqual({ v1: [0, 150], v3: [150, 150], a5: [60, 140], a6: [135, 30] });
+        expect(after({ video: inARow(3), audio: [take('a5', [135, 30]), take('a6', [300, 100])] }, 'v2')).toEqual({ v1: [0, 150], v3: [150, 150], a5: [135, 30], a6: [150, 100] });
+    });
     test('two sounds that lay over each other do so for no longer than before', () => {
         const film = { video: PHOTOS, audio: [take('a1', [60, 80]), take('a2', [120, 80])] };
         expect(after(film, 'v2')).toEqual(only(film, 'v2'));
-        expect(after({ video: PHOTOS, audio: [clip('a1', [60, 80]), take('a2', [120, 50])] }, 'v2')).toMatchObject({ v3: [90, 90], a1: [60, 50], a2: [90, 50] });
+        expect(after({ video: PHOTOS, audio: [clip('a1', [60, 80]), take('a2', [120, 70])] }, 'v2')).toMatchObject({ v3: [90, 90], a1: [60, 50], a2: [90, 70] });
     });
 });
 
