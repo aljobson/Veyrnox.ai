@@ -52,9 +52,10 @@ test('the start model is the fastest measured one, a tie goes to the lower price
   const images = [row('new-cheap-image', 'image', 1), row('seedream-4', 'image', 5), row('flux-2-pro', 'image', 8), row('nano-banana-kie', 'image', 5)];
   assert.equal(starterModel(images, 'image').id, 'nano-banana-kie', 'tied with flux-2-pro, and costs less');
   assert.equal(starterModel(images.slice(0, 3), 'image').id, 'flux-2-pro', 'speed beats price');
-  const videos = [row('new-cheap-video', 'video', 2), row('kling-2.6-pro-kie', 'video', 20), row('hailuo-02-kie', 'video', 47), row('veo-3.1-lite-kie', 'video', 23)];
+  const videos = [row('new-cheap-video', 'video', 2), row('kling-2.6-pro-kie', 'video', 20), row('seedance-2.0-fast', 'video', 101), row('veo-3.1-lite-kie', 'video', 23)];
   assert.equal(starterModel(videos, 'video').id, 'veo-3.1-lite-kie');
-  assert.equal(starterModel(videos.slice(0, 3), 'video').id, 'hailuo-02-kie', 'a dearer model wins when it is faster');
+  assert.equal(starterModel(videos.slice(0, 3), 'video').id, 'seedance-2.0-fast', 'a dearer model wins when it is faster');
+  assert.equal(starterModel([row('muse-video-2', 'video', 23), row('veo-3.1-lite-kie', 'video', 23)], 'video').id, 'veo-3.1-lite-kie');
   assert.equal(starterModel([images[0], row('b', 'image', 3)], 'image').id, 'new-cheap-image');
 });
 

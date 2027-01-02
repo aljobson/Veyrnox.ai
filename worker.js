@@ -55,10 +55,9 @@ import { sweepCrun } from './lib/crunSweep.js';
 import { sweepCrunSunoMusic } from './lib/crunSunoSweep.js';
 import { cleanupMusicSecondTakes } from './lib/musicSecondTakeCopy.js';
 import { runCrunDispatch } from './lib/crunDispatch.js';
-import { runMusicVideoDispatch } from './lib/musicVideoDispatch.js';
+import { runMusicVideoSteps } from './lib/musicVideoSteps.js';
 import { sweepMusicVideoKie } from './lib/musicVideoKie.js';
-import { runMusicVideoJoins } from './lib/musicVideoJoin.js';
-import { runMusicVideoLipSync, reapStagedLipSyncAudio } from './lib/musicVideoLipSync.js';
+import { reapStagedLipSyncAudio } from './lib/musicVideoLipSync.js';
 import { sweepHiggsfield } from './lib/higgsfieldSweep.js';
 import { reapAssets } from './lib/assetReap.js';
 import { runtimeDeps, runtimeKeys } from './lib/autoShortRuntime.js';
@@ -85,6 +84,8 @@ import { musicDispatchSchemaEnabled } from './lib/musicRuntime.js';
 // ADR-0387: second-take copying stops this long after the tick's scheduled time,
 // leaving 15 s before the next minute tick. Our own budget, not a platform limit.
 const SECOND_TAKE_TICK_BUDGET_MS = 45_000;
+// Music Video steps keep looking for work this long after the tick's scheduled time; the next tick then takes over.
+const MUSIC_VIDEO_TICK_BUDGET_MS = 55_000;
 
 export default {
     async fetch(request, env, ctx) {
@@ -159,9 +160,7 @@ export default {
                 cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
                 r2cfg: r2EnvFrom(env), apiKey: env.BYTEPLUS_API_KEY,
             }).then((out) => { if (out.checked) console.error('[byteplus-sweep]', JSON.stringify(out)); return out; }), env),
-            runMusicVideoJoins(env).catch(() => { console.error('[music-video-join] failed'); return { ok: false }; }),
-            runMusicVideoLipSync(env).catch(() => { console.error('[music-video-finish] failed'); return { ok: false }; }),
-            runMusicVideoDispatch(env).catch(() => { console.error('[music-video-dispatch] failed'); return { ok: false }; }),
+            runMusicVideoSteps(env, { until: tickStart + MUSIC_VIDEO_TICK_BUDGET_MS }),
             // Kie calls back when a shot is ready; this settles the ones whose callback was lost. It never submits.
             sweepMusicVideoKie({
                 cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },

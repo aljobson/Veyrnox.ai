@@ -6909,6 +6909,7 @@ export default {
   "credits.planDetails.failed": "प्लान के क्रेडिट लोड नहीं हो सके। अपना कनेक्शन जाँचकर फिर कोशिश करें।",
   "credits.planDetails.retry": "फिर कोशिश करें",
   "job.patient": "कृपया धैर्य रखें। अच्छे नतीजों में थोड़ा समय लगता है।",
+  "job.slow": "इसमें सामान्य से अधिक समय लग रहा है। आम तौर पर लगभग {minutes} मिनट लगते हैं।",
   "job.progressLabel": "बनाने की प्रगति",
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes} मिनट {seconds} सेकंड",

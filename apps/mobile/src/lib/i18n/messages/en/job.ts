@@ -34,6 +34,7 @@ export default {
     'job.holdToDeleteHint': "Press and hold to delete this creation for good. Letting go early cancels.",
     'job.holdToDeleteTap': "Keep holding the button to delete this creation.",
     'job.patient': "Please be patient. Good results take a little time.",
+    'job.slow': "Taking longer than usual. It usually takes about {minutes} min.",
     'job.progressLabel': "Generation progress",
     'job.percent': "{percent}%",
     'job.elapsedMinutes': "{minutes} min {seconds} s",

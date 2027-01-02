@@ -1,4 +1,4 @@
-import { speedRank } from './measuredModelSpeed.mjs';
+import { fasterFirst, speedRank } from './measuredModelSpeed.mjs';
 import { DEFAULT_CREATE_EXCLUDED_IDS, PHOTO_EDIT_IDS } from './tools.js';
 
 export const CREATE_GOALS = [
@@ -92,6 +92,7 @@ export function starterVideoModel(models) {
     .filter(canStartFromPrompt)
     .sort((a, b) => (
       defaultLengthCredits(a) - defaultLengthCredits(b)
+      || fasterFirst(a, b)
       || String(a.name || a.id).localeCompare(String(b.name || b.id))
       || String(a.id).localeCompare(String(b.id))
     ))[0] || null;

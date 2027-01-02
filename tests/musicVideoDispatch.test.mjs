@@ -301,13 +301,6 @@ test('a shot discovered through its Crun route fails and refunds through real co
     }
 });
 
-test('minute Worker invokes dispatch outside the supplier condition with its own catch', () => {
-    const source = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
-    const start = source.indexOf('runMusicVideoDispatch(env).catch(');
-    assert.ok(start > source.indexOf("event.cron === '* * * * *'"));
-    assert.ok(start < source.indexOf("...(env.CRUN_ENABLED === 'true' ? [sweepCrun("));
-});
-
 test('an HTTP 505 refusal sends the shot once and ends the run, even when more shots wait', async (t) => {
     let sent = 0, claims = 0; const records = [];
     t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json({ code: 505, message: 'PRIVATE' }, { status: 505 }); });

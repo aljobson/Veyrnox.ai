@@ -19,6 +19,7 @@ import { start as startMontage, parentRef as montageRef } from '../../lib/montag
 import { montageDeps, runtimeConfig as montageConfig } from '../../lib/montageRuntime.js';
 import { BRIEF_RE } from '../../lib/montagePlan.js';
 import { submitCrunAtBoundary } from '../../lib/crunSubmitBoundary.js';
+import { crunCallbackUrl } from '../../lib/crunCallback.js';
 
 const PROVIDERS = {
     fal: {
@@ -52,8 +53,8 @@ const PROVIDERS = {
         check: (_record, modelRow, inputs) => byteplus.buildRequest(modelRow.provider_endpoint, inputs),
         submit: (job, _record, apiKey) => byteplus.submitTask(job, { apiKey }),
     },
-    // Crun (ADR-0256 phase 5): polling only (no signed callback), so a job is accepted only when R2 is
-    // configured for the sweep to copy the 14-day output into. Off unless CRUN_ENABLED is exactly "true"
+    // Crun (ADR-0256 phase 5): found by polling; its callback (ADR-0382 amendment 1) only makes us look sooner. A job is
+    // accepted only when R2 is configured for the sweep to copy the 14-day output into. Off unless CRUN_ENABLED is exactly "true"
     // (absent is off): with the flag off key() is null, so a hop never builds a Crun request and a
     // primary Crun route answers gateway_not_configured.
     crun: {
@@ -66,8 +67,9 @@ const PROVIDERS = {
             if (built.ok && promptOverLimit(record ?? capabilityFor(modelRow.provider_endpoint), inputs)) return { ok: false, error: 'inputs_invalid:prompt' };
             return built;
         },
-        submit: (job, record, apiKey, _publicHost, _sources, options) => submitCrunAtBoundary(job, {
+        submit: async (job, record, apiKey, _publicHost, _sources, options) => submitCrunAtBoundary(job, {
             apiKey,
+            callbackUrl: await crunCallbackUrl(job.job_id),
             cfg: envConfig(),
             reservationKey: `generic:${job.job_id}:${crypto.randomUUID()}`,
             purpose: 'generic.create',

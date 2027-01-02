@@ -51,3 +51,14 @@ test('every language has a title for every featured card', async () => {
     }
   }
 });
+
+test('Veo 3.1 Lite comes before Muse Video 2.0 at the same price: on Home, in the ideas and as the start model', async () => {
+  const { NO_PHOTO_IDEAS } = await import('../app/veyrnox/_lib/noPhotoIdeas.js');
+  const home = FEATURE_CARDS.map(({ key }) => key);
+  assert.ok(home.indexOf('veo-3.1-lite') < home.indexOf('muse-video-2'));
+  assert.ok(home.includes('muse-video-2'));
+  assert.equal(NO_PHOTO_IDEAS[0].model, 'veo-3.1-lite-kie');
+  const row = (id, name) => ({ id, name, kind: 'video', credits: 23, media: {}, takesPrompt: true });
+  const pair = [row('muse-video-2', 'Muse Video 2.0'), row('veo-3.1-lite-kie', 'Veo 3.1 Lite')];
+  for (const models of [pair, [...pair].reverse()]) assert.equal(starterVideoModel(models).id, 'veo-3.1-lite-kie');
+});

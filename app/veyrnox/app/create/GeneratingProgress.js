@@ -24,7 +24,7 @@ export function GeneratingProgress({ jobId }) {
         {/* The bar below announces the percent; a bare "02:15" read aloud adds nothing. */}
         <div aria-hidden="true" className="font-vx-mono text-[42px] font-bold leading-none vx-num">{progress ? `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}` : '…'}</div>
       </div>
-      {progress && <div className="flex justify-center"><ProgressMeter percent={progress.percent} /></div>}
+      {progress && <div className="flex justify-center"><ProgressMeter percent={progress.percent} minutes={progress.minutes} overdue={progress.overdue} /></div>}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { fasterFirst } from '../../../../app/veyrnox/_lib/measuredModelSpeed.mjs';
 import { sanitizeCinema, type Cinema } from './cinemaCamera';
 import { GENERATION_PROMPT_MAX } from './promptLimits';
 import { sanitizePicks, type Picks } from './oddlingsBuilder';
@@ -27,9 +28,9 @@ export function modelsForGoal(models: readonly CatalogModel[], goal: Goal): Cata
 }
 
 const needsUpload = (m: CatalogModel): boolean => Object.values(m.capabilities?.media ?? {}).some((slot) => slot?.required);
-const cheapestFirst = (a: CatalogModel, b: CatalogModel): number => a.credits - b.credits || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+const cheapestFirst = (a: CatalogModel, b: CatalogModel): number => a.credits - b.credits || fasterFirst(a, b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 
-// The model a goal opens with: the cheapest open model that starts from a prompt alone. Mirrors starterModel in
+// The model a goal opens with: the cheapest open model that starts from a prompt alone, the faster one when two cost the same. Mirrors starterModel in
 // app/veyrnox/_lib/starterModels.js; "Change model" on the form picks another one.
 export function starterModel(models: readonly CatalogModel[], kind: Kind): CatalogModel | null {
     const candidates = models.filter((m) => !m.gated && kindOf(m.modality) === kind && textInput(m)?.key === 'prompt' && !needsUpload(m) && Number.isFinite(m.credits) && m.credits >= 0);
@@ -66,7 +67,7 @@ export function audioFamily(m: CatalogModel): AudioFamily {
 const listedForGoal = (models: readonly CatalogModel[], kind: Kind): CatalogModel[] => modelsForGoal(models, kind);
 const byShortestRun = (a: CatalogModel, b: CatalogModel): number => {
     const from = (m: CatalogModel) => estimateCredits(m, m.durations[0] ?? null);
-    return from(a) - from(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+    return from(a) - from(b) || fasterFirst(a, b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 };
 
 // What the Create form's model row offers, cheapest first. Image and video list every open model the website lists, also the

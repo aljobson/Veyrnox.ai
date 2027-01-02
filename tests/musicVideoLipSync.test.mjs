@@ -51,7 +51,7 @@ test('the hidden finisher never calls fal when signing the owned assembly is una
   });
   assert.equal(submitted, false);
   assert.equal(records[0].p_outcome, 'DEFERRED');
-  assert.deepEqual(result, { settled: { ok: true }, started: 0 });
+  assert.deepEqual(result, { settled: { ok: true }, started: 0, held: true });
 });
 
 // An MP3 with 100 frames of 24 ms, each filled with its own index so the cut can be read back.
@@ -92,7 +92,7 @@ test('the finisher sends the exact cut of the song as its audio, never the assem
 
 test('a song read that is temporarily unavailable defers, and fal is never called', async () => {
   const h = harness(song, { readSong: async () => { throw new Error('r2 down'); } });
-  assert.deepEqual(await h.run(), { settled: { ok: true }, started: 0 });
+  assert.deepEqual(await h.run(), { settled: { ok: true }, started: 0, held: true });
   assert.equal(h.log.submitted, null);
   assert.equal(h.log.records[0].p_outcome, 'DEFERRED'); assert.equal(h.log.records[0].p_failure_code, 'song_read_unavailable');
 });

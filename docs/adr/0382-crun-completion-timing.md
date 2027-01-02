@@ -35,3 +35,42 @@ Nothing about money changes: the same sweep, `completeJob` and idempotent RPCs; 
 ## Verification
 
 Unit tests cover the window, a replayed completion (the first timing is kept, no second settle) and unreadable timing fields. Not verified: the new lag on production, and whether Crun returns the documented timing fields on a live task.
+
+## Amendment 1 (2027-01-02): Crun tells us when a job ends, and Music Video steps follow each other at once
+
+### Context
+
+The owner reported a Muse Video 2.0 creation that ran past 10 minutes and asked why video is slow. Measured on production over 30 days, from TaskInfo's own clock:
+
+| Model | Jobs | Crun finished (median) | Finished to noticed, median / 90th percentile |
+|---|---|---|---|
+| Veo 3.1 Lite | 370 | 50.9 s | 16.3 / 40.8 s |
+| Muse Video 2.0 | 72 | 86.3 s | 17.7 / 32.5 s |
+| Nano Banana | 68 | 12.6 s | 19.2 / 20.8 s |
+| Background remove | 10 | 4.2 s | 25.3 / 31.1 s |
+
+Most of a slow Muse run is inside Crun (764 of 790 s in the reported kind of run), and nothing here shortens that. What is ours is the lag after Crun has finished, and the Music Video: its shots, join and finish each waited for the next minute tick, because the steps ran beside the sweep that completes the step before.
+
+Crun accepts `callback_url` on CreateTask, posts the task on each status change, wants HTTP 200 within 3 s and documents no signature.
+
+### Decision
+
+1. **Each job gets its own callback address.** `lib/crunCallback.js` makes `PUBLIC_HOST/api/webhook/crun/<job id>.<expiry>.<signature>`: HMAC-SHA256 with a key derived from `FAL_KEY` under its own label, valid for two hours. This stands in for the provider signature that `CLAUDE.md` asks of a webhook, and for ADR-0256 item 10. A missing, forged, altered or expired token is 401 before anything is read.
+2. **The callback is a signal to look, never the result.** The body can only say "still running", which ends the request. Otherwise the job in the token is read from our database, and only a job that Crun holds and that is still running is checked: an authenticated TaskInfo read through the same sweep, `completeJob` and idempotent RPCs. No id, status or address in the body is used or logged. The read runs after the answer, so Crun gets its 200 in time.
+3. **The minute sweep and check-on-read stay.** A lost, late or refused callback costs what it costs today. The limit of five checks at once per isolate and the account-wide 15 reads a second still hold.
+4. **Off unless `APP_RUNTIME_FLAGS` has `"crunCallback": true`.** On in staging, absent in production: if Crun refused the extra field, every Crun creation would fail. Turn it on in production after a live staging job has been settled by its callback. Turning it off stops both the addresses and the route.
+5. **Auto Short scenes are left out.** They are steps, not jobs, and have their own recovery.
+6. **Music Video steps run every 5 s while a video is open** (`lib/musicVideoSteps.js`), until 55 s into the minute, when the next tick takes over. Claims stay fenced in the database, so passes may overlap. A step the supplier turned away waits for the next minute, so the five refusals that end an order still span five minutes.
+
+Nothing about money changes: no new submit, debit, refund or grant path, and no new secret or binding. Migration 0798 adds the address pattern to the telemetry allowlist, without the token.
+
+### Consequences
+
+- With the callback on, a finished Crun job should be noticed in a few seconds instead of 16 (median) or up to about 40.
+- A Music Video loses up to about 30 s at each of its steps. On staging and production this is not yet measured.
+- The tick now lasts up to 55 s and asks the database for an open video every 5 s, about 11 small reads a minute.
+- Anyone who obtains an address can, for two hours, make us ask Crun about that one job. Telemetry and error reports drop the token.
+
+### Verification
+
+Unit tests cover a genuine, forged, altered, expired and repeated callback, the switch, and the steps. Not verified: that Crun accepts `callback_url` and calls back on a live job.

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Text, themedStyles, useThemedStyles } from './ui';
 import { ds } from '../theme';
 import { t } from '../lib/i18n';
-import { elapsedSeconds, estimatePercent, expectedDurationMs, jobModelId, noteJobStarted, type ProgressKind } from '../lib/generationProgress';
+import { elapsedSeconds, expectedDurationMs, jobModelId, noteJobStarted, progressReading, type ProgressKind } from '../lib/generationProgress';
 
 const TICK_MS = 1000;
 
@@ -38,17 +38,20 @@ export function GenerationProgress({ jobId, modelId, kind, compact = false, leav
         return () => clearInterval(timer);
     }, []);
     const seconds = elapsedSeconds(startedAt, now);
-    const percent = estimatePercent(now - startedAt, expectedDurationMs(modelId ?? jobModelId(jobId), kind));
+    const { percent, minutes, overdue } = progressReading(now - startedAt, expectedDurationMs(modelId ?? jobModelId(jobId), kind));
+    // Well past the usual time the figure would be a guess that no longer moves, so a sentence takes its place.
+    const slow = overdue ? t('job.slow', { minutes: String(minutes) }) : null;
     const figure = t('job.percent', { percent: String(percent) });
     const elapsed = formatElapsed(seconds);
     return <View style={styles.wrap}>
-        {compact ? null : <Text variant="body" style={styles.center}>{t('job.patient')}</Text>}
+        {slow ? <Text variant={compact ? 'footnote' : 'body'} style={compact ? undefined : styles.center}>{slow}</Text>
+            : compact ? null : <Text variant="body" style={styles.center}>{t('job.patient')}</Text>}
         <View style={styles.row}>
             <View style={styles.track} accessible accessibilityRole="progressbar" accessibilityLabel={t('job.progressLabel')}
-                accessibilityValue={{ min: 0, max: 100, now: percent, text: figure }}>
-                <View style={[styles.fill, { width: `${percent}%` }]} />
+                accessibilityValue={slow ? { text: slow } : { min: 0, max: 100, now: percent, text: figure }}>
+                <View style={[styles.fill, slow ? styles.unknown : { width: `${percent}%` }]} />
             </View>
-            <Text variant="footnote" style={styles.figure} accessibilityElementsHidden importantForAccessibility="no">{figure}</Text>
+            {slow ? null : <Text variant="footnote" style={styles.figure} accessibilityElementsHidden importantForAccessibility="no">{figure}</Text>}
         </View>
         <Text variant="footnote" tone="tertiary" style={compact ? undefined : styles.center}>
             {compact || !leaveNote ? t('job.elapsedSoFar', { elapsed }) : t('job.waiting', { elapsed })}
@@ -62,5 +65,6 @@ const sheets = themedStyles(p => ({
     row: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
     track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: p.borderStrong },
     fill: { height: '100%', borderRadius: 3, backgroundColor: p.accent },
+    unknown: { width: '100%', opacity: 0.4 },
     figure: { minWidth: 40, textAlign: 'right', fontVariant: ['tabular-nums'] },
 }));

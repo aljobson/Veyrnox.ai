@@ -6,22 +6,20 @@
 // down, and stops at CAP_PERCENT until the job really settles; only a
 // succeeded job reaches 100. It never goes backwards.
 
+import { USUAL_SECONDS } from './measuredModelSpeed.mjs';
+
 export const CAP_PERCENT = 95;
 // Matches how long JobWatcher tracks a job (jobHistory WATCH_MAX_AGE_MS), so a
 // long run (Video Agent allows 45 min) keeps its row until it settles.
 export const BAR_MAX_AGE_MS = 60 * 60 * 1000;
 
 const SECOND = 1000;
-// Measured end to end in live tests (see studioStates.js SLOW_MODEL_WAIT).
+const MINUTE = 60 * SECOND;
+// Timed in live tests only: too few finished creations for USUAL_SECONDS, which wins where it has a row.
 const MODEL_EXPECTED_MS = {
-  'ace-step-1.5': 210 * SECOND,
   'mmaudio-v2': 180 * SECOND,
-  'seedance-2.0-fast': 120 * SECOND,
   'auto-short-32s': 360 * SECOND,
   'celebrity-story-32s': 600 * SECOND,
-  // Template swaps (Kling O1 reference, 5 s): not timed end to end yet; the owner's
-  // production runs took a few minutes, longer than the 150 s video default.
-  'kling-o1-reference': 240 * SECOND,
 };
 const VIDEO_HINT = /(video|kling|seedance|veo|sora|wan|hailuo|runway|luma|pika|avatar|lipsync|swap)/i;
 const AUDIO_HINT = /(audio|music|voice|tts|speech|sound|song)/i;
@@ -32,7 +30,8 @@ const VIDEO_MS = 150 * SECOND;
 /** How long a job on this model usually takes, in ms. */
 export function expectedDurationMs(modelId) {
   const id = typeof modelId === 'string' ? modelId : '';
-  if (MODEL_EXPECTED_MS[id]) return MODEL_EXPECTED_MS[id];
+  if (Object.hasOwn(USUAL_SECONDS, id)) return USUAL_SECONDS[id] * SECOND;
+  if (Object.hasOwn(MODEL_EXPECTED_MS, id)) return MODEL_EXPECTED_MS[id];
   if (VIDEO_HINT.test(id)) return VIDEO_MS;
   if (AUDIO_HINT.test(id)) return AUDIO_MS;
   return IMAGE_MS;
@@ -46,6 +45,16 @@ export function estimatePercent(elapsedMs, expectedMs) {
   return Math.min(CAP_PERCENT, Math.max(0, Math.floor(eased)));
 }
 
+/**
+ * What a waiting screen may say about a job. `minutes` is the usual time as we write it. Past twice that time the
+ * percentage has nothing left to tell (it sits just under the cap), so `overdue` replaces it with a plain sentence.
+ */
+export function progressReading(elapsedMs, modelId) {
+  const expected = expectedDurationMs(modelId);
+  const minutes = Math.max(1, Math.round(expected / MINUTE));
+  return { percent: estimatePercent(elapsedMs, expected), minutes, overdue: elapsedMs > 2 * minutes * MINUTE };
+}
+
 /** Entries the bar tracks: no outcome yet, and recent. */
 export function barJobs(history, now = Date.now()) {
   return (history || []).filter(
@@ -53,7 +62,7 @@ export function barJobs(history, now = Date.now()) {
   );
 }
 
-/** One row per tracked job, oldest first, each with its percentage. */
+/** One row per tracked job, oldest first, each with its reading. */
 export function barRows(history, now = Date.now()) {
   return barJobs(history, now)
     .slice()
@@ -61,6 +70,6 @@ export function barRows(history, now = Date.now()) {
     .map((r) => ({
       job_id: r.job_id,
       label: r.name || r.prompt || '',
-      percent: estimatePercent(now - (r.submitted_at || now), expectedDurationMs(r.model_id)),
+      ...progressReading(now - (r.submitted_at || now), r.model_id),
     }));
 }

@@ -6994,6 +6994,7 @@ export default {
   "credits.planDetails.failed": "Impossible de charger les crédits des forfaits. Vérifiez votre connexion et réessayez.",
   "credits.planDetails.retry": "Réessayer",
   "job.patient": "Merci de patienter. Un bon résultat demande un peu de temps.",
+  "job.slow": "C’est plus long que d’habitude. Il faut en général environ {minutes} min.",
   "job.progressLabel": "Progression de la création",
   "job.percent": "{percent} %",
   "job.elapsedMinutes": "{minutes} min {seconds} s",

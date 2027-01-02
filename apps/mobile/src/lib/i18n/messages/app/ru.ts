@@ -7074,6 +7074,7 @@ export default {
   "credits.planDetails.failed": "Не удалось загрузить кредиты тарифов. Проверьте подключение и повторите попытку.",
   "credits.planDetails.retry": "Повторить",
   "job.patient": "Пожалуйста, подождите. Хорошему результату нужно немного времени.",
+  "job.slow": "Занимает больше времени, чем обычно. Обычно это около {minutes} мин.",
   "job.progressLabel": "Ход создания",
   "job.percent": "{percent} %",
   "job.elapsedMinutes": "{minutes} мин {seconds} с",

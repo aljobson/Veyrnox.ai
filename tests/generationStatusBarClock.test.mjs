@@ -25,17 +25,17 @@ test('returning to a visible tab republishes current progress without waiting fo
   const bar = h.load('app/veyrnox/_components/GenerationStatusBar.js', {
     '../../../components/I18nProvider': { useI18n: () => ({ t: key => key }) },
     '../_lib/jobHistory': { JOBS_CHANGED_EVENT: 'jobs', readJobHistory: () => [{ job_id: 'job', submitted_at: submittedAt }] },
-    '../_lib/generationProgress': { barRows: (_history, at) => [{ job_id: 'job', label: 'Job', percent: Math.floor((at - submittedAt) / 1000) }] },
+    '../_lib/generationProgress': { barRows: (_history, at) => [{ job_id: 'job', label: 'Job', percent: Math.floor((at - submittedAt) / 1000), minutes: 1, overdue: at - submittedAt > 65_000 }] },
   }, ['useBarRows']);
   const Probe = () => { bar.useBarRows(); return bar.useGenerationProgress('job'); };
   try {
     h.render(Probe, {});
     let published = h.render(Probe, {});
-    assert.deepEqual(published, { percent: 9, submittedAt });
+    assert.deepEqual(published, { percent: 9, minutes: 1, overdue: false, submittedAt });
     now = 71_000;
     documentEvents.dispatch('visibilitychange');
     published = h.render(Probe, {});
-    assert.deepEqual(published, { percent: 70, submittedAt });
+    assert.deepEqual(published, { percent: 70, minutes: 1, overdue: true, submittedAt });
     assert.equal(now - published.submittedAt, 70_000);
     now = 72_000;
     windowEvents.dispatch('focus');
