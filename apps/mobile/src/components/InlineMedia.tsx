@@ -20,9 +20,9 @@ export function InlineMedia({ url, label, audio = false, onReady, autoplay = fal
     const focusId = useRef(Symbol('inline-media')).current;
     const [playing, setPlaying] = useState(false);
     const player = useVideoPlayer(url, instance => { instance.muted = true; instance.loop = false; instance.timeUpdateEventInterval = 0.5; });
-    const { play: start, pause, seek, follow, wanted, failed } = useLastingLink(player, focusId, renew);
+    const { play: start, pause, seek, follow, wanted, failed } = useLastingLink(player, renew);
     // Any start uses up autoplay, or a file that loads after the person has left would play by itself.
-    const play = useCallback(() => { autoplayConsumed.current = true; start(); }, [start]);
+    const play = useCallback(() => { autoplayConsumed.current = true; claimAudioFocus(focusId, pause); start(); }, [focusId, pause, start]);
     useAnnouncement(failed ? t('common.error') : null);
     useEffect(() => {
         if (player.status === 'readyToPlay') onReady?.();
@@ -100,14 +100,17 @@ export function InlineMedia({ url, label, audio = false, onReady, autoplay = fal
 }
 const POSTER_AT_S = 0.5;
 export const MEDIA_HEIGHT = 260;
-const isAtEnd = (time: number, length: number) => length > 0 && time >= length - 0.05;
+export const isAtEnd = (time: number, length: number) => length > 0 && time >= length - 0.05;
 // A file link lasts 15 minutes, and counts as old a little before that.
 const LINK_MS = 12 * 60_000;
+export const isOldLink = (askedAt = Date.now()) => Date.now() - askedAt > LINK_MS;
 // With an old link the player plays what it already holds, then iOS stops as "loading" for good and Android fails.
 // A player that should be playing is then given a new link and carries on from the same place.
-function useLastingLink(player: VideoPlayer, focusId: symbol, renew?: () => Promise<string | null>) {
+// The phone's own controls do not say whether a player should be playing. With `evenPaused` it gets a new link whenever
+// it needs one, and then goes on or stays paused by itself. `askedAt` is for a link that is older than its player.
+export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string | null>, { askedAt, evenPaused = false }: { askedAt?: number; evenPaused?: boolean } = {}) {
     const [failed, setFailed] = useState(false);
-    const wanted = useRef(false), linkAt = useRef(0), waitingFor = useRef<'link' | 'file' | null>(null);
+    const wanted = useRef(false), mounted = useRef(false), linkAt = useRef(0), waitingFor = useRef<'link' | 'file' | null>(null);
     // Where Play starts from, kept here because a player that loses its file forgets it.
     const place = useRef(0);
     const ask = useRef(renew);
@@ -121,56 +124,64 @@ function useLastingLink(player: VideoPlayer, focusId: symbol, renew?: () => Prom
         return time;
     }, [player]);
     const carryOn = useCallback(async (tapped = false) => {
-        if (!ask.current || !wanted.current || waitingFor.current) return;
+        const isDone = () => !(evenPaused ? mounted.current : wanted.current);
+        if (!ask.current || isDone() || waitingFor.current) return;
         const giveUp = () => { pause(); setFailed(true); };
-        const { status, duration } = player;
-        // On iOS a player that has lost its file can still claim to be ready, but then it has no length.
-        const hasNoFile = status === 'error' || (status !== 'loading' && !(duration > 0));
-        const isOld = Date.now() - linkAt.current > LINK_MS;
-        const needsLink = isOld ? hasNoFile || status === 'loading' : hasNoFile && tapped;
-        if (!needsLink) { if (status === 'error') giveUp(); return; }
+        const needsLink = () => {
+            const { status, duration } = player;
+            // On iOS a player that has lost its file can still claim to be ready, but then it has no length.
+            const hasNoFile = status === 'error' || (status !== 'loading' && !(duration > 0));
+            return isOldLink(linkAt.current) ? hasNoFile || status === 'loading' : hasNoFile && tapped;
+        };
+        if (!needsLink()) { if (player.status === 'error') giveUp(); return; }
         waitingFor.current = 'link';
         try {
             const next = await ask.current();
-            if (!wanted.current) return;
+            if (isDone()) return;
             if (!next) { pause(); return; }
+            // An old link can still work, and then the clip plays by now.
+            if (!needsLink()) return;
             waitingFor.current = 'file';
             await player.replaceAsync(next);
             player.currentTime = place.current;
             linkAt.current = Date.now();
-            if (wanted.current) player.play();
+            if (wanted.current && !evenPaused) player.play();
         } catch {
-            if (wanted.current) giveUp();
+            if (!isDone() && needsLink()) giveUp();
         } finally {
             waitingFor.current = null;
         }
-    }, [player, pause]);
+    }, [player, evenPaused, pause]);
     const play = useCallback(() => {
         wanted.current = true;
         setFailed(false);
-        claimAudioFocus(focusId, pause);
         player.play();
         void carryOn(true);
-    }, [player, focusId, pause, carryOn]);
+    }, [player, carryOn]);
     useEffect(() => {
-        linkAt.current = Date.now();
+        mounted.current = true;
+        linkAt.current = askedAt ?? Date.now();
         const status = player.addListener('statusChange', () => void carryOn());
         const ended = player.addListener('playToEnd', () => { wanted.current = false; });
-        return () => { status.remove(); ended.remove(); };
-    }, [player, carryOn]);
+        return () => { mounted.current = false; status.remove(); ended.remove(); };
+    }, [player, askedAt, carryOn]);
     return { play, pause, seek, follow, wanted, failed };
 }
-function AudioControls({ player, playing, label, follow, onPlay, onPause, onSeek }: { player: VideoPlayer; playing: boolean; label: string; follow: (time: number) => number; onPlay: () => void; onPause: () => void; onSeek: (to: number) => void }) {
-    const styles = useThemedStyles(sheets);
+export function useProgress(player: VideoPlayer, follow: (time: number) => number) {
     const [position, setPosition] = useState(0);
     const [duration, setDuration] = useState(0);
     useEffect(() => {
-        // A player that has lost its file has no length either, so the bar keeps the last one.
+        // A player that has lost its file has no length either, so the last one is kept.
         const time = player.addListener('timeUpdate', ({ currentTime }) => { setPosition(follow(currentTime)); if (player.duration > 0) setDuration(player.duration); });
         const loaded = player.addListener('sourceLoad', ({ duration: length }) => { if (length > 0) setDuration(length); });
         const ended = player.addListener('playToEnd', () => setPosition(player.duration));
         return () => { time.remove(); loaded.remove(); ended.remove(); };
     }, [player, follow]);
+    return { position, setPosition, duration };
+}
+function AudioControls({ player, playing, label, follow, onPlay, onPause, onSeek }: { player: VideoPlayer; playing: boolean; label: string; follow: (time: number) => number; onPlay: () => void; onPause: () => void; onSeek: (to: number) => void }) {
+    const styles = useThemedStyles(sheets);
+    const { position, setPosition, duration } = useProgress(player, follow);
     const seek = (to: number) => {
         const next = Math.min(Math.max(0, to), duration > 0 ? duration : 0);
         onSeek(next);
