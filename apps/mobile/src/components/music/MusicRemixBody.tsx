@@ -16,6 +16,7 @@ import { Button, Card, Icon, ListRow, StepperRow, Text, themedStyles, useThemedS
 import { MusicActionQuoteCard } from './MusicActionQuoteCard';
 import { MusicCandidateCard } from './MusicCandidateCard';
 import { MusicNotice } from './MusicNotice';
+import { MusicOrderNotice } from './MusicOrderNotice';
 import { MusicPlayer } from './MusicPlayer';
 import { useSongActionScreen } from './useSongActionScreen';
 
@@ -23,7 +24,7 @@ const makeMashup = (id: string) => remixAction('mashup', id);
 const makeSample = (id: string) => remixAction('sample', id);
 
 export function MusicRemixBody({ id, kind }: { id: string; kind: RemixActionKind }) {
-    const { api, flow, state, pending } = useSongActionScreen(id, kind === 'mashup' ? makeMashup : makeSample);
+    const { api, flow, state, quote: price, waiting } = useSongActionScreen(id, kind === 'mashup' ? makeMashup : makeSample);
     const s = useThemedStyles(sheets);
     const [songs, setSongs] = useState<readonly MusicSongRow[]>([]);
     const [songsState, setSongsState] = useState<'idle' | 'loading' | 'ready' | 'error'>(kind === 'mashup' ? 'loading' : 'idle');
@@ -39,8 +40,9 @@ export function MusicRemixBody({ id, kind }: { id: string; kind: RemixActionKind
     const extend = Number.isInteger(raw.extend_seconds) ? Number(raw.extend_seconds) : 60;
     const secondId = typeof raw.second_song_id === 'string' ? raw.second_song_id : '';
     const title = t(`musicRemix.${kind}.title`);
-    const locked = state.busy || pending?.phase === 'AMBIGUOUS';
-    const quote = pending?.quote as MusicRemixQuote | undefined;
+    const locked = state.busy;
+    const quote = price as MusicRemixQuote | undefined;
+    const message = state.error ? remixActionMessage(state.error, kind) : null;
     const status = state.poll?.value?.state ?? state.result?.state;
     const statusKey = status && ['queued', 'running', 'succeeded', 'partial', 'failed', 'refunded'].includes(status) ? status : 'running';
     const rangeError = state.error === 'sample_range_invalid' ? state.error : null;
@@ -76,8 +78,9 @@ export function MusicRemixBody({ id, kind }: { id: string; kind: RemixActionKind
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg}>
         <Stack.Screen options={{ title }} />
         <Text variant="title1" accessibilityRole="header">{title}</Text>
-        {state.status === 'off' ? <MusicNotice message={t('music.off')} />
-            : state.status === 'loading' ? <Text>{t('music.loading')}</Text>
+        {state.status === 'loading' ? <Text>{t('music.loading')}</Text>
+            : waiting ? <MusicOrderNotice flow={flow} order={waiting.order} words={[waiting.input?.parameters?.prompt]} busy={state.busy} error={message} />
+            : state.status === 'off' ? <MusicNotice message={t('music.off')} />
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} /> : <>
                     <Text variant="bodyStrong">{state.song?.title}</Text>
                     <Text>{t(`musicRemix.${kind}.intro`)}</Text>
@@ -89,9 +92,9 @@ export function MusicRemixBody({ id, kind }: { id: string; kind: RemixActionKind
                                     setActiveSongQuery(songQuery.trim()); setSongsState('loading');
                                 }} style={s.searchInput} />
                             <View style={s.row}>
-                                <Button variant="secondary" label={t('music.search')} disabled={!!locked || songsState === 'loading'}
+                                <Button variant="secondary" label={t('music.search')} disabled={locked || songsState === 'loading'}
                                     onPress={() => { setActiveSongQuery(songQuery.trim()); setSongsState('loading'); }} />
-                                {activeSongQuery ? <Button variant="secondary" label={t('music.clear')} disabled={!!locked}
+                                {activeSongQuery ? <Button variant="secondary" label={t('music.clear')} disabled={locked}
                                     onPress={() => { setSongQuery(''); setActiveSongQuery(''); setSongsState('loading'); }} /> : null}
                             </View>
                             {songsState === 'loading' ? <Text>{t('musicRemix.loadingSongs')}</Text> : null}
@@ -101,8 +104,8 @@ export function MusicRemixBody({ id, kind }: { id: string; kind: RemixActionKind
                                 ? t('music.noResults', { query: activeSongQuery }) : t('musicRemix.noOtherSongs')} /> : null}
                             <View style={s.group} accessibilityRole="radiogroup" accessibilityLabel={t('musicRemix.secondSong')}>
                                 {others.map((song, index) => <ListRow key={song.id} accessibilityRole="radio" icon="musicNote" accessibilityLabel={song.title}
-                                    accessibilityState={{ checked: song.id === secondId, disabled: !!locked }} accessibilityValue={{ text: `${index + 1}/${others.length}` }}
-                                    title={song.title} disabled={!!locked}
+                                    accessibilityState={{ checked: song.id === secondId, disabled: locked }} accessibilityValue={{ text: `${index + 1}/${others.length}` }}
+                                    title={song.title} disabled={locked}
                                     trailing={song.id === secondId ? <Icon name="check" size={20} /> : <View style={s.checkSlot} />}
                                     onPress={() => edit({ second_song_id: song.id, second_version_id: song.version_id })} />)}
                             </View>
@@ -111,30 +114,30 @@ export function MusicRemixBody({ id, kind }: { id: string; kind: RemixActionKind
                                 : t('musicRemix.chooseSecondSong')}</Text>
                         </View> : <View style={s.group}>
                             <StepperRow value={t('musicRemix.sample.start', { seconds: start })}
-                                lessLabel={t('musicRemix.sample.startLess')} lessDisabled={!!locked || start <= 0} onLess={() => edit({ start_seconds: Math.max(0, start - 5), end_seconds: Math.max(0, start - 5) + length })}
-                                moreLabel={t('musicRemix.sample.startMore')} moreDisabled={!!locked || start >= 1800} onMore={() => edit({ start_seconds: Math.min(1800, start + 5), end_seconds: Math.min(1800, start + 5) + length })} />
+                                lessLabel={t('musicRemix.sample.startLess')} lessDisabled={locked || start <= 0} onLess={() => edit({ start_seconds: Math.max(0, start - 5), end_seconds: Math.max(0, start - 5) + length })}
+                                moreLabel={t('musicRemix.sample.startMore')} moreDisabled={locked || start >= 1800} onMore={() => edit({ start_seconds: Math.min(1800, start + 5), end_seconds: Math.min(1800, start + 5) + length })} />
                             <StepperRow value={t('musicRemix.sample.length', { seconds: length })}
-                                lessLabel={t('musicRemix.sample.shorter')} lessDisabled={!!locked || length <= 5} onLess={() => edit({ end_seconds: start + Math.max(5, length - 1) })}
-                                moreLabel={t('musicRemix.sample.longer')} moreDisabled={!!locked || length >= 30} onMore={() => edit({ end_seconds: start + Math.min(30, length + 1) })} />
+                                lessLabel={t('musicRemix.sample.shorter')} lessDisabled={locked || length <= 5} onLess={() => edit({ end_seconds: start + Math.max(5, length - 1) })}
+                                moreLabel={t('musicRemix.sample.longer')} moreDisabled={locked || length >= 30} onMore={() => edit({ end_seconds: start + Math.min(30, length + 1) })} />
                             <StepperRow value={t('musicRemix.sample.extend', { seconds: extend })}
-                                lessLabel={t('musicRemix.sample.extendLess')} lessDisabled={!!locked || extend <= 10} onLess={() => edit({ extend_seconds: Math.max(10, extend - 5) })}
-                                moreLabel={t('musicRemix.sample.extendMore')} moreDisabled={!!locked || extend >= 90} onMore={() => edit({ extend_seconds: Math.min(90, extend + 5) })} />
-                            {rangeError ? <MusicNotice message={remixActionMessage(rangeError, kind)} /> : null}
+                                lessLabel={t('musicRemix.sample.extendLess')} lessDisabled={locked || extend <= 10} onLess={() => edit({ extend_seconds: Math.max(10, extend - 5) })}
+                                moreLabel={t('musicRemix.sample.extendMore')} moreDisabled={locked || extend >= 90} onMore={() => edit({ extend_seconds: Math.min(90, extend + 5) })} />
+                            {rangeError && message ? <MusicNotice message={message} /> : null}
                         </View>}
                         <Text variant="bodyStrong">{t('musicRemix.prompt')}</Text>
                         <TextInput accessibilityLabel={t('musicRemix.prompt')} multiline maxLength={MUSIC_REMIX_PROMPT_MAX}
                             editable={!locked} value={prompt} onChangeText={value => edit({ prompt: value })} style={s.input} />
                         {kind === 'mashup' ? <View style={s.group}>
                             <StepperRow value={t('musicRemix.influence', { value: influence })}
-                                lessLabel={t('musicRemix.influenceLess')} lessDisabled={!!locked || influence <= 10} onLess={() => edit({ source_influence: Math.max(10, influence - 10) })}
-                                moreLabel={t('musicRemix.influenceMore')} moreDisabled={!!locked || influence >= 90} onMore={() => edit({ source_influence: Math.min(90, influence + 10) })} />
+                                lessLabel={t('musicRemix.influenceLess')} lessDisabled={locked || influence <= 10} onLess={() => edit({ source_influence: Math.max(10, influence - 10) })}
+                                moreLabel={t('musicRemix.influenceMore')} moreDisabled={locked || influence >= 90} onMore={() => edit({ source_influence: Math.min(90, influence + 10) })} />
                         </View> : null}
                         <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: state.input.rights_confirmed }}
-                            label={t(`musicRemix.${kind}.rights`)} disabled={!!locked}
+                            label={t(`musicRemix.${kind}.rights`)} disabled={locked}
                             onPress={() => flow.edit({ rights_confirmed: !state.input.rights_confirmed, parameters })} />
-                        <Button label={t('musicActions.action.review')} disabled={!!locked || !state.input.rights_confirmed || !valid}
+                        <Button label={t('musicActions.action.review')} disabled={locked || !state.input.rights_confirmed || !valid}
                             onPress={() => void flow.review()} />
-                        {quote && pending && quote.kind === kind ? <MusicActionQuoteCard quote={quote} ambiguous={pending.phase === 'AMBIGUOUS'}
+                        {quote && quote.kind === kind ? <MusicActionQuoteCard quote={quote}
                             busy={state.busy} onConfirm={() => void flow.confirm()}>
                             <Text>{t(`musicRemix.${kind}.pair`, { total: quote.total_credits, each: quote.credits_per_candidate })}</Text>
                             <Text>{t('musicRemix.sourceDuration', { seconds: quote.source_duration_seconds })}</Text>
@@ -152,7 +155,7 @@ export function MusicRemixBody({ id, kind }: { id: string; kind: RemixActionKind
                             cancellation={{ api, refresh: flow.refresh, afterCancel: flow.refreshBalance }}
                             onPlay={input => { if (flow.isLive()) setSelected(previous => ({ flow, input, serial: (previous?.serial ?? 0) + 1 })); }} />)}
                     </>}
-                    {state.error && !rangeError ? <MusicNotice message={remixActionMessage(state.error, kind)} /> : null}
+                    {message && !rangeError ? <MusicNotice message={message} /> : null}
                     {state.error === 'revision_conflict' || state.error === 'source_changed'
                         ? <Button label={t('musicActions.action.reload')} onPress={() => void flow.load()} /> : null}
                 </>}

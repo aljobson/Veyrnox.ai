@@ -10,6 +10,10 @@ import { MUSIC_PROMPT_MAX, MUSIC_LYRICS_MAX } from '../src/lib/music/shared';
 import { t } from '../src/lib/i18n';
 import { SONG_ID } from './fixtures/musicActions';
 import { trackSong, trackQuote, trackStart, trackReplay, trackRequest, trackReady, trackFailed, uploadFailureRefund, partFailureRefund } from './fixtures/musicTrackAdd';
+import { credits } from '../src/lib/music/video/text';
+import { emptyPhone } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 const mockApi = { request: jest.fn() }, mockPush = jest.fn(), mockPlay = jest.fn();
 jest.mock('../src/components/VeyLoader', () => ({ VeyLoader: () => null }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
@@ -18,6 +22,7 @@ jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () =
 jest.mock('../src/lib/music/useMusicPlayer', () => ({ useMusicPlayer: () => ({ state: { state: 'idle', position: 0, duration: 0 }, play: mockPlay, prepare: jest.fn(async () => {}), pause: jest.fn(), seek: jest.fn() }) }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.TextInput];
 let root: Root;
+const sendAgain = (price: number) => `${t('app.music.video.pending.retry')} · ${credits(price)}`;
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 const controls = (role: string, label?: string) => root.container.queryAll(n => n.props.accessibilityRole === role && (!label || n.props.accessibilityLabel === label));
 const button = (label: string) => controls('button', label)[0];
@@ -41,7 +46,7 @@ const baseResponse = async (p: string, init?: RequestInit): Promise<unknown> => 
 const mount = async () => { await act(async () => root.render(<Screen />)); };
 const posts = () => mockApi.request.mock.calls.filter(([p]) => p.endsWith('/track-adds'));
 beforeEach(async () => {
-    RN.AppState.currentState = 'active'; resetCacheUser(); resetNetworkState(); await bindCacheUser('track-screen-user');
+    RN.AppState.currentState = 'active'; emptyPhone(); resetCacheUser(); resetNetworkState(); await bindCacheUser('track-screen-user');
     jest.clearAllMocks(); mockApi.request.mockImplementation(baseResponse); jest.useFakeTimers();
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot();
 });
@@ -89,7 +94,7 @@ test('blank and over-limit lyrics block review after a valid quote', async () =>
         expect(button(t('musicActions.action.confirm', { credits: 10 }))).toBeUndefined();
     }
 });
-test.each([undefined, 76])('503 then expired replay displays only response balance %p', async balance_after => {
+test.each([undefined, 76])('a lost reply is offered again after the screen closed and displays only response balance %p', async balance_after => {
     let sends = 0;
     mockApi.request.mockImplementation((p: string, init?: RequestInit) => {
         if (p.endsWith('/track-add-quotes')) return { ...trackQuote, expires_at: new Date(Date.now() + 1000).toISOString() };
@@ -97,8 +102,10 @@ test.each([undefined, 76])('503 then expired replay displays only response balan
         return baseResponse(p, init);
     });
     await mount(); await review(); await confirm(); await tick();
-    expect(field(prompt()).props.editable).toBe(false); expect(button(t('musicActions.action.review')).props.accessibilityState.disabled).toBe(true);
-    await click(t('musicActions.action.recover', { credits: 10 }));
+    expect(field(prompt())).toBeUndefined(); expect(button(t('musicActions.action.review'))).toBeUndefined();
+    await act(async () => root.unmount()); root = createRoot(); await mount();
+    await click(t('music.create.submittedLyrics')); expect(text('  Sing along  ').length + text('Sing along').length).toBeGreaterThan(0);
+    await click(sendAgain(10));
     expect(posts()).toHaveLength(2); expect(posts()[0][1].body).toBe(posts()[1][1].body);
     expect(text(t('musicActions.action.remaining', { balance: 90 }))).toHaveLength(0);
     expect(text(t('musicActions.action.balance', { balance: 100, after: 90 }))).toHaveLength(0);
@@ -110,9 +117,9 @@ test.each([['format_unavailable', 'musicTrackAdd.format'], ['source_duration_una
     await mount(); await review(); expect(posts()).toHaveLength(0); expect(text(t(key, { seconds: 120 })).length).toBeGreaterThan(0);
     expect(text(code)).toHaveLength(0);
 });
-test('revision conflict is definitive and offers reloading instead of recovery', async () => {
+test('revision conflict is definitive and offers reloading, not sending again', async () => {
     await mount(); await review(); mockApi.request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict')); await confirm();
-    expect(button(t('musicActions.action.recover', { credits: 10 }))).toBeUndefined();
+    expect(button(sendAgain(10))).toBeUndefined();
     expect(button(t('musicActions.action.confirm', { credits: 10 }))).toBeUndefined();
     expect(text(t('musicActions.action.changed')).length).toBeGreaterThan(0); expect(button(t('musicActions.action.reload'))).toBeDefined();
 });

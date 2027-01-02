@@ -2,24 +2,25 @@ import { ApiError, type ApiClient } from '../src/lib/api';
 import { resetNetworkState } from '../src/lib/network';
 import { resetCacheUser, bindCacheUser } from '../src/lib/appCache';
 import { createSongActionFlow } from '../src/lib/music/actionFlow';
-import { createActionAttempts } from '../src/lib/music/actionAttempts';
 import { trackAddAction, TRACK_ADD_REJECTIONS } from '../src/lib/music/trackAddAction';
 import { subscribeSongChanges } from '../src/lib/music/songChanges';
 import { getMusicCreateSession } from '../src/lib/music/createSession';
 import type { TrackAddStart, TrackAddRequest, MusicTrackAddQuote } from '../src/lib/music/trackAddTypes';
 import { trackSong, trackQuote, trackStart, trackReplay, trackRequest, trackFailed, partFailureRefund, vocals } from './fixtures/musicTrackAdd';
 import { SONG_ID, NEXT_VERSION_ID, deferred } from './fixtures/musicActions';
+import { emptyPhone } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 let request: jest.Mock, api: ApiClient, flow: ReturnType<typeof createSongActionFlow<TrackAddStart, TrackAddRequest, MusicTrackAddQuote>>;
 const posts = () => request.mock.calls.filter(([p]) => p.endsWith('/track-adds'));
 const reads = () => request.mock.calls.filter(([p]) => p.includes('/track-add-requests/'));
-const input = { song_id: SONG_ID, version_id: trackSong.version_id, rights_confirmed: true, parameters: vocals };
 beforeEach(async () => {
-    jest.useFakeTimers(); resetNetworkState(); resetCacheUser(); await bindCacheUser('track-flow-user');
+    jest.useFakeTimers(); resetNetworkState(); emptyPhone(); resetCacheUser(); await bindCacheUser('track-flow-user');
     request = jest.fn(async (p: string) => p.endsWith('/track-add-quotes') ? trackQuote : p.endsWith('/track-adds') ? trackStart
         : p.includes('/track-add-requests/') ? trackRequest : trackSong);
     api = { request } as unknown as ApiClient;
     flow = createSongActionFlow(api, trackAddAction(SONG_ID), SONG_ID,
-        { mintKey: () => 'fixed-12345678', poll: { initialAppState: 'active', subscribeAppState: () => () => {} } });
+        { poll: { initialAppState: 'active', subscribeAppState: () => () => {} } });
     await flow.load(); flow.edit({ rights_confirmed: true, parameters: vocals });
 });
 afterEach(() => { flow.dispose(); resetCacheUser(); jest.useRealTimers(); resetNetworkState(); });
@@ -29,7 +30,7 @@ test('review refreshes source and carries a real quote without model_id through 
     flow.edit({ rights_confirmed: true }); request.mockResolvedValueOnce({ ...trackSong, version_id: NEXT_VERSION_ID });
     await flow.review(); expect(posts()).toHaveLength(0);
     const pending = flow.attempts.snapshot()!;
-    expect(pending).toMatchObject({ quote: trackQuote, phase: 'UNSUBMITTED', key: 'trackadd.fixed-12345678' });
+    expect(pending).toMatchObject({ quote: trackQuote, phase: 'UNSUBMITTED' });
     expect(Object.isFrozen(pending.quote)).toBe(true); expect(pending.quote).not.toHaveProperty('model_id');
     expect(JSON.parse(request.mock.calls.find(([p]) => p.endsWith('/track-add-quotes'))![1].body).version_id).toBe(NEXT_VERSION_ID);
     await flow.confirm(); expect(flow.snapshot().result).toEqual(trackStart); expect(flow.snapshot().balance).toBe(90);
@@ -45,22 +46,14 @@ test('late quote after an edit is ignored', async () => {
 });
 test.each([undefined, 76])('same-key replay after unknown acceptance and expiry shows only returned balance %p', async balance_after => {
     request.mockResolvedValueOnce(trackSong).mockResolvedValueOnce({ ...trackQuote, expires_at: new Date(Date.now() + 1000).toISOString() });
-    await flow.review(); const key = flow.attempts.snapshot()!.key;
+    await flow.review();
     request.mockRejectedValueOnce(new ApiError(503, 'track_add_acceptance_unknown')); await flow.confirm();
-    expect(flow.attempts.snapshot()).toMatchObject({ phase: 'AMBIGUOUS', key });
+    expect(flow.attempts.snapshot()).toMatchObject({ phase: 'AMBIGUOUS', order: { quoteId: trackQuote.quote_id } });
     const count = request.mock.calls.length; flow.edit({ parameters: { ...vocals, prompt: 'new' } }); await flow.review();
     expect(request).toHaveBeenCalledTimes(count); expect(flow.snapshot().input.parameters).toEqual(vocals);
     await jest.advanceTimersByTimeAsync(2000); request.mockResolvedValueOnce({ ...trackReplay, balance_after }); await flow.confirm();
-    expect(posts().map(([, init]) => JSON.parse(init.body))).toEqual(Array(2).fill({ quote_id: trackQuote.quote_id, idempotency_key: key }));
+    expect(posts().map(([, init]) => JSON.parse(init.body))).toEqual(Array(2).fill({ quote_id: trackQuote.quote_id, idempotency_key: `trackadd.${trackQuote.quote_id}` }));
     expect(flow.snapshot().balance).toBe(balance_after ?? null);
-});
-test('ambiguous replay ignores changed affordability and expiry', async () => {
-    const attempts = createActionAttempts(api, trackAddAction(SONG_ID), () => 'fixed'); attempts.prepare(trackQuote, input);
-    request.mockRejectedValueOnce(new ApiError(503, 'track_add_acceptance_unknown'));
-    await expect(attempts.confirm(trackQuote)).rejects.toMatchObject({ code: 'track_add_acceptance_unknown' });
-    const key = attempts.snapshot()!.key; request.mockResolvedValueOnce(trackReplay);
-    await expect(attempts.confirm({ ...trackQuote, affordable: false, balance: 0, expires_at: '2000-01-01T00:00:00Z' })).resolves.toEqual(trackReplay);
-    expect(posts().map(([, init]) => JSON.parse(init.body).idempotency_key)).toEqual([key, key]);
 });
 test.each([{ affordable: false }, { expires_at: '2000-01-01T00:00:00Z' }])('unsubmitted blocker %p never spends', async patch => {
     request.mockResolvedValueOnce(trackSong).mockResolvedValueOnce({ ...trackQuote, ...patch });

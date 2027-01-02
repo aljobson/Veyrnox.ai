@@ -7,17 +7,18 @@ import { guardedBeforeSend } from '../src/lib/guardedBeforeSend';
 import { aiConsent } from '../src/lib/aiConsentStore';
 import { setHardPaywallLocked } from '../src/lib/hardPaywall';
 import { resetNetworkState } from '../src/lib/network';
+import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { created, playlistId } from './fixtures/musicPlaylists';
 import { entitlements, quote } from './fixtures/musicCreate';
-const mockStore = new Map<string, string>();
-jest.mock('expo-secure-store', () => ({ getItemAsync: async (k: string) => mockStore.get(k) ?? null,
-    setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); }, deleteItemAsync: async (k: string) => { mockStore.delete(k); } }));
+import { emptyPhone } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 const original = global.fetch;
 const response = (body: unknown, status = 200) => ({ ok: status < 400, status, headers: new Headers(), json: async () => body });
 const fetchMock = jest.fn(), prompt = jest.fn(async () => false);
 const api = () => createApiClient({ baseUrl: 'https://mock.test', getAccessToken: async () => 'token', onSessionLost: jest.fn(), beforeSend: guardedBeforeSend });
-beforeEach(() => { resetNetworkState(); mockStore.clear(); fetchMock.mockReset(); prompt.mockClear(); global.fetch = fetchMock; aiConsent.setUser('p4-user'); aiConsent.setPrompter(prompt); setHardPaywallLocked(true); });
-afterEach(() => { global.fetch = original; aiConsent.setPrompter(null); aiConsent.setUser(null); setHardPaywallLocked(false); resetNetworkState(); });
+beforeEach(async () => { resetNetworkState(); emptyPhone(); resetCacheUser(); await bindCacheUser('p4-user'); fetchMock.mockReset(); prompt.mockClear(); global.fetch = fetchMock; aiConsent.setUser('p4-user'); aiConsent.setPrompter(prompt); setHardPaywallLocked(true); });
+afterEach(() => { resetCacheUser(); global.fetch = original; aiConsent.setPrompter(null); aiConsent.setUser(null); setHardPaywallLocked(false); resetNetworkState(); });
 test.each([200, 201])('create %i replay/new and PATCH go through real guards without consent or paywall block', async status => {
     fetchMock.mockResolvedValueOnce(response({ playlist: created }, status)).mockResolvedValueOnce(response({ revision: 1, idempotent: true }));
     await expect(createPlaylist(api(), 'Evening', 'playlist.test-12345')).resolves.toEqual(created);

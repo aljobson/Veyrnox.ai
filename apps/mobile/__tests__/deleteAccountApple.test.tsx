@@ -9,7 +9,8 @@ import { t } from '../src/lib/i18n';
 
 const token = (providers: string[]) => `h.${btoa(JSON.stringify({ sub: 'A', app_metadata: { providers } }))}.s`;
 const mockRequest = jest.fn();
-let mockAccess = '', mockNative = true, mockCurrent = true;
+let mockAccess = '', mockNative = true, mockCurrent = true, mockOwner: string | null = null;
+const mockErased = jest.fn(async (_what: string, _owner: string) => {});
 const mockSignOut = jest.fn(async () => {});
 const mockAuth = {
     api: { request: mockRequest }, signOut: mockSignOut, sessionGeneration: () => 1,
@@ -19,7 +20,11 @@ const mockAuth = {
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => mockAuth }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ replace: jest.fn() }) }));
 jest.mock('expo-apple-authentication', () => ({ signInAsync: jest.fn() }));
-jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => null, subscribeCacheUser: () => () => {} }));
+jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: () => () => {} }));
+jest.mock('../src/lib/beatNative/eraseLocal', () => ({ eraseLocalBeats: (owner: string) => mockErased('beats', owner) }));
+jest.mock('../src/lib/music/video/pressStorage', () => ({ forgetVideoPresses: (owner: string) => mockErased('video presses', owner) }));
+jest.mock('../src/lib/music/orderStore', () => ({ forgetOrders: (owner: string) => mockErased('song orders', owner) }));
+jest.mock('../src/lib/projectSyncPreference', () => ({ eraseProjectSyncChoices: (owner: string) => mockErased('project choices', owner) }));
 void [RN.ActivityIndicator, RN.ScrollView, RN.Pressable, RN.Text, RN.TextInput, RN.View];
 
 let root: Root, alert: jest.SpyInstance;
@@ -34,7 +39,7 @@ async function tapDelete() {
 beforeEach(async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     jest.clearAllMocks();
-    mockAccess = token(['apple']); mockNative = true; mockCurrent = true;
+    mockAccess = token(['apple']); mockNative = true; mockCurrent = true; mockOwner = null;
     alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
     mockRequest.mockImplementation(async (_path, init) => (init.method === 'POST'
         ? { eligible: true, forfeit: { credits: 0, free_credits: 0 }, confirmation_token: 'tok' }
@@ -98,6 +103,11 @@ test('a phone without native Apple sign-in deletes and shows the manual step', a
     expect(Apple.signInAsync).not.toHaveBeenCalled();
     expect(deletions()).toEqual([{ confirmation_token: 'tok' }]);
     expect(alert).toHaveBeenCalledTimes(1);
+});
+
+test('deleting the account also removes what this phone keeps for it', async () => {
+    mockOwner = 'A'; await tapDelete();
+    expect(mockErased.mock.calls).toEqual([['project choices', 'A'], ['beats', 'A'], ['video presses', 'A'], ['song orders', 'A']]);
 });
 
 test('someone who never used Apple is not asked about it', async () => {

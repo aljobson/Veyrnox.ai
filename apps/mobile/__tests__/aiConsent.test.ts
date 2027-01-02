@@ -155,7 +155,7 @@ describe('every AI POST goes through the gate in the real client', () => {
         gate.setUser('u');
         let answer = false;
         gate.setPrompter(async () => answer);
-        const api = createApiClient({ baseUrl: 'https://x.test', getAccessToken: async () => 'tok', onSessionLost: jest.fn(), beforeSend: gate.ensure });
+        const api = createApiClient({ baseUrl: 'https://x.test', getAccessToken: async () => 'tok', onSessionLost: jest.fn(), beforeSend: (path, method) => gate.ensure(path, method) });
         await expect(send(api, path)).rejects.toBeInstanceOf(ConsentDeclinedError);
         expect(fetchMock).not.toHaveBeenCalled();
         answer = true;
@@ -168,7 +168,7 @@ describe('every AI POST goes through the gate in the real client', () => {
         const ask = jest.fn(async () => false);
         gate.setUser('u');
         gate.setPrompter(ask);
-        const api = createApiClient({ baseUrl: 'https://x.test', getAccessToken: async () => 'tok', onSessionLost: jest.fn(), beforeSend: gate.ensure });
+        const api = createApiClient({ baseUrl: 'https://x.test', getAccessToken: async () => 'tok', onSessionLost: jest.fn(), beforeSend: (path, method) => gate.ensure(path, method) });
         await api.request('/api/v1/balance');
         await api.request('/api/v1/chat/threads');
         expect(ask).not.toHaveBeenCalled();

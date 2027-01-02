@@ -12,6 +12,7 @@ import { Stack } from 'expo-router';
 import { TextInput, View } from 'react-native';
 import { Button, Card, StepperRow, Text, themedStyles, useThemedStyles } from '../ui';
 import { MusicNotice } from './MusicNotice';
+import { MusicOrderNotice } from './MusicOrderNotice';
 import { MusicActionQuoteCard } from './MusicActionQuoteCard';
 import { MusicCandidateCard } from './MusicCandidateCard';
 import { MusicPlayer } from './MusicPlayer';
@@ -29,7 +30,7 @@ import { ds } from '../../theme';
 import { SafeKeyboardFormScrollView } from '../SafeContentScrollView';
 
 export function MusicGenerationActionBody({ id, kind }: { id: string; kind: GenerationActionKind }) {
-    const { api, flow, state, pending } = useSongActionScreen(id, kind === 'extend' ? extendAction : kind === 'cover' ? coverAction : kind === 'add_section' ? addSectionAction : replaceAction);
+    const { api, flow, state, quote: price, waiting } = useSongActionScreen(id, kind === 'extend' ? extendAction : kind === 'cover' ? coverAction : kind === 'add_section' ? addSectionAction : replaceAction);
     const sectionKind = kind === 'add_section' || kind === 'replace_section' ? kind : null;
     const title = sectionKind ? t(`musicSectionActions.${sectionKind}.title`) : t(`musicGenerationActions.${kind}.title`);
     const keeper = useMemo(() => createReplaceTake(api, id, state.result?.generation_id ?? '', flow.isLive, flow.fail), [api, id, flow, state.result?.generation_id]);
@@ -42,8 +43,9 @@ export function MusicGenerationActionBody({ id, kind }: { id: string; kind: Gene
     const edit = (patch: Record<string, unknown>) => flow.edit({ parameters: { ...parameters, ...patch } });
     const valid = kind === 'add_section' ? validAddSection(parameters) : kind === 'replace_section' ? validReplace({ ...parameters, ...replaceRange(parameters) }) : validActionPrompt(prompt);
     useAnnouncement(kind === 'cover' ? t('musicGenerationActions.influence', { value: influence }) : null, { everywhere: true });
-    const locked = state.busy || pending?.phase === 'AMBIGUOUS';
-    const quote = pending && (isMusicExtendQuote(pending.quote) || isMusicCoverQuote(pending.quote) || isMusicAddSectionQuote(pending.quote) || isMusicReplaceQuote(pending.quote)) ? pending.quote : null;
+    const locked = state.busy, sent = waiting?.input?.parameters;
+    const quote = isMusicExtendQuote(price) || isMusicCoverQuote(price) || isMusicAddSectionQuote(price) || isMusicReplaceQuote(price) ? price : null;
+    const message = !state.error ? null : sectionKind ? sectionActionMessage(state.error, sectionKind, state.errorMetadata) : generationActionMessage(state.error, kind === 'cover' ? 'cover' : 'extend');
     const status = state.poll?.value?.state ?? state.result?.state;
     const statusKey = status && ['queued', 'running', 'succeeded', 'partial', 'failed', 'refunded'].includes(status) ? status : 'running';
     useAnnouncement(state.result ? t(`musicGenerationActions.state.${statusKey}`) : null, { everywhere: true });
@@ -51,12 +53,13 @@ export function MusicGenerationActionBody({ id, kind }: { id: string; kind: Gene
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg}>
         <Stack.Screen options={{ title }} />
         <Text variant="title1" accessibilityRole="header">{title}</Text>
-        {state.status === 'off' ? <MusicNotice message={t('music.off')} />
-            : state.status === 'loading' ? <Text>{t('music.loading')}</Text>
+        {state.status === 'loading' ? <Text>{t('music.loading')}</Text>
+            : waiting ? <MusicOrderNotice flow={flow} order={waiting.order} words={[sent?.styles, sent?.prompt]} lyrics={sent?.lyrics} busy={state.busy} error={message} />
+            : state.status === 'off' ? <MusicNotice message={t('music.off')} />
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} /> : <>
                     <Text>{state.song?.title}</Text><Text>{t('musicGenerationActions.session')}</Text>
                     {!state.result ? <>
-                        {sectionKind ? <MusicSectionForm kind={sectionKind} parameters={parameters} edit={edit} locked={!!locked} duration={knownSourceDuration(state.song)} /> : <>
+                        {sectionKind ? <MusicSectionForm kind={sectionKind} parameters={parameters} edit={edit} locked={locked} duration={knownSourceDuration(state.song)} /> : <>
                         <Text>{t('musicGenerationActions.prompt')}</Text>
                         <TextInput accessibilityLabel={t('musicGenerationActions.prompt')} multiline maxLength={MUSIC_COVER_PROMPT_MAX}
                             editable={!locked} value={prompt} onChangeText={value => edit({ prompt: value })} style={s.input} />
@@ -71,7 +74,7 @@ export function MusicGenerationActionBody({ id, kind }: { id: string; kind: Gene
                             onPress={() => flow.edit({ rights_confirmed: !state.input.rights_confirmed, parameters })} />
                         <Button label={t('musicActions.action.review')} disabled={locked || !state.input.rights_confirmed || !valid}
                             onPress={() => void flow.review()} />
-                        {quote && pending ? <MusicActionQuoteCard quote={quote} ambiguous={pending.phase === 'AMBIGUOUS'} busy={state.busy} onConfirm={() => void flow.confirm()}>
+                        {quote ? <MusicActionQuoteCard quote={quote} busy={state.busy} onConfirm={() => void flow.confirm()}>
                             {isMusicAddSectionQuote(quote) || isMusicReplaceQuote(quote) ? <MusicSectionQuoteDetails quote={quote} /> : <>
                             <Text>{t('musicGenerationActions.duration', { seconds: quote.source_duration_seconds })}</Text>
                             <Text>{isMusicExtendQuote(quote)
@@ -96,7 +99,7 @@ export function MusicGenerationActionBody({ id, kind }: { id: string; kind: Gene
                         </MusicCandidateCard>)}
                         {kind === 'replace_section' ? <MusicReplaceTakeNotices state={keepState} songId={id} /> : null}
                     </>}
-                    {state.error ? <MusicNotice message={sectionKind ? sectionActionMessage(state.error, sectionKind, state.errorMetadata) : generationActionMessage(state.error, kind === 'cover' ? 'cover' : 'extend')} /> : null}
+                    {message ? <MusicNotice message={message} /> : null}
                     {state.error === 'revision_conflict' || state.error === 'source_changed'
                         ? <Button label={t('musicActions.action.reload')} onPress={() => void flow.load()} /> : null}
                 </>}
