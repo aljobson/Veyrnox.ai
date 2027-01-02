@@ -2,6 +2,7 @@ import { FullEditorScreen } from '../src/components/editor/FullEditorScreen';
 import type { useFullEditorSession } from '../src/components/editor/useFullEditorSession';
 import { act, useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
+import { barSays } from './helpers/editorBar';
 import { randomUUID } from 'expo-crypto';
 import { createRoot, type Root } from 'test-renderer';
 import { AudioSettingsSection } from '../src/components/editor/tools/AudioSettingsSection';
@@ -34,7 +35,7 @@ function Harness({ catalog = false, playing = false, insertResult }: { catalog?:
     const clip = timeline.video[0] ?? timeline.audio[0];
     const handlers = useAudioSettingsActions({ timeline, selection: { track: timeline.video.length ? 'video' : 'audio', id: clip.id }, frameStore: store,
         applyTimeline: next => { if (documentProblem(envelope(next))) return false;
-            commits.push(next); timeline = next; dirty = true; render(n => n + 1); return true; }, setProblem: next => { message = next; } });
+            commits.push(next); timeline = next; dirty = true; render(n => n + 1); return true; }, setProblem: next => { message = next; }, note: next => { message = next; } });
     const original = useOriginalAudio({ currentTimeline: () => timeline, onPlacement: next => { message = next; }, timeline, localMediaUris: uris, setLocalMediaUris: setUris, frameStore: store, playing,
         setProblem: next => { message = next; }, insertMedia: (media, at, _select, onPlaced, onFailed) => {
             if (insertResult) { if (insertResult === 'dropped' || typeof insertResult === 'object') onFailed(insertResult); return insertResult; }
@@ -43,7 +44,7 @@ function Harness({ catalog = false, playing = false, insertResult }: { catalog?:
         } });
     useLayoutEffect(() => { actions = handlers; localUris = uris; });
     return catalog ? <OriginalAudioSection actions={original} /> :
-        <AudioSettingsSection clip={clip} media={timeline.media.m} track={timeline.video.length ? 'video' : 'audio'} actions={handlers} />;
+        <AudioSettingsSection clip={clip} media={timeline.media.m} actions={handlers} />;
 }
 beforeEach(() => { jest.useFakeTimers(); (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); timeline = webSequenceV3();
     mockOwner = 'owner'; mockSessionCurrent = true; mockReady = true; mockKeepNotice = false; mockCommitFailure = null; commits = []; message = null; dirty = false; store.set(30); jest.clearAllMocks(); jest.mocked(randomUUID).mockReset().mockReturnValue('new'); });
@@ -82,17 +83,16 @@ test.each([
     expect(JSON.stringify(timeline)).toBe(before); expect(commits).toEqual([]); expect(localUris).toEqual({});
     expect(named('Insert Soft keys')[0].props.accessibilityState.disabled).toBe(false);
 });
-test('preview wording follows the selected lane and is absent for images', async () => {
-    const videoNote = 'The phone preview plays volume and fades. EQ, pan, voice, noise and effects are saved but not heard on the phone yet.';
-    const audioNote = "Sounds on audio tracks don't play in the phone preview yet.";
-    const catalogNote = `${audioNote} Use Preview to hear one.`;
-    const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
+test('says what the phone preview plays, the same for a clip and for an added sound, and nothing for images', async () => {
+    const note = 'The phone preview plays volume and fades. EQ, pan, voice, noise and effects are saved but not heard on the phone yet.';
+    const text = (value: string | RegExp) => root.container.queryAll(n => n.children.some(child => typeof child === 'string' && (typeof value === 'string' ? child === value : value.test(child))));
     await screen(); await act(async () => mockSession.setSelection({ track: 'video', id: 'v1' })); await press('Adjust');
-    expect(text(videoNote).length).toBeGreaterThan(0); expect(text(audioNote)).toHaveLength(0);
-    await press('Audio'); expect(text(catalogNote).length).toBeGreaterThan(0);
+    expect(text(note).length).toBeGreaterThan(0);
+    await press('Audio'); expect(named('Insert Tap click').length).toBeGreaterThan(0); expect(text(/phone preview/)).toHaveLength(0);
     await press('Insert Tap click'); await press('Adjust');
-    expect(text(catalogNote)).toHaveLength(0);
-    expect(text(audioNote).length).toBeGreaterThan(0); expect(text(videoNote)).toHaveLength(0);
+    expect(mockSession.selection?.track).toBe('audio');
+    expect(text(note).length).toBeGreaterThan(0); expect(text(/don't play/)).toHaveLength(0);
+    await press('Reverse'); expect(text('The phone preview shows reversed clips without sound.').length).toBeGreaterThan(0); expect(text(note)).toHaveLength(0);
     await act(async () => {
         const doc = mockSession.currentDocument()!, tl = doc.timeline as Timeline;
         expect(mockSession.markDocument({ ...doc, timeline: { ...tl, media: { ...tl.media,
@@ -100,7 +100,34 @@ test('preview wording follows the selected lane and is absent for images', async
             video: [...tl.video, { id: 'v12', mediaId: 'still', trackId: 'video-0', start: 300, in: 0, len: 90, volume: 1, transition: 0 }], seq: 12 } })).toEqual({ status: 'accepted' });
         mockSession.setSelection({ track: 'video', id: 'v12' });
     });
-    expect(text(videoNote)).toHaveLength(0); expect(text(audioNote)).toHaveLength(0);
+    expect(text(/phone preview/)).toHaveLength(0);
+});
+test('real screen says a sound was added as a note, and a failure after it as a problem', async () => {
+    await screen(); await act(async () => mockSession.markDocument({ ...mockSession.currentDocument()!, brief: 'edit' })); await press('Audio');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility'); announce.mockClear();
+    await press('Insert Tap click');
+    expect(barSays(root, 'Added Tap click at 00:00:00:00.')).toBe('note');
+    mockEnsure.mockRejectedValueOnce(new Error('no space')); await press('Insert Soft keys');
+    expect(barSays(root, "This sound couldn't be prepared. Try again.")).toBe('problem');
+    await press('Insert Soft keys');
+    expect(barSays(root, 'Added Soft keys at 00:00:00:00, shortened to end with the video.')).toBe('note');
+    expect(announce.mock.calls).toEqual([['Added Tap click at 00:00:00:00.'], ["This sound couldn't be prepared. Try again."],
+        ['Added Soft keys at 00:00:00:00, shortened to end with the video.']]);
+});
+test('real screen confirms the two sound changes that nothing on it shows', async () => {
+    await screen(); await act(async () => mockSession.setSelection({ track: 'video', id: 'v1' }));
+    await press('Adjust'); await press('Audio processing'); await press('Apply voice, pitch and gate to all clips');
+    expect(barSays(root, 'Sound settings applied.')).toBe('note');
+    await press('Deep'); expect(mockSession.problem).toBeNull();
+    await press('Simple view'); await press('Sound'); await press('Clean Voice');
+    await act(async () => named('Clean up Voice').find(n => n.props.onChange)!.props.onChange({ nativeEvent: { value: true } }));
+    await press('Apply Clean Voice');
+    expect(barSays(root, 'Sound settings applied.')).toBe('note');
+});
+test('real screen says music was trimmed to fit as a note', async () => {
+    await screen(); await press('Audio'); await press('Insert Soft keys');
+    await act(async () => mockSession.frameStore.set(30)); await press('Media'); await press('Add Soft keys to timeline');
+    expect(barSays(root, 'Music trimmed to fit your video.')).toBe('note');
 });
 test('playhead shortens sample for tap-click and refuses below the minimum', async () => {
     timeline.media.m = { ...originalAudioMedia('tap-click', 'm') };
@@ -196,6 +223,8 @@ test('real screen refused noise edit leaves currentDocument, undo and dirty unto
     expect(mockSession.problem).toBe('Choose a noise sample inside this file.');
     expect(JSON.stringify(mockSession.currentDocument())).toBe(before);
     expect(mockSession.history.canUndo).toBe(false); expect(mockSession.dirty).toBe(false);
+    await press('Deep'); // The next change that works takes the message away, and does not call itself a speed edit.
+    expect((mockSession.currentDocument()!.timeline as Timeline).video[0].audioProcessing!.voice).toBe('deep'); expect(mockSession.problem).toBeNull();
 });
 test('real screen insert is one undo step, selects both representations and restores missing URI after hydrate', async () => {
     await screen(); await press('Audio'); await press('Insert Tap click');

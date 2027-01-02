@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Animated, useWindowDimensions, View, type ColorValue } from 'react-native';
 import type { DisplayPackage, Interval } from '../../lib/billing';
 import { cadenceSaving, cadenceSavingLine, storePricePerMonth } from '../../lib/creditOffers';
-import { t } from '../../lib/i18n';
+import { isRtlLocale, t } from '../../lib/i18n';
 import { CADENCE_COPY } from '../../lib/planCadence';
 import { ds } from '../../theme';
 import { Text, themedStyles, useThemedStyles } from '../ui';
@@ -19,8 +19,11 @@ export function StorePrice({ price, interval, size = 'display', ink }: { price: 
     const styles = useThemedStyles(sheets);
     const stack = useWindowDimensions().fontScale >= LARGE_TEXT;
     const whole = t(CADENCE_COPY[interval].offerPrice, { price });
-    const at = whole.indexOf(price);
-    const parts = at < 0 ? ['', whole, ''] : [whole.slice(0, at), price, whole.slice(at + price.length)];
+    // Right-to-left text holds the price between two invisible marks. They stay with the big price, because an iPhone
+    // gives the whole line the height of its first run: a small mark there cuts the top off the price.
+    const amountText = isRtlLocale() ? `\u2068${price}\u2069` : price;
+    const at = whole.indexOf(amountText);
+    const parts = at < 0 ? ['', whole, ''] : [whole.slice(0, at), amountText, whole.slice(at + amountText.length)];
     const period = [styles.period, ink ? { color: ink } : null], amount = [styles.price, ink ? { color: ink } : null];
     const fitted = { maxFontSizeMultiplier: 0, numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: SMALLEST_PRICE_SCALE } as const;
     if (stack) return <View accessible accessibilityRole="text" accessibilityLabel={whole}>

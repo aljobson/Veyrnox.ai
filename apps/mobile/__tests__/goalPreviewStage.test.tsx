@@ -199,6 +199,19 @@ test('paywall shows its poster before the native modal is presented, without sta
     expect(mockPlayers[0].source).toMatch(/examples\/ellis-dance-trio\.mp4$/);
 });
 
+test('the example under the plans waits for Play, so it never plays beside the tour', async () => {
+    await act(async () => root.render(<GoalPreviewStage presented autoplay={false} />));
+    expect(mockPlayers).toHaveLength(0);
+    await act(async () => root.container.queryAll(n => n.props.accessibilityLabel === t('oddlings.puppet.play') && n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(mockPlayers).toHaveLength(1);
+});
+test('a first-run film says when its first picture is on screen', async () => {
+    const first = jest.fn();
+    await act(async () => root.render(<GoalPreviewStage firstRun lockedClipId="edit-music" onFirstFrame={first} />));
+    expect(first).not.toHaveBeenCalled();
+    await act(async () => nodes('VideoView')[0].props.onFirstFrameRender());
+    expect(first).toHaveBeenCalledTimes(1);
+});
 test('first-run GoalImageExample caption preserves themed primary text color instead of clobbering it with undefined', async () => {
     mockCatalogModels = [
         { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro', modality: 'text-to-image', credits: 12, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } },

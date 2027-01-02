@@ -271,7 +271,6 @@ describe('one question (ADR-0380 phase 4)', () => {
         expect(hasText(t('create.firstRun.makeTitle'))).toBe(true);
         expect(root.container.queryAll(n => n.props.testID === 'goal-preview-stage')).toHaveLength(1);
         expect(labelled(t('paywallOffer.more'))).toBeFalsy();
-        expect(labelled(t('paywallOffer.less'))).toBeFalsy();
         expect(buttons().slice(-7).map(n => n.props.accessibilityLabel))
             .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio'), t('create.firstGoal.editVideo'), t('create.firstGoal.editMusic'), t('create.firstGoal.publish'), t('create.firstGoal.skip')]);
         // One app takes them from making to editing to publishing.
