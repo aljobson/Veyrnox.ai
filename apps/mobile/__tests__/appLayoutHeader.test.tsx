@@ -25,6 +25,7 @@ jest.mock('../src/components/Logo', () => ({ Logo: () => null }));
 jest.mock('../src/components/AiConsentHost', () => ({ AiConsentHost: () => null }));
 jest.mock('../src/components/FirstRunGate', () => ({ FirstRunGate: () => null }));
 jest.mock('../src/components/NotificationPrimerGate', () => ({ NotificationPrimerGate: () => null }));
+jest.mock('../src/push/TrialReminderTaps', () => ({ TrialReminderTaps: () => null }));
 jest.mock('../src/components/OfflineBanner', () => ({ OfflineBanner: () => null }));
 jest.mock('../src/components/AppTabBar', () => ({ AppTabFrame: ({ children }: any) => children }));
 jest.mock('../src/components/ServiceBanner', () => ({ ServiceBanner: () => null }));

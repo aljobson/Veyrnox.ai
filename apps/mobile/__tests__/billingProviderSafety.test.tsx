@@ -14,6 +14,8 @@ jest.mock('react-native-purchases', () => ({ __esModule: true, default: {
     invalidateCustomerInfoCache: jest.fn(async () => undefined), configure: jest.fn(), checkTrialOrIntroductoryPriceEligibility: jest.fn(), addCustomerInfoUpdateListener: jest.fn(), getOfferings: jest.fn(async () => ({ all: {} })),
     getPromotionalOffer: jest.fn(), purchaseDiscountedPackage: jest.fn(), getCustomerInfo: jest.fn(), logIn: jest.fn(), logOut: jest.fn(), purchasePackage: jest.fn(), restorePurchases: jest.fn(),
 } }));
+const mockReminder = jest.fn(async (..._args: unknown[]) => undefined);
+jest.mock('../src/billing/trialReminder', () => ({ syncTrialReminder: (...args: unknown[]) => mockReminder(...args) }));
 const mockListed = jest.fn(async (_productId: string): Promise<{ ids: string[]; unfinished: string[] }> => ({ ids: [], unfinished: [] }));
 jest.mock('../src/billing/applePurchases', () => ({ applePurchases: (productId: string) => mockListed(productId) }));
 // Server answers every purchase needs at the final handoff: open sales, the fresh pack and plan catalogs (no trial),
@@ -95,6 +97,21 @@ test.each([
     const plan = paid('ai.veyrnox.generation.starter.monthly', { subscriptionPeriod: 'P1M' });
     jest.mocked(Purchases.purchasePackage).mockResolvedValue({ customerInfo: info(active, ['ai.veyrnox.generation.starter.monthly']) } as any);
     await act(async () => { await expect(buy(plan)).resolves.toBe(expected); });
+});
+// The phone may ask to send the trial reminder only for a trial bought on it, and a late answer from the store is still that trial.
+test.each([
+    ['the purchase result did not show it yet', () => Promise.resolve({ customerInfo: info() })],
+    ['the store deferred the purchase', () => Promise.reject(Object.assign(new Error('pending'), { code: '20' }))],
+] as const)('a plan confirmed later counts as just started, once, when %s', async (_why, outcome) => {
+    const entitled = info({ generation: { isActive: true, productIdentifier: 'ai.veyrnox.generation.starter.monthly' } });
+    jest.mocked(Purchases.purchasePackage).mockImplementation(outcome as never);
+    await act(async () => { await expect(buy(paid('ai.veyrnox.generation.starter.monthly', { subscriptionPeriod: 'P1M' }))).resolves.toBe('pending'); });
+    mockReminder.mockClear();
+    jest.mocked(Purchases.getCustomerInfo).mockResolvedValue(entitled);
+    const [listener] = jest.mocked(Purchases.addCustomerInfoUpdateListener).mock.calls[0];
+    await act(async () => { listener(entitled); });
+    await act(async () => { listener(entitled); });
+    expect(mockReminder.mock.calls).toEqual([[entitled, true], [entitled, false]]);
 });
 test('a Generation plan without a store subscription period is still verified by entitlement', async () => {
     const plan = paid('ai.veyrnox.generation.starter.monthly');

@@ -18,6 +18,7 @@ import { LibraryPicker } from '../LibraryPicker';
 import { AddFilesDialog } from '../AddFilesDialog';
 import { PromptCount, PromptOver, promptUse } from '../PromptCount';
 import { SpeechSongNudge } from '../SpeechSongNudge';
+import { MusicDraftConflict } from '../music/MusicDraftConflict';
 import { MusicSunoControls } from '../music/MusicSunoControls';
 import { capSunoText, sunoLimit } from '../music/musicSunoForm';
 import { useState } from 'react';
@@ -55,15 +56,19 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
   const titleMax = sunoLimit(model, 'title');
   const lyricsMax = sunoLimit(model, 'lyrics');
   const briefMax = customMode ? sunoLimit(model, 'styles') : promptMax;
-  const brief = customMode && custom.loaded ? custom.draft.styles : prompt;
-  const updateBrief = (value) => customMode ? updateDraft('styles', value) : onPrompt(value);
+  const draftClosed = customMode && (!custom.loaded || custom.loadFailed || custom.status === 'loading');
+  const brief = customMode && !draftClosed ? custom.draft.styles : prompt;
+  // A microphone that was already on keeps sending words after the form has closed.
+  const updateBrief = (value) => { if (!draftClosed) (customMode ? updateDraft('styles', value) : onPrompt(value)); };
   const disabled = Boolean(busy);
   const errorCopy = error ? tOr(t, `app.music.suno.err.${media.errorCode}`, error) : '';
-  const sendHintId = media.blockReason ? 'chat-music-send-hint' : undefined;
+  const conflict = customMode && custom.conflict;
+  const sendHint = conflict ? t('app.music.suno.draftConflict') : media.blockReason ? t(`app.music.suno.hint.${media.blockReason}`) : '';
+  const sendHintId = sendHint ? 'chat-music-send-hint' : undefined;
 
   return (
     <fieldset disabled={disabled} className="min-w-0">
-      {customMode && custom.loaded ? <div className="space-y-3 border-b border-vx-border px-3 py-3">
+      {customMode && !draftClosed ? <div className="space-y-3 border-b border-vx-border px-3 py-3">
         <label className="block text-sm font-bold text-vx-fg-body">
           <span className="flex items-center justify-between gap-3"><span>{t('app.music.suno.title')}</span><span aria-live="polite" className="font-vx-mono text-xs font-normal text-vx-fg-faint">{Array.from(custom.draft.title).length}/{titleMax}</span></span>
           <input value={custom.draft.title} onChange={(event) => updateDraft('title', capSunoText(event.target.value, titleMax))} className="mt-2 min-h-11 w-full rounded-xl border border-vx-border bg-vx-base px-3 focus-visible:ring-2 focus-visible:ring-vx-accent" />
@@ -89,19 +94,20 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
         {customMode ? <button type="button" aria-expanded={controlsOpen} onClick={() => setControlsOpen((value) => !value)} className={`${control} min-h-11 text-vx-fg`}>{t('app.music.suno.controls')} <Chevron /></button> : null}
       </div>
 
-      {customMode && !custom.loaded ? <div aria-busy={!custom.loadFailed} className="border-t border-vx-border px-3 py-3 text-sm text-vx-fg-muted">{custom.loadFailed ? <><p role="alert">{tOr(t, `app.music.suno.err.${custom.error}`, t('app.music.suno.err.unknown'))}</p><button type="button" onClick={custom.retry} className="mt-3 min-h-11 rounded-full border border-vx-border px-4 font-bold text-vx-fg">{t('app.music.suno.retry')}</button></> : t('app.music.suno.loadingDraft')}</div> : null}
+      {draftClosed ? <div aria-busy={!custom.loadFailed} className="border-t border-vx-border px-3 py-3 text-sm text-vx-fg-muted">{custom.loadFailed ? <><p role="alert">{tOr(t, `app.music.suno.err.${custom.error}`, t('app.music.suno.err.unknown'))}</p><button type="button" onClick={custom.retry} className="mt-3 min-h-11 rounded-full border border-vx-border px-4 font-bold text-vx-fg">{t('app.music.suno.retry')}</button></> : t('app.music.suno.loadingDraft')}</div> : null}
       <div className="flex min-w-0 items-end gap-2 px-3 py-3">
         <label className="min-w-0 flex-1">
           <span className="sr-only">{t(customMode ? 'app.music.suno.style' : 'app.music.suno.brief')}</span>
-          <textarea disabled={customMode && !custom.loaded} value={brief} onChange={(event) => updateBrief(capSunoText(event.target.value, briefMax))} rows={2} placeholder={t(customMode ? 'app.music.suno.stylePlaceholder' : 'app.music.suno.briefPlaceholder')} className="field-sizing-content max-h-56 min-h-16 overflow-y-auto w-full resize-none rounded-2xl border border-vx-border-boost bg-vx-base px-4 py-3 text-sm text-vx-fg placeholder:text-vx-fg-faint focus-visible:ring-2 focus-visible:ring-vx-accent disabled:opacity-50" />
+          <textarea disabled={draftClosed} value={brief} onChange={(event) => updateBrief(capSunoText(event.target.value, briefMax))} rows={2} placeholder={t(customMode ? 'app.music.suno.stylePlaceholder' : 'app.music.suno.briefPlaceholder')} className="field-sizing-content max-h-56 min-h-16 overflow-y-auto w-full resize-none rounded-2xl border border-vx-border-boost bg-vx-base px-4 py-3 text-sm text-vx-fg placeholder:text-vx-fg-faint focus-visible:ring-2 focus-visible:ring-vx-accent disabled:opacity-50" />
           <span aria-live="polite" className="mt-1 block text-end font-vx-mono text-xs text-vx-fg-faint">{Array.from(brief).length}/{briefMax}</span>
         </label>
-        <DictateButton disabled={disabled} onText={(spoken) => updateBrief(capSunoText(appendSpoken(brief, spoken), briefMax))} />
+        <DictateButton disabled={disabled || draftClosed} onText={(spoken) => updateBrief(capSunoText(appendSpoken(brief, spoken), briefMax))} />
         <button data-testid="chat-music-send" type="button" onClick={quote ? guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, action) : action} disabled={!canAct || disabled || !media.hasSharedSlot} aria-describedby={sendHintId} className="min-h-11 shrink-0 rounded-full bg-vx-accent px-4 text-sm font-semibold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-50">
           {busy === 'quoting' ? t('app.music.suno.quoting') : busy === 'confirming' ? t('app.music.suno.sending') : quote ? t('app.chat.workspace.send', { price: credits(t, locale, quote.total_credits) }) : t('app.music.suno.reviewPrice')}
         </button>
       </div>
-      {media.blockReason ? <p id={sendHintId} role="status" className="border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{t(`app.music.suno.hint.${media.blockReason}`)}</p> : null}
+      {sendHint ? <p id={sendHintId} role="status" className="border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{sendHint}</p> : null}
+      {conflict ? <div className="border-t border-vx-border px-3 py-2"><MusicDraftConflict custom={custom} /></div> : null}
       {custom.notice ? <p role="status" className="border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{t(`app.music.suno.${custom.notice}`)}</p> : null}
       {custom.previousText ? <div className="border-t border-vx-border px-3 py-2"><button type="button" onClick={custom.copyPreviousText} className="min-h-10 rounded-full border border-vx-accent px-4 text-xs font-bold">{t('app.music.suno.copyPreviousText')}</button></div> : null}
       {error ? <p role="alert" className="border-t border-vx-danger/30 bg-vx-danger/[0.06] px-3 py-2 text-sm text-vx-danger">{errorCopy}</p> : null}

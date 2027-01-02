@@ -121,7 +121,7 @@ test('two ready loops never present the generation quote as a charge', async () 
     assert.match(source, /registerCelebration\(accepted, quote\.total_credits\)/);
     for (const name of ['MusicAddSectionDialog.jsx', 'MusicCoverDialog.jsx', 'MusicExtendDialog.jsx', 'MusicRemixDialog.jsx', 'MusicReplaceSectionDialog.jsx', 'MusicStemDialog.jsx', 'MusicTargetStemDialog.jsx', 'MusicTrackAddDialog.jsx', 'useMusicServerState.js']) {
       const caller = readFileSync(new URL(`../app/veyrnox/_components/music/${name}`, import.meta.url), 'utf8');
-      assert.match(caller, /registerCelebration\((?:accepted|result), quote\.total_credits\)/, name);
+      assert.match(caller, /registerCelebration\((?:accepted|result), quote\??\.total_credits\)/, name);
     }
   } finally { queue.clear(); h.close(); }
 });

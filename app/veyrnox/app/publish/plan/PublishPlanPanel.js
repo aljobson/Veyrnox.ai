@@ -17,6 +17,8 @@ const legalMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency:
 const date = (value, locale = 'en') => value ? new Date(value).toLocaleDateString(localeTag(locale, 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const button = 'rounded-full border border-vx-border px-5 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50';
 const FEATURES = ['accountsFeature', 'multiFeature', 'fairFeature', 'calendarFeature', 'historyFeature', 'csvFeature', 'recommendFeature', 'inboxFeature', 'commentsFeature'].map((name) => `app.publish.plan.${name}`);
+// The translated lines carry their own tick for the public Publish page; here the drawn one replaces it.
+const TICK = /^✓\s*/;
 const intervalName = (value) => ({ week: 'week', month: 'month', year: 'year' }[value] || 'month');
 
 export default function PublishPlanPanel() {
@@ -174,7 +176,7 @@ function Plan() {
             <ul className="mt-6 space-y-2.5 border-t border-vx-border pt-5 text-[13px] text-vx-fg-body">
               {FEATURES.map((key) => <li key={key} className="flex items-start gap-2">
                 <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-[3px] h-3.5 w-3.5 shrink-0 text-vx-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8.5 3.2 3.2L13 4.5" /></svg>
-                <span>{t(key)}</span>
+                <span>{t(key).replace(TICK, '')}</span>
               </li>)}
             </ul>
           </li>;

@@ -363,9 +363,10 @@ export default function OddlingStudio() {
   return (
     <>
       <div data-oddling-studio className={`grid min-h-[calc(100dvh-4rem)] items-start gap-3 p-2 sm:p-3 lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] ${mode === 'portrait' ? 'xl:grid-cols-[740px_minmax(0,1fr)]' : 'xl:grid-cols-[400px_minmax(0,1fr)]'}`}>
-        <header className="min-w-0 px-2 pt-3 text-center lg:col-start-2 lg:row-start-1 lg:pt-5">
+        <header className="@container min-w-0 px-2 pt-3 text-center lg:col-start-2 lg:row-start-1 lg:pt-5">
           <p className="text-sm font-semibold text-vx-accent">{humanCount} · {beingCount}</p>
-          <h1 className="vx-display mx-auto mt-2 max-w-3xl text-4xl sm:text-5xl xl:text-6xl">{t("app.oddlings.libraryTitle")}</h1>
+          {/* The builder decides how wide this column is, so the column caps the size. The longest word, in German, is 9.05em: at 10.5cqi it still fits. */}
+          <h1 className="vx-display mx-auto mt-2 max-w-3xl text-[min(2.25rem,10.5cqi)] sm:text-[min(3rem,10.5cqi)] xl:text-[min(3.75rem,10.5cqi)]">{t("app.oddlings.libraryTitle")}</h1>
         </header>
         <aside data-assistant-target="oddlings.builder" data-assistant-loaded-passport={loadedPassportId || undefined} className="flex min-w-0 flex-col rounded-2xl border border-vx-border bg-vx-panel lg:sticky lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:top-[4.75rem] lg:h-[calc(100dvh-5.5rem-var(--vx-notice-room,0px))] xl:data-[preview=true]:grid xl:data-[preview=true]:grid-cols-[minmax(0,1fr)_350px] xl:data-[preview=true]:grid-rows-[minmax(0,1fr)_auto]" data-preview={mode === 'portrait'}>
           {/* Pinned above the choices on a phone, a full-height column beside them on a wide screen, so every pick is seen as it is made. */}
@@ -404,8 +405,8 @@ export default function OddlingStudio() {
             handingOff={handingOff} cost={generationCost} modelName={generationModel?.name} creditWarning={creditWarning} notice={notice} />
         </aside>
 
-        <section aria-label={t("app.oddlings.library")} className="min-w-0 px-2 pb-16 pt-3 sm:px-4 lg:col-start-2 lg:row-start-2">
-          <div className="inline-flex rounded-full border border-vx-border bg-vx-panel p-1" role="tablist" aria-label={t("app.oddlings.workspace")}>
+        <section aria-label={t("app.oddlings.library")} className="min-w-0 @container px-2 pb-16 pt-3 sm:px-4 lg:col-start-2 lg:row-start-2">
+          <div className="inline-flex rounded-full border border-vx-border bg-vx-panel p-1 @max-[17rem]:*:px-2.5 @max-[17rem]:[&_svg]:hidden" role="tablist" aria-label={t("app.oddlings.workspace")}>
             <button type="button" role="tab" aria-selected={workspace === 'explore'} onClick={() => setWorkspace('explore')} className={segment(workspace === 'explore')}><Icon name="gridFour" size={16} />{t("label.Explore")}</button>
             <button type="button" role="tab" data-assistant-target="oddlings.history" aria-selected={workspace === 'history'} onClick={() => setWorkspace('history')} className={segment(workspace === 'history')}><Icon name="history" size={16} />{t('app.oddlings.history', { count: number(library.length) })}</button>
           </div>

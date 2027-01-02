@@ -14,8 +14,11 @@ const STAR_PREFIX = 'veyrnox_chat_stars_v2:';
 const NOTICE_PREFIX = 'veyrnox_chat_notice_v1:';
 const TURNS_PREFIX = 'veyrnox_chat_turns_v1:'; // beside a chat's notice: the turns of a warning that stands for several messages
 const NO_SKILL_PREFIX = 'veyrnox_chat_no_skill_v1:';
+// The words of an unanswered song order. They go at sign-out; useMusicOrder.js keeps the order itself, because forgetting it
+// could charge twice.
+export const MUSIC_ORDER_WORDS = 'veyrnox_music_order_words_v1:';
 // The v1 draft and star keys had no user id in them. They are never read, only removed.
-const ALL_PREFIXES = [DRAFT_PREFIX, STAR_PREFIX, NOTICE_PREFIX, TURNS_PREFIX, NO_SKILL_PREFIX, 'veyrnox_oddling_chat_thread_v2:', 'veyrnox_chat_draft_v1:', 'veyrnox_chat_stars_v1:'];
+const ALL_PREFIXES = [DRAFT_PREFIX, STAR_PREFIX, NOTICE_PREFIX, TURNS_PREFIX, NO_SKILL_PREFIX, MUSIC_ORDER_WORDS, 'veyrnox_oddling_chat_thread_v2:', 'veyrnox_chat_draft_v1:', 'veyrnox_chat_stars_v1:'];
 export const NEW_CHAT = 'new';
 // Allow room to edit an oversized paste or recover a failed send above another draft.
 export const MAX_DRAFT = CHAT_USER_TEXT_MAX * 2 + 2;

@@ -10,6 +10,8 @@ import { ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'r
 import { useAuth } from '../../../auth/AuthProvider';
 import { useBilling } from '../../../billing/BillingProvider';
 import { heldPlanText } from '../../../components/paywall/pendingPlanText';
+import { StorePrice } from '../../../components/paywall/PlanPrice';
+import { TrialTimeline } from '../../../components/paywall/TrialTimeline';
 import { runExclusiveRestore } from '../../../billing/storePurchaseStore';
 import { paidPublishPackages, subscriptionDays } from '../../../billing/paidOffer';
 import { acceptOffer } from '../../../billing/acceptedOffer';
@@ -19,6 +21,7 @@ import { cadenceValueLines } from '../../../lib/creditOffers';
 import { formatLocale, t } from '../../../lib/i18n';
 import { MENU_ICONS, type MenuIcon } from '../../../lib/menuIcons';
 import { defaultCadence } from '../../../lib/planCadence';
+import { trialThenLine } from '../../../lib/trialCopy';
 import { fetchAccounts, fetchPosts, publishErrorMessage, type PublishAccountsState, type PublishPost } from '../../../lib/publish';
 import { brandStore, fetchBrands, reconcileBrand, roleLabel, type Brand } from '../../../lib/publishBrand';
 import { accessNotice, accountsRenewingSoon, canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, nextUpTitle, publishSummary, type PublishDestinationId } from '../../../lib/publishDashboard';
@@ -120,6 +123,7 @@ export default function Publish() {
     const trialIds = new Set(paidPackages.filter(pkg => subscriptionDays(pkg.product) === 3).map(pkg => pkg.product.identifier));
     const plans = toDisplayPackages(paidPackages).map(plan => ({ ...plan, trialDays: trialIds.has(plan.productId) ? 3 : null })).filter((plan) => plan.interval !== null);
     const chosenPlan = plans.find((plan) => plan.id === (selectedPlan ?? plans.find((item) => item.interval === defaultCadence(plans))?.id)) ?? null;
+    const trialThen = trialThenLine(chosenPlan);
     const canCreate = data ? canPublish(data.brandRole) : false;
     // Social OAuth currently belongs to the person's default brand. Never send a client-brand collaborator through a
     // flow that would silently connect the account somewhere else, and respect the account limit before offering it.
@@ -250,13 +254,14 @@ export default function Publish() {
                                                         <Text variant="bodyStrong" style={[styles.planName, chosenPlan?.id === plan.id && styles.planTextOn]}>{plan.interval ? t(PLAN_LABEL[plan.interval]) : plan.title}</Text>
                                                         {plans.length > 1 && plan.interval === 'year' ? <View style={styles.recommended}><Text variant="caption" style={styles.recommendedText}>{t('paywallOffer.recommended')}</Text></View> : null}
                                                     </View>
+                                                    {plan.interval ? <StorePrice price={plan.priceString} interval={plan.interval} size="title1" /> : null}
                                                     {cadenceValueLines(plan, plans).map(line => <Text key={line} variant="caption" tone="secondary">{line}</Text>)}
                                                 </View>
-                                                <Text variant="bodyStrong" tone="warning">{plan.priceString}</Text>
                                             </Card>
                                         ))}
                                     </View>
-                                    {chosenPlan?.trialDays === 3 ? <Text variant="footnote">{t('credits.trial.line')}</Text> : null}
+                                    {chosenPlan?.interval ? <TrialTimeline plan={{ ...chosenPlan, interval: chosenPlan.interval }} /> : null}
+                                    {trialThen ? <Text variant="bodyStrong">{trialThen}</Text> : null}
                                     {chosenPlan?.interval ? <PriceText accessibilityLanguage="en" variant="caption" tone="secondary" text={renewalTerms(chosenPlan.interval, chosenPlan.priceString, store)} price={chosenPlan.priceString} /> : null}
                                     {!canPurchase ? <Text variant="footnote" style={styles.muted}>{t('unlock.notOpen')}</Text> : null}
                                     <Button label={chosenPlan?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : t('unlock.subscribe')} variant="primary" loading={busy} disabled={!canPurchase || busy || !chosenPlan} onPress={() => void subscribe()} />

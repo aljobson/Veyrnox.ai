@@ -8190,6 +8190,12 @@
     "ratio": 1.7
   },
   {
+    "id": "paywallOffer.trialToday",
+    "english": "Today",
+    "translation": "Aujourd’hui",
+    "ratio": 2.2
+  },
+  {
     "id": "paywallOffer.terms",
     "english": "Terms of Use",
     "translation": "Conditions d’utilisation",

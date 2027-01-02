@@ -10,6 +10,7 @@ import { Action, Choice, Stepper, LabeledInput, PanelHeading } from '../EditorCo
 import { canTrim, SEQUENCE_MAX } from '../../../lib/editorTimeline';
 import { customCanvasParts, formatCustomCanvasAspect, type Clip } from '../../../lib/nativeEditorModel';
 import { editorTrackLabel } from '../../../lib/editorTrackLabel';
+import { TrackRows } from './TrackRows';
 import { TransformQuickActions } from './TransformSection';
 
 import { seconds } from './EditorRows';
@@ -70,9 +71,6 @@ export function AdjustPanel({ timeline, selection, selected, selectedMedia, sele
             swatches={['#000000', '#FFFFFF', '#292A2D', '#9B9B9F', '#FF3B30', '#FF9500', '#FFD60A', '#34C759', '#00C7BE', '#0A84FF', '#5E5CE6']}
             onChange={background => applyTimeline({ ...timeline, background })} />
         <PanelHeading title={t('editor.tracks')} detail={t('editor.total', { value1: timeline.tracks.length })} />
-        {timeline.tracks.map((track) => <View key={track.id} style={styles.trackControl}><View style={styles.rowCopy}><Text style={styles.rowTitle}>{editorTrackLabel(track)}</Text><Text
-            style={styles.muted}>{t(`editor.track.${track.kind}`)}</Text></View><Choice label={t('editor.lock')} selected={track.locked} onPress={() => updateTrack(track, { locked:
-            !track.locked })} compact /><Choice label={t('editor.mute')} selected={track.muted} onPress={() => updateTrack(track, { muted: !track.muted })} compact /><Choice
-            label={t('editor.hide')} selected={track.hidden} onPress={() => updateTrack(track, { hidden: !track.hidden })} compact /></View>)}
+        <TrackRows timeline={timeline} updateTrack={updateTrack} describe={track => t(`editor.track.${track.kind}`)} />
     </>;
 }

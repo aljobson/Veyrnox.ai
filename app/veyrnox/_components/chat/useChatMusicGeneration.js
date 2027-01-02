@@ -37,7 +37,9 @@ export function useChatMusicGeneration({ active, prompt }) {
     clearQuote();
   }
 
-  useEffect(() => { clearQuote(); }, [clearQuote, prompt]);
+  // Taking a price off also drops the key that keeps a second press free, so only a change to the words being sold does it.
+  const words = customMode ? JSON.stringify([custom.draft.title, custom.draft.lyrics, custom.draft.styles]) : prompt;
+  useEffect(() => { clearQuote(); }, [clearQuote, words]);
 
   function updateControl(field, value) {
     setControls((current) => ({ ...current, [field]: value }));
@@ -83,7 +85,7 @@ export function useChatMusicGeneration({ active, prompt }) {
         return false;
       }
       const startedAt = quoteRevisionNow();
-      const saved = custom.dirty || !custom.draft.id ? await custom.saveNow() : custom.draft;
+      const saved = custom.dirty || custom.status !== 'saved' || !custom.draft.id ? await custom.saveNow() : custom.draft;
       if (!saved) return false;
       return Boolean(await reviewQuote(
         sunoCustomQuoteRequest({ model, draft: saved, controls: effectiveControls }),
@@ -97,6 +99,7 @@ export function useChatMusicGeneration({ active, prompt }) {
   }
 
   const generations = server.generations;
+  const draftError = customMode && !custom.loadFailed ? custom.error : '';
   const generating = generations.some((item) => !['succeeded', 'partial', 'failed', 'refunded'].includes(item.state));
   const concurrencyLimit = Number(entitlements?.concurrency_limit) || 4;
   const activeGenerationCount = generations.filter((item) => !['succeeded', 'partial', 'failed', 'refunded'].includes(item.state)).length;
@@ -108,13 +111,13 @@ export function useChatMusicGeneration({ active, prompt }) {
   else if (customMode && !effectiveControls.instrumental && !String(custom.draft.lyrics || '').trim()) blockReason = 'lyrics_required';
   else if (customMode && !effectiveControls.instrumental && !effectiveControls.rightsConfirmed) blockReason = 'rights_required';
   const canAct = Boolean(model && entitlements?.available && !busy && hasSharedSlot
-    && (customMode ? String(custom.draft.styles || '').trim() && sunoCustomReady({ model, draft: custom.draft, controls }) : String(prompt || '').trim()));
+    && (customMode ? !custom.conflict && String(custom.draft.styles || '').trim() && sunoCustomReady({ model, draft: custom.draft, controls }) : String(prompt || '').trim()));
 
   return {
     suno: active && sunoModels.length > 0,
     model, availableModels: sunoModels, offerId, selectOffer,
     customMode, setCustom, custom, controls: effectiveControls, updateControl, updateDraft,
-    quote, busy, error: server.error, errorCode: server.errorCode, action, canAct, blockReason,
+    quote, busy, error: draftError || server.error, errorCode: draftError || server.errorCode, action, canAct, blockReason,
     sending: Boolean(busy), jobKind: 'audio',
     generations, generating, activeGenerationCount, concurrencyLimit, hasSharedSlot,
     clearJobs: server.clearGenerations,
