@@ -9,6 +9,7 @@ import { run, sentence, stagingCommit } from '../e2e/tested-version.mjs';
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
 const page = (...commits) => new Response(commits.map((commit) => `<script src="/_next/static/x.js?dpl=${commit}"></script>`).join('') || '<p>Veyrnox</p>');
+const toGitHub = (url) => new URL(url).host === 'api.github.com';
 const compared = (status, ahead = 0) => ({ status, ahead_by: ahead, base_commit: { commit: { committer: { date: '2027-01-02T16:05:09Z' } } } });
 const say = (over) => sentence({ shard: '1/4', start: A, finish: A, repository: 'owner/repo', compare: async () => compared('identical'), ...over });
 
@@ -60,7 +61,7 @@ test('the two calls hand the version over and ask GitHub how it compares with ma
     const asked = [];
     const fetchImpl = async (url, init = {}) => {
         asked.push([String(url), init.headers?.Authorization]);
-        return String(url).includes('api.github.com') ? Response.json(compared('ahead', 2)) : page(A);
+        return toGitHub(url) ? Response.json(compared('ahead', 2)) : page(A);
     };
     const env = { GITHUB_REPOSITORY: 'owner/repo', GH_TOKEN: 'github-token-test-only', QA_SHARD: '2/4' };
     const deps = { env, fetchImpl, output: (line) => outputs.push(line), summarise: (text) => summary.push(text) };
@@ -69,10 +70,10 @@ test('the two calls hand the version over and ask GitHub how it compares with ma
     await run('finish', { ...deps, env: { ...env, START_COMMIT: A } });
     assert.match(summary.join('\n'), /^\*\*Part 2 of 4\*\* tested main .* 2 newer changes/);
     assert.deepEqual(asked.at(-1), [`https://api.github.com/repos/owner/repo/compare/${A}...main`, 'Bearer github-token-test-only']);
-    assert.ok(asked.filter(([url]) => !url.includes('api.github.com')).every(([, token]) => token === undefined), 'staging never gets the token');
+    assert.ok(asked.filter(([url]) => !toGitHub(url)).every(([, token]) => token === undefined), 'staging never gets the token');
     // GitHub knows no commit that was never pushed, so it cannot be on main either. Any other refusal says nothing about the commit.
     for (const [status, expected] of [[404, /not on main/], [502, /GitHub answered 502/]]) {
-        const refusing = async (url, init) => (String(url).includes('api.github.com') ? new Response('{}', { status }) : fetchImpl(url, init));
+        const refusing = async (url, init) => (toGitHub(url) ? new Response('{}', { status }) : fetchImpl(url, init));
         await run('finish', { ...deps, fetchImpl: refusing, env: { ...env, START_COMMIT: A } });
         assert.match(summary.at(-1), expected);
     }
