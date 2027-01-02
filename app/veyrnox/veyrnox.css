@@ -252,10 +252,7 @@
 .vx-press { transition: transform 120ms var(--vx-ease-out), background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
 .vx-press:active { transform: scale(0.97); }
 
-/* First-run creative premiere. The motion reel stays legible beneath a small
-   spatial wireframe so the product introduces itself before asking for a
-   choice. */
-.vx-onboarding-stage { perspective: 900px; }
+/* First-run creative premiere: a faint floor grid and an edge shade over the film. */
 .vx-onboarding-stage::after {
   content: '';
   position: absolute;
@@ -271,56 +268,6 @@
   transform: perspective(700px) rotateX(66deg) scale(1.45) translateY(31%);
   transform-origin: 50% 100%;
   mask-image: linear-gradient(to bottom, transparent 5%, #000 46%, #000 82%, transparent 100%);
-}
-.vx-onboarding-wireframe {
-  transform-style: preserve-3d;
-  animation: vxOnboardingFloat 5.8s ease-in-out infinite;
-}
-.vx-onboarding-frame {
-  position: absolute;
-  inset: 0;
-  border: 1px solid rgb(255 255 255 / 0.58);
-  border-radius: 1rem;
-  background: rgb(5 14 12 / 0.16);
-  box-shadow: inset 0 0 28px rgb(127 241 220 / 0.08), 0 20px 50px rgb(0 0 0 / 0.18);
-  backdrop-filter: blur(1px);
-}
-.vx-onboarding-frame-back { transform: translate3d(-24px, -18px, -80px) rotateY(-8deg); opacity: 0.34; }
-.vx-onboarding-frame-mid { transform: translate3d(-12px, -9px, -40px) rotateY(-4deg); opacity: 0.58; }
-.vx-onboarding-frame-front { transform: translateZ(0); }
-.vx-onboarding-orbit {
-  position: absolute;
-  inset-inline-start: 50%;
-  top: 50%;
-  width: 18rem;
-  height: 18rem;
-  border: 1px solid rgb(127 241 220 / 0.42);
-  border-radius: 50%;
-  transform: translate(-50%, -50%) rotateX(72deg) rotateZ(16deg);
-  animation: vxOnboardingOrbit 9s linear infinite;
-}
-.vx-onboarding-orbit::after {
-  content: '';
-  position: absolute;
-  inset-inline-start: 50%;
-  top: -4px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgb(127 241 220);
-  box-shadow: 0 0 18px rgb(127 241 220);
-}
-@keyframes vxOnboardingFloat {
-  0%, 100% { transform: translate3d(-50%, -50%, 0) rotateY(-5deg) rotateX(2deg); }
-  50% { transform: translate3d(-50%, calc(-50% - 12px), 0) rotateY(5deg) rotateX(-2deg); }
-}
-@keyframes vxOnboardingOrbit {
-  to { transform: translate(-50%, -50%) rotateX(72deg) rotateZ(376deg); }
-}
-html[data-vx-previews-paused] .vx-onboarding-wireframe,
-html[data-vx-previews-paused] .vx-onboarding-orbit { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) {
-  .vx-onboarding-wireframe, .vx-onboarding-orbit { animation: none; }
 }
 
 /* Edge panels. The phone chat list comes in from the start edge and the chat

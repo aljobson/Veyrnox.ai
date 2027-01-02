@@ -2,6 +2,7 @@ import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { FIRST_RUN_SAMPLES } from '../app/veyrnox/_lib/firstRunSamples.js';
 import { FIRST_ROLES, FIRST_DESTINATIONS } from '../app/veyrnox/_lib/firstProfile.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -22,24 +23,18 @@ test('the flow is a modal dialog mounted on the app home, inside the age gate\'s
   const question = await read('app/veyrnox/_components/FirstRunQuestion.js');
   assert.match(question, /data-testid="first-run-motion-preview"/);
   assert.match(question, /autoPlay=\{motionAllowed && !previewsPaused\}/);
-  assert.match(question, /<PreviewToggle className="[^"]*end-4[^"]*z-10[^"]*min-h-11[^"]*focus-visible/);
+  assert.match(question, /<PreviewToggle className="[^"]*min-h-11[^"]*focus-visible/);
   assert.match(question, /const previewsPaused = usePreviewsPaused\(\)/);
   assert.match(question, /if \(!motionAllowed \|\| previewsPaused\) \{\s*video\.pause\(\)/);
   assert.match(question, /muted loop playsInline preload="metadata"/);
   assert.match(question, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
-  assert.match(question, /vx-onboarding-wireframe/);
   assert.match(question, /const PREVIEW_ORDER = \['video', 'image', 'audio', 'edit-video', 'edit-music'\]/);
   assert.match(question, /if \(!open \|\| !motionAllowed \|\| previewHeld \|\| previewsPaused\) return undefined;/);
-  const css = await read('app/veyrnox/veyrnox.css');
-  assert.match(css, /html\[data-vx-previews-paused\] \.vx-onboarding-wireframe,\s*html\[data-vx-previews-paused\] \.vx-onboarding-orbit\s*\{ animation-play-state: paused; \}/);
   assert.match(question, /useEffect\(\(\) => \{\s*setPreviewPointerInside\(false\);\s*setPreviewFocusInside\(false\);\s*setHoveredGoal\(null\);\s*setPreviewGoal\('video'\);\s*\}, \[open, owner\]\)/);
-  assert.match(question, /}, 5000\)/);
+  assert.match(question, /}, 8000\)/);
   assert.doesNotMatch(question, /data-previewing=\{[^}]*previewGoal/);
   assert.match(question, /data-previewing=\{hoveredGoal === choice\.id/);
-  for (const clip of ['viral-flash-comic', 'viral-modern-montage', 'creator-community-nightlife-dj-set', 'creator-edit-the-sky', 'creator-community-music-video-duo']) {
-    assert.match(question, new RegExp(`/showcase/${clip}\\.mp4`));
-    assert.match(question, new RegExp(`/showcase/${clip}\\.jpg`));
-  }
+  assert.match(question, /const preview = FIRST_RUN_SAMPLES\[previewGoal\]/);
   const home = await read('app/veyrnox/app/page.js');
   assert.match(home, /<FirstRunFlow \/>/);
   const template = await read('app/veyrnox/app/template.js');
@@ -69,7 +64,7 @@ test('the web account read has a bounded fallback and retries again when connect
 
 test('every first-run word has copy in all 11 locales', async () => {
   const keys = [
-    'personalise', 'label', 'roleTitle', 'destTitle', 'suggested', 'firstFrame', 'motionStudy',
+    'personalise', 'label', 'roleTitle', 'destTitle', 'suggested', 'firstFrame',
     ...FIRST_ROLES.map((id) => `role.${id}`), ...FIRST_DESTINATIONS.map((id) => `dest.${id}`),
     'example.work.image', 'example.work.video', 'example.work.audio',
   ].map((k) => `app.create.firstRun.${k}`);
@@ -111,7 +106,7 @@ function oneQuestionHarness({ reducedMotion = false } = {}) {
     '../../../components/I18nProvider': { useI18n: () => ({ t: k => k }) },
     './PreviewToggle': { PreviewToggle },
     '../_lib/previewMotion': { usePreviewsPaused: () => paused },
-    '../_lib/firstProfile': firstProfile, '../_lib/firstProfileSync': sync,
+    '../_lib/firstProfile': firstProfile, '../_lib/firstProfileSync': sync, '../_lib/firstRunSamples': { FIRST_RUN_SAMPLES },
     '../_lib/useFirstProfile': { useFirstProfile: () => profile },
     '../../lib/authClient': { getStoredUserId: () => owner },
     '../../lib/analyticsClient': { captureProductEvent: (...v) => events.push(v) },
@@ -171,21 +166,21 @@ test('the preview cycles through all five choices and stays held until both poin
     let tree = h.render();
     assert.equal(h.h.timers.size, 1);
     assert.deepEqual(highlighted(tree), [], 'no answer looks selected before interaction');
-    for (const clip of ['viral-flash-comic', 'creator-community-nightlife-dj-set', 'creator-edit-the-sky', 'creator-community-music-video-duo', 'viral-modern-montage']) {
+    for (const id of ['image', 'audio', 'edit-video', 'edit-music', 'video']) {
       await h.h.tick(); tree = h.render();
-      assert.equal(previewing(tree), `/showcase/${clip}.mp4`);
+      assert.equal(previewing(tree), FIRST_RUN_SAMPLES[id].src);
       assert.deepEqual(highlighted(tree), [], 'automatic stage cycling never highlights an answer');
     }
     group(tree).props.onPointerEnter();
     nodes(tree).find(n => n.props?.['data-testid'] === 'first-run-goal-image').props.onPointerEnter();
     tree = h.render();
     assert.deepEqual(highlighted(tree), ['first-run-goal-image']);
-    assert.equal(previewing(tree), '/showcase/viral-flash-comic.mp4');
+    assert.equal(previewing(tree), FIRST_RUN_SAMPLES.image.src);
     group(tree).props.onFocus();
     nodes(tree).find(n => n.props?.['data-testid'] === 'first-run-goal-edit-video').props.onFocus();
     tree = h.render();
     assert.equal(h.h.timers.size, 0);
-    assert.equal(previewing(tree), '/showcase/creator-edit-the-sky.mp4');
+    assert.equal(previewing(tree), FIRST_RUN_SAMPLES['edit-video'].src);
     assert.deepEqual(highlighted(tree), ['first-run-goal-edit-video']);
     group(tree).props.onPointerLeave();
     tree = h.render();
@@ -202,7 +197,7 @@ test('the preview cycles through all five choices and stays held until both poin
     assert.equal(h.h.timers.size, 1);
     assert.deepEqual(highlighted(tree), [], 'focus leaving the group clears the user highlight');
     await h.h.tick(); tree = h.render();
-    assert.equal(previewing(tree), '/showcase/creator-community-music-video-duo.mp4');
+    assert.equal(previewing(tree), FIRST_RUN_SAMPLES['edit-music'].src);
     assert.deepEqual(highlighted(tree), [], 'resuming the cycle does not restore the highlight');
     group(tree).props.onPointerEnter();
     group(tree).props.onFocus();
@@ -224,7 +219,7 @@ test('the Create a Song preview shows its locked clip and no credit cost', () =>
   try {
     nodes(h.render()).find(n => n.props?.['data-testid'] === 'first-run-goal-audio').props.onPointerEnter();
     const stage = nodes(h.render()).find(n => n.props?.['data-testid'] === 'first-run-motion-preview');
-    assert.equal(nodes(stage).find(n => n.type === 'video').props.src, '/showcase/creator-community-nightlife-dj-set.mp4');
+    assert.equal(nodes(stage).find(n => n.type === 'video').props.src, FIRST_RUN_SAMPLES.audio.src);
     assert.doesNotMatch(JSON.stringify(stage, (key, value) => (key === 'ref' ? undefined : value)), /credit|cost|price/i);
   } finally { h.h.dispose(); }
 });
@@ -275,11 +270,11 @@ test('closing or changing accounts clears pointer, focus and hover holds and res
       h.profile.ready = true;
       h.render(); // Flush the reset effect before inspecting its next render.
       tree = h.render();
-      assert.equal(nodes(tree).find(n => n.type === 'video').props.src, '/showcase/viral-modern-montage.mp4');
+      assert.equal(nodes(tree).find(n => n.type === 'video').props.src, FIRST_RUN_SAMPLES.video.src);
       assert.equal(nodes(tree).filter(n => n.props?.['data-previewing'] === 'true').length, 0);
       assert.equal(h.h.timers.size, 1);
       await h.h.tick();
-      assert.equal(nodes(h.render()).find(n => n.type === 'video').props.src, '/showcase/viral-flash-comic.mp4');
+      assert.equal(nodes(h.render()).find(n => n.type === 'video').props.src, FIRST_RUN_SAMPLES.image.src);
     } finally { h.h.dispose(); }
   }
 });

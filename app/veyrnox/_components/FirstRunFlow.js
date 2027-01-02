@@ -1,12 +1,15 @@
 'use client';
 import { useFirstRunEnabled } from './FirstRunFlag';
 import { FirstRunQuestion } from './FirstRunQuestion';
+import { FirstRunSample } from './FirstRunSample';
+import { PreviewToggle } from './PreviewToggle';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../components/I18nProvider';
 import { FIRST_GOALS, firstGoalTarget } from '../_lib/firstGoal';
+import { sampleForGoal } from '../_lib/firstRunSamples';
 import { FIRST_DESTINATIONS, FIRST_ROLES, exampleSetFor, needsFirstRun } from '../_lib/firstProfile';
 import { dismissFirstRun, isFirstRunDismissed, saveDeviceAnswers, saveDeviceOnboarding, scheduleOnboardingReplay, setFirstRunHandoff } from '../_lib/firstProfileSync';
 import { useFirstProfile } from '../_lib/useFirstProfile';
@@ -59,6 +62,7 @@ function LegacyFirstRunFlow() {
   const profile = useFirstProfile();
   const [closedFor, setClosedFor] = useState(null);
   const [step, setStep] = useState(0);
+  const [pointedGoal, setPointedGoal] = useState(null);
   const answers = useRef({});
   const heading = useRef(null);
   const hydratedFor = useRef(null);
@@ -126,6 +130,8 @@ function LegacyFirstRunFlow() {
   const key = STEPS[step];
   const options = key === 'role' ? FIRST_ROLES : key === 'goal' ? FIRST_GOALS.map(({ id }) => id) : FIRST_DESTINATIONS;
   const title = key === 'role' ? t('app.create.firstRun.roleTitle') : key === 'goal' ? t('app.create.firstGoal.title') : t('app.create.firstRun.destTitle');
+  // Where it will be shared is the publishing question, whatever is being made.
+  const sample = key === 'destination' ? 'publish' : sampleForGoal(key === 'goal' ? pointedGoal : answers.current.goal);
   const label = (id) => (key === 'role' ? t(`app.create.firstRun.role.${id}`) : key === 'goal' ? tOr(t, `app.create.firstGoal.${id}`, id) : t(`app.create.firstRun.dest.${id}`));
 
   return (
@@ -137,31 +143,39 @@ function LegacyFirstRunFlow() {
       onKeyDown={(event) => { if (event.key === 'Escape') dismiss(); }}
       className="vx-overlay vx-overlay-sheet fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
     >
-      <div className="w-full max-w-[460px] rounded-[20px] border border-vx-border bg-vx-panel p-6 shadow-2xl">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-[460px] overflow-y-auto rounded-[20px] border border-vx-border bg-vx-panel shadow-2xl lg:grid lg:max-w-[980px] lg:grid-cols-[minmax(0,.86fr)_minmax(0,1.14fr)] lg:items-center">
+        <FirstRunSample sample={sample} />
+        <div className="p-6">
         <h2 key={`title-${key}`} ref={heading} tabIndex={-1} data-testid="first-run-title" className="vx-fade-in vx-display text-balance text-[28px] outline-none">{title}</h2>
         <p className="mt-2 text-sm text-vx-fg-muted">{t('app.create.firstRun.personalise')}</p>
-        <div key={`options-${key}`} className="vx-fade-in mt-5 grid gap-2" role="group" aria-label={title}>
+        <div key={`options-${key}`} className="vx-fade-in mt-5 grid grid-cols-2 gap-2 lg:grid-cols-1" role="group" aria-label={title}
+          onPointerLeave={() => setPointedGoal(null)}
+          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPointedGoal(null); }}>
           {options.map((id) => (
             <button
               key={id}
               type="button"
               data-testid={`first-run-${key}-${id}`}
               onClick={() => answer(id)}
-              className="min-h-12 rounded-xl border border-vx-border px-4 py-3 text-start text-sm font-bold text-vx-fg-body vx-press hover:border-vx-accent hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent"
+              onPointerEnter={() => setPointedGoal(id)}
+              onFocus={() => setPointedGoal(id)}
+              className="min-h-12 break-words rounded-xl border border-vx-border px-4 py-3 text-start text-sm font-bold text-vx-fg-body vx-press hover:border-vx-accent hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent"
             >
               {label(id)}
             </button>
           ))}
         </div>
-        <div className="mt-5 flex items-center justify-between">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
           <div aria-hidden="true" className="flex gap-2">
             {STEPS.map((name, index) => (
               <span key={name} className={`h-2 w-2 rounded-full transition-colors duration-200 ${index === step ? 'bg-vx-accent' : 'bg-vx-border'}`} />
             ))}
           </div>
+          <PreviewToggle className="motion-reduce:hidden" />
           <button type="button" data-testid="first-run-skip" onClick={() => answer('skipped')} className="min-h-11 px-3 text-sm font-bold text-vx-fg-muted hover:text-vx-fg">
             {t('app.create.firstGoal.skip')}
           </button>
+        </div>
         </div>
       </div>
     </div>
