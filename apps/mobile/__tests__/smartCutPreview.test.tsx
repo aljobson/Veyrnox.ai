@@ -46,6 +46,10 @@ test('stops at the end of the cut, and Play then starts the cut again', async ()
     await tapPlay(); isPlayingAt(START_S);
 });
 
+test('plays the cut from its start when it was moved to before that', async () => {
+    await open(); await moveTo(1); await tapPlay(); isPlayingAt(START_S);
+});
+
 test('plays on from the same place when the connection is slow for a moment', async () => {
     await open(); await tapPlay(); await watch(20);
     mockNow.isOffline = true; await watch(1); expect(mockPlayer.status).toBe('loading');
@@ -78,6 +82,10 @@ describe.each(['loading', 'error'] as const)('left open until its link has run o
     test('plays from where it was moved to, when that part had not loaded', async () => {
         leaveOpenFor(60 * MINUTE_MS); await moveTo(30); await tapPlay(); await watch(5);
         isPlayingAt(35); expect(renew).toHaveBeenCalledTimes(1);
+    });
+
+    test('still stands at the start of the cut when the phone loses its file before Play', async () => {
+        leaveOpenFor(60 * MINUTE_MS); await act(async () => mockPlayer.loseFile()); expect(mockPlayer.currentTime).toBe(START_S); expect(mockPlayer.playing).toBe(false);
     });
 
     test('stays paused when the phone loses its file, and then plays from the same place', async () => {
