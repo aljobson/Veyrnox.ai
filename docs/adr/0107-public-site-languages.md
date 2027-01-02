@@ -551,3 +551,30 @@ slug and destinations remain untouched. `/s/[slug]/go/*` redirects and their RPC
 payloads do not read locale. There are no new prefixed smart-link URLs, account
 writes, locale-bearing API payloads, or changes to click/view accounting. Existing
 private/no-store page responses prevent cross-locale HTML caching.
+
+## Amendment 2027-01-02 — the app's English travels as a script, not in the page
+
+The app template handed its provider the whole English app catalog, so every `/app`
+page carried it in its HTML: 9,306 phrases, 644 KB of each 786 to 1,313 KB page. Six
+pages went over the page check's 800 KiB limit because of it, and the nightly check
+failed every night from at least 2026-12-28 (issue 3711).
+
+- `components/AppI18nProvider.jsx` is now the app template's provider. In the browser
+  it reads the English app catalog from a static script, which the browser keeps
+  between pages (158 KB compressed, once). `getT()` returns `messages` for an app page
+  only when its language is not English.
+- On the server the same component reads the catalog that request loading already
+  fetched from static assets (`lib/i18n/appEnglish.mjs`). The catalog stays out of the
+  Worker bundle, which a cold request has to parse whole; that is why #1816 moved the
+  app catalogs to static assets. `tests/appEnglishOutOfHtml.test.mjs` fails if it
+  returns to the HTML or if the server copy is missing.
+- The other ten languages still send their own merged catalog in the HTML, as before.
+  Their readers now also download the English script once.
+- `useI18n()` returns one value that the provider builds. Every component used to merge
+  the catalogs again, about 10 ms each: with some 560 of them, `/app/use-cases` took
+  7.6 to 9.9 seconds to send its first byte.
+- With so much less to read, the browser starts before a section's own script has arrived.
+  A wrong Music address then reported React error 419, which the slower page had hidden,
+  so `MusicPageMissing` now gives that "not found" answer in the browser.
+
+No wording, language choice, price or billing behavior changes.

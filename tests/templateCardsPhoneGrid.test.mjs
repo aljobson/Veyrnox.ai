@@ -13,8 +13,9 @@ const preset = { id: 'community-midnight-sports-drive', name: 'Midnight Sports D
 const catalog = readFileSync(new URL(`../${DIR}TemplateCatalog.js`, import.meta.url), 'utf8');
 const classesOf = (html, marker) => html.match(new RegExp(`${marker}[^>]*class="([^"]*)"`))[1].split(' ');
 
-function site() {
-  const f = fixture('en', '/presets', { moduleMocks: { '../_lib/useTemplateSwapPrices.js': { useTemplateSwapPrices: () => swaps } } });
+function site({ near = false } = {}) {
+  const f = fixture('en', '/presets', { moduleMocks: { '../_lib/useTemplateSwapPrices.js': { useTemplateSwapPrices: () => swaps } },
+    states: near ? { [`${DIR}MediaTile.js`]: [false, false, true] } : {} });
   return { f, card: (props = {}) => f.render(React.createElement(f.load(`${DIR}PresetCard.js`).PresetCard, { preset, catalog: MODELS, ...props })) };
 }
 
@@ -44,9 +45,13 @@ test('a wide clip gets a tall frame on a phone, whole over a blurred copy, so it
   assert.doesNotMatch(tall, /max-sm:aspect-\[9\/16\]|blur-2xl/);
   assert.match(wide.match(frame)[1], /max-sm:aspect-\[9\/16\]/);
   assert.equal(wide.match(frame)[2], '600 / 338');
+  assert.equal(wide.match(/<img /g).length, 1);
+  assert.doesNotMatch(wide, /blur-2xl/);
+  const near = site({ near: true }).card({ preset: { ...preset, clip: { ...preset.clip, aspectRatio: '600 / 338' } } });
+  assert.equal(near.match(/<img /g).length, 1);
   // From 640 px up the frame is the clip's own shape, so the blurred copy and its tint would only be hidden work.
-  assert.match(wide, /class="sm:hidden[^"]*blur-2xl/);
-  assert.match(wide, /class="sm:hidden absolute inset-0 bg-black\/30"/);
+  assert.match(near, /class="sm:hidden[^"]*blur-2xl[^"]*" style="background-image:url\(&quot;\/poster\.webp&quot;\)/);
+  assert.match(near, /class="sm:hidden absolute inset-0 bg-black\/30"/);
   // Three columns from 1024 px: a quarter-screen hint would load a softer picture than the card shows.
   assert.match(wide, /sizes="\(max-width: 1023px\) 50vw, 33vw"/);
 });

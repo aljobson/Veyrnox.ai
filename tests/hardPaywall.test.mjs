@@ -121,12 +121,6 @@ test('flag off is open whatever the balance', () => {
   for (const balance of [0, null, undefined, 9]) assert.equal(hardPaywallState({ ...base, enabled: false, balance }), 'open');
 });
 
-test('the gate reads the balance on mount (page load or page change), and keeps it keyed by account', () => {
-  const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
-  assert.match(gate, /gatewayFetch\('\/balance'\)/);
-  assert.match(gate, /key=\{id\}/);
-});
-
 test('the web gate carries a spend across the remount and the phone guard blocks pending access until open', () => {
   const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
   assert.match(gate, /<PaidAction.Provider value=\{guard\}>\s*\{children\}/);

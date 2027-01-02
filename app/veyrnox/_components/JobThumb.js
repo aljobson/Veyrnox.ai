@@ -5,6 +5,7 @@ import { gatewayFetch } from '../_lib/gateway';
 import { SongCover } from './MediaTape';
 import { VideoPeek } from './VideoPeek';
 import { coverJobId } from '../_lib/projectCover.mjs';
+import { useNearViewport } from '../_lib/useNearViewport.js';
 import { Icon } from './Icon';
 
 // Signed links last at most 15 minutes, so the cache keeps them for 10.
@@ -31,20 +32,6 @@ function coverFor(projectId) {
   covers.set(projectId, { at: Date.now(), promise });
   return promise;
 }
-
-function useNearViewport(ref) {
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || near) return undefined;
-    if (typeof IntersectionObserver === 'undefined') { setNear(true); return undefined; }
-    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setNear(true); }, { rootMargin: '300px 0px' });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [ref, near]);
-  return near;
-}
-
 
 // The picture of one creation: the image, the first frame of a video, or the waveform tile for audio.
 // It resolves its link only when it is about to be seen, so a long list does not fetch every file.
