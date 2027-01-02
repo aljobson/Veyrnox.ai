@@ -20,7 +20,7 @@ test.each([
 
 test.each([
     [[]], [[`editor.cloud-sync.v1:${owner}`]], [[`editor.cloud-sync.v2:${owner}.${owner}`]],
-    [[`editor.export.preferences.v1:${owner}`, `editor-asset-packs.${owner}`, `editor-server-export.${owner}.project`, `veyrnox.audio.queue.v2.${owner}`]],
+    [[`editor.export.preferences.v1:${owner}`, `editor.export.preferences.phone.v1:${owner}`, `editor-asset-packs.${owner}`, `editor-server-export.${owner}.project`, `veyrnox.audio.queue.v2.${owner}`]],
 ])('settings and download records alone give no warning: %j', async keys => {
     mockKeys.mockResolvedValue(keys);
     expect(await phoneOnlyWorkWarning()).toBeUndefined();
