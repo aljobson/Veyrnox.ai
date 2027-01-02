@@ -1,6 +1,7 @@
 import type { Timeline, Clip, TextClip, TrackKind } from './nativeEditorModel';
 // The document boundary stays shared with the web (including extensions and byte limits).
 import { validateSequence as validateWebSequence } from '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
+import { sourceAdvance, sourceFrame } from '../../../../app/veyrnox/_lib/editorSpeed.mjs';
 export const validateAgentTimeline: (timeline: unknown) => string | null = validateWebSequence;
 export type Command = { op: string; kind?: TrackKind; id?: string; frame?: number; edge?: string; frames?: number; start?: number; ripple?: boolean; volume?: number; rate?: number; text?: string; len?: number; mediaId?: string };
 type Key = { frame: number; [key: string]: unknown };
@@ -14,24 +15,6 @@ const MAX = 18000;
 const fail = () => ({ error: 'invalid_operation' as const });
 const checked = (timeline: Timeline): Timeline | { error: string } => validateAgentTimeline(timeline) ? fail() : timeline;
 const laneEnd = (tl: Timeline, trackId: string) => Math.max(0, ...[...tl.video, ...tl.audio, ...tl.text].filter(c => c.trackId === trackId).map(c => c.start + c.len));
-// Ported from editorSpeed.mjs: retain the integral, including reverse/ramp source frames.
-function advance(c: Item, frame: number): number {
-    const keys = c.speedCurve || [];
-    if (!keys.length) return frame * (c.rate ?? 1);
-    const primitive = (at: number) => {
-        let sum = (Math.min(at, keys[0].frame) - keys[0].frame) * keys[0].rate;
-        if (at <= keys[0].frame) return sum;
-        for (let i = 1; i < keys.length; i++) {
-            const a = keys[i - 1], b = keys[i], d = Math.min(at, b.frame) - a.frame;
-            sum += a.rate * d + (b.rate - a.rate) * d * d / (2 * (b.frame - a.frame));
-            if (at <= b.frame) return sum;
-        }
-        const last = keys[keys.length - 1];
-        return sum + (at - last.frame) * last.rate;
-    };
-    return primitive(frame) - primitive(0);
-}
-const sourceFrame = (c: Item, offset: number) => c.freezeFrame ?? c.in! + (c.reverse ? -1 : 1) * advance(c, offset);
 const shift = <T extends { frame: number }>(keys: T[], from: number): T[] => keys.map(key => ({ ...key, frame: key.frame - from }));
 const animation = (c: Item, from: number) => ({
     ...(c.keyframes ? { keyframes: shift(c.keyframes, from) } : {}),
@@ -86,7 +69,7 @@ export function runCommand(tl: Timeline, a: Command, visibleTitle = false): Time
         case 'setText': return update({ text: clean(a.text!), ...(clean(a.text!) !== (item as TextClip).text && item.words?.length ? { words: [] } : {}) });
         case 'setSpeed': {
             if (kind === 'text' || ['image', 'graphic'].includes(tl.media[item.mediaId!].kind!)) return fail();
-            const rate = a.rate!, len = Math.max(1, Math.floor(advance(item, item.len) / rate));
+            const rate = a.rate!, len = Math.max(1, Math.floor(sourceAdvance(item, item.len) / rate));
             const lower = Math.min(sourceFrame(item, 0), sourceFrame(item, item.len - 1));
             return update({ rate, len, speedCurve: [], ...(item.animation ? { animation: { ...item.animation, offset: 0, span: len } } : {}),
                 ...(item.reverse ? { in: lower + (len - 1) * rate } : {}), keyframes: [], parameterKeyframes: [], maskKeyframes: [], ...fades(item, kind, len) });

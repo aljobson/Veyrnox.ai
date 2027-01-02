@@ -8,6 +8,7 @@ import { checkPlan as webCheck } from '../app/veyrnox/_lib/editorAgentPlan.mjs';
 import { canvasAspectRatio } from '../app/veyrnox/_lib/editorCanvasFormat.mjs';
 import { validateSequence } from '../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { emptySequence, addSequenceMedia, addSequenceClip, addSequenceText } from '../app/veyrnox/_lib/editorSequence.mjs';
+import { sourceAdvance, sourceFrame } from '../app/veyrnox/_lib/editorSpeed.mjs';
 describe('editor AI parity', () => {
 const require = createRequire(new URL('../apps/mobile/package.json', import.meta.url));
 let ts;
@@ -26,7 +27,10 @@ function load(file, deps) {
     new Function('require', 'exports', code)(name => { if (!(name in deps)) throw Error(`Unexpected dependency ${name}`); return deps[name]; }, exports);
     return exports;
 }
-const operations = load('editorAgentOperations', { '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs': { validateSequence } });
+const operations = load('editorAgentOperations', {
+    '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs': { validateSequence },
+    '../../../../app/veyrnox/_lib/editorSpeed.mjs': { sourceAdvance, sourceFrame },
+});
 const phone = load('editorAgentPlan', {
     './editorAgentOperations': operations,
     './i18n': { t: key => key },
