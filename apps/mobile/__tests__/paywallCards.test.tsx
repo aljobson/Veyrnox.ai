@@ -70,14 +70,15 @@ test('only yearly Starter carries the Recommended badge', async () => {
     expect(textOf(badged[0])).toContain('Starter');
     expect(t('creditsPage.recommended')).toBe('Recommended');
 });
-test('plan cards lead with the included value and visibly select the chosen plan', async () => {
+test('plan cards lead with the price, then the included value, and visibly select the chosen plan', async () => {
     const credits = new Map([['starter-monthly', 200]]);
     await act(async () => root.render(<PlanCards plans={plans} packs={[pack]} credits={credits} cadence="month" chosenId={plans[0].id} onChoose={jest.fn()} />));
     const card = controls('radio')[0], copy = textOf(card);
     expect(card.props.accessibilityState.checked).toBe(true);
     expect(root.container.queryAll(n => n.props.testID === 'plan-selected-indicator')).toHaveLength(1);
     expect(card.props.accessibilityLabel).toContain('Starter plan, 200 creation credits each month, £10.00 / month');
-    expect(copy.indexOf('200 creation credits each month')).toBeLessThan(copy.indexOf('£10.00 / month'));
+    expect(copy.indexOf('£10.00')).toBeGreaterThan(-1);
+    expect(copy.indexOf('£10.00')).toBeLessThan(copy.indexOf('200 creation credits each month'));
     expect(RN.StyleSheet.flatten(card.props.style)).toMatchObject({ borderWidth: 2, borderColor: tokensForScheme('light', DEFAULT_APPEARANCE).accent,
         backgroundColor: tokensForScheme('light', DEFAULT_APPEARANCE).bgElevated2 });
 });

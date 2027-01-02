@@ -26,6 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { needsStackHorizontalSafeArea } from '../../lib/appScreenSafeArea';
 import { PersistentAudioQueueProvider } from '../../components/music/PersistentAudioQueue';
 import { NotificationPrimerGate } from '../../components/NotificationPrimerGate';
+import { TrialReminderTaps } from '../../push/TrialReminderTaps';
 
 export const unstable_settings = { anchor: '(tabs)' };
 
@@ -51,6 +52,7 @@ export default function AppLayout() {
                 <AgeConfirmationGate>
                 <FirstRunGate />
                 <NotificationPrimerGate />
+                <TrialReminderTaps />
                 <ReferralAttach />
                 <CheckInModal />
                 <PaywallPrompt />

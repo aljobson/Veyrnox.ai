@@ -35,6 +35,7 @@ import { OfferLinks, OfferNotes, OfferSummary, offerSummaryInline } from './payw
 import { offerStatusText } from './paywall/offerStatus';
 import { OFFER, offerColors } from './paywall/offerPalette';
 import { PaidPlanCards } from './paywall/PaidPlanCards';
+import { PricePlaceholder } from './paywall/PlanPrice';
 import { SixPillarGuide } from './paywall/SixPillarGuide';
 import { modalSafePadding } from '../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
@@ -320,6 +321,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
                 </Text> : null}
             </View>
             {kind === 'video' ? <GoalPreviewStage presented={presented} models={live} /> : kind === 'image' ? <GoalImageExample models={live} /> : null}
+            {!unknown && !showPlans && (checking || billing.status === 'loading' || catalogStatus === 'loading') ? <PricePlaceholder /> : null}
             {checking || (!unknown && billing.status === 'loading') ? <View style={styles.row}><ActivityIndicator color={styles.spinner.color} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /><Text maxFontSizeMultiplier={0} style={styles.secondary}>{t('paywallOffer.checking')}</Text></View> : null}
             {unknown ? <View style={styles.block}>
                 <Text maxFontSizeMultiplier={0} variant="bodyStrong" style={styles.fg}>{t('paywallOffer.accessFailed')}</Text>

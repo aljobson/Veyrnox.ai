@@ -5,6 +5,8 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { useBilling } from '../billing/BillingProvider';
 import { useOnPlanConfirmed } from '../billing/useServerCatchUp';
 import { heldPlanText } from './paywall/pendingPlanText';
+import { StorePrice } from './paywall/PlanPrice';
+import { TrialTimeline } from './paywall/TrialTimeline';
 import { runExclusiveRestore } from '../billing/storePurchaseStore';
 import { paidPublishPackages, subscriptionDays } from '../billing/paidOffer';
 import { acceptOffer } from '../billing/acceptedOffer';
@@ -13,6 +15,7 @@ import { renewalTerms, toDisplayPackages } from '../lib/billing';
 import { cadenceValueLines } from '../lib/creditOffers';
 import { t } from '../lib/i18n';
 import { defaultCadence } from '../lib/planCadence';
+import { trialThenLine } from '../lib/trialCopy';
 import { useAnnouncement } from '../lib/useAnnouncement';
 import { VeyCardPeek, peekRoom } from './VeyCardPeek';
 import { colors } from '../theme';
@@ -37,6 +40,7 @@ export function UnlockCard({ feature, onUnlocked, onBusy }: { feature: LockedFea
     const trialIds = new Set(paidPackages.filter(pkg => subscriptionDays(pkg.product) === 3).map(pkg => pkg.product.identifier));
     const plans = toDisplayPackages(paidPackages).map(plan => ({ ...plan, trialDays: trialIds.has(plan.productId) ? 3 : null })).filter((p) => p.interval !== null);
     const chosen = plans.find((p) => p.id === (selected ?? plans.find((x) => x.interval === defaultCadence(plans))?.id)) ?? null;
+    const trialThen = trialThenLine(chosen);
     const canBuy = status === 'ready' && plans.length > 0;
 
     useAnnouncement(t(`unlock.${feature}.body`), { onMount: true });
@@ -104,13 +108,14 @@ export function UnlockCard({ feature, onUnlocked, onBusy }: { feature: LockedFea
                                         <Text style={[styles.planName, chosen?.id === p.id && styles.planOnText]}>{p.interval ? t(`unlock.plan.${p.interval}`) : p.title}</Text>
                                         {plans.length > 1 && p.interval === 'year' ? <View style={[styles.recommended, chosen?.id === p.id && styles.recommendedOn]}><Text style={[styles.recommendedText, chosen?.id === p.id && styles.recommendedOnText]}>{t('paywallOffer.recommended')}</Text></View> : null}
                                     </View>
+                                    {p.interval ? <StorePrice price={p.priceString} interval={p.interval} size="title1" ink={chosen?.id === p.id ? colors.accentInk : colors.text} /> : null}
                                     {cadenceValueLines(p, plans).map(line => <Text key={line} style={[styles.muted, chosen?.id === p.id && styles.planOnText]}>{line}</Text>)}
                                 </View>
-                                <Text style={[styles.planPrice, chosen?.id === p.id && styles.planOnText]}>{p.priceString}</Text>
                             </Pressable>
                         ))}
                     </View>
-                    {chosen?.trialDays === 3 ? <Text style={styles.muted}>{t('credits.trial.line')}</Text> : null}
+                    {chosen?.interval ? <TrialTimeline plan={{ ...chosen, interval: chosen.interval }} /> : null}
+                    {trialThen ? <Text style={styles.planName}>{trialThen}</Text> : null}
                     {chosen?.interval ? <Text accessibilityLanguage="en" style={styles.muted}>{renewalTerms(chosen.interval, chosen.priceString, store)}</Text> : null}
                     {!canPurchase ? <Text style={styles.muted}>{t('unlock.notOpen')}</Text> : null}
                     <Pressable accessibilityRole="button" disabled={!canPurchase || busy || !chosen} accessibilityState={{ disabled: !canPurchase || busy || !chosen }} style={[styles.button, touchTarget, (!canPurchase || busy || !chosen) && styles.off]} onPress={subscribe}>
@@ -148,7 +153,6 @@ const styles = StyleSheet.create({
     recommendedText: { color: colors.accentInk, fontSize: 12, fontWeight: '600' },
     recommendedOnText: { color: colors.accent },
     planName: { color: colors.text, fontSize: 16, fontWeight: '600' },
-    planPrice: { color: colors.money, fontSize: 16, fontWeight: '700' },
     planOnText: { color: colors.accentInk },
     button: { backgroundColor: colors.accent, borderRadius: 12, alignItems: 'center', paddingVertical: 14 },
     off: { opacity: 0.4 },
