@@ -3,9 +3,11 @@ import { clipAt, pruneEmptiedExtraTracks, removeSelections, type Clip, type Sele
 import { freezeInsert, speedCurve, speedRate, speedReverse, type SpeedPoint, type SpeedResult } from '../../../lib/editorSpeedEdit';
 import { trimItem } from '../../../lib/editorTimeline';
 import type { FrameStore } from '../editorFrameStore';
-export function createSpeedActions({ timeline, selection, applyTimeline, setProblem, setSelection, setSelections, frameStore }: {
+import type { ApplySpeed } from '../useSpeedFilm';
+export function createSpeedActions({ timeline, selection, applyTimeline, setProblem, setSelection, setSelections, frameStore, applySpeed }: {
     timeline: Timeline; selection: Selection | null; applyTimeline(next: Timeline): boolean;
     setProblem(message: string | null): void; setSelection(next: Selection | null): void; setSelections(next: Selection[]): void; frameStore: FrameStore;
+    /** Moves the film with a clip that changes speed. Without it only the clip changes. */ applySpeed?: ApplySpeed;
 }) {
     const refuse = (reason: 'outside' | 'locked' | 'invalid') => {
         setProblem(reason === 'outside' ? t('editorTools.outside') : reason === 'locked'
@@ -17,13 +19,19 @@ export function createSpeedActions({ timeline, selection, applyTimeline, setProb
         if (!applyTimeline(result.timeline)) return false;
         setProblem(t('editorTools.updated')); return true;
     };
+    const changeTo = (chosen: Selection, edit: (film: Timeline) => SpeedResult) => {
+        if (chosen.track !== 'video' || !applySpeed) { commit(edit(timeline)); return; }
+        const result = applySpeed(chosen.id, edit);
+        if ('refused' in result) refuse(result.refused);
+        else if (result.saved) setProblem(t(result.trimmed ? 'editor.musicTrimmed' : 'editorTools.updated'));
+    };
     return {
         changeSpeed: (rate: number) => {
             const clip = clipAt(timeline, selection) as Clip | undefined;
             if (!selection || !clip || (!clip.speedCurve?.length && rate === (clip.rate ?? 1))) return;
-            commit(speedRate(timeline, selection, rate));
+            changeTo(selection, film => speedRate(film, selection, rate));
         },
-        changeCurve: (points: readonly SpeedPoint[]) => { if (selection) commit(speedCurve(timeline, selection, points)); },
+        changeCurve: (points: readonly SpeedPoint[]) => { if (selection) changeTo(selection, film => speedCurve(film, selection, points)); },
         toggleReverse: () => { if (selection) commit(speedReverse(timeline, selection)); },
         insertFreeze: () => {
             if (!selection) return;

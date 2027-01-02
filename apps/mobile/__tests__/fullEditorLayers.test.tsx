@@ -46,6 +46,13 @@ const labelled = (label: string) => nodes(props => props.accessibilityLabel === 
 const visible = (text: string) => root.container.queryAll(node => node.children.includes(text)).length > 0;
 async function press(label: string, nth = 0) { await act(async () => labelled(label)[nth].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
 const select = (id: string) => act(async () => nodes(props => props.testID === `clip-${id}`)[0].props.onAccessibilityTap());
+/** One step of 0.1 on the speed of the chosen clip. */
+const nudge = (actionName: 'increment' | 'decrement') => act(async () => nodes(props => props.accessibilityRole === 'adjustable' && props.accessibilityLabel === 'Constant rate')[0].props.onAccessibilityAction({ nativeEvent: { actionName } }));
+async function saved() {
+    await act(async () => { await jest.advanceTimersByTimeAsync(900); });
+    return mockRequest.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(init.body).document).at(-1);
+}
+const spans = (items: readonly { id: string; start: number; len: number }[]) => Object.fromEntries(items.map(({ id, start, len }) => [id, [start, len]]));
 const places = () => Object.fromEntries(nodes(props => /^clip-v\d+$/.test(props.testID ?? '')).map(node => [node.props.testID.slice(5), StyleSheet.flatten(node.props.style).left]));
 async function open(timeline: unknown, startAdvanced = false, cover?: object) {
     serverDocument = { ...envelope(timeline), project_id: projectId, ...(cover ? { cover } : {}) };
@@ -94,17 +101,69 @@ test('when the closed film could not be saved, the clip still goes and the rest 
     expect(places()).toEqual({ v1: before.v1, v3: before.v3 });
 });
 test('the cover of the project stays the picture that it was', async () => {
-    const saved = () => mockRequest.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(init.body).document).at(-1);
     await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90)), false, { frame: 200, text: 'Hello', text_color: '#FFFFFF' });
     await select('v2'); await press('Delete');
-    await act(async () => { await jest.advanceTimersByTimeAsync(30000); });
-    expect([saved()?.timeline.video.map(({ start }: Clip) => start), saved()?.cover]).toEqual([[0, 90], { frame: 140, text: 'Hello', text_color: '#FFFFFF' }]);
+    const { timeline, cover } = await saved();
+    expect([timeline.video.map(({ start }: Clip) => start), cover]).toEqual([[0, 90], { frame: 140, text: 'Hello', text_color: '#FFFFFF' }]);
 });
 test('in the advanced view a delete still follows the Ripple choice there', async () => {
     await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90)), true);
     const before = places();
     await select('v2'); await press('Delete');
     expect(places()).toEqual({ v1: before.v1, v3: before.v3 });
+});
+describe('a clip at another speed', () => {
+    const three = () => film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90));
+    const change = async (actionName: 'increment' | 'decrement') => { await select('v2'); await press('Speed'); await nudge(actionName); };
+    test.each([['increment' as const, 54], ['decrement' as const, 66]])('takes what comes later with it, and one Undo brings back the film (%s)', async (actionName, len) => {
+        await open(three());
+        await change(actionName);
+        expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, len], v3: [90 + len, 90] });
+        expect(visible('Speed edit applied.')).toBe(true);
+        await press('Undo');
+        expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, 60], v3: [150, 90] });
+    });
+    test('the cover of the project stays the picture that it was', async () => {
+        await open(three(), false, { frame: 200, text: 'Hello', text_color: '#FFFFFF' });
+        await change('increment');
+        expect((await saved()).cover).toEqual({ frame: 194, text: 'Hello', text_color: '#FFFFFF' });
+    });
+    test('that is tried at several speeds comes back to the film that it began with, with its own movement and its words', async () => {
+        const key = (frame: number) => ({ frame, x: .5, y: .5, scale: 1, rotation: 0, opacity: 1, easing: 'linear' }), silent = three();
+        const said = { id: 't1', text: 'One two', start: 100, len: 40, x: .5, y: .8, size: 7, trackId: 'text-0', caption: true, words: [{ text: 'One', start: 0, len: 3 }, { text: 'two', start: 3, len: 4 }], wordsEstimated: false };
+        const first = { ...silent, video: silent.video.map(item => item.id === 'v2' ? { ...item, keyframes: [key(0), key(59)] } : item), text: [said] };
+        await open(first, false, { frame: 120, text: 'Hello', text_color: '#FFFFFF' });
+        await select('v2'); await press('Speed');
+        await press('Accelerate'); await press('Pulse'); await press('Decelerate');
+        expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, 48], v3: [138, 90] });
+        await press('Constant');
+        const { timeline, cover } = await saved();
+        expect([timeline.video, timeline.text, cover]).toEqual([first.video, first.text, { frame: 120, text: 'Hello', text_color: '#FFFFFF' }]);
+    });
+    test('that is tried again after something else was changed leaves that change alone', async () => {
+        await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90), clip('v4', 240, 60)));
+        await change('increment');
+        await select('v3'); await press('Delete');
+        await change('increment');
+        expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, 49], v4: [139, 60] });
+    });
+    test.each([['a long song', 9000, 'Speed edit applied.'], ['a sound that had played most of its file', 300, 'Music trimmed to fit your video.']])('over %s says what became of it', async (_, frames, says) => {
+        const silent = three(), song = { id: 'a4', mediaId: 'song', start: 0, len: 240, in: 0, trackId: 'audio-0', volume: 1, rate: 1, transition: 0 };
+        await open({ ...silent, media: { ...silent.media, song: { id: 'song', kind: 'audio', name: 'Song', frames, hasAudio: true, width: 0, height: 0 } }, audio: [song] });
+        await change('increment');
+        expect([spans((await saved()).timeline.audio), visible(says)]).toEqual([{ a4: [0, 234] }, true]);
+    });
+    test('changes alone when the film could not be saved with the rest in its new place', async () => {
+        await open(three());
+        mockRefuses = timeline => timeline.video.some(({ id, start }: Clip) => id === 'v3' && start !== 150);
+        await change('increment');
+        expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, 54], v3: [150, 90] });
+    });
+    test('changes alone in the advanced view', async () => {
+        await open(three(), true);
+        await select('v2'); await press('Adjust'); await nudge('increment');
+        expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, 54], v3: [150, 90] });
+    });
 });
 test.each([[false], [true]])('words set behind a person go with that person, unless their row is locked (%s)', async (locked) => {
     const plain = film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90)), still = { kind: 'image', frames: 1, hasAudio: false, width: 1280, height: 720 };

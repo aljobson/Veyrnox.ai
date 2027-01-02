@@ -107,6 +107,7 @@ import { useFullEditorSession } from './useFullEditorSession';
 import { useEditorFonts } from './useEditorFonts';
 import { useEditorTimelineWaveforms } from './useEditorTimelineWaveforms';
 import { useUnseenClips } from './useUnseenClips';
+import { useSpeedFilm } from './useSpeedFilm';
 import { AssetPackLibrarySheet } from './assetPacks/AssetPackLibrarySheet';
 import { packFileMime, packMediaDetails, type AssetPack, type PackAsset, type PickedPackFile } from '../../lib/editorAssetPackCatalog';
 import { editorDeviceMedia } from '../../lib/editorDeviceMedia';
@@ -247,6 +248,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const beginTask = useSessionTask();
     const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris, session.generation, session.replacements);
     const { unseen, learn } = useUnseenClips(document?.timeline);
+    const applySpeed = useSpeedFilm({ document, currentDocument, markDocument, getEditRevision, unseen, waveforms: timelineWaveforms });
     const fontActions = useEditorFonts({ projectId, timeline, ready, beginImport, currentTimeline: () => timelineOf(currentDocument()?.timeline),
         applyTimeline: next => { const current = currentDocument(); return !current || current.project_id !== projectId ? { status: 'not-live' as const }
             : markDocument({ ...current, schema_version: 3, timeline: next }); } });
@@ -456,7 +458,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         } };
     const adjustLength = (delta: number) => { if (selection) { const next = trimItem(timeline, selection, 'out', delta, false, frameStore.get(), advanced ? ripple : 'lane'); if (next)
         applyTimeline(next); } };
-    const speedActions = createSpeedActions({ timeline, selection, applyTimeline, setProblem, frameStore, setSelection, setSelections });
+    const speedActions = createSpeedActions({ timeline, selection, applyTimeline, setProblem, frameStore, setSelection, setSelections, applySpeed: advanced ? undefined : applySpeed });
     const splitSelection = () => { if (!selection) return;
         if (selectedTrack?.locked) { setProblem(t('editor.unlockoraddatrackfirst', { value1: selection.track })); return; }
         const next = splitClip(timeline, selection, frameStore.get());
