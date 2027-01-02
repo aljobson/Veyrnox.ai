@@ -69,8 +69,13 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
                 update({ ...current.current, playing: null, position: player.duration });
             }
         });
-        return () => { app.remove(); unsubscribe(); time.remove(); source.remove(); ended.remove(); clear(); };
-    }, [player, clear, follow, update, links]);
+        // The phone can pause a song too, for example when headphones are taken out.
+        const changed = player.addListener('playingChange', () => {
+            const { loaded } = current.current;
+            update({ ...current.current, playing: wanted.current ? loaded : null });
+        });
+        return () => { app.remove(); unsubscribe(); time.remove(); source.remove(); ended.remove(); changed.remove(); clear(); };
+    }, [player, clear, follow, update, links, wanted]);
 
     const seek = useCallback((seconds: number) => {
         if (!current.current.loaded) return;
