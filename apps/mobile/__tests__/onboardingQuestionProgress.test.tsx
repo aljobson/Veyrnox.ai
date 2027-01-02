@@ -90,7 +90,6 @@ test.each(['light', 'dark', 'oled'] as const)('all six goal rows are visible by 
     const cards = root.container.queryAll(n => n.props.testID === 'onboarding-choice-row');
     expect(cards).toHaveLength(6);
     expect(hasText(t('paywallOffer.more'))).toBe(false);
-    expect(hasText(t('paywallOffer.less'))).toBe(false);
     const styles = cards.map(card => StyleSheet.flatten(card.props.style));
     const scheme = theme === 'light' ? 'light' : 'dark';
     expect(styles.map(style => style.backgroundColor)).toEqual(

@@ -24,12 +24,6 @@
     "ratio": 1.62
   },
   {
-    "id": "paywallOffer.less",
-    "english": "See less",
-    "translation": "Weniger anzeigen",
-    "ratio": 2
-  },
-  {
     "id": "crunTemplates.run.library",
     "english": "View in Library",
     "translation": "In der Bibliothek ansehen",
@@ -5764,12 +5758,6 @@
     "english": "Add script",
     "translation": "Skript hinzufügen",
     "ratio": 1.7
-  },
-  {
-    "id": "paywallOffer.guide.toolsNote",
-    "english": "Costs vary by action.",
-    "translation": "Die Kosten hängen von der Aktion ab.",
-    "ratio": 1.71
   },
   {
     "id": "paywallOffer.trialTitle",

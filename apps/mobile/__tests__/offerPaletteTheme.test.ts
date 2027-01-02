@@ -24,7 +24,7 @@ test('an open paywall takes a new theme or accent at once', () => {
     expect(sheet({ ...DEFAULT_APPEARANCE, theme: 'oled' }, 'dark').page.backgroundColor).toBe('#000000');
 });
 
-test.each(['HardPaywallGate.tsx', 'OnboardingOffer.tsx', 'paywall/OfferButton.tsx', 'paywall/OfferSummary.tsx', 'paywall/PaidPlanCards.tsx', 'paywall/SixPillarGuide.tsx'])('%s reads its colours when it renders, not when it loads', file => {
+test.each(['HardPaywallGate.tsx', 'OnboardingOffer.tsx', 'paywall/OfferButton.tsx', 'paywall/OfferSummary.tsx', 'paywall/PaidPlanCards.tsx', 'paywall/FeatureTour.tsx'])('%s reads its colours when it renders, not when it loads', file => {
     const source: string = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'components', file), 'utf8');
     expect(source).toContain('useThemedStyles(sheets)');
     expect(source).not.toContain('StyleSheet.create');
