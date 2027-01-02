@@ -150,7 +150,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
             <KeyboardScreen style={styles.screen}>
             <KeyboardFormScrollView onAccessibilityEscape={close} contentContainerStyle={[styles.content, modalSafePadding(insets), { paddingTop: Math.max(56, insets.top + 16) }]} keyboardShouldPersistTaps="handled">
                 <Text variant="title2" accessibilityRole="header">{t('chat.make.title')}</Text>
-                <MakeResult jobs={state.jobs} count={state.count} modelId={model?.id} canMakeAnother={!state.submitting && !state.retry?.blocked}
+                <MakeResult api={api} jobs={state.jobs} count={state.count} modelId={model?.id} canMakeAnother={!state.submitting && !state.retry?.blocked}
                     onOpen={id => { close(); router.push({ pathname: '/job/[id]', params: { id } }); }}
                     onLibrary={onJobStarted ? undefined : () => { close(); router.push('/library'); }}
                     onMakeAnother={() => { if (state.makeAnother()) clearSources(); }} />

@@ -89,7 +89,7 @@ export function VideoClip({ who, jobId, label, canDelete = false, onDeleted }: {
     if (!asset) return <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />;
     const named = (text: string) => `${rawText(text)}: ${rawText(label)}`;
     return <View style={s.group}>
-        <InlineMedia key={asset.url} url={asset.url} label={label} />
+        <InlineMedia key={asset.url} url={asset.url} renew={async () => (await mediaApi(who.api).getAsset(jobId)).url} label={label} />
         <GeneratedChip />
         {asset.expiresAt ? <Text variant="caption" tone="tertiary">{t('library.expires', { date: new Date(asset.expiresAt).toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) })}</Text> : null}
         <View style={s.row}>
