@@ -111,7 +111,7 @@ test.each([
     ['the locked-feature card', showUnlock, unlockCards],
 ] as const)('on %s each price leads its card with its period, and a trial is shown day by day only to a person who can have one', async (_screen, show, cards) => {
     await show(storePlans);
-    expect(cards().map(card => card.queryAll(n => n.type === 'Text' && n.props.adjustsFontSizeToFit).map(line => textOf(line).replace('  / ', ' / ')))).toEqual([['£4.99 / week'], ['£14.99 / month'], ['£124.99 / year']]);
+    expect(cards().map(card => card.queryAll(n => n.type === 'Text' && n.props.adjustsFontSizeToFit).map(textOf).join(' ').replace(/\s+\/ /, ' / '))).toEqual(['£4.99 / week', '£14.99 / month', '£124.99 / year']);
     expect(textOf(root.container)).not.toMatch(/days free/);
     const annual = storePlans[2];
     await show([{ ...annual, product: verifiedProduct({ ...annual.product, introPrice: { price: 0, period: 'P3D', periodUnit: 'DAY', periodNumberOfUnits: 3, cycles: 1 } } as never, 2) }]);

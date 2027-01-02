@@ -107,6 +107,15 @@ test('the offer opens on yearly Starter, chosen and recommended, and its button 
     expect(mockStart).toHaveBeenCalledWith(expect.objectContaining({ kind: 'plan', pkg: YEARLY[1] }));
 });
 
+test.each([['side by side', 1], ['stacked for large text', 2]])('the words of a period button keep clear of its edge, %s', async (_layout, fontScale) => {
+    mockDimensions = { ...LARGE_TEXT, fontScale };
+    await render();
+    for (const value of ['month', 'year']) {
+        const button = root.container.queryAll(n => n.props.testID === `cadence-${value}` && n.props.onClick)[0];
+        expect(Number(RN.StyleSheet.flatten(button.props.style).paddingVertical)).toBeGreaterThanOrEqual(8);
+    }
+});
+
 test('three monthly cards show the store price verbatim and the server grant, with Starter kept and none recommended', async () => {
     await render();
     await period('month');
@@ -119,10 +128,20 @@ test('three monthly cards show the store price verbatim and the server grant, wi
     expect(radio('lite-monthly').props.accessibilityState).toMatchObject({ checked: false });
     expect(all()).not.toContain(t('paywallOffer.summaryMonthly'));
     expect(all()).toContain(t('paywallOffer.noRollover'));
-    expect(textOf(bigPrice())).toBe('Starter plan£10.00 / month');
+    // At this text size the amount and its period are two lines.
+    expect(textOf(bigPrice())).toBe('Starter plan£10.00/ month');
     // Only the period switch names the yearly saving; no monthly card claims one without a weekly plan.
     expect(all().replace('Yearly \u221216%', '')).not.toMatch(/save|saving|%/i);
     expect(textOf(cta())).toBe(t('paywallOffer.ctaMonthly', { plan: t('credits.plan.starter'), price: '£10.00' }));
+});
+
+test('at large text sizes the price has a line of its own that shrinks to fit, so an amount never splits over two lines', async () => {
+    mockDimensions = { ...LARGE_TEXT, fontScale: 3 };
+    await render();
+    const shrinking = bigPrice().queryAll(n => n.type === 'Text' && n.props.adjustsFontSizeToFit);
+    expect(shrinking.map(textOf)).toEqual(['£100.00', '/ year']);
+    for (const line of shrinking) expect(line.props.numberOfLines).toBe(1);
+    expect(bigPrice().queryAll(n => n.props.accessibilityLabel === '£100.00 / year')).not.toHaveLength(0);
 });
 
 test('the saving sits centred on its own line under the period, and is read out as one phrase', async () => {
@@ -183,6 +202,7 @@ test('both periods show monthly output and the yearly card announces its saving'
 });
 
 test('one big price follows the chosen plan and period, and what a plan makes is said for that plan only', async () => {
+    mockDimensions = { ...LARGE_TEXT, fontScale: 1 };
     await render();
     expect(textOf(bigPrice())).toBe('Starter plan£100.00 / year£8.33 a month, billed yearlySave 16% compared with paying monthly');
     expect(all()).toContain('Up to 100 images each month');
@@ -196,11 +216,11 @@ test('one big price follows the chosen plan and period, and what a plan makes is
     expect(mockStart).not.toHaveBeenCalled();
 });
 
-test.each([[1, 1], [2, 2]])('at text size %s a long price shrinks to fit %s line(s) instead of being cut', async (fontScale, numberOfLines) => {
+test.each([1, 2])('at text size %s a long price shrinks to fit its line instead of being cut', async fontScale => {
     mockDimensions = { ...LARGE_TEXT, fontScale };
     await render();
     const price = bigPrice().queryAll(n => n.type === 'Text' && n.props.adjustsFontSizeToFit)[0];
-    expect(price.props).toMatchObject({ numberOfLines, adjustsFontSizeToFit: true });
+    expect(price.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
     expect(RN.StyleSheet.flatten(price.props.style)).toMatchObject({ fontVariant: ['tabular-nums'], fontSize: 34 });
 });
 

@@ -1,6 +1,6 @@
 import { useWindowDimensions, Pressable, View } from 'react-native';
 import type { PaidPlan, PlanCadence } from '../../billing/paidOffer';
-import { isRecommendedPlan } from '../../lib/billing';
+import { isRecommendedPlan, recommendedFirst } from '../../lib/billing';
 import { cadenceSaving, cadenceSavingLine, creationExamples, planName, storePricePerMonth } from '../../lib/creditOffers';
 import { playSelection } from '../../lib/haptics';
 import { formatNumber, t } from '../../lib/i18n';
@@ -47,8 +47,7 @@ export function PaidPlanCards({ plans, examples, publish, cadence, chosenId, dis
     const styles = useThemedStyles(sheets);
     const stack = useWindowDimensions().fontScale >= 1.6;
     const offered = offeredCadences(plans);
-    const shown = plans.filter(p => p.interval === cadence)
-        .sort((a, b) => Number(b.generationPlan === 'starter') - Number(a.generationPlan === 'starter'));
+    const shown = recommendedFirst(plans.filter(p => p.interval === cadence));
     const chosen = shown.find(p => p.id === chosenId) ?? null;
     return <View style={styles.list}>
         {offered.length > 1 ? <PeriodSwitch offered={offered} value={cadence} chosenId={chosenId} plans={plans} stack={stack} disabled={disabled} onChange={onCadence} /> : null}

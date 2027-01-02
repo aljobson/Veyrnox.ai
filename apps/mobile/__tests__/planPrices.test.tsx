@@ -23,8 +23,8 @@ const credits = new Map(PRICES.plans.flatMap(p => [[`${p.family}-monthly`, p.cre
 
 let root: Root;
 const textOf = (node: TestInstance): string => rawText(node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('|'));
-// The price and its period are two sizes of one line, so the card is read without the mark between them.
-const cardText = () => textOf(root.container).replaceAll('| / ', ' / ');
+// The price and its period are two texts, on one line or two by text size, so the card is read without the mark between them.
+const cardText = () => textOf(root.container).replaceAll(/\| ?\/ /g, ' / ');
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); setLocaleFromDevice(['en']); });
 

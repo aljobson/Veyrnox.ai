@@ -56,7 +56,7 @@ const sheets = themedStyles((p) => ({
     item: { gap: ds.space.xs, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: ds.radius.sm },
     outline: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: ds.radius.sm, borderWidth: 2, borderColor: p.textPrimary },
     label: { maxWidth: '100%' },
-    fitLabel: { alignSelf: 'stretch', paddingHorizontal: ds.space.xs },
+    fitLabel: { alignSelf: 'stretch', paddingHorizontal: ds.space.xs, paddingVertical: ds.space.sm },
     labelMeasure: { opacity: 0, fontWeight: '700' },
     labelText: { position: 'absolute', top: 0, left: 0, right: 0, textAlign: 'center' },
     selected: { backgroundColor: p.bgElevated2 },
