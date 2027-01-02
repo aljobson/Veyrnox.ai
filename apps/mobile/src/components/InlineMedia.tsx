@@ -177,7 +177,11 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
         linkAt.current = askedAt ?? Date.now();
         const status = player.addListener('statusChange', () => void carryOn());
         const ended = player.addListener('playToEnd', () => { wanted.current = false; });
-        const playing = player.addListener('playingChange', ({ isPlaying }) => { if (isPlaying) setFailed(false); });
+        const playing = player.addListener('playingChange', ({ isPlaying }) => {
+            if (isPlaying) setFailed(false);
+            // The phone can pause a player by itself, and play it on. In a stall the player is not ready.
+            if (player.status === 'readyToPlay') wanted.current = isPlaying;
+        });
         return () => { mounted.current = false; status.remove(); ended.remove(); playing.remove(); };
     }, [player, askedAt, carryOn]);
     return { playNewFile, play, pause, seek, follow, wanted, failed };

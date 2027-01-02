@@ -26,7 +26,7 @@ export function makeOldLinkPlayer(url: string | null, conditions: Conditions) {
         get currentTime() { return file === 'none' || file === 'failing' || file === 'failed' ? 0 : at; }, set currentTime(to: number) { if (from !== null) from = to; else if (file !== 'none') at = to; },
         play: () => { p.asked = true; settle(); }, pause: () => { if (!p.asked) return; p.asked = false; settle(); },
         watch: (seconds: number) => { at = linkWorks() ? at + seconds : Math.min(at + seconds, Math.max(held, at)); settle(); },
-        finish: () => { at = LENGTH_S; p.asked = false; settle(); emit('playToEnd', {}); }, dropLoaded: () => { held = 0; become('readyToPlay'); become('loading'); },
+        finish: () => { at = LENGTH_S; p.asked = false; emit('playToEnd', {}); settle(); }, dropLoaded: () => { held = 0; become('readyToPlay'); become('loading'); },
         loseFile: () => { become('loading'); file = 'none'; emit('sourceLoad', { duration: undefined }); emit('timeUpdate', { currentTime: NaN }); become('error'); },
         breakFile: () => { file = 'broken'; settle(); }, startLoading: () => { file = 'failing'; settle(); }, reloadFile: () => { file = 'works'; become('loading'); settle(); },
         replaceAsync: async (next: string | null) => {
