@@ -133,7 +133,7 @@ export function deletedWith(timeline: Timeline, targets: readonly Selection[]): 
         .filter(({ behindSubject, id }) => !!behindSubject && gone.has(behindSubject) && !gone.has(id)).map(({ id }) => ({ track, id })))];
 }
 
-type Closing = { readonly unseen: UnseenClips; readonly waveforms: Waveforms; /** Whether the project could be saved with this film. */ readonly accepts: (timeline: Timeline) => boolean };
+export type Closing = { readonly unseen: UnseenClips; readonly waveforms: Waveforms; /** Whether the project could be saved with this film. */ readonly accepts: (timeline: Timeline) => boolean };
 
 /**
  * Deletes clips and closes the film up where nothing is left, as one change. Where something else is left, and where closing would harm a sound

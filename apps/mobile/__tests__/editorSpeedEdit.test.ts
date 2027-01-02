@@ -1,6 +1,8 @@
 import { speedRate, speedCurve, speedReverse, freezeInsert, speedSourceBounds, isMovingClip } from '../src/lib/editorSpeedEdit';
-import { trimItem } from '../src/lib/editorTimeline';
-import { type Clip, type Timeline } from '../src/lib/nativeEditorModel';
+import { runCommand } from '../src/lib/editorAgentOperations';
+import { trimInPlace, trimItem } from '../src/lib/editorTimeline';
+import { splitClip, type Clip, type Timeline } from '../src/lib/nativeEditorModel';
+import { clip, filmOf, type Place } from './fixtures/editorFilms';
 import { webSequenceV3 } from './fixtures/webSequenceV3';
 import { setSequenceRate, setSequenceSpeedCurve, reverseSequenceClip, insertSequenceFreeze, trimSequence } from '../../../app/veyrnox/_lib/editorSequence.mjs';
 import { SPEED_PRESETS, sourceFrame, sourceRange, shiftedSpeedKeys } from '../../../app/veyrnox/_lib/editorSpeed.mjs';
@@ -82,4 +84,28 @@ test.each([false, true])('long curve in-trims keep shifted keys within the save 
         }
     }
     expect(JSON.stringify(tl)).toBe(before);
+});
+
+describe('a reversed clip whose speed was changed, down to the first frame of its file', () => {
+    // Both were refused: rounding put the last frame that they show some 0.00000000000003 before the file begins.
+    const chosen = { track: 'audio' as const, id: 'a1' };
+    const backwards = (place: Place, file: string, from: number, speedCurve: Clip['speedCurve']) => filmOf({ audio: [clip('a1', place, { mediaId: file, in: from, reverse: true, speedCurve })] });
+    const ramp = backwards([899, 211], 'take400', 396.58211558328054, [{ frame: -1, rate: 1.7051217954605817 }, { frame: 104.5, rate: 1.8474019630346445 }, { frame: 210, rate: 2.150556016713381 }]);
+    const hill = backwards([249, 663], 'take2400', 1070.2592090896947, [{ frame: -163, rate: 1.4032305732369421 }, { frame: 255, rate: 2.2995767048094424 }, { frame: 673, rate: .35084969997406007 }]);
+
+    test('can be split, by hand and by an AI edit', () => {
+        for (const next of [splitClip(ramp, chosen, 956), runCommand(ramp, { op: 'split', kind: 'audio', id: 'a1', frame: 956 }) as Timeline]) {
+            expect(next!.audio.map(({ start, len }) => [start, len])).toEqual([[899, 57], [956, 154]]);
+            expect(validateSequence(next)).toBeNull();
+        }
+    });
+    test('can be trimmed', () => {
+        const { timeline } = trimInPlace(hill, chosen, { in: -7, out: 10 }, 'none')!;
+        expect(timeline.audio[0].len).toBe(680);
+        expect(validateSequence(timeline)).toBeNull();
+    });
+    test('but is still refused where it really begins before its file', () => {
+        const [late] = ramp.audio;
+        expect(validateSequence({ ...ramp, audio: [{ ...late, in: late.in! - .001 }] })).toBe('A clip range or volume is invalid.');
+    });
 });
