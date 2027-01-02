@@ -678,7 +678,7 @@ export default {
   "account.scamorfraud": "사기 또는 기만",
   "account.sexualcontentinvolvingaminor": "미성년자 관련 성적 콘텐츠",
   "account.signOutConfirm": "Veyrnox.ai에서 로그아웃할까요?",
-  "account.signOutLoses": "초안과 Canvas 보드 등 일부 작업은 이 휴대폰에만 저장되어 있습니다. 로그아웃하면 삭제됩니다. 편집기 프로젝트에서도 이 휴대폰에서 추가한 동영상과 다른 파일이 사라집니다. 라이브러리의 창작물은 계정에 그대로 남습니다.",
+  "account.signOutLoses": "초안과 Canvas 보드 등 일부 작업은 이 휴대폰에만 저장되어 있습니다. 로그아웃하면 삭제됩니다. 편집기 프로젝트에서도 이 휴대폰에서 추가한 동영상 등의 파일이 사라집니다. 라이브러리의 창작물은 계정에 그대로 남습니다.",
   "account.somethingelse": "기타",
   "account.stay": "요금제 유지 — {price}, {cycles}회 갱신 시 15% 할인",
   "account.stayCancelled": "제안이 취소되었습니다. 현재 요금제는 변경되지 않았습니다.",

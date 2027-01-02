@@ -18,7 +18,7 @@ jest.mock('expo-file-system', () => {
     return { File, Directory, Paths: { document: new Directory(null, 'Documents') } };
 });
 const owner = '11111111-1111-4111-8111-111111111111', video = 'l-22222222-2222-4222-8222-222222222222.mp4';
-const editorFolder = (project: Folder): Folder => ({ 'veyrnox-editor-media': { [owner]: { project } } });
+const editorFolder = (project: Folder, root = 'veyrnox-editor-media'): Folder => ({ [root]: { [owner]: { project } } });
 let alert: jest.SpyInstance;
 beforeEach(() => {
     mockKeys.mockReset().mockResolvedValue([]);
@@ -36,15 +36,18 @@ test.each([
     expect(alert).toHaveBeenCalledWith(t('account.signOutConfirm'), t('account.signOutLoses'), expect.any(Array));
 });
 
-test('an Editor video on the phone is named before sign-out deletes it, with nothing else at risk', async () => {
-    mockDocuments.mockReturnValue(editorFolder({ [video]: 'file' }));
+test.each([
+    ['video', editorFolder({ [video]: 'file' })], ['font', editorFolder({ 'font.ttf': 'file' }, 'veyrnox-editor-fonts')],
+])('an Editor %s on the phone is named before sign-out deletes it, with nothing else at risk', async (_, documents) => {
+    mockDocuments.mockReturnValue(documents);
     await confirmSignOut(jest.fn());
     expect(alert).toHaveBeenCalledWith(t('account.signOutConfirm'), t('account.signOutLoses'), expect.any(Array));
 });
 
 test.each([
     ['was removed', {}], ['was only half copied', { [`${video}.pending`]: 'file' }],
-] as [string, Folder][])('an Editor video that %s gives no warning, though its records are still there', async (_, project) => {
+    ['is a downloaded copy of one in the Library', { 'analysis-33333333-3333-4333-8333-333333333333.mp4': 'file' }],
+] as [string, Folder][])('an Editor video that %s gives no warning, though records are still there', async (_, project) => {
     mockDocuments.mockReturnValue(editorFolder(project));
     mockKeys.mockResolvedValue([`editor-device-media.${owner}.project`, `editor-device-media-delete.${owner}.project`]);
     expect(await phoneOnlyWorkWarning()).toBeUndefined();
