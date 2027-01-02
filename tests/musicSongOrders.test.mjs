@@ -209,29 +209,66 @@ test('a refusal that arrives after another window bought the same order does not
   first.arrive();
   await one.settle();
   assert.doesNotMatch(one.text(), FALSE_CLAIM);
-  await tryAgain(one, COVER);
+  assert.match(one.text(), /settled in another tab. Look in your songs/);
+  await one.press(CONFIRM);
   await one.tick();
   assert.equal(server.spent, PRICE, 'credits spent');
   assert.match(one.text(), COVER.done);
 });
 
-test('an order sent again is kept again, even after another window dropped it', async (t) => {
+for (const [settled, step, bought] of [['was told it is refused', refuse('insufficient_balance', 402), 0], ['showed it accepted', (order) => order(), 1]]) test(`an order is not sent from a second window once the first one ${settled}`, async (t) => {
   const server = shop();
   const storage = browserStorage();
-  const repeat = held();
-  server.then(neverArrives, neverArrives, repeat.step);
+  const press = held(step);
+  server.then(press.step);
+  const one = await open(t, COVER, server, { storage });
+  await buy(one, COVER);
+  const two = await open(t, COVER, server, { storage });
+  press.arrive();
+  await one.settle();
+  await two.press(AGAIN);
+  assert.deepEqual([server.sent.length, server.spent], [1, bought * PRICE]);
+  assert.match(two.text(), /settled in another tab. Look in your songs/);
+  assert.match(two.focused(), /settled in another tab/);
+  assert.equal(two.canPress(AGAIN), false);
+  await buy(two, COVER);
+  assert.doesNotMatch(two.text(), /settled in another tab/);
+});
+
+test('an order given up in one window is not sent from another', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  server.then(neverArrives, neverArrives);
   const one = await open(t, COVER, server, { storage });
   await buy(one, COVER);
   const two = await open(t, COVER, server, { storage });
   await two.press(AGAIN);
   await two.press('Start over');
   await one.press(AGAIN);
-  one.close();
-  repeat.arrive();
-  await one.settle();
+  assert.equal(server.sent.length, 2);
+  assert.match(one.text(), /settled in another tab/);
+});
 
-  const later = await open(t, COVER, server, { storage });
-  await tryAgain(later, COVER);
+test('a price that was sent before is never said to be unspent, whatever brought it back', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  const atTheDoor = refuse('rate_limited', 429);
+  const one = await open(t, COVER, server, { storage });
+  server.then(neverArrives);
+  await buy(one, COVER);
+  await (await open(t, COVER, server, { storage })).press(AGAIN);
+  await one.press(AGAIN);
+  server.then(atTheDoor);
+  await one.press(CONFIRM);
+  assert.doesNotMatch(one.text(), FALSE_CLAIM, 'after another window settled it');
+
+  server.then(atTheDoor);
+  await one.press(AGAIN);
+  await one.press('Start over');
+  server.then(atTheDoor);
+  await one.press(CONFIRM);
+  assert.doesNotMatch(one.text(), FALSE_CLAIM, 'after Start over');
+  await one.press(AGAIN);
   assert.equal(server.spent, PRICE, 'credits spent');
 });
 
@@ -249,6 +286,7 @@ for (const [answered, step, bought] of [['refused', refuse('quote_expired', 409)
   two.close();
   dropped.arrive();
   await one.settle();
+  assert.doesNotMatch(one.text(), FALSE_CLAIM);
 
   const later = await open(t, COVER, server, { storage });
   await tryAgain(later, COVER);
@@ -270,6 +308,7 @@ test('a window still showing a dropped order shows the newer one instead of push
   await one.press(AGAIN);
   assert.equal(server.sent.length, 3, 'the old order is not sent');
   assert.match(one.text(), /Loud punk/);
+  assert.doesNotMatch(one.text(), /settled in another tab/);
   await one.press(AGAIN);
   assert.equal(server.spent, PRICE, 'credits spent');
 });

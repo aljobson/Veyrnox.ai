@@ -34,34 +34,38 @@ export function useMusicOrder({ tool, songId, path, body }) {
   const [account] = useState(getStoredUserId);
   const id = `${account}:${tool}:${songId}`;
   const [lost, setLost] = useState(() => read(id));
-  const [storageBlocked, setStorageBlocked] = useState(false);
+  const [notSent, setNotSent] = useState('');
+  const pressed = useRef(null);
   const windowOpen = useRef(true);
-  const noticeTitle = useRef(null);
+  const notice = useRef(null);
   useEffect(() => {
     windowOpen.current = true;
     return () => { windowOpen.current = false; };
   }, []);
-  // The notice replaces the form, and its button is off while an order is sent. Both leave the keyboard nowhere.
-  useEffect(() => { noticeTitle.current?.focus(); }, [lost]);
-
-  function kept(order) {
-    const found = read(id);
-    return found?.quoteId === order.quoteId ? found : null;
-  }
+  // The notice and the form replace each other, and the button is off while an order is sent. Both leave the keyboard nowhere.
+  useEffect(() => { notice.current?.focus(); }, [lost]);
 
   function forget(order) {
-    if (kept(order)) {
+    if (read(id)?.quoteId === order.quoteId) {
       localStorage.removeItem(ORDER + id);
       localStorage.removeItem(MUSIC_ORDER_WORDS + id);
     }
     setLost(null);
   }
 
+  // An order this browser no longer keeps was settled by another window, perhaps by buying it. `waiting` is what it keeps now.
+  function settledElsewhere(waiting) {
+    setLost(waiting);
+    if (!waiting) setNotSent('app.music.suno.order.gone');
+    return null;
+  }
+
   /** The accepted order, or null when the notice says why there is none. */
   async function send(quote, text) {
-    const order = lost ? { ...lost, repeated: true } : { quoteId: quote.quote_id, credits: quote.total_credits, text, at: Date.now() };
+    const order = lost ? { ...lost, repeated: true }
+      : { quoteId: quote.quote_id, credits: quote.total_credits, text, at: Date.now(), repeated: quote.quote_id === pressed.current };
     let sent = false;
-    setStorageBlocked(false);
+    setNotSent('');
     try {
       const accepted = await gatewayFetch(path, {
         method: 'POST',
@@ -69,8 +73,9 @@ export function useMusicOrder({ tool, songId, path, body }) {
         beforeSend() {
           if (getStoredUserId() !== account) throw NOT_SENT;
           const waiting = read(id);
-          if (waiting && waiting.quoteId !== order.quoteId) { setLost(waiting); throw NOT_SENT; }
-          try { keep(id, order); } catch { setStorageBlocked(true); throw NOT_SENT; }
+          if (waiting ? waiting.quoteId !== order.quoteId : lost) { settledElsewhere(waiting); throw NOT_SENT; }
+          try { keep(id, order); } catch { setNotSent('app.music.video.err.storage_blocked'); throw NOT_SENT; }
+          pressed.current = order.quoteId;
           sent = true;
         },
       });
@@ -82,13 +87,13 @@ export function useMusicOrder({ tool, songId, path, body }) {
         if (lost || error === NOT_SENT) return null;
         throw error;
       }
-      // An order that is gone from this browser was settled by another window, perhaps by buying it.
-      const now = order.repeated ? order : kept(order) || { ...order, repeated: true };
+      const now = read(id);
+      if (now?.quoteId !== order.quoteId) return settledElsewhere(now);
       if (now.repeated ? DEAD_PRICE.has(error.code) : turnedDown(error)) { forget(order); throw error; }
       setLost(now);
       return null;
     }
   }
 
-  return { lost, storageBlocked, noticeTitle, send, startOver: () => forget(lost) };
+  return { lost, notSent, notice, send, startOver: () => forget(lost) };
 }
