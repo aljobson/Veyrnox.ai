@@ -17,7 +17,7 @@ import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { HardPaywallGate, PLAN_CONFIRMATION_MS } from '../src/components/HardPaywallGate';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
 
-// PAYWALL-6PILLAR-MOBILE-01: the hard paywall's six-tool guide, paid-only plan cards, renewal summary and states.
+// PAYWALL-6PILLAR-MOBILE-01: the hard paywall's feature tour, paid-only plan cards, renewal summary and states.
 type Product = { identifier: string; title: string; price: number; priceString: string; currencyCode: string; introPrice?: unknown; pricePerMonthString?: string };
 const pkg = (tier: string, cadence: 'monthly' | 'annual', price: number, extra: Partial<Product> = {}) => ({
     identifier: `${tier}-${cadence}`,
@@ -76,24 +76,28 @@ beforeEach(() => {
     mockBusy = false;
     mockRoute = '/';
     mockBilling.status = 'ready';
+    jest.spyOn(RN.AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
     mockApi.request.mockReset().mockImplementation(async () => CATALOG);
     root = createRoot();
 });
 afterEach(async () => act(async () => root.unmount()));
 
-test('shows the header and all six tools in their three groups, with no icons', async () => {
+const order = (...ids: string[]) => {
+    const seen = root.container.queryAll(n => ids.includes(n.props.testID)).map(n => n.props.testID);
+    return ids.map(id => seen.indexOf(id));
+};
+test.each(['video', 'image', 'song'] as const)('the tour opens above the plans for %s, with nothing to tap first', async kind => {
+    await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+    await act(async () => requestOffer(kind, { balance: 0, price: 1 }));
+    expect(order('feature-tour', 'plan-price')).toEqual([0, 1]);
+    expect(all()).toContain(t('paywallOffer.guide.studioBody'));
+    expect(all()).toContain(t('paywallOffer.publishSeparate'));
+    expect(root.container.queryAll(n => n.props.testID === 'toggle-tool-guide')).toHaveLength(0);
+});
+
+test('the example of what the person was making stays, under the plans', async () => {
     await render();
-    expect(root.container.queryAll(n => n.props.testID === 'six-pillar-guide')).toHaveLength(0);
-    await press(root.container.queryAll(n => n.props.testID === 'toggle-tool-guide')[0]);
-    for (const key of ['paywallOffer.title', 'paywallOffer.body', 'paywallOffer.publishSeparate', 'paywallOffer.guide.title',
-        'paywallOffer.guide.credits', 'paywallOffer.guide.tools', 'paywallOffer.guide.toolsNote', 'paywallOffer.guide.discover',
-        'paywallOffer.guide.video', 'paywallOffer.guide.videoBody', 'paywallOffer.guide.audio', 'paywallOffer.guide.audioBody',
-        'paywallOffer.guide.image', 'paywallOffer.guide.imageBody', 'paywallOffer.guide.editing', 'paywallOffer.guide.editingBody',
-        'paywallOffer.guide.studio', 'paywallOffer.guide.studioBody', 'paywallOffer.guide.streaming', 'paywallOffer.guide.streamingBody'] as const) {
-        expect(all()).toContain(t(key));
-    }
-    const guide = root.container.queryAll(n => n.props.testID === 'six-pillar-guide')[0];
-    expect(guide.queryAll(n => typeof n.type === 'string' && /icon|image|video/i.test(n.type))).toHaveLength(0);
+    expect(order('feature-tour', 'plan-price', 'goal-image-example')).toEqual([0, 1, 2]);
 });
 
 test('the offer opens on yearly Starter, chosen and recommended, and its button buys that plan', async () => {
@@ -364,7 +368,6 @@ test('largest text stacks periods and places the inline renewal after account co
         const periods = nodes.find(n => n.props.accessibilityRole === 'radiogroup')!;
         expect(RN.StyleSheet.flatten(periods.props.style).flexDirection).toBe('column');
         expect(nodes.find(n => n.props.testID === 'hard-paywall')?.props.experimental_accessibilityOrder).toEqual(['offer-body', 'offer-dismiss']);
-        expect(nodes.find(n => n.props.testID === 'toggle-tool-guide')?.props.accessibilityState.expanded).toBe(false);
     } finally { dims.mockRestore(); }
 });
 
