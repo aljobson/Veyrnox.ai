@@ -18,6 +18,7 @@ import { LibraryPicker } from '../LibraryPicker';
 import { AddFilesDialog } from '../AddFilesDialog';
 import { PromptCount, PromptOver, promptUse } from '../PromptCount';
 import { SpeechSongNudge } from '../SpeechSongNudge';
+import { MusicDraftConflict } from '../music/MusicDraftConflict';
 import { MusicSunoControls } from '../music/MusicSunoControls';
 import { capSunoText, sunoLimit } from '../music/musicSunoForm';
 import { useState } from 'react';
@@ -59,7 +60,9 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
   const updateBrief = (value) => customMode ? updateDraft('styles', value) : onPrompt(value);
   const disabled = Boolean(busy);
   const errorCopy = error ? tOr(t, `app.music.suno.err.${media.errorCode}`, error) : '';
-  const sendHintId = media.blockReason ? 'chat-music-send-hint' : undefined;
+  const conflict = customMode && custom.conflict;
+  const sendHint = conflict ? t('app.music.suno.draftConflict') : media.blockReason ? t(`app.music.suno.hint.${media.blockReason}`) : '';
+  const sendHintId = sendHint ? 'chat-music-send-hint' : undefined;
 
   return (
     <fieldset disabled={disabled} className="min-w-0">
@@ -101,7 +104,8 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
           {busy === 'quoting' ? t('app.music.suno.quoting') : busy === 'confirming' ? t('app.music.suno.sending') : quote ? t('app.chat.workspace.send', { price: credits(t, locale, quote.total_credits) }) : t('app.music.suno.reviewPrice')}
         </button>
       </div>
-      {media.blockReason ? <p id={sendHintId} role="status" className="border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{t(`app.music.suno.hint.${media.blockReason}`)}</p> : null}
+      {sendHint ? <p id={sendHintId} role="status" className="border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{sendHint}</p> : null}
+      {conflict ? <div className="border-t border-vx-border px-3 py-2"><MusicDraftConflict custom={custom} /></div> : null}
       {custom.notice ? <p role="status" className="border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{t(`app.music.suno.${custom.notice}`)}</p> : null}
       {custom.previousText ? <div className="border-t border-vx-border px-3 py-2"><button type="button" onClick={custom.copyPreviousText} className="min-h-10 rounded-full border border-vx-accent px-4 text-xs font-bold">{t('app.music.suno.copyPreviousText')}</button></div> : null}
       {error ? <p role="alert" className="border-t border-vx-danger/30 bg-vx-danger/[0.06] px-3 py-2 text-sm text-vx-danger">{errorCopy}</p> : null}

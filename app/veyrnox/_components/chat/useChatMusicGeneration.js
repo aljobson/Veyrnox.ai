@@ -37,7 +37,8 @@ export function useChatMusicGeneration({ active, prompt }) {
     clearQuote();
   }
 
-  useEffect(() => { clearQuote(); }, [clearQuote, prompt]);
+  // A price is for the words it was asked for, whether they were typed, put back or taken from another tab.
+  useEffect(() => { clearQuote(); }, [clearQuote, prompt, custom.draft.title, custom.draft.lyrics, custom.draft.styles]);
 
   function updateControl(field, value) {
     setControls((current) => ({ ...current, [field]: value }));
@@ -109,7 +110,7 @@ export function useChatMusicGeneration({ active, prompt }) {
   else if (customMode && !effectiveControls.instrumental && !String(custom.draft.lyrics || '').trim()) blockReason = 'lyrics_required';
   else if (customMode && !effectiveControls.instrumental && !effectiveControls.rightsConfirmed) blockReason = 'rights_required';
   const canAct = Boolean(model && entitlements?.available && !busy && hasSharedSlot
-    && (customMode ? String(custom.draft.styles || '').trim() && sunoCustomReady({ model, draft: custom.draft, controls }) : String(prompt || '').trim()));
+    && (customMode ? !custom.conflict && String(custom.draft.styles || '').trim() && sunoCustomReady({ model, draft: custom.draft, controls }) : String(prompt || '').trim()));
 
   return {
     suno: active && sunoModels.length > 0,

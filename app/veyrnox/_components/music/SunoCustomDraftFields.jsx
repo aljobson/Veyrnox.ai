@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { MusicDescribeRestoredNotice } from './MusicDescribeRestoredNotice';
+import { MusicDraftConflict } from './MusicDraftConflict';
 import { MusicSunoControls } from './MusicSunoControls';
 import { useI18n } from '../../../../components/I18nProvider';
 
@@ -138,7 +139,7 @@ export function SunoCustomDraftFields({ custom, entitlements, busy, clearQuote, 
       {styleTooLongForLanguage ? <p role="alert" className="text-xs text-vx-danger">{t('app.music.suno.songLanguageTooLong')}</p> : null}
       {!controls.instrumental ? <label className="flex min-h-11 items-center gap-2 text-xs text-vx-fg-body"><input type="checkbox" checked={controls.rightsConfirmed} onChange={event => updateControl('rightsConfirmed', event.target.checked)} className="h-5 w-5 shrink-0 accent-vx-accent" /><span>{t('app.music.suno.rights')}</span></label> : null}
       {assistant.proposal}
-      {custom.conflict ? <div className="flex flex-wrap gap-2"><button type="button" onClick={custom.loadNewer} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold">{t('app.music.suno.useServer')}</button><button type="button" onClick={custom.keepMine} className="min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.keepMine')}</button></div> : null}
+      <MusicDraftConflict custom={custom} />
     </fieldset>
     <MusicCreateAction statusId="suno-custom-missing" request={request} ready={ready} review={review} custom={custom} context={{ title: custom.draft.title.trim(), onContractStale: refreshQuoteRequest }} hasSharedSlot={hasSharedSlot} missing={missing === 'song_language_too_long' ? t('app.music.suno.songLanguageTooLong') : missing ? t(`app.music.suno.hint.${missing}`) : ''} />
   </>;
