@@ -684,7 +684,7 @@ export default {
   "account.scamorfraud": "ठगी या धोखाधड़ी",
   "account.sexualcontentinvolvingaminor": "नाबालिग से संबंधित यौन कंटेंट",
   "account.signOutConfirm": "Veyrnox.ai से साइन आउट करें?",
-  "account.signOutLoses": "कुछ काम सिर्फ़ इस फ़ोन पर सेव है, जैसे ड्राफ़्ट और Canvas बोर्ड। साइन आउट करने पर वह मिट जाएगा।",
+  "account.signOutLoses": "कुछ काम सिर्फ़ इस फ़ोन पर सेव है, जैसे ड्राफ़्ट और Canvas बोर्ड। साइन आउट करने पर वह मिट जाएगा। एडिटर के प्रोजेक्ट से वे वीडियो और दूसरी फ़ाइलें भी हट जाएँगी जो आपने इस फ़ोन से जोड़ी थीं। आपकी लाइब्रेरी के क्रिएशन आपके खाते में बने रहेंगे।",
   "account.somethingelse": "कुछ और",
   "account.stay": "मेरा प्लान रखें — {price}, {cycles} नवीनीकरणों पर 15% छूट",
   "account.stayCancelled": "ऑफ़र रद्द हो गया। आपका मौजूदा प्लान नहीं बदला गया।",

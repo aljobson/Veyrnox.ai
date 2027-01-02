@@ -691,7 +691,7 @@ export default {
   "account.scamorfraud": "Escroquerie ou fraude",
   "account.sexualcontentinvolvingaminor": "Contenu sexuel impliquant un mineur",
   "account.signOutConfirm": "Se déconnecter de Veyrnox.ai ?",
-  "account.signOutLoses": "Une partie de votre travail est enregistrée uniquement sur ce téléphone, comme les brouillons et les tableaux Canvas. La déconnexion la supprime.",
+  "account.signOutLoses": "Une partie de votre travail est enregistrée uniquement sur ce téléphone, comme les brouillons et les tableaux Canvas. La déconnexion la supprime. Les projets de l’éditeur perdent aussi les vidéos et autres fichiers que vous avez ajoutés depuis ce téléphone. Les créations de votre bibliothèque restent sur votre compte.",
   "account.somethingelse": "Autre chose",
   "account.stay": "Conserver mon forfait — {price}, 15 % de réduction pendant {cycles} renouvellements",
   "account.stayCancelled": "L’offre a été annulée. Votre forfait actuel n’a pas été modifié.",

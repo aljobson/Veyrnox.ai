@@ -678,7 +678,7 @@ export default {
   "account.scamorfraud": "詐欺・不正",
   "account.sexualcontentinvolvingaminor": "未成年者に関する性的コンテンツ",
   "account.signOutConfirm": "Veyrnox.aiからログアウトしますか？",
-  "account.signOutLoses": "下書きやCanvasボードなど、一部の作業はこのスマートフォンにのみ保存されています。ログアウトすると削除されます。",
+  "account.signOutLoses": "下書きやCanvasボードなど、一部の作業はこのスマートフォンにのみ保存されています。ログアウトすると削除されます。エディターのプロジェクトからも、このスマートフォンから追加した動画などのファイルが失われます。ライブラリの作品はアカウントに残ります。",
   "account.somethingelse": "その他",
   "account.stay": "プランを継続 — {price}、{cycles}回の更新が15%オフ",
   "account.stayCancelled": "オファーをキャンセルしました。現在のプランは変更されていません。",
