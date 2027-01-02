@@ -1,8 +1,11 @@
-import { act } from 'react';
+import { act, type ReactElement } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import JobScreen from '../src/app/(app)/job/[id]';
 import { InlineMedia } from '../src/components/InlineMedia';
+import { MakeResult } from '../src/components/chat/MakeResult';
+import { CreateResult } from '../src/components/create/CreateResult';
+import { VideoClip } from '../src/components/music/video/VideoClip';
 import { ApiError } from '../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { claimAudioFocus, resetAudioFocusForTests } from '../src/lib/audioFocus';
@@ -26,7 +29,7 @@ jest.mock('expo-image', () => ({ Image: jest.requireActual('react-native').Image
 jest.mock('../src/components/JobProvenance', () => ({ JobProvenance: () => null }));
 jest.mock('../src/components/FacelessSoundCard', () => ({ FacelessSoundCard: () => null }));
 jest.mock('../src/lib/output', () => ({ ...jest.requireActual('../src/lib/output'), saveOutput: jest.fn(), shareOutput: jest.fn() }));
-jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), mediaApi: () => mockApi }));
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), mediaApi: (api: unknown) => (api === mockClient ? mockApi : {}) }));
 jest.mock('../src/lib/storeReview', () => ({ loadReviewAsk: async () => null }));
 jest.mock('../src/lib/celebrate', () => ({ ...jest.requireActual('../src/lib/celebrate'), celebrateOutput: jest.fn(), afterCelebration: jest.fn() }));
 void [RN.ActivityIndicator, RN.View, RN.Text, RN.StyleSheet, RN.ScrollView, RN.Pressable];
@@ -72,8 +75,13 @@ function mockMakePlayer(url: string) {
     return p;
 }
 
-let root: Root, background: (state: string) => void, creation: { mime_type: string; output_stems?: string[] };
-const asset = (stem?: string) => ({ ...creation, url: `https://assets.example/${stem ?? 'file'}?asked=${Date.now()}` });
+let root: Root, background: (state: string) => void, creation: { mime_type: string; output_stems?: string[] }, page: () => ReactElement;
+const asset = (id = 'job-1', stem = 'file') => ({ ...creation, url: `https://assets.example/${id}/${stem}?asked=${Date.now()}` });
+const creationPage = () => <JobScreen />;
+// In Chat and Create the clip comes second, after a job that failed.
+const chat = () => <MakeResult api={mockClient as never} jobs={[{ id: 'job-6', state: 'failed' }, { id: 'job-7', state: 'succeeded', asset: asset('job-7') }]} count={2} canMakeAnother onOpen={jest.fn()} onMakeAnother={jest.fn()} />;
+const create = () => <CreateResult api={mockClient as never} batch={{ ids: ['job-6', 'job-7'], modelId: 'm', kind: null, aspect: null, duration: null, count: 2 }} catalog={[]} onTerminal={jest.fn()} />;
+const musicVideo = () => <VideoClip who={{ account: 'owner', api: mockClient } as never} jobId="job-7" label="Shot 1" />;
 const find = (match: (props: any) => boolean) => root.container.queryAll((n) => match(n.props))[0].props;
 const press = (match: (props: any) => boolean) => act(async () => find((p) => match(p) && typeof p.onClick === 'function').onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
 const toggle = () => press((p) => p.testID === 'inline-audio-toggle'), tapPicture = () => press((p) => p.testID === 'inline-media-poster');
@@ -87,25 +95,28 @@ const leaveOpenFor = (ms: number) => jest.setSystemTime(Date.now() + ms);
 const slowLink = () => { let go!: () => void; mockApi.getAsset.mockReturnValueOnce(new Promise((resolve) => { go = () => resolve(asset()); })); return () => act(async () => go()); };
 const slowFile = () => { let go!: () => void; fileArrives = new Promise((resolve) => { go = resolve; }); return () => act(async () => go()); };
 const open = async () => {
-    await act(async () => root.render(<JobScreen />));
+    await act(async () => root.render(page()));
     if (creation.output_stems) await press((p) => p.accessibilityLabel === t('stems.play', { stem: t('stem.vocals') }));
     mockApi.getAsset.mockClear();
 };
 beforeEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); stopsAs = 'loading'; fileFails = false; fileArrives = Promise.resolve(); creation = { mime_type: 'video/mp4' };
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); stopsAs = 'loading'; fileFails = false; fileArrives = Promise.resolve(); creation = { mime_type: 'video/mp4' }; page = creationPage;
     jest.mocked(RN.AccessibilityInfo.announceForAccessibility).mockClear();
-    mockApi.getJob.mockReset().mockResolvedValue({ state: 'succeeded', model_id: 'm' });
-    mockApi.getAsset.mockReset().mockImplementation(async (_id: string, stem?: string) => asset(stem));
+    mockApi.getJob.mockReset().mockImplementation(async (id: string) => ({ state: id === 'job-6' ? 'failed' : 'succeeded', refunded: true, model_id: 'm' }));
+    mockApi.getAsset.mockReset().mockImplementation(async (id: string, stem?: string) => asset(id, stem));
     jest.spyOn(RN.AppState, 'addEventListener').mockImplementation((_name, fn: any) => { background = fn; return { remove: jest.fn() } as any; });
     root = createRoot();
 });
 afterEach(async () => { await act(async () => root.unmount()); resetCacheUser(); resetAudioFocusForTests(); jest.mocked(RN.AppState.addEventListener).mockRestore(); jest.useRealTimers(); });
 
 describe.each([
-    ['a video', 'loading', { mime_type: 'video/mp4' }], ['a video', 'error', { mime_type: 'video/mp4' }],
-    ['a song', 'loading', { mime_type: 'audio/mpeg' }], ['a separated voice', 'loading', { mime_type: 'audio/mpeg', output_stems: ['vocals'] }],
-])('%s on a page left open, where the player stops as "%s"', (_what, how, kind) => {
-    beforeEach(() => { stopsAs = how as typeof stopsAs; creation = kind; });
+    ['a video', 'loading', creationPage, { mime_type: 'video/mp4' }], ['a video', 'error', creationPage, { mime_type: 'video/mp4' }],
+    ['a song', 'loading', creationPage, { mime_type: 'audio/mpeg' }], ['a separated voice', 'loading', creationPage, { mime_type: 'audio/mpeg', output_stems: ['vocals'] }],
+    ['a video in Chat', 'loading', chat, { mime_type: 'video/mp4' }], ['a song in Chat', 'error', chat, { mime_type: 'audio/mpeg' }],
+    ['a video in Create', 'loading', create, { mime_type: 'video/mp4' }], ['a song in Create', 'error', create, { mime_type: 'audio/mpeg' }],
+    ['a music video', 'loading', musicVideo, { mime_type: 'video/mp4' }], ['a music video', 'error', musicVideo, { mime_type: 'video/mp4' }],
+])('%s on a page left open, where the player stops as "%s"', (_what, how, where, kind) => {
+    beforeEach(() => { stopsAs = how as typeof stopsAs; page = where; creation = kind; });
 
     test('plays on past the part that had loaded', async () => {
         await open(); leaveOpenFor(60 * MINUTE_MS);
