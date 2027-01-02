@@ -108,6 +108,39 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
             }
             sources.set(clip.media.id, source); identities.set(id, { source });
         }
+        const quotes = new Map<string, BestCutPrice | 'no-sound'>();
+        const quoteClip = async (clip: BestCutClip, index: number, source: BestCutSource, fraction = bestCutProgressFraction(clips.length, index, 'preflight')): Promise<BestCutPrice | 'no-sound'> => {
+            notify('preflight', index, fraction, prices);
+            let response: { clips: BestCutPrice[] };
+            try {
+                response = await api.request<{ clips: BestCutPrice[] }>(`${SPEECH_PATH}/preflight`, {
+                    method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: [source], durations: [clip.duration], ...(language === 'auto' ? {} : { language }) }),
+                }, { owner: account, timeoutMs: 90000 });
+            } catch (error) {
+                if (!(error instanceof ApiError)) throw error;
+                // No sound track means nobody speaks: the clip is kept like any other clip without speech.
+                if (error.code === 'source_no_audio') { live(signal); return 'no-sound'; }
+                if (error.code === 'source_unsupported' && clip.file && clip.duration > 0
+                    && clip.file.size > clip.duration * SPEECH_SOURCE_MAX_BYTES_PER_SECOND) {
+                    throw new ApiError(400, 'source_bitrate_too_high', {
+                        size_mb: Math.round(clip.file.size / 104857.6) / 10,
+                        seconds: Math.round(clip.duration * 10) / 10,
+                        clip: clip.media.name,
+                    });
+                }
+                if (/^source_|^duration_mismatch$/.test(error.code)) throw new ApiError(error.status, error.code, { ...error.body, clip: clip.media.name });
+                throw error;
+            }
+            live(signal);
+            if (!Array.isArray(response.clips) || response.clips.length !== 1) throw new ApiError(200, 'bad_response');
+            return response.clips[0];
+        };
+        // Library clips are already on the server, so all of them are checked before the first charge: a clip that
+        // cannot be used is named while the run is still free.
+        for (const [index, clip] of clips.entries()) {
+            const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`, identity = identities.get(id)!;
+            if (identity.source.type === 'job' && !identity.key) { live(signal); quotes.set(id, await quoteClip(clip, index, identity.source, bestCutProgressFraction(1, 0, 'uploading', 1))); }
+        }
         // Then one clip at a time: price it and analyse it before the next clip starts.
         for (const [index, clip] of clips.entries()) {
             const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`;
@@ -131,25 +164,8 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                 }
             }
             if (!price) {
-                notify('preflight', index, bestCutProgressFraction(clips.length, index, 'preflight'), prices);
-                let response: { clips: BestCutPrice[] };
-                try {
-                    response = await api.request<{ clips: BestCutPrice[] }>(`${SPEECH_PATH}/preflight`, {
-                        method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: [identity.source], durations: [clip.duration], ...(language === 'auto' ? {} : { language }) }),
-                    }, { owner: account, timeoutMs: 90000 });
-                } catch (error) {
-                    if (error instanceof ApiError && error.code === 'source_unsupported' && clip.file && clip.duration > 0
-                        && clip.file.size > clip.duration * SPEECH_SOURCE_MAX_BYTES_PER_SECOND) {
-                        throw new ApiError(400, 'source_bitrate_too_high', {
-                            size_mb: Math.round(clip.file.size / 104857.6) / 10,
-                            seconds: Math.round(clip.duration * 10) / 10,
-                        });
-                    }
-                    throw error;
-                }
-                live(signal);
-                if (!Array.isArray(response.clips) || response.clips.length !== 1) throw new ApiError(200, 'bad_response');
-                const quoted = response.clips[0];
+                const quoted = quotes.get(id) ?? await quoteClip(clip, index, identity.source);
+                if (quoted === 'no-sound') { silent.push(clip.media.id); prices.push({ cached: false, credits: 0 }); continue; }
                 // Preflights are intentionally non-reserving. If several uncached clips
                 // all observe the same first-free entitlement, only the first consumes it;
                 // the remainder use the paid fallback returned in the same quote.

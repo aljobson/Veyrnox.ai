@@ -48,7 +48,7 @@ test.each(['9:16','16:9'] as const)('reserves the full span on %s across visible
 test('new captions keep a gap, group equal starts and hand shared frames to the incoming word', () => {
     const plan: BestCutPlan = { fps:30, ranges:[{from:0,to:90,mediaId:'m',start:0,label:''}],
         removedPauses:0, removedRetakes:0, removedRepeats:0, matchedLines:0, missingLines:[],
-        droppedClips:0, warnings:[], warningDetails:[] };
+        silentClips:0, warnings:[], warningDetails:[] };
     const chunks = [{start:.17,end:.41,text:'Welcome'}, {start:.41,end:.7,text:'to'},
         {start:.8,end:.82,text:'my'}, {start:.82,end:1,text:'channel'}];
     const result = bestCutCaptions(plan,[{mediaId:'m',analysis:{version:1,provider:'fal-scribe-v2',duration:3,

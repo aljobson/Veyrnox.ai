@@ -2,7 +2,7 @@ import { nothingWasCut } from '../src/lib/bestCutClean';
 import type { BestCutPlan } from '../src/lib/bestCutPlan';
 
 const plan = (to: number, extra: Partial<BestCutPlan> = {}) => ({ fps: 30, ranges: [{ mediaId: 'a', from: 0, to, start: 0, label: 'x' }],
-    removedPauses: 0, removedRetakes: 0, removedRepeats: 0, matchedLines: 0, missingLines: [], droppedClips: 0, warnings: [], warningDetails: [], ...extra }) as BestCutPlan;
+    removedPauses: 0, removedRetakes: 0, removedRepeats: 0, matchedLines: 0, missingLines: [], silentClips: 0, warnings: [], warningDetails: [], ...extra }) as BestCutPlan;
 const timeline = { fps: 30, media: { a: { id: 'a', frames: 2700 } } };
 
 test('is clean when every source was kept in full', () => {

@@ -57,3 +57,15 @@ The owner asked for the consent text to be shorter. The facts are unchanged. The
 - **Behind Show details, on the same screen:** the other data sent (file length, size and type, language, account ID, request keys) and that EXIF stays in the file; script and notes stay on the phone; cleanup may take longer than 24 hours; why transcripts are kept and that account deletion removes them; Library originals and project backups are kept separately; no speech means no charge.
 
 `BestCutConsentText` draws both places, so they cannot differ. The wording changed, so the stored agreement moves from `best-cut-2026-11-v1` to `best-cut-2026-12-v2` and each person is asked once more. Any later change to these words needs a new version. `longMessageCopy.test.ts` pins the version, the visible facts and a 45-word limit.
+
+## Amendment 2 (2027-01-02): clips without speech stay in the video
+
+AI Edit used to build the result from speech alone, so a clip in which nobody speaks was transcribed, refunded and then left out. Seven clips of which three had speech became a six-second video of three clips. No earlier decision asked for that.
+
+- **Speech decides what is cut, not which clips are in the video.** A clip without speech goes back in after the nearest earlier clip that is still there. Each one gets at least 2 seconds (or its whole length) and at most 10, or 4 in the Vlog and Short and punchy styles. The planner leaves room for them inside the 60 seconds.
+- **A flash is not a clip.** When a video contains clips without speech, a spoken clip cut to less than 2 seconds is lengthened into its own silence, never over another word.
+- **Sections.** The limit of ten still applies to speech. Each clip without speech is one section on top of it. The input limit of ten clips is unchanged.
+- **No sound track.** `source_no_audio` from preflight counts as a clip without speech. It is not started and not charged, and it no longer stops the run. The server is unchanged.
+- **Refusals come before charges.** All Library clips are preflighted before the first paid start, and a refusal names its clip. Camera-roll clips are still preflighted one at a time, because the server streams and hashes each upload.
+- **Left-out clips are named.** The sheet lists each photo, missing file, clip past the tenth and unusable pick with its reason, and says when several timeline clips share one video.
+- Projects where every clip has speech, music videos and the all-silent screen behave as before. Settlement, refunds and the daily no-speech limit are unchanged.

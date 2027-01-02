@@ -11,7 +11,7 @@ export type BestCutInput = { comparisonBlocked?: boolean; mediaId: string; analy
 export type BestCutRange = { mediaId: string; from: number; to: number; start: number; label: string };
 export type BestCutWarningCode = 'output_limit_reached' | 'sections' | 'language';
 export type BestCutWarning = { code: BestCutWarningCode; parameters: Readonly<Record<string, unknown>> };
-export type BestCutPlan = { fps: number; ranges: BestCutRange[]; removedPauses: number; removedRetakes: number; removedRepeats: number; matchedLines: number; missingLines: number[]; droppedClips: number; warnings: BestCutWarningCode[]; warningDetails: BestCutWarning[] };
+export type BestCutPlan = { fps: number; ranges: BestCutRange[]; removedPauses: number; removedRetakes: number; removedRepeats: number; matchedLines: number; missingLines: number[]; silentClips: number; warnings: BestCutWarningCode[]; warningDetails: BestCutWarning[] };
 export type BestCutPlanResult = { ok: true; plan: BestCutPlan; opening?: OpeningChoice } | { ok: false; code: 'unit_exceeds_budget' | 'invalid_plan'; parameters: Readonly<Record<string, unknown>> };
 export const bestCutWarningKey = (code: BestCutWarningCode): 'bestCut.warning.tail' | 'bestCut.warning.sections' | 'bestCut.warning.language' =>
     code === 'output_limit_reached' ? 'bestCut.warning.tail' : `bestCut.warning.${code}`;
@@ -74,7 +74,7 @@ function openingChoice(plan: BestCutPlan, inputs: BestCutInput[], first: Utteran
     return validateBestCutPlan(shorter, inputs) ? { first: first.text, second: second.text, plan: shorter } : undefined;
 }
 /** Deterministic local planner. Script and notes are never model inputs. All ranges use integer frames. */
-function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare?: (choice?: OpeningChoice) => void, shorter = false, keepPause: number = BEST_CUT_PAUSES.natural): BestCutPlan | null {
+function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare?: (choice?: OpeningChoice) => void, shorter = false, keepPause: number = BEST_CUT_PAUSES.natural, reserveSeconds = 0): BestCutPlan | null {
     if (!inputs.length || inputs.length > 10 || script.length > 20000 || ![24, 25, 30, 60].includes(fps)
         || new Set(inputs.map(c => c.mediaId)).size !== inputs.length) return null;
     const parsed: BestCutInput[] = [];
@@ -90,7 +90,7 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
     // Bound quadratic alignment on malformed/dense transcripts; fail closed, never freeze the phone.
     if (all.length > 1000 || all.some(u => u.tokens.length > 600)) return null;
     let offer = false;
-    const plan: BestCutPlan = { fps, ranges: [], removedPauses: 0, removedRetakes: 0, removedRepeats: 0, matchedLines: 0, missingLines: [], droppedClips: 0, warnings: [], warningDetails: [] };
+    const plan: BestCutPlan = { fps, ranges: [], removedPauses: 0, removedRetakes: 0, removedRepeats: 0, matchedLines: 0, missingLines: [], silentClips: 0, warnings: [], warningDetails: [] };
     let chosen = all;
     const lines = script.split(/\n+|(?<=[.!?。！？؟])\s*/u).map(s => s.trim()).filter(Boolean);
     if (lines.length > 200) return null;
@@ -202,9 +202,10 @@ function buildBestCutPlanInternal(inputs: BestCutInput[], script = '', preset: B
         if (!plan.warnings.includes('sections')) { plan.warnings.push('sections'); plan.warningDetails.push({ code: 'sections', parameters: {} }); }
     }
     let cursor = 0;
+    const filmFrames = Math.floor((60 - reserveSeconds) * fps);
     const candidates = plan.ranges, capped: BestCutRange[] = [], omitted: BestCutRange[] = [];
     for (const [index, candidate] of candidates.entries()) {
-        const remaining = 60 * fps - cursor;
+        const remaining = filmFrames - cursor;
         if (remaining <= 0) { omitted.push(...candidates.slice(index)); break; }
         if (candidate.to - candidate.from <= remaining) {
             capped.push({ ...candidate, start: cursor, label: candidate.label.slice(0, 200) });
@@ -249,10 +250,10 @@ export function buildBestCutPlan(inputs: BestCutInput[], script = '', preset: Be
     const result = buildBestCutPlanResult(inputs, script, preset, fps);
     return result.ok ? result.plan : null;
 }
-export function buildBestCutPlanResult(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare = false, shorter = false, pauses: BestCutPauses = 'natural'): BestCutPlanResult {
+export function buildBestCutPlanResult(inputs: BestCutInput[], script = '', preset: BestCutPreset = 'balanced', fps = 30, compare = false, shorter = false, pauses: BestCutPauses = 'natural', reserveSeconds = 0): BestCutPlanResult {
     try {
         let opening: OpeningChoice | undefined;
-        const plan = buildBestCutPlanInternal(inputs, script, preset, fps, compare ? choice => { opening = choice; } : undefined, shorter, BEST_CUT_PAUSES[pauses]);
+        const plan = buildBestCutPlanInternal(inputs, script, preset, fps, compare ? choice => { opening = choice; } : undefined, shorter, BEST_CUT_PAUSES[pauses], reserveSeconds);
         return plan ? { ok: true, plan, ...(opening ? { opening } : {}) } : { ok: false, code: 'invalid_plan', parameters: {} };
     } catch (error) {
         return error instanceof BestCutPlanError
@@ -260,8 +261,10 @@ export function buildBestCutPlanResult(inputs: BestCutInput[], script = '', pres
             : { ok: false, code: 'invalid_plan', parameters: {} };
     }
 }
+/** Ten sections of speech. A clip without speech is one section of its own and does not use them up. */
+export const bestCutSectionLimit = (inputs: readonly BestCutInput[]) => 10 + inputs.filter(input => !input.analysis.chunks.length).length;
 export function validateBestCutPlan(plan: BestCutPlan, inputs: BestCutInput[]): boolean {
-    if (![24, 25, 30, 60].includes(plan.fps) || !plan.ranges.length || plan.ranges.length > 10) return false;
+    if (![24, 25, 30, 60].includes(plan.fps) || !plan.ranges.length || plan.ranges.length > bestCutSectionLimit(inputs)) return false;
     let cursor = 0;
     for (let i = 0; i < plan.ranges.length; i++) {
         const r = plan.ranges[i], source = inputs.find(c => c.mediaId === r.mediaId);

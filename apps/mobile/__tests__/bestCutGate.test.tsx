@@ -87,7 +87,7 @@ beforeEach(() => {
     mockRun.mockResolvedValue({ inputs: [{ mediaId: mockMedia.id, analysis: { language: 'en' } }], silent: [], refunded: 0 });
     mockBuildPlanResult.mockImplementation(() => ({ ok: true, plan: {
         fps: 30, ranges: [], removedPauses: 1, removedRetakes: 0, removedRepeats: 0,
-        matchedLines: 0, missingLines: [], droppedClips: 0,
+        matchedLines: 0, missingLines: [], silentClips: 0,
         warnings: mockTail ? ['output_limit_reached'] : [], warningDetails: [],
     } }));
     mockApply.mockReturnValue({ status: 'refused', reason: 'tooLarge' });
@@ -205,7 +205,7 @@ test('Multiple Reels saves each additional validated output as a separate projec
     mockRun.mockResolvedValueOnce({ inputs: [{ mediaId: mockMedia.id, analysis }], silent: [], refunded: 0 });
     mockBuildPlanResult.mockReturnValueOnce({ ok: true, plan: {
         fps: 30, ranges: [{ mediaId: mockMedia.id, from: 0, to: 1800, start: 0, label: 'first' }],
-        removedPauses: 0, removedRetakes: 0, removedRepeats: 0, matchedLines: 0, missingLines: [], droppedClips: 0,
+        removedPauses: 0, removedRetakes: 0, removedRepeats: 0, matchedLines: 0, missingLines: [], silentClips: 0,
         warnings: ['output_limit_reached'], warningDetails: [{ code: 'output_limit_reached', parameters: { count: 1, omitted: [{ mediaId: mockMedia.id, from: 1800, to: 3600, start: 0, label: 'second' }] } }],
     } });
     const api = { getBalance: jest.fn().mockResolvedValue({ balance: 100 }) } as unknown as ApiClient;
