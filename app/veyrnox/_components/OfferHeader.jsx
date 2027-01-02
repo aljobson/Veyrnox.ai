@@ -47,7 +47,7 @@ const GUIDE = [
 export function SixToolGuide() {
   const { t } = useI18n();
   return (
-    <details data-six-tool-guide className="mt-4 rounded-[18px] border border-[#85898F]/40 bg-[#1B1D20] p-4 text-[#FAFAFA]">
+    <details data-six-tool-guide className="clear-both mt-4 rounded-[18px] border border-[#85898F]/40 bg-[#1B1D20] p-4 text-[#FAFAFA]">
       <summary className={`inline-flex min-h-[44px] cursor-pointer items-center rounded font-bold text-[#FFD184] ${FOCUS_RING}`}>{t('app.paywall.guide.toggle')}</summary>
       <div className="mt-3 grid gap-4 sm:grid-cols-3">
         {GUIDE.map(({ group, note, tools }) => (

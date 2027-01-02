@@ -96,6 +96,37 @@ test('Credits unavailable balance does not invent a number and a reload recovers
   expect(writes(fixture)).toEqual([]);
 });
 
+test('Plans header never lays the example picture on top of the six-tool guide', async ({ page }, testInfo) => {
+  const plans = [['lite', 1000, 9699, 1050], ['starter', 1900, 18299, 2000], ['plus', 5900, 56900, 6200]].flatMap(([family, month, year, credits]) => [
+    { id: `${family}-monthly`, billing_interval: 'month', price_usd_cents: month, credits },
+    { id: `${family}-yearly`, billing_interval: 'year', price_usd_cents: year, credits },
+  ]);
+  const catalog = { plans, packs: [], consent_version: 'synthetic', consent_version_yearly: 'synthetic', trial_days: 0 };
+  const fixture = await fixtureFor(page, { routes: ({ url, method, json }) => method === 'GET' && ['/api/credit-subscription-plans', '/api/v1/subscriptions/plans'].includes(url.pathname) ? json(catalog) : false });
+  await open(fixture, page, '/app/credits', 'Your balance');
+  const header = page.locator('[data-offer-surface="generation"]');
+  // The picture has its real height only once its file has loaded.
+  await expect.poll(() => header.locator('figure').evaluate(figure => {
+    const media = figure.querySelector('img, video');
+    return media.tagName === 'IMG' ? media.complete && media.naturalWidth > 0 : media.readyState > 0;
+  })).toBe(true);
+  const overlaps = [];
+  for (const width of testInfo.project.use.isMobile ? [320, 390] : [640, 768, 1024, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const open of [false, true]) {
+      const covered = await header.evaluate((element, isOpen) => {
+        const guide = element.querySelector('[data-six-tool-guide]');
+        guide.open = isOpen;
+        const box = guide.getBoundingClientRect(), picture = element.querySelector('figure').getBoundingClientRect();
+        return box.left < picture.right && box.right > picture.left && box.top < picture.bottom && box.bottom > picture.top;
+      }, open);
+      if (covered) overlaps.push(`${width}px, guide ${open ? 'open' : 'closed'}`);
+    }
+  }
+  expect(overlaps).toEqual([]);
+  expect(writes(fixture)).toEqual([]);
+});
+
 test('Oddling local reference validation refuses text files without generation or upload', async ({ page }) => {
   const fixture = await fixtureFor(page);
   await fixture.open('/app/oddlings');
