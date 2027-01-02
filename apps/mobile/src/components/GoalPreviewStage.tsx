@@ -15,7 +15,6 @@ import {
     resolveShowcaseUrl,
     showcaseClipById,
     showcaseClipForGoalChoice,
-    useFirstRunShowcaseCredits,
 } from '../lib/firstRunShowcaseClips';
 import type { OneQuestionChoice } from '../lib/firstProfile';
 import { useScreenFront } from '../lib/useScreenFront';
@@ -23,19 +22,13 @@ import { useReducedMotionResolved } from './ui/useReducedMotion';
 import { OfferButton } from './paywall/OfferButton';
 import { Icon, Text, themedStyles, useThemedStyles } from './ui';
 
-// Flash Comic's measured dimensions (1080x604, ~1.79:1) define the single fixed
-// frame used by all six first-run showcase clips. Clips fill it, except one with fit 'contain' (Chanel Dance),
-// which is shown whole on the frame's backing.
+// The films are 1080 x 604 and fill the frame.
 export const FIRST_RUN_PREVIEW_ASPECT_RATIO = 1080 / 604;
 
-// Owner locked the six showcase clips and refined the first-run flow on 19 December 2026:
-// Question 1 starts with the first three goal clips (Modern Montage, Flash Comic, Nightlife DJ Set),
-// cycling every 5s when nothing is selected; the remaining three (Edit the Sky, Music Video Duo,
-// Chanel Dance) appear on their selected screens in the flow. Outside first run (hard paywall),
-// Ellis remains the single paywall clip.
+// In first run this plays the films in firstRunShowcaseClips: the first three in turn while nothing is picked, then the
+// picked answer's own. Outside first run (hard paywall), Ellis remains the single paywall clip.
 interface StageProps {
     presented?: boolean; firstRun?: boolean; models?: CatalogModel[]; initialClipId?: string; lockedClipId?: string; selectedChoice?: OneQuestionChoice | null;
-    hideCredits?: boolean;
 }
 export function GoalPreviewStage(props: StageProps) {
     return props.firstRun ? <FocusedStage {...props} /> : <Stage {...props} />;
@@ -44,17 +37,16 @@ function FocusedStage(props: StageProps) {
     const front = useScreenFront(true);
     return <Stage {...props} presented={front && props.presented !== false} />;
 }
-function Stage({ firstRun = false, models, presented = true, initialClipId, lockedClipId, selectedChoice = null, hideCredits = false }: StageProps) {
+function Stage({ firstRun = false, models, presented = true, initialClipId, lockedClipId, selectedChoice = null }: StageProps) {
     const s = useThemedStyles(sheets);
     const catalog = useExampleCatalog(firstRun);
-    const templateCredits = useFirstRunShowcaseCredits(firstRun);
     const initialIndex = firstRun && initialClipId
         ? Math.max(0, FIRST_RUN_MENU_SHOWCASE_CLIPS.findIndex(c => c.id === initialClipId))
         : 0;
     const [clipIndex, setClipIndex] = useState(initialIndex);
     const lockedClip = firstRun ? (showcaseClipById(lockedClipId) ?? showcaseClipForGoalChoice(selectedChoice)) : null;
     const activeClip = firstRun ? lockedClip ?? FIRST_RUN_MENU_SHOWCASE_CLIPS[clipIndex] : ELLIS_SHOWCASE_CLIP;
-    const total = hideCredits ? null : clipCreditsFor(activeClip, models ?? catalog, templateCredits);
+    const total = clipCreditsFor(activeClip, models ?? catalog);
     const reduced = useReducedMotionResolved();
     const [reader, setReader] = useState<boolean | null>(null);
     const [active, setActive] = useState(AppState.currentState === 'active');
@@ -83,12 +75,8 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
         setShown(false);
     };
     const [focused, setFocused] = useState(false);
-    const [soundOn, setSoundOn] = useState(false);
-    const [soundFocused, setSoundFocused] = useState(false);
     const [frameId, setFrameId] = useState('');
     useLayoutEffect(() => { setFailed(false); setFailures(0); setFrameId(''); }, [activeClip.id]);
-    // Sound never carries over to another clip or a return to the screen.
-    useLayoutEffect(() => { setSoundOn(false); }, [activeClip.id, visible]);
     useEffect(() => { setManual(old => firstRun && old === false ? false : null); }, [firstRun, reduced, reader]);
     useEffect(() => { if (firstRun ? !visible : !active) { setManual(old => firstRun && old !== null ? false : null); setShown(false); } }, [visible, firstRun, active]);
     useEffect(() => {
@@ -108,31 +96,21 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
     const posterSource = activeClip.poster ? { uri: resolveShowcaseUrl(activeClip.poster) } : require('../../assets/first-run/ellis-dance.jpg');
     if (firstRun) {
         const label = failed ? t('onboarding.intro.retry') : playing ? t('onboarding.intro.pause') : manual === false ? t('onboarding.intro.resume') : t('onboarding.intro.play');
-        const description = activeClip.goalChoice === 'video' ? t('onboarding.intro.montage') : activeClip.goalChoice === 'image' ? t('onboarding.intro.comic')
-            : activeClip.goalChoice === 'audio' ? t('onboarding.intro.dj') : activeClip.goalChoice === 'edit-video' ? t('onboarding.intro.sky')
-            : activeClip.goalChoice === 'edit-music' ? t('onboarding.intro.duo') : t('onboarding.intro.dance');
         const ready = frameId === activeClip.id;
-        const clipFit = activeClip.fit ?? 'cover';
-        return <View testID="goal-preview-stage" style={{ width: '100%', alignSelf: 'center', maxWidth: height * .3 * FIRST_RUN_PREVIEW_ASPECT_RATIO, aspectRatio: FIRST_RUN_PREVIEW_ASPECT_RATIO }}>
+        // The films leave the bottom right corner free for the play button, so it stays there in right-to-left languages too.
+        return <View testID="goal-preview-stage" style={{ width: '100%', alignSelf: 'center', direction: 'ltr', maxWidth: height * .3 * FIRST_RUN_PREVIEW_ASPECT_RATIO, aspectRatio: FIRST_RUN_PREVIEW_ASPECT_RATIO }}>
             <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 16 }, s.backing]}>
-                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} muted={!soundOn} source={videoUrl} fit={clipFit} onFrame={() => setFrameId(activeClip.id)} onFailure={fail} /> : null}
-                {!ready || failed ? <Image source={posterSource} contentFit={clipFit} style={StyleSheet.absoluteFill} /> : null}
+                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} source={videoUrl} fit="cover" onFrame={() => setFrameId(activeClip.id)} onFailure={fail} /> : null}
+                {!ready || failed ? <Image source={posterSource} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
             </View>
             {total ? <Text variant="caption" style={overlay.badge}>{plural('library.cost', total)}</Text> : null}
             {failed ? <Text accessibilityRole="alert" style={overlay.error}>{t('onboarding.intro.unavailable')}</Text> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={description}
+            <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t(activeClip.hintKey)}
                 onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
                 style={[overlay.control, focused && { borderColor: 'white' }]}
                 onPress={() => { setFailed(false); setManual(!playing); }}>
                 <Icon name={failed ? 'seekForward' : playing ? 'pauseFill' : 'playFill'} size={20} tint="white" />
             </Pressable>
-            {activeClip.hasSound && !failed ? <Pressable testID="goal-preview-sound" accessibilityRole="button"
-                accessibilityLabel={soundOn ? t('onboarding.intro.soundOff') : t('onboarding.intro.soundOn')}
-                onFocus={() => setSoundFocused(true)} onBlur={() => setSoundFocused(false)}
-                style={[overlay.control, overlay.sound, soundFocused && { borderColor: 'white' }]}
-                onPress={() => setSoundOn(on => !on)}>
-                <Icon name={soundOn ? 'speaker' : 'speakerSlash'} size={20} tint="white" />
-            </Pressable> : null}
         </View>;
     }
     const captionTitle = t('paywallOffer.example');
@@ -162,17 +140,14 @@ const overlay = StyleSheet.create({
     badge: { position: 'absolute', top: 12, start: 12, color: 'white', backgroundColor: '#000D', padding: 6, borderRadius: 8 },
     error: { position: 'absolute', bottom: 12, start: 12, end: 60, color: 'white', backgroundColor: '#000D' },
     control: { position: 'absolute', bottom: 12, end: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#000D', alignItems: 'center', justifyContent: 'center' },
-    // Beside the play button: its 12 inset, 44 width and an 8 gap.
-    sound: { end: 64 },
 });
 
 // Mounting owns the native source. Expo releases the player on unmount, including timeout and background.
-function Clip({ source, fit, onFrame, onFailure, paused = false, muted = true }: { paused?: boolean; muted?: boolean; source: string; fit: 'cover' | 'contain'; onFrame: () => void; onFailure: () => void }) {
+function Clip({ source, fit, onFrame, onFailure, paused = false }: { paused?: boolean; source: string; fit: 'cover' | 'contain'; onFrame: () => void; onFailure: () => void }) {
     const player = useVideoPlayer(source, p => {
         p.muted = true;
         p.loop = true;
     });
-    useLayoutEffect(() => { player.muted = muted; }, [player, muted]);
     const cancelWait = useRef<() => void>(() => {});
     const waiting = useRef(true);
     const alive = useRef(true);
