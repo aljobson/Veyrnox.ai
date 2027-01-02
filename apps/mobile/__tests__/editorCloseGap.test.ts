@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { validateSequence } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { deletedWith, removeAndClose } from '../src/lib/editorCloseGap';
 import type { UnseenClips } from '../src/lib/editorUnseen';
 import { chooseLocale, t as say } from '../src/lib/i18n';
+import { LOCALE_CODES } from '../src/lib/i18n/locales';
 import { emptyTimeline, type Clip, type EditorTrack, type Selection, type TextClip, type Timeline } from '../src/lib/nativeEditorModel';
 
 type Place = [start: number, len: number];
@@ -11,6 +14,8 @@ const ROWS = { v: 'video-0', a: 'audio-0', t: 'text-0' } as Record<string, strin
 const clip = (id: string, [start, len]: Place, extra: Partial<Clip> = {}): Clip => ({ id, mediaId: id[0] === 'a' ? 'song' : `film${id.slice(1)}`, start, len, in: 0, trackId: ROWS[id[0]], volume: 1, transition: 0, rate: 1, ...extra });
 /** A sound that plays to the end of its file. */
 const take = (id: string, place: Place, extra: Partial<Clip> = {}) => clip(id, place, { mediaId: `take${place[1]}`, ...extra });
+/** A line that someone speaks, in a file of its own that it plays from beginning to end. */
+const line = (k: number, place: Place) => clip(`a${k}`, place, { mediaId: `take${'0'.repeat(k)}${place[1]}` });
 /** A recording made in the Editor. */
 const voice = (id: string, place: Place) => clip(id, place, { mediaId: 'voice' });
 /** The sound of a picture, once it is on a row of its own. */
@@ -143,7 +148,16 @@ describe('only the clip goes while its time is still needed by a sound', () => {
         expect(after(film, 'v2')).toEqual(only(film, 'v2'));
         expect(places(remove(remove(project(film), 'v2'), 'a2'))).toEqual({ v1: [0, 90], v3: [90, 90] });
         // The end of the first clip's sound runs on under the dissolve, and now it does so under the next clip.
-        expect(after({ video: silently([THREE[0], { ...THREE[1], transition: 30 }, THREE[2]]), audio: [taken('a1', THREE[0], 30)] }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 120] });
+        const before = { video: silently([THREE[0], { ...THREE[1], transition: 30 }, THREE[2]]), audio: [taken('a1', THREE[0], 30), { ...taken('a3', THREE[2]), trackId: 'audio-1' }], tracks: { 'audio-1': {} } };
+        expect(after(before, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 120], a3: [90, 90] });
+    });
+    test('taken out of a picture that it begins well before, or runs on well after, so no one is cut short or speaks over someone else', () => {
+        const [v1, v2, v3] = silently(THREE), later = { ...v3, in: 100 }, early = clip('a3', [105, 135], { mediaId: 'film3', in: 55 });
+        expect(after({ video: [v1, v2, later], audio: [taken('a1', v1), early] }, 'v2')).toEqual({ v1: [0, 90], v3: [135, 90], a1: [0, 90], a3: [90, 135] });
+        expect(after({ video: [v1, { ...later, start: 90 }], audio: [{ ...early, start: 45 }] }, 'v1')).toEqual({ v3: [45, 90], a3: [0, 135] });
+        // Only its end runs on under a dissolve, so one that comes after its picture changes nothing.
+        expect(after({ video: [v1, { ...later, start: 90 }, clip('v4', [180, 60], { volume: 0, transition: 60 })], audio: [{ ...early, start: 45 }] }, 'v1')).toEqual({ v3: [45, 90], v4: [135, 60], a3: [0, 135] });
+        expect(after({ video: [v1, v2, v3], audio: [taken('a1', v1, 45), taken('a3', v3)] }, 'v2')).toEqual({ v1: [0, 90], v3: [135, 90], a1: [0, 135], a3: [135, 90] });
     });
     test('that would part from its own picture: it began under the clip, before its picture did', () => {
         const [v1, v2] = silently([THREE[0], clip('v2', [90, 200])]), v4 = clip('v4', [130, 170], { ...row2, in: 70, volume: 0 });
@@ -167,20 +181,22 @@ describe('only the clip goes while its time is still needed by a sound', () => {
         // Most of this one lies on the clip before.
         expect(after({ ...film, audio: [take('a1', [78, 20])] }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [78, 20] });
     });
-    test('recorded in the Editor, here or on the website and in any language', () => {
+    test('recorded in the Editor, here or on the website, in any language and whatever it is called now', () => {
         const film = { video: PHOTOS, audio: [voice('a1', [0, 170])], text: [typed('t1', [160, 40])] };
         expect(after(film, 'v2')).toEqual(only(film, 'v2'));
-        const named = (name: string) => { const made = project(film); return { ...made, media: { ...made.media, voice: { ...made.media.voice, name } } }; };
-        try {
-            for (const locale of ['ar', 'hi', 'es']) { chooseLocale(locale); expect(places(remove(named(say('editorVoiceover.name', { time: '12:03' })), 'v2'))).toEqual(only(film, 'v2')); }
-            expect(places(remove(named('voiceover-2026-12-31T10-00-00-000Z.webm'), 'v2'))).toEqual(only(film, 'v2'));
-        } finally { chooseLocale('en'); }
+        const named = (name: string, sourceName?: string) => { const made = project(film); return { ...made, media: { ...made.media, voice: { ...made.media.voice, name, ...(sourceName ? { sourceName } : {}) } } }; };
+        const here = LOCALE_CODES.map(locale => { chooseLocale(locale); return say('editorVoiceover.name', { time: '12:03' }); }); chooseLocale('en');
+        const website = LOCALE_CODES.map(locale => /voiceover\.name": "([^"]+) \{time\}"/.exec(readFileSync(join(__dirname, '../../../lib/i18n/messages/app', locale, 'editor-voiceover.mjs'), 'utf8'))![1]);
+        for (const name of [...here, ...website, 'voiceover-2026-12-31T10-00-00-000Z.webm']) expect([name, places(remove(named(name), 'v2'))]).toEqual([name, only(film, 'v2')]);
+        expect(places(remove(named('Second take', here[3]), 'v2'))).toEqual(only(film, 'v2'));
         expect(places(remove(named('Rain on a roof'), 'v2'))).toMatchObject({ v3: [90, 90], a1: [0, 170] });
     });
     test('recorded in the Editor, as far as that goes and however short the clip', () => {
         expect(after({ video: PHOTOS, audio: [voice('a1', [30, 100]), voice('a2', [150, 90])] }, 'v2')).toEqual({ v1: [0, 90], v3: [130, 90], a1: [30, 100], a2: [130, 90] });
-        // One that only just reaches onto the clip keeps its place by its own picture.
-        expect(after({ video: PHOTOS, audio: [voice('a1', [5, 95]), voice('a2', [140, 80])] }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [5, 95], a2: [80, 80] });
+        // One that only just reaches onto the clip keeps its place by its own picture, as long as two of them do not speak at once for it.
+        expect(after({ video: PHOTOS, audio: [voice('a1', [5, 90]), voice('a2', [143, 80])] }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [5, 90], a2: [83, 80] });
+        const close = { video: PHOTOS, audio: [voice('a1', [5, 95]), voice('a2', [140, 80])] };
+        expect(after(close, 'v2')).toEqual(only(close, 'v2'));
         const blink = { video: [PHOTOS[0], { ...PHOTOS[1], len: 10 }, { ...PHOTOS[2], start: 100 }], audio: [voice('a1', [0, 190])] };
         expect(after(blink, 'v2')).toEqual(only(blink, 'v2'));
     });
@@ -213,20 +229,35 @@ describe('a voice is told from music by its captions', () => {
         expect(after(quiet, 'v2', LOUD)).toEqual(only(quiet, 'v2'));
         expect(after(muted, 'v2', LOUD)).toEqual(only(muted, 'v2'));
     });
-    test('and when it is as loud as the pictures but plays to its own end, which a song that is cut to fit does not', () => {
-        const spoken = { audio: [take('a1', [0, 170])], text: captions.slice(0, 2) };
-        expect(after(spoken, 'v2', LOUD)).toEqual(only(spoken, 'v2'));
+    test('and when it is as loud as the pictures but plays most of its file, which a song under a short film does not', () => {
+        // The second one is a memo that was cut where the film ends.
+        for (const film of [{ audio: [take('a1', [0, 170])], text: captions.slice(0, 2) }, { audio: [clip('a1', [0, 240], { mediaId: 'take400' })], text: captions }]) expect(after(film, 'v2', LOUD)).toEqual(only(film, 'v2'));
         expect(after({ audio: [clip('a1', [0, 240])], text: captions }, 'v2', LOUD)).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 180], ...closed });
     });
-    test('and when it is not known yet that the pictures have any sound, as with a clip from the Library, or their sound is silence', () => {
-        const film = { audio: [clip('a1', [0, 240])], text: captions };
-        for (const levels of [[], [0, 0]]) expect(after(film, 'v2', { waveforms: { v1: levels, v2: levels, v3: levels } })).toEqual(only(film, 'v2'));
-        expect(after(film, 'v2')).toEqual(only(film, 'v2'));
+    test('and when one of its captions runs from one clip into another, as the words of a clip cannot', () => {
+        for (const place of [[75, 40], [60, 31], [89, 61]] as Place[]) {
+            const film = { audio: [clip('a1', [0, 240])], text: [captions[2], said('t4', place)] };
+            expect(after(film, 'v2', LOUD)).toEqual(only(film, 'v2'));
+            expect(after({ ...film, audio: [clip('a1', [0, 240], { volume: .2 })] }, 'v2', LOUD)).toMatchObject({ v3: [90, 90], a1: [0, 180] });
+        }
+        // A clip that was split plays on, and so do its words.
+        const talk = THREE.map(piece => ({ ...piece, mediaId: 'film1', in: piece.start + 20 })), film = { video: talk, audio: [clip('a1', [0, 240])], text: [captions[0], said('t4', [75, 90])] };
+        expect(after(film, 'v2', LOUD)).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 180], t1: [10, 60], t4: [75, 30] });
+        for (const other of [{ in: 400 }, { mediaId: 'film2' }]) { const jump = { ...film, video: [talk[0], { ...talk[1], ...other }, talk[2]] }; expect(after(jump, 'v2', LOUD)).toEqual(only(jump, 'v2')); }
     });
-    test('and when they were translated, typed or imported, as long as it is not a song that was cut to fit', () => {
+    test('and when the pictures turn out to be silent. Until their sound is read, as it never is for a clip that is only in the Library, they may be what speaks', () => {
+        const film = { audio: [clip('a1', [0, 240])], text: captions }, memo = { ...film, audio: [clip('a1', [0, 240], { mediaId: 'take400' })] };
+        for (const levels of [[], [0, 0]]) expect(after(film, 'v2', { waveforms: { v1: levels, v2: levels, v3: levels } })).toEqual(only(film, 'v2'));
+        expect(after(film, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 180], ...closed });
+        expect(after(memo, 'v2')).toEqual(only(memo, 'v2'));
+    });
+    test('and when they were translated, typed or imported, as long as it is not a song under a short film', () => {
         const translated = captions.map(text => ({ ...text, wordsEstimated: true })), plain = captions.map(({ id, start, len }) => typed(id, [start, len]));
-        for (const text of [translated.slice(0, 2), plain.slice(0, 2)]) { const film = { video: PHOTOS, audio: [take('a1', [0, 170])], text }; expect(after(film, 'v2')).toEqual(only(film, 'v2')); }
+        for (const text of [translated.slice(0, 2), plain.slice(0, 2)]) for (const sound of [take('a1', [0, 170]), clip('a1', [0, 240], { mediaId: 'take400' })]) { const film = { video: PHOTOS, audio: [sound], text }; expect(after(film, 'v2')).toEqual(only(film, 'v2')); }
         expect(after({ video: PHOTOS, audio: [clip('a1', [0, 240])], text: plain }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 180], ...closed });
+        // The phone gives the words of a translation times, worked out from the ones that were said.
+        const memo = { video: PHOTOS, audio: [clip('a1', [0, 240])], text: translated };
+        expect(after(memo, 'v2')).toEqual(only(memo, 'v2'));
         // A title says nothing about who speaks.
         expect(after({ video: PHOTOS, audio: [take('a1', [0, 170])], text: [words('t1', [10, 60])] }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 170], t1: [10, 60] });
     });
@@ -246,10 +277,16 @@ describe('a voice is told from music by its captions', () => {
         // A talking clip on a hidden row is still heard.
         expect(after({ video: [...PHOTOS, clip('v4', [0, 90], row2), clip('v5', [150, 90], row2)], audio: [music], text: [captions[0], captions[2]], tracks: { ...tracks, 'video-1': { hidden: true } } }, 'v2', talk)).toMatchObject({ a9: [0, 180], ...closed });
     });
-    test('and neither is a sound that is not heard', () => {
-        const film = { audio: [clip('a1', [0, 240])], text: captions };
-        expect(after({ ...film, tracks: { 'audio-0': { muted: true } } }, 'v2', SILENT)).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 180], ...closed });
-        expect(after({ ...film, audio: [clip('a1', [0, 240], { volume: 0 })] }, 'v2', SILENT)).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 180], ...closed });
+    test('and a voice that is muted or turned down for now is still one, as is the voice that is heard instead', () => {
+        const film = { video: PHOTOS, audio: [clip('a1', [0, 240])], text: captions }, tracks = { 'audio-0': { muted: true }, 'audio-1': {} };
+        expect(after({ ...film, tracks }, 'v2')).toEqual(only(film, 'v2'));
+        expect(after({ ...film, audio: [clip('a1', [0, 240], { volume: 0 })] }, 'v2')).toEqual(only(film, 'v2'));
+        // Of two takes with one of them silenced, the longer one keeps its time, whichever it is.
+        for (const len of [85, 240]) for (const silenced of [{ tracks }, { tracks: { 'audio-1': {} }, volume: 0 }]) {
+            const takes = { ...film, audio: [clip('a1', [0, len], silenced.volume === 0 ? { volume: 0 } : {}), clip('a2', [0, 325 - len], { trackId: 'audio-1', mediaId: 'song2' })], text: captions.slice(0, 1), tracks: silenced.tracks };
+            expect(after(takes, 'v2')).toEqual(only(takes, 'v2'));
+        }
+        expect(after({ ...film, video: THREE, audio: [clip('a1', [0, 240], { volume: 0 })] }, 'v2', LOUD)).toEqual({ v1: [0, 90], v3: [90, 90], a1: [0, 180], ...closed });
     });
 });
 
@@ -324,26 +361,39 @@ describe('music and effects', () => {
         for (const sound of [take('a1', [120, 80]), clip('a1', [120, 80])]) expect(after({ audio: [sound] }, 'v2')).toMatchObject({ a1: [90, 80] });
     });
     test('a sound taken out of a picture still begins as long before it as it did', () => {
-        const [v1, v2, v3] = silently(THREE), film = { video: [v1, v2, { ...v3, in: 100 }], audio: [clip('a3', [120, 120], { mediaId: 'film3', in: 70 })] };
-        expect(after(film, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a3: [60, 120] });
+        const [v1, v2, v3] = silently(THREE), sound = clip('a3', [140, 100], { mediaId: 'film3', in: 90 });
+        expect(after({ video: [v1, v2, { ...v3, in: 100 }], audio: [sound] }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a3: [80, 100] });
+        // Nothing comes before the film begins, and it stays in step.
+        const [first] = remove(project({ video: [v1, { ...v3, start: 90, in: 100 }], audio: [{ ...sound, start: 80 }] }), 'v1').audio;
+        expect([first.start, first.len, first.in]).toEqual([0, 90, 100]);
     });
     test('one that begins just before a later clip still does', () => {
         for (const sound of [take('a1', [140, 60]), clip('a1', [140, 100])]) expect(after({ audio: [sound] }, 'v2')).toMatchObject({ v3: [90, 90], a1: [80, sound.len] });
-        const [first] = remove(project({ audio: [take('a1', [80, 60])] }), 'v1').audio;
-        expect([first.start, first.len, first.in]).toEqual([0, 50, 10]);
+        expect(after({ audio: [take('a1', [80, 60])] }, 'v1')).toMatchObject({ v2: [0, 60], a1: [0, 60] });
     });
-    test.each([[135, 30], [138, 30], [132, 30], [120, 60]])('a short effect on every cut stays on its cut, and two may play at once (%i, %i)', (start, len) => {
+    test.each([[135, 30], [138, 30], [132, 30], [120, 60]])('the same short effect on every cut stays on its cut, and two may play at once (%i, %i)', (start, len) => {
         const film = { video: inARow(4), audio: [0, 1, 2].map(k => take(`a${k + 5}`, [start + k * 150, len])) };
         expect(after(film, 'v2')).toEqual({ v1: [0, 150], v3: [150, 150], v4: [300, 150], a5: [start, len], a6: [start, len], a7: [start + 150, len] });
         expect(after(film, 'v4')).toEqual({ v1: [0, 150], v2: [150, 150], v3: [300, 150], a5: [start, len], a6: [start + 150, len], a7: [start + 300, len] });
+    });
+    test('such an effect may play over a voice too', () => {
+        const swish = (id: string, start: number) => take(id, [start, 30], { trackId: 'audio-1' }), film = { video: inARow(3), audio: [0, 1, 2].map(k => voice(`a${k + 1}`, [k * 150, 150])).concat(swish('a8', 135), swish('a9', 285)), tracks: { 'audio-1': {} } };
+        expect(after(film, 'v2 a2')).toEqual({ v1: [0, 150], v3: [150, 150], a1: [0, 150], a3: [150, 150], a8: [135, 30], a9: [135, 30] });
     });
     test('but a short piece of a longer sound is not an effect, so it never lies over the next piece', () => {
         const pieces = { video: inARow(3), audio: [take('a5', [110, 50]), take('a6', [290, 50])].map((piece, k) => ({ ...piece, mediaId: 'take100', in: k * 50 })) };
         expect(after(pieces, 'v2')).toEqual(only(pieces, 'v2'));
     });
-    test('and neither does one keep the gap under the end or the start of a longer sound', () => {
-        expect(after({ video: inARow(3), audio: [take('a5', [60, 140]), take('a6', [285, 30])] }, 'v2')).toEqual({ v1: [0, 150], v3: [150, 150], a5: [60, 140], a6: [135, 30] });
-        expect(after({ video: inARow(3), audio: [take('a5', [135, 30]), take('a6', [300, 100])] }, 'v2')).toEqual({ v1: [0, 150], v3: [150, 150], a5: [135, 30], a6: [150, 100] });
+    test('nor does such an effect keep the gap under the end or the start of a longer sound', () => {
+        const rest = { v1: [0, 150], v3: [150, 150], v4: [300, 150] };
+        expect(after({ video: inARow(4), audio: [take('a5', [60, 140]), take('a6', [285, 30]), take('a7', [435, 30])] }, 'v2')).toEqual({ ...rest, a5: [60, 140], a6: [135, 30], a7: [285, 30] });
+        expect(after({ video: inARow(4), audio: [take('a5', [135, 30]), take('a6', [300, 100]), take('a7', [435, 30])] }, 'v2')).toEqual({ ...rest, a5: [135, 30], a6: [150, 100], a7: [285, 30] });
+    });
+    test('but a short sound that is heard once may be a line that someone speaks: it stays whole and clear of the others', () => {
+        const spoken = (...lines: Place[]) => ({ video: inARow(3), audio: lines.map((place, k) => line(k + 1, place)) });
+        expect(after(spoken([20, 50], [126, 50], [276, 50]), 'v1 a1')).toEqual({ v2: [0, 150], v3: [150, 150], a2: [0, 50], a3: [126, 50] });
+        expect(after(spoken([105, 60]), 'v1')).toEqual({ v2: [0, 150], v3: [150, 150], a1: [0, 60] });
+        for (const film of [spoken([20, 50], [138, 45], [288, 55]), spoken([60, 120], [290, 45])]) expect(after(film, 'v2')).toEqual(only(film, 'v2'));
     });
     test('two sounds that lay over each other do so for no longer than before', () => {
         const film = { video: PHOTOS, audio: [take('a1', [60, 80]), take('a2', [120, 80])] };
@@ -410,5 +460,12 @@ describe('a freeze frame gives back the time that it took', () => {
         const sound = taken('a1', THREE[2]), film = { video: silently([THREE[0], frozen, THREE[2]]), audio: [sound] };
         expect(after(film, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [90, 90] });
         expect(after({ ...film, tracks: { 'audio-0': locked } }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [150, 90] });
+    });
+    test('and the sound that was under it keeps clear of the next clip when what came after the freeze frame goes too', () => {
+        const whole = clip('v2', [90, 120], { mediaId: 'film2', volume: 0 }), pieces = [{ ...whole, len: 60 }, { ...whole, id: 'v5', start: 150, len: 60, in: 59, freezeFrame: 59 }, { ...whole, id: 'v6', start: 210, len: 60, in: 60 }];
+        const film = { video: [THREE[0], ...pieces, clip('v7', [270, 90])], audio: [taken('a2', whole)] };
+        expect(after(film, 'v5')).toEqual({ v1: [0, 90], v2: [90, 60], v6: [150, 60], v7: [210, 90], a2: [90, 120] });
+        expect(after(film, 'v5 v6')).toEqual({ v1: [0, 90], v2: [90, 60], v7: [210, 90], a2: [90, 120] });
+        expect(after({ ...film, audio: [] }, 'v5 v6')).toEqual({ v1: [0, 90], v2: [90, 60], v7: [150, 90] });
     });
 });

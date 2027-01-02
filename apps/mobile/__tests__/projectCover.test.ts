@@ -67,6 +67,13 @@ describe('coverAfter', () => {
         expect(coverAfter(cover, before, film(clip('v1', 0, 150), clip('v3', 150, 150)))).toEqual({ frame: 200, text: 'Hello' });
         expect(coverAfter(cover, before, film(clip('v1', 0, 150), clip('v3', 150, 30)))).toEqual({ frame: 179, text: 'Hello' });
     });
+    it('is the same moment of the film under a logo that gets shorter with it, or behind a picture that is deleted too', () => {
+        const logo = (len: number) => ({ ...clip('logo', 0, len), trackId: 'video-1' }), over = { ...clip('v9', 320, 80), trackId: 'video-1' };
+        expect(coverAfter(cover, film(...before.video, logo(450)), film(clip('v1', 0, 150), clip('v3', 150, 150), logo(300)))).toEqual({ frame: 200, text: 'Hello' });
+        expect(coverAfter(cover, film(...before.video, over), film(clip('v2', 0, 150), clip('v3', 150, 150)))).toEqual({ frame: 200, text: 'Hello' });
+        // Nothing but the logo is there at that moment.
+        expect(coverAfter(cover, film(clip('v1', 0, 150), logo(450)), film(clip('v1', 0, 150), logo(300)))).toEqual({ frame: 299, text: 'Hello' });
+    });
     it('is left alone when that picture is gone, or when there was none', () => {
         expect(coverAfter(cover, before, film(clip('v1', 0, 150), clip('v2', 150, 150)))).toBe(cover);
         const late = { ...cover, frame: 900 };

@@ -72,8 +72,14 @@ export function projectCover(document: unknown): ProjectCover | null {
     };
 }
 
-/** The cover once a delete has closed the film up: it stays the picture that it was, wherever that is now. */
+/**
+ * The cover once a delete has closed the film up: it stays the picture that it was, wherever that is now. A logo over the film gets shorter
+ * with it, so a picture that kept its length tells better where that moment went.
+ */
 export function coverAfter<T extends { readonly frame: number }>(cover: T, before: Timeline, after: Timeline): T {
-    const shown = activeEditorMedia(before, cover.frame)?.clip, now = after.video.find(({ id }) => id === shown?.id);
-    return shown && now ? { ...cover, frame: now.start + Math.min(cover.frame - shown.start, now.len - 1) } : cover;
+    const left = new Map(after.video.map(clip => [clip.id, clip]));
+    const shown = (clips: Timeline['video']) => activeEditorMedia({ ...before, video: clips }, cover.frame)?.clip;
+    const was = shown(before.video.filter(({ id, len }) => left.get(id)?.len === len)) ?? shown(before.video.filter(({ id }) => left.has(id)));
+    const now = was && left.get(was.id);
+    return now ? { ...cover, frame: now.start + Math.min(cover.frame - was.start, now.len - 1) } : cover;
 }

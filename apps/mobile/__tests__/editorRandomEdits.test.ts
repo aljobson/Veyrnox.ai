@@ -4,6 +4,7 @@ import { EFFECT_TYPES, TRANSITION_TYPES } from '../../../app/veyrnox/_lib/editor
 import { BLENDS } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { TITLE_STYLES } from '../../../app/veyrnox/_lib/editorPresets.mjs';
 import { timelineSize } from '../../../app/veyrnox/_lib/editorRender.mjs';
+import { sequenceTransitionAfter } from '../../../app/veyrnox/_lib/editorSequence.mjs';
 import { sequenceLayers } from '../../../app/veyrnox/_lib/editorSequenceRender.mjs';
 import { sourceFrame } from '../../../app/veyrnox/_lib/editorSpeed.mjs';
 import { TEXT_FONTS } from '../../../app/veyrnox/_lib/editorTextStyle.mjs';
@@ -166,8 +167,11 @@ function deletedBadly(before: Timeline, after: Timeline, { targets, unsaved }: {
     const gone = before.video.filter(picked), seen = shownIn(before), seenGone = gone.filter(clip => seen.includes(clip)), freezes = gone.some(clip => clip.freezeFrame !== undefined), rowOf = (item: Span) => before.tracks.findIndex(({ id }) => id === item.trackId), isLocked = (item: Span) => !!before.tracks[rowOf(item)]?.locked;
     const black = (timeline: Timeline) => uncoveredStretches([{ from: 0, to: lastPicture(timeline) }], shownIn(timeline).map(clip => ({ from: clip.start, to: until(clip) }))).reduce((sum, { from, to }) => sum + to - from, 0);
     const voice = ({ mediaId }: Clip) => mediaId === 'take' || before.media[mediaId!].kind === 'video', inStepBefore = (sound: Clip) => before.video.some(clip => inStep(sound, clip) === true);
-    // Short, and not a piece of something longer. One that lies across a cut belongs to the cut, and may play over anything.
-    const effect = (sound: Clip) => sound.len <= 60 && !voice(sound) && !before.audio.some(other => other.mediaId === sound.mediaId && sourceFrame(other, 0) !== sourceFrame(sound, 0));
+    // Short, and heard more than once from the same point. One that lies across a cut belongs to the cut, and may play over anything.
+    const again = (sound: Clip) => before.audio.filter(other => other.id !== sound.id && other.mediaId === sound.mediaId);
+    const effect = (sound: Clip) => sound.len <= 60 && !voice(sound) && again(sound).length > 0 && again(sound).every(other => sourceFrame(other, 0) === sourceFrame(sound, 0));
+    // Half a second, or as long as the join after its picture takes.
+    const leeway = (sound: Clip) => Math.max(15, ...before.video.filter(clip => inStep(sound, clip) === true).map(clip => 1 + sequenceTransitionAfter(before, clip)));
     const off = (sound: Clip) => uncoveredStretches([{ from: sound.start, to: until(sound) }], seenGone.map(({ start, len }) => ({ from: start, to: start + len }))).reduce((sum, { from, to }) => sum + to - from, 0);
     // Nothing else lies on the picture that goes, except a song that plays across it or an effect on a cut: then no black may be left.
     const clear = (clip: Clip) => !pictures.some(({ was }) => touch(was, clip)) && sounds.every(({ was }) => !touch(was, clip) || effect(was) && off(was) >= was.len / 4 || was.mediaId === 'song' && !inStepBefore(was) && was.in === 0 && !was.reverse && was.len < 1000 && (was.rate ?? 1) === 1 && !was.speedCurve
@@ -184,16 +188,16 @@ function deletedBadly(before: Timeline, after: Timeline, { targets, unsaved }: {
     const last = seenGone.every(clear) && !sounds.some(({ was }) => until(was) > lastLeft && was.mediaId !== 'song') ? Math.max(lastPicture(before), words(before)) : lastLeft;
     const isCut = (sound: Clip) => sound.mediaId === 'song' && !sound.reverse && 2400 - sourceFrame(sound, sound.len - 1) > sourceFrame(sound, sound.len - 1) - sourceFrame(sound, 0) + 15 && !before.audio.some(other => other.id !== sound.id && other.mediaId === 'song' && other.start >= until(sound))
         && !before.text.some(said => !!said.words && said.start >= sound.start && until(said) <= until(sound)); // That one may be the voice.
-    if (film > 0 && moved && sounds.some(({ was, now }) => (isCut(was) && !isLocked(was) || !freezes && gone.some(clip => touch(clip, was))) && now.start < film && !sounds.some(({ was: other, now: still }) => other.id !== was.id && (until(other) > lastLeft || !isCut(other) && until(still) > film)) && until(now) - film - Math.max(0, until(was) - last) >= (inStepBefore(was) ? 60 : 15))) return 'lets a sound run on over black';
+    if (film > 0 && moved && sounds.some(({ was, now }) => (isCut(was) && !isLocked(was) || !freezes && gone.some(clip => touch(clip, was))) && now.start < film && !sounds.some(({ was: other, now: still }) => other.id !== was.id && (until(other) > lastLeft || !isCut(other) && until(still) > film)) && until(now) - film - Math.max(0, until(was) - last) >= leeway(was))) return 'lets a sound run on over black';
     if (freezes) return null;
     if (pictures.some(({ was, now }) => now.len !== was.len && (before.media[was.mediaId!].kind !== 'image' || !!was.semanticMask || !seenGone.some(clip => touch(clip, was) && rowOf(was) > rowOf(clip))))) return 'cuts a picture';
     if (sounds.some(({ was, now }) => now.len < was.len && now.start > 0 && (voice(was) || inStepBefore(was) || until(was) - was.start <= 0 || (before.media[was.mediaId!].frames ?? 0) - 1 - sourceFrame(was, was.len - 1) < 15 && !was.reverse))) return 'cuts a sound that has to stay whole';
-    if (sounds.some(({ was, now }) => now.start === 0 && was.len - now.len >= 60 && (voice(was) || inStepBefore(was)))) return 'cuts a voice at the start of the film';
+    if (sounds.some(({ was, now }) => now.start === 0 && was.len - now.len >= leeway(was) && (voice(was) || inStepBefore(was)))) return 'cuts a voice at the start of the film';
     if (sounds.some(({ was: s0, now: s1 }) => pictures.some(({ was: c0, now: c1 }) => inStep(s0, c0) === true && inStep(s1, c1) === false))) return 'puts a sound out of step with its picture';
     // Words that a recording says stay where it says them.
     if (sounds.some(({ was: s0, now: s1 }) => voice(s0) && of('text').some(({ was: t0, now: t1 }) => touch(s0, t0) && t0.start >= s0.start && until(t0) <= until(s0) && !gone.some(clip => touch(clip, t0)) && s1.start > 0 && t0.start - s0.start !== t1.start - s1.start))) return 'parts a recording and its captions';
     const together = (a: Span, b: Span) => Math.max(0, Math.min(until(a), until(b)) - Math.max(a.start, b.start));
-    if (sounds.some(({ was: a0, now: a1 }, k) => sounds.slice(k + 1).some(({ was: b0, now: b1 }) => !effect(a0) && !effect(b0) && together(a1, b1) - together(a0, b0) >= (inStepBefore(a0) || inStepBefore(b0) ? 60 : 15)))) return 'plays two sounds at once';
+    if (sounds.some(({ was: a0, now: a1 }, k) => sounds.slice(k + 1).some(({ was: b0, now: b1 }) => !effect(a0) && !effect(b0) && together(a1, b1) - together(a0, b0) >= Math.max(leeway(a0), leeway(b0))))) return 'plays two sounds at once';
     if ((['video', 'text'] as const).some(kind => of(kind).some(({ was: a0, now: a1 }, k, all) => all.slice(k + 1).some(({ was: b0, now: b1 }) => a1.trackId === b1.trackId && touch(a1, b1) && !(touch(a0, b0) && a0.trackId === b0.trackId))))) return 'puts a clip on another one';
     return null;
 }
