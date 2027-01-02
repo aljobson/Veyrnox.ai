@@ -7240,7 +7240,7 @@ export default {
   "credits.planDetails.failed": "تعذّر تحميل كريدت الخطط. تحقق من اتصالك وأعد المحاولة.",
   "credits.planDetails.retry": "إعادة المحاولة",
   "job.patient": "يُرجى الانتظار قليلًا. النتائج الجيدة تحتاج إلى بعض الوقت.",
-  "job.slow": "يستغرق الأمر وقتًا أطول من المعتاد. يستغرق عادةً حوالي {minutes} دقيقة.",
+  "job.slow": "يستغرق الأمر وقتًا أطول من المعتاد. المدة المعتادة بالدقائق: حوالي {minutes}.",
   "job.progressLabel": "تقدّم الإنشاء",
   "job.percent": "{percent}٪",
   "job.elapsedMinutes": "{minutes} د {seconds} ث",

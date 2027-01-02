@@ -26,7 +26,7 @@ async function saysUnfinished(req) {
 
 async function handler(req, { params }) {
     const cfg = envConfig();
-    if (!crunCallbackOn() || process.env.CRUN_ENABLED !== 'true' || !process.env.CRUN_API_KEY
+    if (process.env.CRUN_ENABLED !== 'true' || !process.env.CRUN_API_KEY
         || !cfg.supabaseUrl || !cfg.serviceRoleKey || !r2IsConfigured(r2EnvConfig())) {
         return NextResponse.json({ error: 'not_configured' }, { status: 503 });
     }
@@ -53,4 +53,10 @@ async function handler(req, { params }) {
 }
 
 // Every delivery and its answer is logged for /app/admin/webhooks (ADR-0083).
-export const POST = withDeliveryLog('crun', handler);
+const deliver = withDeliveryLog('crun', handler);
+
+export async function POST(req, context) {
+    // Before the log: while the switch is off, a caller must not be able to add rows to it.
+    if (!crunCallbackOn()) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    return deliver(req, context);
+}

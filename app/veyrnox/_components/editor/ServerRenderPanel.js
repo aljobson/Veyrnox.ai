@@ -181,7 +181,7 @@ function RenderSession({ actor, project, timeline, blobs, uploadCache, height, l
             const response = await sendRenderAttempt(call, attempt, valid);
             const started = renderStatus(response);
             if (actor === getStoredUserId() && !terminalRender(started)) {
-                pushJobHistory({ job_id: started.jobId, model_id: 'editor-video-render', name: t('app.editor.server.title'), credits: started.credits });
+                pushJobHistory({ job_id: started.jobId, model_id: 'editor-server-render', name: t('app.editor.server.title'), credits: started.credits });
             }
             if (valid()) { save({ attempt, job: started, uncertain: false }); notifyBalanceChanged(); }
         } catch (error) {

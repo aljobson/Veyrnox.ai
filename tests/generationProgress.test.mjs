@@ -38,6 +38,7 @@ test('slow models and video take longer than images', () => {
 test('a model with measured creations uses its own usual time', () => {
   assert.equal(expectedDurationMs('muse-video-2'), 118_800);
   assert.equal(expectedDurationMs('veo-3.1-lite-kie'), 69_800);
+  assert.equal(expectedDurationMs('veo-3.1-lite-a1'), 69_800, 'the public name of the same model');
   assert.equal(expectedDurationMs('toString'), expectedDurationMs('flux-pro'));
 });
 

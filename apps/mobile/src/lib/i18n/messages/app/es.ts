@@ -6994,7 +6994,7 @@ export default {
   "credits.planDetails.failed": "No se pudieron cargar los créditos de los planes. Revisa tu conexión e inténtalo de nuevo.",
   "credits.planDetails.retry": "Reintentar",
   "job.patient": "Ten paciencia. Un buen resultado lleva un poco de tiempo.",
-  "job.slow": "Está tardando más de lo habitual. Suele tardar unos {minutes} min.",
+  "job.slow": "Está tardando más de lo habitual. Suele tardar {minutes} min aprox.",
   "job.progressLabel": "Progreso de la creación",
   "job.percent": "{percent} %",
   "job.elapsedMinutes": "{minutes} min {seconds} s",

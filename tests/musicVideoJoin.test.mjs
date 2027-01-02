@@ -119,9 +119,11 @@ test('busy releases for 120 seconds; ordinary launch failures refund, cancel and
     const busy = await harness({ answer: { ok: false, error: 'render_busy' } });
     assert.equal(busy.calls.at(-1)[0], 'music_video_release_join'); assert.equal(busy.calls.at(-1)[1].p_retry_seconds, 120);
     assert.ok(!busy.calls.some(([n]) => n === 'fail_server_render' || n === 'cancel'));
+    assert.equal(busy.result.held, true, 'a busy renderer is asked again next minute');
     for (const options of [{ answer: { ok: false, error: 'other' } }, { throwRunner: true }]) {
         const out = await harness(options);
         assert.deepEqual(out.calls.slice(-3).map(([n]) => n), ['fail_server_render', 'cancel', 'cleanup_server_render']);
+        assert.equal(out.result.failed, 1, 'an outage refunds one order a minute, not one every few seconds');
     }
 });
 for (const seconds of [null, 1]) test(`unrenderable shots (${seconds}) refund waiting join without runner`, async () => {

@@ -49,6 +49,7 @@ for (const [answer, outcome] of [
     assert.equal(out.boundaries.length, 1);
     assert.equal(out.evidence[0].p_outcome, outcome);
     assert.equal(out.evidence[0].p_attempt_token, claim.attempt_token);
+    assert.equal(out.result.held === true, outcome !== 'ACCEPTED', 'anything but an accepted shot waits for the next minute');
     if (answer?.errorCode) assert.equal(out.evidence[0].p_failure_code, answer.errorCode);
     if (outcome === 'READY') assert.equal(out.calls.filter(([n]) => n === 'claim_music_video_dispatch').length, 1);
 });
@@ -312,7 +313,7 @@ test('an HTTP 505 refusal sends the shot once and ends the run, even when more s
     assert.deepEqual([sent, claims, records.length], [1, 1, 1]);
     assert.deepEqual([records[0].p_outcome, records[0].p_failure_code, records[0].p_provider_job_id],
         ['REJECTED', 'provider_route_unavailable', null]);
-    assert.deepEqual(result, { ok: true, submitted: 1, failed: 0 });
+    assert.deepEqual(result, { ok: true, submitted: 1, failed: 0, held: true });
 });
 
 test('a 455 or 505 that could describe work holds the shot: one send, no refund', async (t) => {

@@ -57,19 +57,19 @@ Crun accepts `callback_url` on CreateTask, posts the task on each status change,
 
 1. **Each job gets its own callback address.** `lib/crunCallback.js` makes `PUBLIC_HOST/api/webhook/crun/<job id>.<expiry>.<signature>`: HMAC-SHA256 with a key derived from `FAL_KEY` under its own label, valid for two hours. This stands in for the provider signature that `CLAUDE.md` asks of a webhook, and for ADR-0256 item 10. A missing, forged, altered or expired token is 401 before anything is read.
 2. **The callback is a signal to look, never the result.** The body can only say "still running", which ends the request. Otherwise the job in the token is read from our database, and only a job that Crun holds and that is still running is checked: an authenticated TaskInfo read through the same sweep, `completeJob` and idempotent RPCs. No id, status or address in the body is used or logged. The read runs after the answer, so Crun gets its 200 in time.
-3. **The minute sweep and check-on-read stay.** A lost, late or refused callback costs what it costs today. The limit of five checks at once per isolate and the account-wide 15 reads a second still hold.
-4. **Off unless `APP_RUNTIME_FLAGS` has `"crunCallback": true`.** On in staging, absent in production: if Crun refused the extra field, every Crun creation would fail. Turn it on in production after a live staging job has been settled by its callback. Turning it off stops both the addresses and the route.
+3. **The minute sweep and check-on-read stay.** A lost, late or refused callback costs what it costs today. The account-wide 15 reads a second and the limit of five checks at once per isolate still hold, one job is never checked twice at once in an isolate (two copies of one file could exceed its 128 MB), and a repeated callback for one job is checked at most once per 5 s in a data centre.
+4. **Off unless `APP_RUNTIME_FLAGS` has `"crunCallback": true`.** On in staging, absent in production: if Crun refused the extra field, every Crun creation would fail. Turn it on in production after a live staging job has been settled by its callback. Turning it off stops the addresses, and the route then answers 404 without a delivery-log row.
 5. **Auto Short scenes are left out.** They are steps, not jobs, and have their own recovery.
-6. **Music Video steps run every 5 s while a video is open** (`lib/musicVideoSteps.js`), until 55 s into the minute, when the next tick takes over. Claims stay fenced in the database, so passes may overlap. A step the supplier turned away waits for the next minute, so the five refusals that end an order still span five minutes.
+6. **Music Video steps run every 5 s while a video is open** (`lib/musicVideoSteps.js`), until 55 s into the minute, when the next tick takes over. Shots and the finish are claimed in the database, so passes may overlap. A join is fenced only once its render starts, so none begins in the last 20 s of that window. A step that was turned away, failed or was put off waits for the next minute: the five refusals that end an order still span five minutes, and a supplier outage refunds orders no faster than before.
 
 Nothing about money changes: no new submit, debit, refund or grant path, and no new secret or binding. Migration 0798 adds the address pattern to the telemetry allowlist, without the token.
 
 ### Consequences
 
 - With the callback on, a finished Crun job should be noticed in a few seconds instead of 16 (median) or up to about 40.
-- A Music Video loses up to about 30 s at each of its steps. On staging and production this is not yet measured.
+- A Music Video step starts within about 5 s of the one before it instead of up to 60 s (a join that becomes ready late in the minute still waits for the next one). This is not yet measured on staging or production.
 - The tick now lasts up to 55 s and asks the database for an open video every 5 s, about 11 small reads a minute.
-- Anyone who obtains an address can, for two hours, make us ask Crun about that one job. Telemetry and error reports drop the token.
+- Anyone who obtains an address can, for two hours and while that job is unfinished, make us ask Crun about it, within the limits above. They cannot set its result. Telemetry and error reports drop the token; Cloudflare's own request logs may keep the full address, which is accepted for that reason.
 
 ### Verification
 

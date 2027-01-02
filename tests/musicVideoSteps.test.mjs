@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CHECK_MS, runMusicVideoSteps } from '../lib/musicVideoSteps.js';
+import { CHECK_MS, JOIN_NEEDS_MS, runMusicVideoSteps } from '../lib/musicVideoSteps.js';
 import { runMusicVideoDispatch } from '../lib/musicVideoDispatch.js';
 
 const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test' };
@@ -46,15 +46,31 @@ test('with no open video the tick asks the database only, and it always hands ov
   });
 });
 
-test('a step the supplier turned away waits for the next minute while the others go on', async () => {
+for (const [why, answer] of [
+  ['turned away by the supplier', { ok: true, submitted: 1, failed: 0, held: true }],
+  ['failed for one order', { started: 1, failed: 1 }],
+  ['put off or switched off', { started: 0, skipped: 'source_read_unavailable' }],
+]) test(`a step that was ${why} waits for the next minute while the others go on`, async () => {
   const runs = { dispatch: 0, join: 0 };
   const t = tick({ steps: [
-    ['dispatch', async () => { runs.dispatch += 1; return { ok: true, submitted: 1, failed: 0, held: true }; }],
-    ['join', async () => { runs.join += 1; return {}; }],
+    ['dispatch', async () => { runs.dispatch += 1; return answer; }],
+    ['join', async () => { runs.join += 1; return { started: 1, failed: 0 }; }],
   ] });
   await t.run;
   assert.equal(runs.dispatch, 1);
   assert.ok(runs.join > 5);
+});
+
+test('no join begins near the end of a tick, where the next tick could download the same shots', async () => {
+  const joins = [];
+  let clock = () => 0;
+  const t = tick({ steps: [['join', async () => { joins.push(clock()); return {}; }, JOIN_NEEDS_MS], ['dispatch', async () => ({})]] });
+  clock = t.clock;
+  await t.run;
+  assert.ok(joins.length > 2);
+  assert.ok(Math.max(...joins) < 55_000 - JOIN_NEEDS_MS);
+  const steps = readFileSync(new URL('../lib/musicVideoSteps.js', import.meta.url), 'utf8');
+  assert.match(steps, /\['join', runMusicVideoJoins, JOIN_NEEDS_MS\]/);
 });
 
 test('the real dispatch reports a busy supplier as held, so its five refusals still span five minutes', async (t) => {
@@ -96,8 +112,9 @@ test('a failing database check ends the tick instead of throwing', async (t) => 
 test('the worker runs the steps on the minute tick only, whether or not Crun is on', () => {
   const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
   const at = worker.indexOf('runMusicVideoSteps(env, {');
+  assert.match(worker.slice(at, at + 120), /until: tickStart \+ MUSIC_VIDEO_TICK_BUDGET_MS/);
   assert.ok(at > worker.indexOf("event.cron === '* * * * *'"));
   assert.ok(at < worker.indexOf("env.CRUN_ENABLED === 'true' ? [sweepCrun("));
   const steps = readFileSync(new URL('../lib/musicVideoSteps.js', import.meta.url), 'utf8');
-  for (const name of ['runMusicVideoJoins', 'runMusicVideoLipSync', 'runMusicVideoDispatch']) assert.match(steps, new RegExp(`', ${name}\\]`));
+  for (const name of ['runMusicVideoJoins', 'runMusicVideoLipSync', 'runMusicVideoDispatch']) assert.match(steps, new RegExp(`', ${name}[\\],]`));
 });

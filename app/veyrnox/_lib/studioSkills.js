@@ -1,3 +1,4 @@
+import { fasterFirst } from './measuredModelSpeed.mjs';
 import { fitVideo, videoOptions } from './videoDraftFit.js';
 // Studio skills (ADR-0073): built-in assistants in LLM Chat that help someone prepare ONE thing to make in the Studio.
 // A skill is only instructions, started the same way as a Persona (copied onto a new chat), so it needs no table and
@@ -202,7 +203,7 @@ export function catalogLines(models) {
   const order = { image: 0, video: 1, audio: 2 };
   return draftable(models)
     .slice()
-    .sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3) || (a.credits ?? 0) - (b.credits ?? 0) || a.id.localeCompare(b.id))
+    .sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3) || (a.credits ?? 0) - (b.credits ?? 0) || fasterFirst(a, b) || a.id.localeCompare(b.id))
     .map((m) => `${m.id}|${m.kind}|${m.credits}${needsOf(m) ? `|needs ${needsOf(m)}` : ''}${m.bestValue ? '|best value' : ''}${videoSpec(m)}`);
 }
 

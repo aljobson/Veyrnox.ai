@@ -6,6 +6,7 @@
 // down, and stops at CAP_PERCENT until the job really settles; only a
 // succeeded job reaches 100. It never goes backwards.
 
+import { internalModelId } from '../../../lib/publicModelIds.js';
 import { USUAL_SECONDS } from './measuredModelSpeed.mjs';
 
 export const CAP_PERCENT = 95;
@@ -29,7 +30,7 @@ const VIDEO_MS = 150 * SECOND;
 
 /** How long a job on this model usually takes, in ms. */
 export function expectedDurationMs(modelId) {
-  const id = typeof modelId === 'string' ? modelId : '';
+  const id = typeof modelId === 'string' ? internalModelId(modelId) : '';
   if (Object.hasOwn(USUAL_SECONDS, id)) return USUAL_SECONDS[id] * SECOND;
   if (Object.hasOwn(MODEL_EXPECTED_MS, id)) return MODEL_EXPECTED_MS[id];
   if (VIDEO_HINT.test(id)) return VIDEO_MS;

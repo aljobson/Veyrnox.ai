@@ -103,28 +103,42 @@ test('a repeated alert for a settled, moved or unknown job changes nothing', asy
   }
 });
 
-test('with the switch off the route does nothing', async () => {
+test('with the switch off the route does nothing, not even a delivery log row', async () => {
   const token = tokenOf(await crunCallbackUrl(JOB, env));
   process.env.APP_RUNTIME_FLAGS = '{}';
-  const out = await call(token);
-  assert.deepEqual([out.status, out.body.error, out.seen], [503, 'not_configured', []]);
+  process.env.WEBHOOK_DELIVERY_LOG_ENABLED = 'true';
+  try {
+    const out = await call(token);
+    assert.deepEqual([out.status, out.body.error, out.seen], [404, 'not_found', []]);
+  } finally { delete process.env.WEBHOOK_DELIVERY_LOG_ENABLED; }
 });
 
-test('the alert skips our polling waits but never the limit on checks at once', async () => {
+test('the alert skips our polling waits, but a repeat within seconds does not ask Crun again', async () => {
   const checks = [];
+  const claimed = new Set([JOB]);
+  const shared = { claim: async (key) => { const free = !claimed.has(key); claimed.add(key); return free; } };
   const sweep = async ({ onlyJobId }) => { checks.push(onlyJobId); return { applied: 1 }; };
-  const args = { cfg: {}, env: { CRUN_API_KEY: 'k', CRUN_ENABLED: 'true' }, r2cfg: {}, sweeps: { crun: [sweep, 'CRUN_API_KEY', 'CRUN_ENABLED'] }, shared: { claim: async () => false } };
+  const args = { cfg: {}, env: { CRUN_API_KEY: 'k', CRUN_ENABLED: 'true' }, r2cfg: {}, sweeps: { crun: [sweep, 'CRUN_API_KEY', 'CRUN_ENABLED'] }, shared };
   const job = { id: JOB, provider: 'crun', state: 'SUBMITTED', created_at: new Date().toISOString() };
   assert.equal(await refreshPolledJob({ job, ...args }), false);
   assert.equal(await refreshPolledJob({ job, ...args, told: true }), true);
-  assert.equal(await refreshPolledJob({ job, ...args, told: true }), true);
-  assert.equal(checks.length, 2);
+  assert.equal(await refreshPolledJob({ job, ...args, told: true }), false);
+  assert.deepEqual(checks, [JOB]);
+});
+
+test('one job is never checked twice at once, no more than five jobs are, and a check that was cut off frees its place', async () => {
+  const started = [];
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
-  const slow = { ...args, sweeps: { crun: [async () => { await gate; return { applied: 1 }; }, 'CRUN_API_KEY'] } };
-  const held = Array.from({ length: 6 }, () => refreshPolledJob({ job, ...slow, told: true }));
+  const slow = async ({ onlyJobId }) => { started.push(onlyJobId); await gate; return { applied: 1 }; };
+  const args = { cfg: {}, env: { CRUN_API_KEY: 'k' }, r2cfg: {}, sweeps: { crun: [slow, 'CRUN_API_KEY'] }, shared: { claim: async () => true }, told: true };
+  const job = (n) => ({ id: `${n}${JOB.slice(1)}`, provider: 'crun', state: 'SUBMITTED', created_at: new Date(NOW).toISOString() });
+  const held = [1, 1, 2, 3, 4, 5, 6].map((n) => refreshPolledJob({ job: job(n), ...args, now: NOW }));
+  const late = refreshPolledJob({ job: job(1), ...args, now: NOW + 121_000 });
   release();
-  assert.deepEqual((await Promise.all(held)).filter((done) => !done).length, 1, 'the sixth is left to the minute sweep');
+  assert.deepEqual(await Promise.all(held), [true, false, true, true, true, true, false]);
+  assert.equal(await late, true);
+  assert.equal(started.filter((id) => id === job(1).id).length, 2);
 });
 
 test('the address is sent beside the request, never inside the stored inputs, and only when there is one', async () => {

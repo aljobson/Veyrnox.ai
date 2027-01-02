@@ -1,3 +1,4 @@
+import { fasterFirst } from '../../../../app/veyrnox/_lib/measuredModelSpeed.mjs';
 import { t } from './i18n';
 import { parseOddlingInstructions, SKILLS as ODDLING_SKILLS } from './oddlingsChat';
 // Studio skills (ADR-0073, ADR-0167): built-in assistants that help prepare ONE thing to make. A skill is only
@@ -149,7 +150,7 @@ export function catalogLines(models: readonly CatalogModel[]): string[] {
     const order: Record<string, number> = { image: 0, video: 1, audio: 2 };
     return draftable(models)
         .slice()
-        .sort((a, b) => (order[kindOf(a.modality) ?? ''] ?? 3) - (order[kindOf(b.modality) ?? ''] ?? 3) || a.credits - b.credits || a.id.localeCompare(b.id))
+        .sort((a, b) => (order[kindOf(a.modality) ?? ''] ?? 3) - (order[kindOf(b.modality) ?? ''] ?? 3) || a.credits - b.credits || fasterFirst(a, b) || a.id.localeCompare(b.id))
         .map((m) => `${m.id}|${kindOf(m.modality)}|${m.credits}${needsOf(m).length ? `|needs ${needsOf(m).join('+')}` : ''}`);
 }
 

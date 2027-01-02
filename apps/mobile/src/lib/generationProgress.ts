@@ -7,6 +7,7 @@
 // rises quickly, slows down and stops at CAP_PERCENT until the job settles; only a
 // succeeded job is shown at 100. It never goes backwards.
 
+import { internalModelId } from './publicModelIds';
 import { USUAL_SECONDS } from '../../../../app/veyrnox/_lib/measuredModelSpeed.mjs';
 
 export const CAP_PERCENT = 95;
@@ -29,7 +30,7 @@ export type ProgressKind = 'image' | 'video' | 'audio';
 
 /** How long a job on this model (or of this kind, when the model is not known yet) usually takes, in ms. */
 export function expectedDurationMs(modelId?: string | null, kind?: ProgressKind | null): number {
-    const id = typeof modelId === 'string' ? modelId : '';
+    const id = typeof modelId === 'string' ? internalModelId(modelId) : '';
     const measured = (USUAL_SECONDS as Readonly<Record<string, number>>)[id];
     if (measured) return measured * SECOND;
     if (MODEL_EXPECTED_MS[id]) return MODEL_EXPECTED_MS[id];
