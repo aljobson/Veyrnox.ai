@@ -1,5 +1,5 @@
 import { useVideoPlayer, type VideoPlayer } from 'expo-video';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { trackAudible } from '../../../../../app/veyrnox/_lib/editorSelection.mjs';
 import type { ApiClient } from '../../lib/api';
 import { editorClipGain, editorPlaybackRate, editorSourceTimeSeconds, forgetEditorMediaAddress, resolveEditorMediaSource } from '../../lib/editorPreview';
@@ -47,8 +47,16 @@ function AudioClip({ api, media, localUri, ...props }: ClipProps & { readonly ap
     const { onFailure, playing, clip } = props;
     const [remoteUri, setRemoteUri] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
-    const failed = useRef(false);
-    const report = useCallback((value: boolean) => { failed.current = value; onFailure(clip.id, value); }, [clip.id, onFailure]);
+    const failed = useRef(false), wanted = useRef(playing);
+    useLayoutEffect(() => { wanted.current = playing; }, [playing]);
+    // A sound loads before it is played, when its file may still be on its way to this phone. Playing tries again, so
+    // only a sound that fails while it should be heard is worth a message.
+    const report = useCallback((value: boolean) => {
+        failed.current = value;
+        if (!value || wanted.current) onFailure(clip.id, value);
+    }, [clip.id, onFailure]);
+    // The file has arrived. This runs before its player can report a fault of its own.
+    useLayoutEffect(() => { if (localUri && failed.current) report(false); }, [localUri, report]);
     const projectId = media.assetSource?.projectId, assetId = media.assetSource?.assetId;
     const remote = useMemo<Media>(() => ({ id: media.id, kind: media.kind, assetSource: projectId && assetId ? { projectId, assetId } : undefined }),
         [media.id, media.kind, projectId, assetId]);
