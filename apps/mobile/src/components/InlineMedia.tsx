@@ -106,10 +106,11 @@ const LINK_MS = 12 * 60_000;
 // With an old link the player plays what it already holds, then iOS stops as "loading" for good and Android fails.
 // A player that should be playing is then given a new link and carries on from the same place.
 // The phone's own controls do not say whether a player should be playing. With `evenPaused` it gets a new link whenever
-// it needs one, and then goes on or stays paused by itself. `askedAt` is for a link that is older than its player.
+// it needs one, and then goes on or stays paused by itself. Only a start whose file failed before it played is asked for
+// again, because iOS forgets it then. `askedAt` is for a link that is older than its player.
 export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string | null>, { askedAt, evenPaused = false }: { askedAt?: number; evenPaused?: boolean } = {}) {
     const [failed, setFailed] = useState(false);
-    const wanted = useRef(false), mounted = useRef(false), linkAt = useRef(0), waitingFor = useRef<'link' | 'file' | null>(null);
+    const wanted = useRef(false), hasFailed = useRef(false), mounted = useRef(false), linkAt = useRef(0), waitingFor = useRef<'link' | 'file' | null>(null);
     // Where Play starts from, kept here because a player that loses its file forgets it.
     const place = useRef(0);
     const ask = useRef(renew);
@@ -126,45 +127,52 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
         const isDone = () => !(evenPaused ? mounted.current : wanted.current);
         if (!ask.current || isDone() || waitingFor.current) return;
         const giveUp = () => { pause(); setFailed(true); };
-        const { status, duration } = player;
-        // On iOS a player that has lost its file can still claim to be ready, but then it has no length.
-        const hasNoFile = status === 'error' || (status !== 'loading' && !(duration > 0));
-        const isOld = Date.now() - linkAt.current > LINK_MS;
-        const needsLink = isOld ? hasNoFile || status === 'loading' : hasNoFile && tapped;
-        if (!needsLink) { if (status === 'error') giveUp(); return; }
+        const needsLink = () => {
+            const { status, duration } = player;
+            // On iOS a player that has lost its file can still claim to be ready, but then it has no length.
+            const hasNoFile = status === 'error' || (status !== 'loading' && !(duration > 0));
+            const isOld = Date.now() - linkAt.current > LINK_MS;
+            return isOld ? hasNoFile || status === 'loading' : hasNoFile && tapped;
+        };
+        if (!needsLink()) { if (player.status === 'error') giveUp(); return; }
         waitingFor.current = 'link';
         try {
             const next = await ask.current();
             if (isDone()) return;
             if (!next) { pause(); return; }
+            // An old link can still work, and then the clip plays by now.
+            if (!needsLink()) return;
             // A player without a file says 0, so 0 is only a place while there is a length.
             if (evenPaused && (player.currentTime > 0 || player.duration > 0)) follow(player.currentTime);
             waitingFor.current = 'file';
             await player.replaceAsync(next);
             player.currentTime = place.current;
             linkAt.current = Date.now();
-            if (wanted.current) player.play();
+            if (wanted.current && (!evenPaused || hasFailed.current)) player.play();
+            hasFailed.current = false;
         } catch {
-            if (!isDone()) giveUp();
+            if (!isDone() && needsLink()) giveUp();
         } finally {
             waitingFor.current = null;
         }
     }, [player, evenPaused, pause, follow]);
+    // `start` plays the file that the player came with. `play` is for a tap, which also gets a new link if that file is lost.
+    const start = useCallback(() => { wanted.current = true; player.play(); }, [player]);
     const play = useCallback(() => {
-        wanted.current = true;
         setFailed(false);
-        player.play();
+        start();
         void carryOn(true);
-    }, [player, carryOn]);
+    }, [start, carryOn]);
     useEffect(() => {
         mounted.current = true;
         linkAt.current = askedAt ?? Date.now();
-        const status = player.addListener('statusChange', () => void carryOn());
+        const status = player.addListener('statusChange', (now) => { hasFailed.current ||= now.status === 'error'; void carryOn(); });
+        const playing = player.addListener('playingChange', ({ isPlaying }) => { if (evenPaused && isPlaying) wanted.current = false; });
         const ended = player.addListener('playToEnd', () => { wanted.current = false; place.current = 0; });
         void carryOn();
-        return () => { mounted.current = false; status.remove(); ended.remove(); };
-    }, [player, askedAt, carryOn]);
-    return { play, pause, seek, follow, wanted, failed };
+        return () => { mounted.current = false; status.remove(); playing.remove(); ended.remove(); };
+    }, [player, askedAt, evenPaused, carryOn]);
+    return { start, play, pause, seek, follow, wanted, failed };
 }
 export function useProgress(player: VideoPlayer, follow: (time: number) => number) {
     const [position, setPosition] = useState(0);

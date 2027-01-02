@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { posterFor } from '../../lib/videoPoster';
-import { useVideoPlayer, VideoView, type VideoPlayer, type VideoThumbnail } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoThumbnail } from 'expo-video';
 import { useAuth } from '../../auth/AuthProvider';
 import { mediaApi } from '../../lib/media';
 import type { Tile } from '../../lib/canvasV2';
@@ -43,25 +43,25 @@ export function useSource(media: Tile['media'], attempt: number): Source {
     return { url: asset.url, askedAt: asset.askedAt, renew: async () => (await mediaApi(api).getAsset(id)).url };
 }
 type Clip = Source & { url: string; fail: () => void };
-/** Plays while `active`, also past the life of the file's link. */
-function useClip(p: VideoPlayer, { askedAt, renew, fail }: Clip, active: boolean) {
-    const { failed, ...controls } = useLastingLink(p, renew, { askedAt, evenPaused: true });
+/** A player that plays while `active`, also past the life of the file's link. */
+function useClip({ url, askedAt, renew, fail }: Clip, active: boolean) {
+    const p = useVideoPlayer(url, (player) => {
+        player.timeUpdateEventInterval = 0.5;
+    });
+    const { failed, start, play, pause, seek, follow } = useLastingLink(p, renew, { askedAt, evenPaused: true });
+    const { position, duration } = useProgress(p, follow);
     useEffect(() => {
-        if (active) p.play();
-        else p.pause();
-    }, [p, active]);
+        if (active) start();
+        else pause();
+    }, [active, start, pause]);
     useEffect(() => {
         if (failed) fail();
     }, [failed, fail]);
-    return controls;
+    return { p, play, pause, seek, position, duration };
 }
 const time = (n: number) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
 function Sound(clip: Clip) {
-    const p = useVideoPlayer(clip.url, (player) => {
-            player.timeUpdateEventInterval = 0.5;
-        }),
-        { play, pause, seek, follow } = useClip(p, clip, true),
-        { position, duration } = useProgress(p, follow);
+    const { p, play, pause, seek, position, duration } = useClip(clip, true);
     const [playing, setPlaying] = useState(false);
     useEffect(() => {
         const sub = p.addListener('playingChange', ({ isPlaying }) => setPlaying(isPlaying));
@@ -109,8 +109,7 @@ function Frame({ id, url }: { id: string; url: string }) {
     );
 }
 function Movie({ active, ...clip }: Clip & { active: boolean }) {
-    const p = useVideoPlayer(clip.url);
-    useClip(p, clip, active);
+    const { p } = useClip(clip, active);
     return (
         <VideoView
             player={p}
