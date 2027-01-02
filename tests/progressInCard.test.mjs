@@ -7,6 +7,7 @@ const card = readFileSync(new URL('../app/veyrnox/app/create/GeneratingProgress.
 
 test('a job drawn in its own card shows its bar there, and the floating bar leaves it out', () => {
   assert.match(card, /useInlineProgress\(jobId\)/);
+  assert.match(card, /\{wait && !progress\?\.overdue && /, 'the usual time is on the card once');
   assert.match(card, /<ProgressMeter percent=\{progress\.percent\} minutes=\{progress\.minutes\} overdue=\{progress\.overdue\} \/>/);
   assert.match(bar, /all\.filter\(\(row\) => !owned\.has\(row\.job_id\)\)/);
 });

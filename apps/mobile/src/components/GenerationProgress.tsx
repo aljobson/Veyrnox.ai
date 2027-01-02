@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Text, themedStyles, useThemedStyles } from './ui';
 import { ds } from '../theme';
 import { t } from '../lib/i18n';
+import { useAnnouncement } from '../lib/useAnnouncement';
 import { elapsedSeconds, expectedDurationMs, jobModelId, noteJobStarted, progressReading, type ProgressKind } from '../lib/generationProgress';
 
 const TICK_MS = 1000;
@@ -41,6 +42,7 @@ export function GenerationProgress({ jobId, modelId, kind, compact = false, leav
     const { percent, minutes, overdue } = progressReading(now - startedAt, expectedDurationMs(modelId ?? jobModelId(jobId), kind));
     // Well past the usual time the figure would be a guess that no longer moves, so a sentence takes its place.
     const slow = overdue ? t('job.slow', { minutes: String(minutes) }) : null;
+    useAnnouncement(slow, { everywhere: true });
     const figure = t('job.percent', { percent: String(percent) });
     const elapsed = formatElapsed(seconds);
     return <View style={styles.wrap}>

@@ -31,10 +31,7 @@ export function CreateResults({
                       <div className="font-vx-mono text-[11px] tracking-[0.14em] text-vx-accent">
                         <Icon name="dot" size={10} className="inline-block align-[1px]" /> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)} · {resultModelName}
                       </div>
-                      <GeneratingProgress jobId={job.job_id} />
-                      {SLOW_MODEL_WAIT[job?.model_id] && (
-                        <div className="text-xs text-vx-fg-body mt-2">{tOr(t, `app.data.wait.${job.model_id}`, SLOW_MODEL_WAIT[job.model_id])}</div>
-                      )}
+                      <GeneratingProgress jobId={job.job_id} wait={SLOW_MODEL_WAIT[job?.model_id] ? tOr(t, `app.data.wait.${job.model_id}`, SLOW_MODEL_WAIT[job.model_id]) : null} />
                       <div className="text-xs text-vx-fg-muted mt-2">{t("app.create.keepRunning")}</div>
                     </div>
                   ) : job?.state === 'failed' ? (

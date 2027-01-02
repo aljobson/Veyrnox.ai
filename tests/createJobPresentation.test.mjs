@@ -144,7 +144,7 @@ test('changing the draft goal cannot relabel the running submitted image as audi
 
 test('the submitted model owns its wait hint even after an audio selection', () => {
   const page = harness([{ job_id: 'qa-video', model_id: slow.id, state: 'running' }]);
-  assert.match(text(result(page.render())), /This submitted video takes longer/);
+  assert.match(find(result(page.render()), node => node.props?.wait)?.props.wait, /This submitted video takes longer/);
 });
 
 test('the running result retains its submitted aspect when the draft model changes', () => {

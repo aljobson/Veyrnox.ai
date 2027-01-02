@@ -141,7 +141,8 @@ export function ProgressLine({ percent, minutes, overdue }) {
           style={{ width: slow ? '100%' : `${percent}%` }}
         />
       </div>
-      {slow && <p className="mt-1.5 text-xs text-vx-fg-body">{slow}</p>}
+      {/* Always mounted, so a screen reader is told when the sentence appears. */}
+      <p role="status" className={slow ? 'mt-1.5 text-xs text-vx-fg-body' : 'sr-only'}>{slow}</p>
     </>
   );
 }

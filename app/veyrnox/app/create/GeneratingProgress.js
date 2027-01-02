@@ -7,7 +7,7 @@ const pad = (value) => String(value).padStart(2, '0');
 
 // The progress belongs to the generation it describes: the clock and the bar sit in this card, and the floating
 // bar leaves this job out, so one reading is never on the screen twice. Until there is a reading, this is the old "…".
-export function GeneratingProgress({ jobId }) {
+export function GeneratingProgress({ jobId, wait = null }) {
   const reduced = useReducedMotion();
   const progress = useGenerationProgress(jobId);
   useInlineProgress(jobId);
@@ -25,6 +25,8 @@ export function GeneratingProgress({ jobId }) {
         <div aria-hidden="true" className="font-vx-mono text-[42px] font-bold leading-none vx-num">{progress ? `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}` : '…'}</div>
       </div>
       {progress && <div className="flex justify-center"><ProgressMeter percent={progress.percent} minutes={progress.minutes} overdue={progress.overdue} /></div>}
+      {/* A late job's own line names the usual time, so this one steps aside. */}
+      {wait && !progress?.overdue && <div className="text-xs text-vx-fg-body mt-2">{wait}</div>}
     </>
   );
 }

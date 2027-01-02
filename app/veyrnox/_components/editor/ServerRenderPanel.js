@@ -70,7 +70,7 @@ function RenderProgress() {
             {!overdue && <span className="font-vx-mono tabular-nums">{percent}%</span>}
         </div>
         <progress value={overdue ? undefined : percent} max={100} aria-label={t('app.editor.server.progress')} className="w-full" />
-        {overdue && <p className="text-xs">{t('public.jobs.progress.slow', { minutes })}</p>}
+        <p role="status" className={overdue ? 'text-xs' : 'sr-only'}>{overdue ? t('public.jobs.progress.slow', { minutes }) : null}</p>
     </div>;
 }
 
