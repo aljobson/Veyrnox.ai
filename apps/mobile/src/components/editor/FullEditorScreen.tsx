@@ -460,7 +460,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         } };
     const adjustLength = (delta: number) => { if (selection) { const next = trimItem(timeline, selection, 'out', delta, false, frameStore.get(), advanced ? ripple : 'lane'); if (next)
         applyTimeline(next); } };
-    const speedActions = createSpeedActions({ timeline, selection, applyTimeline, setProblem, frameStore, setSelection, setSelections, applySpeed: advanced ? undefined : applySpeed });
+    const speedActions = createSpeedActions({ timeline, selection, applyTimeline, setProblem, note, frameStore, setSelection, setSelections, applySpeed: advanced ? undefined : applySpeed });
     const splitSelection = () => { if (!selection) return;
         if (selectedTrack?.locked) { setProblem(t('editor.unlockoraddatrackfirst', { value1: selection.track })); return; }
         const next = splitClip(timeline, selection, frameStore.get());

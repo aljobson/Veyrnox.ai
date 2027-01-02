@@ -120,7 +120,7 @@ describe('a clip at another speed', () => {
         await open(three());
         await change(actionName);
         expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, len], v3: [90 + len, 90] });
-        expect(visible('Speed edit applied.')).toBe(true);
+        expect(barSays(root, 'Speed edit applied.')).toBe('note');
         await press('Undo');
         expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, 60], v3: [150, 90] });
     });
@@ -193,7 +193,7 @@ describe('a clip at another speed', () => {
         const silent = three(), song = { id: 'a4', mediaId: 'song', start: 0, len: 240, in: 0, trackId: 'audio-0', volume: 1, rate: 1, transition: 0 };
         await open({ ...silent, media: { ...silent.media, song: { id: 'song', kind: 'audio', name: 'Song', frames, hasAudio: true, width: 0, height: 0 } }, audio: [song] });
         await change('increment');
-        expect([spans((await saved()).timeline.audio), visible(says)]).toEqual([{ a4: [0, 234] }, true]);
+        expect([spans((await saved()).timeline.audio), barSays(root, says)]).toEqual([{ a4: [0, 234] }, 'note']);
     });
     test('changes alone when the film could not be saved with the rest in its new place', async () => {
         await open(three());
