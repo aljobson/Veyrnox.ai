@@ -35,7 +35,7 @@ function Harness({ catalog = false, playing = false, insertResult }: { catalog?:
     const clip = timeline.video[0] ?? timeline.audio[0];
     const handlers = useAudioSettingsActions({ timeline, selection: { track: timeline.video.length ? 'video' : 'audio', id: clip.id }, frameStore: store,
         applyTimeline: next => { if (documentProblem(envelope(next))) return false;
-            commits.push(next); timeline = next; dirty = true; render(n => n + 1); return true; }, setProblem: next => { message = next; } });
+            commits.push(next); timeline = next; dirty = true; render(n => n + 1); return true; }, setProblem: next => { message = next; }, note: next => { message = next; } });
     const original = useOriginalAudio({ currentTimeline: () => timeline, onPlacement: next => { message = next; }, timeline, localMediaUris: uris, setLocalMediaUris: setUris, frameStore: store, playing,
         setProblem: next => { message = next; }, insertMedia: (media, at, _select, onPlaced, onFailed) => {
             if (insertResult) { if (insertResult === 'dropped' || typeof insertResult === 'object') onFailed(insertResult); return insertResult; }
@@ -113,6 +113,16 @@ test('real screen says a sound was added as a note, and a failure after it as a 
     expect(barSays(root, 'Added Soft keys at 00:00:00:00, shortened to end with the video.')).toBe('note');
     expect(announce.mock.calls).toEqual([['Added Tap click at 00:00:00:00.'], ["This sound couldn't be prepared. Try again."],
         ['Added Soft keys at 00:00:00:00, shortened to end with the video.']]);
+});
+test('real screen confirms the two sound changes that nothing on it shows', async () => {
+    await screen(); await act(async () => mockSession.setSelection({ track: 'video', id: 'v1' }));
+    await press('Adjust'); await press('Audio processing'); await press('Apply voice, pitch and gate to all clips');
+    expect(barSays(root, 'Sound settings applied.')).toBe('note');
+    await press('Deep'); expect(mockSession.problem).toBeNull();
+    await press('Simple view'); await press('Sound'); await press('Clean Voice');
+    await act(async () => named('Clean up Voice').find(n => n.props.onChange)!.props.onChange({ nativeEvent: { value: true } }));
+    await press('Apply Clean Voice');
+    expect(barSays(root, 'Sound settings applied.')).toBe('note');
 });
 test('real screen says music was trimmed to fit as a note', async () => {
     await screen(); await press('Audio'); await press('Insert Soft keys');

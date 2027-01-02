@@ -183,6 +183,7 @@ export default {
   "editorAudioTools.gate": "ノイズゲート",
   "editorAudioTools.off": "オフ",
   "editorAudioTools.applyAll": "声、音程、ゲートをすべてのクリップに適用",
+  "editorAudioTools.applied": "音声設定を適用しました。",
   "editorAudioTools.resetProcessing": "音声処理をリセット",
   "editorAudioTools.width": "ステレオ幅",
   "editorAudioTools.tremoloRate": "トレモロの速さ",

@@ -183,6 +183,7 @@ export default {
   "editorAudioTools.gate": "بوابة الضوضاء",
   "editorAudioTools.off": "إيقاف",
   "editorAudioTools.applyAll": "تطبيق الصوت والطبقة والبوابة على جميع المقاطع",
+  "editorAudioTools.applied": "تم تطبيق إعدادات الصوت.",
   "editorAudioTools.resetProcessing": "إعادة ضبط معالجة الصوت",
   "editorAudioTools.width": "عرض الستيريو",
   "editorAudioTools.tremoloRate": "معدل التريمولو",

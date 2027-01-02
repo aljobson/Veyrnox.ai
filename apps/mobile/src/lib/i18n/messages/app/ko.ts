@@ -183,6 +183,7 @@ export default {
   "editorAudioTools.gate": "노이즈 게이트",
   "editorAudioTools.off": "끄기",
   "editorAudioTools.applyAll": "모든 클립에 음성, 음높이, 게이트 적용",
+  "editorAudioTools.applied": "오디오 설정이 적용되었습니다.",
   "editorAudioTools.resetProcessing": "오디오 처리 초기화",
   "editorAudioTools.width": "스테레오 폭",
   "editorAudioTools.tremoloRate": "트레몰로 속도",

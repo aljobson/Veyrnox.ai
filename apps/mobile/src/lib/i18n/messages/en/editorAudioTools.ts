@@ -23,6 +23,7 @@ export default {
     "editorAudioTools.gate": "Noise gate",
     "editorAudioTools.off": "Off",
     "editorAudioTools.applyAll": "Apply voice, pitch and gate to all clips",
+    "editorAudioTools.applied": "Sound settings applied.",
     "editorAudioTools.resetProcessing": "Reset audio processing",
     "editorAudioTools.width": "Stereo width",
     "editorAudioTools.tremoloRate": "Tremolo rate",

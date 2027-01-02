@@ -73,7 +73,7 @@ test.each([['a long song', 9000, true, false], ['a sound that had played most of
     await open({ ...silent, media: { ...silent.media, song: { id: 'song', kind: 'audio', name: 'Song', frames, hasAudio: true, width: 0, height: 0 } }, audio: [song] });
     const wide = () => StyleSheet.flatten(nodes(props => props.testID === 'clip-a4')[0].props.style).width, before = [places(), wide()];
     await select('v2'); await press('Delete');
-    expect([places(), wide() < before[1], barSays(root, 'Music trimmed to fit your video.') === 'note']).toEqual([{ v1: before[0].v1, v3: closes ? before[0].v2 : before[0].v3 }, closes, says]);
+    expect([places(), wide() < before[1], barSays(root, 'Music trimmed to fit your video.')]).toEqual([{ v1: before[0].v1, v3: closes ? before[0].v2 : before[0].v3 }, closes, says ? 'note' : undefined]);
     await press('Undo');
     expect([places(), wide()]).toEqual(before);
 });

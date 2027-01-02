@@ -183,6 +183,7 @@ export default {
   "editorAudioTools.gate": "नॉइज़ गेट",
   "editorAudioTools.off": "बंद",
   "editorAudioTools.applyAll": "सभी क्लिप पर आवाज़, पिच और गेट लागू करें",
+  "editorAudioTools.applied": "ऑडियो सेटिंग लागू हुईं।",
   "editorAudioTools.resetProcessing": "ऑडियो प्रोसेसिंग रीसेट करें",
   "editorAudioTools.width": "स्टीरियो चौड़ाई",
   "editorAudioTools.tremoloRate": "ट्रेमोलो दर",

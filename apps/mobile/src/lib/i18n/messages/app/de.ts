@@ -184,6 +184,7 @@ export default {
   "editorAudioTools.gate": "Noise-Gate",
   "editorAudioTools.off": "Aus",
   "editorAudioTools.applyAll": "Stimme, Tonhöhe und Gate auf alle Clips anwenden",
+  "editorAudioTools.applied": "Audioeinstellungen angewendet.",
   "editorAudioTools.resetProcessing": "Audiobearbeitung zurücksetzen",
   "editorAudioTools.width": "Stereobreite",
   "editorAudioTools.tremoloRate": "Tremolo-Frequenz",

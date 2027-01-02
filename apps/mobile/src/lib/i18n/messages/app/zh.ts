@@ -183,6 +183,7 @@ export default {
   "editorAudioTools.gate": "噪声门",
   "editorAudioTools.off": "关闭",
   "editorAudioTools.applyAll": "将人声、音高和噪声门应用到所有片段",
+  "editorAudioTools.applied": "已应用音频设置。",
   "editorAudioTools.resetProcessing": "重置音频处理",
   "editorAudioTools.width": "立体声宽度",
   "editorAudioTools.tremoloRate": "颤音速率",

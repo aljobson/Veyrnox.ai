@@ -184,6 +184,7 @@ export default {
   "editorAudioTools.gate": "Porte de bruit",
   "editorAudioTools.off": "Désactivé",
   "editorAudioTools.applyAll": "Appliquer voix, hauteur et porte à tous les clips",
+  "editorAudioTools.applied": "Réglages du son appliqués.",
   "editorAudioTools.resetProcessing": "Réinitialiser le traitement audio",
   "editorAudioTools.width": "Largeur stéréo",
   "editorAudioTools.tremoloRate": "Fréquence du trémolo",

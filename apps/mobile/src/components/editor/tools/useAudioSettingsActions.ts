@@ -2,9 +2,9 @@ import { t } from '../../../lib/i18n';
 import { AUDIO_DEFAULTS, audioPatch, audioApplyAll, noiseStartAtPlayhead, type AudioPatch, type AudioResult } from '../../../lib/editorAudioEdit';
 import { clipAt, type Clip, type Selection, type Timeline } from '../../../lib/nativeEditorModel';
 import type { FrameStore } from '../editorFrameStore';
-export function useAudioSettingsActions({ timeline, selection, applyTimeline, setProblem, frameStore }: {
+export function useAudioSettingsActions({ timeline, selection, applyTimeline, setProblem, note, frameStore }: {
     timeline: Timeline; selection: Selection | null; applyTimeline(next: Timeline): boolean;
-    setProblem(message: string | null): void; frameStore: FrameStore;
+    setProblem(message: string | null): void; note(message: string): void; frameStore: FrameStore;
 }) {
     const commit = (result: AudioResult) => {
         if ('refused' in result) {
@@ -16,7 +16,10 @@ export function useAudioSettingsActions({ timeline, selection, applyTimeline, se
         setProblem(null); return true;
     };
     const patch = (value: AudioPatch) => selection ? commit(audioPatch(timeline, selection, value)) : false;
-    return { patch, applyAll: (settings: NonNullable<Clip['audioProcessing']>) => commit(audioApplyAll(timeline, settings)),
+    // For a change that nothing on screen shows. A slider or a choice shows its own.
+    const confirmed = (done: boolean) => { if (done) note(t('editorAudioTools.applied')); };
+    return { patch, apply: (value: AudioPatch) => confirmed(patch(value)),
+        applyAll: (settings: NonNullable<Clip['audioProcessing']>) => confirmed(commit(audioApplyAll(timeline, settings))),
         usePlayhead: () => {
             const clip = clipAt(timeline, selection) as Clip | undefined, media = timeline.media[clip?.mediaId ?? ''];
             if (!clip || !media) return;

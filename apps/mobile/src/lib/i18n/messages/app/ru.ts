@@ -183,6 +183,7 @@ export default {
   "editorAudioTools.gate": "Шумовой порог",
   "editorAudioTools.off": "Выкл.",
   "editorAudioTools.applyAll": "Применить голос, высоту и порог ко всем клипам",
+  "editorAudioTools.applied": "Настройки звука применены.",
   "editorAudioTools.resetProcessing": "Сбросить обработку звука",
   "editorAudioTools.width": "Ширина стерео",
   "editorAudioTools.tremoloRate": "Частота тремоло",

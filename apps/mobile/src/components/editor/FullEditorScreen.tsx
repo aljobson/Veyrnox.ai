@@ -259,7 +259,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const motionActions = useMotionActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, frameStore, setFrame, setPlaying });
     const maskActions = useMaskActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, frameStore });
     const lookActions = useLookActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, frameStore });
-    const audioActions = useAudioSettingsActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, frameStore });
+    const audioActions = useAudioSettingsActions({ timeline, selection, applyTimeline: next => applyTimeline(next), setProblem, note, frameStore });
     const originalAudio = useOriginalAudio({ timeline, localMediaUris, setLocalMediaUris: session.setLocalMediaUris, playing, setProblem: message => { if (sync.live()) setProblem(message); },
         insertMedia: returns.place, frameStore, currentTimeline: () => timelineOf(currentDocument()?.timeline), onPlacement: note });
     const selected = clipAt(timeline, selection);
