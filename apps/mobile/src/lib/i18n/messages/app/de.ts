@@ -685,7 +685,7 @@ export default {
   "account.scamorfraud": "Betrug oder Täuschung",
   "account.sexualcontentinvolvingaminor": "Sexuelle Inhalte mit Minderjährigen",
   "account.signOutConfirm": "Bei Veyrnox.ai abmelden?",
-  "account.signOutLoses": "Einige Arbeiten sind nur auf diesem Gerät gespeichert, zum Beispiel Entwürfe und Canvas-Boards. Beim Abmelden werden sie gelöscht.",
+  "account.signOutLoses": "Einige Arbeiten sind nur auf diesem Gerät gespeichert, zum Beispiel Entwürfe und Canvas-Boards. Beim Abmelden werden sie gelöscht. Editor-Projekte verlieren dabei auch die Videos und anderen Dateien, die du von diesem Gerät hinzugefügt hast. Kreationen in deiner Bibliothek bleiben in deinem Konto.",
   "account.somethingelse": "Etwas anderes",
   "account.stay": "Meinen Plan behalten — {price}, 15 % Rabatt für {cycles} Verlängerungen",
   "account.stayCancelled": "Das Angebot wurde abgebrochen. Dein aktueller Plan wurde nicht geändert.",
