@@ -21,12 +21,12 @@ export type ActionInput = Readonly<{
 }>;
 export type ActionSpec<R extends { balance_after?: number }, S, Q extends MusicActionQuoteBase = MusicActionQuote> = Readonly<{
     name: string; keyPrefix: string; definitiveCodes: ReadonlySet<string>;
-    balanceOnReplay?: 'omit';
-    resultBalanceOnly?: boolean;
     quote(api: ApiClient, input: ActionInput): Promise<Q>;
     confirm(api: ApiClient, quoteId: string, key: string): Promise<R>;
-    beforeConfirm?(): Promise<void>;
-    accepted?(api: ApiClient, result: R, input: ActionInput, quote: Q): void;
+    /** `again`: the press was sent before. */
+    beforeConfirm?(again: boolean): Promise<void>;
+    /** `input` is null when signing out removed the words of a waiting order. */
+    accepted?(api: ApiClient, result: R, input: ActionInput | null): void;
     status(api: ApiClient, result: R): Promise<S>;
     terminal(status: S): boolean;
 }>;

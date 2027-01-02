@@ -4,7 +4,6 @@ export default {
     'musicActions.action.remaining': 'Balance after this attempt: {balance}',
     'musicActions.action.expires': 'Quote expires at {time}',
     'musicActions.action.confirm': 'Confirm · {credits} Credits',
-    'musicActions.action.recover': 'Check attempt · {credits} Credits quoted',
     'musicActions.action.review': 'Review exact price',
     'musicActions.action.notAffordable': 'There are not enough credits for this attempt.',
     'musicActions.action.expired': 'This quote expired. Review the price again.',

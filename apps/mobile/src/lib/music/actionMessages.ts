@@ -6,4 +6,8 @@ const names: Readonly<Record<string, string>> = {
     crop_range_invalid: 'range', crop_too_short: 'short', concurrency_limit: 'busy', source_unavailable: 'source',
     source_duration_unavailable: 'source', source_too_large: 'tooLarge', edit_unavailable_for_format: 'format', stem_acceptance_unknown: 'recovery', network: 'network',
 };
-export const actionMessage = (code: string) => code === 'stem_share_failed' ? t('job.shareFailed') : t(`musicActions.action.${names[code] ?? 'error'}`);
+/** What only this phone knows about an order. */
+const ORDER: Readonly<Record<string, string>> = { order_not_kept: 'musicVideo.storageBlocked', order_gone: 'app.music.suno.order.gone', offline: 'musicActions.action.network' };
+export const orderMessage = (code: string) => ORDER[code] ? t(ORDER[code]) : null;
+export const actionMessage = (code: string) => code === 'stem_share_failed' ? t('job.shareFailed')
+    : orderMessage(code) ?? t(`musicActions.action.${names[code] ?? 'error'}`);

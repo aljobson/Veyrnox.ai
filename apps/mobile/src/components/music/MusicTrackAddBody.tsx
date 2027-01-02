@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { TextInput, View } from 'react-native';
 import { Button, Card, IconChoiceGrid, Text, themedStyles, useThemedStyles } from '../ui';
 import { MusicNotice } from './MusicNotice';
+import { MusicOrderNotice } from './MusicOrderNotice';
 import { MusicActionQuoteCard } from './MusicActionQuoteCard';
 import { MusicPlayer } from './MusicPlayer';
 import { useSongActionScreen } from './useSongActionScreen';
@@ -17,14 +18,14 @@ import { useAnnouncement } from '../../lib/useAnnouncement';
 import { ds } from '../../theme';
 import { SafeKeyboardFormScrollView } from '../SafeContentScrollView';
 export function MusicTrackAddBody({ id }: { id: string }) {
-    const { flow, state, pending } = useSongActionScreen(id, trackAddAction);
+    const { flow, state, quote, waiting } = useSongActionScreen(id, trackAddAction);
     const s = useThemedStyles(sheets);
     const parameters = (state.input.parameters ?? initialTrackAddParameters) as TrackAddParameters;
     const edit = (patch: Partial<TrackAddParameters>) => flow.edit({ parameters: { ...parameters, ...patch } });
-    const locked = state.busy || pending?.phase === 'AMBIGUOUS';
-    const waiting = state.poll?.state === 'waiting';
+    const locked = state.busy, sent = waiting?.input?.parameters, error = state.error ? trackAddMessage(state.error) : null;
+    const stalled = state.poll?.state === 'waiting';
     const status = state.poll?.value;
-    const message = trackAddStatusMessage(status, waiting);
+    const message = trackAddStatusMessage(status, stalled);
     useAnnouncement(state.result ? message : null, { everywhere: true });
     const playback = useMemo(() => state.result ? {
         songId: id, jobId: state.result.track_job_id, trackAddRequestId: state.result.request_id, start: 0,
@@ -32,8 +33,9 @@ export function MusicTrackAddBody({ id }: { id: string }) {
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg}>
         <Stack.Screen options={{ title: t('musicTrackAdd.title') }} />
         <Text variant="title1" accessibilityRole="header">{t('musicTrackAdd.title')}</Text>
-        {state.status === 'off' ? <MusicNotice message={t('music.off')} />
-            : state.status === 'loading' ? <Text>{t('music.loading')}</Text>
+        {state.status === 'loading' ? <Text>{t('music.loading')}</Text>
+            : waiting ? <MusicOrderNotice flow={flow} order={waiting.order} words={[sent?.prompt]} lyrics={sent?.lyrics} busy={state.busy} error={error} />
+            : state.status === 'off' ? <MusicNotice message={t('music.off')} />
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} /> : <>
                     <Text>{state.song?.title}</Text><Text>{t('musicTrackAdd.session')}</Text>
                     {!state.result ? <>
@@ -63,21 +65,21 @@ export function MusicTrackAddBody({ id }: { id: string }) {
                             onPress={() => flow.edit({ rights_confirmed: !state.input.rights_confirmed, parameters })} />
                         <Button label={t('musicActions.action.review')} disabled={locked || !state.input.rights_confirmed || !validTrackAdd(parameters)}
                             onPress={() => void flow.review()} />
-                        {pending ? <MusicActionQuoteCard quote={pending.quote} ambiguous={pending.phase === 'AMBIGUOUS'} busy={state.busy} onConfirm={() => void flow.confirm()}>
-                            <Text>{t('musicGenerationActions.duration', { seconds: pending.quote.source_duration_seconds })}</Text>
-                            <Text>{t('musicTrackAdd.uploadPrice', { credits: pending.quote.upload_credits })}</Text>
-                            <Text>{t('musicTrackAdd.partPrice', { credits: pending.quote.track_credits })}</Text>
+                        {quote ? <MusicActionQuoteCard quote={quote} busy={state.busy} onConfirm={() => void flow.confirm()}>
+                            <Text>{t('musicGenerationActions.duration', { seconds: quote.source_duration_seconds })}</Text>
+                            <Text>{t('musicTrackAdd.uploadPrice', { credits: quote.upload_credits })}</Text>
+                            <Text>{t('musicTrackAdd.partPrice', { credits: quote.track_credits })}</Text>
                             <Text>{t('musicTrackAdd.charge')}</Text>
                         </MusicActionQuoteCard> : null}
                     </> : <>
                         <Card><Text accessibilityRole="header" variant="title3">{message}</Text>
                             {state.balance !== null ? <Text>{t('musicActions.action.remaining', { balance: state.balance })}</Text> : null}
-                            {waiting && status?.state !== 'failed' ? <MusicNotice message={t('musicActions.action.waiting')} /> : null}
-                            {waiting || status?.state === 'failed' ? <Button label={t('musicTrackAdd.checkAgain')} onPress={() => void flow.refresh()} /> : null}
+                            {stalled && status?.state !== 'failed' ? <MusicNotice message={t('musicActions.action.waiting')} /> : null}
+                            {stalled || status?.state === 'failed' ? <Button label={t('musicTrackAdd.checkAgain')} onPress={() => void flow.refresh()} /> : null}
                         </Card>
                         {status?.state === 'ready' && playback ? <MusicPlayer input={playback} /> : null}
                     </>}
-                    {state.error ? <MusicNotice message={trackAddMessage(state.error)} /> : null}
+                    {error ? <MusicNotice message={error} /> : null}
                     {state.error === 'revision_conflict' ? <Button label={t('musicActions.action.reload')} onPress={() => void flow.load()} /> : null}
                 </>}
     </SafeKeyboardFormScrollView>;

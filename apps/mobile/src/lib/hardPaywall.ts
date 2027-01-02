@@ -65,7 +65,8 @@ export const hasIntroSteps = (trialDays: number, step: number): boolean => trial
 
 // ---- Paid actions (owner, 2026-11-01): people can look around the app and the paywall can be closed, but nothing that
 // costs credits runs without confirmed access or spendable credits. The check sits in the API client's beforeSend, so every create, chat, editor
-// export and montage path goes through it. It is an app-side guard (ADR-0108 amendment 2, "Limits").
+// export and montage path goes through it. It is an app-side guard (ADR-0108 amendment 2, "Limits"). The one exception is a kept song order that
+// is sent again: it may be paid for already, and the server charges for it once at most (ADR-0374 amendment 4).
 const PAID_ACTIONS: readonly RegExp[] = [
     /^\/api\/v1\/music\/songs\/[^/?]+\/track-adds$/,
     /^\/api\/v1\/music\/songs\/[^/?]+\/target-stems\/?$/,

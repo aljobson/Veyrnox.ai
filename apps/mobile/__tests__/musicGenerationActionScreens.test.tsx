@@ -12,6 +12,10 @@ import { MUSIC_COVER_PROMPT_MAX, MUSIC_EXTEND_DURATION_MAX, MUSIC_COVER_DURATION
 import { t } from '../src/lib/i18n';
 import { SONG_ID } from './fixtures/musicActions';
 import { generationSong, extendQuote, coverQuote, generationStart, generationReplay, generationView, readyView } from './fixtures/musicGenerationActions';
+import { credits } from '../src/lib/music/video/text';
+import { emptyPhone } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 const mockApi = { request: jest.fn(), getBalance: jest.fn() }, mockPush = jest.fn(), mockPlay = jest.fn();
 jest.mock('../src/components/VeyLoader', () => ({ VeyLoader: () => null }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
@@ -20,6 +24,7 @@ jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () =
 jest.mock('../src/lib/music/useMusicPlayer', () => ({ useMusicPlayer: () => ({ state: { state: 'idle', position: 0, duration: 0 }, play: mockPlay, prepare: jest.fn(async () => {}), pause: jest.fn(), seek: jest.fn() }) }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.TextInput];
 let root: Root;
+const sendAgain = (price: number) => `${t('app.music.video.pending.retry')} · ${credits(price)}`;
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 const controls = (role: string, label?: string) => root.container.queryAll(n => n.props.accessibilityRole === role && (!label || n.props.accessibilityLabel === label));
 const button = (label: string) => controls('button', label)[0];
@@ -41,7 +46,7 @@ for (const kind of ['extend', 'cover'] as const) describe(kind, () => {
     const mount = async () => { await act(async () => root.render(<Screen />)); };
     const posts = () => mockApi.request.mock.calls.filter(([p]) => p.endsWith(`/${kind}s`));
     beforeEach(async () => {
-        RN.AppState.currentState = 'active'; resetCacheUser(); resetNetworkState(); await bindCacheUser('generation-screen-user');
+        RN.AppState.currentState = 'active'; emptyPhone(); resetCacheUser(); resetNetworkState(); await bindCacheUser('generation-screen-user');
         jest.clearAllMocks(); mockApi.request.mockImplementation(baseResponse); mockApi.getBalance.mockResolvedValue({ balance: 95 }); jest.useFakeTimers();
         (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot();
     });
@@ -71,7 +76,7 @@ for (const kind of ['extend', 'cover'] as const) describe(kind, () => {
         await click(t('musicActions.action.review'));
         expect(JSON.parse(mockApi.request.mock.calls.findLast(([p]) => p.endsWith('/cover-quotes'))![1].body).source_influence).toBe(90);
     });
-    test.each([undefined, null, 76])('503 then expired replay balance %p never shows quote balance or NaN', async balance_after => {
+    test.each([undefined, null, 76])('a lost reply is offered again after the screen closed; balance %p never shows quote balance or NaN', async balance_after => {
         let sends = 0;
         mockApi.request.mockImplementation((p: string, init?: RequestInit) => {
             if (p.endsWith(`/${kind}-quotes`)) return { ...quote, expires_at: new Date(Date.now() + 1000).toISOString() };
@@ -79,8 +84,9 @@ for (const kind of ['extend', 'cover'] as const) describe(kind, () => {
             return baseResponse(p, init);
         });
         await mount(); await review(); await confirm(); await tick();
-        expect(field().props.editable).toBe(false); expect(button(t('musicActions.action.review')).props.accessibilityState.disabled).toBe(true);
-        await click(t('musicActions.action.recover', { credits: 10 }));
+        expect(field()).toBeUndefined(); expect(button(t('musicActions.action.review'))).toBeUndefined();
+        await act(async () => root.unmount()); root = createRoot(); await mount();
+        expect(text('warm piano').length + text('  warm piano  ').length).toBeGreaterThan(0); await click(sendAgain(10));
         expect(posts()).toHaveLength(2); expect(posts()[0][1].body).toBe(posts()[1][1].body);
         expect(text(t('musicActions.action.remaining', { balance: 90 }))).toHaveLength(0);
         expect(text(t('musicActions.action.balance', { balance: 100, after: 90 }))).toHaveLength(0);
@@ -127,9 +133,9 @@ for (const kind of ['extend', 'cover'] as const) describe(kind, () => {
         await mount(); await review(); expect(posts()).toHaveLength(0);
         expect(text(t(`musicGenerationActions.${kind}.limit`, { minutes: (kind === 'extend' ? MUSIC_EXTEND_DURATION_MAX : MUSIC_COVER_DURATION_MAX) / 60 })).length).toBeGreaterThan(0);
     });
-    test('source_changed is definitive and has no recovery control', async () => {
+    test('source_changed is definitive and offers nothing to send again', async () => {
         await mount(); await review(); mockApi.request.mockRejectedValueOnce(new ApiError(409, 'source_changed')); await confirm();
-        expect(button(t('musicActions.action.recover', { credits: 10 }))).toBeUndefined();
+        expect(button(sendAgain(10))).toBeUndefined();
         expect(button(t('musicActions.action.confirm', { credits: 10 }))).toBeUndefined();
         expect(text(t('musicActions.action.changed')).length).toBeGreaterThan(0);
     });

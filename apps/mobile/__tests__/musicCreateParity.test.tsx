@@ -238,7 +238,7 @@ test.each(['Instrumental', 'Style', 'licensed after Instrumental'])('%s does not
     const first = flow.snapshot().input.prompt;
     expect(first).toContain(change === 'Style' ? 'Genre: Rock' : 'Voice: Instrumental');
     await act(async () => { await flow.review(); });
-    expect(flow.attempts.snapshot()?.input.prompt).toBe(first);
+    expect(flow.attempts.snapshot()?.input?.prompt).toBe(first);
     await act(async () => root.unmount());
     root = createRoot();
     const licensed = change.startsWith('licensed');
