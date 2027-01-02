@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { openChat } from './helpers/musicChatPage.mjs';
 import { mount } from './helpers/musicSongWindow.mjs';
 
 const MUSIC = 'app/veyrnox/_components/music';
@@ -24,6 +25,7 @@ function songServer() {
       if (path === '/music/entitlements') return ENTITLEMENTS;
       if (path === '/music/generation-quotes') return server.price(JSON.parse(init.body));
       if (path === '/music/generations') {
+        init.beforeSend?.();
         const step = server.nextOrder;
         server.nextOrder = null;
         const order = () => server.sell(JSON.parse(init.body));
@@ -80,30 +82,11 @@ const PLACES = {
     await view.change(view.fields().find(({ node }) => node.props.type === 'checkbox'));
     return { view, write: (field, text) => custom.update(field, text), create: () => view.press('Create'), says: () => custom.error };
   },
-  async 'the chat page'(t, server, { brief = '' } = {}) {
-    let chat; let microphone;
-    const view = await mount(t, (load) => {
-      const { useChatMusicGeneration } = load('app/veyrnox/_components/chat/useChatMusicGeneration.js');
-      const { MediaComposer } = load('app/veyrnox/_components/chat/MediaComposer.js');
-      return () => {
-        chat = useChatMusicGeneration({ active: true, prompt: brief });
-        return chat.suno ? MediaComposer({ kind: 'audio', media: chat, prompt: brief }) : null;
-      };
-    }, null, {}, { gatewayFetch: server.fetch, outside: {
-      'app/veyrnox/_components/chat/usePromptTextarea': { usePromptTextarea: nothing },
-      'app/veyrnox/_components/PromptTools': { appendSpoken: (words, spoken) => `${words} ${spoken}`, DictateButton: ({ disabled, onText }) => { microphone = onText; return { type: 'button', props: { children: 'Dictate', disabled } }; } },
-      'app/veyrnox/_components/SourcePickers': {},
-      'app/veyrnox/_components/LibraryPicker': {},
-      'app/veyrnox/_components/AddFilesDialog': {},
-      'app/veyrnox/_components/SpeechSongNudge': {},
-      'app/veyrnox/_components/PromptCount': {},
-      'app/veyrnox/_components/Icon': {},
-      'components/BindingText': {},
-      [`${MUSIC}/MusicSunoControls`]: {},
-    } });
-    await view.tick();
-    chat.setCustom(true);
-    chat.updateControl('rightsConfirmed', true);
+  async 'the chat page'(t, server, options) {
+    const page = await openChat(t, server, options);
+    const { view } = page;
+    page.chat.setCustom(true);
+    page.chat.updateControl('rightsConfirmed', true);
     await view.settle();
     await view.tick();
     const create = async () => {
@@ -111,7 +94,7 @@ const PLACES = {
       await new Promise((resolve) => setTimeout(resolve, 5)); // a price for changed terms is asked one timer later
       await view.settle();
     };
-    return { view, write: (field, text) => chat.updateDraft(field, text), speak: (words) => microphone(words), create, says: () => chat.error, async useBrief() { chat.setCustom(false); await view.settle(); } };
+    return { view, write: (field, text) => page.chat.updateDraft(field, text), speak: page.speak, create, says: () => page.chat.error, async useBrief() { page.chat.setCustom(false); await view.settle(); } };
   },
 };
 

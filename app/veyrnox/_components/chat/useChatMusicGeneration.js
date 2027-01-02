@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMusicCustomDraft } from '../music/useMusicCustomDraft';
+import { useMusicOrder } from '../music/useMusicOrder';
 import { useMusicServerState } from '../music/useMusicServerState';
 import {
   isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomReady,
@@ -11,7 +12,8 @@ import {
 export function useChatMusicGeneration({ active, prompt }) {
   // Song pairs live in the Music generation canvas only. They never create a
   // persisted Chat thread message in this v1 path.
-  const server = useMusicServerState({ active });
+  const order = useMusicOrder({ tool: 'chat', songId: 'new', path: '/music/generations' });
+  const server = useMusicServerState({ active, order });
   const { entitlements, quote, busy, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote } = server;
   const sunoModels = useMemo(() => (entitlements?.models || []).filter(isSunoContract), [entitlements]);
   const customModel = sunoModels.find((item) => item.generation_modes?.includes('custom'));
@@ -37,7 +39,7 @@ export function useChatMusicGeneration({ active, prompt }) {
     clearQuote();
   }
 
-  // Taking a price off also drops the key that keeps a second press free, so only a change to the words being sold does it.
+  // A price is for the words it was asked for.
   const words = customMode ? JSON.stringify([custom.draft.title, custom.draft.lyrics, custom.draft.styles]) : prompt;
   useEffect(() => { clearQuote(); }, [clearQuote, words]);
 
@@ -73,11 +75,13 @@ export function useChatMusicGeneration({ active, prompt }) {
   }
 
   async function action() {
-    if (!model || busy) return false;
-    if (quote) return Boolean(await confirmQuote({
+    if (busy) return false;
+    if (quote || order.lost) return Boolean(await confirmQuote({
       title: customMode ? custom.draft.title.trim() : '',
+      text: customMode ? [custom.draft.title, effectiveControls.instrumental ? '' : custom.draft.lyrics, custom.draft.styles].filter(Boolean).join('\n\n') : prompt,
       onContractStale: customMode ? refreshQuoteRequest : undefined,
     }));
+    if (!model) return false;
     if (customMode) {
       if (!String(custom.draft.styles || '').trim() || !sunoCustomReady({ model, draft: custom.draft, controls })) return false;
       if (custom.draft.provider_contract !== model.provider_contract) {
@@ -114,7 +118,8 @@ export function useChatMusicGeneration({ active, prompt }) {
     && (customMode ? !custom.conflict && String(custom.draft.styles || '').trim() && sunoCustomReady({ model, draft: custom.draft, controls }) : String(prompt || '').trim()));
 
   return {
-    suno: active && sunoModels.length > 0,
+    suno: active && (sunoModels.length > 0 || Boolean(order.lost) || generations.length > 0),
+    order,
     model, availableModels: sunoModels, offerId, selectOffer,
     customMode, setCustom, custom, controls: effectiveControls, updateControl, updateDraft,
     quote, busy, error: draftError || server.error, errorCode: draftError || server.errorCode, action, canAct, blockReason,
