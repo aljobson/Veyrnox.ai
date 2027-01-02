@@ -110,7 +110,7 @@ test('Stripe row remains cancellable with a flagged store product; success retai
     mockRow = { ...baseRow }; mockBilling.activeProductIds = [annual.product.identifier];
     mockPost.mockImplementation(async () => { mockRow = { ...baseRow, status: 'ended', end_reason: 'cancelled_cooling_off' }; return { ok: true, mode: 'cooling_off', pending: true }; });
     await mount(); await cancel();
-    expect(text()).toContain(t('creditsPage.refundPending')); expect(text()).toContain(t('creditsPage.checkRefund')); expect(text()).toContain('£100.00 / year');
+    expect(text()).toContain(t('creditsPage.refundPending')); expect(text()).toContain(t('creditsPage.checkRefund')); expect(root.container.queryAll(n => n.props.accessibilityLabel === '£100.00 / year')).not.toHaveLength(0);
     expect(mockBilling.refreshGenerationAccess).toHaveBeenCalledTimes(1);
 });
 test.each(['active', 'past_due'])('a %s plan billed by a store offers Manage subscription and never our own cancel actions', async status => {
