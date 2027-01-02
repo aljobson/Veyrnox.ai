@@ -35,7 +35,7 @@ export function useMusicOrder({ tool, songId, path, body }) {
   const id = `${account}:${tool}:${songId}`;
   const [lost, setLost] = useState(() => read(id));
   const [notSent, setNotSent] = useState('');
-  const pressed = useRef(null);
+  const sentPrices = useRef([]);
   const windowOpen = useRef(true);
   const notice = useRef(null);
   useEffect(() => {
@@ -43,7 +43,7 @@ export function useMusicOrder({ tool, songId, path, body }) {
     return () => { windowOpen.current = false; };
   }, []);
   // The notice and the form replace each other, and the button is off while an order is sent. Both leave the keyboard nowhere.
-  useEffect(() => { notice.current?.focus(); }, [lost]);
+  useEffect(() => { notice.current?.focus(); }, [lost, notSent]);
 
   function forget(order) {
     if (read(id)?.quoteId === order.quoteId) {
@@ -53,17 +53,17 @@ export function useMusicOrder({ tool, songId, path, body }) {
     setLost(null);
   }
 
-  // An order this browser no longer keeps was settled by another window, perhaps by buying it. `waiting` is what it keeps now.
+  // An order this browser no longer keeps was bought, refused or given up meanwhile. `waiting` is what it keeps now.
   function settledElsewhere(waiting) {
     setLost(waiting);
     if (!waiting) setNotSent('app.music.suno.order.gone');
     return null;
   }
 
-  /** The accepted order, or null when the notice says why there is none. */
+  /** The accepted order, or null when there is none yet: the notice says why. */
   async function send(quote, text) {
     const order = lost ? { ...lost, repeated: true }
-      : { quoteId: quote.quote_id, credits: quote.total_credits, text, at: Date.now(), repeated: quote.quote_id === pressed.current };
+      : { quoteId: quote.quote_id, credits: quote.total_credits, text, at: Date.now(), repeated: sentPrices.current.includes(quote.quote_id) };
     let sent = false;
     setNotSent('');
     try {
@@ -71,11 +71,11 @@ export function useMusicOrder({ tool, songId, path, body }) {
         method: 'POST',
         body: JSON.stringify({ ...body, quote_id: order.quoteId, idempotency_key: `${tool}.${order.quoteId}` }),
         beforeSend() {
-          if (getStoredUserId() !== account) throw NOT_SENT;
+          if (getStoredUserId() !== account) { setNotSent('app.projects.sessionChanged'); throw NOT_SENT; }
           const waiting = read(id);
           if (waiting ? waiting.quoteId !== order.quoteId : lost) { settledElsewhere(waiting); throw NOT_SENT; }
           try { keep(id, order); } catch { setNotSent('app.music.video.err.storage_blocked'); throw NOT_SENT; }
-          pressed.current = order.quoteId;
+          sentPrices.current = [...sentPrices.current, order.quoteId];
           sent = true;
         },
       });
@@ -84,8 +84,8 @@ export function useMusicOrder({ tool, songId, path, body }) {
       return accepted;
     } catch (error) {
       if (!sent) {
-        if (lost || error === NOT_SENT) return null;
-        throw error;
+        if (error !== NOT_SENT) setNotSent('app.projects.sessionChanged');
+        return null;
       }
       const now = read(id);
       if (now?.quoteId !== order.quoteId) return settledElsewhere(now);

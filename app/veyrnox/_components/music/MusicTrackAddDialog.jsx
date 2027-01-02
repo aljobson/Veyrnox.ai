@@ -19,7 +19,7 @@ function trackError(reason) {
   if (reason?.code === 'model_unavailable') return 'The verified upload and track providers are not active yet.';
   if (reason?.code === 'insufficient_balance') return 'There are not enough credits for both stages.';
   if (reason?.code === 'revision_conflict') return 'The source version changed. Reopen this action from the current version.';
-  return 'The track request could not be completed. No unconfirmed spend was made.';
+  return 'The track request could not be completed. Try again in a moment.';
 }
 
 export function MusicTrackAddDialog({ song, onClose }) {

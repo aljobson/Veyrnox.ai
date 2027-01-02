@@ -16,7 +16,7 @@ function friendlyError(reason) {
   if (reason?.code === 'source_duration_invalid') return 'Extend supports owned audio up to two minutes in this staged contract.';
   if (reason?.code === 'revision_conflict' || reason?.code === 'source_changed') return 'The source version changed. Close this dialog and reopen Extend from the current version.';
   if (reason?.code === 'insufficient_balance') return 'There are not enough credits for both continuations.';
-  return 'The Extend request could not be completed. No unconfirmed spend was made.';
+  return 'The Extend request could not be completed. Try again in a moment.';
 }
 
 export function MusicExtendDialog({ song, onClose, onSaved }) {

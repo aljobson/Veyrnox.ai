@@ -18,7 +18,7 @@ function requestError(reason) {
   if (reason?.code === 'model_unavailable') return 'The verified isolation provider is not active yet.';
   if (reason?.code === 'insufficient_balance') return 'There are not enough credits for this isolation.';
   if (reason?.code === 'revision_conflict') return 'The source version changed. Reopen this action from the current version.';
-  return 'The isolation request could not be completed. No unconfirmed spend was made.';
+  return 'The isolation request could not be completed. Try again in a moment.';
 }
 
 export function MusicTargetStemDialog({ song, onClose }) {

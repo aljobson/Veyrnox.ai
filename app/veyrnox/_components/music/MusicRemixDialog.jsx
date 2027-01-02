@@ -33,7 +33,7 @@ const COPY = {
 function friendlyError(reason, kind) {
   const code = reason?.code;
   if (code === 'plan_unavailable') return 'Mashup and Sample need an active paid plan.';
-  if (code === 'model_unavailable') return 'This provider is not switched on yet. Nothing was charged.';
+  if (code === 'model_unavailable') return 'This provider is not switched on yet.';
   if (code === 'format_unavailable' || code === 'edit_unavailable_for_format') return kind === 'sample'
     ? 'This song must be a WAV master. Create a WAV copy from Download first.'
     : 'Both songs must be WAV masters. Create a WAV copy from Download first.';
@@ -42,7 +42,7 @@ function friendlyError(reason, kind) {
   if (code === 'sample_range_invalid') return 'Choose a range of 5 to 30 seconds inside the song.';
   if (code === 'revision_conflict' || code === 'source_changed') return 'One of the songs changed. Close this window and open it again.';
   if (code === 'insufficient_balance') return 'You do not have enough credits for both results.';
-  return 'This request could not be completed. Nothing was charged.';
+  return 'This request could not be completed. Try again in a moment.';
 }
 
 export function MusicRemixDialog({ kind, song, onClose }) {

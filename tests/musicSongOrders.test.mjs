@@ -1,31 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OTHER, PRICE, SONG, acceptedBut, failure, held, neverArrives, refuse, replyLost, shop } from './helpers/musicSongShop.mjs';
-import { browserStorage, mount } from './helpers/musicSongWindow.mjs';
+import { AGAIN, CONFIRM, COVER, FALSE_CLAIM, SIGN_IN, TOOLS, WORDS, buy, open, price, tryAgain } from './helpers/musicSongOrder.mjs';
+import { OTHER, PRICE, acceptedBut, failure, held, neverArrives, refuse, replyLost, shop } from './helpers/musicSongShop.mjs';
+import { browserStorage } from './helpers/musicSongWindow.mjs';
 import { clearChatLocal } from '../app/veyrnox/_lib/chatLocal.js';
-
-const WORDS = 'Dream pop with warm drums';
-const CONFIRM = /^Confirm /;
-const AGAIN = /^Send the same press again · 16 Credits$/;
-const FALSE_CLAIM = /No unconfirmed spend was made|nothing was charged/i;
-
-const TOOLS = [
-  { tool: 'Cover', file: 'MusicCoverDialog', review: 'Review exact Cover quote', done: /Cover pair finished.*\[player\]/ },
-  { tool: 'Extend', file: 'MusicExtendDialog', review: 'Review exact Extend quote', done: /Extension pair finished.*\[player\]/ },
-  { tool: 'Replace a section', file: 'MusicReplaceSectionDialog', review: 'Review exact replacement quote', done: /\[player\].*Use alternative A as current/ },
-  { tool: 'Add a section', file: 'MusicAddSectionDialog', review: 'Review exact Add Section quote', done: /Section pair finished.*\[player\]/ },
-  { tool: 'Mashup', file: 'MusicRemixDialog', props: { kind: 'mashup' }, review: 'Review the Mashup price', done: /Mashup pair finished.*\[player\]/ },
-  { tool: 'Sample', file: 'MusicRemixDialog', props: { kind: 'sample' }, review: 'Review the Sample price', done: /Sample pair finished.*\[player\]/ },
-  { tool: 'Get stems', file: 'MusicStemDialog', review: 'Review exact stem quote', done: /Prepare private ZIP download/ },
-  { tool: 'Isolate', file: 'MusicTargetStemDialog', choose: (view) => view.change(view.fields()[0]), review: 'Review exact isolation quote', never: /guitar separation/, done: /vocals separation.*Prepare target \+ residual WAVs/ },
-  { tool: 'Add vocals', file: 'MusicTrackAddDialog', choose: (view) => view.press('Add instrumental'), review: 'Review exact two-stage quote', never: /Vocal part/, done: /Instrumental part.*Prepare generated part/ },
-];
-const COVER = TOOLS[0];
-
-const open = (t, { file, props }, server, { song = SONG, ...rest } = {}) => mount(t, `app/veyrnox/_components/music/${file}.jsx`, file, { song, onClose() {}, onSaved() {}, ...props }, { gatewayFetch: server.fetch, ...rest });
-async function price(view, { choose, review }, text = WORDS) { await choose?.(view); await view.fill(text); await view.press(review); }
-async function buy(view, tool, text) { await price(view, tool, text); await view.press(CONFIRM); }
-async function tryAgain(view, tool) { if (view.canPress(AGAIN)) await view.press(AGAIN); else await buy(view, tool); }
 
 for (const tool of TOOLS) {
   test(`${tool.tool}: a lost answer, then a fresh window, is charged once and shows the finished order`, async (t) => {
@@ -88,6 +66,22 @@ for (const tool of TOOLS) {
 
     assert.equal(server.spent, PRICE, 'credits spent');
     assert.match(second.text(), tool.done);
+  });
+}
+
+for (const tool of TOOLS) {
+  test(`${tool.tool}: when a price cannot be had after an order was given up, the window does not say that nothing was spent`, async (t) => {
+    const server = shop();
+    const view = await open(t, tool, server);
+    server.then(replyLost, replyLost);
+    await buy(view, tool);
+    await view.press(AGAIN);
+    await view.press('Start over');
+    server.priceFails = true;
+    await price(view, tool, 'Loud punk');
+    assert.equal(server.spent, PRICE);
+    assert.match(view.text(), /could not be (completed|created)/);
+    assert.doesNotMatch(view.text(), FALSE_CLAIM);
   });
 }
 
@@ -175,162 +169,6 @@ for (const [code, status] of [['quote_expired', 409], ['quote_stale', 409], ['re
   });
 }
 
-test('a late refusal of the first press does not end an order that was sent again', async (t) => {
-  const server = shop();
-  const storage = browserStorage();
-  const first = held(refuse('rate_limited', 429));
-  const repeat = held();
-  server.then(first.step, repeat.step);
-  const one = await open(t, COVER, server, { storage });
-  await buy(one, COVER);
-  one.close();
-  const two = await open(t, COVER, server, { storage });
-  await two.press(AGAIN);
-  first.arrive();
-  await one.settle();
-  two.close();
-  repeat.arrive();
-  await two.settle();
-  assert.equal(server.spent, PRICE);
-
-  const later = await open(t, COVER, server, { storage });
-  await tryAgain(later, COVER);
-  assert.equal(server.spent, PRICE, 'credits spent');
-});
-
-test('a refusal that arrives after another window bought the same order does not say that nothing was bought', async (t) => {
-  const server = shop();
-  const storage = browserStorage();
-  const first = held(refuse('rate_limited', 429));
-  server.then(first.step);
-  const one = await open(t, COVER, server, { storage });
-  await buy(one, COVER);
-  await (await open(t, COVER, server, { storage })).press(AGAIN);
-  first.arrive();
-  await one.settle();
-  assert.doesNotMatch(one.text(), FALSE_CLAIM);
-  assert.match(one.text(), /settled in another tab. Look in your songs/);
-  await one.press(CONFIRM);
-  await one.tick();
-  assert.equal(server.spent, PRICE, 'credits spent');
-  assert.match(one.text(), COVER.done);
-});
-
-for (const [settled, step, bought] of [['was told it is refused', refuse('insufficient_balance', 402), 0], ['showed it accepted', (order) => order(), 1]]) test(`an order is not sent from a second window once the first one ${settled}`, async (t) => {
-  const server = shop();
-  const storage = browserStorage();
-  const press = held(step);
-  server.then(press.step);
-  const one = await open(t, COVER, server, { storage });
-  await buy(one, COVER);
-  const two = await open(t, COVER, server, { storage });
-  press.arrive();
-  await one.settle();
-  await two.press(AGAIN);
-  assert.deepEqual([server.sent.length, server.spent], [1, bought * PRICE]);
-  assert.match(two.text(), /settled in another tab. Look in your songs/);
-  assert.match(two.focused(), /settled in another tab/);
-  assert.equal(two.canPress(AGAIN), false);
-  await buy(two, COVER);
-  assert.doesNotMatch(two.text(), /settled in another tab/);
-});
-
-test('an order given up in one window is not sent from another', async (t) => {
-  const server = shop();
-  const storage = browserStorage();
-  server.then(neverArrives, neverArrives);
-  const one = await open(t, COVER, server, { storage });
-  await buy(one, COVER);
-  const two = await open(t, COVER, server, { storage });
-  await two.press(AGAIN);
-  await two.press('Start over');
-  await one.press(AGAIN);
-  assert.equal(server.sent.length, 2);
-  assert.match(one.text(), /settled in another tab/);
-});
-
-test('a price that was sent before is never said to be unspent, whatever brought it back', async (t) => {
-  const server = shop();
-  const storage = browserStorage();
-  const atTheDoor = refuse('rate_limited', 429);
-  const one = await open(t, COVER, server, { storage });
-  server.then(neverArrives);
-  await buy(one, COVER);
-  await (await open(t, COVER, server, { storage })).press(AGAIN);
-  await one.press(AGAIN);
-  server.then(atTheDoor);
-  await one.press(CONFIRM);
-  assert.doesNotMatch(one.text(), FALSE_CLAIM, 'after another window settled it');
-
-  server.then(atTheDoor);
-  await one.press(AGAIN);
-  await one.press('Start over');
-  server.then(atTheDoor);
-  await one.press(CONFIRM);
-  assert.doesNotMatch(one.text(), FALSE_CLAIM, 'after Start over');
-  await one.press(AGAIN);
-  assert.equal(server.spent, PRICE, 'credits spent');
-});
-
-for (const [answered, step, bought] of [['refused', refuse('quote_expired', 409), 1], ['accepted', (order) => order(), 2]]) test(`a dropped order ${answered} late leaves the order that replaced it alone`, async (t) => {
-  const server = shop();
-  const storage = browserStorage();
-  const dropped = held(step);
-  server.then(dropped.step, neverArrives, replyLost);
-  const one = await open(t, COVER, server, { storage });
-  await buy(one, COVER);
-  const two = await open(t, COVER, server, { storage });
-  await two.press(AGAIN);
-  await two.press('Start over');
-  await buy(two, COVER);
-  two.close();
-  dropped.arrive();
-  await one.settle();
-  assert.doesNotMatch(one.text(), FALSE_CLAIM);
-
-  const later = await open(t, COVER, server, { storage });
-  await tryAgain(later, COVER);
-  assert.equal(server.spent, bought * PRICE, 'credits spent');
-});
-
-test('a window still showing a dropped order shows the newer one instead of pushing it out', async (t) => {
-  const server = shop();
-  const storage = browserStorage();
-  server.then(neverArrives, neverArrives, replyLost);
-  const one = await open(t, COVER, server, { storage });
-  await buy(one, COVER);
-  const two = await open(t, COVER, server, { storage });
-  await two.press(AGAIN);
-  await two.press('Start over');
-  await buy(two, COVER, 'Loud punk');
-  two.close();
-
-  await one.press(AGAIN);
-  assert.equal(server.sent.length, 3, 'the old order is not sent');
-  assert.match(one.text(), /Loud punk/);
-  assert.doesNotMatch(one.text(), /settled in another tab/);
-  await one.press(AGAIN);
-  assert.equal(server.spent, PRICE, 'credits spent');
-});
-
-test('a second window sends nothing while an order waits, and shows that order instead of its own', async (t) => {
-  const server = shop();
-  const storage = browserStorage();
-  const one = await open(t, COVER, server, { storage });
-  const two = await open(t, COVER, server, { storage });
-  await price(two, COVER, 'Loud punk');
-  server.then(neverArrives);
-  await buy(one, COVER);
-
-  await two.press(CONFIRM);
-  assert.equal(server.sent.length, 1);
-  assert.match(two.text(), new RegExp(WORDS));
-  assert.doesNotMatch(two.text(), /Loud punk/);
-  await two.press(AGAIN);
-  assert.equal(server.spent, PRICE);
-  assert.equal(server.orders.size, 1);
-});
-
 test('a lost order stays with its account, its song and its tool', async (t) => {
   const server = shop();
   const storage = browserStorage();
@@ -351,6 +189,7 @@ test('an order is sent only for the account that opened its window', async (t) =
   view.signInAs('account-2');
   await view.press(CONFIRM);
   assert.deepEqual([server.sent.length, storage.length], [0, 0]);
+  assert.match(view.text(), SIGN_IN);
 
   view.signInAs('account-1');
   server.then(replyLost);
@@ -379,7 +218,7 @@ test('signing out takes the words of a lost order out of this browser and keeps 
   assert.equal(server.spent, PRICE);
 });
 
-test('a press that never left this browser is not kept as an order, and a repeat that never left keeps the one before', async (t) => {
+test('a press without a sign-in says so and is not kept as an order, and such a repeat keeps the one before', async (t) => {
   const server = shop();
   const storage = browserStorage();
   const view = await open(t, COVER, server, { storage });
@@ -387,12 +226,15 @@ test('a press that never left this browser is not kept as an order, and a repeat
   await buy(view, COVER);
   assert.equal(storage.length, 0);
   assert.equal(view.canPress(AGAIN), false);
+  assert.match(view.focused(), SIGN_IN, 'the sign-in window opens behind this one');
 
   server.signedOut = false;
   server.then(replyLost);
-  await buy(view, COVER);
+  await view.press(CONFIRM);
+  assert.doesNotMatch(view.text(), SIGN_IN);
   server.signedOut = true;
   await view.press(AGAIN);
+  assert.match(view.text(), SIGN_IN);
   assert.doesNotMatch(view.text(), FALSE_CLAIM);
   server.signedOut = false;
   await view.press(AGAIN);

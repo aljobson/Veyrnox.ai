@@ -17,7 +17,7 @@ function friendlyError(reason) {
   if (reason?.code === 'revision_conflict' || reason?.code === 'source_changed') return 'The source version changed. Reopen Replace Section from the current version.';
   if (reason?.code === 'take_commit_conflict') return 'A different alternative was already committed from this pair.';
   if (reason?.code === 'insufficient_balance') return 'There are not enough credits for both alternatives.';
-  return 'The section replacement could not be completed. No unconfirmed spend was made.';
+  return 'The section replacement could not be completed. Try again in a moment.';
 }
 
 export function MusicReplaceSectionDialog({ song, onClose, onSaved }) {

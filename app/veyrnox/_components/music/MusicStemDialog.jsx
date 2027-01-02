@@ -15,7 +15,7 @@ function stemError(reason) {
   if (reason?.code === 'model_unavailable') return 'The verified stem provider is not active yet.';
   if (reason?.code === 'insufficient_balance') return 'There are not enough credits for this separation.';
   if (reason?.code === 'revision_conflict') return 'The source version changed. Reopen stems from the current version.';
-  return 'The stem request could not be completed. No unconfirmed spend was made.';
+  return 'The stem request could not be completed. Try again in a moment.';
 }
 
 export function MusicStemDialog({ song, onClose }) {

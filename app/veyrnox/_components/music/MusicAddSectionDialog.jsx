@@ -16,7 +16,7 @@ function friendlyError(reason) {
   if (reason?.code === 'source_duration_invalid') return 'Add Section supports an owned source up to two minutes in this staged contract.';
   if (reason?.code === 'revision_conflict' || reason?.code === 'source_changed') return 'The source version changed. Reopen Add Section from the current version.';
   if (reason?.code === 'insufficient_balance') return 'There are not enough credits for both section alternatives.';
-  return 'The new section could not be created. No unconfirmed spend was made.';
+  return 'The new section could not be created. Try again in a moment.';
 }
 
 export function MusicAddSectionDialog({ song, onClose, onSaved }) {

@@ -19,7 +19,7 @@ export function shop() {
   const quotes = new Map();
   const orders = new Map();
   const next = [];
-  const state = { spent: 0, sent: [], statusFails: false, holding: null, signedOut: false };
+  const state = { spent: 0, sent: [], statusFails: false, holding: null, priceFails: false, signedOut: false };
   const order = ({ quote_id: quote, idempotency_key: key }) => {
     const earlier = orders.get(key);
     if (earlier && earlier.quote !== quote) throw failure('idempotency_conflict', 409);
@@ -49,6 +49,7 @@ export function shop() {
       const body = JSON.parse(init.body);
       if (!body.idempotency_key) {
         await state.holding;
+        if (state.priceFails) throw failure('network_error');
         const quote = { quote_id: crypto.randomUUID(), total_credits: PRICE, credits_per_candidate: 8, balance: 100, balance_after: 84, affordable: true, source_duration_seconds: 30, start_seconds: 1, end_seconds: 2, expires_at: new Date(Date.now() + 300_000).toISOString() };
         quotes.set(quote.quote_id, { used: false, asked: body });
         return quote;
