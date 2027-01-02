@@ -72,14 +72,15 @@ test('uses the earlier claim until the database has the new one, and only for th
 test('X is asked only for posts since the date the claim gives, and for everything without one', async () => {
     const real = globalThis.fetch;
     const rows = [
-        await account({ account_id: 'a-week', network: 'twitter', external_account_id: '1', token_expires_at: '2026-10-04T23:30:00Z', read_since: '2026-09-26T23:30:00.123456+00:00' }),
-        await account({ account_id: 'a-first', network: 'twitter', external_account_id: '2', token_expires_at: '2026-10-04T23:30:00Z', read_since: null }),
+        await account({ account_id: 'a-week', network: 'twitter', external_account_id: '1', access_token_enc: await encryptToken('token-1', cryptoCfg), token_expires_at: '2026-10-04T23:30:00Z', read_since: '2026-09-26T23:30:00.123456+00:00' }),
+        await account({ account_id: 'a-first', network: 'twitter', external_account_id: '2', access_token_enc: await encryptToken('token-2', cryptoCfg), token_expires_at: '2026-10-04T23:30:00Z', read_since: null }),
     ];
-    const ids = ['1', '2'], starts = {};
-    globalThis.fetch = async (url) => {
+    const starts = {};
+    globalThis.fetch = async (url, init) => {
         const u = new URL(url);
         if (u.hostname !== 'api.x.com') return Response.json(u.pathname.endsWith('claim_social_analytics_reads') ? rows : { ok: true, posts: 0 });
-        if (u.pathname === '/2/users/me') return Response.json({ data: { id: ids.shift(), public_metrics: { followers_count: 1 } } });
+        // The accounts are read side by side, so the answer goes by the token and not by who asks first.
+        if (u.pathname === '/2/users/me') return Response.json({ data: { id: new Headers(init.headers).get('authorization').split('token-')[1], public_metrics: { followers_count: 1 } } });
         starts[u.pathname] = u.searchParams.get('start_time');
         return Response.json({ meta: { result_count: 0 } });
     };
