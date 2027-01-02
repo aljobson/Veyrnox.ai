@@ -80,10 +80,8 @@ export function effectiveInput(input: MusicInputSnapshot, model: MusicModel): Mu
 }
 export function quoteBlockers(o: {
     input: MusicInputSnapshot; entitlements: MusicEntitlements; rights: boolean;
-    activeCount?: number; quote?: MusicQuote | null; now?: number; ambiguous?: boolean;
+    activeCount?: number; quote?: MusicQuote | null; now?: number;
 }): QuoteBlocker[] {
-    // Recovery replays a submitted key; current form/model limits cannot decide its result.
-    if (o.ambiguous) return [];
     const { input, entitlements: e } = o;
     const model = e.models.find(m => m.id === input.model_id);
     const state = modelState(model, e);

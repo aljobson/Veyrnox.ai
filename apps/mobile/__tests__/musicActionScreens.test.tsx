@@ -12,6 +12,10 @@ import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { resetNetworkState } from '../src/lib/network';
 import { t, rawText } from '../src/lib/i18n';
 import { actionSong, actionQuote, stemStart, stemReplay, stemRequest, stemArchive, cropResult, croppedSong, SONG_ID } from './fixtures/musicActions';
+import { credits } from '../src/lib/music/video/text';
+import { emptyPhone } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 const mockApi = { request: jest.fn() }, mockPush = jest.fn();
 jest.mock('../src/lib/music/stemFiles', () => ({ shareStemFile: jest.fn(async () => {}), sweepStemFiles: jest.fn() }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
@@ -23,6 +27,7 @@ jest.mock('../src/components/music/MusicPlayer', () => ({ MusicPlayer: (props: R
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView];
 let root: Root;
+const sendAgain = (price: number) => `${t('app.music.video.pending.retry')} · ${credits(price)}`;
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 const button = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label)[0];
 const click = async (label: string) => { await act(async () => button(label).props.onClick({ nativeEvent: {} })); };
@@ -48,7 +53,7 @@ const baseResponse = async (path: string): Promise<unknown> => {
     return actionSong;
 };
 beforeEach(async () => {
-    RN.AppState.currentState = 'active'; resetCacheUser(); resetNetworkState(); await bindCacheUser('action-screen-user');
+    RN.AppState.currentState = 'active'; emptyPhone(); resetCacheUser(); resetNetworkState(); await bindCacheUser('action-screen-user');
     jest.clearAllMocks(); mockApi.request.mockImplementation(baseResponse); jest.useFakeTimers();
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot();
 });
@@ -62,23 +67,20 @@ test('rights are required; review displays server price, balance and attempt-cha
     await confirmStems(); expect(mockApi.request.mock.calls.filter(([p]) => p.endsWith('/stems'))).toHaveLength(1);
     expect(text(t('musicActions.stems.queued')).length).toBeGreaterThan(0);
 });
-test('unaffordable and expired quotes disable Confirm while ambiguous recovery remains usable', async () => {
+test('unaffordable and expired quotes disable Confirm', async () => {
     const onConfirm = jest.fn(); const quote = { ...actionQuote, affordable: false, expires_at: '2000-01-01T00:00:00Z' };
-    await act(async () => root.render(<MusicActionQuoteCard quote={quote} ambiguous={false} busy={false} onConfirm={onConfirm} />));
+    await act(async () => root.render(<MusicActionQuoteCard quote={quote} busy={false} onConfirm={onConfirm} />));
     expect(button(t('musicActions.action.confirm', { credits: 5 })).props.accessibilityState.disabled).toBe(true);
     expect(text(t('musicActions.action.notAffordable')).length).toBeGreaterThan(0);
-    await act(async () => root.render(<MusicActionQuoteCard quote={quote} ambiguous busy={false} onConfirm={onConfirm} />));
-    expect(button(t('musicActions.action.recover', { credits: 5 })).props.accessibilityState.disabled).toBe(false);
-    await click(t('musicActions.action.recover', { credits: 5 })); expect(onConfirm).toHaveBeenCalledTimes(1);
 });
 test('expiry timer disables an unsubmitted quote', async () => {
     const quote = { ...actionQuote, expires_at: new Date(Date.now() + 1000).toISOString() };
-    await act(async () => root.render(<MusicActionQuoteCard quote={quote} ambiguous={false} busy={false} onConfirm={jest.fn()} />));
+    await act(async () => root.render(<MusicActionQuoteCard quote={quote} busy={false} onConfirm={jest.fn()} />));
     await act(async () => jest.advanceTimersByTimeAsync(1001));
     expect(button(t('musicActions.action.confirm', { credits: 5 })).props.accessibilityState.disabled).toBe(true);
     expect(text(t('musicActions.action.expired')).length).toBeGreaterThan(0);
 });
-test('expired ambiguous recovery stays usable and 200 replay shows the quoted balance', async () => {
+test('a lost reply is offered again after its price expired and the screen was closed, in place of the form', async () => {
     let sends = 0;
     mockApi.request.mockImplementation((p: string) => {
         if (p.endsWith('/stem-quotes')) return { ...actionQuote, expires_at: new Date(Date.now() + 1000).toISOString() };
@@ -86,9 +88,12 @@ test('expired ambiguous recovery stays usable and 200 replay shows the quoted ba
         return baseResponse(p);
     });
     await mountStems(); await review(); await confirmStems(); await act(async () => jest.advanceTimersByTimeAsync(2000));
-    expect(button(t('musicActions.action.review')).props.accessibilityState.disabled).toBe(true);
-    expect(button(t('musicActions.action.recover', { credits: 5 })).props.accessibilityState.disabled).toBe(false);
-    await click(t('musicActions.action.recover', { credits: 5 })); expect(text(t('musicActions.action.remaining', { balance: 95 })).length).toBeGreaterThan(0);
+    expect(button(t('musicActions.action.review'))).toBeUndefined();
+    await act(async () => root.unmount()); root = createRoot(); await mountStems();
+    expect(button(t('musicActions.action.review'))).toBeUndefined(); expect(button(sendAgain(5)).props.accessibilityState.disabled).toBe(false);
+    await click(sendAgain(5)); expect(text(t('musicActions.stems.queued')).length).toBeGreaterThan(0);
+    const bodies = mockApi.request.mock.calls.filter(([p]) => p.endsWith('/stems')).map(([, init]) => init.body);
+    expect(bodies).toEqual([bodies[0], bodies[0]]);
 });
 test.each(['failed', 'refunded'] as const)('terminal %s renders its own copy and no archive button', async state => {
     mockApi.request.mockImplementation(p => p.includes('/stem-requests/') ? { ...stemRequest, state } : baseResponse(p));

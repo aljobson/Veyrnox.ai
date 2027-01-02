@@ -16,7 +16,7 @@ beforeEach(async () => {
         return view;
     });
     const api = { request } as unknown as ApiClient;
-    flow = createMusicCreateFlow(api, createGenerationTracker({ api, subscribeAppState: () => () => {}, setTimer: () => () => {} }), jest.fn(() => 'key-12345678'));
+    flow = createMusicCreateFlow(api, createGenerationTracker({ api, subscribeAppState: () => () => {}, setTimer: () => () => {} }));
     await flow.load();
 });
 afterEach(() => flow.dispose());

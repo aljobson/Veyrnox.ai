@@ -473,7 +473,7 @@ test('MOB-04-01 (PASS 3): posterFor skips black opening frames while LibraryMedi
 
     // A posterless preview starts behind VideoCover and stays transparent until its first video frame renders.
     const videoJob = { job_id: 'v1', state: 'succeeded' as const, credits: 23, model_id: 'veo-3.1-lite', created_at: '2026-12-15', has_asset: true };
-    const link = { kind: 'file' as const, url: 'https://files.test/fade.mp4', mime: 'video/mp4', expiresAt: '2099-01-01' };
+    const link = { kind: 'file' as const, url: 'https://files.test/fade.mp4', mime: 'video/mp4', expiresAt: '2099-01-01', askedAt: 0 };
     await act(async () => root.render(<LibraryMedia job={videoJob} kind="video" link={link} poster={null} moving />));
     expect(root.container.queryAll(n => n.props.testID === 'video-cover')).toHaveLength(1);
     const preview = root.container.queryAll(n => n.props.testID === 'library-video-preview');

@@ -108,7 +108,10 @@ for (const [name, answer] of Object.entries({
   'the server cannot say': acceptedBut('pair_acceptance_unknown', 503),
   'the database stops answering': acceptedBut('service_unavailable', 503),
   'the server fails': acceptedBut('gateway_error', 500),
+  'the server fails with a word of its own': acceptedBut('internal_error', 500),
+  'the connection drops': acceptedBut('network_error', 0),
   'something in between answers instead': acceptedBut('gateway_error', 403),
+  'the answer has no code of ours (phone)': acceptedBut('unknown', 404),
   'the person signs out first': acceptedBut('account_changed', 409),
   'the answer cannot be read': (order) => { order(); return null; },
 })) {
@@ -123,7 +126,7 @@ for (const [name, answer] of Object.entries({
   });
 }
 
-for (const [code, status] of [['insufficient_balance', 402], ['concurrency_limit', 409], ['quote_expired', 409], ['rate_limited', 429], ['plan_unavailable', 503], ['model_unavailable', 503], ['format_unavailable', 503], ['provider_admission_paused', 503]]) {
+for (const [code, status] of [['insufficient_balance', 402], ['concurrency_limit', 409], ['quote_expired', 409], ['rate_limited', 429], ['plan_unavailable', 503], ['model_unavailable', 503], ['format_unavailable', 503], ['provider_admission_paused', 503], ['music_unavailable', 503]]) {
   test(`an order the server turned down (${code}) is not kept, and its old price is taken off`, async (t) => {
     const server = shop();
     const storage = browserStorage();

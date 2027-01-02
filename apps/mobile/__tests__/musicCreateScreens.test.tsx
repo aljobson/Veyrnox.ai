@@ -15,6 +15,10 @@ import { bindMusicLyricThread, consumeMusicLyricReview, musicLyricChatSeed, MUSI
 import { entitlements, draft, quote, generation, view, custom, crunEntitlements, crunDraft } from './fixtures/musicCreate';
 import { JOB } from './fixtures/music';
 import { buildMusicLyricSelectionPrompt, MUSIC_REPLACEMENT_END, MUSIC_REPLACEMENT_START, MUSIC_STYLE_DETAILS } from '../src/lib/music/musicWriting';
+import { credits } from '../src/lib/music/video/text';
+import { emptyPhone } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 const mockApi = { request: jest.fn() }, mockPush = jest.fn(), mockSetParams = jest.fn(), mockReplace = jest.fn(), mockDismissTo = jest.fn();
 let mockParams: Record<string, string> = {};
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
@@ -24,6 +28,7 @@ jest.mock('../src/components/music/MusicPlayer', () => ({ MusicPlayer: () => req
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView];
 let root: Root;
+const sendAgain = (price: number) => `${t('app.music.video.pending.retry')} · ${credits(price)}`;
 const REVIEW = t('chat.make.button'), RIGHTS = t('app.music.suno.rights'), RIGHTS_HINT = t('app.music.suno.hint.rights_required');
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 const button = (value: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === value)[0];
@@ -71,7 +76,7 @@ const baseResponse = async (path: string, init?: RequestInit): Promise<unknown> 
     return view;
 };
 beforeEach(async () => {
-    RN.AppState.currentState = 'active';
+    RN.AppState.currentState = 'active'; emptyPhone();
     resetCacheUser(); await bindCacheUser('music-create-user'); await userDocStorage.remove('song-idea-music-create-user'); jest.clearAllMocks(); mockParams = {}; mockApi.request.mockImplementation(baseResponse);
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot();
 });
@@ -134,13 +139,13 @@ test('a deferred submit cannot restore the old duration maximum or hint after a 
     let confirming!: Promise<void>;
     await act(async () => { confirming = flow.confirm(); });
     expect(flow.snapshot().busy).toBe(true);
-    expect(flow.attempts.snapshot()?.input.duration).toBe(135);
+    expect(flow.attempts.snapshot()?.input?.duration).toBe(135);
     mockApi.request.mockImplementation(baseResponse);
     await act(async () => { await flow.refreshEntitlements(); });
     expect(text(t('music.create.duration', { seconds: 60 })).length).toBeGreaterThan(0);
     expect(button(t('music.create.longer')).props.accessibilityState.disabled).toBe(true);
     expect(text(t('music.create.durationPriceHint'))).toHaveLength(0);
-    expect(flow.attempts.snapshot()?.input.duration).toBe(135);
+    expect(flow.attempts.snapshot()?.input?.duration).toBe(135);
     const refreshed = flow.snapshot().entitlements;
     await act(async () => { finish(generation); await confirming; });
     expect(flow.snapshot().entitlements).toEqual({ ...refreshed, balance: generation.balance_after });
@@ -416,7 +421,7 @@ test('a returned proposal is withdrawn if the active lyric limit shrinks before 
     expect(button(t('music.lyricAssistant.apply'))).toBeUndefined();
     expect(text(t('music.lyricAssistant.overLength')).length).toBeGreaterThan(0);
 });
-test('lost acknowledgement survives expiry and remount with same key and snapshot lyrics', async () => {
+test('a lost reply is offered again after its price expired and the screen was closed, with the words that were sent', async () => {
     jest.useFakeTimers(); let sends = 0; const keys: string[] = [], soon = new Date(Date.now() + 2400).toISOString();
     mockApi.request.mockImplementation(async (path, init) => {
         if (path.endsWith('/generation-quotes')) return { ...quote, mode: 'custom', model_id: custom.model_id, expires_at: soon };
@@ -431,10 +436,12 @@ test('lost acknowledgement survives expiry and remount with same key and snapsho
     const rights = root.container.queryAll(n => n.props.accessibilityRole === 'checkbox')[0];
     await act(async () => rights.props.onClick({ nativeEvent: {} }));
     await waitForPrice(); await pause(); await click(t('paywallOffer.createPrice', { credits: 10 }));
-    await edit('lyrics', 'Changed draft'); await act(async () => jest.advanceTimersByTime(2000)); await remount();
-    expect(button(t('music.create.check')).props.accessibilityState.disabled).toBe(false);
-    await click(t('music.create.check')); expect(keys).toHaveLength(2); expect(keys[0]).toBe(keys[1]);
-    await click(t('music.create.submittedLyrics')); expect(text('Submitted words').length).toBeGreaterThan(0); expect(text('Changed draft')).toHaveLength(0);
+    await act(async () => jest.advanceTimersByTime(2000)); await remount();
+    expect(field(t('music.create.lyrics'))).toBeUndefined(); expect(text('warm piano').length).toBeGreaterThan(0);
+    await click(t('music.create.submittedLyrics')); expect(text('Submitted words').length).toBeGreaterThan(0);
+    expect(button(sendAgain(10)).props.accessibilityState.disabled).toBe(false);
+    await click(sendAgain(10)); expect(keys).toEqual([keys[0], keys[0]]);
+    expect(button(sendAgain(10))).toBeUndefined(); expect(field(t('music.create.lyrics')).props.value).toBe('');
 });
 test('unsubmitted expiry disables confirm and account change removes quote', async () => {
     jest.useFakeTimers(); mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, expires_at: new Date(Date.now() + 1000).toISOString() } : baseResponse(path, init));
@@ -497,7 +504,7 @@ test('editing while a saved draft loads keeps local text and asks which words to
     expect(text('Old server words')).toHaveLength(0); expect(button(t('music.create.useServer'))).toBeUndefined();
 });
 
-test('F1 Check the result stays enabled when current model or text limits change', async () => {
+test('F1 a waiting order can be sent again when current model or text limits change', async () => {
     const changed = { ...entitlements, models: entitlements.models.map(model => ({ ...model })), custom_drafts: { ...entitlements.custom_drafts } };
     let sends = 0; const keys: string[] = [];
     mockApi.request.mockImplementation((path, init) => {
@@ -511,25 +518,24 @@ test('F1 Check the result stays enabled when current model or text limits change
     await mount(); await edit('prompt', 'Piano'); await openSheet(SHEET.style); await edit('songTitle', 'Evening');
     await waitForPrice(); await pause(); await click(t('paywallOffer.createPrice', { credits: 10 }));
     changed.models[0].available = false; changed.custom_drafts.title_max = 1;
-    await remount(); expect(button(t('music.create.check')).props.accessibilityState.disabled).toBe(false);
-    await click(t('music.create.check')); expect(keys).toHaveLength(2); expect(keys[0]).toBe(keys[1]);
+    await remount(); expect(button(sendAgain(10)).props.accessibilityState.disabled).toBe(false);
+    await click(sendAgain(10)); expect(keys).toEqual([keys[0], keys[0]]);
 });
 
-test('F1 Discard forgets an ambiguous attempt without sending a cancellation and allows a new quote', async () => {
+test('starting over is offered only after sending again found nothing out, and asks first', async () => {
+    jest.useFakeTimers(); const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => undefined), startOver = t('app.music.suno.startOver');
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generations')
         ? Promise.reject(new ApiError(503, 'pair_acceptance_unknown')) : baseResponse(path, init));
-    await mount(); expect(button(t('music.create.discard'))).toBeUndefined();
-    await edit('prompt', 'Piano'); await waitForPrice(); await pause(); await click(t('paywallOffer.createPrice', { credits: 10 }));
-    expect(text(t('music.create.discardBody')).length).toBeGreaterThan(0);
+    await mount(); await edit('prompt', 'Piano'); await waitForPrice(); await pause(); await click(t('paywallOffer.createPrice', { credits: 10 }));
+    expect(button(startOver)).toBeUndefined(); expect(button(t('paywallOffer.createPrice', { credits: 10 }))).toBeUndefined();
+    expect(button(t('app.music.suno.yourSongs'))).toBeDefined(); await click(sendAgain(10)); expect(text(t('app.music.video.pending.unclear')).length).toBeGreaterThan(0);
     const requests = mockApi.request.mock.calls.length;
-    await click(t('music.create.discard'));
-    expect(mockApi.request).toHaveBeenCalledTimes(requests);
-    await remount();
-    expect(mockApi.request.mock.calls.slice(requests)).toEqual([['/api/v1/music/entitlements']]);
-    expect(button(t('music.create.check'))).toBeUndefined(); expect(button(t('music.create.discard'))).toBeUndefined();
-    await edit('prompt', 'New piano idea');
-    expect(button(t('editorAi.quoting')).props.accessibilityState.disabled).toBe(true);
-    await waitForPrice(); expect(button(t('paywallOffer.createPrice', { credits: 10 }))).toBeDefined();
+    await click(startOver); expect(alert).toHaveBeenCalledWith(startOver, t('app.music.suno.order.startOverWarning'), expect.any(Array));
+    expect(button(sendAgain(10))).toBeDefined();
+    await act(async () => alert.mock.calls[0][2]!.find(action => action.style === 'destructive')!.onPress?.());
+    expect(mockApi.request).toHaveBeenCalledTimes(requests); expect(button(sendAgain(10))).toBeUndefined();
+    await remount(); expect(button(sendAgain(10))).toBeUndefined();
+    await edit('prompt', 'New piano idea'); await waitForPrice(); expect(button(t('paywallOffer.createPrice', { credits: 10 }))).toBeDefined();
 });
 
 test.each([[400, 'prompt_not_allowed'], [503, 'model_unavailable'], [503, 'plan_unavailable']] as const)(

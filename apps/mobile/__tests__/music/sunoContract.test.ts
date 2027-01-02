@@ -7,6 +7,12 @@ import { isMusicDraft, isMusicEntitlements, isMusicQuote } from '../../src/lib/m
 import { crunCustom, crunDraft, crunEntitlements, crunQuote, entitlements, generation, input } from '../fixtures/musicCreate';
 // @ts-ignore The server parser is intentionally shared to prove the exact mobile wire contract.
 import { parseCrunMusicQuote } from '../../../../lib/musicCrunContract.js';
+import { bindCacheUser, resetCacheUser } from '../../src/lib/appCache';
+import { emptyPhone } from '../fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('../fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('../fixtures/phoneStorage').fileSystem);
+beforeEach(async () => { emptyPhone(); resetCacheUser(); await bindCacheUser('suno-user'); });
+afterEach(resetCacheUser);
 
 const body = (request: jest.Mock, index = request.mock.calls.length - 1) => JSON.parse(request.mock.calls[index][1].body);
 
@@ -142,7 +148,7 @@ test('flow refreshes entitlements and draft once after contract_stale, then re-q
     expect(calls.filter(([path, init]) => path.endsWith('/drafts/custom') && !init)).toHaveLength(2);
     expect(calls.filter(([path]) => path.endsWith('/generation-quotes'))).toHaveLength(1);
     expect(flow.snapshot().error).toBeNull();
-    expect(flow.attempts.snapshot()?.quote.provider_contract).toBe('crun-suno-v1');
+    expect(flow.attempts.snapshot()?.quote?.provider_contract).toBe('crun-suno-v1');
     expect(flow.attempts.snapshot()?.input).toMatchObject({ title: activeDraft.title, lyrics: activeDraft.lyrics, styles: activeDraft.styles });
     expect(flow.snapshot().input).toMatchObject({ title: activeDraft.title, lyrics: activeDraft.lyrics, styles: activeDraft.styles });
     expect(flow.snapshot().previousText).toEqual({ title: crunCustom.title, lyrics: crunCustom.lyrics, styles: crunCustom.styles });
@@ -171,7 +177,7 @@ test('daily allowance drift clears the quote and refreshes entitlements before a
     await flow.load();
     flow.edit({ mode: 'simple', model_id: 'ace-step-1.5', prompt: 'warm synths', instrumental: true });
     await flow.review();
-    expect(flow.attempts.snapshot()?.quote.daily_free_candidates).toBe(2);
+    expect(flow.attempts.snapshot()?.quote?.daily_free_candidates).toBe(2);
     await flow.confirm();
     expect(flow.attempts.snapshot()).toBeNull();
     expect(flow.snapshot().error).toBe('daily_allowance_stale');

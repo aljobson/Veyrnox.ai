@@ -31,7 +31,11 @@ export interface ClientTask {
     current(): boolean;
 }
 
-export interface CallOptions { readonly owner?: string; readonly task?: ClientTask; readonly timeoutMs?: number }
+export interface CallOptions {
+    readonly owner?: string; readonly task?: ClientTask; readonly timeoutMs?: number;
+    /** A paid press whose answer was lost, sent once more. The server charges for it once at most. */
+    readonly again?: boolean;
+}
 
 export interface ApiClientOptions {
     readonly beginSessionTask?: () => ClientTask;
@@ -45,7 +49,7 @@ export interface ApiClientOptions {
     readonly streamFetch?: typeof fetch;
     readonly onPaymentRequired?: (path: string, method: string) => void;
     // Runs before a call leaves the phone; throws to stop it (the AI-sharing consent, ADR-0128).
-    readonly beforeSend?: (path: string, method: string) => Promise<void>;
+    readonly beforeSend?: (path: string, method: string, again?: boolean) => Promise<void>;
 }
 
 export interface Balance {
@@ -122,7 +126,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     async function request<T>(path: string, init: RequestInit = {}, call: CallOptions = {}): Promise<T> {
         const task = call.task ?? options.beginSessionTask?.();
-        await options.beforeSend?.(path, init.method ?? 'GET');
+        await options.beforeSend?.(path, init.method ?? 'GET', call.again);
         // Explicit endpoint deadlines cover the complete JSON response as well as headers.
         // Consent stays outside the clock; the caller must be allowed time to decide.
         const controller = call.timeoutMs ? new AbortController() : null;
