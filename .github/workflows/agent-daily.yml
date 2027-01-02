@@ -11,7 +11,8 @@ name: agent daily
 #             mergeable; then dispatches deploy-production, because a merge
 #             made with GITHUB_TOKEN does not start the push-triggered deploy.
 #
-# Possible security causes are never filed (this repository is public).
+# Possible security causes are never filed or printed (this repository is public):
+# the triage goes red and withholds the details.
 # Triage needs CLAUDE_CODE_OAUTH_TOKEN, made with `claude setup-token` on the account
 # that has the Claude plan. Never pass the paid Anthropic key as well: it would be used
 # instead of the plan (ADR-0389 amendment 2). Sweep and merge need no model.
@@ -74,20 +75,22 @@ jobs:
       - name: File issues and start fixer
         if: steps.triage.outcome == 'success'
         env:
-          RESULT: ${{ steps.triage.outputs.structured_output }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          # The repository is public, and log masking does not cover an issue.
-          RESULT=$(sed -E 's/sk-ant-[A-Za-z0-9_-]{20,}/[removed]/g' <<<"$RESULT")
+          # Read from the file Claude leaves: GitHub prints every step's env in the public log.
+          # Log masking does not cover an issue, so a login is removed here.
+          RESULT=$(jq -c '[.[] | select(.type == "result")] | last | .structured_output' "$RUNNER_TEMP/claude-execution-output.json" |
+            sed -E 's/sk-ant-[A-Za-z0-9_-]{20,}/[removed]/g')
           gh label create alert-triage --color 0e8a16 --description "Filed by the daily agent triage" 2>/dev/null || true
           n=$(jq '.findings | length' <<<"$RESULT")
           echo "triage: $n finding(s)" >> "$GITHUB_STEP_SUMMARY"
+          withheld=0
           for i in $(seq 0 $((n - 1))); do
             risk=$(jq -r ".findings[$i].risk" <<<"$RESULT")
             title="[alert] $(jq -r ".findings[$i].title" <<<"$RESULT" | tr -d '\r\n' | cut -c1-120)"
             case "$risk" in
-              security) echo "::warning::possible security cause, not filed on a public repo: see the run log"; continue ;;
+              security) withheld=$((withheld + 1)); continue ;;
               flaky) continue ;;
             esac
             existing=$(gh issue list --state open --label alert-triage --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
@@ -96,6 +99,10 @@ jobs:
             label=ready-for-agent; [ "$risk" = "protected" ] && label=ready-for-human
             gh issue create --title "$title" --body-file "$RUNNER_TEMP/issue.md" --label alert-triage --label "$label" >> "$GITHUB_STEP_SUMMARY"
           done
+          if [ "$withheld" -gt 0 ]; then
+            echo "::error::$withheld possible security cause(s) found, details withheld because this log is public. Ask Claude Code to check the last day's failed runs."
+            exit 1
+          fi
 
   sweep:
     runs-on: ubuntu-latest
@@ -107,12 +114,15 @@ jobs:
       actions: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Dispatch the fixer for waiting issues
         run: |
           set -euo pipefail
           started=0
-          for n in $(gh issue list --state open --label ready-for-agent --json number --jq '.[].number'); do
+          # On its own line, because bash ignores a failure inside the for line.
+          waiting=$(gh issue list --state open --label ready-for-agent --json number --jq '.[].number')
+          for n in $waiting; do
             [ "$started" -ge 3 ] && break
             open=$(gh pr list --state open --head "fix/issue-${n}" --json number --jq 'length')
             [ "$open" != "0" ] && continue
