@@ -8,12 +8,14 @@ import { SOUND_ROW, TRACK_ROW, hiddenLabelIds, landingTop, rowAt, rowsHeight, sh
 import { dropItems } from '../../lib/editorDragDrop';
 import { canTrim, formatTimecode, frameAtX, mainTrackId, moveItems, movingSelections, pullTrimHandle, snapTo } from '../../lib/editorTimeline';
 import { edgeStep, revealOffset } from '../../lib/editorRowsScroll';
+import type { UnseenClips } from '../../lib/editorUnseen';
 import { shortLength, stripTiles, stripWindow, type StripTile, type StripWindow, waveformBars } from '../../lib/timelineStrip';
 import { clipAt, moveClip, type Clip, type Selection, type TextClip, type Timeline, type EditorTrack, type TrackKind } from '../../lib/nativeEditorModel';
 import { studioColors as colors } from '../../theme';
 import { HEADER_MAX_FONT_SCALE } from '../../lib/a11y';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/useReducedMotion';
+import { UnseenStretches, unseenNote, unseenParts } from './EditorUnseenMark';
 import type { RowsScroll } from './useRowsScroll';
 import { styles } from './fullEditorStyles';
 
@@ -28,6 +30,8 @@ type Props = {
     // `plain` is what the block says without pictures, `over` what it says on top of them.
     clipStrip?(mediaId: string, tiles: readonly StripTile[], words: { plain: ReactNode; over: ReactNode }): ReactNode;
     waveforms?: Readonly<Record<string, readonly number[]>>;
+    /** When each clip is not seen in the film. Those stretches are dimmed and say why. */
+    unseen?: UnseenClips;
     // Tapping a track name; the screen decides what that does (remove an empty extra track).
     onTrackPress?(trackId: string): void;
     onToggleTrackMute?(trackId: string): void;
@@ -57,10 +61,12 @@ const EDGE_TICK_MS = 16;
 const SOUND_TOP = CLIP_TOP + CLIP_HEIGHT + 3, SOUND_HEIGHT = 28;
 // Simple view: the track buttons are a fixed column at the left edge and the fixed playhead stands just after them.
 const LEAD = 76;
+// What the name or the length at the start of a clip takes up before a sign fits beside it, and a clip's own padding.
+const NAME_ROOM = 80, LENGTH_ROOM = 68, PADDING = 8;
 // The solid part of a trim handle. The touch area around it is wider (trimHandleWidth).
 const GRIP = 16;
 // Shared, so a missing prop does not look like a new one on every tick.
-const NO_MARKS: readonly AnalysisMark[] = [], NO_RANGES: readonly ClipRangeBand[] = [], NO_WAVEFORMS: NonNullable<Props['waveforms']> = {}, NOTHING_LIFTED: readonly string[] = [];
+const NO_MARKS: readonly AnalysisMark[] = [], NO_RANGES: readonly ClipRangeBand[] = [], NO_WAVEFORMS: NonNullable<Props['waveforms']> = {}, NOTHING_LIFTED: readonly string[] = [], ALL_SEEN: UnseenClips = {};
 const position = (item: Clip | TextClip, ppf: number) => ({ position: 'absolute' as const, left: item.start * ppf, top: CLIP_TOP, width: Math.max(8, item.len * ppf - 2), height: CLIP_HEIGHT });
 
 // Further than iOS lets a finger go before it scrolls by itself, so the two never both move the timeline.
@@ -81,8 +87,8 @@ function Waveform({ id, peaks, start, width, tall, shown, style }: { id: string;
 
 // Playback ticks 30 times a second. Clips, pictures and waveforms do not depend on the playhead, so a tick must not
 // draw them again. `touch` always holds the latest handlers, which do need the playhead.
-const TimelineLanes = memo(function TimelineLanes({ timeline, rows, lifted, finger, selections, ppf, total, centred, viewport, page, clipThumb, clipStrip, waveforms, onSelect, touch }:
-    Pick<Props, 'timeline' | 'selections' | 'ppf' | 'total' | 'clipThumb' | 'clipStrip' | 'onSelect'> & Required<Pick<Props, 'centred' | 'waveforms'>> & { viewport: number; page: number; touch: { readonly current: Touch };
+const TimelineLanes = memo(function TimelineLanes({ timeline, rows, lifted, finger, selections, ppf, total, centred, viewport, page, clipThumb, clipStrip, waveforms, unseen, onSelect, touch }:
+    Pick<Props, 'timeline' | 'selections' | 'ppf' | 'total' | 'clipThumb' | 'clipStrip' | 'onSelect'> & Required<Pick<Props, 'centred' | 'waveforms' | 'unseen'>> & { viewport: number; page: number; touch: { readonly current: Touch };
         /** The clips being held, and how far the finger has taken them. */
         rows: readonly TimelineRow[]; lifted: readonly string[]; finger: Animated.ValueXY }) {
     const emptyTap = useRef<{ x: number; page: number; y: number } | null>(null);
@@ -104,13 +110,16 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, rows, lifted, fing
                     const mediaId = track.kind === 'text' ? undefined : (item as Clip).mediaId;
                     const pictured = track.kind === 'video' && !!mediaId && !!clipStrip;
                     const length = shortLength(item.len, timeline.fps), covered = coveredLabels.has(item.id);
-                    const plain = <View pointerEvents="none" style={[local.clipBody, active && size >= 96 && local.clipBodySelected]}>{pictured || !mediaId || size < 96 ? null : clipThumb?.(mediaId)}
-                        {covered ? null : <View style={local.clipText}><Text style={styles.clipTitle} numberOfLines={1}>{name}</Text><Text style={styles.clipMeta} numberOfLines={1}>{formatTimecode(item.len, timeline.fps)}</Text></View>}</View>;
-                    const over = covered || size < 72 ? null : <View pointerEvents="none" style={[local.clipBody, active && local.clipBodySelected]}><Text testID={`length-${item.id}`} style={local.length} numberOfLines={1}
-                        maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{'clock' in length ? length.clock : t('editorCore.rulerSeconds', { value1: formatNumber(length.seconds, 1) })}</Text></View>;
+                    const dimmed = unseenParts(item, unseen[item.id], ppf, size), note = unseenNote(item, unseen[item.id], track.hidden), word = t(track.hidden ? 'editorSimple.hidden' : 'editorSimple.covered');
+                    const labelled = !covered && (!pictured || size >= 72), grip = active && size >= 72 ? GRIP : 0;
+                    const dim = (room: number) => <UnseenStretches id={item.id} parts={dimmed} word={word} room={labelled ? room + grip : grip} />;
+                    const plain = <>{dim(NAME_ROOM)}<View pointerEvents="none" style={[local.clipBody, active && size >= 96 && local.clipBodySelected]}>{pictured || !mediaId || size < 96 ? null : clipThumb?.(mediaId)}
+                        {covered ? null : <View style={[local.clipText, dimmed.some(({ left }) => left < NAME_ROOM) && { maxWidth: NAME_ROOM - PADDING }]}><Text style={styles.clipTitle} numberOfLines={1}>{name}</Text><Text style={styles.clipMeta} numberOfLines={1}>{formatTimecode(item.len, timeline.fps)}</Text></View>}</View></>;
+                    const over = covered || size < 72 ? dim(0) : <>{dim(LENGTH_ROOM)}<View pointerEvents="none" style={[local.clipBody, active && local.clipBodySelected]}><Text testID={`length-${item.id}`} style={local.length} numberOfLines={1}
+                        maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{'clock' in length ? length.clock : t('editorCore.rulerSeconds', { value1: formatNumber(length.seconds, 1) })}</Text></View></>;
                     return <Animated.View key={item.id} testID={`clip-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), active && styles.clipSelected, lifted.includes(item.id) && carried]}
-                        hitSlop={{ left: Math.max(0, (44 - size) / 2), right: Math.max(0, (44 - size) / 2) }} accessibilityRole="button"
-                        accessibilityLabel={rawText(t('editorCore.clipLabel', { name, track: editorTrackLabel(track), start: formatTimecode(item.start, timeline.fps), duration: formatTimecode(item.len, timeline.fps) }))}
+                        hitSlop={{ left: Math.max(0, (44 - size) / 2), right: Math.max(0, (44 - size) / 2) }} accessible accessibilityRole="button"
+                        accessibilityLabel={rawText([t('editorCore.clipLabel', { name, track: editorTrackLabel(track), start: formatTimecode(item.start, timeline.fps), duration: formatTimecode(item.len, timeline.fps) }), note].filter(Boolean).join('. '))}
                         accessibilityState={{ selected: active }} onAccessibilityTap={() => onSelect(selection)}
                         accessibilityActions={track.locked ? [] : [{ name: 'moveEarlier', label: t('editorCore.moveEarlier') }, { name: 'moveLater', label: t('editorCore.moveLater') }]}
                         onAccessibilityAction={event => { if (['moveEarlier', 'moveLater'].includes(event.nativeEvent.actionName)) touch.current.nudge(selection, event.nativeEvent.actionName === 'moveLater' ? 1 : -1); }}
@@ -150,7 +159,7 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, rows, lifted, fing
 });
 
 export function EditorTimeline({ timeline, selections, ppf, total, frame, playing, snap, ripple, analysisMarks = NO_MARKS, clipRanges = NO_RANGES, onSeek, onSelect, onApply, onViewport, onGestureActive, onTrackPress, onToggleTrackMute, onAddToTrack,
-    clipThumb, clipStrip, waveforms = NO_WAVEFORMS, centred = false, onNewLayer, rowsScroll }: Props) {
+    clipThumb, clipStrip, waveforms = NO_WAVEFORMS, unseen = ALL_SEEN, centred = false, onNewLayer, rowsScroll }: Props) {
     const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
     const gesture = useRef<Gesture | null>(null);
     const sentActive = useRef(false), gestureCallback = useRef(onGestureActive); gestureCallback.current = onGestureActive;
@@ -395,7 +404,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
                         })}
                     </View>
                 </View>
-                <TimelineLanes timeline={drawn} rows={rows} lifted={lifted} finger={finger} selections={selections} ppf={ppf} total={total} centred={centred} viewport={viewport} page={page} clipThumb={clipThumb} clipStrip={clipStrip} waveforms={waveforms} onSelect={onSelect} touch={touch} />
+                <TimelineLanes timeline={drawn} rows={rows} lifted={lifted} finger={finger} selections={selections} ppf={ppf} total={total} centred={centred} viewport={viewport} page={page} clipThumb={clipThumb} clipStrip={clipStrip} waveforms={waveforms} unseen={unseen} onSelect={onSelect} touch={touch} />
                 {ghost ? <View pointerEvents="none" testID="timeline-ghost" style={StyleSheet.absoluteFill}>{ghost.tracks.flatMap(track => ghost[track.kind].filter(item => item.trackId === track.id && item !== clipAt(timeline, { track: track.kind, id: item.id })).map(item => <View key={`${track.id}-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), local.ghost, { top: RULER + landingTop(timeline, rows, ghost, track.id) + CLIP_TOP }]} />))}</View> : null}
                 {centred ? null : <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: frame * ppf, height }]} />}
             </View>
