@@ -2,6 +2,7 @@ import { ApiError, type ApiClient } from './api';
 import { getCacheUser } from './appCache';
 import { aiConsent } from './aiConsentStore';
 import { bestCutSpeechGate } from './bestCutSpeechGate';
+import type { SpeechAnalysis } from './speechCut';
 import { pollSpeech, recoverSpeech, forgetSpeechKey, speechKeyFor, startSpeech, SPEECH_PATH, type SpeechQuote, type SpeechOutcome } from './speechAnalysis';
 import { uploadSource, putFromDisk } from './uploads';
 import type { Media } from './nativeEditorModel';
@@ -12,6 +13,7 @@ export type BestCutClip = { media: Media; duration: number; file?: DeviceFile; s
 export type BestCutPhase = 'ready' | 'uploading' | 'preflight' | 'transcribing' | 'no-speech' | 'complete';
 export type BestCutPrice = { cached: boolean; credits: number; free?: boolean; paidCredits?: number };
 export const BEST_CUT_MAX_SECONDS = BEST_CUT_SOURCE_MAX_SECONDS;
+const TIMELINE_FPS = 30;
 const MIB = 1024 * 1024, BEST_CUT_MAX_MB = 100;
 const SPEECH_SOURCE_MAX_BYTES_PER_SECOND = 8 * 1024 * 1024;
 type SpeechStage = 'queued' | 'transcribing' | 'retrying';
@@ -50,6 +52,12 @@ export function bestCutProgressFraction(clipCount: number, index: number, phase:
     return Math.min(0.95, slotStart + slotSpan * creep);
 }
 
+/** The server may measure a clip a few frames longer than the phone can play. A cut that used them would not compile. */
+export function fitToClip(analysis: SpeechAnalysis, frames: number | undefined): SpeechAnalysis {
+    if (!frames || Math.floor(analysis.duration * TIMELINE_FPS) <= frames) return analysis;
+    const duration = (frames + .5) / TIMELINE_FPS;
+    return { ...analysis, duration, chunks: analysis.chunks.filter(word => word.start < duration).map(word => ({ ...word, end: Math.min(word.end, duration) })) };
+}
 /** The refusal the server gives a file over its upload limit, known before anything is uploaded. Library clips are never uploaded. */
 export function bestCutSizeProblem(size: number | null | undefined): ApiError | null {
     return size && size > BEST_CUT_MAX_MB * MIB ? new ApiError(400, 'source_too_large', { size_mb: Math.round(size / MIB * 10) / 10, max_mb: BEST_CUT_MAX_MB }) : null;
@@ -110,7 +118,7 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
         }
         const quotes = new Map<string, BestCutPrice | 'no-sound'>();
         const quoteClip = async (clip: BestCutClip, index: number, source: BestCutSource): Promise<BestCutPrice | 'no-sound'> => {
-            notify('preflight', index, bestCutProgressFraction(clips.length, index, 'preflight'), prices);
+            notify('preflight', index, bestCutProgressFraction(clips.length, index, 'preflight'), prices.length ? prices : undefined);
             let response: { clips: BestCutPrice[] };
             try {
                 response = await api.request<{ clips: BestCutPrice[] }>(`${SPEECH_PATH}/preflight`, {
@@ -203,7 +211,9 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                 if (result.speech === false) silent.push(clip.media.id);
                 else if (result.analysis) {
                     const mismatch = identity.source.type === 'job' && identity.source.jobId !== result.analysis.assetId;
-                    inputs.push({ mediaId: clip.media.id, analysis: result.analysis, ...(mismatch ? { comparisonBlocked: true } : {}) });
+                    const analysis = fitToClip(result.analysis, clip.media.frames);
+                    // The opening comparison is vetoed per analysis object, so a shortened copy is never offered one.
+                    inputs.push({ mediaId: clip.media.id, analysis, ...(mismatch || analysis !== result.analysis ? { comparisonBlocked: true } : {}) });
                 }
                 else throw new ApiError(200, 'bad_response');
             } catch (error) {

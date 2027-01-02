@@ -1,6 +1,7 @@
 import { buildBestCutPlanResult, validateBestCutPlan, type BestCutInput, type BestCutPreset } from '../src/lib/bestCutPlan';
 import { keepSilentClips, silentReserveSeconds } from '../src/lib/bestCutKeepClips';
 import { bestCutOutputPlans } from '../src/lib/bestCutOutputs';
+import { fitToClip } from '../src/lib/bestCutFlow';
 import { applyBestCut, bestCutBefore } from '../src/lib/applyBestCut';
 
 const clip = (id: string, duration: number) => ({ duration, media: { id, name: id, kind: 'video' as const, frames: Math.floor(duration * 30), hasAudio: true, width: 0, height: 0 } });
@@ -53,9 +54,9 @@ test('a one-word clip is lengthened into silence, never over a word that was cut
     expect(result.plan.ranges.filter(r => r.mediaId === 'word')).toHaveLength(1);
     expect(range.from).toBeGreaterThanOrEqual(39); // the cut word ends at 1.3 s
 });
-test('a clip the server measures slightly longer than the phone does still compiles', () => {
-    const clips = [clip('word', 1.5), clip('quiet', 5)];
-    const result = film(clips, [spoken('word', 1.54, [.3])]);
+test.each([[.3], [1.15]])('a clip the server measures slightly longer than the phone does still compiles (word at %s s)', start => {
+    const clips = [clip('word', 1.5), clip('quiet', 5)], heard = spoken('word', 1.54, [start]);
+    const result = film(clips, [{ ...heard, analysis: fitToClip({ ...heard.analysis, chunks: [{ start, end: start + .38, text: 'hello' }] }, 45) }]);
     expect(applyBestCut(bestCutBefore(clips.map(c => c.media)), result.plan, result.inputs)).not.toBeNull();
 });
 test('a script that swaps two clips keeps the clip without speech behind the clip it followed', () => {

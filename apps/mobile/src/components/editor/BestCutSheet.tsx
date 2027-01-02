@@ -163,7 +163,7 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
             if (!live()) return;
         }
         if (next.length > clips.length) editClips(next);
-        setSkipped(current => [...stillSkipped(current, []), ...left]);
+        setSkipped(current => [...current.filter(item => !item.picked), ...left]);
     }
     const pickedName = (asset: LocalVideo) => String(asset.name || t('bestCut.camera')).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60) || t('bestCut.camera');
     async function importVideo(asset: LocalVideo, next: BestCutClip[]) {
