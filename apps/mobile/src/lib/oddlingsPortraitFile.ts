@@ -1,7 +1,7 @@
 // Oddling pictures as bytes on the phone: downloaded once into the cache, then read from there. Used by the moving cast
 // portrait and by the live preview of the builder.
 import { Directory, File, Paths } from 'expo-file-system';
-import { STAGE_DIR, STAGE_LAYERS } from '../../../../app/veyrnox/_lib/oddlingStageLayers.js';
+import { STAGE_LAYERS, stagePath } from '../../../../app/veyrnox/_lib/oddlingStageLayers.js';
 import { findOddling, PORTRAIT_HOST, portraitUrl } from './oddlings';
 import { isWebp, PORTRAIT_BYTES_MAX } from './oddlingsPuppet';
 
@@ -30,6 +30,6 @@ export async function portraitBytesFor(id: string): Promise<Uint8Array | null> {
 /** One layer of the live preview. The file name carries the art version, so new pictures never meet old positions. */
 export async function stageLayerBytes(id: string): Promise<Uint8Array | null> {
     if (!Object.hasOwn(STAGE_LAYERS, id)) return null;
-    const path = `${STAGE_DIR}${id}.webp`;
+    const path = stagePath(id);
     return cachedWebp(path.replace('/oddlings/', '').replace(/\//g, '-'), `${PORTRAIT_HOST}${path}`);
 }

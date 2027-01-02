@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ODDLING_ARCHETYPES } from '../../../app/veyrnox/_lib/character.js';
-import { STAGE_DIR, STAGE_LAYERS } from '../../../app/veyrnox/_lib/oddlingStageLayers.js';
+import { STAGE_LAYERS, stagePath } from '../../../app/veyrnox/_lib/oddlingStageLayers.js';
 import type { StageFocus, StageScene } from '../src/lib/oddlings/stageNative';
 
 const mockBytes = jest.fn();
@@ -11,7 +11,7 @@ jest.mock('../src/lib/oddlingsPortraitFile', () => ({ stageLayerBytes: (id: stri
 jest.mock('@shopify/react-native-skia', () => ({ ...require('@shopify/react-native-skia/lib/commonjs/skia/types'), get Skia() { return mockApi.Skia; } }));
 
 const WIDTH = 220, HEIGHT = 330;
-const layerFile = (id: string) => new Uint8Array(readFileSync(resolve(__dirname, `../../../public${STAGE_DIR}${id}.webp`)));
+const layerFile = (id: string) => new Uint8Array(readFileSync(resolve(__dirname, `../../../public${stagePath(id)}`)));
 let prepareStage: (picks: Record<string, string>) => Promise<StageScene>;
 
 beforeAll(async () => {

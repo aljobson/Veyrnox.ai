@@ -45,7 +45,7 @@ export function StemList({ api, jobId, stems, onReady }: { onReady?: () => void;
                     <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('stems.share', { stem: t(`stem.${s}`) }))} disabled={!!busy} onPress={() => act(s, 'share')} label={t('stems.share', { stem: t(`stem.${s}`) })} icon="externalLink" iconOnly />
                 </Card>
             ))}
-            {playing && <InlineMedia onReady={onReady} key={playing.url} url={playing.url} audio label={t('stems.play', { stem: t(`stem.${playing.stem}`) })} />}
+            {playing && <InlineMedia onReady={onReady} key={playing.url} url={playing.url} renew={async () => (await mediaApi(api).getAsset(jobId, playing.stem)).url} audio label={t('stems.play', { stem: t(`stem.${playing.stem}`) })} />}
             {error ? <Text variant="body" tone="danger" style={styles.error} accessibilityLiveRegion="polite">{t('stems.error')}</Text> : null}
         </View>
     );
