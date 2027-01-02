@@ -1,4 +1,5 @@
 import { test, expect, installProductFixtures, SYNTHETIC_READY_TEMPLATE_CATALOG } from './fixtures/authenticated-product.mjs';
+import { LOCALES } from '../lib/i18n/locales.mjs';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 async function fixtureFor(page, options = {}) {
@@ -123,6 +124,21 @@ test('Oddling passport save/load and styling remix preserve the local character 
   await page.getByRole('button', { name: 'Load and edit', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Synthetic QA character');
   expect(writes(fixture)).toEqual([]);
+});
+
+test('Oddling headline is never wider than its column, in any language', async ({ page }, testInfo) => {
+  const titles = await Promise.all(LOCALES.map(async ({ code }) => [code, (await import(`../lib/i18n/messages/app/${code}/oddlings.mjs`)).default['app.oddlings.libraryTitle']]));
+  const fixture = await fixtureFor(page);
+  await open(fixture, page, '/app/oddlings', new Map(titles).get('en'));
+  const headline = page.getByRole('heading', { level: 1 });
+  // From 1280 the builder takes 740px, so the headline's column is at its narrowest there, not on the smallest window.
+  const cutOff = [];
+  for (const width of testInfo.project.use.isMobile ? [320, 390] : [1024, 1280, 1366, 1440, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    const codes = await headline.evaluate((heading, rows) => rows.filter(([, title]) => { heading.textContent = title; return heading.scrollWidth > heading.clientWidth; }).map(([code]) => code), titles);
+    cutOff.push(...codes.map(code => `${code} at ${width}px`));
+  }
+  expect(cutOff).toEqual([]);
 });
 
 test('Library empty inventory supports all type/state/favourite filters and remembers grid/list preference', async ({ page }) => {
