@@ -1,19 +1,23 @@
 import { sequenceTransitionAfter } from '../../../../app/veyrnox/_lib/editorSequence.mjs';
 import { MOMENT, cutToFit, inStep, isEffect, mayBeVoice, speakingSounds, stopsWithAnother, type Waveforms } from './editorSounds';
 import { trimItem } from './editorTimeline';
-import { end, heldBy, range, shownClips, uncoveredStretches, type Stretch, type UnseenClips } from './editorUnseen';
+import { end, heldBy, range, shownClips, uncoveredStretches, type Span, type Stretch, type UnseenClips } from './editorUnseen';
 import { clipAt, pruneEmptiedExtraTracks, type Clip, type Selection, type TextClip, type Timeline, type TrackKind } from './nativeEditorModel';
 
 type Item = Clip | TextClip;
-type Sounds = { /** By sound that has to keep its time: from how many frames on its end keeps a stretch open. */ readonly bound: ReadonlyMap<string, number>; /** Those that were cut to fit, and can be cut again. */ readonly music: ReadonlySet<string> };
+export type Sounds = { /** By sound that has to keep its time: from how many frames on its end keeps a stretch open. */ readonly bound: ReadonlyMap<string, number>; /** Those that were cut to fit, and can be cut again. */ readonly music: ReadonlySet<string>;
+    /** Those that belong to a cut or a moment, and may be heard or seen with anything. */ readonly effects: ReadonlySet<string> };
 /** Two seconds, the longest dissolve. */
 const LONGEST_DISSOLVE = 60;
 
-const shared = (item: Item, { from, to }: Stretch) => Math.max(0, Math.min(end(item), to) - Math.max(item.start, from));
-const total = (stretches: readonly Stretch[]) => stretches.reduce((sum, { from, to }) => sum + to - from, 0);
+export const shared = (item: Span, { from, to }: Stretch) => Math.max(0, Math.min(end(item), to) - Math.max(item.start, from));
+export const total = (stretches: readonly Stretch[]) => stretches.reduce((sum, { from, to }) => sum + to - from, 0);
 const moved = <T extends Item>(item: T | null, start: number): T | null => item && { ...item, start };
 /** Whether an item was put on these stretches and nowhere else, give or take half a second and never more than this part of it. */
-const liesOn = (item: Item, stretches: readonly Stretch[], part: number) => item.len - stretches.reduce((sum, stretch) => sum + shared(item, stretch), 0) < Math.min(MOMENT, item.len / part);
+export const liesOn = (item: Item, stretches: readonly Stretch[], part: number) => item.len - stretches.reduce((sum, stretch) => sum + shared(item, stretch), 0) < Math.min(MOMENT, item.len / part);
+
+/** A picture that can be shown for any time without harm. One that was cut out is made for its own length. */
+export const isStill = (timeline: Timeline, clip: Clip) => ['image', 'graphic'].includes(String(timeline.media[clip.mediaId ?? '']?.kind)) && !clip.semanticMask;
 
 /** The item without its first and last frames. Null when nothing of it is left. */
 function shortened<T extends Item>(timeline: Timeline, kind: TrackKind, item: T, head: number, tail: number): T | null {
@@ -25,27 +29,32 @@ function shortened<T extends Item>(timeline: Timeline, kind: TrackKind, item: T,
 }
 
 /** Sound that was taken out of a picture, and a voice, are bound: cutting or moving either would put it out of step. The first runs on under the dissolve after its picture. */
-function soundsLeft(timeline: Timeline, left: Timeline, waveforms: Waveforms): Sounds {
-    const speaks = speakingSounds(timeline, waveforms), locked = heldBy(timeline, 'locked');
+export function soundsLeft(timeline: Timeline, left: Timeline, speaks: ReadonlySet<string>): Sounds {
+    const locked = heldBy(timeline, 'locked');
     const dissolves = (sound: Clip) => timeline.video.filter(clip => inStep(sound, clip)).map(clip => sequenceTransitionAfter(timeline, clip));
     const bound = new Map(timeline.audio.filter(({ id }) => speaks.has(id)).map(sound => [sound.id, Math.max(MOMENT, ...dissolves(sound).map(frames => frames + 1))]));
-    return { bound, music: new Set(left.audio.filter(sound => !locked(sound) && !bound.has(sound.id) && cutToFit(timeline, sound, left.audio)).map(({ id }) => id)) };
+    return { bound, music: new Set(left.audio.filter(sound => !locked(sound) && !bound.has(sound.id) && cutToFit(timeline, sound, left.audio)).map(({ id }) => id)),
+        effects: new Set(timeline.audio.filter(sound => !bound.has(sound.id) && isEffect(timeline, sound)).map(({ id }) => id)) };
 }
 
 /**
- * Where nothing is left once these clips are gone. Words on a deleted picture go with it. Anything else that was put there keeps its time,
+ * Where nothing is left once these clips are gone or shorter. Words on a deleted picture go with it. Anything else that was put there keeps its time,
  * except what can give up some without harm: a still picture in front that is also seen elsewhere, such as a logo, and music that plays through.
  */
-function emptied(timeline: Timeline, left: Timeline, unseen: UnseenClips, { bound }: Sounds): Stretch[] {
-    const gone = <T extends Item>(items: readonly T[], kept: readonly T[]) => items.filter(({ id }) => !kept.some(item => item.id === id));
-    const pictures = gone(shownClips(timeline), left.video), sounds = gone(timeline.audio, left.audio), picturesWere = uncoveredStretches(pictures.map(range), []);
+function emptied(timeline: Timeline, left: Timeline, unseen: UnseenClips, { bound, music }: Sounds): Stretch[] {
+    const given = shownClips(timeline).flatMap(clip => uncoveredStretches([range(clip)], left.video.filter(({ id }) => id === clip.id).map(range)).map(stretch => ({ clip, stretch })));
+    const sounds = timeline.audio.filter(({ id }) => !left.audio.some(sound => sound.id === id)), picturesWere = uncoveredStretches(given.map(({ clip }) => range(clip)), []);
     const row = ({ trackId }: Item) => timeline.tracks.findIndex(({ id }) => id === trackId), locked = heldBy(timeline, 'locked');
-    const still = (clip: Clip) => ['image', 'graphic'].includes(String(timeline.media[clip.mediaId ?? '']?.kind)) && !clip.semanticMask && !liesOn(clip, picturesWere, 2);
+    const still = (clip: Clip) => isStill(timeline, clip) && !liesOn(clip, picturesWere, 2);
     // An effect across a cut belongs to the cut.
     const keepsOpen = (sound: Clip, stretch: Stretch) => shared(sound, stretch) >= Math.min(sound.start < stretch.from ? bound.get(sound.id)! : MOMENT, stretch.to - stretch.from);
-    const heardOn = (stretch: Stretch) => left.audio.filter(sound => liesOn(sound, uncoveredStretches([...picturesWere, stretch], []), 4) || bound.has(sound.id) && keepsOpen(sound, stretch));
-    const underPictures = pictures.flatMap(clip => uncoveredStretches([range(clip)],
-        [...left.video.filter(other => !(row(other) > row(clip) && still(other))).map(range), ...(unseen[clip.id] ?? []), ...heardOn(range(clip)).map(range)]));
+    const shorter = given.some(({ clip }) => left.video.some(({ id }) => id === clip.id)), goesWithShorter = (sound: Clip) => shorter && music.has(sound.id);
+    const putOn = (sound: Clip, stretch: Stretch) => !goesWithShorter(sound) && liesOn(sound, uncoveredStretches([...picturesWere, stretch], []), 4);
+    const runsOn = (sound: Clip, { from }: Stretch) => end(sound) - from < (bound.get(sound.id) ?? MOMENT);
+    const heardOn = (stretch: Stretch) => left.audio.filter(sound => putOn(sound, stretch) || bound.has(sound.id) && keepsOpen(sound, stretch));
+    const underPictures = (heard: (stretch: Stretch) => readonly Clip[]) => given.flatMap(({ clip, stretch }) => uncoveredStretches([stretch],
+        [...left.video.filter(other => !(row(other) > row(clip) && still(other))).map(range), ...(unseen[clip.id] ?? []), ...heard(stretch).map(range)]));
+    const untilRunOn = shorter ? underPictures(stretch => heardOn(stretch).filter(sound => !runsOn(sound, stretch))) : [];
     // An older gap closes with the last sound on it, and until then by what a deleted sound took. One that also played elsewhere leaves it alone.
     const gaps = uncoveredStretches([{ from: 0, to: Math.max(...shownClips(left).map(end)) }], [...timeline.video, ...left.text].map(range));
     const underSounds = sounds.flatMap(sound => {
@@ -54,11 +63,12 @@ function emptied(timeline: Timeline, left: Timeline, unseen: UnseenClips, { boun
     });
     // Nothing on a locked row can follow, and then the film would be out of step with it.
     const lastLocked = Math.max(0, ...[...left.video, ...left.audio, ...left.text].filter(locked).map(end));
-    return [underPictures, underSounds].flatMap(stretches => uncoveredStretches(stretches, [])).filter(({ from }) => from >= lastLocked);
+    const surestFirst = [underPictures(heardOn), untilRunOn, underSounds];
+    return surestFirst.flatMap(stretches => uncoveredStretches(stretches, [])).filter(({ from }) => from >= lastLocked);
 }
 
 /** What closing these stretches does to the film's time. */
-function closing(holes: readonly Stretch[]) {
+export function closing(holes: readonly Stretch[]) {
     const at = (frame: number) => frame - holes.reduce((sum, { from, to }) => sum + Math.max(0, Math.min(frame, to) - from), 0);
     return { /** Where a frame goes. */ at, /** How much of an item lies on the stretches. */ lost: (item: Item) => item.len - (at(end(item)) - at(item.start)),
         /** How much of its start does. */ early: ({ start }: Item) => (holes.find(({ from, to }) => from <= start && start < to)?.to ?? start) - start };
@@ -74,8 +84,8 @@ function endMusic(before: Timeline, after: Timeline, music: ReadonlySet<string>)
 }
 
 /** The sounds once the film has closed up. Music gives way, and any other sound stays whole: null when it has no room for that. */
-function soundsAfter(timeline: Timeline, left: Timeline, { bound, music }: Sounds, { at, lost, early }: ReturnType<typeof closing>, seen: { readonly before: number; readonly now: number }): (Clip | null)[] {
-    const effect = (sound: Clip) => !bound.has(sound.id) && isEffect(timeline, sound);
+function soundsAfter(timeline: Timeline, left: Timeline, { bound, music, effects }: Sounds, { at, lost, early }: ReturnType<typeof closing>, seen: { readonly before: number; readonly now: number }): (Clip | null)[] {
+    const effect = ({ id }: Clip) => effects.has(id);
     // One that begins just before what it belongs to still does, and an effect across a cut stays on that cut. Only a voice may begin before the film does, and loses that moment.
     const startOf = (sound: Clip) => Math.max(at(sound.start) - (early(sound) < (effect(sound) ? sound.len : MOMENT) ? early(sound) : 0), bound.has(sound.id) ? -Infinity : 0), whole = (sound: Clip) => startOf(sound) + sound.len;
     /** Where a later sound begins. They may lie over each other for as long as they did, and an effect over anything. */
@@ -108,8 +118,8 @@ function closeUp(timeline: Timeline, left: Timeline, holes: readonly Stretch[], 
 }
 
 /** Whether closing puts a voice over something that it did not lie over in the film as it stands, for longer than it may run on. An effect may play over anything. */
-function talksOver(timeline: Timeline, open: Timeline, closed: Timeline, { bound }: Sounds): boolean {
-    const items = ({ video, audio }: Timeline) => [...video, ...audio.filter(sound => bound.has(sound.id) || !isEffect(timeline, sound))], was = new Map(items(open).map(item => [item.id, item])), now = items(closed);
+function talksOver(open: Timeline, closed: Timeline, { bound, effects }: Sounds): boolean {
+    const items = ({ video, audio }: Timeline) => [...video, ...audio].filter(({ id }) => !effects.has(id)), was = new Map(items(open).map(item => [item.id, item])), now = items(closed);
     const over = (a: Clip, b: Clip) => shared(a, range(b)), mayRunOn = ({ id }: Clip) => bound.get(id) ?? 0;
     return closed.audio.some(sound => bound.has(sound.id) && now.some(other => other !== sound && over(sound, other) - over(was.get(sound.id)!, was.get(other.id)!) >= Math.max(mayRunOn(sound), mayRunOn(other))));
 }
@@ -133,7 +143,17 @@ export function deletedWith(timeline: Timeline, targets: readonly Selection[]): 
         .filter(({ behindSubject, id }) => !!behindSubject && gone.has(behindSubject) && !gone.has(id)).map(({ id }) => ({ track, id })))];
 }
 
-type Closing = { readonly unseen: UnseenClips; readonly waveforms: Waveforms; /** Whether the project could be saved with this film. */ readonly accepts: (timeline: Timeline) => boolean };
+/** Closes the stretches where nothing is left, except where that would harm a sound or make a film that cannot be saved. `finished` completes the film once these stretches are out of it. */
+export function closeEmptied(timeline: Timeline, left: Timeline, sounds: Sounds, { unseen, accepts }: Omit<Closing, 'waveforms'>, finished: (film: Timeline, stretches: readonly Stretch[]) => Timeline) {
+    const open = finished(left, []);
+    const filmWithout = (stretches: readonly Stretch[]) => { const closed = closeUp(timeline, left, stretches, sounds), film = closed && finished(closed, stretches); return film && accepts(film) && !talksOver(open, film, sounds) ? film : null; };
+    return emptied(timeline, left, unseen, sounds).reduce<{ readonly stretches: readonly Stretch[]; readonly film: Timeline }>((best, hole) => {
+        const stretches = uncoveredStretches([...best.stretches, hole], []), film = filmWithout(stretches);
+        return film ? { stretches, film } : best;
+    }, { stretches: [], film: open });
+}
+
+export type Closing = { readonly unseen: UnseenClips; readonly waveforms: Waveforms; /** Whether the project could be saved with this film. */ readonly accepts: (timeline: Timeline) => boolean };
 
 /**
  * Deletes clips and closes the film up where nothing is left, as one change. Where something else is left, and where closing would harm a sound
@@ -143,14 +163,8 @@ export function removeAndClose(timeline: Timeline, targets: readonly Selection[]
     const all = deletedWith(timeline, targets), rows = [...timeline.video, ...timeline.audio, ...timeline.text].map(({ trackId }) => trackId);
     const frozen = all.filter(target => clipAt(timeline, target)?.freezeFrame !== undefined), dropped = new Set(all.filter(target => !frozen.includes(target)).map(({ id }) => id));
     const kept = ({ id }: { id: string }) => !dropped.has(id), left: Timeline = { ...timeline, video: timeline.video.filter(kept), audio: timeline.audio.filter(kept), text: timeline.text.filter(kept) };
-    const sounds = soundsLeft(timeline, left, waveforms), holes = shownClips(left).some(({ id }) => !frozen.some(target => target.id === id)) ? emptied(timeline, left, unseen, sounds) : [];
-    const finished = (film: Timeline) => pruneEmptiedExtraTracks(frozen.reduce((before, { id }) => giveBack(before, id, sounds), film), rows), open = finished(left);
-    const filmWithout = (stretches: readonly Stretch[]) => { const closed = closeUp(timeline, left, uncoveredStretches(stretches, []), sounds), film = closed && finished(closed); return film && accepts(film) && !talksOver(timeline, open, film, sounds) ? film : null; };
-    // A stretch that has to stay does not hold back the others.
-    return holes.reduce<{ stretches: readonly Stretch[]; film: Timeline }>((best, hole) => {
-        const stretches = [...best.stretches, hole], film = filmWithout(stretches);
-        return film ? { stretches, film } : best;
-    }, { stretches: [], film: open }).film;
+    const sounds = soundsLeft(timeline, left, speakingSounds(timeline, waveforms)), finished = (film: Timeline) => pruneEmptiedExtraTracks(frozen.reduce((before, { id }) => giveBack(before, id, sounds), film), rows);
+    return shownClips(left).some(({ id }) => !frozen.some(target => target.id === id)) ? closeEmptied(timeline, left, sounds, { unseen, accepts }, finished).film : finished(left);
 }
 
 /** Whether a delete shortened a sound that may be a voice. That music stops with a shorter film is what anyone expects, so it is not worth a notice. */

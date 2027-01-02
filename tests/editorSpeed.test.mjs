@@ -35,3 +35,11 @@ test('speed state persists; unbounded or malformed source mapping is rejected',(
     for(const c of [{reverse:1},{speedCurve:[{frame:0,rate:0},{frame:30,rate:1}]},{speedCurve:[{frame:0,rate:1},{frame:0,rate:2}]},{freezeFrame:Infinity}])assert.notEqual(speedProblem(c),null);
     assert.match(setSequenceSpeedCurve(fixture(),'video','v1',[{position:0,rate:1},{position:0,rate:2}]).error,/ordered/);
 });
+test('a reversed ramp that reaches the first frame of its file can be split and trimmed; one that begins before it is still refused',()=>{
+    const backwards=(frames,c)=>{const tl=fixture();return ok({...tl,media:{source:{...tl.media.source,frames}},video:[{...tl.video[0],reverse:true,...c}]});};
+    const ramp=backwards(400,{start:899,in:396.58211558328054,len:211,speedCurve:[{frame:-1,rate:1.7051217954605817},{frame:104.5,rate:1.8474019630346445},{frame:210,rate:2.150556016713381}]});
+    const split=ok(splitSequenceClip(ramp,'video','v1',956));assert.deepEqual(split.video.map(c=>[c.start,c.len]),[[899,57],[956,154]]);
+    const hill=backwards(2400,{start:249,in:1070.2592090896947,len:663,speedCurve:[{frame:-163,rate:1.4032305732369421},{frame:255,rate:2.2995767048094424},{frame:673,rate:.35084969997406007}]});
+    const trim=ok(trimSequence(ok(trimSequence(hill,'video','v1','out',10)),'video','v1','in',-7));assert.deepEqual([trim.video[0].start,trim.video[0].len],[242,680]);
+    assert.equal(validateSequence({...ramp,video:[{...ramp.video[0],in:ramp.video[0].in-.001}]}),'A clip range or volume is invalid.');
+});
