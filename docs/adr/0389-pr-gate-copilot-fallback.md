@@ -75,3 +75,23 @@ Consequences:
   saved. The job says so, and tells that apart from a plan limit and an expired token.
 - The token is a person's and lasts one year. The reviewer loads no settings or hooks
   from the checkout, and a token in its text is removed before the comment is posted.
+
+## Amendment 2: the scheduled Claude jobs use the plan as well (2027-01-02)
+
+On 2027-01-02 the daily triage and the nightly QA bot failed at their first call to
+Claude, as `pr gate` had the day before. `agent fixer` uses the same key. The owner
+chose to run all three on the Claude plan.
+
+- **`agent daily`, `agent fixer` and `nightly qa bot` get `CLAUDE_CODE_OAUTH_TOKEN`
+  only.** They were given the paid `ANTHROPIC_API_KEY` too, and Claude Code uses the
+  key when both are present. Without the token they skip with a notice, as before.
+- **Only PR-Agent still uses the paid key**, and it runs only when asked.
+- A login is removed from the issues that these jobs file and from the fixer's
+  summary, and a patch that holds one is not published. The repository is public.
+
+Consequences:
+
+- The jobs work only once a token from the plan's account is saved. The one saved now
+  bills API credits (amendment 1).
+- They count against the plan's usage limit, which the owner's own sessions share.
+- The token lasts one year. When it expires, all four jobs stop together.

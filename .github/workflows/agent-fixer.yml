@@ -16,7 +16,9 @@ name: agent fixer
 # Bots open the PR and never merge it. A human reviews and merges; the `ai-review`
 # label asks `pr gate` for a review.
 #
-# Needs CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY. For CI to start on
+# Needs CLAUDE_CODE_OAUTH_TOKEN, made with `claude setup-token` on the account that has
+# the Claude plan. Never pass the paid Anthropic key as well: it would be used instead
+# of the plan (ADR-0389 amendment 2). For CI to start on
 # the PR, add a fine-grained token (contents + pull requests write) as
 # the secret AGENT_PUSH_TOKEN: PRs opened with GITHUB_TOKEN do not start
 # workflows. Without it the PR still opens, but checks do not run.
@@ -65,13 +67,12 @@ jobs:
       - name: Check credentials
         id: key
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
-          if [ -n "$ANTHROPIC_API_KEY$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::agent fixer skipped: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY"
+            echo "::notice::agent fixer skipped: set CLAUDE_CODE_OAUTH_TOKEN"
           fi
 
       - name: Save the issue for the model to read
@@ -85,7 +86,6 @@ jobs:
         if: steps.key.outputs.present == 'true'
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           allowed_bots: 'github-actions,claude'
@@ -112,9 +112,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          printf '%s' "$RESULT" > out/result.json
+          # The repository is public, and log masking does not cover an artifact, an issue or a PR.
+          printf '%s' "$RESULT" | sed -E 's/sk-ant-[A-Za-z0-9_-]{20,}/[removed]/g' > out/result.json
           git add -A
           git diff --cached --binary > out/fix.patch
+          if grep -qE 'sk-ant-oat[0-9]+-[A-Za-z0-9_-]{20,}' out/fix.patch; then echo "::error::the patch contains a Claude login"; exit 1; fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

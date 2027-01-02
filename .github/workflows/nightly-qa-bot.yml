@@ -9,7 +9,9 @@ name: nightly qa bot
 # run nightly; this adds the model-switching run and the file-and-fix loop.
 #
 # Needs E2E_EMAIL and E2E_PASSWORD (a confirmed staging account) and
-# CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY. Missing secrets skip with a notice.
+# CLAUDE_CODE_OAUTH_TOKEN, made with `claude setup-token` on the account that has the
+# Claude plan. Never pass the paid Anthropic key as well: it would be used instead of
+# the plan (ADR-0389 amendment 2). Missing secrets skip with a notice.
 # Security findings are never filed: this repository is public, so the issue
 # would disclose them. The run stays red and the daily alert triage reports it.
 
@@ -44,7 +46,6 @@ jobs:
         env:
           E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           if [ -z "$E2E_EMAIL" ] || [ -z "$E2E_PASSWORD" ]; then
@@ -52,7 +53,7 @@ jobs:
             exit 0
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
-          [ -n "$ANTHROPIC_API_KEY$CLAUDE_CODE_OAUTH_TOKEN" ] && echo "claude=true" >> "$GITHUB_OUTPUT" || true
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] && echo "claude=true" >> "$GITHUB_OUTPUT" || true
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.key.outputs.run == 'true'
@@ -87,7 +88,6 @@ jobs:
         if: steps.pw.outcome == 'failure' && steps.key.outputs.claude == 'true'
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           display_report: 'false'
@@ -113,6 +113,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+          # The repository is public, and log masking does not cover an issue.
+          RESULT=$(sed -E 's/sk-ant-[A-Za-z0-9_-]{20,}/[removed]/g' <<<"$RESULT")
           risk=$(jq -r '.risk' <<<"$RESULT")
           title="[qa-bot] $(jq -r '.title' <<<"$RESULT" | tr -d '\r\n' | cut -c1-120)"
           case "$risk" in
