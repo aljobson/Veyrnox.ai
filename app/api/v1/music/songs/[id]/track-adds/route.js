@@ -23,7 +23,8 @@ export async function POST(request, { params }) {
     if (!context?.ok) return reply({ error: publicMusicError(context?.code) }, musicRpcStatus(context?.code));
     if (context.idempotent) return reply({ request_id: context.request_id, upload_job_id: context.upload_job_id, track_job_id: context.track_job_id, state: context.state, idempotent: true });
     const inspected = await inspectStoredSource(context.r2_key, { contentType: context.mime_type, field: 'audio_url' }, r2cfg);
-    if (!inspected.ok || Math.abs(Number(inspected.seconds) - Number(context.source_duration_seconds)) > 0.05 || Number(inspected.sizeBytes) !== Number(context.source_size_bytes)) return reply({ error: 'revision_conflict' }, 409);
+    if (!inspected.ok || !Number.isFinite(inspected.seconds)) return reply({ error: 'source_unavailable' }, 400);
+    if (Math.abs(Number(inspected.seconds) - Number(context.source_duration_seconds)) > 0.05 || Number(inspected.sizeBytes) !== Number(context.source_size_bytes)) return reply({ error: 'revision_conflict' }, 409);
     const result = await rpc('music_submit_track_add_request', { p_auth_id: authId, p_song_id: id, p_quote_id: input.quoteId, p_idempotency_key: input.idempotencyKey, p_source_audio_url: inspected.url }, cfg);
     if (!result?.ok) { const status = musicRpcStatus(result?.code); return reply({ error: publicMusicError(result?.code) }, status, status === 429 || status === 503 ? { 'Retry-After': String(result.retry_after_seconds || 60) } : {}); }
     try { publishFalDispatchWakeup(result.upload_job_id); } catch { console.error('[music/track-adds] dispatch wakeup unavailable:', result.upload_job_id); }

@@ -38,7 +38,8 @@ export async function POST(request, { params }) {
         const inspected = await inspectStoredSource(context.r2_key, {
             contentType: context.mime_type, field: 'audio_url',
         }, r2cfg);
-        if (!inspected.ok || Math.abs(Number(inspected.seconds) - Number(context.source_duration_seconds)) > 0.05) {
+        if (!inspected.ok || !Number.isFinite(inspected.seconds)) return reply({ error: 'source_unavailable' }, 400);
+        if (Math.abs(Number(inspected.seconds) - Number(context.source_duration_seconds)) > 0.05) {
             return reply({ error: 'revision_conflict' }, 409);
         }
         const result = await rpc('music_submit_target_stem_request', {

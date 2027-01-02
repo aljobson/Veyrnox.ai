@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { gatewayFetch } from '../../_lib/gateway';
 import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
+import { MusicOrderNotice } from './MusicOrderNotice';
+import { useMusicOrder } from './useMusicOrder';
 
 const TERMINAL = new Set(['succeeded', 'partial', 'failed', 'refunded']);
 
@@ -14,17 +16,17 @@ function friendlyError(reason) {
   if (reason?.code === 'source_duration_invalid') return 'Extend supports owned audio up to two minutes in this staged contract.';
   if (reason?.code === 'revision_conflict' || reason?.code === 'source_changed') return 'The source version changed. Close this dialog and reopen Extend from the current version.';
   if (reason?.code === 'insufficient_balance') return 'There are not enough credits for both continuations.';
-  return 'The Extend request could not be completed. No unconfirmed spend was made.';
+  return 'The Extend request could not be completed. Try again in a moment.';
 }
 
 export function MusicExtendDialog({ song, onClose, onSaved }) {
   const guard = usePaidPress();
   const closeRef = useRef(null);
-  const attemptRef = useRef(null);
   const [prompt, setPrompt] = useState('Continue the instrumental naturally while preserving its tempo, key, and production character');
   const [rights, setRights] = useState(false);
   const [quote, setQuote] = useState(null);
   const [generation, setGeneration] = useState(null);
+  const order = useMusicOrder({ tool: 'extend', songId: song.id, path: `/music/songs/${song.id}/extends` });
   const registerCelebration = useMusicCelebrations(generation ? [generation] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -67,20 +69,14 @@ export function MusicExtendDialog({ song, onClose, onSaved }) {
   }
 
   async function confirm() {
-    if (busy || !quote?.quote_id) return;
+    if (busy) return;
     setBusy(true); setError('');
-    const key = attemptRef.current || `extend.${crypto.randomUUID()}`;
-    attemptRef.current = key;
     try {
-      const accepted = await gatewayFetch(`/music/songs/${song.id}/extends`, {
-        method: 'POST',
-        body: JSON.stringify({ quote_id: quote.quote_id, idempotency_key: key }),
-      });
-      registerCelebration(accepted, quote.total_credits);
-      attemptRef.current = null;
-      setGeneration({ id: accepted.generation_id, state: accepted.state, candidates: accepted.candidates });
-      await refresh(accepted.generation_id);
-    } catch (reason) { setError(friendlyError(reason)); }
+      const accepted = await order.send(quote, prompt.trim());
+      if (!accepted) return;
+      registerCelebration(accepted, quote?.total_credits);
+      setGeneration({ id: accepted.generation_id, state: 'queued', candidates: accepted.candidates });
+    } catch (reason) { setQuote(null); setError(friendlyError(reason)); }
     finally { setBusy(false); }
   }
 
@@ -100,8 +96,9 @@ export function MusicExtendDialog({ song, onClose, onSaved }) {
         </div>
         <p className="mt-4 text-sm leading-6 text-vx-fg-muted">Append 30 instrumental seconds to this exact private version. Two continuations are created as separate branches; the source remains recoverable.</p>
         <p className="mt-3 rounded-2xl border border-vx-border bg-vx-base p-3 text-sm text-vx-fg-muted">This contract extends only the tail. It does not replace the ending, prepend audio, or promise a seamless transition before live provider acceptance.</p>
-        {!generation ? (
-          <form onSubmit={requestQuote} className="mt-6 space-y-5">
+        <MusicOrderNotice order={order} busy={busy} onSend={confirm} />
+        {order.lost ? null : !generation ? (
+          <form onSubmit={requestQuote} className="mt-6"><fieldset disabled={busy} className="min-w-0 space-y-5">
             <label className="block text-sm font-bold">Continuation direction<textarea aria-label="Continuation direction" value={prompt} onChange={(event) => { setPrompt(event.target.value); setQuote(null); }} maxLength={500} rows={4} className="mt-2 w-full rounded-2xl border border-vx-border bg-vx-base p-3 font-normal" /></label>
             <label className="flex items-start gap-3 rounded-2xl border border-vx-border bg-vx-base p-4 text-sm"><input type="checkbox" checked={rights} onChange={(event) => { setRights(event.target.checked); setQuote(null); }} className="mt-1 size-4" /><span><strong className="block text-vx-fg">I own or have permission to extend this recording.</strong><span className="mt-1 block leading-5 text-vx-fg-muted">The attestation is frozen with this exact source version and quote.</span></span></label>
             {!quote ? <button type="submit" disabled={busy || !prompt.trim() || !rights} className="min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Measuring source and quoting…' : 'Review exact Extend quote'}</button> : (
@@ -111,7 +108,7 @@ export function MusicExtendDialog({ song, onClose, onSaved }) {
                 <button type="button" onClick={guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, confirm)} disabled={busy} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and extend · ${quote.total_credits} Credits`}</button>
               </div>
             )}
-          </form>
+          </fieldset></form>
         ) : (
           <section aria-live="polite" className="mt-6">
             <p className="font-bold text-vx-fg">{terminal ? 'Extension pair finished' : 'Creating two tail continuations…'}</p>
