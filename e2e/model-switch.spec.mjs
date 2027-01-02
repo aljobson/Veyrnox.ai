@@ -74,7 +74,8 @@ test('every listed model can be selected and sends its own request', async ({ pa
         await openPicker(id);
         const button = models.and(page.locator(`[data-model-id="${id}"]`));
         await expect(button, `${id} is visible after its picker opens`).toBeVisible({ timeout: 10_000 });
-        const label = (await button.locator('span.truncate').first().innerText()).trim();
+        // The name span is a block element, so the first line of the button's text is the model name.
+        const label = ((await button.innerText({ timeout: 5_000 })).split('\n')[0] || id).trim();
         await expect(button, `${label} can be chosen`).toBeEnabled();
         await button.click({ timeout: 10_000 });
         await expect(picker).toHaveAttribute('aria-expanded', 'false');
