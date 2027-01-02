@@ -15,6 +15,7 @@ import * as locales from '../lib/i18n/locales.mjs';
 import * as translate from '../lib/i18n/translate.mjs';
 import { messagesFor } from '../lib/i18n/catalogs.mjs';
 import appEnglish from '../lib/i18n/messages/app/en.mjs';
+import { visibleText } from './helpers/visibleText.mjs';
 
 const require = createRequire(import.meta.url);
 const t = translate.translator('en', { ...messagesFor('en'), ...appEnglish });
@@ -73,14 +74,12 @@ const CTA = /<button type="button"[^>]*?(disabled="")?[^>]*>Continue to secure c
 // The plan name of the card whose radio is checked. Raw plan ids never reach the page, so the card is read by name.
 const checkedRadio = (html) => html.split(/<li /).slice(1).find((card) => /<input type="radio"[^>]*checked=""/.test(card))?.match(/<h3[^>]*>([^<]+)<\/h3>/)[1];
 
-const words = (html) => html.replace(/<[^>]+>/g, '');
-
 test('the chosen plan carries the biggest price, and what the plans leave out is said once', () => {
   const html = billing();
   const prices = [...html.matchAll(/id="[^"]*-price" class="[^"]*(text-\dxl)[^"]*"/g)].map((match) => match[1]);
   assert.deepEqual(prices, ['text-4xl', 'text-2xl', 'text-2xl']);
-  assert.equal(words(html).split('Not included in this plan').length - 1, 1);
-  assert.doesNotMatch(words(html), /✓/);
+  assert.equal(visibleText(html).split('Not included in this plan').length - 1, 1);
+  assert.doesNotMatch(visibleText(html), /✓/);
 });
 
 test('annual output uses twelve whole monthly allowances and requires current prices', () => {
@@ -103,7 +102,7 @@ test('annual output uses twelve whole monthly allowances and requires current pr
 
 test('the creation plans are one radio group that opens on yearly Starter, the only plan marked Recommended', () => {
   const html = billing();
-  assert.match(words(html), /\$182\.99 \/ year/);
+  assert.match(visibleText(html), /\$182\.99 \/ year/);
   assert.match(html, /type="radio"[^>]*checked=""[^>]*\/>Yearly/);
   assert.match(html, /role="radiogroup"/);
   assert.equal((html.match(/type="radio"/g) || []).length, 5, 'two billing periods and three yearly plans');
@@ -131,14 +130,14 @@ test('a link from Pricing opens on the plan the visitor picked there, with its o
     const html = renderToStaticMarkup(React.createElement(Billing, { account: 'owner', recovery: null, setRecovery: () => {} }));
     assert.equal(checkedRadio(html), 'Lite');
     assert.match(html, /type="radio"[^>]*checked=""[^>]*\/>Monthly</);
-    assert.match(words(html), /\$10 \/ month/);
+    assert.match(visibleText(html), /\$10 \/ month/);
   } finally { delete globalThis.window; }
 });
 
 test('with no yearly plan on sale the offer opens on monthly Starter and recommends nothing', () => {
   const html = billing('', [], { catalog: { ...CATALOG, plans: PLANS.filter((p) => p.billing_interval === 'month') } });
   assert.equal(checkedRadio(html), 'Starter');
-  assert.match(words(html), /\$19 \/ month/);
+  assert.match(visibleText(html), /\$19 \/ month/);
   assert.doesNotMatch(html, />Recommended</);
 });
 
