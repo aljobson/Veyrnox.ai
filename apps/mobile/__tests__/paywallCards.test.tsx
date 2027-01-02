@@ -45,6 +45,8 @@ test.each([true, false])('disabled plans block cadence and selection with readOn
     expect(choose).not.toHaveBeenCalled(); expect(cadence).not.toHaveBeenCalled();
 });
 const textOf = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
+// The space a button, or the box around its words, keeps above and below them.
+const edgeRoom = (button: TestInstance) => Math.max(0, ...[button, ...button.queryAll(n => n.type === 'View')].map(n => Number(RN.StyleSheet.flatten(n.props.style)?.paddingVertical ?? 0)));
 const allTiers = packages(['lite', 'starter', 'plus', 'ultra'].flatMap(f => ['monthly', 'annual'].map(c => `ai.veyrnox.generation.${f}.${c}`)));
 test('the cards open on yearly, and no monthly card is ever recommended', async () => {
     const view = (cadence?: 'month') => act(async () => root.render(<PlanCards plans={allTiers} packs={[pack]} credits={new Map()} cadence={cadence} onChoose={jest.fn()} />));
@@ -69,6 +71,43 @@ test('only yearly Starter carries the Recommended badge', async () => {
     expect(root.container.queryAll(n => n.props.testID === 'plan-selected-indicator')).toHaveLength(0);
     expect(textOf(badged[0])).toContain('Starter');
     expect(t('creditsPage.recommended')).toBe('Recommended');
+});
+test.each([['Credits', false], ['the signed-out price list', true]])('%s lists the recommended plan first in every period, as the locked screen does', async (_where, readOnly) => {
+    const names = () => root.container.queryAll(n => n.type === 'Text' && / plan$/.test(textOf(n))).map(textOf);
+    for (const cadence of ['year', 'month'] as const) {
+        await act(async () => root.render(<PlanCards readOnly={readOnly} plans={allTiers} packs={[pack]} credits={new Map()} cadence={cadence} onChoose={jest.fn()} />));
+        expect(names()).toEqual(['Starter plan', 'Lite plan', 'Plus plan']);
+    }
+    expect(allTiers.filter(p => p.interval === 'year').map(p => p.generationPlan)).toEqual(['lite', 'starter', 'plus']);
+});
+test('a card the store offers a trial on says so right under its price, chosen or not, and the others say nothing', async () => {
+    const offered = allTiers.map(p => p.generationPlan === 'plus' ? p : { ...p, trialDays: 3, trialCredits: 50 });
+    const starter = offered.find(p => p.generationPlan === 'starter' && p.interval === 'year');
+    await act(async () => root.render(<PlanCards plans={offered} packs={[pack]} credits={new Map()} cadence="year" chosenId={starter?.id} onChoose={jest.fn()} />));
+    const cards = controls('radio'), line = t('credits.trial.line');
+    expect(cards.map(card => textOf(card).includes(line))).toEqual([true, true, false]);
+    for (const card of cards.slice(0, 2)) {
+        const copy = textOf(card);
+        expect(copy.indexOf(' / year')).toBeLessThan(copy.indexOf(line));
+        expect(copy.indexOf(line)).toBeLessThan(copy.indexOf(t('credits.plan.creationCredits')));
+        // The trial credits are explained once, in the day by day steps below the cards.
+        expect(copy).not.toContain(t('credits.trial.starter', { count: '50' }));
+    }
+    expect(textOf(root.container).split(t('credits.trial.starter', { count: '50' }))).toHaveLength(2);
+});
+test('until a plan with a trial is chosen, every card that offers one explains its credits', async () => {
+    const offered = allTiers.map(p => p.generationPlan === 'plus' ? p : { ...p, trialDays: 3, trialCredits: 50 });
+    const explained = () => controls('radio').map(card => textOf(card).includes(t('credits.trial.starter', { count: '50' })));
+    await act(async () => root.render(<PlanCards plans={offered} packs={[pack]} credits={new Map()} cadence="month" chosenId={null} onChoose={jest.fn()} />));
+    expect(explained()).toEqual([true, true, false]);
+    const plus = offered.find(p => p.generationPlan === 'plus' && p.interval === 'month');
+    await act(async () => root.render(<PlanCards plans={offered} packs={[pack]} credits={new Map()} cadence="month" chosenId={plus?.id} onChoose={jest.fn()} />));
+    expect(explained()).toEqual([true, true, false]);
+});
+test.each([['in use', false], ['locked during a purchase', true]])('the words of a period button keep clear of its edge while %s', async (_state, disabled) => {
+    await act(async () => root.render(<PlanCards disabled={disabled} plans={allTiers} packs={[pack]} credits={new Map()} cadence="year" onChoose={jest.fn()} />));
+    expect(controls('tab')).toHaveLength(2);
+    for (const tab of controls('tab')) expect(edgeRoom(tab)).toBeGreaterThanOrEqual(8);
 });
 test('plan cards lead with the price, then the included value, and visibly select the chosen plan', async () => {
     const credits = new Map([['starter-monthly', 200]]);
