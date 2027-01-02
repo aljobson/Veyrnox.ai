@@ -43,7 +43,7 @@ export function captionMerge(tl: Timeline, id: string, direction: 'up' | 'down')
 }
 
 /** A caption cut or trimmed on the timeline still carries every word it had. Only those spoken inside it belong to it. */
-function spokenWords(cue: TextClip): Word[] {
+export function spokenWords(cue: TextClip): Word[] {
     return (wordsOf(cue) ?? []).flatMap(word => {
         const middle = word.start + word.len / 2;
         if (middle < 0 || middle >= cue.len) return [];
