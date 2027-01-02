@@ -405,8 +405,8 @@ export default function OddlingStudio() {
             handingOff={handingOff} cost={generationCost} modelName={generationModel?.name} creditWarning={creditWarning} notice={notice} />
         </aside>
 
-        <section aria-label={t("app.oddlings.library")} className="min-w-0 px-2 pb-16 pt-3 sm:px-4 lg:col-start-2 lg:row-start-2">
-          <div className="inline-flex rounded-full border border-vx-border bg-vx-panel p-1" role="tablist" aria-label={t("app.oddlings.workspace")}>
+        <section aria-label={t("app.oddlings.library")} className="min-w-0 @container px-2 pb-16 pt-3 sm:px-4 lg:col-start-2 lg:row-start-2">
+          <div className="inline-flex rounded-full border border-vx-border bg-vx-panel p-1 @max-[17rem]:*:px-2.5 @max-[17rem]:[&_svg]:hidden" role="tablist" aria-label={t("app.oddlings.workspace")}>
             <button type="button" role="tab" aria-selected={workspace === 'explore'} onClick={() => setWorkspace('explore')} className={segment(workspace === 'explore')}><Icon name="gridFour" size={16} />{t("label.Explore")}</button>
             <button type="button" role="tab" data-assistant-target="oddlings.history" aria-selected={workspace === 'history'} onClick={() => setWorkspace('history')} className={segment(workspace === 'history')}><Icon name="history" size={16} />{t('app.oddlings.history', { count: number(library.length) })}</button>
           </div>

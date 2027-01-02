@@ -141,6 +141,80 @@ test('Oddling headline is never wider than its column, in any language', async (
   expect(cutOff).toEqual([]);
 });
 
+// The languages, at each window width, in which a name or a button reaches past the edge of its card.
+async function cutOffCards(page, testInfo, buttonsByLanguage) {
+  const cards = page.locator('[data-oddling-studio] > section').getByRole('article');
+  await expect(cards.first()).toBeVisible();
+  const found = [];
+  for (const width of testInfo.project.use.isMobile ? [320, 390] : [1024, 1280, 1366, 1440, 1536, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const codes = await cards.evaluateAll((all, rows) => rows.filter(([, ...labels]) => all.some(card => {
+      [...card.querySelectorAll('button')].filter(button => button.textContent).forEach((button, i) => { button.textContent = labels[i]; });
+      const edge = card.getBoundingClientRect();
+      const isOutside = box => box.left < edge.left || box.right > edge.right || box.top < edge.top || box.bottom > edge.bottom;
+      // A heading one pixel wide is there for screen readers only.
+      return [...card.querySelectorAll('h2, h3, p, button')].filter(part => part.textContent && part.clientWidth > 1).some(part => {
+        const text = document.createRange();
+        text.selectNodeContents(part);
+        return isOutside(part.getBoundingClientRect()) || isOutside(text.getBoundingClientRect());
+      });
+    })).map(([code]) => code), buttonsByLanguage);
+    if (codes.length) found.push(`${width}px: ${codes.join(' ')}`);
+  }
+  return found;
+}
+
+test('Oddling cards never cut off a name or a button, in any language', async ({ page }, testInfo) => {
+  const buttons = await Promise.all(LOCALES.map(async ({ code }) => {
+    const words = (await import(`../lib/i18n/messages/${code}.mjs`)).default;
+    return [code, words['oddlings.recreate'], words['oddlings.detail.animateThis']];
+  }));
+  const fixture = await fixtureFor(page);
+  await open(fixture, page, '/app/oddlings', 'Your original character, your recurring hit.');
+  expect(await cutOffCards(page, testInfo, buttons)).toEqual([]);
+});
+
+test('Saved Oddling cards never cut off a name or a button, in any language', async ({ page }, testInfo) => {
+  const buttons = await Promise.all(LOCALES.map(async ({ code }) => [code, (await import(`../lib/i18n/messages/app/${code}/oddlings.mjs`)).default['app.oddlings.loadEdit']]));
+  await page.addInitScript(() => {
+    if (globalThis.origin === 'null') return;
+    const saved = ['Synthetic Moustache', 'Syntheticnamewithoutasinglespace'].map((oddling_name, i) => ({ id: `oddling-${i}-synthetic`, savedAt: i + 1, picks: { oddling_name } }));
+    localStorage.setItem('veyrnox_oddling_library_v1', JSON.stringify(saved));
+  });
+  const fixture = await fixtureFor(page);
+  await open(fixture, page, '/app/oddlings', 'Your original character, your recurring hit.');
+  await page.getByRole('tab', { name: 'History · 2', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Synthetic Moustache', exact: true })).toBeVisible();
+  expect(await cutOffCards(page, testInfo, buttons)).toEqual([]);
+});
+
+test('Oddling Explore and History tabs stay inside their column, in any language', async ({ page }, testInfo) => {
+  const labels = await Promise.all(LOCALES.map(async ({ code }) => {
+    const shared = (await import(`../lib/i18n/messages/${code}.mjs`)).default;
+    const studio = (await import(`../lib/i18n/messages/app/${code}/oddlings.mjs`)).default;
+    return [code, shared['label.Explore'], studio['app.oddlings.history'].replace('{count}', '24')];
+  }));
+  const fixture = await fixtureFor(page);
+  await open(fixture, page, '/app/oddlings', 'Your original character, your recurring hit.');
+  const column = page.locator('[data-oddling-studio] > section');
+  const tooWide = [];
+  for (const width of testInfo.project.use.isMobile ? [320, 390] : [1024, 1280, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    const codes = await column.evaluate((section, rows) => {
+      const tabs = section.querySelector('[role=tablist]');
+      const { paddingLeft, paddingRight } = getComputedStyle(section);
+      const room = section.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      return rows.filter(([, ...words]) => {
+        // The word follows the icon, which has to stay.
+        tabs.querySelectorAll('[role=tab]').forEach((tab, i) => { tab.lastChild.textContent = words[i]; });
+        return tabs.offsetWidth > room;
+      }).map(([code]) => code);
+    }, labels);
+    tooWide.push(...codes.map(code => `${code} at ${width}px`));
+  }
+  expect(tooWide).toEqual([]);
+});
+
 test('Library empty inventory supports all type/state/favourite filters and remembers grid/list preference', async ({ page }) => {
   const fixture = await fixtureFor(page);
   await open(fixture, page, '/app/library', 'Everything you’ve made');
