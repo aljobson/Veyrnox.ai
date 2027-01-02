@@ -30,21 +30,30 @@ function shownClips(timeline: Timeline): { clip: Clip; media: Media }[] {
     });
 }
 
+type Measure = (media: Media) => Promise<PictureSize | null>;
+
 /**
- * True when a clip has to be enlarged so much that it looks soft in this export. Sizes that the project already
- * holds are looked at first, and measuring stops at the first soft clip. A size that cannot be read says nothing.
+ * True when one clip on show matches. Sizes that the project already holds are looked at first, and measuring
+ * stops at the first match. A size that cannot be read says nothing.
  */
-export async function hasSoftClips(timeline: Timeline, output: PictureSize, measure: (media: Media) => Promise<PictureSize | null>,
-    stopped: () => boolean = () => false): Promise<boolean> {
+async function someClip(timeline: Timeline, matches: (clip: Clip, source: PictureSize) => boolean, measure: Measure, stopped: () => boolean): Promise<boolean> {
     const clips = shownClips(timeline);
-    const soft = (id: string, size: PictureSize) => clips.some(item => item.media.id === id && isSoft(item.clip, size, output));
+    const match = (id: string, size: PictureSize) => clips.some(item => item.media.id === id && matches(item.clip, size));
     const files = [...new Map(clips.map(item => [item.media.id, item.media])).values()];
     const isKnown = (media: Media) => sizeIn(media) !== null;
-    if (files.filter(isKnown).some(media => soft(media.id, sizeIn(media)!))) return true;
+    if (files.filter(isKnown).some(media => match(media.id, sizeIn(media)!))) return true;
     for (const media of files.filter(item => !isKnown(item))) {
         if (stopped()) return false;
         const size = await measure(media).catch(() => null);
-        if (size && soft(media.id, size)) return true;
+        if (size && match(media.id, size)) return true;
     }
     return false;
 }
+
+/** True when a clip has to be enlarged so much that it looks soft in this export. */
+export const hasSoftClips = (timeline: Timeline, output: PictureSize, measure: Measure, stopped: () => boolean = () => false) =>
+    someClip(timeline, (clip, source) => isSoft(clip, source, output), measure, stopped);
+
+/** True when a clip has enough detail for this export, so that a smaller one would lose some of it. */
+export const hasSharpClip = (timeline: Timeline, output: PictureSize, measure: Measure, stopped: () => boolean = () => false) =>
+    someClip(timeline, (clip, source) => !isSoft(clip, source, output), measure, stopped);
