@@ -2,7 +2,6 @@
 
 import { useI18n } from '../../../../components/I18nProvider';
 
-/** The choice when the same words were changed here and somewhere else. */
 export function MusicDraftConflict({ custom }) {
   const { t } = useI18n();
   if (!custom.conflict) return null;

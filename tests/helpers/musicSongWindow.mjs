@@ -1,5 +1,5 @@
-// Runs the real Music components and hooks without a browser. Everything inside the Music folders is the shipped
-// source; only the outside world (network, paywall, sign-in, audio players) is replaced.
+// Runs the real Music components and hooks without a browser. Stand-ins replace the network, sign-in, paywall and players, and
+// whatever a test names in `outside`. A component inside another one keeps no state of its own.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -44,7 +44,6 @@ function loader(react, outside) {
   return (name) => load(path.join(ROOT, name));
 }
 
-/** State, refs and effects for one mounted component. */
 function runtime() {
   const slots = [];
   const effects = [];
@@ -90,7 +89,6 @@ function runtime() {
   };
 }
 
-// Parts of a window with no state of their own are drawn in place, so their words and buttons can be found.
 const draw = (node) => (typeof node?.type === 'function' ? draw(node.type(node.props)) : node);
 
 /** Every element, with whether a browser would refuse to use it: disabled itself or inside a disabled fieldset. */
@@ -108,7 +106,6 @@ const words = (tree) => [tree].flat(Infinity).map(draw)
   .map((node) => (node?.props ? words(node.props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '')).join('');
 const isField = (node) => ['input', 'textarea', 'select'].includes(node.type) || (node.type === 'button' && 'aria-pressed' in node.props);
 
-/** A browser's storage. It outlives a window, as the real one does. Values longer than `limit` do not fit. */
 export function browserStorage({ limit = Infinity } = {}) {
   const kept = new Map();
   return {
@@ -121,21 +118,18 @@ export function browserStorage({ limit = Infinity } = {}) {
   };
 }
 
-/**
- * Mounts a component: `source` is its file (then `name` is the export), or a function that builds it from loaded files.
- * `outside` replaces modules by their path from the project root, without the ending.
- */
 export async function mount(t, source, name, props, { gatewayFetch, storage = browserStorage(), account = 'account-1', outside = {} }) {
   const before = Object.fromEntries(['window', 'document', 'localStorage', 'sessionStorage'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const timers = new Map();
   let nextTimer = 0;
-  const start = (fn) => { timers.set(++nextTimer, fn); return nextTimer; };
+  const every = (fn) => { timers.set(++nextTimer, fn); return nextTimer; };
+  const once = (fn) => { const id = every(() => { timers.delete(id); fn(); }); return id; };
   const listening = { addEventListener() {}, removeEventListener() {} };
   let yes = true;
   let question = '';
   let focused = null;
   const globals = {
-    window: { ...listening, confirm: (asked) => { question = asked; return yes; }, localStorage: storage, sessionStorage: storage, setTimeout: start, setInterval: start, clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id) },
+    window: { ...listening, confirm: (asked) => { question = asked; return yes; }, localStorage: storage, sessionStorage: storage, setTimeout: once, setInterval: every, clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id) },
     document: listening, localStorage: storage, sessionStorage: storage,
   };
   const enter = () => { for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }); };
@@ -169,11 +163,8 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
     get tree() { return tree; },
     text: () => words(tree),
     fields: () => [...walk(tree)].filter(({ node }) => isField(node)),
-    /** The words of whatever the keyboard is on. */
     focused: () => focused,
-    /** The last "are you sure" the person was asked. */
     asked: () => question,
-    /** What each field shows now. */
     shown: () => [...walk(tree)].filter(({ node }) => isField(node)).map(({ node }) => node.props.checked ?? node.props['aria-pressed'] ?? node.props.value),
     canPress: (label) => { const found = button(label); return Boolean(found && !found.off); },
     async press(label) {
@@ -184,7 +175,6 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
       else found.node.props.onClick({});
       await settle();
     },
-    /** Changes a field as a person would. False when the browser would not let them. */
     async change({ node, off }) {
       if (off) return false;
       if (node.type === 'button') node.props.onClick({});
@@ -200,8 +190,8 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
       }
       await settle();
     },
-    /** How the person answers the browser's own "are you sure". */
     answer(value) { yes = value; },
+    signInAs(other) { account = other; },
     async tick() { for (const fn of [...timers.values()]) fn(); await settle(); },
     close() { run.unmount(); timers.clear(); },
   };

@@ -37,8 +37,9 @@ export function useChatMusicGeneration({ active, prompt }) {
     clearQuote();
   }
 
-  // A price is for the words it was asked for, whether they were typed, put back or taken from another tab.
-  useEffect(() => { clearQuote(); }, [clearQuote, prompt, custom.draft.title, custom.draft.lyrics, custom.draft.styles]);
+  // Taking a price off also drops the key that keeps a second press free, so only a change to the words being sold does it.
+  const words = customMode ? JSON.stringify([custom.draft.title, custom.draft.lyrics, custom.draft.styles]) : prompt;
+  useEffect(() => { clearQuote(); }, [clearQuote, words]);
 
   function updateControl(field, value) {
     setControls((current) => ({ ...current, [field]: value }));
@@ -98,7 +99,7 @@ export function useChatMusicGeneration({ active, prompt }) {
   }
 
   const generations = server.generations;
-  const draftError = customMode && !custom.loadFailed ? custom.error : ''; // a failed load has its own message and Retry
+  const draftError = customMode && !custom.loadFailed ? custom.error : '';
   const generating = generations.some((item) => !['succeeded', 'partial', 'failed', 'refunded'].includes(item.state));
   const concurrencyLimit = Number(entitlements?.concurrency_limit) || 4;
   const activeGenerationCount = generations.filter((item) => !['succeeded', 'partial', 'failed', 'refunded'].includes(item.state)).length;
@@ -116,7 +117,7 @@ export function useChatMusicGeneration({ active, prompt }) {
     suno: active && sunoModels.length > 0,
     model, availableModels: sunoModels, offerId, selectOffer,
     customMode, setCustom, custom, controls: effectiveControls, updateControl, updateDraft,
-    quote, busy, error: server.error || draftError, errorCode: server.error ? server.errorCode : draftError, action, canAct, blockReason,
+    quote, busy, error: draftError || server.error, errorCode: draftError || server.errorCode, action, canAct, blockReason,
     sending: Boolean(busy), jobKind: 'audio',
     generations, generating, activeGenerationCount, concurrencyLimit, hasSharedSlot,
     clearJobs: server.clearGenerations,
