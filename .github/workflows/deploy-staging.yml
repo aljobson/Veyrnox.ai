@@ -1,0 +1,205 @@
+name: deploy-staging
+
+# Puts the newest green main on staging before the daily page check
+# (page-qa.yml). Staging used to be deployed only by hand: on 2027-01-02 it was
+# 62 changes behind, so that check could not see a new fault or confirm a repair.
+#
+# Staging is shared. A version somebody put there for a test is never replaced:
+# only one labelled main-<commit> is, or the exact version handed over through
+# replace_version. Settings made by hand are kept. How to test on staging, and
+# the one-time setup (owner): docs/operations/staging-deploy.md.
+
+on:
+  schedule:
+    # A late start and a full run still end before 05:17.
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      replace_version:
+        description: "Hand staging back after a test: id of the live version that may be replaced although it is not plain main"
+        type: string
+        default: ''
+
+permissions: {}
+
+concurrency:
+  # The page check and the smoke test queue here too, so staging never changes
+  # under either of them.
+  group: staging-e2e-account
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    # Holds CLOUDFLARE_API_TOKEN. Only main may use it, and it has no reviewer,
+    # because nobody is there to approve a nightly run.
+    environment: staging
+    env:
+      CLOUDFLARE_ACCOUNT_ID: fb18d9f7052afbea5a5e0eae69948af2
+      WORKER_NAME: veyrnox-ai-staging
+      SITE_HEALTH_BASE_URL: https://veyrnox-ai-staging.al-jobson.workers.dev
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - name: Skip until the deploy token is configured
+        if: env.HAS_TOKEN != 'true'
+        run: |
+          echo "::notice::CLOUDFLARE_API_TOKEN is not set in the staging environment; staging is still updated by hand."
+          echo "**Staging was not updated.** The one-time setup in docs/operations/staging-deploy.md has not been done yet." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_TOKEN == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.HAS_TOKEN == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+
+      # Green means that the commit's last ci run passed. A pull request's run
+      # does not count: it uses its own ci.yml, and a fork's branch may be
+      # called main too. The checks below are this run's own, kept aside before
+      # the chosen commit, which may be older, replaces the files.
+      - name: Choose the newest green main
+        id: choose
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --quiet origin main
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&per_page=100" \
+            --jq '.workflow_runs | map(select(.event != "pull_request")) | group_by(.head_sha)[]
+              | max_by(.run_started_at) | select(.conclusion == "success") | .head_sha' \
+            > "$RUNNER_TEMP/green.txt"
+          if ! sha=$(git rev-list origin/main | grep -m 1 -Fxf "$RUNNER_TEMP/green.txt"); then
+            echo "::error::None of main's last 100 ci runs passed, so there is no version to put on staging"
+            exit 1
+          fi
+          cp -R scripts "$RUNNER_TEMP/tools"
+          git checkout --quiet --detach "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: May staging be updated?
+        id: plan
+        if: env.HAS_TOKEN == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          REPLACE_VERSION: ${{ inputs.replace_version }}
+          SHA: ${{ steps.choose.outputs.sha }}
+        run: node "$RUNNER_TEMP/tools/staging-update.mjs" plan
+
+      - name: Restore the pinned speech model
+        if: steps.plan.outputs.update == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: public/editor-speech
+          key: local-speech-${{ hashFiles('scripts/local-speech-assets.json') }}
+
+      # APP_ENV also names the database project (packages/security/environments.js),
+      # so these two give the full staging environment. GITHUB_SHA puts the
+      # commit in every page, where the page check reads it.
+      - name: Build for staging
+        if: steps.plan.outputs.update == 'true'
+        env:
+          SHA: ${{ steps.choose.outputs.sha }}
+          APP_ENV: staging
+          PUBLIC_HOST: https://veyrnox-ai-staging.al-jobson.workers.dev
+        run: npm ci --legacy-peer-deps --no-audit --no-fund && GITHUB_SHA="$SHA" npm run build:worker
+
+      - name: Check the environment baked into the build
+        if: steps.plan.outputs.update == 'true'
+        run: npm run verify:baked-env -- staging
+
+      # Asked again, because somebody may have started a test during the build.
+      - name: Is staging still as it was?
+        id: recheck
+        if: steps.plan.outputs.update == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          REPLACE_VERSION: ${{ inputs.replace_version }}
+          SHA: ${{ steps.choose.outputs.sha }}
+        run: node "$RUNNER_TEMP/tools/staging-update.mjs" plan
+
+      # The label marks this version as plain main for the next run. OpenNext
+      # passes it through a shell unquoted, so it holds no space or bracket.
+      # After an edit in the Cloudflare dashboard wrangler prints the settings
+      # that differ, with their values, and this log is public: errors only.
+      - name: Deploy
+        id: deploy
+        if: steps.recheck.outputs.update == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SHA: ${{ steps.choose.outputs.sha }}
+          WRANGLER_LOG: error
+        run: npx opennextjs-cloudflare deploy --env staging --keep-vars --message "main-$SHA"
+
+      - name: Check that staging answers with this version
+        if: steps.recheck.outputs.update == 'true'
+        env:
+          SHA: ${{ steps.choose.outputs.sha }}
+        run: |
+          sleep 20
+          node scripts/check-site-health.mjs
+          curl -f --no-progress-meter --retry 4 --retry-all-errors --max-time 10 --retry-max-time 45 \
+            -o "$RUNNER_TEMP/app.html" "$SITE_HEALTH_BASE_URL/app"
+          if ! grep -qF "dpl=$SHA" "$RUNNER_TEMP/app.html"; then
+            echo "::error::Staging's pages do not name commit $SHA"
+            exit 1
+          fi
+
+      - name: Read the live version back
+        if: steps.recheck.outputs.update == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          LIVE: ${{ steps.recheck.outputs.live }}
+          SHA: ${{ steps.choose.outputs.sha }}
+        run: node "$RUNNER_TEMP/tools/staging-update.mjs" verify
+
+      - name: Put the previous version back
+        id: restore
+        if: (failure() || cancelled()) && steps.deploy.outcome != 'skipped'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          LIVE: ${{ steps.recheck.outputs.live }}
+          SHA: ${{ steps.choose.outputs.sha }}
+        run: node "$RUNNER_TEMP/tools/staging-update.mjs" restore
+
+      - name: Check that staging answers again
+        if: (failure() || cancelled()) && steps.restore.outcome == 'success'
+        run: sleep 20 && node scripts/check-site-health.mjs --allow-nonimmutable-assets
+
+      - name: Say that the update stopped early
+        if: (failure() || cancelled()) && steps.deploy.outcome == 'skipped'
+        run: |
+          echo "**Staging was not updated.** The run failed or was cancelled before the deploy. Its log shows where." >> "$GITHUB_STEP_SUMMARY"
+
+      # Reads the list of recorded updates with the public key. Staging's
+      # database is updated by hand, so this only reports.
+      - name: Report missing database updates
+        if: always() && steps.choose.outcome == 'success'
+        run: |
+          status=0
+          node scripts/check-migration-coverage.mjs staging > "$RUNNER_TEMP/database.txt" 2>&1 || status=$?
+          missing=$(grep -c '^Missing receipt: ' "$RUNNER_TEMP/database.txt" || true)
+          {
+            if [ "$missing" -gt 0 ]; then
+              echo "Staging's database has no record of $missing updates that this version of main contains. They were not run."
+              echo
+              echo "<details><summary>Show them</summary>"
+              echo
+              sed -n 's/^Missing receipt: /- /p' "$RUNNER_TEMP/database.txt"
+              echo
+              echo "</details>"
+            elif [ "$status" -eq 0 ] || grep -q '^Unaccounted receipt: ' "$RUNNER_TEMP/database.txt"; then
+              echo "Staging's database has every update that this version of main contains."
+            else
+              echo "Staging's database could not be checked for missing updates."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
