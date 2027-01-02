@@ -1,5 +1,5 @@
 import { sequenceTransitionAfter } from '../../../../app/veyrnox/_lib/editorSequence.mjs';
-import { MOMENT, cutToFit, inStep, isEffect, playsMostOfIt, speakingSounds, stopsWithAnother, type Waveforms } from './editorSounds';
+import { MOMENT, cutToFit, inStep, isEffect, mayBeVoice, speakingSounds, stopsWithAnother, type Waveforms } from './editorSounds';
 import { trimItem } from './editorTimeline';
 import { end, heldBy, range, shownClips, uncoveredStretches, type Stretch, type UnseenClips } from './editorUnseen';
 import { clipAt, pruneEmptiedExtraTracks, type Clip, type Selection, type TextClip, type Timeline, type TrackKind } from './nativeEditorModel';
@@ -154,4 +154,4 @@ export function removeAndClose(timeline: Timeline, targets: readonly Selection[]
 }
 
 /** Whether a delete shortened a sound that may be a voice. That music stops with a shorter film is what anyone expects, so it is not worth a notice. */
-export const shortenedVoice = (before: Timeline, after: Timeline) => before.audio.some(sound => playsMostOfIt(before, sound) && after.audio.some(({ id, len }) => id === sound.id && len < sound.len));
+export const shortenedVoice = (before: Timeline, after: Timeline) => before.audio.some(sound => mayBeVoice(before, sound) && after.audio.some(({ id, len }) => id === sound.id && len < sound.len));

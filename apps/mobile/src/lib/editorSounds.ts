@@ -1,5 +1,6 @@
 import { trackAudible } from '../../../../app/veyrnox/_lib/editorSelection.mjs';
 import { sourceFrame } from '../../../../app/veyrnox/_lib/editorSpeed.mjs';
+import { originalAudioPreset } from './editorOriginalAudio';
 import { end, overlap } from './editorUnseen';
 import type { Clip, TextClip, Timeline } from './nativeEditorModel';
 
@@ -19,31 +20,35 @@ export function inStep(a: Clip, b: Clip): boolean {
 /** Whether a sound stops in the same frame as a picture or another sound, or where one begins. */
 export const stopsWithAnother = (timeline: Timeline, sound: Clip) => [...timeline.video, ...timeline.audio].some(item => item.id !== sound.id && [item.start, end(item)].includes(end(sound)));
 
+/** What one of the Editor's own sounds is, which a project names: music or an effect. Nobody speaks in either. Undefined for any other sound. */
+const ownSound = (timeline: Timeline, sound: Clip) => originalAudioPreset(timeline.media[sound.mediaId ?? '']?.originalAudio?.presetId ?? '')?.category;
+
 /** In frames of a sound's file: how many it plays, and how many come after those. */
 function fileUse(timeline: Timeline, sound: Clip) {
     const first = sourceFrame(sound, 0), last = sourceFrame(sound, sound.len - 1);
     return { played: Math.abs(last - first) + 1, unplayed: sound.reverse ? last : (timeline.media[sound.mediaId ?? '']?.frames ?? 0) - 1 - last };
 }
 /** A long song under a short film plays little of its file. A voice plays most of it. */
-export const playsMostOfIt = (timeline: Timeline, sound: Clip) => { const { played, unplayed } = fileUse(timeline, sound); return unplayed < played; };
+export const mayBeVoice = (timeline: Timeline, sound: Clip) => { const { played, unplayed } = fileUse(timeline, sound); return unplayed < played && !ownSound(timeline, sound); };
 
 /**
  * Whether a sound was cut to fit, as the Editor does with every song that is longer than the film: its file goes on after its end, and no
- * later clip plays that part. Such an end can move. A sound that plays to the end of its file has to stay whole, and so does one that
- * was trimmed by hand, which stops on its own with most of its file played.
+ * later clip plays that part. Such an end can move, and so can that of the Editor's own music. Any other sound that plays to the end of its
+ * file has to stay whole, and so does one that was trimmed by hand, which stops on its own with most of its file played.
  */
 export function cutToFit(timeline: Timeline, sound: Clip, others: readonly Clip[] = timeline.audio): boolean {
     const last = sourceFrame(sound, sound.len - 1);
     const goesOn = (later: Clip) => later.mediaId === sound.mediaId && later.start >= end(sound) && (sourceFrame(later, 0) > last) !== !!sound.reverse;
-    return fileUse(timeline, sound).unplayed >= MOMENT && (stopsWithAnother(timeline, sound) || !playsMostOfIt(timeline, sound)) && !others.some(goesOn);
+    const cut = fileUse(timeline, sound).unplayed >= MOMENT && (stopsWithAnother(timeline, sound) || !mayBeVoice(timeline, sound));
+    return (cut || ownSound(timeline, sound) === 'Music') && !others.some(goesOn);
 }
 
 /** Two seconds. */
 const EFFECT = 60;
-/** A short sound that plays more than once from the same point in its file, such as one swish on every cut. One that is heard once may be a line that someone speaks. */
+/** One of the Editor's own effects, or a sound that plays more than once from the same point in its file and is always short, such as one swish on every cut. Any other that is heard once may be a line that someone speaks. */
 export function isEffect(timeline: Timeline, sound: Clip): boolean {
     const again = timeline.audio.filter(other => other.id !== sound.id && other.mediaId === sound.mediaId);
-    return sound.len <= EFFECT && again.length > 0 && again.every(other => sourceFrame(other, 0) === sourceFrame(sound, 0));
+    return ownSound(timeline, sound) === 'Sound effects' || sound.len <= EFFECT && again.length > 0 && again.every(other => other.len <= EFFECT && sourceFrame(other, 0) === sourceFrame(sound, 0));
 }
 
 /** How the website and the phone begin the name of a recording, in every language. A project keeps the name from the language that it was recorded in. */
@@ -68,8 +73,8 @@ export function speakingSounds(timeline: Timeline, waveforms: Waveforms): Readon
     const lastPiece = (clip: Clip): Clip => { const next = clips.find(other => playsOn(clip, other)); return next ? lastPiece(next) : clip; };
     const talking = clips.map(clip => ({ clip, until: end(lastPiece(clip)) }));
     const speaks = (sound: Clip, text: TextClip) => {
-        const voice = playsMostOfIt(timeline, sound);
-        return sound.start <= text.start && end(sound) >= end(text) && (voice || !!text.words?.length) && !talking.some(({ clip, until }) => loudness(clip) > loudness(sound) ? overlap(clip, text)
+        const voice = mayBeVoice(timeline, sound);
+        return !ownSound(timeline, sound) && sound.start <= text.start && end(sound) >= end(text) && (voice || !!text.words?.length) && !talking.some(({ clip, until }) => loudness(clip) > loudness(sound) ? overlap(clip, text)
             : !voice && loudness(clip) === loudness(sound) && clip.start <= text.start && until >= end(text));
     };
     const speakers = timeline.text.filter(({ caption }) => caption).flatMap(text => {
