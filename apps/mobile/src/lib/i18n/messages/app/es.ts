@@ -691,7 +691,7 @@ export default {
   "account.scamorfraud": "Estafa o fraude",
   "account.sexualcontentinvolvingaminor": "Contenido sexual que involucra a un menor",
   "account.signOutConfirm": "¿Cerrar sesión en Veyrnox.ai?",
-  "account.signOutLoses": "Parte de tu trabajo solo está guardado en este teléfono, como los borradores y los tableros de Canvas. Al cerrar sesión se elimina.",
+  "account.signOutLoses": "Parte de tu trabajo solo está guardado en este teléfono, como los borradores y los tableros de Canvas. Al cerrar sesión se elimina. Los proyectos del editor también pierden los vídeos y otros archivos que añadiste desde este teléfono. Las creaciones de tu Biblioteca permanecen en tu cuenta.",
   "account.somethingelse": "Otro motivo",
   "account.stay": "Mantener mi plan — {price}, un 15 % de descuento durante {cycles} renovaciones",
   "account.stayCancelled": "La oferta se canceló. Tu plan actual no ha cambiado.",
