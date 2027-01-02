@@ -83,7 +83,7 @@ export function useChatMusicGeneration({ active, prompt }) {
         return false;
       }
       const startedAt = quoteRevisionNow();
-      const saved = custom.dirty || !custom.draft.id ? await custom.saveNow() : custom.draft;
+      const saved = custom.dirty || custom.status !== 'saved' || !custom.draft.id ? await custom.saveNow() : custom.draft;
       if (!saved) return false;
       return Boolean(await reviewQuote(
         sunoCustomQuoteRequest({ model, draft: saved, controls: effectiveControls }),
@@ -97,6 +97,7 @@ export function useChatMusicGeneration({ active, prompt }) {
   }
 
   const generations = server.generations;
+  const draftError = customMode && !custom.loadFailed ? custom.error : ''; // a failed load has its own message and Retry
   const generating = generations.some((item) => !['succeeded', 'partial', 'failed', 'refunded'].includes(item.state));
   const concurrencyLimit = Number(entitlements?.concurrency_limit) || 4;
   const activeGenerationCount = generations.filter((item) => !['succeeded', 'partial', 'failed', 'refunded'].includes(item.state)).length;
@@ -114,7 +115,7 @@ export function useChatMusicGeneration({ active, prompt }) {
     suno: active && sunoModels.length > 0,
     model, availableModels: sunoModels, offerId, selectOffer,
     customMode, setCustom, custom, controls: effectiveControls, updateControl, updateDraft,
-    quote, busy, error: server.error, errorCode: server.errorCode, action, canAct, blockReason,
+    quote, busy, error: server.error || draftError, errorCode: server.error ? server.errorCode : draftError, action, canAct, blockReason,
     sending: Boolean(busy), jobKind: 'audio',
     generations, generating, activeGenerationCount, concurrencyLimit, hasSharedSlot,
     clearJobs: server.clearGenerations,

@@ -109,7 +109,7 @@ export function SunoCustomDraftFields({ custom, entitlements, busy, clearQuote, 
       return;
     }
     const startedAt = quoteRevisionNow();
-    const saved = custom.dirty || !custom.draft.id ? await custom.saveNow() : custom.draft;
+    const saved = custom.dirty || custom.status !== 'saved' || !custom.draft.id ? await custom.saveNow() : custom.draft;
     if (!saved) return;
     return reviewQuote(sunoCustomQuoteRequest({ model, draft: saved, controls, songLanguage }), startedAt, refreshQuoteRequest);
   }

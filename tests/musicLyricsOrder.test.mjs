@@ -11,8 +11,10 @@ function songServer() {
   const server = {
     draft: { id: 'd1', provider_contract: MODEL.provider_contract, model_id: MODEL.id, lyrics: '', styles: '', title: '', revision: 1 },
     failSaves: 0,
+    failLoads: false,
     priced: [],
     async fetch(_path, init) {
+      if (!init && server.failLoads) throw Object.assign(new Error('network'), { code: 'network_error' });
       if (!init) return { provider_contract: MODEL.provider_contract, draft: { ...server.draft } };
       if (server.failSaves > 0) { server.failSaves -= 1; throw Object.assign(new Error('network'), { code: 'network_error' }); }
       const { lyrics, styles, title } = JSON.parse(init.body);
@@ -47,7 +49,7 @@ const PLACES = {
     } });
     await view.tick();
     await view.change(view.fields().find(({ node }) => node.props.type === 'checkbox'));
-    return { view, write: (field, text) => custom.update(field, text), create: () => view.press('Create') };
+    return { view, write: (field, text) => custom.update(field, text), create: () => view.press('Create'), says: () => custom.error };
   },
   async 'the chat page'(t, server) {
     let chat;
@@ -61,7 +63,7 @@ const PLACES = {
     chat.updateControl('rightsConfirmed', true);
     await view.settle();
     await view.tick();
-    return { view, write: (field, text) => chat.updateDraft(field, text), create: async () => { await chat.action(); await view.settle(); } };
+    return { view, write: (field, text) => chat.updateDraft(field, text), create: async () => { await chat.action(); await view.settle(); }, says: () => chat.error };
   },
 };
 
@@ -79,16 +81,25 @@ for (const [place, openPage] of Object.entries(PLACES)) {
     await page.view.settle();
     await page.view.tick();
     await page.create();
-    return server;
+    return { server, page };
   };
 
   test(`${place}: after a failed save, Create prices the words on screen`, async (t) => {
-    const server = await oldWordsSavedThenNewOnesNot(t, 1);
+    const { server, page } = await oldWordsSavedThenNewOnesNot(t, 1);
     assert.deepEqual(server.priced, [{ words: 'NEW WORDS', current: true }]);
+    assert.equal(page.says(), '');
   });
 
-  test(`${place}: while the words still cannot be saved, Create prices nothing`, async (t) => {
-    const server = await oldWordsSavedThenNewOnesNot(t, 2);
+  test(`${place}: while the words still cannot be saved, Create prices nothing and the page says why`, async (t) => {
+    const { server, page } = await oldWordsSavedThenNewOnesNot(t, 2);
     assert.deepEqual(server.priced, []);
+    assert.match(page.says(), /Your text remains on this page/);
   });
 }
+
+test('the chat page: a draft that cannot be loaded, which has a message of its own, is not reported twice', async (t) => {
+  const server = songServer();
+  server.failLoads = true;
+  const page = await PLACES['the chat page'](t, server);
+  assert.equal(page.says(), '');
+});
