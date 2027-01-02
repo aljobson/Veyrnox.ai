@@ -238,15 +238,21 @@ export default function JobScreen() {
     const hasFinishedWithoutFile = state === 'succeeded' && !asset && !held && !error && (lookup === 'pending' || lookup === 'missing');
     const waiting = !pollEnded && !held && !asset && !error && (state === 'queued' || state === 'running');
 
+    // A file link lasts 15 minutes and this page can stay open for longer, so each use asks for its own.
+    // Null when another account has signed in meanwhile.
+    async function freshFile() {
+        const owner = getCacheUser();
+        const file = await mediaApi(api).getAsset(id);
+        return owner === getCacheUser() ? file : null;
+    }
+
     async function run(kind: 'save' | 'share') {
         if (!asset || acting) return;
         setActing(kind);
         setNote(null);
-        const owner = getCacheUser();
         try {
-            // A file link lasts 15 minutes and this page can stay open for longer, so each tap asks for its own.
-            const file = await mediaApi(api).getAsset(id);
-            if (owner !== getCacheUser()) return;
+            const file = await freshFile();
+            if (!file) return;
             if (kind === 'share') {
                 await shareOutput(file.url, id, file.mime_type);
             } else {
@@ -426,7 +432,7 @@ export default function JobScreen() {
                     {inlineOutput && asset ? (
                         <>
                             <View style={styles.outputInline} testID="job-output">
-                                <InlineMedia onReady={outputReady} key={asset.url} url={asset.url} autoplay={autoplayOnce.current} audio={!asset.mime.startsWith('video/')} label={asset.mime.startsWith('video/') ? t('job.playVideo') : t('job.playAudio')} />
+                                <InlineMedia onReady={outputReady} key={asset.url} url={asset.url} renew={async () => (await freshFile())?.url ?? null} autoplay={autoplayOnce.current} audio={!asset.mime.startsWith('video/')} label={asset.mime.startsWith('video/') ? t('job.playVideo') : t('job.playAudio')} />
                                 <GeneratedChip />
                             </View>
                             {retentionFooter}
