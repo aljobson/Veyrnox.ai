@@ -33,7 +33,8 @@ function songServer() {
       if (!init && server.failLoads) throw offline();
       if (!init) return { provider_contract: MODEL.provider_contract, draft: { ...server.draft } };
       if (server.failSaves > 0) { server.failSaves -= 1; throw offline(); }
-      const { revision, lyrics, styles, title } = JSON.parse(init.body);
+      const { provider_contract: terms, revision, lyrics, styles, title } = JSON.parse(init.body);
+      if (terms !== MODEL.provider_contract) throw refusal('contract_stale');
       if (revision !== server.draft.revision) throw refusal('revision_conflict', { draft: { ...server.draft } });
       server.draft = { ...server.draft, lyrics, styles, title, revision: server.draft.revision + 1 };
       return { draft: { ...server.draft } };
@@ -80,7 +81,7 @@ const PLACES = {
     return { view, write: (field, text) => custom.update(field, text), create: () => view.press('Create'), says: () => custom.error };
   },
   async 'the chat page'(t, server, { brief = '' } = {}) {
-    let chat;
+    let chat; let microphone;
     const view = await mount(t, (load) => {
       const { useChatMusicGeneration } = load('app/veyrnox/_components/chat/useChatMusicGeneration.js');
       const { MediaComposer } = load('app/veyrnox/_components/chat/MediaComposer.js');
@@ -90,7 +91,7 @@ const PLACES = {
       };
     }, null, {}, { gatewayFetch: server.fetch, outside: {
       'app/veyrnox/_components/chat/usePromptTextarea': { usePromptTextarea: nothing },
-      'app/veyrnox/_components/PromptTools': { DictateButton: ({ disabled }) => ({ type: 'button', props: { children: 'Dictate', disabled } }) },
+      'app/veyrnox/_components/PromptTools': { appendSpoken: (words, spoken) => `${words} ${spoken}`, DictateButton: ({ disabled, onText }) => { microphone = onText; return { type: 'button', props: { children: 'Dictate', disabled } }; } },
       'app/veyrnox/_components/SourcePickers': {},
       'app/veyrnox/_components/LibraryPicker': {},
       'app/veyrnox/_components/AddFilesDialog': {},
@@ -110,7 +111,7 @@ const PLACES = {
       await new Promise((resolve) => setTimeout(resolve, 5)); // a price for changed terms is asked one timer later
       await view.settle();
     };
-    return { view, write: (field, text) => chat.updateDraft(field, text), create, says: () => chat.error, async useBrief() { chat.setCustom(false); await view.settle(); } };
+    return { view, write: (field, text) => chat.updateDraft(field, text), speak: (words) => microphone(words), create, says: () => chat.error, async useBrief() { chat.setCustom(false); await view.settle(); } };
   },
 };
 
@@ -194,6 +195,10 @@ test('the chat page: a saved song that cannot be loaded says so once, takes no w
   assert.equal(page.view.canPress('Dictate'), false);
 
   server.failLoads = false;
+  page.speak('SPOKEN WORDS');
+  for (let n = 0; n < 4; n += 1) { await page.view.settle(); await page.view.tick(); }
+  assert.equal(server.draft.lyrics, 'SAVED WORDS', 'speech that began before the song closed is not saved over it');
+
   let arrive;
   server.loading = new Promise((resolve) => { arrive = resolve; });
   await page.view.press('Retry');

@@ -58,7 +58,8 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
   const briefMax = customMode ? sunoLimit(model, 'styles') : promptMax;
   const draftClosed = customMode && (!custom.loaded || custom.loadFailed || custom.status === 'loading');
   const brief = customMode && !draftClosed ? custom.draft.styles : prompt;
-  const updateBrief = (value) => customMode ? updateDraft('styles', value) : onPrompt(value);
+  // A microphone that was already on keeps sending words after the form has closed.
+  const updateBrief = (value) => { if (!draftClosed) (customMode ? updateDraft('styles', value) : onPrompt(value)); };
   const disabled = Boolean(busy);
   const errorCopy = error ? tOr(t, `app.music.suno.err.${media.errorCode}`, error) : '';
   const conflict = customMode && custom.conflict;
