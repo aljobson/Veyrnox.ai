@@ -48,3 +48,19 @@ The shared attempt path also changed, for both:
 When the outcome is unknown the sheet says so, and says that trying again will not charge twice. The Create error is shown next to the button; it was below the visible area.
 
 No ledger, catalog or server route changes.
+
+## Amendment 2 (2027-01-02): the song windows
+
+The paid windows on a song's page (Cover, Extend, Replace a section, Add a section, Mashup, Sample, Get stems, Isolate, Add vocals or instrumental) kept their key only while the window was open. After a lost reply the window said that no credits were spent. Closing it and ordering again made a new key and charged again.
+
+- The key is made from the quote id (`cover.<quote id>`), so one price is never sent under two keys.
+- The browser keeps the order in `localStorage`, by account, tool and song. It is kept from just before the request leaves until the server turns it down or an open window has shown it accepted. If the browser cannot keep it, nothing is sent.
+- While an order is kept, its window shows the ordered words, the time and the price, and offers only the same press again. After one repeat with no clear answer the person can start over, after a warning that this may make a second song.
+- On a repeat, only an answer that means the price can never be bought ends the order: `quote_expired`, `quote_stale`, `revision_conflict`, `source_changed` or `not_found`. Any other refusal can pass while the first request is still running, so it says nothing about that request.
+- Signing out removes the words and keeps the order. Forgetting the order could charge twice.
+
+Two more rules make the price match the words. A song window locks its form while the price loads. In the Lyrics form and in Chat, Create first saves words that are not saved yet, and asks for no price if that fails.
+
+Another browser or device does not know about a kept order, and clearing the site's storage loses it. Ordering there can still charge again.
+
+No ledger, catalog or server route changes. The phone app already kept its keys (ADR-0354) and is unchanged.

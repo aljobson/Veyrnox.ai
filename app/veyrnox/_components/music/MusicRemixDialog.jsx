@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { gatewayFetch } from '../../_lib/gateway';
 import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
+import { MusicOrderNotice } from './MusicOrderNotice';
+import { useMusicOrder } from './useMusicOrder';
 
 const TERMINAL = new Set(['succeeded', 'partial', 'failed', 'refunded']);
 const COPY = {
@@ -47,7 +49,6 @@ export function MusicRemixDialog({ kind, song, onClose }) {
   const guard = usePaidPress();
   const copy = COPY[kind] || COPY.mashup;
   const closeRef = useRef(null);
-  const attemptRef = useRef(null);
   const [songs, setSongs] = useState([]);
   const [secondId, setSecondId] = useState('');
   const [prompt, setPrompt] = useState('');
@@ -58,6 +59,7 @@ export function MusicRemixDialog({ kind, song, onClose }) {
   const [rights, setRights] = useState(false);
   const [quote, setQuote] = useState(null);
   const [generation, setGeneration] = useState(null);
+  const order = useMusicOrder({ tool: kind, songId: song.id, path: `/music/songs/${song.id}`, body: { phase: 'confirm' } });
   const registerCelebration = useMusicCelebrations(generation ? [generation] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -119,19 +121,14 @@ export function MusicRemixDialog({ kind, song, onClose }) {
   }
 
   async function confirm() {
-    if (busy || !quote?.quote_id) return;
+    if (busy) return;
     setBusy(true); setError('');
-    const key = attemptRef.current || `${kind}.${crypto.randomUUID()}`;
-    attemptRef.current = key;
     try {
-      const accepted = await gatewayFetch(`/music/songs/${song.id}`, {
-        method: 'POST', body: JSON.stringify({ phase: 'confirm', quote_id: quote.quote_id, idempotency_key: key }),
-      });
-      registerCelebration(accepted, quote.total_credits);
-      attemptRef.current = null;
-      setGeneration({ id: accepted.generation_id, state: accepted.state, candidates: accepted.candidates });
-      await refresh(accepted.generation_id);
-    } catch (reason) { setError(friendlyError(reason, kind)); }
+      const accepted = await order.send(quote, prompt.trim());
+      if (!accepted) return;
+      registerCelebration(accepted, quote?.total_credits);
+      setGeneration({ id: accepted.generation_id, state: 'queued', candidates: accepted.candidates });
+    } catch (reason) { setQuote(null); setError(friendlyError(reason, kind)); }
     finally { setBusy(false); }
   }
 
@@ -146,8 +143,9 @@ export function MusicRemixDialog({ kind, song, onClose }) {
           <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-vx-border">×</button>
         </div>
         <p className="mt-4 text-sm leading-6 text-vx-fg-muted">{copy.intro}</p>
-        {!generation ? (
-          <form onSubmit={requestQuote} className="mt-6 space-y-5">
+        <MusicOrderNotice order={order} busy={busy} onSend={confirm} />
+        {order.lost ? null : !generation ? (
+          <form onSubmit={requestQuote} className="mt-6"><fieldset disabled={busy} className="min-w-0 space-y-5">
             {kind === 'mashup' ? (
               <label className="block text-sm font-bold">Second song
                 <select aria-label="Second song" value={secondId} onChange={(event) => { setSecondId(event.target.value); resetQuote(); }} className="mt-2 min-h-11 w-full rounded-2xl border border-vx-border bg-vx-base px-3 font-normal">
@@ -172,7 +170,7 @@ export function MusicRemixDialog({ kind, song, onClose }) {
                 <button type="button" onClick={guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, confirm)} disabled={busy} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and create · ${quote.total_credits} credits`}</button>
               </div>
             )}
-          </form>
+          </fieldset></form>
         ) : (
           <section aria-live="polite" className="mt-6">
             <p className="font-bold text-vx-fg">{terminal ? copy.done : copy.working}</p>

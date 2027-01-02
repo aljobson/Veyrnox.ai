@@ -130,8 +130,9 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
   let nextTimer = 0;
   const start = (fn) => { timers.set(++nextTimer, fn); return nextTimer; };
   const listening = { addEventListener() {}, removeEventListener() {} };
+  let yes = true;
   const globals = {
-    window: { ...listening, localStorage: storage, sessionStorage: storage, setTimeout: start, setInterval: start, clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id) },
+    window: { ...listening, confirm: () => yes, localStorage: storage, sessionStorage: storage, setTimeout: start, setInterval: start, clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id) },
     document: listening, localStorage: storage, sessionStorage: storage,
   };
   const enter = () => { for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }); };
@@ -145,7 +146,7 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
     'components/I18nProvider': { useI18n: () => ({ t: translator('en', ENGLISH), locale: 'en' }) },
     'app/veyrnox/_components/HardPaywallFlag': { usePaidPress: () => (_details, send) => send },
     'app/veyrnox/_lib/useMusicCelebrations': { useMusicCelebrations: () => () => {} },
-    'app/veyrnox/_lib/useMusicAudioSrc': { MusicPrivateAudio: () => null },
+    'app/veyrnox/_lib/useMusicAudioSrc': { MusicPrivateAudio: ({ src }) => (src ? '[player]' : null) },
     'app/veyrnox/_components/AudioBar': { VxAudio: () => null },
     ...outside,
   });
@@ -185,6 +186,8 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
       }
       await settle();
     },
+    /** How the person answers the browser's own "are you sure". */
+    answer(value) { yes = value; },
     async tick() { for (const fn of [...timers.values()]) fn(); await settle(); },
     close() { run.unmount(); timers.clear(); },
   };

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { gatewayFetch } from '../../_lib/gateway';
 import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
+import { MusicOrderNotice } from './MusicOrderNotice';
+import { useMusicOrder } from './useMusicOrder';
 
 const TERMINAL = new Set(['succeeded', 'partial', 'failed', 'refunded']);
 
@@ -20,12 +22,12 @@ function friendlyError(reason) {
 export function MusicCoverDialog({ song, onClose, onSaved }) {
   const guard = usePaidPress();
   const closeRef = useRef(null);
-  const attemptRef = useRef(null);
   const [prompt, setPrompt] = useState('');
   const [sourceInfluence, setSourceInfluence] = useState(60);
   const [rights, setRights] = useState(false);
   const [quote, setQuote] = useState(null);
   const [generation, setGeneration] = useState(null);
+  const order = useMusicOrder({ tool: 'cover', songId: song.id, path: `/music/songs/${song.id}/covers` });
   const registerCelebration = useMusicCelebrations(generation ? [generation] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -69,20 +71,14 @@ export function MusicCoverDialog({ song, onClose, onSaved }) {
   }
 
   async function confirm() {
-    if (busy || !quote?.quote_id) return;
+    if (busy) return;
     setBusy(true); setError('');
-    const key = attemptRef.current || `cover.${crypto.randomUUID()}`;
-    attemptRef.current = key;
     try {
-      const accepted = await gatewayFetch(`/music/songs/${song.id}/covers`, {
-        method: 'POST',
-        body: JSON.stringify({ quote_id: quote.quote_id, idempotency_key: key }),
-      });
-      registerCelebration(accepted, quote.total_credits);
-      attemptRef.current = null;
-      setGeneration({ id: accepted.generation_id, state: accepted.state, candidates: accepted.candidates });
-      await refresh(accepted.generation_id);
-    } catch (reason) { setError(friendlyError(reason)); }
+      const accepted = await order.send(quote, prompt.trim());
+      if (!accepted) return;
+      registerCelebration(accepted, quote?.total_credits);
+      setGeneration({ id: accepted.generation_id, state: 'queued', candidates: accepted.candidates });
+    } catch (reason) { setQuote(null); setError(friendlyError(reason)); }
     finally { setBusy(false); }
   }
 
@@ -101,8 +97,9 @@ export function MusicCoverDialog({ song, onClose, onSaved }) {
           <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-vx-border">×</button>
         </div>
         <p className="mt-4 text-sm leading-6 text-vx-fg-muted">Create two new interpretations from this exact private version. The source stays recoverable and each result records its lineage.</p>
-        {!generation ? (
-          <form onSubmit={requestQuote} className="mt-6 space-y-5">
+        <MusicOrderNotice order={order} busy={busy} onSend={confirm} />
+        {order.lost ? null : !generation ? (
+          <form onSubmit={requestQuote} className="mt-6"><fieldset disabled={busy} className="min-w-0 space-y-5">
             <label className="block text-sm font-bold">New musical direction<textarea aria-label="New musical direction" value={prompt} onChange={(event) => { setPrompt(event.target.value); setQuote(null); }} maxLength={500} rows={4} placeholder="For example: cinematic dream-pop with warmer drums and a restrained final lift" className="mt-2 w-full rounded-2xl border border-vx-border bg-vx-base p-3 font-normal" /></label>
             <label className="block text-sm font-bold">Keep source character · {sourceInfluence}%<input aria-label="Keep source character" type="range" min="10" max="90" step="10" value={sourceInfluence} onChange={(event) => { setSourceInfluence(Number(event.target.value)); setQuote(null); }} className="mt-3 w-full" /><span className="mt-1 flex justify-between text-xs font-normal text-vx-fg-muted"><span>More reinterpretation</span><span>Closer to source</span></span></label>
             <label className="flex items-start gap-3 rounded-2xl border border-vx-border bg-vx-base p-4 text-sm"><input type="checkbox" checked={rights} onChange={(event) => { setRights(event.target.checked); setQuote(null); }} className="mt-1 size-4" /><span><strong className="block text-vx-fg">I own or have permission to transform this recording.</strong><span className="mt-1 block leading-5 text-vx-fg-muted">This attestation is frozen with the source version and quote.</span></span></label>
@@ -113,7 +110,7 @@ export function MusicCoverDialog({ song, onClose, onSaved }) {
                 <button type="button" onClick={guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, confirm)} disabled={busy} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and create · ${quote.total_credits} Credits`}</button>
               </div>
             )}
-          </form>
+          </fieldset></form>
         ) : (
           <section aria-live="polite" className="mt-6">
             <p className="font-bold text-vx-fg">{terminal ? 'Cover pair finished' : 'Creating two cover variations…'}</p>

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { gatewayFetch } from '../../_lib/gateway';
 import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
+import { MusicOrderNotice } from './MusicOrderNotice';
+import { useMusicOrder } from './useMusicOrder';
 
 const TERMINAL = new Set(['succeeded', 'partial', 'failed', 'refunded']);
 
@@ -21,13 +23,13 @@ function friendlyError(reason) {
 export function MusicReplaceSectionDialog({ song, onClose, onSaved }) {
   const guard = usePaidPress();
   const closeRef = useRef(null);
-  const attemptRef = useRef(null);
   const [prompt, setPrompt] = useState('Replace this passage with a cohesive instrumental variation that preserves the surrounding tempo and key');
   const [start, setStart] = useState(10);
   const [end, setEnd] = useState(20);
   const [rights, setRights] = useState(false);
   const [quote, setQuote] = useState(null);
   const [generation, setGeneration] = useState(null);
+  const order = useMusicOrder({ tool: 'replace', songId: song.id, path: `/music/songs/${song.id}/replacements` });
   const registerCelebration = useMusicCelebrations(generation ? [generation] : []);
   const [committed, setCommitted] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -74,20 +76,14 @@ export function MusicReplaceSectionDialog({ song, onClose, onSaved }) {
   }
 
   async function confirm() {
-    if (busy || !quote?.quote_id) return;
+    if (busy) return;
     setBusy(true); setError('');
-    const key = attemptRef.current || `replace.${crypto.randomUUID()}`;
-    attemptRef.current = key;
     try {
-      const accepted = await gatewayFetch(`/music/songs/${song.id}/replacements`, {
-        method: 'POST',
-        body: JSON.stringify({ quote_id: quote.quote_id, idempotency_key: key }),
-      });
-      registerCelebration(accepted, quote.total_credits);
-      attemptRef.current = null;
-      setGeneration({ id: accepted.generation_id, state: accepted.state, candidates: accepted.candidates });
-      await refresh(accepted.generation_id);
-    } catch (reason) { setError(friendlyError(reason)); }
+      const accepted = await order.send(quote, prompt.trim());
+      if (!accepted) return;
+      registerCelebration(accepted, quote?.total_credits);
+      setGeneration({ id: accepted.generation_id, state: 'queued', candidates: accepted.candidates });
+    } catch (reason) { setQuote(null); setError(friendlyError(reason)); }
     finally { setBusy(false); }
   }
 
@@ -125,8 +121,9 @@ export function MusicReplaceSectionDialog({ song, onClose, onSaved }) {
         </div>
         <p className="mt-4 text-sm leading-6 text-vx-fg-muted">Create two instrumental alternatives for one exact 1–30 second range. Each result is a separate full-song branch and the source stays recoverable.</p>
         <p className="mt-3 rounded-2xl border border-vx-border bg-vx-base p-3 text-sm text-vx-fg-muted">Audition both full-song takes, then commit one as current. The other take and the original remain recoverable in version history.</p>
-        {!generation ? (
-          <form onSubmit={requestQuote} className="mt-6 space-y-5">
+        <MusicOrderNotice order={order} busy={busy} onSend={confirm} />
+        {order.lost ? null : !generation ? (
+          <form onSubmit={requestQuote} className="mt-6"><fieldset disabled={busy} className="min-w-0 space-y-5">
             <div className="grid grid-cols-2 gap-3">
               <label className="text-sm font-bold">Start seconds<input aria-label="Start seconds" type="number" min="0" max="59" step="0.1" value={start} onChange={(event) => invalidate(setStart, event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-vx-border bg-vx-base px-3 font-normal" /></label>
               <label className="text-sm font-bold">End seconds<input aria-label="End seconds" type="number" min="1" max="60" step="0.1" value={end} onChange={(event) => invalidate(setEnd, event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-vx-border bg-vx-base px-3 font-normal" /></label>
@@ -140,7 +137,7 @@ export function MusicReplaceSectionDialog({ song, onClose, onSaved }) {
                 <button type="button" onClick={guard({ kind: 'song', balance: quote.balance, price: quote.total_credits, insufficient: !quote.affordable }, confirm)} disabled={busy} className="mt-4 min-h-11 w-full rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Confirming once…' : `Confirm and generate · ${quote.total_credits} Credits`}</button>
               </div>
             )}
-          </form>
+          </fieldset></form>
         ) : (
           <section aria-live="polite" className="mt-6"><p className="font-bold text-vx-fg">{terminal ? 'Replacement pair finished' : 'Generating two section alternatives…'}</p><ul className="mt-4 space-y-3">{candidates.map((candidate) => <li key={candidate.job_id || candidate.ordinal} className="rounded-2xl border border-vx-border bg-vx-base p-4"><div className="flex items-center justify-between gap-3"><strong>Alternative {candidate.label || candidate.ordinal}</strong><span className="text-sm capitalize text-vx-fg-muted">{candidate.state}</span></div>{candidate.audio_url ? <MusicPrivateAudio controls preload="none" src={candidate.audio_url} aria-label={`Play section alternative ${candidate.label || candidate.ordinal}`} className="mt-3 w-full" /> : null}{terminal && candidate.state === 'ready' ? <button type="button" disabled={busy || committed !== null} onClick={() => chooseTake(candidate)} className="mt-3 min-h-11 w-full rounded-full border border-vx-border px-4 text-sm font-bold disabled:opacity-40">Use alternative {candidate.label || candidate.ordinal} as current</button> : null}</li>)}</ul>{committed ? <div className="mt-5 rounded-2xl border border-vx-accent/40 bg-vx-accent/10 p-4"><p className="font-bold text-vx-fg">Alternative {committed} is now current.</p><p className="mt-1 text-sm text-vx-fg-muted">Both alternatives and the original remain in version history.</p><button type="button" onClick={openHistory} className="mt-4 min-h-11 w-full rounded-full border border-vx-border px-5 font-bold">Open committed version history</button></div> : null}</section>
         )}
