@@ -113,6 +113,8 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
     const wanted = useRef(false), mounted = useRef(false), linkAt = useRef(0), waitingFor = useRef<'link' | 'file' | null>(null);
     // Where Play starts from, kept here because a player that loses its file forgets it.
     const place = useRef(0);
+    // Goes up when the player is given another file. An answer that comes late for the one before it is then dropped.
+    const file = useRef(0);
     const ask = useRef(renew);
     ask.current = renew;
     const pause = useCallback(() => { wanted.current = false; player.pause(); }, [player]);
@@ -124,7 +126,8 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
         return time;
     }, [player]);
     const carryOn = useCallback(async (tapped = false) => {
-        const isDone = () => !(evenPaused ? mounted.current : wanted.current);
+        const mine = file.current;
+        const isDone = () => mine !== file.current || !(evenPaused ? mounted.current : wanted.current);
         if (!ask.current || isDone() || waitingFor.current) return;
         const giveUp = () => { pause(); setFailed(true); };
         const needsLink = () => {
@@ -143,13 +146,14 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
             if (!needsLink()) return;
             waitingFor.current = 'file';
             await player.replaceAsync(next);
+            if (mine !== file.current) return;
             player.currentTime = place.current;
             linkAt.current = Date.now();
             if (wanted.current && (tapped || !evenPaused)) player.play();
         } catch {
             if (!isDone() && needsLink()) giveUp();
         } finally {
-            waitingFor.current = null;
+            if (mine === file.current) waitingFor.current = null;
         }
     }, [player, evenPaused, pause]);
     const play = useCallback(() => {
@@ -158,6 +162,16 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
         player.play();
         void carryOn(true);
     }, [player, carryOn]);
+    // Plays another file, which was just put into the player, from its start. `since` is when its link was asked for.
+    const begin = useCallback((since: number) => {
+        file.current++;
+        waitingFor.current = null;
+        linkAt.current = since;
+        wanted.current = true;
+        setFailed(false);
+        seek(0);
+        player.play();
+    }, [player, seek]);
     useEffect(() => {
         mounted.current = true;
         linkAt.current = askedAt ?? Date.now();
@@ -166,7 +180,7 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
         const playing = player.addListener('playingChange', ({ isPlaying }) => { if (isPlaying) setFailed(false); });
         return () => { mounted.current = false; status.remove(); ended.remove(); playing.remove(); };
     }, [player, askedAt, carryOn]);
-    return { play, pause, seek, follow, wanted, failed };
+    return { begin, play, pause, seek, follow, wanted, failed };
 }
 export function useProgress(player: VideoPlayer, follow: (time: number) => number) {
     const [position, setPosition] = useState(0);

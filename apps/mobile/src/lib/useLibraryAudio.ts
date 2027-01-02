@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer } from 'expo-video';
+import { useLastingLink } from '../components/InlineMedia';
 import { subscribeCacheUser } from './appCache';
 import type { createAssetLinks } from './libraryMedia';
 import { createValueStore } from './valueStore';
@@ -25,6 +26,14 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
     const pending = useRef<string | null>(null);
     // Serialize native replacements: a late completion must never overwrite the newer source.
     const replacements = useRef<Promise<void>>(Promise.resolve());
+    const { begin, play, pause, seek: moveTo, follow, wanted, failed } = useLastingLink(player, async () => {
+        const id = current.current.loaded;
+        if (!id) return null;
+        const link = await links.request(id, true);
+        // The player gives up on an error, and the song goes back to Play.
+        if (link.kind !== 'file') throw new Error(link.kind);
+        return link.url;
+    });
     const update = useCallback((next: Playback) => {
         const { loaded, playing } = current.current;
         current.current = next;
@@ -35,9 +44,9 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
         version.current++;
         pending.current = null;
         atEnd.current = false;
-        player.pause();
+        pause();
         update(empty);
-    }, [player, update]);
+    }, [pause, update]);
     useFocusEffect(useCallback(() => clear, [clear]));
     useEffect(() => {
         const app = AppState.addEventListener('change', value => { if (value !== 'active') clear(); });
@@ -48,11 +57,12 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
                 if (ticket === version.current) await player.replaceAsync(null);
             }).catch(() => {});
         });
+        // A player that has lost its file has no length either, so the last one is kept.
         const time = player.addListener('timeUpdate', ({ currentTime }) => {
-            if (current.current.loaded) update({ ...current.current, position: currentTime, duration: player.duration });
+            if (current.current.loaded) update({ ...current.current, position: follow(currentTime), duration: player.duration || current.current.duration });
         });
         const source = player.addListener('sourceLoad', ({ duration }) => {
-            if (current.current.loaded) update({ ...current.current, duration });
+            if (current.current.loaded) update({ ...current.current, duration: duration || current.current.duration });
         });
         const ended = player.addListener('playToEnd', () => {
             if (current.current.loaded) {
@@ -61,23 +71,23 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
             }
         });
         return () => { app.remove(); unsubscribe(); time.remove(); source.remove(); ended.remove(); clear(); };
-    }, [player, clear, update, links]);
+    }, [player, clear, follow, update, links]);
 
     const seek = useCallback((seconds: number) => {
         if (!current.current.loaded) return;
         const position = Math.min(Math.max(0, seconds), Math.max(0, current.current.duration));
         atEnd.current = false;
-        player.currentTime = position;
+        moveTo(position);
         update({ ...current.current, position });
-    }, [player, update]);
+    }, [moveTo, update]);
     const toggle = useCallback(async (id: string) => {
         if (current.current.loaded === id) {
-            if (current.current.playing === id) {
-                player.pause();
+            if (wanted.current) {
+                pause();
                 update({ ...current.current, playing: null });
             } else {
                 if (atEnd.current) seek(0);
-                player.play();
+                play();
                 update({ ...current.current, playing: id });
             }
             return;
@@ -92,16 +102,15 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
                 if (ticket !== version.current) return;
                 await player.replaceAsync(link.url);
                 if (ticket !== version.current) return;
-                player.currentTime = 0;
                 update({ loaded: id, playing: id, position: 0, duration: player.duration });
                 player.muted = false;
-                player.play();
+                begin(link.askedAt);
             });
             replacements.current = replace.catch(() => {});
             await replace;
         } catch { if (ticket === version.current) clear(); }
-    }, [clear, links, player, seek, update]);
+    }, [begin, clear, links, pause, play, player, seek, update, wanted]);
     // For a creation that is going away: its row, and with it the pause control, will not be there.
     const stop = useCallback((id: string) => { if (current.current.loaded === id || pending.current === id) clear(); }, [clear]);
-    return useMemo(() => ({ loaded: state.loaded, playing: state.playing, progress, toggle, seek, stop }), [state, progress, toggle, seek, stop]);
+    return useMemo(() => ({ loaded: state.loaded, playing: failed ? null : state.playing, progress, toggle, seek, stop }), [state, failed, progress, toggle, seek, stop]);
 }

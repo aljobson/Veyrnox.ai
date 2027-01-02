@@ -64,10 +64,16 @@ describe.each(['loading', 'error'] as const)('a Library song whose link has run 
         plays('a', 30);
     });
 
-    test('plays from where it was moved to while it was paused', async () => {
+    test.each([['has kept', () => {}], ['has lost', () => mockPlayer.loseFile()]])('plays from where it was moved to during a pause, when the phone %s its file', async (_what, happens) => {
         await tap('a'); await watch(20); await tap('a'); leaveOpenFor(60 * MINUTE_MS);
-        await act(async () => audio.seek(100)); await tap('a');
+        await act(async () => happens()); await act(async () => audio.seek(100)); await tap('a');
         plays('a', 100);
+    });
+
+    test('plays on by itself when the phone has lost its file and then forgets that it was told to play', async () => {
+        await tap('a'); await watch(20); await tap('a'); leaveOpenFor(60 * MINUTE_MS); await act(async () => mockPlayer.loseFile());
+        const arrive = slowLink(); await tap('a'); mockPlayer.asked = false; await arrive(); await watch(5);
+        plays('a', 25);
     });
 
     test('starts from the beginning when it is played again after it has ended', async () => {
@@ -107,14 +113,32 @@ describe.each([['link', slowLink], ['file', slowFile]])('while the new %s for a 
 
     test.each([
         ['the Library is left', async () => mockLeave()], ['the app goes to the background', async () => background('background')],
-        ['another account signs in', () => bindCacheUser('someone-else')], ['the page closes', async () => root.render(<></>)],
+        ['another account signs in', () => bindCacheUser('someone-else')],
     ])('the song stays stopped when %s', async (_when, stop) => {
         await act(stop); await arrive(); isSilent();
     });
+
+    test('the song stays stopped when the page closes', async () => {
+        await act(async () => root.render(<></>)); await arrive(); expect(mockPlayer.asked).toBe(false);
+    });
 });
 
-test('a late link for one Library song is not used for another that does not load', async () => {
-    mockNow.stopsAs = 'error'; await tap('a'); await watch(20); await tap('a'); leaveOpenFor(60 * MINUTE_MS); await act(async () => mockPlayer.loseFile());
-    const arrive = slowLink(); await tap('a'); mockNow.fileFails = true; await tap('b'); await aMomentLater(); await arrive();
-    expect(new URL(mockPlayer.url).pathname).toBe('/b/song'); isSilent();
+test('a late link for one Library song leaves the next one alone, also while that gets a new file itself', async () => {
+    await tap('a'); leaveOpenFor(5 * MINUTE_MS); await scrollTo('b'); leaveOpenFor(11 * MINUTE_MS);
+    const arrive = slowLink(); await watch(1); await tap('b'); await watch(20); leaveOpenFor(5 * MINUTE_MS);
+    const fileArrives = slowFile(); await watch(1); expect(getAsset).toHaveBeenCalledTimes(4);
+    await arrive(); await fileArrives(); await watch(5); plays('b', 25);
+});
+
+test('a song is shown as started while it loads, also right after another one failed', async () => {
+    mockNow.stopsAs = 'error'; mockNow.fileFails = true; await tap('a'); await aMomentLater(); isSilent();
+    mockNow.fileFails = false; await scrollTo('b'); mockNow.stopsAs = 'loading'; mockNow.isOffline = true; await tap('b');
+    expect(mockPlayer.playing).toBe(false); expect(audio.playing).toBe('b');
+});
+
+test('a late file for one Library song does not make the link of the next one look new', async () => {
+    await tap('a'); leaveOpenFor(5 * MINUTE_MS); await scrollTo('b'); leaveOpenFor(11 * MINUTE_MS);
+    const arrive = slowFile(); await watch(1); mockNow.fileArrives = Promise.resolve();
+    await tap('b'); await arrive(); await watch(5); plays('b', 5); expect(getAsset).toHaveBeenCalledTimes(3);
+    leaveOpenFor(5 * MINUTE_MS); await watch(1); await watch(5); plays('b', 10);
 });

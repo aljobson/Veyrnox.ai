@@ -1,7 +1,8 @@
 import { ApiError } from './api';
 import type { mediaApi } from './media';
 
-export type AssetLink = { kind: 'file'; url: string; mime: string; expiresAt: string | null }
+/** `expiresAt` is when the file is deleted. The link runs out 15 minutes after `askedAt`. */
+export type AssetLink = { kind: 'file'; url: string; mime: string; expiresAt: string | null; askedAt: number }
     | { kind: 'held' } | { kind: 'cooldown'; until: number } | { kind: 'none' };
 type Options = { getAsset: ReturnType<typeof mediaApi>['getAsset']; now?: () => number; ttlMs?: number; concurrency?: number };
 
@@ -22,10 +23,11 @@ export function createAssetLinks({ getAsset, now = Date.now, ttlMs = 12 * 60_000
             if (now() < until) { task.resolve({ kind: 'cooldown', until }); continue; }
             active++;
             void (async () => {
+                const askedAt = now();
                 let value: AssetLink;
                 try {
                     const asset = await getAsset(task.id);
-                    value = { kind: 'file', url: asset.url, mime: asset.mime_type, expiresAt: asset.asset_expires_at ?? null };
+                    value = { kind: 'file', url: asset.url, mime: asset.mime_type, expiresAt: asset.asset_expires_at ?? null, askedAt };
                 } catch (err) {
                     value = err instanceof ApiError && err.code === 'held' ? { kind: 'held' } : { kind: 'none' };
                     if (task.epoch === epoch && err instanceof ApiError && err.status === 429) {
@@ -42,11 +44,12 @@ export function createAssetLinks({ getAsset, now = Date.now, ttlMs = 12 * 60_000
     }
     return {
         peek,
-        request(id: string): Promise<AssetLink> {
+        /** With `fresh` a link that was asked for earlier is not good enough. */
+        request(id: string, fresh = false): Promise<AssetLink> {
             const existing = pending.get(id);
             if (existing) return existing;
             if (now() < until) return Promise.resolve({ kind: 'cooldown', until });
-            const cached = peek(id);
+            const cached = fresh ? undefined : peek(id);
             if (cached) return Promise.resolve(cached);
             const promise = new Promise<AssetLink>(resolve => queue.push({ id, epoch, resolve }));
             pending.set(id, promise);

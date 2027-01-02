@@ -10,10 +10,11 @@ export type Conditions = { stopsAs: 'loading' | 'error'; fileFails: boolean; isO
 // moment later and has no length left. A clip that plays to its end reports that time last, and then that it has ended.
 // A new player has no file at first. One that will not load takes two seconds to fail, and the page can miss that it was
 // loading. iOS then also forgets that it was asked to play. A file that comes with the app has no link to run out.
-// A new file takes the place of one that is still on its way, and that one then ends without a word.
+// A new file takes the place of one that is still on its way, and that one then ends without a word. A time that is set
+// while a file is on its way is for that file.
 export function makeOldLinkPlayer(url: string | null, now: Conditions) {
     const listeners: Record<string, ((event: any) => void)[]> = {};
-    let file: 'coming' | 'works' | 'failing' | 'failed' | 'broken' | 'none' = url ? 'coming' : 'none', at = 0, held = HELD_S, loads = 0;
+    let file: 'coming' | 'works' | 'failing' | 'failed' | 'broken' | 'none' = url ? 'coming' : 'none', at = 0, held = HELD_S, loads = 0, from: number | null = null;
     const emit = (name: string, event: object) => [...(listeners[name] ?? [])].forEach((fn) => fn(event));
     const become = (status: string) => { if (p.status !== status) { p.status = status; emit('statusChange', { status }); } };
     const linkWorks = () => { if (!p.url) return false; const asked = new URL(p.url).searchParams.get('asked'); return !now.isOffline && (!asked || Date.now() - Number(asked) < 15 * MINUTE_MS); };
@@ -28,15 +29,15 @@ export function makeOldLinkPlayer(url: string | null, now: Conditions) {
     const p: any = {
         url, status: 'idle', playing: false, asked: false,
         get duration() { return file === 'broken' || (file === 'works' && p.status !== 'error') ? LENGTH_S : 0; },
-        get currentTime() { return file === 'none' ? 0 : at; }, set currentTime(to: number) { if (file !== 'none') at = to; },
+        get currentTime() { return file === 'none' ? 0 : at; }, set currentTime(to: number) { if (from !== null) from = to; else if (file !== 'none') at = to; },
         play: () => { p.asked = true; settle(); }, pause: () => { if (!p.asked) return; p.asked = false; settle(); },
         watch: (seconds: number) => { at = linkWorks() ? at + seconds : Math.min(at + seconds, Math.max(held, at)); settle(); },
         finish: () => { at = LENGTH_S; p.asked = false; settle(); emit('playToEnd', {}); }, dropLoaded: () => { held = 0; become('readyToPlay'); become('loading'); },
         loseFile: () => { become('loading'); file = 'none'; emit('sourceLoad', { duration: undefined }); emit('timeUpdate', { currentTime: NaN }); become('error'); },
         breakFile: () => { file = 'broken'; settle(); }, startLoading: () => { file = 'failing'; settle(); }, reloadFile: () => { file = 'works'; become('loading'); settle(); },
         replaceAsync: async (next: string | null) => {
-            const mine = ++loads; await now.fileArrives; if (mine !== loads) return;
-            p.url = next; at = 0; held = 0; file = next ? 'works' : 'none';
+            const mine = ++loads; from = 0; await now.fileArrives; if (mine !== loads) return;
+            p.url = next; at = from; from = null; held = 0; file = next ? 'works' : 'none';
             if (!next) { become('idle'); return; }
             if (!now.fileFails) { become('loading'); emit('sourceLoad', { duration: LENGTH_S }); settle(); return; }
             if (now.stopsAs === 'error') { file = 'failing'; settle(); setTimeout(() => { file = 'failed'; settle(); }, 3000); return; }
