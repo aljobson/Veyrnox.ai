@@ -98,7 +98,7 @@ describe.each(['loading', 'error'] as const)('left open until its link has run o
     test('is left alone when it was closed before the new link arrived', async () => {
         let arrive!: (url: string) => void; renew.mockReturnValueOnce(new Promise((resolve) => { arrive = resolve; }));
         leaveOpenFor(60 * MINUTE_MS); await tapPlay(); await watch(HELD_S); expect(renew).toHaveBeenCalledTimes(1);
-        const before = mockPlayer.url; await act(async () => root.render(null)); await act(async () => arrive(link()));
+        const before = mockPlayer.url; await act(async () => root.render(<></>)); await act(async () => arrive(link()));
         expect(mockPlayer.url).toBe(before); expect(mockPlayer.asked).toBe(false);
     });
 });

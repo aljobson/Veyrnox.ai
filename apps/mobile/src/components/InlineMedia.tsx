@@ -145,7 +145,7 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
             await player.replaceAsync(next);
             player.currentTime = place.current;
             linkAt.current = Date.now();
-            if (wanted.current && !evenPaused) player.play();
+            if (wanted.current && (tapped || !evenPaused)) player.play();
         } catch {
             if (!isDone() && needsLink()) giveUp();
         } finally {
@@ -163,7 +163,8 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
         linkAt.current = askedAt ?? Date.now();
         const status = player.addListener('statusChange', () => void carryOn());
         const ended = player.addListener('playToEnd', () => { wanted.current = false; });
-        return () => { mounted.current = false; status.remove(); ended.remove(); };
+        const playing = player.addListener('playingChange', ({ isPlaying }) => { if (isPlaying) setFailed(false); });
+        return () => { mounted.current = false; status.remove(); ended.remove(); playing.remove(); };
     }, [player, askedAt, carryOn]);
     return { play, pause, seek, follow, wanted, failed };
 }
