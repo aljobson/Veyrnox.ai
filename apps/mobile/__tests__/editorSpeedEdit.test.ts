@@ -87,7 +87,7 @@ test.each([false, true])('long curve in-trims keep shifted keys within the save 
 });
 
 describe('a reversed clip whose speed was changed, down to the first frame of its file', () => {
-    // Both were refused: rounding put the last frame that they show some 0.00000000000003 before the file begins.
+    // Once split or trimmed, each of these ends on the first frame of its file, which rounding puts a tiny part of a frame before it.
     const chosen = { track: 'audio' as const, id: 'a1' };
     const backwards = (place: Place, file: string, from: number, speedCurve: Clip['speedCurve']) => filmOf({ audio: [clip('a1', place, { mediaId: file, in: from, reverse: true, speedCurve })] });
     const ramp = backwards([899, 211], 'take400', 396.58211558328054, [{ frame: -1, rate: 1.7051217954605817 }, { frame: 104.5, rate: 1.8474019630346445 }, { frame: 210, rate: 2.150556016713381 }]);

@@ -143,6 +143,9 @@ describe('only the clip goes while its time is still needed by a sound', () => {
         // Most of this one lies on the clip before.
         expect(after({ ...film, audio: [take('a1', [78, 20])] }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [78, 20] });
     });
+    test('that was put at its start, however short, so it does not play over the next one', () => {
+        for (const word of [voice('a1', [90, 10]), take('a1', [90, 10]), clip('a1', [90, 10])]) expect(after({ audio: [word] }, 'v2')).toEqual({ v1: [0, 90], v3: [100, 90], a1: [90, 10] });
+    });
     test('recorded in the Editor, here or on the website, in any language and whatever it is called now', () => {
         const film = { video: PHOTOS, audio: [voice('a1', [0, 170])], text: [typed('t1', [160, 40])] };
         expect(after(film, 'v2')).toEqual(only(film, 'v2'));

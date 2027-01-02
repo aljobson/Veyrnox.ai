@@ -23,7 +23,7 @@ export function createSpeedActions({ timeline, selection, applyTimeline, setProb
         if (chosen.track !== 'video' || !applySpeed) { commit(edit(timeline)); return; }
         const result = applySpeed(chosen.id, edit);
         if ('refused' in result) refuse(result.refused);
-        else if (result.saved) setProblem(t(result.trimmed ? 'editor.musicTrimmed' : 'editorTools.updated'));
+        else if (result.saved) setProblem(t(result.shortenedVoice ? 'editor.musicTrimmed' : 'editorTools.updated'));
     };
     return {
         changeSpeed: (rate: number) => {

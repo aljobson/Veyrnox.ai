@@ -28,7 +28,6 @@ export const row2 = { trackId: 'video-1' }, photo = { mediaId: 'photo4' }, locke
 export const mask = { version: 1, mediaId: 'mask', category: 'person', sourceFrame: 0 } as Clip['semanticMask'];
 export const silently = (pictures: readonly Clip[]) => pictures.map(picture => ({ ...picture, volume: 0 }));
 export type Film = Partial<Omit<Timeline, 'tracks'>> & { tracks?: Record<string, Partial<EditorTrack>> };
-/** A project with these clips on its rows, which the shared checks accept. */
 export function filmOf({ video = [], audio = [], text = [], tracks = {}, ...rest }: Film): Timeline {
     const base = emptyTimeline(), [first] = base.tracks;
     const media = Object.fromEntries([...video, ...audio].flatMap(({ mediaId, semanticMask }) => [mediaId!, ...(semanticMask ? [semanticMask.mediaId] : [])]).map(id => [id, mediaOf(id === 'mask' ? 'photo' : id)]).map(([id, media]) => [id, { ...media as object, id }]));

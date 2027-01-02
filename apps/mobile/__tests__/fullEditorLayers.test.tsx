@@ -3,6 +3,7 @@ import { act } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { FullEditorScreen } from '../src/components/editor/FullEditorScreen';
+import { SHEET_CLOSE_MS } from '../src/components/editor/runAfterSheetCloses';
 import { emptyTimeline, type Clip } from '../src/lib/nativeEditorModel';
 import { envelope } from './fixtures/webSequenceV3';
 
@@ -16,7 +17,7 @@ jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate:
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn().mockResolvedValue(4) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'native-save-key' }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn().mockResolvedValue('seen'), setItemAsync: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' } }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), UIImagePickerPreferredAssetRepresentationMode: { Current: 'current' }, VideoExportPreset: { Passthrough: 'passthrough' } }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-router', () => ({ Stack: { Screen: ({ options }: any) => options?.headerRight?.() ?? null }, usePreventRemove: () => () => {}, useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => true }) }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, beginSessionTask: mockTask }) }));
@@ -46,7 +47,6 @@ const labelled = (label: string) => nodes(props => props.accessibilityLabel === 
 const visible = (text: string) => root.container.queryAll(node => node.children.includes(text)).length > 0;
 async function press(label: string, nth = 0) { await act(async () => labelled(label)[nth].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
 const select = (id: string) => act(async () => nodes(props => props.testID === `clip-${id}`)[0].props.onAccessibilityTap());
-/** One step of 0.1 on the speed of the chosen clip. */
 const nudge = (actionName: 'increment' | 'decrement') => act(async () => nodes(props => props.accessibilityRole === 'adjustable' && props.accessibilityLabel === 'Constant rate')[0].props.onAccessibilityAction({ nativeEvent: { actionName } }));
 async function saved() {
     await act(async () => { await jest.advanceTimersByTimeAsync(900); });
@@ -128,10 +128,13 @@ describe('a clip at another speed', () => {
         await change('increment');
         expect((await saved()).cover).toEqual({ frame: 194, text: 'Hello', text_color: '#FFFFFF' });
     });
-    test('that is tried at several speeds comes back to the film that it began with, with its own movement and its words', async () => {
+    const withMovementAndWords = () => {
         const key = (frame: number) => ({ frame, x: .5, y: .5, scale: 1, rotation: 0, opacity: 1, easing: 'linear' }), silent = three();
         const said = { id: 't1', text: 'One two', start: 100, len: 40, x: .5, y: .8, size: 7, trackId: 'text-0', caption: true, words: [{ text: 'One', start: 0, len: 3 }, { text: 'two', start: 3, len: 4 }], wordsEstimated: false };
-        const first = { ...silent, video: silent.video.map(item => item.id === 'v2' ? { ...item, keyframes: [key(0), key(59)] } : item), text: [said] };
+        return { ...silent, video: silent.video.map(item => item.id === 'v2' ? { ...item, keyframes: [key(0), key(59)] } : item), text: [said] };
+    };
+    test('that is tried at several speeds comes back to the film that it began with, with its own movement and its words', async () => {
+        const first = withMovementAndWords();
         await open(first, false, { frame: 120, text: 'Hello', text_color: '#FFFFFF' });
         await select('v2'); await press('Speed');
         await press('Accelerate'); await press('Pulse'); await press('Decelerate');
@@ -140,6 +143,22 @@ describe('a clip at another speed', () => {
         const { timeline, cover } = await saved();
         expect([timeline.video, timeline.text, cover]).toEqual([first.video, first.text, { frame: 120, text: 'Hello', text_color: '#FFFFFF' }]);
     });
+    test('comes back to that film also when another clip was backed up between two tries, and that clip keeps its backup', async () => {
+        const { editorDeviceMedia } = require('../src/lib/editorDeviceMedia'), assetId = '22222222-2222-4222-8222-222222222222';
+        let finishBackup!: (source: { projectId: string; assetId: string }) => void;
+        editorDeviceMedia.copy.mockResolvedValueOnce({ file: 'file:///durable/clip.mp4', type: 'video/mp4', size: 100, seconds: 2, verified: true });
+        editorDeviceMedia.backup.mockImplementationOnce(() => new Promise(resolve => { finishBackup = resolve; }));
+        require('expo-image-picker').launchImageLibraryAsync.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///device/clip.mp4', fileName: 'Clip', mimeType: 'video/mp4', duration: 2000, width: 1280, height: 720 }] });
+        const first = withMovementAndWords();
+        await open(first);
+        await press('Add Video 1 to timeline'); await press('Photos & videos');
+        await act(async () => { await jest.advanceTimersByTimeAsync(SHEET_CLOSE_MS); });
+        await select('v2'); await press('Speed'); await press('Accelerate');
+        await act(async () => finishBackup({ projectId, assetId }));
+        await press('Constant');
+        const { timeline } = await saved();
+        expect([timeline.video, timeline.text, timeline.media['l-native-save-key'].assetSource]).toEqual([[...first.video, expect.objectContaining({ mediaId: 'l-native-save-key', start: 240, len: 60 })], first.text, { projectId, assetId }]);
+    });
     test('that is tried at several speeds goes back one try for each Undo', async () => {
         await open(three());
         await select('v2'); await press('Speed');
@@ -147,6 +166,20 @@ describe('a clip at another speed', () => {
         for (const speed of ['Accelerate', 'Pulse']) { await press(speed); tries.push(await now()); }
         expect(new Set(tries.map(film => JSON.stringify(film))).size).toBe(3);
         for (const earlier of [tries[1], tries[0]]) { await press('Undo'); expect(await now()).toEqual(earlier); }
+    });
+    test('and hides how the one behind it ends still does so at the next try, after one that showed that end', async () => {
+        await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90), clip('v4', 120, 30, 'video-1')));
+        await select('v4'); await press('Speed');
+        await press('Accelerate');
+        expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, 60], v3: [150, 90], v4: [120, 24] });
+        await press('Smooth');
+        expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 90], v2: [90, 60], v3: [160, 90], v4: [120, 40] });
+    });
+    test('keeps its speed when another clip gets one right after it', async () => {
+        await open(three());
+        await change('increment');
+        await select('v1'); await press('Speed'); await nudge('increment');
+        expect(spans((await saved()).timeline.video)).toEqual({ v1: [0, 81], v2: [81, 54], v3: [135, 90] });
     });
     test('that is tried again after something else was changed leaves that change alone', async () => {
         await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90), clip('v4', 240, 60)));

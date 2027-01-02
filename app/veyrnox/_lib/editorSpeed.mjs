@@ -25,7 +25,7 @@ export function sourceAdvance(c,frame) {
     return primitive(frame)-primitive(0);
 }
 /** Adding up a ramp is off by far less than this part of a frame. That is nothing to see, but it can read as a frame before the file begins. */
-const ROUNDING=1e-6;
+export const ROUNDING=1e-6;
 export const sourceFrame=(c,offset)=>{const at=c.freezeFrame ?? c.in+(c.reverse?-1:1)*sourceAdvance(c,offset);return at<0 && at>-ROUNDING?0:at;};
 export const shiftedSpeedKeys=(c,offset)=>c.speedCurve?.map(p=>({...p,frame:p.frame-offset}));
 export const sourceRange=(c,extra=0)=>{const a=sourceFrame(c,0),b=sourceFrame(c,c.len-1+extra);return {from:Math.min(a,b),to:Math.max(a,b)};};
