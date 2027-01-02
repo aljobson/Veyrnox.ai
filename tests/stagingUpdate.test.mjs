@@ -131,15 +131,19 @@ test('staging never moves backwards, and being up to date is not a warning', asy
     }
 });
 
+// This is how a test that changed a secret ends: undo the change, then hand over the version which that made.
 test('a person may hand over one exact version, and only while it is the live one', async () => {
-    const test = () => staging({ uploads: [version('v1', 'page-check-repair-0b006b3f55')], deployments: [live('v1')] });
+    const test = () => staging({
+        uploads: [version('v1', `main-${LIVE_COMMIT}`), version('v2', 'Temporary test'), version('v3', undefined, { by: 'secret' })],
+        deployments: [live('v1'), live('v2'), live('v3')],
+    });
     const right = test();
-    await right.play('plan', { REPLACE_VERSION: 'v1' });
-    assert.deepEqual(right.outputs, { update: 'true', live: 'v1' });
+    await right.play('plan', { REPLACE_VERSION: 'v3' });
+    assert.deepEqual(right.outputs, { update: 'true', live: 'v3' });
     const wrong = test();
-    await wrong.play('plan', { REPLACE_VERSION: 'v0' });
+    await wrong.play('plan', { REPLACE_VERSION: 'v2' });
     assert.equal(wrong.outputs.update, 'false');
-    assert.match(wrong.text(), /v1/);
+    assert.match(wrong.text(), /`v3` is live/);
 });
 
 // `--keep-vars` copies settings from the newest upload, which after "test, then put the old version back" is the test and not the live
@@ -246,7 +250,8 @@ test('a deployment that is not listed yet is asked for again', async () => {
     assert.deepEqual(it.sleeps, []);
 });
 
-test('a failed update puts back exactly what it replaced', async () => {
+// It also runs when somebody cancels the run, so it may not claim that a check failed.
+test('an update that failed or was cancelled puts back exactly what it replaced', async () => {
     const it = deployed();
     await it.play('restore', { LIVE: 'v1' });
     const [post, ...more] = it.posts();
@@ -254,6 +259,7 @@ test('a failed update puts back exactly what it replaced', async () => {
     assert.equal(post.path, '/deployments');
     assert.deepEqual([post.body.strategy, post.body.versions], ['percentage', [{ version_id: 'v1', percentage: 100 }]]);
     assert.equal(it.told[0].attention, true);
+    assert.match(it.text(), /rolled back, because a check failed or the run was cancelled/);
     // Somebody's test went live a moment before the deploy replaced it: that test comes back, not the version recorded earlier.
     const overtaken = deployed({}, [live('v1'), live('v9')]);
     await overtaken.play('restore', { LIVE: 'v1' });
@@ -263,7 +269,7 @@ test('a failed update puts back exactly what it replaced', async () => {
 test('a rollback that fails says what that means for staging', async () => {
     const refusing = staging({ uploads: [version('v1', `main-${LIVE_COMMIT}`), version('v2', `main-${TARGET}`)], deployments: [live('v1'), live('v2')],
         broken: (path, n, method) => method === 'POST' && Response.json({ success: false }, { status: 403 }) });
-    await assert.rejects(refusing.play('restore', { LIVE: 'v1' }), /could not be put back, so staging may still run the failed update.*403/);
+    await assert.rejects(refusing.play('restore', { LIVE: 'v1' }), /could not be put back, so staging may still run the new one.*403/);
 });
 
 test('nothing is put back over a version somebody made live since, or when the deploy changed nothing', async () => {
@@ -275,6 +281,7 @@ test('nothing is put back over a version somebody made live since, or when the d
     await unchanged.play('restore', { LIVE: 'v1' });
     assert.equal(unchanged.posts().length, 0);
     assert.match(unchanged.text(), /still runs/);
+    assert.doesNotMatch(theirs.text() + unchanged.text(), /failed/);
 });
 
 test('a read that may pass later is tried again; a refusal is final; neither repeats Cloudflare\'s answer', async () => {

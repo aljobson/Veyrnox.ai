@@ -3,7 +3,7 @@
 Staging follows `main` by itself: a workflow updates it every night. It can still be deployed by hand, for example to test something.
 
 ## The nightly update
-[`deploy-staging`](../../.github/workflows/deploy-staging.yml) runs at 04:23 UTC, ahead of the [daily page check](page-qa.md) at 05:17. It takes the newest commit on `main` whose last `ci` run passed, builds it with the full staging environment, verifies the bundle, deploys it, and checks that staging answers with that commit. If a check fails after the deploy, it puts the previous version back. The summary of the run says what happened, also when the run failed.
+[`deploy-staging`](../../.github/workflows/deploy-staging.yml) runs at 04:23 UTC, ahead of the [daily page check](page-qa.md) at 05:17. It takes the newest commit on `main` whose last `ci` run passed, builds it with the full staging environment, verifies the bundle, deploys it, and checks that staging answers with that commit. If a check fails after the deploy, or somebody cancels the run, it puts the previous version back. The summary of the run says what happened, also after a failure or a cancel.
 
 - **A version somebody is testing stays.** Only a version labelled `main-<full commit>` counts as plain main. Any other label, or none, means somebody put it there.
 - **Settings made by hand stay.** It deploys with `--keep-vars` and compares everything that is not in `wrangler.jsonc` before and after. The log names a setting that differs and never shows its value.
@@ -13,11 +13,12 @@ Staging follows `main` by itself: a workflow updates it every night. It can stil
 
 | The summary says | What to do |
 | --- | --- |
-| Somebody put another version on it | Nothing while the test runs. Afterwards put the earlier version back (step 5 of the deploy by hand), or hand staging over. |
-| Two versions are deployed side by side | Nothing while the test runs. Afterwards put one of them back on its own (step 5). |
-| The newest upload has other settings made by hand, or a secret may have been edited | Deploy `main` by hand. If a setting the summary named is wrong afterwards, correct it in the Cloudflare dashboard and hand staging over. |
+| Somebody put another version on it | Nothing while the test runs. Afterwards [end the test](#testing-something-on-staging). |
+| Two versions are deployed side by side | Nothing while the test runs. Afterwards put one of them back on its own (step 5 of the deploy by hand). |
+| The newest upload has other settings made by hand | Deploy `main` by hand. If a setting the summary named is wrong afterwards, correct it in the Cloudflare dashboard and hand staging over. |
+| A secret may have been edited | Deploy `main` by hand. If that secret was changed for a test, give it its right value afterwards and hand staging over. |
 
-The last case exists because `--keep-vars` copies from the newest **upload**, not from the live version. After "upload a test, then put the old version back" the newest upload is still the test.
+The last two exist because `--keep-vars` copies from the newest **upload**, not from the live version. After "upload a test, then put the old version back" the newest upload is still the test.
 
 **Hand staging over** when the live version may be replaced although it is not plain main. The summary names its id:
 ```bash
@@ -32,7 +33,9 @@ Give the version a label of its own, never `main-…`. Use no spaces or brackets
 ```bash
 npx opennextjs-cloudflare deploy --env staging --keep-vars --message temporary-login-test
 ```
-Afterwards undo the settings you changed, then put the earlier version back (step 5 of the deploy by hand).
+When the test is over:
+- If you changed no setting and no secret, put the earlier version back (step 5 of the deploy by hand).
+- If you changed one, undo the change and hand staging over. Do not put the earlier version back: the nightly update would find your change in a newer version and stop.
 
 ### One-time setup (owner)
 Until this is done, the nightly run only says that it is missing.

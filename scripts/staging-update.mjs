@@ -98,7 +98,7 @@ function decide({ live, uploads, newest, target, replaceVersion, repoSettings, i
     const isMain = running !== '' && isAncestor(running, 'origin/main');
     if (!isMain && !replaceVersion) {
         return notUpdated(`Somebody put another version on it (${label(version) ? quoted(label(version)) : 'no label'}). `
-            + `When that test is over, run deploy-staging by hand with replace_version \`${version.id}\`.`);
+            + `When that test is over and its settings are undone, run deploy-staging by hand with replace_version \`${version.id}\`.`);
     }
     if (isMain && running === target) return nothingToDo(`Staging already runs the newest green main, \`${short(target)}\`.`);
     if (isMain && !isAncestor(running, target)) {
@@ -144,22 +144,23 @@ async function verify({ request, env, repoSettings, sleep, say }) {
 async function putBack({ request, env, sleep, say }) {
     const [now, before] = await sinceDeploy(request, env.LIVE, sleep);
     const running = deployed(now);
-    if (running.join() === env.LIVE) return say('The deploy failed, and staging still runs the version it had.', true);
+    if (running.join() === env.LIVE) return say('The deploy did not go through, and staging still runs the version it had.', true);
     const ours = running.length === 1 && mainCommit(await request(`/versions/${running[0]}`)) === env.SHA;
-    if (!ours) return say('The update failed, and somebody has put another version on staging since. That one was left alone.', true);
+    if (!ours) return say('The update did not finish, and somebody has put another version on staging since. That one was left alone.', true);
     await request('/deployments', {
         strategy: before.strategy,
         versions: before.versions.map(({ version_id, percentage }) => ({ version_id, percentage })),
         annotations: { 'workers/message': `rollback-from-main-${env.SHA}` },
     });
-    return say(`**The update failed its checks and was rolled back.** Staging runs version \`${deployed(before).join()}\` again.`, true);
+    return say('**The update was rolled back, because a check failed or the run was cancelled.** '
+        + `Staging runs version \`${deployed(before).join()}\` again.`, true);
 }
 
 async function restore(tools) {
     try {
         await putBack(tools);
     } catch (error) {
-        throw new Error(`The previous version could not be put back, so staging may still run the failed update. ${error.message}`);
+        throw new Error(`The previous version could not be put back, so staging may still run the new one. ${error.message}`);
     }
 }
 

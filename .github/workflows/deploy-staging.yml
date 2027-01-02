@@ -176,9 +176,9 @@ jobs:
         run: sleep 20 && node scripts/check-site-health.mjs --allow-nonimmutable-assets
 
       - name: Say that the update stopped early
-        if: failure() && steps.deploy.outcome == 'skipped'
+        if: (failure() || cancelled()) && steps.deploy.outcome == 'skipped'
         run: |
-          echo "**Staging was not updated.** A step before the deploy failed. The log of this run shows which one." >> "$GITHUB_STEP_SUMMARY"
+          echo "**Staging was not updated.** The run failed or was cancelled before the deploy. Its log shows where." >> "$GITHUB_STEP_SUMMARY"
 
       # Reads the list of recorded updates with the public key. Staging's
       # database is updated by hand, so this only reports.

@@ -110,13 +110,13 @@ test('a failed, cancelled or timed out update is rolled back once a deploy was t
     assert.match(check, /check-site-health\.mjs --allow-nonimmutable-assets\n/);
 });
 
-test('a run that fails before the deploy says in the summary that nothing was updated', () => {
+test('a run that fails, is cancelled or times out before the deploy says in the summary that nothing was updated', () => {
     const name = 'Say that the update stopped early';
-    assert.match(step(name), /\n        if: failure\(\) && steps\.deploy\.outcome == 'skipped'\n/);
+    assert.match(step(name), /\n        if: \(failure\(\) \|\| cancelled\(\)\) && steps\.deploy\.outcome == 'skipped'\n/);
     inTempDir((tmp) => {
         const summary = join(tmp, 'summary');
         assert.equal(bash(tmp, runBlock(FILE, name), { PATH: process.env.PATH, GITHUB_STEP_SUMMARY: summary }).status, 0);
-        assert.match(readFileSync(summary, 'utf8'), /^\*\*Staging was not updated\.\*\* /);
+        assert.match(readFileSync(summary, 'utf8'), /^\*\*Staging was not updated\.\*\* The run failed or was cancelled before the deploy\./);
     });
     assert.ok(position(name) < position('Report missing database updates'), 'the database report alone would read as if all were well');
 });
