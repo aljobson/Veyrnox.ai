@@ -32,9 +32,9 @@ const loadedPicture = picture => expect.poll(() => picture.evaluate(node => node
 const loadedPlayer = player => expect.poll(() => player.evaluate(node => node.duration)).toBeGreaterThan(0);
 const paidRequests = fixture => fixture.requests.filter(row => row.method === 'POST' && ['/api/v1/generations', '/api/v1/uploads'].includes(row.path));
 
-async function open(page, path) {
+async function open(page, path, routes) {
   await page.setViewportSize({ width: 320, height: 780 });
-  const fixture = await installProductFixtures(page, { models });
+  const fixture = await installProductFixtures(page, { models, routes });
   await fixture.open(path);
   return fixture;
 }
@@ -57,6 +57,19 @@ async function fits(page, controls, view) {
   await controls.last().scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath(`${view}-320.png`) });
 }
+
+test('words typed as soon as Create opens are kept when the sign-in answers late', async ({ page }) => {
+  // Create keeps its form switched off until the sign-in answers: here, one second after the page has loaded.
+  const late = new Promise(resolve => page.once('load', () => setTimeout(resolve, 1_000)));
+  await open(page, '/app/create?model=flux-2-pro', async ({ url }) => {
+    if (url.pathname === '/api/auth/session') await late;
+    return false;
+  });
+  const prompt = page.locator('[data-assistant-target="create.prompt"]');
+  await prompt.fill('A harbour at dawn');
+  await expect(create(page)).toBeEnabled();
+  await expect(prompt).toHaveValue('A harbour at dawn');
+});
 
 test('a photo the open model cannot use is shown, holds Create back, and moves only on Switch', async ({ page }) => {
   const fixture = await open(page, '/app/create?model=flux-2-pro');
