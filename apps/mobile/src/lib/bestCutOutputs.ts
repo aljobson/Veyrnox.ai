@@ -1,4 +1,4 @@
-import { validateBestCutPlan, type BestCutInput, type BestCutPlan, type BestCutRange } from './bestCutPlan';
+import { bestCutSectionLimit, validateBestCutPlan, type BestCutInput, type BestCutPlan, type BestCutRange } from './bestCutPlan';
 
 const integer = (value: unknown): value is number => Number.isSafeInteger(value);
 
@@ -32,7 +32,7 @@ export function bestCutOutputPlans(plan: BestCutPlan, inputs: readonly BestCutIn
     while (cursor < all.length && outputs.length < count) {
         const ranges: BestCutRange[] = [];
         let frames = 0;
-        while (cursor < all.length && ranges.length < 10) {
+        while (cursor < all.length && ranges.length < bestCutSectionLimit(inputs)) {
             const candidate = all[cursor];
             const length = candidate.to - candidate.from;
             if (frames && frames + length > 60 * plan.fps) break;
@@ -99,7 +99,7 @@ export function musicVideoPlan(inputs: readonly BestCutInput[], fps = 30): BestC
         removedRepeats: 0,
         matchedLines: 0,
         missingLines: [],
-        droppedClips: 0,
+        silentClips: 0,
         warnings: omitted.length ? ['output_limit_reached'] : [],
         warningDetails: omitted.length ? [{ code: 'output_limit_reached', parameters: { count: omitted.length, omitted } }] : [],
     };

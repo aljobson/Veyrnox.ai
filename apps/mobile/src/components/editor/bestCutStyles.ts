@@ -20,6 +20,7 @@ export const styles = StyleSheet.create({
     shrink: { flex: 1, minWidth: 0, gap: ds.space.xs },
     clipStrip: { gap: ds.space.sm },
     clipPill: { ...row, width: 220, minHeight: 52, gap: ds.space.sm, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, backgroundColor: colors.background },
+    skipped: { gap: ds.space.xs },
     sources: { flexDirection: 'row', gap: ds.space.sm },
     source: { flex: 1, minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: ds.space.xs, paddingHorizontal: ds.space.xs, borderRadius: ds.radius.md, backgroundColor: colors.background },
     addField: { ...row, flex: 1, minHeight: 52, justifyContent: 'center', gap: ds.space.sm, borderRadius: ds.radius.md, backgroundColor: colors.accentSoft },

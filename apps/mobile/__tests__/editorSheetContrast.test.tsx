@@ -49,7 +49,7 @@ const font = { family, name: 'Studio Serif', sourceName: 'studio-serif.ttf', sha
 const fontActions = (patch = {}) => ({ available: true, busy: null, problem: null, clearProblem: fn, has: () => true, failed: () => false, add: fn, relink: fn, remove: fn, ...patch }) as any;
 const clip = { id: 'v1', mediaId: 'm1', start: 0, in: 10, len: 180, trackId: 'video-0', rate: 1, volume: 1, transition: 0 } as any;
 const timeline = { ...emptyTimeline(), media: { m1: { id: 'm1', kind: 'video', name: 'Take', frames: 360, hasAudio: true } }, video: [clip] } as any;
-const plan = { fps: 30, ranges: [{ mediaId: 'm1', start: 0, end: 60, label: 'Opening line' }], removedPauses: 2, removedRetakes: 1, removedRepeats: 0, matchedLines: 3, missingLines: [4], droppedClips: 1, warnings: ['output_limit_reached'], warningDetails: [] } as any;
+const plan = { fps: 30, ranges: [{ mediaId: 'm1', start: 0, end: 60, label: 'Opening line' }], removedPauses: 2, removedRetakes: 1, removedRepeats: 0, matchedLines: 3, missingLines: [4], silentClips: 1, warnings: ['output_limit_reached'], warningDetails: [] } as any;
 const sync = (patch: object) => ({ sheet: null, retryVisible: false, problem: null, imports: 0, canStart: true, copyAllowed: true, retryAllowed: true, dirty: false, restoreUnknown: false, revision: 4, live: () => true,
     observeHead: fn, closeVersions: fn, ...patch }) as any;
 const history = (versions: object[]) => ({ request: async (path: string) => path.includes('/history') ? { versions, next_before: versions.length ? 2 : null } : { revision: 3, document: { schema_version: 3, project_id: 'project', timeline } } }) as any;

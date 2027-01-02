@@ -273,7 +273,7 @@ test('MOB-BESTCUT-DEVICE-01: iPhone Camera Roll .mov metadata normalizes cleanly
     const id = 'l-11111111-1111-4111-8111-111111111111';
     tl.media[id] = { id, kind: 'video', name: 'IMG_0203.mov', frames: 420, hasAudio: true, width: undefined, height: undefined, folder: undefined };
     tl.video.push({ id: 'v1', mediaId: id, start: 0, len: 420, in: 0, trackId: 'video-0', volume: 1, rate: 1, transition: 0 });
-    const clips = bestCutProjectClips(tl, { [id]: { file: `file:///project/${id}.mov`, type: 'video/quicktime', size: 14_000_000, seconds: 14, verified: true } });
+    const { clips } = bestCutProjectClips(tl, { [id]: { file: `file:///project/${id}.mov`, type: 'video/quicktime', size: 14_000_000, seconds: 14, verified: true } });
     expect(clips).toHaveLength(1);
     expect(validateAgentTimeline(bestCutBefore(clips.map(c => c.media)))).toBeNull();
 });

@@ -13,7 +13,7 @@ test('seeds Best Cut from each current project source once in visual order', () 
         { id: 'v1', mediaId: 'j-22222222-2222-4222-8222-222222222222', start: 0, in: 0, len: 180 },
         { id: 'v3', mediaId: 'j-22222222-2222-4222-8222-222222222222', start: 210, in: 30, len: 60 },
     ];
-    const clips = bestCutProjectClips(timeline, {
+    const { clips } = bestCutProjectClips(timeline, {
         'l-11111111-1111-4111-8111-111111111111': { file: 'file:///take.mp4', type: 'video/mp4', size: 1000, seconds: 10, verified: true },
     });
     expect(clips.map(clip => clip.media.name)).toEqual(['Library take', 'Phone take']);
@@ -25,5 +25,5 @@ test('skips project media that cannot be analysed without inventing a remote sou
     const timeline = emptyTimeline();
     timeline.media.remote = { id: 'remote', kind: 'video', frames: 90 };
     timeline.video = [{ id: 'v1', mediaId: 'remote', start: 0, len: 90 }];
-    expect(bestCutProjectClips(timeline, {})).toEqual([]);
+    expect(bestCutProjectClips(timeline, {}).clips).toEqual([]);
 });

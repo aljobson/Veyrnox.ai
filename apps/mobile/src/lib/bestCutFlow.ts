@@ -2,6 +2,7 @@ import { ApiError, type ApiClient } from './api';
 import { getCacheUser } from './appCache';
 import { aiConsent } from './aiConsentStore';
 import { bestCutSpeechGate } from './bestCutSpeechGate';
+import type { SpeechAnalysis } from './speechCut';
 import { pollSpeech, recoverSpeech, forgetSpeechKey, speechKeyFor, startSpeech, SPEECH_PATH, type SpeechQuote, type SpeechOutcome } from './speechAnalysis';
 import { uploadSource, putFromDisk } from './uploads';
 import type { Media } from './nativeEditorModel';
@@ -12,6 +13,7 @@ export type BestCutClip = { media: Media; duration: number; file?: DeviceFile; s
 export type BestCutPhase = 'ready' | 'uploading' | 'preflight' | 'transcribing' | 'no-speech' | 'complete';
 export type BestCutPrice = { cached: boolean; credits: number; free?: boolean; paidCredits?: number };
 export const BEST_CUT_MAX_SECONDS = BEST_CUT_SOURCE_MAX_SECONDS;
+const TIMELINE_FPS = 30;
 const MIB = 1024 * 1024, BEST_CUT_MAX_MB = 100;
 const SPEECH_SOURCE_MAX_BYTES_PER_SECOND = 8 * 1024 * 1024;
 type SpeechStage = 'queued' | 'transcribing' | 'retrying';
@@ -41,7 +43,7 @@ export function bestCutProgressFraction(clipCount: number, index: number, phase:
         return 0.02 + ((clampedIndex + sub) / count) * 0.28;
     }
     if (phase === 'preflight') {
-        return 0.30 + ((clampedIndex + 0.12) / count) * 0.62;
+        return 0.30 + ((clampedIndex + 0.12) / count) * 0.06;
     }
     // Transcribing advances across clips and poll ticks asymptotically without hitting 100% prematurely.
     const slotStart = 0.36 + (clampedIndex / count) * 0.58;
@@ -50,6 +52,12 @@ export function bestCutProgressFraction(clipCount: number, index: number, phase:
     return Math.min(0.95, slotStart + slotSpan * creep);
 }
 
+/** The server may measure a clip a few frames longer than the phone can play. A cut that used them would not compile. */
+export function fitToClip(analysis: SpeechAnalysis, frames: number | undefined): SpeechAnalysis {
+    if (!frames || Math.floor(analysis.duration * TIMELINE_FPS) <= frames) return analysis;
+    const duration = (frames + .5) / TIMELINE_FPS;
+    return { ...analysis, duration, chunks: analysis.chunks.filter(word => word.start < duration).map(word => ({ ...word, end: Math.min(word.end, duration) })) };
+}
 /** The refusal the server gives a file over its upload limit, known before anything is uploaded. Library clips are never uploaded. */
 export function bestCutSizeProblem(size: number | null | undefined): ApiError | null {
     return size && size > BEST_CUT_MAX_MB * MIB ? new ApiError(400, 'source_too_large', { size_mb: Math.round(size / MIB * 10) / 10, max_mb: BEST_CUT_MAX_MB }) : null;
@@ -108,7 +116,41 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
             }
             sources.set(clip.media.id, source); identities.set(id, { source });
         }
-        // Then one clip at a time: price it and analyse it before the next clip starts.
+        const quotes = new Map<string, BestCutPrice | 'no-sound'>();
+        const quoteClip = async (clip: BestCutClip, index: number, source: BestCutSource): Promise<BestCutPrice | 'no-sound'> => {
+            notify('preflight', index, bestCutProgressFraction(clips.length, index, 'preflight'), prices.length ? prices : undefined);
+            let response: { clips: BestCutPrice[] };
+            try {
+                response = await api.request<{ clips: BestCutPrice[] }>(`${SPEECH_PATH}/preflight`, {
+                    method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: [source], durations: [clip.duration], ...(language === 'auto' ? {} : { language }) }),
+                }, { owner: account, timeoutMs: 90000 });
+            } catch (error) {
+                if (!(error instanceof ApiError)) throw error;
+                // No sound track means nobody speaks: the clip is kept like any other clip without speech.
+                if (error.code === 'source_no_audio') { live(signal); return 'no-sound'; }
+                if (error.code === 'source_unsupported' && clip.file && clip.duration > 0
+                    && clip.file.size > clip.duration * SPEECH_SOURCE_MAX_BYTES_PER_SECOND) {
+                    throw new ApiError(400, 'source_bitrate_too_high', {
+                        size_mb: Math.round(clip.file.size / 104857.6) / 10,
+                        seconds: Math.round(clip.duration * 10) / 10,
+                        clip: clip.media.name,
+                    });
+                }
+                // A Library video that was deleted since it was put on the timeline.
+                if (error.code === 'not_found' && source.type === 'job') throw new ApiError(400, 'source_unsupported', { clip: clip.media.name });
+                if (/^source_|^duration_mismatch$/.test(error.code)) throw new ApiError(error.status, error.code, { ...error.body, clip: clip.media.name });
+                throw error;
+            }
+            live(signal);
+            if (!Array.isArray(response.clips) || response.clips.length !== 1) throw new ApiError(200, 'bad_response');
+            return response.clips[0];
+        };
+        // Every clip is checked before the first charge: one that cannot be used is named while the run is still free.
+        for (const [index, clip] of clips.entries()) {
+            const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`, identity = identities.get(id)!;
+            if (!identity.key) { live(signal); quotes.set(id, await quoteClip(clip, index, identity.source)); }
+        }
+        // Then one clip at a time: analyse it before the next clip starts.
         for (const [index, clip] of clips.entries()) {
             const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`;
             live(signal);
@@ -131,25 +173,8 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                 }
             }
             if (!price) {
-                notify('preflight', index, bestCutProgressFraction(clips.length, index, 'preflight'), prices);
-                let response: { clips: BestCutPrice[] };
-                try {
-                    response = await api.request<{ clips: BestCutPrice[] }>(`${SPEECH_PATH}/preflight`, {
-                        method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: [identity.source], durations: [clip.duration], ...(language === 'auto' ? {} : { language }) }),
-                    }, { owner: account, timeoutMs: 90000 });
-                } catch (error) {
-                    if (error instanceof ApiError && error.code === 'source_unsupported' && clip.file && clip.duration > 0
-                        && clip.file.size > clip.duration * SPEECH_SOURCE_MAX_BYTES_PER_SECOND) {
-                        throw new ApiError(400, 'source_bitrate_too_high', {
-                            size_mb: Math.round(clip.file.size / 104857.6) / 10,
-                            seconds: Math.round(clip.duration * 10) / 10,
-                        });
-                    }
-                    throw error;
-                }
-                live(signal);
-                if (!Array.isArray(response.clips) || response.clips.length !== 1) throw new ApiError(200, 'bad_response');
-                const quoted = response.clips[0];
+                const quoted = quotes.get(id) ?? await quoteClip(clip, index, identity.source);
+                if (quoted === 'no-sound') { silent.push(clip.media.id); prices.push({ cached: false, credits: 0 }); continue; }
                 // Preflights are intentionally non-reserving. If several uncached clips
                 // all observe the same first-free entitlement, only the first consumes it;
                 // the remainder use the paid fallback returned in the same quote.
@@ -186,7 +211,9 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                 if (result.speech === false) silent.push(clip.media.id);
                 else if (result.analysis) {
                     const mismatch = identity.source.type === 'job' && identity.source.jobId !== result.analysis.assetId;
-                    inputs.push({ mediaId: clip.media.id, analysis: result.analysis, ...(mismatch ? { comparisonBlocked: true } : {}) });
+                    const analysis = fitToClip(result.analysis, clip.media.frames);
+                    // The opening comparison is vetoed per analysis object, so a shortened copy is never offered one.
+                    inputs.push({ mediaId: clip.media.id, analysis, ...(mismatch || analysis !== result.analysis ? { comparisonBlocked: true } : {}) });
                 }
                 else throw new ApiError(200, 'bad_response');
             } catch (error) {

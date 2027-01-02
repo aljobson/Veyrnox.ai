@@ -70,6 +70,27 @@ test('upload failure happens before any admission: no debit request is ever sent
     await expect(createBestCutFlow(api(request), 'acct', key).run([clip(1)], quote, new AbortController().signal, () => {})).rejects.toMatchObject({ code: 'upload_failed' });
     expect(request).not.toHaveBeenCalled();
 });
+test('words and length never run past what the phone can play', async () => {
+    const long = { ...analysis('x'), duration: 10.04, chunks: [{ start: 9.8, end: 10.03, text: 'end' }, { start: 10.03, end: 10.04, text: 'gone' }] };
+    const request = jest.fn(async (path: string) => path.endsWith('/preflight') ? { clips: [{ cached: false, credits: 3 }] } : { id: 'x', status: 'completed', analysis: long, credits: 3 });
+    const out = await createBestCutFlow(api(request), 'acct', key).run([clip(1)], quote, new AbortController().signal, () => {});
+    expect(Math.floor(out.inputs[0].analysis.duration * 30)).toBe(300);
+    expect(out.inputs[0].comparisonBlocked).toBe(true);
+    expect(out.inputs[0].analysis.chunks).toEqual([{ start: 9.8, end: out.inputs[0].analysis.duration, text: 'end' }]);
+});
+test('a camera-roll clip the server refuses is named before any clip is charged', async () => {
+    let checks = 0;
+    const request = jest.fn(async (path: string, _init?: { method?: string; body?: string }) => {
+        if (path.endsWith('/preflight')) { if (++checks === 3) throw new ApiError(422, 'source_unreadable'); return { clips: [{ cached: false, credits: 3 }] }; }
+        return { id: 'x', status: 'completed', analysis: analysis('x'), credits: 3 };
+    });
+    const last = clip(3, { media: { ...clip(3).media, name: 'IMG_0003.MOV' } });
+    const shown: unknown[] = [];
+    await expect(createBestCutFlow(api(request), 'acct', key).run([clip(1), clip(2), last], quote, new AbortController().signal, p => shown.push(p.prices)))
+        .rejects.toMatchObject({ code: 'source_unreadable', body: { clip: 'IMG_0003.MOV' } });
+    expect(request.mock.calls.filter(call => call[0] === SPEECH_PATH)).toEqual([]);
+    expect(shown.at(-1)).toBeUndefined(); // an empty list would read as "0 credits"
+});
 test('server preflight is authoritative at a device-duration billing boundary', async () => {
     const request = router();
     await createBestCutFlow(api(request), 'acct', key).run([clip(1, { duration: 60.1 })], quote, new AbortController().signal, () => {});

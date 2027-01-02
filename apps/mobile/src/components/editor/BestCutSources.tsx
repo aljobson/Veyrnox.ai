@@ -1,17 +1,17 @@
 import { Pressable, ScrollView, View } from 'react-native';
 import type { ApiClient } from '../../lib/api';
 import type { BestCutClip, BestCutProgress } from '../../lib/bestCutFlow';
+import type { SkippedClip } from '../../lib/bestCutProblems';
+import { MAX_BEST_CUT_CLIPS } from '../../lib/bestCutProjectClips';
 import { plural, rawText, t } from '../../lib/i18n';
 import { studioColors as colors } from '../../theme';
 import { JobThumb, useAssetLinks } from '../JobThumb';
 import { Button, Icon, Text } from '../ui';
 import { styles } from './bestCutStyles';
 
-export const MAX_BEST_CUT_CLIPS = 10;
-
-/** The videos Best Cut will read, and the three places to add more from. */
-export function BestCutSources({ api, clips, prices, locked, onRemove, onCamera, onFiles, onLibrary }: {
-    api: ApiClient; clips: readonly BestCutClip[]; prices: BestCutProgress['prices']; locked: boolean;
+/** The videos Best Cut will read, the ones it cannot use and why, and the three places to add more from. */
+export function BestCutSources({ api, clips, skipped, pieces, prices, locked, onRemove, onCamera, onFiles, onLibrary }: {
+    api: ApiClient; clips: readonly BestCutClip[]; skipped: readonly SkippedClip[]; pieces: number; prices: BestCutProgress['prices']; locked: boolean;
     onRemove(clip: BestCutClip): void; onCamera(): void; onFiles(): void; onLibrary(): void;
 }) {
     const links = useAssetLinks(api);
@@ -35,6 +35,11 @@ export function BestCutSources({ api, clips, prices, locked, onRemove, onCamera,
                 <Button iconOnly size="sm" variant="tertiary" icon="close" label={t('bestCut.remove')} onPress={() => onRemove(clip)} disabled={locked} />
             </View>)}
         </ScrollView> : null}
+        {pieces > clips.length && clips.length ? <Text variant="caption" tone="secondary">{t('bestCut.sameSource', { clips: pieces, videos: clips.length })}</Text> : null}
+        {skipped.length ? <View style={styles.skipped} accessibilityLiveRegion="polite">
+            <Text variant="caption">{t('bestCut.notUsed')}</Text>
+            {skipped.map((clip, index) => <Text key={`${index}-${clip.name}`} variant="caption" tone="secondary">{`${clip.name}: ${clip.reason}`}</Text>)}
+        </View> : null}
         <View style={styles.sources}>
             <Source icon="image" label={t('bestCut.camera')} disabled={full} onPress={onCamera} />
             <Source icon="folder" label={t('bestCut.files')} disabled={full} onPress={onFiles} />
