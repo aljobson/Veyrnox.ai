@@ -19,7 +19,7 @@ const EXT: Record<string, string> = { 'video/mp4': 'mp4', 'audio/mpeg': 'mp3', '
 const root = () => new Directory(Paths.document, 'veyrnox-editor-media');
 const erase = (entry: Directory | File) => { if (entry.exists) entry.delete(); };
 // Not the person's own files: half-copied ones, and account videos the app downloaded itself (editorAnalysisSource.ts).
-const holdsFile = (folder: Directory): boolean => folder.exists && folder.list().some(entry => entry instanceof Directory ? holdsFile(entry) : !/^analysis-|\.pending$/.test(entry.name));
+const holdsFile = (folder: Directory): boolean => folder.exists && folder.list().some(entry => entry instanceof Directory ? holdsFile(entry) : !entry.name.startsWith('analysis-') && !entry.name.endsWith('.pending'));
 /** Whether any file added to the Editor, fonts included, is stored on this phone for any account. A folder that cannot be read counts as one. */
 export function hasEditorFiles(): boolean {
     try { return holdsFile(root()) || holdsFile(new Directory(Paths.document, 'veyrnox-editor-fonts')); } catch { return true; }
