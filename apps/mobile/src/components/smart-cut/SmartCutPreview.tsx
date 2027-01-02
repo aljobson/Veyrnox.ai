@@ -2,15 +2,18 @@ import { rawText } from '../../lib/i18n/translate';
 import { useEffect } from 'react';
 import { Modal, ScrollView, View, useWindowDimensions } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { Button, Card, Text, themedStyles, useThemedStyles } from '../ui';
+import { Button, Card, StatusNotice, Text, themedStyles, useThemedStyles } from '../ui';
+import { useLastingLink } from '../InlineMedia';
 import { ds } from '../../theme';
 import { t } from '../../lib/i18n';
 import { modalSafePadding } from '../../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
+import { useAnnouncement } from '../../lib/useAnnouncement';
 import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { modalAnimationType } from '../ui/modalMotion';
 
-export function SmartCutPreview({ url, label, start, end, onClose }: { readonly url: string; readonly label: string; readonly start: number; readonly end: number; readonly onClose: () => void }) {
+/** `renew` asks for a new link to the same video, or null if it should no longer play. */
+export function SmartCutPreview({ url, renew, label, start, end, onClose }: { readonly url: string; readonly renew: () => Promise<string | null>; readonly label: string; readonly start: number; readonly end: number; readonly onClose: () => void }) {
     const reducedMotion = useReducedMotionResolved();
     const styles = useThemedStyles(sheets);
     const { width, height } = useWindowDimensions();
@@ -22,19 +25,28 @@ export function SmartCutPreview({ url, label, start, end, onClose }: { readonly 
         instance.loop = false;
         instance.timeUpdateEventInterval = 0.1;
     });
+    const { play, seek, follow, failed } = useLastingLink(player, renew, { evenPaused: true });
+    useAnnouncement(failed ? t('preview.error') : null);
     useEffect(() => {
-        if (player.status === 'readyToPlay') player.currentTime = start;
-        const ready = player.addListener('statusChange', ({ status }) => {
-            if (status === 'readyToPlay') player.currentTime = start;
-        });
+        // The player says that it is ready again after every stall, so only the first time moves it to the cut.
+        let isPlaced = false;
+        const place = (status: string) => {
+            if (isPlaced || status !== 'readyToPlay') return;
+            isPlaced = true;
+            seek(start);
+        };
+        place(player.status);
+        const ready = player.addListener('statusChange', ({ status }) => place(status));
         const playing = player.addListener('playingChange', ({ isPlaying }) => {
-            if (isPlaying && (player.currentTime < start || player.currentTime >= end)) player.currentTime = start;
+            if (!isPlaying) return;
+            const now = follow(player.currentTime);
+            if (now < start || now >= end) seek(start);
         });
         const time = player.addListener('timeUpdate', ({ currentTime }) => {
-            if (currentTime >= end) player.pause();
+            if (follow(currentTime) >= end) player.pause();
         });
         return () => { ready.remove(); playing.remove(); time.remove(); player.pause(); };
-    }, [end, player, start]);
+    }, [end, follow, player, seek, start]);
     return (
         <Modal visible animationType={modalAnimationType(reducedMotion, 'slide')} presentationStyle="pageSheet" onRequestClose={onClose}>
             <ScrollView style={styles.scroll} contentContainerStyle={[styles.screen, modalSafePadding(insets, ds.space.lg)]} onAccessibilityEscape={onClose}>
@@ -45,6 +57,7 @@ export function SmartCutPreview({ url, label, start, end, onClose }: { readonly 
                     </View>
                     <Button label={t('oddlings.build.done')} variant="tertiary" size="md" onPress={onClose} />
                 </View>
+                {failed ? <StatusNotice tone="error" message={t('preview.error')} actionLabel={t('recovery.retry')} onAction={play} /> : null}
                 <Card style={styles.playerCard}>
                     <VideoView player={player} nativeControls contentFit="contain" accessibilityLabel={rawText(t('app.smartCut.preview', { name: label }))} style={[styles.player, { height: playerHeight }]} />
                 </Card>
