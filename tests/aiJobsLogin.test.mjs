@@ -1,44 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { bash, fakeGh, inTempDir, leaveAnswer, readWorkflow, runBlock, workflowsDir } from './helpers/workflowSteps.mjs';
 
 // Claude Code uses the paid key whenever it is given both, so a job that runs on the
 // owner's plan must never be given the key (ADR-0389 amendment 2).
-const dir = new URL('../.github/workflows/', import.meta.url);
 const claudeJobs = new Map(
-    readdirSync(dir)
+    readdirSync(workflowsDir)
         .filter((file) => file.endsWith('.yml'))
-        .map((file) => [file, readFileSync(new URL(file, dir), 'utf8')])
+        .map((file) => [file, readWorkflow(file)])
         .filter(([, text]) => text.includes('uses: anthropics/claude-code-action@')),
 );
 const BOTS = ['agent-daily.yml', 'agent-fixer.yml', 'nightly-qa-bot.yml'];
 const LOGIN = `sk-ant-oat01-${'a1B2_-'.repeat(8)}`;
-
-// The `run: |` block of a named step, dedented, as the runner would execute it.
-function runBlock(file, name) {
-    const text = claudeJobs.get(file);
-    const start = text.indexOf(`      - name: ${name}\n`);
-    assert.notEqual(start, -1, `${file} has no step named ${name}`);
-    const lines = text.slice(text.indexOf('        run: |\n', start)).split('\n').slice(1);
-    const end = lines.findIndex((line) => line !== '' && !line.startsWith('          '));
-    return lines.slice(0, end).map((line) => line.slice(10)).join('\n');
-}
-
-function bash(cwd, script, env) {
-    return spawnSync('bash', ['-e', '-c', script], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
-}
-
-function inTempDir(use) {
-    const tmp = mkdtempSync(join(tmpdir(), 'ai-jobs-'));
-    try {
-        return use(tmp);
-    } finally {
-        rmSync(tmp, { recursive: true, force: true });
-    }
-}
 
 test('the daily triage, the fixer and the QA bot are all covered', () => {
     for (const file of BOTS) assert.ok(claudeJobs.has(file), `${file} does not run Claude`);
@@ -74,22 +50,16 @@ for (const [file, step, result] of [
     ['nightly-qa-bot.yml', 'File issue and start fixer', finding],
 ]) {
     test(`${file} removes a login from the issue it files`, () => inTempDir((tmp) => {
-        // Stands in for gh and records what would reach GitHub.
-        writeFileSync(join(tmp, 'gh'), `#!/bin/bash
-printf '%s\\n' "$@" >> "$SENT"
-while [ $# -gt 0 ]; do [ "$1" = --body-file ] && cat "$2" >> "$SENT"; shift; done
-`, { mode: 0o755 });
-        const sent = join(tmp, 'sent');
+        leaveAnswer(tmp, result);
+        const gh = fakeGh(tmp);
         const run = bash(tmp, runBlock(file, step), {
-            PATH: `${tmp}:${process.env.PATH}`,
-            SENT: sent,
+            ...gh.env,
             RUNNER_TEMP: tmp,
             GITHUB_STEP_SUMMARY: join(tmp, 'summary'),
             RUN_URL: 'https://example.test/run',
-            RESULT: JSON.stringify(result),
         });
         assert.equal(run.status, 0, run.stderr);
-        const text = readFileSync(sent, 'utf8');
+        const text = gh.sent();
         assert.match(text, /Title \[removed\]/);
         assert.match(text, /Body \[removed\]/);
         assert.doesNotMatch(text, /sk-ant-/);
