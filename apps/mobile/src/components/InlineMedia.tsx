@@ -119,9 +119,11 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
     ask.current = renew;
     const pause = useCallback(() => { wanted.current = false; player.pause(); }, [player]);
     const seek = useCallback((to: number) => { place.current = to; player.currentTime = to; }, [player]);
-    // Takes the player's time and gives back the time to show. A file that is lost or still on its way does not move the place.
+    // Takes the player's time and gives back the time to show. A file that is lost or still on its way does not move the
+    // place: the player then gives no time, or 0:00 without a length.
     const follow = useCallback((time: number) => {
-        if (waitingFor.current === 'file' || !Number.isFinite(time)) return place.current;
+        const isTime = time > 0 || (time === 0 && player.duration > 0);
+        if (waitingFor.current === 'file' || !isTime) return place.current;
         place.current = isAtEnd(time, player.duration) ? 0 : time;
         return time;
     }, [player]);
