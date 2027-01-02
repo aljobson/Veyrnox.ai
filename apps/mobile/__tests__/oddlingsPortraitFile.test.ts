@@ -1,3 +1,4 @@
+import { STAGE_LAYERS } from '../../../app/veyrnox/_lib/oddlingStageLayers.js';
 import { portraitBytesFor, stageLayerBytes } from '../src/lib/oddlingsPortraitFile';
 import { PORTRAIT_BYTES_MAX } from '../src/lib/oddlingsPuppet';
 const mockFile = { exists: false, size: 32, arrayBuffer: jest.fn(), delete: jest.fn() };
@@ -38,6 +39,7 @@ test('a picture cut short of its own size is refused and deleted', async () => {
 });
 test('only a known layer is asked for, at its versioned address', async () => {
     expect(await stageLayerBytes('constructor')).toBeNull(); expect(mockDownload).not.toHaveBeenCalled();
-    mockFile.exists = false; await stageLayerBytes('cloth/goth');
-    expect(mockDownload.mock.calls[0][0]).toBe('https://veyrnox.ai/oddlings/stage/v1/cloth/goth.webp');
+    const layers: [string, { at: number[]; v?: number }][] = Object.entries(STAGE_LAYERS), [asReleased] = layers.find(([, { v }]) => !v)!, [cutAgain] = layers.find(([, { v }]) => v === 2)!;
+    mockFile.exists = false; await stageLayerBytes(asReleased); await stageLayerBytes(cutAgain);
+    expect(mockDownload.mock.calls.map(([url]) => url)).toEqual([`https://veyrnox.ai/oddlings/stage/v1/${asReleased}.webp`, `https://veyrnox.ai/oddlings/stage/v2/${cutAgain}.webp`]);
 });
