@@ -1,7 +1,6 @@
 import { ApiError } from '../api';
-import { guardedBeforeSend } from '../guardedBeforeSend';
-import { defaultProbe, ensureOnline } from '../network';
 import { createExtendQuote, createCoverQuote, startExtend, startCover, getGeneration } from './client';
+import { beforeOrder } from './orderAttempts';
 import { STEM_REJECTIONS } from './stemsAction';
 import { validActionPrompt, validSourceInfluence } from './validateGenerationActions';
 import { getMusicCreateSession } from './createSession';
@@ -15,11 +14,8 @@ export const GENERATION_ACTION_REJECTIONS = new Set([...STEM_REJECTIONS, 'prompt
 export function generationAction(kind: GenerationActionKind, songId: string): ActionSpec<GenerationActionStart, MusicGenerationView> {
     let notified = false;
     return {
-        name: kind, keyPrefix: kind, definitiveCodes: GENERATION_ACTION_REJECTIONS, balanceOnReplay: 'omit', resultBalanceOnly: true,
-        beforeConfirm: () => ensureOnline(async () => {
-            await guardedBeforeSend(`/api/v1/music/songs/${encodeURIComponent(songId)}/${kind}s`, 'POST');
-            return defaultProbe();
-        }),
+        name: kind, keyPrefix: kind, definitiveCodes: GENERATION_ACTION_REJECTIONS,
+        beforeConfirm: again => beforeOrder(`/api/v1/music/songs/${encodeURIComponent(songId)}/${kind}s`, again),
         quote: (api, input) => {
             const prompt = input.parameters?.prompt, influence = input.parameters?.source_influence;
             if (!validActionPrompt(prompt)) throw new ApiError(400, 'prompt_invalid');
@@ -30,10 +26,10 @@ export function generationAction(kind: GenerationActionKind, songId: string): Ac
             return createExtendQuote(api, input.song_id, input.version_id, prompt);
         },
         confirm: (api, quoteId, key) => (kind === 'extend' ? startExtend : startCover)(api, songId, quoteId, key),
-        accepted(api, result, input, quote) {
+        accepted(api, result, input) {
             noteLibraryChanged();
-            getMusicCreateSession(api).tracker.add(result, { mode: 'simple', model_id: quote.model_id,
-                prompt: String(input.parameters?.prompt ?? '').trim(), title: '', lyrics: '', styles: '', instrumental: true, duration: 30,
+            getMusicCreateSession(api).tracker.add(result, { mode: 'simple', model_id: '',
+                prompt: String(input?.parameters?.prompt ?? '').trim(), title: '', lyrics: '', styles: '', instrumental: true, duration: 30,
                 variety: 50, styleInfluence: 0, excludeStyles: '', sunoModel: 'v6', vocalGender: 'auto', weirdness: 0.5,
                 bpm: '', keyScale: '', timeSignature: '' }, kind);
         },

@@ -43,6 +43,7 @@ test('every fixed SecureStore key is reset or kept with a reason', () => {
         'lib/optionalPrompts.ts:openKey(turn.owner)': 'Per-user first-result flag.',
         'lib/music/video/pressStorage.ts:key': 'Per-user unresolved music video presses and their outcomes (videoPressSlots).',
         'lib/music/video/pressStorage.ts:slot': 'The same two per-user slots, removed on account deletion.',
+        'lib/music/orderStore.ts:itemOf(owner)': 'Per-user song orders without an answer, no words; removed on account deletion.',
         'lib/mfaCheck.ts:key': 'Per-install, per-user MFA enrolment.',
         'lib/beatNative/coachMarks.ts:secureTipKey(key)': 'Per-user beat editor tips seen flag (beatTipsSeenKey).',
     };

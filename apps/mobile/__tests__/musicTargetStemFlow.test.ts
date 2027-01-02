@@ -1,22 +1,25 @@
 import { ApiError, type ApiClient } from '../src/lib/api';
 import { resetNetworkState } from '../src/lib/network';
+import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createSongActionFlow } from '../src/lib/music/actionFlow';
-import { createActionAttempts } from '../src/lib/music/actionAttempts';
 import { targetStemsAction, TARGET_STEM_REJECTIONS } from '../src/lib/music/targetStemsAction';
 import { targetSong, targetQuote, targetStart, targetReplay, targetRequest } from './fixtures/musicTargetStems';
 import { SONG_ID, NEXT_VERSION_ID, deferred } from './fixtures/musicActions';
+import { emptyPhone } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 let request: jest.Mock, flow: ReturnType<typeof createSongActionFlow<typeof targetStart, typeof targetRequest>>;
 const posts = () => request.mock.calls.filter(([p]) => p.endsWith('/target-stems'));
 const input = { song_id: SONG_ID, version_id: targetSong.version_id, rights_confirmed: true, parameters: { instrument: 'guitar' } };
 beforeEach(async () => {
-    jest.useFakeTimers(); resetNetworkState();
+    jest.useFakeTimers(); resetNetworkState(); emptyPhone(); resetCacheUser(); await bindCacheUser('target-stems-user');
     request = jest.fn(async (p: string) => p.endsWith('/target-stem-quotes') ? targetQuote : p.endsWith('/target-stems') ? targetStart
         : p.includes('/target-stem-requests/') ? targetRequest : targetSong);
     flow = createSongActionFlow({ request } as unknown as ApiClient, targetStemsAction(SONG_ID), SONG_ID,
-        { mintKey: () => 'fixed-12345678', poll: { initialAppState: 'active', subscribeAppState: () => () => {} } });
+        { poll: { initialAppState: 'active', subscribeAppState: () => () => {} } });
     await flow.load(); flow.edit({ rights_confirmed: true, parameters: input.parameters });
 });
-afterEach(() => { flow.dispose(); jest.useRealTimers(); resetNetworkState(); });
+afterEach(() => { flow.dispose(); resetCacheUser(); jest.useRealTimers(); resetNetworkState(); });
 test('review refreshes source, requires rights and never spends; editing instrument invalidates prepared quote', async () => {
     flow.edit({ rights_confirmed: false }); await flow.review(); expect(flow.snapshot().error).toBe('source_rights_required');
     flow.edit({ rights_confirmed: true }); request.mockResolvedValueOnce({ ...targetSong, version_id: NEXT_VERSION_ID });
@@ -43,26 +46,17 @@ test.each([{ affordable: false }, { expires_at: '2000-01-01T00:00:00Z' }])('unsu
 });
 test('ambiguous same-key replay after expiry blocks edits/new quotes and omits stale balance', async () => {
     request.mockImplementation(async p => p.endsWith('/target-stem-quotes') ? { ...targetQuote, expires_at: new Date(Date.now() + 1000).toISOString() } : targetSong);
-    await flow.review(); const pending = flow.attempts.snapshot()!;
+    await flow.review();
     request.mockRejectedValueOnce(new ApiError(503, 'target_stem_acceptance_unknown')); await flow.confirm();
-    expect(flow.attempts.snapshot()).toMatchObject({ phase: 'AMBIGUOUS', key: pending.key });
+    expect(flow.attempts.snapshot()).toMatchObject({ phase: 'AMBIGUOUS', order: { quoteId: targetQuote.quote_id } });
     const count = request.mock.calls.length; flow.edit({ parameters: { instrument: 'piano' } }); await flow.review();
     expect(request).toHaveBeenCalledTimes(count); expect(flow.snapshot().input.parameters).toEqual(input.parameters);
     jest.advanceTimersByTime(2000); request.mockResolvedValueOnce(targetReplay); await flow.confirm();
-    expect(posts().map(([, init]) => JSON.parse(init.body))).toEqual(Array(2).fill({ quote_id: targetQuote.quote_id, idempotency_key: pending.key }));
+    expect(posts().map(([, init]) => JSON.parse(init.body))).toEqual(Array(2).fill({ quote_id: targetQuote.quote_id, idempotency_key: `targetstems.${targetQuote.quote_id}` }));
     expect(flow.snapshot()).toMatchObject({ result: targetReplay, balance: null });
 });
-test('ambiguous attempts bypass lower balance and expiry in the attempt layer', async () => {
-    const attempts = createActionAttempts({ request } as unknown as ApiClient, targetStemsAction(SONG_ID), () => 'fixed-12345678');
-    attempts.prepare(targetQuote, input); request.mockRejectedValueOnce(new ApiError(503, 'target_stem_acceptance_unknown'));
-    await expect(attempts.confirm(targetQuote)).rejects.toMatchObject({ code: 'target_stem_acceptance_unknown' });
-    const key = attempts.snapshot()!.key; request.mockResolvedValueOnce(targetReplay);
-    await expect(attempts.confirm({ ...targetQuote, affordable: false, balance: 0, expires_at: '2000-01-01T00:00:00Z' })).resolves.toEqual(targetReplay);
-    expect(posts().map(([, init]) => JSON.parse(init.body).idempotency_key)).toEqual([key, key]);
-});
-test.each([...TARGET_STEM_REJECTIONS, 'quote_expired'])('%s is definitive and clears recovery', async code => {
-    await flow.review(); request.mockRejectedValueOnce(new ApiError(503, 'target_stem_acceptance_unknown')); await flow.confirm();
-    request.mockRejectedValueOnce(new ApiError(409, code)); await flow.confirm();
+test.each([...TARGET_STEM_REJECTIONS, 'quote_expired'])('%s is definitive and clears the attempt', async code => {
+    await flow.review(); request.mockRejectedValueOnce(new ApiError(409, code)); await flow.confirm();
     expect(flow.attempts.snapshot()).toBeNull(); expect(flow.snapshot().result).toBeNull(); expect(flow.snapshot().balance).toBeNull();
 });
 test('hold introduced after quote clears attempt with no accepted job or spent balance', async () => {

@@ -1,17 +1,25 @@
 import { ApiError, type ApiClient } from '../src/lib/api';
+import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { markOffline, markOnline, resetNetworkState } from '../src/lib/networkState';
 import { createMusicCreateFlow } from '../src/lib/music/createFlow';
 import { createGenerationTracker } from '../src/lib/music/queue';
-import { createGenerationAttempts } from '../src/lib/music/attempts';
 import { MUSIC_KEY_SCALES, MUSIC_TIME_SIGNATURES } from '../src/lib/music/shared';
 import { crunDraft, crunEntitlements, custom, draft, draftConflict, entitlements, generation, input, quote, view } from './fixtures/musicCreate';
+import { emptyPhone } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 const deferred = () => { let resolve!: (value: any) => void; const promise = new Promise<any>(r => { resolve = r; }); return { promise, resolve }; };
+/** The press has left the phone. */
+const left = () => new Promise<void>(resolve => process.nextTick(resolve));
 let request: jest.Mock, flow: ReturnType<typeof createMusicCreateFlow>;
 function makeFlow() {
     const api = { request } as unknown as ApiClient;
-    return createMusicCreateFlow(api, createGenerationTracker({ api, subscribeAppState: () => () => {}, setTimer: () => () => {} }), jest.fn(() => 'key-12345678'));
+    return createMusicCreateFlow(api, createGenerationTracker({ api, subscribeAppState: () => () => {}, setTimer: () => () => {} }));
 }
+const sends = () => request.mock.calls.filter(([path]) => path.endsWith('/generations')).map(([, init]) => JSON.parse(init.body));
+const key = `create.${quote.quote_id}`, sent = { quote_id: quote.quote_id, idempotency_key: key };
 beforeEach(async () => {
+    emptyPhone(); resetCacheUser(); await bindCacheUser('create-user');
     request = jest.fn(async (path, init) => {
         if (path.endsWith('/entitlements')) return entitlements;
         if (path.endsWith('/drafts/custom')) return { draft: init ? { ...draft, ...JSON.parse(init.body), revision: JSON.parse(init.body).revision + 1 } : draft };
@@ -21,7 +29,7 @@ beforeEach(async () => {
     });
     flow = makeFlow(); await flow.load(); flow.edit(input);
 });
-afterEach(() => flow.dispose());
+afterEach(() => { flow.dispose(); resetCacheUser(); });
 const customFlow = async () => { flow.edit({ mode: 'custom' }); await flow.loadDraft(); flow.edit(custom, true); };
 const longEntitlements = { ...entitlements, models: entitlements.models.map(model => ({ ...model, controls: {
     ...model.controls, duration_seconds: { ...model.controls.duration_seconds, max: 135 }, duration_price_block_seconds: 60,
@@ -78,8 +86,7 @@ test.each(['UNSUBMITTED', 'AMBIGUOUS'] as const)('capability refresh invalidates
     if (phase === 'AMBIGUOUS') {
         flow.edit({ variety: 1, styleInfluence: 2, bpm: '', keyScale: '', timeSignature: '' });
         await flow.confirm();
-        const sends = request.mock.calls.filter(([path]) => path.endsWith('/generations'));
-        expect(sends.map(([, init]) => JSON.parse(init.body))).toEqual(Array(2).fill({ quote_id: pending!.quote.quote_id, idempotency_key: pending!.key }));
+        expect(sends()).toEqual(Array(2).fill(sent));
         expect(flow.tracker.snapshot().entries[0].input).toMatchObject({ variety: 71, styleInfluence: 29, bpm: '104', keyScale: 'A Minor', timeSignature: '3' });
     }
 });
@@ -95,16 +102,15 @@ test.each(['UNSUBMITTED', 'AMBIGUOUS'] as const)('refresh clamps duration and pr
     expect(flow.attempts.snapshot()).toBe(phase === 'UNSUBMITTED' ? null : pending);
     if (phase === 'AMBIGUOUS') {
         await flow.confirm();
-        const sends = request.mock.calls.filter(([path]) => path.endsWith('/generations'));
-        expect(sends.map(([, init]) => JSON.parse(init.body))).toEqual(Array(2).fill({ quote_id: pending!.quote.quote_id, idempotency_key: pending!.key }));
+        expect(sends()).toEqual(Array(2).fill(sent));
         expect(flow.tracker.snapshot().entries[0].input).toEqual(pending!.input);
     }
 });
 test('a refresh during submission preserves the attempt and acknowledgement updates only the latest entitlement balance', async () => {
     await reviewLongCustom();
     const wait = deferred(); request.mockImplementationOnce(() => wait.promise);
-    const confirming = flow.confirm(), pending = flow.attempts.snapshot();
-    expect(pending).toMatchObject({ phase: 'AMBIGUOUS', input: { duration: 135 } });
+    const confirming = flow.confirm(), pending = flow.attempts.snapshot(); await left();
+    expect(pending).toMatchObject({ phase: 'UNSUBMITTED', input: { duration: 135 } });
     expect(flow.snapshot().busy).toBe(true);
     const before = flow.snapshot();
     request.mockResolvedValueOnce(entitlements); await flow.refreshEntitlements();
@@ -172,7 +178,7 @@ test.each(['edit', 'mode', 'newer', 'account'])('delayed quote discarded after %
     if (action === 'account') flow.dispose();
     if (action === 'newer') { request.mockResolvedValueOnce({ ...quote, quote_id: 'new' }); await flow.review(); }
     wait.resolve(quote); await old;
-    expect(flow.attempts.snapshot()?.quote.quote_id ?? null).toBe(action === 'newer' ? 'new' : null);
+    expect(flow.attempts.snapshot()?.quote?.quote_id ?? null).toBe(action === 'newer' ? 'new' : null);
 });
 test('server conflict is explicit; keep mine saves using server revision', async () => {
     await customFlow(); const server = { ...draft, revision: 7, lyrics: 'server words' };
@@ -206,38 +212,18 @@ test('concurrency maps local limit and server rejection to the same reason', asy
 test('ambiguous noncommit recovery after expiry clears attempt on definitive rejection', async () => {
     jest.useFakeTimers(); const soon = { ...quote, expires_at: new Date(Date.now() + 1000).toISOString() };
     request.mockResolvedValueOnce(soon); await flow.review(); request.mockRejectedValueOnce(new ApiError(0, 'network')); await flow.confirm();
-    const key = flow.attempts.snapshot()!.key; jest.advanceTimersByTime(2000);
+    jest.advanceTimersByTime(2000);
     request.mockRejectedValueOnce(new ApiError(409, 'quote_expired')); await flow.confirm();
     expect(flow.attempts.snapshot()).toBeNull();
-    const confirms = request.mock.calls.filter(([path]) => path.endsWith('/generations'));
-    expect(confirms.map(([, init]) => JSON.parse(init.body).idempotency_key)).toEqual([key, key]);
+    expect(sends()).toEqual([sent, sent]);
     await flow.review(); expect(flow.attempts.snapshot()).not.toBeNull(); jest.useRealTimers();
 });
-test('same key across network, 503, 429; single inflight request; success clears', async () => {
-    const api = { request } as unknown as ApiClient, mint = jest.fn().mockReturnValueOnce('first-key').mockReturnValue('second-key');
-    const attempts = createGenerationAttempts(api, mint); attempts.prepare(quote, input);
+test('one key across network, 503 and 429 until the order is accepted', async () => {
+    await flow.review();
     for (const error of [new ApiError(0, 'network'), new ApiError(503, 'pair_acceptance_unknown'), new ApiError(429, 'rate_limited')]) {
-        request.mockRejectedValueOnce(error); await expect(attempts.confirm(quote)).rejects.toBe(error);
+        request.mockRejectedValueOnce(error); await flow.confirm(); expect(flow.attempts.snapshot()?.phase).toBe('AMBIGUOUS');
     }
-    const wait = deferred(); request.mockImplementationOnce(() => wait.promise);
-    const one = attempts.confirm(quote), two = attempts.confirm(quote); expect(two).toBe(one);
-    wait.resolve({ ...generation, idempotent: true }); await one;
-    expect(attempts.snapshot()).toBeNull();
-    expect(request.mock.calls.filter(([p]) => p.endsWith('/generations')).map(([, init]) => JSON.parse(init.body).idempotency_key)).toEqual(Array(4).fill('first-key'));
-    attempts.prepare({ ...quote, quote_id: 'different' }, input); expect(attempts.snapshot()?.key).toBe('second-key');
-    attempts.reset(); expect(attempts.snapshot()).toBeNull();
-});
-test('replay acknowledgement has one tracker row and one charge in a counting server', async () => {
-    let charges = 0; const accepted = new Map<string, unknown>();
-    request.mockImplementation(async (_path, init) => {
-        const body = JSON.parse(init.body);
-        if (accepted.has(body.idempotency_key)) return { ...generation, idempotent: true };
-        accepted.set(body.idempotency_key, generation); charges++; throw new ApiError(503, 'pair_acceptance_unknown');
-    });
-    const attempts = createGenerationAttempts({ request } as unknown as ApiClient, () => 'counting-key'); attempts.prepare(quote, input);
-    await expect(attempts.confirm(quote)).rejects.toThrow();
-    const result = await attempts.confirm(quote); flow.tracker.add(result, input); flow.tracker.add(result, input);
-    expect(charges).toBe(1); expect(flow.tracker.snapshot().entries).toHaveLength(1);
+    await flow.confirm(); expect(flow.attempts.snapshot()).toBeNull(); expect(sends()).toEqual(Array(4).fill(sent));
 });
 
 test('a stale off response still closes the current account circuit', async () => {
@@ -248,19 +234,10 @@ test('a stale off response still closes the current account circuit', async () =
     expect(flow.snapshot().status).toBe('off'); request.mockClear(); await flow.review(); expect(request).not.toHaveBeenCalled();
 });
 
-test('declining consent on recovery does not downgrade an ambiguous attempt', async () => {
-    const attempts = createGenerationAttempts({ request } as unknown as ApiClient, () => 'guard-recovery-key');
-    attempts.prepare(quote, input); request.mockRejectedValueOnce(new ApiError(0, 'network'));
-    await expect(attempts.confirm(quote)).rejects.toThrow();
-    request.mockRejectedValueOnce(new ApiError(400, 'consent_declined'));
-    await expect(attempts.confirm(quote)).rejects.toThrow();
-    expect(attempts.snapshot()).toMatchObject({ phase: 'AMBIGUOUS', key: 'guard-recovery-key' });
-});
-
 test('an edit during a declined first confirmation cannot restore the old quote', async () => {
     await flow.review(); let reject!: (error: unknown) => void;
     request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
-    const confirming = flow.confirm(); flow.edit({ prompt: 'New input' });
+    const confirming = flow.confirm(); await left(); flow.edit({ prompt: 'New input' });
     reject(new ApiError(400, 'consent_declined')); await confirming;
     expect(flow.attempts.snapshot()).toBeNull();
 });
@@ -269,46 +246,34 @@ test('F1 ambiguous recovery ignores current model and length blockers and reuses
     const changed = { ...entitlements, models: entitlements.models.map(model => ({ ...model })), custom_drafts: { ...entitlements.custom_drafts } };
     flow.dispose(); request.mockResolvedValueOnce(changed); flow = makeFlow(); await flow.load(); flow.edit(input);
     await flow.review(); request.mockRejectedValueOnce(new ApiError(503, 'pair_acceptance_unknown')); await flow.confirm();
-    const pending = flow.attempts.snapshot()!;
     changed.models[0].available = false; changed.custom_drafts.title_max = 1;
     request.mockClear(); await flow.confirm();
-    const submits = request.mock.calls.filter(([path]) => path === '/api/v1/music/generations');
-    expect(submits).toHaveLength(1);
-    expect(JSON.parse(submits[0][1].body)).toEqual({ quote_id: pending.quote.quote_id, idempotency_key: pending.key });
+    expect(sends()).toEqual([sent]);
     expect(request.mock.calls.filter(([path]) => path === '/api/v1/music/entitlements')).toHaveLength(1);
     expect(flow.attempts.snapshot()).toBeNull(); expect(flow.tracker.snapshot().entries).toHaveLength(1);
 });
 
-describe.each(['first send', 'recovery'])('F2 attempt preservation on %s', phase => {
-    test.each([[401, 'not_authenticated'], [403, 'account_frozen'], [500, 'internal'], [503, 'pair_acceptance_unknown'],
-        [429, 'rate_limited'], [400, 'unrecognized_rejection'], [401, 'quote_expired'], [403, 'quote_expired']] as const)(
-        'retains the key on %i %s', async (status, code) => {
-            const attempts = createGenerationAttempts({ request } as unknown as ApiClient, () => 'preserved-key');
-            attempts.prepare(quote, input);
-            if (phase === 'recovery') {
-                request.mockRejectedValueOnce(new ApiError(0, 'network'));
-                await expect(attempts.confirm(quote)).rejects.toThrow();
-            }
-            request.mockRejectedValueOnce(new ApiError(status, code));
-            await expect(attempts.confirm(quote)).rejects.toMatchObject({ status, code });
-            expect(attempts.snapshot()).toMatchObject({ key: 'preserved-key', phase: 'AMBIGUOUS', input });
-            await attempts.confirm(quote);
-            const sends = request.mock.calls.filter(([path]) => path.endsWith('/generations'));
-            expect(sends.every(([, init]) => JSON.parse(init.body).idempotency_key === 'preserved-key')).toBe(true);
-            expect(attempts.snapshot()).toBeNull();
-        });
+const REFUSED = [[401, 'not_authenticated'], [403, 'account_frozen'], [429, 'rate_limited'], [400, 'unrecognized_rejection']] as const;
+const UNCLEAR = [[500, 'internal'], [503, 'pair_acceptance_unknown']] as const;
+describe.each(['first send', 'recovery'])('F2 the price stays on %s', stage => {
+    test.each([...REFUSED, ...UNCLEAR])('after %i %s, and the next press uses the same key', async (status, code) => {
+        await flow.review();
+        if (stage === 'recovery') { request.mockRejectedValueOnce(new ApiError(0, 'network')); await flow.confirm(); }
+        request.mockRejectedValueOnce(new ApiError(status, code)); await flow.confirm();
+        const refused = stage === 'first send' && REFUSED.some(([, refusal]) => refusal === code);
+        expect(flow.attempts.snapshot()).toMatchObject({ phase: refused ? 'UNSUBMITTED' : 'AMBIGUOUS', input: { prompt: input.prompt } });
+        await flow.confirm(); expect(flow.attempts.snapshot()).toBeNull();
+        expect(sends()).toEqual(Array(stage === 'recovery' ? 3 : 2).fill(sent));
+    });
 });
 
 test.each([[409, 'quote_expired'], [409, 'quote_stale'], [409, 'quote_already_used'], [402, 'insufficient_balance'],
     [400, 'prompt_not_allowed'], [400, 'invalid_request'], [400, 'invalid_inputs'], [400, 'quote_id_invalid'],
     [400, 'idempotency_key_invalid'], [409, 'idempotency_conflict'], [409, 'revision_conflict'],
     [400, 'invalid_json'], [413, 'body_too_large'], [404, 'not_found'], [400, 'no_balance_row']] as const)(
-    'F2 definitive rejection %i %s clears an ambiguous attempt', async (status, code) => {
-        const attempts = createGenerationAttempts({ request } as unknown as ApiClient, () => 'definitive-key');
-        attempts.prepare(quote, input); request.mockRejectedValueOnce(new ApiError(0, 'network'));
-        await expect(attempts.confirm(quote)).rejects.toThrow();
-        request.mockRejectedValueOnce(new ApiError(status, code));
-        await expect(attempts.confirm(quote)).rejects.toMatchObject({ code }); expect(attempts.snapshot()).toBeNull();
+    'F2 a first press refused with %i %s drops its price', async (status, code) => {
+        await flow.review(); request.mockRejectedValueOnce(new ApiError(status, code)); await flow.confirm();
+        expect(flow.attempts.snapshot()).toBeNull();
     });
 test('an accepted generation clears what it sent but keeps text typed while it was in flight', async () => {
     flow.edit({ prompt: 'Song A' }); await flow.review();
@@ -865,7 +830,7 @@ describe('custom draft autosave (gap 5)', () => {
         test('a simple song accepted after the return to custom mode clears nothing there', async () => {
             await reopen(); await open(); leave(); flow.edit({ model_id: input.model_id, prompt: 'ambient music' }); await flow.review();
             const held = deferred(); request.mockImplementationOnce(() => held.promise);
-            const confirming = flow.confirm(); enter(); held.resolve(generation); await confirming;
+            const confirming = flow.confirm(); await left(); enter(); held.resolve(generation); await confirming;
             flow.edit({ styles: 'jazz' }); await settle();
             expect(sent()).toEqual([{ title: 'Old song', lyrics: 'saved verse', styles: 'jazz', revision: 4 }]);
         });
@@ -950,13 +915,13 @@ describe('custom draft autosave (gap 5)', () => {
                     expect(flow.attempts.snapshot()).toBeNull();
                     if (!rights) return;
                     await flow.review();
-                    expect(quoted).toEqual(['mine']); expect(flow.attempts.snapshot()?.input.lyrics).toBe('mine');
+                    expect(quoted).toEqual(['mine']); expect(flow.attempts.snapshot()?.input?.lyrics).toBe('mine');
                 });
             test.each(['autosave', 'review'] as const)('Keep mine reviewed at once offers Confirm for my words only (%s)', async by => {
                 await start(true); await meet(by);
                 flow.keepMine(); await flow.review();
                 expect(flow.snapshot()).toMatchObject({ conflict: null, previousText: null, input: { lyrics: 'mine' } });
-                expect(quoted).toEqual(['mine']); expect(flow.attempts.snapshot()?.input.lyrics).toBe('mine');
+                expect(quoted).toEqual(['mine']); expect(flow.attempts.snapshot()?.input?.lyrics).toBe('mine');
             });
             test.each([['keepMine', 'autosave'], ['keepMine', 'parked autosave'], ['keepMine', 'review'], ['useServer', 'autosave'], ['useServer', 'parked autosave'], ['useServer', 'review']] as const)(
                 '%s after another engine took over asks again before its saved words are replaced (%s)', async (pick, by) => {

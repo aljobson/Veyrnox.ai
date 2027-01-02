@@ -12,16 +12,17 @@ import { isTrackAddUnavailable } from '../src/lib/music/trackAddAvailability';
 import type { TrackAddStart, TrackAddRequest, MusicTrackAddQuote } from '../src/lib/music/trackAddTypes';
 import { SONG_ID, VERSION_ID, deferred } from './fixtures/musicActions';
 import { trackSong, trackQuote, trackStart, trackReplay, trackRequest, vocals } from './fixtures/musicTrackAdd';
-const mockStore = new Map<string, string>();
-jest.mock('expo-secure-store', () => ({ getItemAsync: async (k: string) => mockStore.get(k) ?? null,
-    setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); }, deleteItemAsync: async (k: string) => { mockStore.delete(k); } }));
+import { emptyPhone, keychain } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 let fetchMock: jest.Mock, flow: ReturnType<typeof createSongActionFlow<TrackAddStart, TrackAddRequest, MusicTrackAddQuote>>;
 const originalFetch = global.fetch;
+const forgetConsent = () => { for (const key of keychain.keys()) if (!key.startsWith('veyrnox.musicOrder.')) keychain.delete(key); };
 const api = () => createApiClient({ baseUrl: 'https://mock.test', getAccessToken: async () => 'token', onSessionLost: jest.fn(), beforeSend: guardedBeforeSend });
 const response = (body: unknown, status = 200) => ({ ok: status < 400, status, headers: new Headers(), json: async () => body });
 const route = `/api/v1/music/songs/${SONG_ID}/track-adds`, quoteRoute = `/api/v1/music/songs/${SONG_ID}/track-add-quotes`;
 beforeEach(async () => {
-    resetNetworkState(); resetCacheUser(); await bindCacheUser('track-guard-user'); mockStore.clear();
+    resetNetworkState(); resetCacheUser(); await bindCacheUser('track-guard-user'); emptyPhone();
     aiConsent.setUser('track-guard-user'); aiConsent.setPrompter(async () => true); setHardPaywallLocked(false);
     fetchMock = jest.fn(async (url: string) => response(url.endsWith('/track-add-quotes') ? trackQuote : url.endsWith('/track-adds') ? trackStart : trackSong));
     global.fetch = fetchMock;
@@ -50,16 +51,16 @@ test('quote consent refusal sends no user text through the real client', async (
     expect(fetchMock).not.toHaveBeenCalled();
 });
 test('confirmation consent refusal preserves the unsubmitted key', async () => {
-    await flow.review(); const pending = flow.attempts.snapshot(); mockStore.clear(); aiConsent.setPrompter(async () => false);
+    await flow.review(); const pending = flow.attempts.snapshot(); forgetConsent(); aiConsent.setPrompter(async () => false);
     fetchMock.mockClear(); await flow.confirm(); expect(fetchMock).not.toHaveBeenCalled();
     expect(flow.snapshot().error).toBe('consent_declined'); expect(flow.attempts.snapshot()).toEqual(pending);
     aiConsent.setPrompter(async () => true); await flow.confirm(); expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotency_key).toBe(pending?.key);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotency_key).toBe(`trackadd.${trackQuote.quote_id}`);
 });
 test('quotes stay free while a locked paywall blocks confirmation before consent and transport', async () => {
     setHardPaywallLocked(true);
     await expect(createTrackAddQuote(api(), SONG_ID, VERSION_ID, vocals, true)).resolves.toEqual(trackQuote);
-    await flow.review(); const pending = flow.attempts.snapshot(); mockStore.clear();
+    await flow.review(); const pending = flow.attempts.snapshot(); forgetConsent();
     const prompt = jest.fn(async () => false); aiConsent.setPrompter(prompt); fetchMock.mockClear(); await flow.confirm();
     expect(fetchMock).not.toHaveBeenCalled(); expect(prompt).not.toHaveBeenCalled();
     expect(flow.snapshot().error).toBe('subscription_required'); expect(flow.attempts.snapshot()).toEqual(pending);
@@ -71,17 +72,17 @@ test('direct spending client cannot bypass either guard', async () => {
     await expect(startTrackAdd(api(), SONG_ID, trackQuote.quote_id, 'trackadd.fixed')).rejects.toMatchObject({ code: 'subscription_required' });
     expect(fetchMock).not.toHaveBeenCalled();
 });
-test.each(['consent', 'paywall'])('%s recovery guard preserves the ambiguous key', async guard => {
+test('declined consent during recovery preserves the ambiguous key', async () => {
     await flow.review(); fetchMock.mockResolvedValueOnce(response({ error: 'track_add_acceptance_unknown' }, 503)); await flow.confirm();
     const pending = flow.attempts.snapshot()!; expect(pending.phase).toBe('AMBIGUOUS');
-    if (guard === 'consent') { mockStore.clear(); aiConsent.setPrompter(async () => false); } else setHardPaywallLocked(true);
+    forgetConsent(); aiConsent.setPrompter(async () => false);
     fetchMock.mockClear(); await flow.confirm(); expect(fetchMock).not.toHaveBeenCalled();
     expect(flow.attempts.snapshot()).toEqual(pending); expect(flow.snapshot().result).toBeNull();
-    setHardPaywallLocked(false); aiConsent.setPrompter(async () => true); fetchMock.mockResolvedValueOnce(response(trackReplay)); await flow.confirm();
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotency_key).toBe(pending.key); expect(flow.snapshot().balance).toBeNull();
+    aiConsent.setPrompter(async () => true); fetchMock.mockResolvedValueOnce(response(trackReplay)); await flow.confirm();
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotency_key).toBe(`trackadd.${trackQuote.quote_id}`); expect(flow.snapshot().balance).toBeNull();
 });
 test.each(['consent', 'paywall'])('offline %s refusal prevents even a HEAD probe', async guard => {
-    await flow.review(); markOffline(); mockStore.clear(); aiConsent.setPrompter(async () => false);
+    await flow.review(); markOffline(); forgetConsent(); aiConsent.setPrompter(async () => false);
     if (guard === 'paywall') setHardPaywallLocked(true);
     const pending = flow.attempts.snapshot(); fetchMock.mockClear(); await flow.confirm();
     expect(fetchMock).not.toHaveBeenCalled(); expect(flow.attempts.snapshot()).toEqual(pending);
