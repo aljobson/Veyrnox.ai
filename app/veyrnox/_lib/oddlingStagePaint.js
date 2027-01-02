@@ -1,6 +1,6 @@
 // Website painter for the live Oddling preview: loads the layer pictures once, tints them, and stacks them on a canvas.
 import { oddlingStage } from './oddlingStage.js';
-import { STAGE_DIR } from './oddlingStageLayers.js';
+import { stagePath } from './oddlingStageLayers.js';
 import { stageFrame, stageSteps } from './oddlingStageGeometry.js';
 
 const KEEP_TINTED = 24; // each is a full picture in memory; a character that needs more keeps all of its own
@@ -13,7 +13,7 @@ function picture(id) {
       img.decoding = 'async';
       img.onload = () => resolve(img);
       img.onerror = () => { pictures.delete(id); reject(new Error(`Preview picture ${id} did not load`)); };
-      img.src = `${STAGE_DIR}${id}.webp`;
+      img.src = stagePath(id);
     }));
   }
   return pictures.get(id);
@@ -35,6 +35,18 @@ function colour(id, img, tint, keep) {
   return canvas;
 }
 
+const spares = []; // two canvases, used again for every paint
+/** A clear canvas as large as this one, to put a part together on. */
+function emptySheet(n, { width, height }) {
+  const sheet = (spares[n] ||= document.createElement('canvas').getContext('2d'));
+  if (sheet.canvas.width !== width || sheet.canvas.height !== height) Object.assign(sheet.canvas, { width, height });
+  sheet.setTransform(1, 0, 0, 1, 0, 0);
+  sheet.globalCompositeOperation = 'source-over';
+  sheet.clearRect(0, 0, width, height);
+  sheet.imageSmoothingQuality = 'high';
+  return sheet;
+}
+
 /** Loads what these picks need. Resolves to a ready-to-paint scene; a picture that fails to load is left out and `missing` counts it. */
 export async function prepareStage(picks) {
   const stage = oddlingStage(picks), parts = stage.ops.map(stageSteps).filter(Boolean);
@@ -51,18 +63,32 @@ export function paintStage(canvas, scene, frame) {
   context.globalCompositeOperation = 'source-over';
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingQuality = 'high';
-  const view = () => context.setTransform(scale, 0, 0, scale, (canvas.width - fw * scale) / 2 - fx * scale, (canvas.height - fh * scale) / 2 - fy * scale);
+  const view = (target) => target.setTransform(scale, 0, 0, scale, Math.round((canvas.width - fw * scale) / 2 - fx * scale), Math.round((canvas.height - fh * scale) / 2 - fy * scale));
+  const whole = (v) => Math.round(v * scale) / scale, snapped = ([x, y, w, h]) => [whole(x), whole(y), whole(x + w) - whole(x), whole(y + h) - whole(y)]; // strips of a bent picture meet on whole pixels: no gap, and nothing see-through is painted twice
   const keep = Math.max(KEEP_TINTED, scene.parts.filter((part) => part.tint).length);
-  for (const { id, tint, steps, place, erase } of scene.parts) {
-    view();
-    if (erase) { context.globalCompositeOperation = 'destination-out'; for (const step of steps) context.fillRect(...step.slice(4)); context.globalCompositeOperation = 'source-over'; continue; }
+  const put = (target, { id, tint, steps, place, clip, bent }) => {
     const img = scene.images.get(id);
-    if (!img) continue;
+    if (!img) return;
     const source = colour(id, img, tint, keep);
-    if (place) { context.translate(place.x, place.y); if (place.turn) context.rotate((place.turn * Math.PI) / 180); context.scale(place.sx, place.sy); }
-    for (const step of steps) context.drawImage(source, ...step);
-  }
-  view();
+    view(target);
+    if (place) { target.translate(place.x, place.y); if (place.turn) target.rotate((place.turn * Math.PI) / 180); target.scale(place.sx, place.sy); }
+    target.save();
+    if (clip) { target.beginPath(); for (const point of clip) target.lineTo(...point); target.clip(); }
+    for (const step of steps) target.drawImage(source, ...step.slice(0, 4), ...(bent ? snapped(step.slice(4)) : step.slice(4)));
+    target.restore();
+  };
+  const putOn = (part) => { // the part, kept only where the thing it is painted on is
+    const sheet = emptySheet(0, canvas), under = emptySheet(1, canvas);
+    put(sheet, part);
+    put(under, part.on);
+    sheet.setTransform(1, 0, 0, 1, 0, 0);
+    sheet.globalCompositeOperation = 'destination-in'; // in one go and with no outline in force, which would limit what it clears
+    sheet.drawImage(under.canvas, 0, 0);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.drawImage(sheet.canvas, 0, 0);
+  };
+  for (const part of scene.parts) { if (part.on) putOn(part); else put(context, part); }
+  view(context);
   context.globalCompositeOperation = 'destination-over'; // the shadow on the floor goes under everything
   context.translate(0, scene.stage.feet - 4); context.scale(1, 0.13);
   const shade = context.createRadialGradient(0, 0, 10, 0, 0, 190);

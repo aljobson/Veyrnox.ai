@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { open, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { open, readdir, readFile } from 'node:fs/promises';
 import { CHARACTER_GROUPS, ODDLING_ARCHETYPES } from '../app/veyrnox/_lib/character.js';
 import { oddlingStage } from '../app/veyrnox/_lib/oddlingStage.js';
 import { stageFrame, stageSteps } from '../app/veyrnox/_lib/oddlingStageGeometry.js';
-import { STAGE_DIR, STAGE_LAYERS } from '../app/veyrnox/_lib/oddlingStageLayers.js';
+import { STAGE_LAYERS, stagePath } from '../app/veyrnox/_lib/oddlingStageLayers.js';
 
 const HUMAN = { character_type: 'Human' };
 // Only the finished picture can show these; the preview names them under the figure instead.
@@ -22,7 +23,7 @@ test('every option of every group gives a figure with real pictures and finite n
     const stage = oddlingStage({ ...HUMAN, [group]: value }), parts = partsOf(stage);
     assert.ok(parts.length > 3, `${group}/${value}: almost nothing is drawn`);
     for (const part of parts) {
-      if (!part.erase) assert.ok(STAGE_LAYERS[part.id], `${group}/${value}: ${part.id} is not a layer`);
+      assert.ok(STAGE_LAYERS[part.id], `${group}/${value}: ${part.id} is not a layer`);
       assert.ok(part.steps.flat().every(Number.isFinite), `${group}/${value}: ${part.id}`);
       assert.ok((part.tint || []).every((v) => Number.isFinite(v) && v >= 0), `${group}/${value}: tint of ${part.id}`);
     }
@@ -57,7 +58,8 @@ test('a colour pick recolours the figure and keeps its shape', () => {
 
 test('the same pick always gives the same figure, and no pick or a strange saved pick still gives one', () => {
   for (const { picks } of ODDLING_ARCHETYPES) assert.equal(drawing(picks), drawing({ ...picks }));
-  for (const picks of [undefined, {}, { hair: 'No Such Hair', character_type: 'No Such Being', wardrobe_style: '' }]) assert.ok(partsOf(oddlingStage(picks)).length > 3);
+  const strange = CHARACTER_GROUPS.flatMap(({ id }) => ['No Such Option', 'constructor'].map((option) => ({ [id]: option })));
+  for (const picks of [undefined, {}, { hair: 'No Such Hair', character_type: 'No Such Being', wardrobe_style: '' }, ...strange]) assert.ok(partsOf(oddlingStage(picks)).length > 3, JSON.stringify(picks));
 });
 
 test('Clean Shaven never shows the heritage face that has a beard painted on', () => {
@@ -67,17 +69,9 @@ test('Clean Shaven never shows the heritage face that has a beard painted on', (
   for (const facial_hair of ['Clean Shaven', 'Full Beard']) assert.ok(!faces({ ...man, facial_hair }).includes('face/middle-eastern'), facial_hair);
 });
 
-test('taking an arm off clears only that side', () => {
-  const erased = (picks) => oddlingStage(picks).ops.filter((op) => op.erase).map((op) => op.erase);
-  const [left] = erased({ ...HUMAN, left_arm: 'None' }), [right] = erased({ ...HUMAN, right_arm: 'None' });
-  assert.ok(left[0] > 0 && right[2] < 0);
-  assert.deepEqual(erased(HUMAN), []);
-});
-
 test('each layer has a picture of exactly the recorded size, and no picture is left over', async () => {
-  const root = new URL(`../public${STAGE_DIR}`, import.meta.url);
-  const size = async (id) => {
-    const file = await open(new URL(`${id}.webp`, root)), { buffer: b } = await file.read(Buffer.alloc(32), 0, 32, 0);
+  const site = new URL('../public', import.meta.url).pathname, size = async (id) => {
+    const file = await open(`${site}${stagePath(id)}`), { buffer: b } = await file.read(Buffer.alloc(32), 0, 32, 0);
     await file.close();
     const type = b.toString('latin1', 12, 16);
     if (type === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
@@ -85,9 +79,16 @@ test('each layer has a picture of exactly the recorded size, and no picture is l
     const bits = b.readUInt32LE(21);
     return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
   };
-  const ids = Object.keys(STAGE_LAYERS);
-  const sizes = await Promise.all(ids.map(size));
+  const ids = Object.keys(STAGE_LAYERS), sizes = await Promise.all(ids.map(size));
   ids.forEach((id, i) => assert.deepEqual(sizes[i], STAGE_LAYERS[id].at.slice(2), id));
-  const files = (await readdir(root, { recursive: true })).filter((name) => name.endsWith('.webp')).map((name) => name.slice(0, -5));
-  assert.deepEqual(files.sort(), [...ids].sort());
+  const used = new Set(ids.map(stagePath)), stage = '/oddlings/stage/', files = (await readdir(`${site}${stage}`, { recursive: true })).filter((name) => name.endsWith('.webp')).map((name) => `${stage}${name}`);
+  const replaced = (file) => { const [, v, id] = file.match(/\/v(\d+)\/(.+)\.webp$/); return (STAGE_LAYERS[id]?.v || 1) > Number(v); }; // a phone app that is out already still loads the older one
+  assert.deepEqual(files.filter((file) => !used.has(file) && !replaced(file)), []);
+});
+
+test('the first released pictures are left as they were: phone apps that are out already load them', async () => {
+  const folder = new URL('../public/oddlings/stage/v1/', import.meta.url).pathname, names = (await readdir(folder, { recursive: true })).filter((name) => name.endsWith('.webp')).sort(), hash = createHash('sha256');
+  for (const name of names) hash.update(name).update(await readFile(`${folder}${name}`));
+  assert.equal(names.length, 395);
+  assert.equal(hash.digest('hex'), '5b0481aad4592dbdbb822a241453184320b7818822990628784ab81809318ea9', 'a released picture changed: a new cut of it belongs in the newest folder, see scripts/oddling-stage/README.md');
 });
