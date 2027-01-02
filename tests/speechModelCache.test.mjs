@@ -22,6 +22,7 @@ test('the jobs that build the application are the ones this file knows about', (
     'ci.yml:application-build',
     'ci.yml:worker-smoke',
     'deploy-production.yml:deploy',
+    'deploy-staging.yml:deploy',
   ]);
 });
 
@@ -37,8 +38,10 @@ test('each build job restores the speech model, keyed by its inventory, before b
   assert.ok(buildJobs.every(job => !job.text.includes('restore-keys')));
 });
 
-test('the production deploy reads the cache and never writes it', () => {
-  const deploy = buildJobs.find(job => job.id === 'deploy-production.yml:deploy').text;
-  assert.match(deploy, /uses: actions\/cache\/restore@/);
-  assert.doesNotMatch(deploy, /uses: actions\/cache(\/save)?@/);
+test('the deploys read the cache and never write it', () => {
+  for (const id of ['deploy-production.yml:deploy', 'deploy-staging.yml:deploy']) {
+    const deploy = buildJobs.find(job => job.id === id).text;
+    assert.match(deploy, /uses: actions\/cache\/restore@/, id);
+    assert.doesNotMatch(deploy, /uses: actions\/cache(\/save)?@/, id);
+  }
 });

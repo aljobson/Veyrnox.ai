@@ -34,6 +34,16 @@ A page that staging answers with a 404 because its switch is off belongs in `DAR
 
 An app page has often started sending before it finds that something does not exist, so its status is 200. If the section's layout has a script of its own that is still loading, React then reports error 419 in the browser and the sweep fails the page. Let the browser give that answer instead, as `MusicPageMissing` and `EditorUnavailable` do.
 
+### Which version the daily check tested
+
+The daily check tests whatever staging runs. [`deploy-staging`](staging-deploy.md) puts the newest green `main` there shortly before, unless somebody is testing something on it. So each of the four parts writes one line in the summary of the run, for example:
+
+> **Part 1 of 4** tested main as of 2 January 2027 at 16:24 UTC (`0b006b3f55`). Main has 3 newer changes that it did not test.
+
+Read it before acting on a result: a newer change may already have repaired a failing page, or broken one that passed. The line also says when staging ran something that is not on `main`, when its pages name no commit (a build by hand without `GITHUB_SHA`), and when staging changed during the part.
+
+`e2e/tested-version.mjs` takes the commit from the asset links in staging's pages (`?dpl=<commit>`), before and after the sweeps, and asks GitHub how it compares with `main`. It only reports, so it never changes the result of the check.
+
 ## Isolated authenticated feature journeys
 
 `e2e/authenticated-fixtures.config.mjs` runs the `authenticated-*.spec.mjs` journeys on desktop and mobile against a local production build. This is separate from the real staging-session sweep. It refuses non-loopback origins and captured authentication state. The shared fixture intercepts authentication, product APIs, payments, publishing, media and Stream requests; unknown requests abort **and fail** the test. Only known first-party HTML/static reads reach the local server, without following redirects.
