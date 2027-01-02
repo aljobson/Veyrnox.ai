@@ -11,17 +11,17 @@ import { useReducedMotionResolved } from '../ui/useReducedMotion';
 import { OFFER, offerColors } from './offerPalette';
 
 interface TourPage {
-    readonly title: Parameters<typeof t>[0];
-    readonly body: Parameters<typeof t>[0];
+    readonly titleKey: Parameters<typeof t>[0];
+    readonly bodyKey: Parameters<typeof t>[0];
     readonly hue: Extract<FeatureHue, 'iris' | 'sky' | 'rose'>;
     /** The film of the tool being used. A page without one shows the posters of titles people can watch. */
     readonly film?: string;
 }
 
 const PAGES: readonly TourPage[] = [
-    { title: 'paywallOffer.guide.studio', body: 'paywallOffer.guide.studioBody', hue: 'iris', film: 'edit-music' },
-    { title: 'tabs.editor', body: 'paywallOffer.guide.editingBody', hue: 'sky', film: 'edit-a-video' },
-    { title: 'menu.cinema', body: 'paywallOffer.guide.streamingBody', hue: 'rose' },
+    { titleKey: 'paywallOffer.guide.studio', bodyKey: 'paywallOffer.guide.studioBody', hue: 'iris', film: 'edit-music' },
+    { titleKey: 'tabs.editor', bodyKey: 'paywallOffer.guide.editingBody', hue: 'sky', film: 'edit-a-video' },
+    { titleKey: 'menu.cinema', bodyKey: 'paywallOffer.guide.streamingBody', hue: 'rose' },
 ];
 // Small enough that the plans start on the first screen of a phone.
 const FILM_HEIGHT_SHARE = 0.24;
@@ -67,20 +67,20 @@ export function FeatureTour({ presented, width }: { presented: boolean; width: n
     return <View testID="feature-tour" style={styles.tour} onTouchStart={() => setTouched(true)}>
         <ScrollView ref={pager} testID="tour-pages" horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={styles.pager}
             onMomentumScrollEnd={event => setPage(Math.min(PAGES.length - 1, Math.max(0, Math.round(event.nativeEvent.contentOffset.x / width))))}>
-            {PAGES.map(({ title, body, film }, index) => <View key={title} testID={`tour-page-${index}`} style={[styles.page, { width }]}
+            {PAGES.map(({ titleKey, bodyKey, film }, index) => <View key={titleKey} testID={`tour-page-${index}`} style={[styles.page, { width }]}
                 accessibilityElementsHidden={index !== page} importantForAccessibility={index === page ? 'auto' : 'no-hide-descendants'}>
                 <View style={[styles.frame, frame]}>
                     {film ? <GoalPreviewStage firstRun lockedClipId={film} presented={presented && index === page}
                         onFirstFrame={() => setBegun(pages => pages.includes(index) ? pages : [...pages, index])} /> : <Posters />}
                 </View>
                 <View style={styles.words}>
-                    <Text maxFontSizeMultiplier={0} variant="title3" accessibilityRole="header" style={styles.fg}>{t(title)}</Text>
-                    <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{t(body)}</Text>
+                    <Text maxFontSizeMultiplier={0} variant="title3" accessibilityRole="header" style={styles.fg}>{t(titleKey)}</Text>
+                    <Text maxFontSizeMultiplier={0} variant="callout" style={styles.secondary}>{t(bodyKey)}</Text>
                 </View>
             </View>)}
         </ScrollView>
         <View accessibilityRole="tablist" style={styles.bars}>
-            {PAGES.map(({ title, hue }, index) => <Pressable key={title} accessibilityRole="tab" accessibilityLabel={t(title)} accessibilityState={{ selected: index === page }}
+            {PAGES.map(({ titleKey, hue }, index) => <Pressable key={titleKey} accessibilityRole="tab" accessibilityLabel={t(titleKey)} accessibilityState={{ selected: index === page }}
                 style={styles.bar} onPress={() => open(index)}>
                 <View style={[styles.line, index === page && styles[hue]]} />
             </Pressable>)}
