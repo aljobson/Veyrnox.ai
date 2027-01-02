@@ -240,11 +240,11 @@ test('explicit Video survives late Image hydration without importing or rewritin
 
 test('guest uses the faster measured video and its quote when Lite is absent', async () => {
     mockParams = { kind: 'video' };
-    const fast = { ...video, id: 'hailuo-02-kie', name: 'Hailuo', credits: 39 };
-    jest.mocked(fetchAllCatalog).mockResolvedValueOnce([{ ...video, id: 'wan-2.5-kie', credits: 5 }, fast]);
+    const fast = { ...video, id: 'wan-2.5-kie', name: 'Wan Fast', credits: 39 };
+    jest.mocked(fetchAllCatalog).mockResolvedValueOnce([{ ...video, id: 'seedance-2.0-fast', credits: 5 }, fast]);
     await mount();
     expect(hasText(price(39))).toBe(true);
-    expect(all().some(node => node.children.some(child => typeof child === 'string' && child.includes('Hailuo')))).toBe(true);
+    expect(all().some(node => node.children.some(child => typeof child === 'string' && child.includes('Wan Fast')))).toBe(true);
 });
 
 test.each(['story', 'none', 'rejection'])('video presents input, receipt and Create together after delayed %s', async outcome => {
