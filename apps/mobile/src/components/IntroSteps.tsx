@@ -73,7 +73,7 @@ export function IntroSteps({ draft, busy, error, change, finish, skip }: {
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
         <OnboardingQuestionProgress step={step} total={total} busy={busy} onBack={back} intro />
         <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 12, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-            <GoalPreviewStage firstRun selectedChoice={choice === 'publish' ? null : choice} hideCredits={choice === 'audio'}
+            <GoalPreviewStage firstRun selectedChoice={choice === 'publish' ? null : choice}
                 lockedClipId={choice === 'publish' ? FIRST_RUN_CLOSING_SHOWCASE_CLIP.id : undefined} />
             <View key={step} ref={heading} accessible accessibilityRole="header" accessibilityLabel={title}>
                 <Text variant="title1">{title}</Text>
