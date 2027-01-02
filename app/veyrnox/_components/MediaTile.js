@@ -38,16 +38,18 @@ export function MediaTile({ playLabel, href, clip, mediaClassName = '', mediaSty
   // Posters are cheap and useful immediately. Video elements and their
   // playback observers are only mounted shortly before a tile can be seen,
   // keeping the long landing page from creating dozens of media players.
+  // The `ambient` copy waits too: a CSS background is not lazy by itself.
+  const waits = Boolean(clipVideo || ambient);
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || !clipVideo) return undefined;
+    if (!root || !waits) return undefined;
     const observer = new IntersectionObserver(
       ([entry]) => setNearViewport(entry.isIntersecting),
       { rootMargin: '600px 0px' },
     );
     observer.observe(root);
     return () => observer.disconnect();
-  }, [clipVideo]);
+  }, [waits]);
 
   useClipPlayback(rootRef, videoRef, nearViewport && !player, autoplay, autoplay ? AUTOPLAY_VIEW : undefined);
 
@@ -64,9 +66,9 @@ export function MediaTile({ playLabel, href, clip, mediaClassName = '', mediaSty
             its neighbours, and a blurred copy of its poster fills the bars,
             so a row of mixed shapes lines up without cropping anything.
             `ambient="phone"` does so below 640 px only. */}
-        {ambient && clip?.poster && (
+        {ambient && nearViewport && clip?.poster && (
           <>
-            <Image src={clip.poster} alt="" aria-hidden sizes="64px" fill className={`${ambient === 'phone' ? 'sm:hidden ' : ''}scale-125 object-cover opacity-80 blur-2xl saturate-150`} style={{ objectPosition: clip.objectPosition }} />
+            <span aria-hidden className={`${ambient === 'phone' ? 'sm:hidden ' : ''}absolute inset-0 scale-125 bg-cover bg-center opacity-80 blur-2xl saturate-150`} style={{ backgroundImage: `url("${clip.poster}")`, backgroundPosition: clip.objectPosition }} />
             <span aria-hidden className={`${ambient === 'phone' ? 'sm:hidden ' : ''}absolute inset-0 bg-black/30`} />
           </>
         )}

@@ -19,7 +19,7 @@ import { HardPaywallFirstRunNote } from './HardPaywallFirstRunNote';
 
 // The stored identity outlives an expired access token and a cookie restore; gatewayFetch refreshes behind the check.
 const account = () => getStoredUserId() || '';
-const noAccount = () => '';
+const unreadAccount = () => null;
 const ONBOARDING_SEEN_KEY = 'vx:onboarding-paywall-seen';
 let onboardingDismissedFallback = false;
 
@@ -39,13 +39,16 @@ function markOnboardingSeen() {
   } catch { /* Private mode or blocked storage: in-memory fallback keeps it closed for this tab. */ }
 }
 
+// React throws away a part of the page that is still arriving, and draws it again beside the server's copy, when a
+// wrapper above it changes its key or the value it hands down. Every signed-in load goes from unread to the stored
+// account, so Plans has no key on it (AccountBoundary resets the page when the person changes) and its guard never changes.
 export function HardPaywallGate({ firstRun = false, onboarding = false, children }) {
-  const id = useSyncExternalStore(onSessionChange, account, noAccount);
+  const id = useSyncExternalStore(onSessionChange, account, unreadAccount);
   const pathname = usePathname();
   return <HardPaywallFlagProvider enabled={false}>
     {/* Exempt forms must retain clicks made before the stored account hydrates. */}
     {isHardPaywallExempt(pathname) ? children : (
-      <Plans key={id} account={id} firstRun={firstRun} onboarding={onboarding && !isOnboardingExempt(pathname)}>{children}</Plans>
+      <Plans account={id} firstRun={firstRun} onboarding={onboarding && !isOnboardingExempt(pathname)}>{children}</Plans>
     )}
   </HardPaywallFlagProvider>;
 }
@@ -58,6 +61,7 @@ function Plans({ account: id, firstRun, onboarding = false, children }) {
   // Only press handlers consume access. Replace the entire snapshot synchronously
   // so even a handler captured before focus cannot spend against stale reads.
   const access = useRef(FRESH);
+  const owner = useRef(id);
   const maybeShowOnboarding = useCallback((snapshot) => {
     if (!onboarding || onboardingEvaluated.current || hasSeenOnboarding()) return;
     if (access.current !== snapshot) return;
@@ -97,6 +101,8 @@ function Plans({ account: id, firstRun, onboarding = false, children }) {
     }).catch(() => { next.publish = null; });
   }, [id, maybeShowOnboarding]);
   useEffect(() => {
+    owner.current = id;
+    if (id === null) return undefined;
     if (!id) {
       if (onboarding && !onboardingEvaluated.current && !hasSeenOnboarding()) {
         onboardingEvaluated.current = true;
@@ -114,7 +120,8 @@ function Plans({ account: id, firstRun, onboarding = false, children }) {
     };
   }, [id, onboarding, check]);
 
-  function guard(options, send) {
+  const guard = useCallback((options, send) => {
+    const id = owner.current;
     if (!id || account() !== id) {
       window.dispatchEvent(new CustomEvent('veyrnox:auth-required'));
       return;
@@ -134,7 +141,7 @@ function Plans({ account: id, firstRun, onboarding = false, children }) {
       }
       setOffer({ reason, saved, attached: Boolean(options.attached), kind: options.kind, planRequired: options.planRequired });
     }, send);
-  }
+  }, []);
   const close = () => {
     if (offer?.reason === 'onboarding') markOnboardingSeen();
     setOffer(null);

@@ -281,7 +281,7 @@ test('production gates protect new work while the Music workflow stays visible',
   const read = (path) => readFileSync(new URL(`../app/veyrnox/${path}`, import.meta.url), 'utf8');
   const page = read('app/music/[[...path]]/page.js');
   assert.match(page, /const enabled = process\.env\.NODE_ENV !== 'production' \|\| \(appRuntimeFlag\('musicVideo'\) && musicUiEnabled\(\)\);/);
-  assert.match(page, /if \(!view \|\| \(!enabled && view !== 'video'\)\) notFound\(\);/);
+  assert.match(page, /if \(!view \|\| \(!enabled && view !== 'video'\)\) return <MusicPageMissing \/>;/);
   assert.match(page, /<MusicVideoLoader [^>]*enabled=\{enabled\}/);
   // A client component a server page names itself is written into every Music route's manifest: the Worker has no room for it.
   assert.doesNotMatch(page, /components\/music\/video\//); assert.match(page, /MusicVideoLoader \} from '..\/..\/..\/_components\/music\/MusicPreviewShell'/);

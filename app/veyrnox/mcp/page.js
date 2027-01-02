@@ -66,7 +66,7 @@ export default async function McpPage() {
           <aside className="rounded-[28px] border border-vx-border bg-vx-panel p-5 sm:p-7" aria-labelledby="connect-heading">
             <p className="text-sm font-semibold text-vx-fg-muted">{t('mcp.endpoint')}</p>
             <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-base px-4 py-3">
-              <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{ENDPOINT}</code>
+              <code className="min-w-0 break-words [overflow-wrap:anywhere] font-vx-mono text-[12px] text-vx-fg-body">{ENDPOINT}</code>
               <CopyButton value={ENDPOINT} label={t('common.copy')} copiedLabel={t('common.copied')} className="shrink-0" />
             </div>
             <h2 id="connect-heading" className="mt-8 text-2xl font-black">{t('mcp.connect')}</h2>
