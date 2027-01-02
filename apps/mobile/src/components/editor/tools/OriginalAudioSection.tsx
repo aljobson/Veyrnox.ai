@@ -39,6 +39,5 @@ export function OriginalAudioSection({ actions }: { actions: OriginalAudioAction
                 </View>
             </View>;
         })}
-        <Text style={styles.body}>{t('editorAudioTools.audioLaneNote')}</Text>
     </View>;
 }

@@ -4,8 +4,11 @@ import { StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { FullEditorScreen } from '../src/components/editor/FullEditorScreen';
 import { readDraft, writeDraft } from '../src/lib/editorDrafts';
+import { emptyTimeline } from '../src/lib/nativeEditorModel';
+import { SHEET_CLOSE_MS } from '../src/components/editor/runAfterSheetCloses';
 import { ACTIVE_LOCALES, chooseLocale, t } from '../src/lib/i18n';
 import type { ProjectSync } from '../src/lib/projectSyncPreference';
+import { barSays } from './helpers/editorBar';
 
 const id = '11111111-1111-1111-1111-111111111111';
 const doc = { schema_version: 2, project_id: id, brief: 'Opening scene', canvas: { aspect_ratio: '16:9', frame_rate: 30 },
@@ -26,6 +29,8 @@ jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribe
 jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn().mockResolvedValue(null), writeDraft: jest.fn(), removeDraft: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn().mockResolvedValue({}), files: jest.fn().mockResolvedValue({}), copy: jest.fn(), backup: jest.fn() } }));
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn().mockResolvedValue(4) }));
+const mockShare = jest.fn(), mockOpen = jest.fn();
+jest.mock('../src/lib/editorProjectFiles', () => ({ shareNativeProjectFile: () => mockShare(), pickNativeProjectFile: () => mockOpen() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'key' }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn().mockResolvedValue('seen'), setItemAsync: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), UIImagePickerPreferredAssetRepresentationMode: {}, VideoExportPreset: {} }));
@@ -62,6 +67,14 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); chooseLocale('en'); jest.useRealTimers(); });
 
+test('a project backup that was shared or opened is a note, and one that was not is a problem', async () => {
+    const more = async (row: 'Share' | 'Open') => { await press('Cut'); await press(t('editorSimple.more')); await press(t(`editorSimple.projectFile${row}`)); await tick(SHEET_CLOSE_MS); };
+    await open();
+    mockShare.mockResolvedValueOnce(undefined); await more('Share'); expect(barSays(root, t('editorSimple.projectFileShared'))).toBe('note');
+    mockShare.mockResolvedValueOnce('unavailable'); await more('Share'); expect(barSays(root, t('editorSimple.projectFileShareUnavailable'))).toBe('problem');
+    mockOpen.mockResolvedValueOnce({ timeline: emptyTimeline() }); await more('Open'); expect(barSays(root, t('editorSimple.projectFileOpened'))).toBe('note');
+    mockOpen.mockResolvedValueOnce({ refused: 'invalid' }); await more('Open'); expect(barSays(root, t('editorSimple.projectFileOpenFailed'))).toBe('problem');
+});
 const kept = [['off'], ['unknown']] as [ProjectSync][];
 test.each(kept)('sync %s: the words that can be seen say the edit is on this iPhone, and VoiceOver hears the same', async sync => {
     mockSync = sync; await open();

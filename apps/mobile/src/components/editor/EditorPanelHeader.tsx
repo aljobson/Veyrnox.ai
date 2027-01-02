@@ -17,10 +17,11 @@ export function EditorPanelHeader({ title, onClose }: { title: string; onClose()
     </View>;
 }
 
-/** Says what went wrong until the person closes it or picks another tool. */
-export function EditorProblemBar({ message, onClose }: { message: string; onClose(): void }) {
+/** Says what went wrong, or as a note what the Editor did, until the person closes it or picks another tool. */
+export function EditorProblemBar({ message, note = false, onClose }: { message: string; note?: boolean; onClose(): void }) {
     return <View style={styles.problem}>
-        <StatusText variant="inherit" accessibilityRole="alert" style={styles.problemText}>{message}</StatusText>
+        <StatusText variant="inherit" accessibilityRole={note ? undefined : 'alert'} accessibilityLiveRegion="assertive"
+            style={[styles.problemText, note && styles.noteText]}>{message}</StatusText>
         <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} style={({ pressed }) => [touchTarget, styles.close, pressed && styles.pressed]}><CloseCircle /></Pressable>
     </View>;
 }
@@ -33,4 +34,5 @@ const styles = StyleSheet.create({
     pressed: { opacity: 0.62 },
     problem: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs, marginHorizontal: ds.space.md, marginBottom: ds.space.xs, paddingStart: ds.space.md, borderRadius: ds.radius.md, backgroundColor: colors.surface },
     problemText: { flex: 1, color: colors.danger, fontSize: 13, lineHeight: 18, paddingVertical: ds.space.sm },
+    noteText: { color: colors.text },
 });

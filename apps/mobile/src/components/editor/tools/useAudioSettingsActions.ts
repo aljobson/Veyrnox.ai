@@ -13,7 +13,7 @@ export function useAudioSettingsActions({ timeline, selection, applyTimeline, se
             setProblem(messages[result.refused]); return false;
         }
         if (!applyTimeline(result.timeline)) return false;
-        setProblem(t('editorTools.updated')); return true;
+        setProblem(null); return true;
     };
     const patch = (value: AudioPatch) => selection ? commit(audioPatch(timeline, selection, value)) : false;
     return { patch, applyAll: (settings: NonNullable<Clip['audioProcessing']>) => commit(audioApplyAll(timeline, settings)),
