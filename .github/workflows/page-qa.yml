@@ -52,6 +52,9 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Verify route inventory
         run: npm run check:vey-knowledge
+      - name: Read which version staging runs
+        id: tested
+        run: node e2e/tested-version.mjs start
       - name: Sweep every page on anonymous desktop and mobile
         env:
           QA_BASE_URL: https://veyrnox-ai-staging.al-jobson.workers.dev
@@ -110,6 +113,12 @@ jobs:
             page-coverage-report/authenticated/
             test-results/page-qa-authenticated/
           retention-days: 7
+      - name: Say which version of main was tested
+        if: always() && steps.tested.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          START_COMMIT: ${{ steps.tested.outputs.commit }}
+        run: node e2e/tested-version.mjs finish
 
   production-anonymous:
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'production'

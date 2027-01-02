@@ -40,7 +40,7 @@ Do all of these before activating anything. Stop on the first surprise and tell 
     ORDER BY id;
    ```
    Expect eight rows, all `active = false`, endpoints and credits as in the table. Fewer rows means the migrations are not on staging: apply 0479 to 0489 in order first (same procedure as `referrals-staging-runbook-2026-10-05.md`, which also explains the staging number drift trap).
-2. **Worker has the code.** Staging is not deployed from `main` automatically. Confirm the staging Worker's deployed commit includes the music editing routes, then grep a live chunk for a string from the dialogs (`MusicExtendDialog` copy) before trusting it. A failed build can leave the old bundle live.
+2. **Worker has the code.** Staging gets `main` at most once a night. Confirm the staging Worker's deployed commit includes the music editing routes, then grep a live chunk for a string from the dialogs (`MusicExtendDialog` copy) before trusting it. A failed build can leave the old bundle live.
 3. **Secrets on staging.** `FAL_KEY` and `FAL_WEBHOOK_USER_ID` set (see `fal-webhook-user-id-and-staging-secrets` notes). The `fal-dispatch-staging` workflow's prerequisite check (`scripts/check-fal-dispatch-staging.mjs`) passes.
 4. **Test account.** A staging account with an **active paid subscription**: every one of these actions refuses with `PLAN_UNAVAILABLE` otherwise.
    ```sql

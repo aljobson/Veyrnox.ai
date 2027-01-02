@@ -48,7 +48,7 @@ Require exit 0 and no failed checks. This stage checks only RevenueCat apps, act
 
 ## 4. Prove the complete sandbox flow on staging — release engineer and owner
 
-Staging already has recording and sandbox crediting enabled. It is **not** deployed automatically from main. Follow [staging-deploy.md](../operations/staging-deploy.md) exactly, from main containing this change, with the full build environment. Reuse the consolidated mobile environment for phone testing; do not create another native install.
+Staging already has recording and sandbox crediting enabled. It gets main at most once a night, so follow [staging-deploy.md](../operations/staging-deploy.md) exactly, from main containing this change, with the full build environment. Reuse the consolidated mobile environment for phone testing; do not create another native install.
 
 ### a. Build, verify, then deploy staging
 
