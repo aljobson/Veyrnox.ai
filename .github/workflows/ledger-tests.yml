@@ -65,6 +65,7 @@ on:
       - "scripts/test-cinema-free-plays.mjs"
       - "scripts/test-cinema-free-lease.mjs"
       - "scripts/test-ledger-backstops.mjs"
+      - "scripts/test-paid-order-keys.mjs"
       - "scripts/test-topup-refund-shortfall.mjs"
       - "scripts/test-pre-credit-dispute.mjs"
       - "scripts/test-default-privileges.mjs"
@@ -399,6 +400,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-cinema-operator-actions.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-cinema-administrator-provisioning.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-ledger-backstops.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-paid-order-keys.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-topup-refund-shortfall.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-pre-credit-dispute.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-default-privileges.mjs
