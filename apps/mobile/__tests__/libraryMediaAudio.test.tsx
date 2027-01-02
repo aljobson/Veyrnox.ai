@@ -2,18 +2,19 @@ import { act, useEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { useLibraryAudio } from '../src/lib/useLibraryAudio';
-const listeners: Record<string, (event: any) => void> = {};
+const heard: Record<string, Set<(event: any) => void>> = {};
+const listeners = new Proxy({} as Record<string, (event: any) => void>, { get: (_all, name: string) => (event: any) => heard[name]?.forEach((cb) => cb(event)) });
 let mockBlur: () => void;
 let mockUser: () => void;
 const mockPlayer = {
     duration: 90, currentTime: 0, muted: true, loop: false, timeUpdateEventInterval: 0,
     play: jest.fn(), pause: jest.fn(), replaceAsync: jest.fn(async (_url: string | null) => {}),
-    addListener: (name: string, cb: (event: any) => void) => { listeners[name] = cb; return { remove: () => { delete listeners[name]; } }; },
+    addListener: (name: string, cb: (event: any) => void) => { (heard[name] ??= new Set()).add(cb); return { remove: () => { heard[name].delete(cb); } }; },
 };
 jest.mock('expo-video', () => ({ useVideoPlayer: (_url: any, setup: any) => { jest.requireActual('react').useState(() => setup(mockPlayer)); return mockPlayer; } }));
 jest.mock('expo-router', () => ({ useFocusEffect: (cb: any) => jest.requireActual('react').useEffect(() => { mockBlur = cb(); return mockBlur; }, [cb]) }));
 jest.mock('../src/lib/appCache', () => ({ subscribeCacheUser: (cb: any) => { mockUser = cb; return jest.fn(); } }));
-const links = { request: jest.fn(async (id: string) => ({ kind: 'file' as const, url: `https://${id}`, mime: 'audio/mpeg', expiresAt: null })) };
+const links = { request: jest.fn(async (id: string) => ({ kind: 'file' as const, url: `https://${id}`, mime: 'audio/mpeg', expiresAt: null, askedAt: Date.now() })) };
 let audio: ReturnType<typeof useLibraryAudio> & { position: number; duration: number };
 let drawn = 0;
 function Harness() { drawn++; const value = useLibraryAudio(links); useEffect(() => { audio = { ...value, get position() { return value.progress.get().position; }, get duration() { return value.progress.get().duration; } }; }); return null; }
@@ -23,7 +24,7 @@ beforeEach(async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks();
     mockPlayer.currentTime = 0;
     mockPlayer.replaceAsync.mockImplementation(async () => {});
-    links.request.mockImplementation(async id => ({ kind: 'file', url: `https://${id}`, mime: 'audio/mpeg', expiresAt: null }));
+    links.request.mockImplementation(async id => ({ kind: 'file', url: `https://${id}`, mime: 'audio/mpeg', expiresAt: null, askedAt: Date.now() }));
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, cb) => { background = cb; return { remove: jest.fn() }; });
     root = createRoot(); await act(async () => root.render(<Harness />));
 });
@@ -61,7 +62,7 @@ test.each(['blur', 'background', 'user', 'unmount'])('%s clears loaded state and
         if (reason === 'unmount') root.unmount();
     });
     expect(mockPlayer.pause).toHaveBeenCalled();
-    if (reason === 'unmount') { expect(Object.keys(listeners)).toHaveLength(0); return; }
+    if (reason === 'unmount') { expect(Object.values(heard).flatMap((all) => [...all])).toHaveLength(0); return; }
     await act(async () => { listeners.timeUpdate({ currentTime: 44 }); listeners.sourceLoad({ duration: 110 }); listeners.playToEnd({}); });
     expect(audio).toMatchObject({ loaded: null, playing: null, position: 0, duration: 0 });
 });

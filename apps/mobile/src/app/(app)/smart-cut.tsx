@@ -64,7 +64,7 @@ import type { SmartCutFeedbackMode } from '../../lib/smartCutFeedback';
 
 type Stage = 'plan' | 'edit' | 'quote';
 type CompareView = 'raw' | 'cut';
-type Preview = { readonly url: string; readonly label: string; readonly start: number; readonly end: number };
+type Preview = { readonly url: string; readonly renew: () => Promise<string | null>; readonly label: string; readonly start: number; readonly end: number };
 const seconds = (value: number) => (Math.round(value * 10) / 10).toFixed(1);
 const SMART_CUT_WARNING_KEYS: Record<SmartCutWarning['code'], string> = {
     kept_little: 'app.smartCut.warning.keptLittle',
@@ -461,7 +461,12 @@ export default function SmartCutRoute() {
             const asset = await mediaApi(api).getAsset(jobId);
             if (!alive.current || !task.current()) return;
             if (!asset.mime_type.startsWith('video/')) throw new Error('not_video');
-            setPreview({ url: asset.url, label, start, end });
+            const renew = async () => {
+                if (!task.current()) return null;
+                const { url } = await mediaApi(api).getAsset(jobId);
+                return task.current() ? url : null;
+            };
+            setPreview({ url: asset.url, renew, label, start, end });
         } catch { if (alive.current && task.current()) setProblem(t('edit.unreadable')); }
         finally { if (alive.current && task.current()) setPreviewBusy(null); }
     }

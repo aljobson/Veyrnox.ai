@@ -25,7 +25,7 @@ jest.mock('expo-video', () => ({
 jest.mock('expo-image', () => ({ Image: (props: object) => require('react').createElement('Image', props) }));
 void [RN.View, RN.Text, RN.Pressable, RN.StyleSheet, RN.Animated];
 const job: Job = { job_id: 'a', state: 'succeeded', credits: 3, model_id: 'm', created_at: '2026-10-01', has_asset: true, asset_expires_at: '2099-01-01' };
-const link = (mime: string) => ({ kind: 'file' as const, url: 'https://a', mime, expiresAt: null });
+const link = (mime: string) => ({ kind: 'file' as const, url: 'https://a', mime, expiresAt: null, askedAt: 0 });
 let root: Root;
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); });
