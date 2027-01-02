@@ -53,6 +53,11 @@ test('a one-word clip is lengthened into silence, never over a word that was cut
     expect(result.plan.ranges.filter(r => r.mediaId === 'word')).toHaveLength(1);
     expect(range.from).toBeGreaterThanOrEqual(39); // the cut word ends at 1.3 s
 });
+test('a clip the server measures slightly longer than the phone does still compiles', () => {
+    const clips = [clip('word', 1.5), clip('quiet', 5)];
+    const result = film(clips, [spoken('word', 1.54, [.3])]);
+    expect(applyBestCut(bestCutBefore(clips.map(c => c.media)), result.plan, result.inputs)).not.toBeNull();
+});
 test('a script that swaps two clips keeps the clip without speech behind the clip it followed', () => {
     const line = (id: string, text: string): BestCutInput => ({ mediaId: id, analysis: { ...spoken(id, 6, []).analysis, chunks: text.split(' ').map((word, i) => ({ start: 1 + i * .35, end: 1.3 + i * .35, text: word })) } });
     const clips = [clip('a', 6), clip('quiet', 4), clip('b', 6)];

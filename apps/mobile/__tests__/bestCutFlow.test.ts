@@ -70,6 +70,17 @@ test('upload failure happens before any admission: no debit request is ever sent
     await expect(createBestCutFlow(api(request), 'acct', key).run([clip(1)], quote, new AbortController().signal, () => {})).rejects.toMatchObject({ code: 'upload_failed' });
     expect(request).not.toHaveBeenCalled();
 });
+test('a camera-roll clip the server refuses is named before any clip is charged', async () => {
+    let checks = 0;
+    const request = jest.fn(async (path: string, _init?: { method?: string; body?: string }) => {
+        if (path.endsWith('/preflight')) { if (++checks === 3) throw new ApiError(422, 'source_unreadable'); return { clips: [{ cached: false, credits: 3 }] }; }
+        return { id: 'x', status: 'completed', analysis: analysis('x'), credits: 3 };
+    });
+    const last = clip(3, { media: { ...clip(3).media, name: 'IMG_0003.MOV' } });
+    await expect(createBestCutFlow(api(request), 'acct', key).run([clip(1), clip(2), last], quote, new AbortController().signal, () => {}))
+        .rejects.toMatchObject({ code: 'source_unreadable', body: { clip: 'IMG_0003.MOV' } });
+    expect(request.mock.calls.filter(call => call[0] === SPEECH_PATH)).toEqual([]);
+});
 test('server preflight is authoritative at a device-duration billing boundary', async () => {
     const request = router();
     await createBestCutFlow(api(request), 'acct', key).run([clip(1, { duration: 60.1 })], quote, new AbortController().signal, () => {});

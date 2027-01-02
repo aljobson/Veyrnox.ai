@@ -23,9 +23,10 @@ export const silentReserveSeconds = (silent: readonly FilmClip[]): number =>
     silent.reduce((sum, clip) => sum + Math.min(MIN_CLIP_SECONDS, clip.duration), 0);
 
 /** Lengthens a clip's last, then first section into silence only: never over another word or section of that clip. */
-function widened(ranges: readonly BestCutRange[], input: BestCutInput, fps: number, room: number): BestCutRange[] {
+function widened(ranges: readonly BestCutRange[], input: BestCutInput, media: Media | undefined, fps: number, room: number): BestCutRange[] {
     const own = ranges.flatMap((range, index) => range.mediaId === input.mediaId ? [index] : []);
-    const end = Math.floor(input.analysis.duration * fps);
+    // The server may measure a clip a few frames longer than the phone can play.
+    const end = Math.min(Math.floor(input.analysis.duration * fps), media?.frames || Infinity);
     const wanted = Math.min(MIN_CLIP_SECONDS * fps, end) - total(own.map(index => ranges[index]));
     let missing = Math.min(wanted, room);
     if (!own.length || missing <= 0) return [...ranges];
@@ -63,7 +64,7 @@ function silentLengths(silent: readonly FilmClip[], fps: number, maximum: number
 export function keepSilentClips(plan: BestCutPlan, inputs: readonly BestCutInput[], clips: readonly FilmClip[], silentIds: readonly string[], preset: BestCutPreset): { plan: BestCutPlan; inputs: BestCutInput[] } | null {
     const silent = clips.filter(clip => silentIds.includes(clip.media.id)), film = FILM_SECONDS * plan.fps;
     const reserve = Math.ceil(silentReserveSeconds(silent) * plan.fps);
-    const spoken = inputs.reduce((ranges, input) => widened(ranges, input, plan.fps, film - reserve - total(ranges)), plan.ranges);
+    const spoken = inputs.reduce((ranges, input) => widened(ranges, input, clips.find(clip => clip.media.id === input.mediaId)?.media, plan.fps, film - reserve - total(ranges)), plan.ranges);
     const lengths = silentLengths(silent, plan.fps, preset === 'vlog' || preset === 'punchy' ? MAX_SILENT_SECONDS_FAST : MAX_SILENT_SECONDS, film - total(spoken));
     let ordered = spoken;
     clips.forEach((clip, index) => {

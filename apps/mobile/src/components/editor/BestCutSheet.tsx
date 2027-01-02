@@ -26,7 +26,7 @@ import { fetchBestCutQuote } from './useBestCutAvailability';
 import { LegalSheetContent } from '../legal/LegalSheet';
 import { BEST_CUT_MAX_SECONDS, createBestCutFlow, bestCutBlocks, bestCutPrice, bestCutSizeProblem, type BestCutClip, type BestCutProgress } from '../../lib/bestCutFlow';
 import { bestCutProjectClips, MAX_BEST_CUT_CLIPS } from '../../lib/bestCutProjectClips';
-import { bestCutBlocker, bestCutMessage, bestCutReason, durationProblem, type SkippedClip } from '../../lib/bestCutProblems';
+import { stillSkipped, bestCutBlocker, bestCutMessage, bestCutReason, durationProblem, type SkippedClip } from '../../lib/bestCutProblems';
 import { keepSilentClips, silentReserveSeconds } from '../../lib/bestCutKeepClips';
 import { bestCutWarningKey, buildBestCutPlanResult, type BestCutPlan } from '../../lib/bestCutPlan';
 import { bestCutOutputPlans, musicVideoPlan } from '../../lib/bestCutOutputs';
@@ -150,20 +150,20 @@ export function BestCutSheet({ canvasAspect = '16:9', api, projectId, quote: ini
         }).catch(() => {});
         return () => { active = false; };
     }, [live, projectId, timeline]);
-    const editClips = (next: BestCutClip[]) => { clipsChanged.current = true; setClips(next); setPieces(0); setResult(null); setMessage(''); setProgress({ phase: 'ready', index: 0, fraction: 0, refunded: 0 }); };
+    const editClips = (next: BestCutClip[]) => { clipsChanged.current = true; setSkipped(current => stillSkipped(current, next.filter(clip => !clips.includes(clip)).map(clip => clip.media.name || ''))); setClips(next); setPieces(0); setResult(null); setMessage(''); setProgress({ phase: 'ready', index: 0, fraction: 0, refunded: 0 }); };
     async function importLocalVideos(assets: LocalVideo[]) {
         const pickedAssets = assets.slice(0, MAX_BEST_CUT_CLIPS - clips.length);
         const pickedBytes = pickedAssets.reduce((total, asset) => total + (typeof asset.size === 'number' && Number.isFinite(asset.size) && asset.size > 0 ? asset.size : 0), 0);
         if (!editorImportHasSpace(pickedBytes)) { setMessage(t('editorClips.spaceError')); return; }
-        const next = [...clips], left: SkippedClip[] = assets.slice(pickedAssets.length).map(asset => ({ name: pickedName(asset), reason: t('bestCut.skipLimit') }));
+        const next = [...clips], left: SkippedClip[] = assets.slice(pickedAssets.length).map(asset => ({ name: pickedName(asset), reason: t('bestCut.skipLimit'), picked: true }));
         // One video that cannot be used is named and left out; the others picked with it are still added.
         for (const asset of pickedAssets) {
             try { await importVideo(asset, next); }
-            catch (error) { if (!live()) return; left.push({ name: pickedName(asset), reason: bestCutReason(error) }); }
+            catch (error) { if (!live()) return; left.push({ name: pickedName(asset), reason: bestCutReason(error), picked: true }); }
             if (!live()) return;
         }
         if (next.length > clips.length) editClips(next);
-        setSkipped(left);
+        setSkipped(current => [...stillSkipped(current, []), ...left]);
     }
     const pickedName = (asset: LocalVideo) => String(asset.name || t('bestCut.camera')).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60) || t('bestCut.camera');
     async function importVideo(asset: LocalVideo, next: BestCutClip[]) {

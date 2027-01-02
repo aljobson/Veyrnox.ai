@@ -66,6 +66,6 @@ AI Edit used to build the result from speech alone, so a clip in which nobody sp
 - **A flash is not a clip.** When a video contains clips without speech, a spoken clip cut to less than 2 seconds is lengthened into its own silence, never over another word.
 - **Sections.** The limit of ten still applies to speech. Each clip without speech is one section on top of it. The input limit of ten clips is unchanged.
 - **No sound track.** `source_no_audio` from preflight counts as a clip without speech. It is not started and not charged, and it no longer stops the run. The server is unchanged.
-- **Refusals come before charges.** All Library clips are preflighted before the first paid start, and a refusal names its clip. Camera-roll clips are still preflighted one at a time, because the server streams and hashes each upload.
+- **Refusals come before charges.** Every clip is preflighted before the first paid start, and a refusal names its clip. The number of preflight calls is the same as before.
 - **Left-out clips are named.** The sheet lists each photo, missing file, clip past the tenth and unusable pick with its reason, and says when several timeline clips share one video.
 - Projects where every clip has speech, music videos and the all-silent screen behave as before. Settlement, refunds and the daily no-speech limit are unchanged.

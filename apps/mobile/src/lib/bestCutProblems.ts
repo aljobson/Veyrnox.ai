@@ -4,7 +4,10 @@ import { t } from './i18n';
 import { speechMessage } from './speechAnalysis';
 
 /** A clip AI Edit leaves out, and why, in words the person can act on. */
-export type SkippedClip = { name: string; reason: string };
+export type SkippedClip = { name: string; reason: string; picked?: boolean };
+/** What is still left out after clips were added: not the refusals of an earlier pick, nor a clip that is now in. */
+export const stillSkipped = (skipped: readonly SkippedClip[], added: readonly string[]): SkippedClip[] =>
+    skipped.filter(item => !item.picked && !added.includes(item.name));
 
 export const durationProblem = (seconds: number | null | undefined): ApiError | null =>
     !seconds ? new ApiError(400, 'source_unreadable')

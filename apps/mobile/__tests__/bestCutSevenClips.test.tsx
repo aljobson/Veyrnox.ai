@@ -113,6 +113,22 @@ test('a Library clip the server refuses is named before any clip is charged', as
     expect(started).toEqual([]);
     expect(words()).toContain(`Clip 7: ${t('editorSpeech.sourceUnreadable')}`);
 });
+test('a Library clip that is gone is named too', async () => {
+    const { api, started } = server({ [library(7)]: 'not_found' });
+    await open(api, project(seven));
+    await press(t('bestCut.title'));
+    expect(started).toEqual([]);
+    expect(words()).toContain(`Clip 7: ${t('editorSpeech.sourceRejected')}`);
+});
+test('adding a video keeps the notes about clips that are still not used', async () => {
+    jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///one.mp4', name: 'Clip 3', size: 1000, mimeType: 'video/mp4' }] } as never);
+    const ids = [library(1), library(2), 'l-00000000-0000-4000-8000-00000000000a'];
+    await open(server().api, project(ids, id => id === library(2) ? 'image' : 'video'));
+    expect(words()).toContain(t('bestCut.skipMissing'));
+    await press(t('bestCut.files'));
+    expect(words()).toContain(`Clip 2: ${t('bestCut.skipPhoto')}`);
+    expect(words()).not.toContain(t('bestCut.skipMissing'));
+});
 test('the screen names each clip that is left out and says when clips share a video', async () => {
     const ids = [library(1), library(2), 'l-00000000-0000-4000-8000-00000000000a', library(3)];
     const base = project(ids, id => id === library(3) ? 'image' : 'video');
