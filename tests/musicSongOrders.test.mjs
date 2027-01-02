@@ -1,15 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OTHER, PRICE, SONG, acceptedBut, failure, held, neverArrives, refuse, replyLost, shop } from './helpers/musicSongShop.mjs';
 import { browserStorage, mount } from './helpers/musicSongWindow.mjs';
 import { clearChatLocal } from '../app/veyrnox/_lib/chatLocal.js';
 
-const PRICE = 16;
 const WORDS = 'Dream pop with warm drums';
-const SONG = { id: '11111111-1111-4111-8111-111111111111', version_id: '22222222-2222-4222-8222-222222222222', title: 'Night Train' };
-const OTHER = { id: '33333333-3333-4333-8333-333333333333', version_id: '44444444-4444-4444-8444-444444444444', title: 'Morning Sun' };
 const CONFIRM = /^Confirm /;
 const AGAIN = /^Send the same press again · 16 Credits$/;
-const FALSE_CLAIM = /No unconfirmed spend was made|Nothing was charged/;
+const FALSE_CLAIM = /No unconfirmed spend was made|nothing was charged/i;
 
 const TOOLS = [
   { tool: 'Cover', file: 'MusicCoverDialog', review: 'Review exact Cover quote', done: /Cover pair finished.*\[player\]/ },
@@ -19,76 +17,14 @@ const TOOLS = [
   { tool: 'Mashup', file: 'MusicRemixDialog', props: { kind: 'mashup' }, review: 'Review the Mashup price', done: /Mashup pair finished.*\[player\]/ },
   { tool: 'Sample', file: 'MusicRemixDialog', props: { kind: 'sample' }, review: 'Review the Sample price', done: /Sample pair finished.*\[player\]/ },
   { tool: 'Get stems', file: 'MusicStemDialog', review: 'Review exact stem quote', done: /Prepare private ZIP download/ },
-  { tool: 'Isolate', file: 'MusicTargetStemDialog', choose: (view) => view.change(view.fields()[0]), review: 'Review exact isolation quote', done: /vocals separation.*Prepare target \+ residual WAVs/ },
-  { tool: 'Add vocals', file: 'MusicTrackAddDialog', choose: (view) => view.press('Add instrumental'), review: 'Review exact two-stage quote', done: /Instrumental part.*Prepare generated part/ },
+  { tool: 'Isolate', file: 'MusicTargetStemDialog', choose: (view) => view.change(view.fields()[0]), review: 'Review exact isolation quote', never: /guitar separation/, done: /vocals separation.*Prepare target \+ residual WAVs/ },
+  { tool: 'Add vocals', file: 'MusicTrackAddDialog', choose: (view) => view.press('Add instrumental'), review: 'Review exact two-stage quote', never: /Vocal part/, done: /Instrumental part.*Prepare generated part/ },
 ];
 const COVER = TOOLS[0];
-
-const failure = (code, status) => Object.assign(new Error(code), { code, status });
-/** What can happen to an order on its way. Each is handed the shop's own answer, still to be asked for. */
-const replyLost = (order) => { order(); throw failure('network_error'); };
-const neverArrives = () => { throw failure('network_error'); };
-const refuse = (code, status) => () => { throw failure(code, status); };
-const acceptedBut = (code, status) => (order) => { order(); throw failure(code, status); };
-/** A request that stays on its way until the test lets it arrive. */
-function held(step = (order) => order()) {
-  let arrive;
-  const arrived = new Promise((resolve) => { arrive = resolve; });
-  return { step: async (order) => { await arrived; return step(order); }, arrive };
-}
-
-/** The shop as the server runs it: one debit per key, and a repeated key is told about the order it already made. */
-function shop() {
-  const quotes = new Map();
-  const orders = new Map();
-  const next = [];
-  const state = { spent: 0, sent: [], statusFails: false, holding: null, signedOut: false };
-  const order = ({ quote_id: quote, idempotency_key: key }) => {
-    const earlier = orders.get(key);
-    if (earlier && earlier.quote !== quote) throw failure('idempotency_conflict', 409);
-    if (earlier) return { ...earlier.answer, state: earlier.finished, idempotent: true };
-    if (!quotes.has(quote)) throw failure('not_found', 404);
-    if (quotes.get(quote).used) throw failure('quote_already_used', 409);
-    quotes.get(quote).used = true;
-    state.spent += PRICE;
-    const id = crypto.randomUUID();
-    const answer = { generation_id: id, request_id: id, job_id: id, state: 'queued', candidates: [{ ordinal: 1, label: 'A', job_id: id, state: 'queued' }] };
-    orders.set(key, { quote, answer, finished: /^(stems|target-stem|track-add)/.test(key) ? 'ready' : 'succeeded' });
-    return answer;
-  };
-  return Object.assign(state, {
-    orders,
-    then: (...steps) => next.push(...steps),
-    holdPrice() { let release; state.holding = new Promise((resolve) => { release = resolve; }); return () => { state.holding = null; release(); }; },
-    async fetch(path, init) {
-      if (!init) {
-        if (path.startsWith('/music/songs?')) return { songs: [SONG, OTHER] };
-        if (state.statusFails) throw failure('network_error');
-        const id = path.split('/').pop();
-        const { quote, finished } = [...orders.values()].find((made) => made.answer.request_id === id);
-        const { instrument, mode } = quotes.get(quote).asked;
-        return { id, instrument, mode, state: finished, candidates: [{ ordinal: 1, label: 'A', job_id: id, version_id: id, state: 'ready', audio_url: '/a' }] };
-      }
-      const body = JSON.parse(init.body);
-      if (!body.idempotency_key) {
-        await state.holding;
-        const quote = { quote_id: crypto.randomUUID(), total_credits: PRICE, credits_per_candidate: 8, balance: 100, balance_after: 84, affordable: true, source_duration_seconds: 30, start_seconds: 1, end_seconds: 2, expires_at: new Date(Date.now() + 300_000).toISOString() };
-        quotes.set(quote.quote_id, { used: false, asked: body });
-        return quote;
-      }
-      if (state.signedOut) throw failure('no_token', 401);
-      init.beforeSend?.();
-      state.sent.push(body);
-      const step = next.shift();
-      return step ? step(() => order(body)) : order(body);
-    },
-  });
-}
 
 const open = (t, { file, props }, server, { song = SONG, ...rest } = {}) => mount(t, `app/veyrnox/_components/music/${file}.jsx`, file, { song, onClose() {}, onSaved() {}, ...props }, { gatewayFetch: server.fetch, ...rest });
 async function price(view, { choose, review }, text = WORDS) { await choose?.(view); await view.fill(text); await view.press(review); }
 async function buy(view, tool, text) { await price(view, tool, text); await view.press(CONFIRM); }
-/** What a person does next: takes the offer to send the same press again, or starts over when there is none. */
 async function tryAgain(view, tool) { if (view.canPress(AGAIN)) await view.press(AGAIN); else await buy(view, tool); }
 
 for (const tool of TOOLS) {
@@ -104,6 +40,7 @@ for (const tool of TOOLS) {
 
     const second = await open(t, tool, server, { storage });
     await tryAgain(second, tool);
+    if (tool.never) assert.doesNotMatch(second.text(), tool.never, 'names a part that was not bought');
     await second.tick();
 
     assert.equal(server.spent, PRICE, 'credits spent');
@@ -206,7 +143,6 @@ for (const [code, status] of [['insufficient_balance', 402], ['concurrency_limit
   });
 }
 
-// The first request can still be running when the repeat is answered, so a refusal that may pass proves nothing about it.
 for (const [code, status] of [['source_duration_unavailable', 400], ['insufficient_balance', 402], ['concurrency_limit', 409], ['rate_limited', 429], ['unauthenticated', 401], ['account_changed', 409], ['source_unavailable', 400], ['music_cover_unavailable', 404], ['plan_unavailable', 503]]) {
   test(`a lost order outlives a repeat answered ${code}`, async (t) => {
     const server = shop();
@@ -262,6 +198,23 @@ test('a late refusal of the first press does not end an order that was sent agai
   assert.equal(server.spent, PRICE, 'credits spent');
 });
 
+test('a refusal that arrives after another window bought the same order does not say that nothing was bought', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  const first = held(refuse('rate_limited', 429));
+  server.then(first.step);
+  const one = await open(t, COVER, server, { storage });
+  await buy(one, COVER);
+  await (await open(t, COVER, server, { storage })).press(AGAIN);
+  first.arrive();
+  await one.settle();
+  assert.doesNotMatch(one.text(), FALSE_CLAIM);
+  await tryAgain(one, COVER);
+  await one.tick();
+  assert.equal(server.spent, PRICE, 'credits spent');
+  assert.match(one.text(), COVER.done);
+});
+
 test('an order sent again is kept again, even after another window dropped it', async (t) => {
   const server = shop();
   const storage = browserStorage();
@@ -282,10 +235,10 @@ test('an order sent again is kept again, even after another window dropped it', 
   assert.equal(server.spent, PRICE, 'credits spent');
 });
 
-test('a late refusal of a dropped order leaves the order that replaced it alone', async (t) => {
+for (const [answered, step, bought] of [['refused', refuse('quote_expired', 409), 1], ['accepted', (order) => order(), 2]]) test(`a dropped order ${answered} late leaves the order that replaced it alone`, async (t) => {
   const server = shop();
   const storage = browserStorage();
-  const dropped = held(refuse('rate_limited', 429));
+  const dropped = held(step);
   server.then(dropped.step, neverArrives, replyLost);
   const one = await open(t, COVER, server, { storage });
   await buy(one, COVER);
@@ -299,7 +252,7 @@ test('a late refusal of a dropped order leaves the order that replaced it alone'
 
   const later = await open(t, COVER, server, { storage });
   await tryAgain(later, COVER);
-  assert.equal(server.spent, PRICE, 'credits spent');
+  assert.equal(server.spent, bought * PRICE, 'credits spent');
 });
 
 test('a window still showing a dropped order shows the newer one instead of pushing it out', async (t) => {
@@ -349,6 +302,26 @@ test('a lost order stays with its account, its song and its tool', async (t) => 
     assert.equal((await open(t, tool, server, { storage, ...place })).canPress(AGAIN), false);
   }
   assert.ok((await open(t, COVER, server, { storage })).canPress(AGAIN));
+});
+
+test('an order is sent only for the account that opened its window', async (t) => {
+  const server = shop();
+  const storage = browserStorage();
+  const view = await open(t, COVER, server, { storage });
+  await price(view, COVER);
+  view.signInAs('account-2');
+  await view.press(CONFIRM);
+  assert.deepEqual([server.sent.length, storage.length], [0, 0]);
+
+  view.signInAs('account-1');
+  server.then(replyLost);
+  await view.press(CONFIRM);
+  view.signInAs('account-2');
+  await view.press(AGAIN);
+  assert.equal(server.sent.length, 1);
+  view.signInAs('account-1');
+  await view.press(AGAIN);
+  assert.equal(server.spent, PRICE);
 });
 
 test('signing out takes the words of a lost order out of this browser and keeps the order', async (t) => {
@@ -408,7 +381,7 @@ test('an order this browser cannot keep is not sent, and the window says why', a
   const view = await open(t, COVER, server, { storage: browserStorage({ limit: 0 }) });
   await buy(view, COVER);
   assert.equal(server.sent.length, 0);
-  assert.match(view.text(), /Allow site storage and try again/);
+  assert.match(view.text(), /so it was not sent/);
 });
 
 test('an order whose words do not fit in this browser leaves nothing behind that looks sent', async (t) => {
@@ -429,11 +402,12 @@ test('a repeat this browser cannot keep is not sent, and can be tried again', as
   storage.limit = 0;
   await view.press(AGAIN);
   assert.equal(server.sent.length, 1);
-  assert.match(view.text(), /Allow site storage and try again/);
+  assert.match(view.text(), /so it was not sent/);
+  assert.doesNotMatch(view.text(), FALSE_CLAIM);
   storage.limit = Infinity;
   await view.press(AGAIN);
   assert.equal(server.spent, PRICE);
-  assert.doesNotMatch(view.text(), /Allow site storage/);
+  assert.doesNotMatch(view.text(), /so it was not sent/);
 });
 
 test('the keyboard is moved to the notice each time it has something new to say', async (t) => {

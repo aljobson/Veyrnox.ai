@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// A song window drops an unanswered order only on an answer that means its price is dead (useMusicOrder.js), and
-// `revision_conflict` is one. So a song file that cannot be read for a moment must not be reported as a changed song:
-// the first press may still be on its way to being charged.
+// `revision_conflict` ends an order that was sent twice (useMusicOrder.js). So a song file that cannot be read for a moment must
+// not be reported as a changed song: the first press may still be on its way to being charged.
 
 Object.assign(process.env, {
   SUPABASE_URL: 'https://fixture.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'fixture',
@@ -22,7 +21,6 @@ const ROUTES = {
   'Add vocals': await import('../app/api/v1/music/songs/[id]/track-adds/route.js'),
 };
 
-/** A silent WAV, 8 kHz mono 16-bit, as the file store serves it. */
 function wav(seconds) {
   const sound = seconds * 16_000;
   const head = Buffer.alloc(44);
@@ -32,14 +30,12 @@ function wav(seconds) {
   return new Response(head, { status: 206, headers: { 'content-range': `bytes 0-43/${44 + sound}` } });
 }
 
-/** The start of a long MP3. Its length is only known once the rest has been read too. */
 function mp3Start(size) {
   const start = Buffer.alloc(size);
   for (let at = 0; at + 4 <= size; at += 417) start.writeUInt32BE(0xfffb9000, at);
   return new Response(start, { status: 206, headers: { 'content-range': `bytes 0-${size - 1}/${10 * size}` } });
 }
 
-/** Presses Confirm against the real route. Only the database and the file store are pretend. */
 async function confirm(t, { POST }, readFile, type = 'audio/wav') {
   const asked = [];
   let reads = 0;
