@@ -62,6 +62,9 @@ for (const file of BOTS) {
         });
         assert.equal(startsClaude({ CLAUDE_CODE_OAUTH_TOKEN: 'plan' }), true);
         assert.equal(startsClaude({ ANTHROPIC_API_KEY: 'paid' }), false);
+        const text = claudeJobs.get(file);
+        const claude = text.indexOf('uses: anthropics/claude-code-action@');
+        assert.match(text.slice(text.lastIndexOf('      - name: ', claude), claude), /\n        if: .*steps\.key\.outputs\.(present|claude) == 'true'\n/);
     });
 }
 
@@ -93,18 +96,32 @@ while [ $# -gt 0 ]; do [ "$1" = --body-file ] && cat "$2" >> "$SENT"; shift; don
     }));
 }
 
-test('agent-fixer.yml removes a login from its summary and refuses a patch that holds one', () => inTempDir((tmp) => {
+function buildPatch(tmp, files = {}) {
     execFileSync('git', ['init', '-q'], { cwd: tmp });
     writeFileSync(join(tmp, '.gitignore'), 'out/\noutput\n');
-    const build = () => bash(tmp, runBlock('agent-fixer.yml', 'Build the patch'), {
+    for (const [name, content] of Object.entries(files)) writeFileSync(join(tmp, name), content);
+    return bash(tmp, runBlock('agent-fixer.yml', 'Build the patch'), {
         GITHUB_OUTPUT: join(tmp, 'output'),
         RESULT: JSON.stringify({ status: 'fixed', summary: `Summary ${LOGIN}` }),
     });
-    const clean = build();
-    assert.equal(clean.status, 0, clean.stderr);
+}
+
+test('agent-fixer.yml removes a login from its summary', () => inTempDir((tmp) => {
+    const run = buildPatch(tmp, { notes: 'a fix\n' });
+    assert.equal(run.status, 0, run.stderr);
     assert.equal(JSON.parse(readFileSync(join(tmp, 'out/result.json'), 'utf8')).summary, 'Summary [removed]');
-    writeFileSync(join(tmp, 'notes.txt'), `${LOGIN}\n`);
-    const refused = build();
-    assert.equal(refused.status, 1);
-    assert.match(refused.stdout, /the patch contains a Claude login/);
+    assert.match(readFileSync(join(tmp, 'out/fix.patch'), 'utf8'), /\+a fix/);
 }));
+
+// The long file fills the pipe, so a search that stops at the first match would end git early.
+for (const [kind, content] of [['long text', `${LOGIN}\n${'x\n'.repeat(100_000)}`], ['binary', `\0${LOGIN}\n`]]) {
+    test(`agent-fixer.yml refuses a patch with a login in a ${kind} file`, () => inTempDir((tmp) => {
+        const run = buildPatch(tmp, { notes: content });
+        assert.equal(run.status, 1);
+        assert.match(run.stdout, /the patch contains a Claude login/);
+    }));
+}
+
+test('agent-fixer.yml uploads only the summary and the patch', () => {
+    assert.match(claudeJobs.get('agent-fixer.yml'), /\n          path: \|\n            out\/result\.json\n            out\/fix\.patch\n          retention-days/);
+});

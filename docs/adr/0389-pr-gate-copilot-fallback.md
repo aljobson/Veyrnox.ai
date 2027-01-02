@@ -84,10 +84,11 @@ chose to run all three on the Claude plan.
 
 - **`agent daily`, `agent fixer` and `nightly qa bot` get `CLAUDE_CODE_OAUTH_TOKEN`
   only.** They were given the paid `ANTHROPIC_API_KEY` too, and Claude Code uses the
-  key when both are present. Without the token they skip with a notice, as before.
+  key when both are present. Without the token they do not call Claude, as before.
 - **Only PR-Agent still uses the paid key**, and it runs only when asked.
-- A login is removed from the issues that these jobs file and from the fixer's
-  summary, and a patch that holds one is not published. The repository is public.
+- The repository is public, so a login is removed from the issues that these jobs file
+  and from the fixer's summary, and a patch that holds one is not published. This
+  stops an accident. It does not stop a login that was split or encoded on purpose.
 
 Consequences:
 

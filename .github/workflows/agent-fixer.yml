@@ -116,14 +116,17 @@ jobs:
           printf '%s' "$RESULT" | sed -E 's/sk-ant-[A-Za-z0-9_-]{20,}/[removed]/g' > out/result.json
           git add -A
           git diff --cached --binary > out/fix.patch
-          if grep -qE 'sk-ant-oat[0-9]+-[A-Za-z0-9_-]{20,}' out/fix.patch; then echo "::error::the patch contains a Claude login"; exit 1; fi
+          # Searched as text, or a binary file would hide it. No grep -q: it ends git early, and pipefail then reads a match as none.
+          if git diff --cached --text | grep -aE 'sk-ant-oat[0-9]+-[A-Za-z0-9_-]{20,}' > /dev/null; then echo "::error::the patch contains a Claude login"; exit 1; fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.patch.outputs.ready == 'true'
         with:
           name: fixer-${{ github.run_id }}
-          path: out/
+          path: |
+            out/result.json
+            out/fix.patch
           retention-days: 3
 
   publish:

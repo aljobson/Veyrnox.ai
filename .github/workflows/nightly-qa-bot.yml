@@ -11,7 +11,8 @@ name: nightly qa bot
 # Needs E2E_EMAIL and E2E_PASSWORD (a confirmed staging account) and
 # CLAUDE_CODE_OAUTH_TOKEN, made with `claude setup-token` on the account that has the
 # Claude plan. Never pass the paid Anthropic key as well: it would be used instead of
-# the plan (ADR-0389 amendment 2). Missing secrets skip with a notice.
+# the plan (ADR-0389 amendment 2). Without the staging account the run skips with a
+# notice; without the login only the diagnosis is skipped.
 # Security findings are never filed: this repository is public, so the issue
 # would disclose them. The run stays red and the daily alert triage reports it.
 
