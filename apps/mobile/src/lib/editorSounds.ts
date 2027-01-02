@@ -59,14 +59,14 @@ function recorded(timeline: Timeline, sound: Clip): boolean {
 }
 
 /**
- * The added sounds that someone speaks: recordings made in the Editor, sound that was taken out of a video, and sounds with captions. A project
- * does not say which sound a caption belongs to. A louder clip under it always speaks it. A sound that plays little of its file, as a song does,
- * leaves it to a clip that is just as loud, and has no part in captions without word times, which were typed or imported. The words of a clip end
- * with that clip, or with its last piece when it was split, so a caption that runs on into another clip belongs to the sound. Of several added
- * sounds the shortest speaks, and a longer one is the music under it. One that is muted for now may be the voice as well.
+ * By caption: the added sounds that speak it, if any do. A project does not say which sound a caption belongs to. A louder clip under it always
+ * speaks it. A sound that plays little of its file, as a song does, leaves it to a clip that is just as loud, and has no part in captions without
+ * word times, which were typed or imported. The words of a clip end with that clip, or with its last piece when it was split, so a caption that
+ * runs on into another clip belongs to the sound. Of several added sounds the shortest speaks, and a longer one is the music under it. One that is
+ * muted for now may be the voice as well.
  */
-export function speakingSounds(timeline: Timeline, waveforms: Waveforms): ReadonlySet<string> {
-    const played = (clip: Clip) => trackAudible(timeline, clip) && loudness(clip) > 0, ofVideo = (sound: Clip) => timeline.media[sound.mediaId ?? '']?.kind === 'video';
+export function captionSpeakers(timeline: Timeline, waveforms: Waveforms): ReadonlyMap<string, readonly Clip[]> {
+    const played = (clip: Clip) => trackAudible(timeline, clip) && loudness(clip) > 0;
     // A clip whose sound was not read yet, which for one that is not on the phone never happens, may be what speaks.
     const clips = timeline.video.filter(clip => played(clip) && timeline.media[clip.mediaId ?? '']?.hasAudio && (waveforms[clip.id] ?? [1]).some(level => level > 0));
     const playsOn = (clip: Clip, next: Clip) => next.mediaId === clip.mediaId && next.start === end(clip) && Math.abs(sourceFrame(next, 0) - sourceFrame(clip, clip.len)) <= 1;
@@ -77,9 +77,14 @@ export function speakingSounds(timeline: Timeline, waveforms: Waveforms): Readon
         return !ownSound(timeline, sound) && sound.start <= text.start && end(sound) >= end(text) && (voice || !!text.words?.length) && !talking.some(({ clip, until }) => loudness(clip) > loudness(sound) ? overlap(clip, text)
             : !voice && loudness(clip) === loudness(sound) && clip.start <= text.start && until >= end(text));
     };
-    const speakers = timeline.text.filter(({ caption }) => caption).flatMap(text => {
+    return new Map(timeline.text.filter(({ caption }) => caption).map(text => {
         const able = timeline.audio.filter(sound => speaks(sound, text)).sort((a, b) => a.len - b.len);
-        return [...able.filter(played).slice(0, 1), ...able.filter(sound => !played(sound))];
-    });
+        return [text.id, [...able.filter(played).slice(0, 1), ...able.filter(sound => !played(sound))]];
+    }));
+}
+
+/** The added sounds that someone speaks: recordings made in the Editor, sound that was taken out of a video, and sounds with captions. */
+export function speakingSounds(timeline: Timeline, waveforms: Waveforms): ReadonlySet<string> {
+    const ofVideo = (sound: Clip) => timeline.media[sound.mediaId ?? '']?.kind === 'video', speakers = [...captionSpeakers(timeline, waveforms).values()].flat();
     return new Set([...timeline.audio.filter(sound => ofVideo(sound) || recorded(timeline, sound)), ...speakers].map(({ id }) => id));
 }

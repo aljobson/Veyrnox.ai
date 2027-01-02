@@ -98,8 +98,9 @@ describe('music under the film', () => {
         const film = { audio: [take('a1', [0, 270])] };
         expect(both(film)).toEqual([alone(film)[0], { ...JOINED[1], a1: [0, 270] }]);
     });
-    test('a sound that was put on the clip and nowhere else may be a line, so it stays as it is', () => {
-        const film = { audio: [clip('a1', [90, 90])] };
+    test('and nowhere but under that clip does so too. A sound that plays to its own end there may be a line, so that keeps its time', () => {
+        expect(both({ audio: [clip('a1', [90, 90])] })).toEqual([{ ...JOINED[0], a1: [90, 45] }, { ...JOINED[1], a1: [90, 180] }]);
+        const film = { audio: [take('a1', [90, 90])] };
         expect(both(film)).toEqual([alone(film)[0], { ...JOINED[1], a1: [90, 90] }]);
     });
 });
