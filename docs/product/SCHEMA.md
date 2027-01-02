@@ -299,7 +299,7 @@ anon-callable read here: ranked template ids only.
 
 | area | functions |
 |---|---|
-| ledger | `ledger_debit` (lock, idempotency, freeze check, rate window, spend order Subscription → Free → Pack, creates DEBITED job), `ledger_refund` (one per job, back to source; zero branch for free-allowance jobs), `ledger_grant` (keyed), `signup_grant`, `provision_user`, `expire_free_credits`, `subscription_grant`, `expire_subscription_credits`, `reverse_subscription_grant`, `read_user_balance`, `read_user_credits`, `freeze_account`, `unfreeze_account` |
+| ledger | `ledger_debit` (lock, idempotency, one order per key (0799), freeze check, rate window, spend order Subscription → Free → Pack, creates DEBITED job), `ledger_refund` (one per job, back to source; zero branch for free-allowance jobs), `ledger_grant` (keyed), `signup_grant`, `provision_user`, `expire_free_credits`, `subscription_grant`, `expire_subscription_credits`, `reverse_subscription_grant`, `read_user_balance`, `read_user_credits`, `freeze_account`, `unfreeze_account` |
 | free allowance | `free_allowance_left`, `free_allowance_take`, `free_allowance_return`, `submit_free_job`, `reconcile_free_allowance` |
 | subscriptions | `list_credit_subscription_plans`, `start_credit_subscription`, `record_credit_subscription_session`, `apply_credit_subscription_event`, `grant_credit_subscription_invoice`, `reverse_credit_subscription_invoice`, `cancel_credit_subscription_cooling_off`, `mark_credit_subscription_cancelled`, `read_own_credit_subscription[_by_id]`, `read_credit_subscription_binding` |
 | referrals | `referral_code_for`, `attach_referral`, `referral_summary`, `referral_sweep` and `referral_earnings_sweep` (qualify, release, clawback), `set_referral_program`, `reconcile_referrals` |
