@@ -105,7 +105,8 @@ export function OddlingExplore({ explore, onSheet, onRecreate, onAnimate }) {
         <p className="text-xs font-semibold text-vx-fg-muted">{t(pluralKey(t, locale, 'app.oddlings.explore.count', gallery.length), { count: locale === 'en' ? gallery.length : gallery.length.toLocaleString(localeTag(locale)) })}</p>
         <button type="button" aria-pressed={previewsPlaying} title={t("app.oddlings.explore.help")} onClick={explore.togglePreviews} className={`${chip(false)} inline-flex items-center gap-1.5`}><Icon name={previewsPlaying ? 'pause' : 'play'} size={14} />{previewsPlaying ? t("app.oddlings.explore.pause") : t("app.oddlings.explore.play")}</button>
       </div>
-      <div className="mt-3 columns-2 gap-3 xl:columns-3 2xl:columns-4 min-[1900px]:columns-5">
+      {/* At most 2, 3 or 4 columns, and never a card narrower than on the smallest phone: the builder beside them can take most of the window. */}
+      <div className="mt-3 gap-3 [columns:2_8.5rem] xl:[columns:3_8.5rem] 2xl:[columns:4_8.5rem]">
         {gallery.map((oddling) => <GalleryCard key={oddling.id} oddling={oddling} onSheet={onSheet} onRecreate={onRecreate} onAnimate={onAnimate} previewsPlaying={previewsPlaying && motionAllowed} />)}
       </div>
     </>
