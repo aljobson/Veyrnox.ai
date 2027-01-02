@@ -1,8 +1,9 @@
 import { sequenceTransitionAfter } from '../../../app/veyrnox/_lib/editorSequence.mjs';
 import { SPEED_PRESETS } from '../../../app/veyrnox/_lib/editorSpeed.mjs';
 import { speedCurve } from '../src/lib/editorSpeedEdit';
-import { coverAfterSpeed, speedFilm } from '../src/lib/editorSpeedFilm';
+import { speedFilm } from '../../../app/veyrnox/_lib/editorSpeedFilm.mjs';
 import type { Clip } from '../src/lib/nativeEditorModel';
+import { coverAfterSpeed } from '../src/lib/projectCover';
 import { SILENT, clip, locked, own, photo, places, row2, said, silently, take, taken, voice, words, type Film } from './fixtures/editorFilms';
 import { JOINED, THREE, change, clipAlone, faster, onlyTheClip, project, rate, slower, twiceAndHalf, type Edit } from './fixtures/editorSpeedFilms';
 

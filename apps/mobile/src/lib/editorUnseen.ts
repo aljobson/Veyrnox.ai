@@ -2,12 +2,10 @@ import { evaluatedReveal, evaluatedTransform } from '../../../../app/veyrnox/_li
 import { timelineSize } from '../../../../app/veyrnox/_lib/editorRender.mjs';
 import { sequenceTransition } from '../../../../app/veyrnox/_lib/editorSequence.mjs';
 import { sequenceLayers } from '../../../../app/veyrnox/_lib/editorSequenceRender.mjs';
+import { end, heldBy, overlap, shownClips, uncoveredStretches, type Stretch, type UnseenClips } from '../../../../app/veyrnox/_lib/editorSpans.mjs';
 import type { Clip, Media, Timeline } from './nativeEditorModel';
 
-/** Frames of the film, up to and not including `to`. */
-export type Stretch = { readonly from: number; readonly to: number };
-/** For each clip that is not seen for all of its time, when it is not. */
-export type UnseenClips = Readonly<Record<string, readonly Stretch[]>>;
+export type { Stretch, UnseenClips };
 export type ClipShape = { readonly width: number; readonly height: number };
 /** By file: the shape of its picture. A file that is not here may have any shape, or parts that can be seen through. */
 export type ClipShapes = Readonly<Record<string, ClipShape>>;
@@ -19,30 +17,6 @@ const WHOLE = { x: 0, y: 0, width: 1, height: 1 };
 /** A clip that the phone has processed (editorMotionPreRender) can have parts that are see-through and the project does not say so. These are the heights it is made at. */
 const PROCESSED_HEIGHTS: readonly (number | undefined)[] = [480, 720];
 const mayBeCutOut = (media: Media) => media.id.startsWith('l-') && PROCESSED_HEIGHTS.includes(media.height);
-export type Span = { readonly start: number; readonly len: number };
-export const end = ({ start, len }: Span) => start + len;
-export const range = (item: Span): Stretch => ({ from: item.start, to: end(item) });
-export const overlap = (a: Span, b: Span) => a.start < end(b) && b.start < end(a);
-/** Whether an item is on a row that is locked, or hidden. */
-export function heldBy(timeline: Timeline, state: 'locked' | 'hidden'): (item: { readonly trackId?: string }) => boolean {
-    const rows = new Set(timeline.tracks.filter(track => track[state]).map(({ id }) => id));
-    return ({ trackId }) => rows.has(trackId ?? '');
-}
-/** The pictures on rows that are shown. */
-export function shownClips(timeline: Timeline): Clip[] {
-    const hidden = heldBy(timeline, 'hidden');
-    return timeline.video.filter(clip => !hidden(clip));
-}
-
-/** What is left of some stretches once others are taken away: in order, and joined where they touch. */
-export function uncoveredStretches(stretches: readonly Stretch[], taken: readonly Stretch[]): Stretch[] {
-    const left = taken.reduce<readonly Stretch[]>((parts, cut) => parts.flatMap(part => cut.to <= part.from || cut.from >= part.to ? [part]
-        : [{ from: part.from, to: cut.from }, { from: cut.to, to: part.to }].filter(({ from, to }) => to > from)), stretches);
-    return [...left].sort((a, b) => a.from - b.from).reduce<Stretch[]>((joined, next) => {
-        const last = joined[joined.length - 1];
-        return last && next.from <= last.to ? [...joined.slice(0, -1), { from: last.from, to: Math.max(last.to, next.to) }] : [...joined, next];
-    }, []);
-}
 
 /** Whether a picture fills the whole frame and nothing shows through it. */
 function fillsFrame(visual: Visual, timeline: Timeline, shapes: ClipShapes, canvas: ClipShape): boolean {

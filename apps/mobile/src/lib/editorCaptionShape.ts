@@ -1,4 +1,4 @@
-import { distributeWords } from '../../../../app/veyrnox/_lib/editorWords.mjs';
+import { distributeWords, spokenWords as spoken } from '../../../../app/veyrnox/_lib/editorWords.mjs';
 import { validateSequence } from '../../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
 import { captionRefusal } from './editorCaptionErrors';
 import type { CaptionResult } from './editorCaptionEdit';
@@ -42,15 +42,7 @@ export function captionMerge(tl: Timeline, id: string, direction: 'up' | 'down')
     return commit(tl, [first, second], tl.text.flatMap(c => c.id === first.id ? [merged] : c.id === second.id ? [] : [c]));
 }
 
-/** A caption cut or trimmed on the timeline still carries every word it had. Only those spoken inside it belong to it. */
-export function spokenWords(cue: TextClip): Word[] {
-    return (wordsOf(cue) ?? []).flatMap(word => {
-        const middle = word.start + word.len / 2;
-        if (middle < 0 || middle >= cue.len) return [];
-        const start = Math.max(0, word.start);
-        return [{ ...word, start, len: Math.max(1, Math.min(cue.len, word.start + word.len) - start) }];
-    });
-}
+const spokenWords = spoken as (cue: TextClip) => Word[];
 const spokenText = (cue: TextClip, words: readonly Word[]) => words.length && words.length < (wordsOf(cue)?.length ?? 0)
     ? words.map(word => word.text.trim()).join(' ') : cue.text.trim();
 function timedWords(cue: TextClip): Word[] | null {
