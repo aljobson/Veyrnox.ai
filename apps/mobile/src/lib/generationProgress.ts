@@ -7,19 +7,18 @@
 // rises quickly, slows down and stops at CAP_PERCENT until the job settles; only a
 // succeeded job is shown at 100. It never goes backwards.
 
+import { internalModelId } from './publicModelIds';
+import { USUAL_SECONDS } from '../../../../app/veyrnox/_lib/measuredModelSpeed.mjs';
+
 export const CAP_PERCENT = 95;
 
 const SECOND = 1000;
-// Measured end to end in live tests (same table as the website).
+const MINUTE = 60 * SECOND;
+// Timed in live tests only, as on the website; USUAL_SECONDS wins where it has a row.
 const MODEL_EXPECTED_MS: Readonly<Record<string, number>> = {
-    'ace-step-1.5': 210 * SECOND,
     'mmaudio-v2': 180 * SECOND,
-    'seedance-2.0-fast': 120 * SECOND,
     'auto-short-32s': 360 * SECOND,
     'celebrity-story-32s': 600 * SECOND,
-    // Template swaps (Kling O1 reference, 5 s): not timed end to end yet; the owner's
-    // production runs took a few minutes, longer than the 150 s video default.
-    'kling-o1-reference': 240 * SECOND,
 };
 const VIDEO_HINT = /(video|kling|seedance|veo|sora|wan|hailuo|runway|luma|pika|avatar|lipsync|swap|agent|reel|film)/i;
 const AUDIO_HINT = /(audio|music|voice|tts|speech|sound|song)/i;
@@ -31,7 +30,9 @@ export type ProgressKind = 'image' | 'video' | 'audio';
 
 /** How long a job on this model (or of this kind, when the model is not known yet) usually takes, in ms. */
 export function expectedDurationMs(modelId?: string | null, kind?: ProgressKind | null): number {
-    const id = typeof modelId === 'string' ? modelId : '';
+    const id = typeof modelId === 'string' ? internalModelId(modelId) : '';
+    const measured = (USUAL_SECONDS as Readonly<Record<string, number>>)[id];
+    if (measured) return measured * SECOND;
     if (MODEL_EXPECTED_MS[id]) return MODEL_EXPECTED_MS[id];
     if (VIDEO_HINT.test(id)) return VIDEO_MS;
     if (AUDIO_HINT.test(id)) return AUDIO_MS;
@@ -46,6 +47,14 @@ export function estimatePercent(elapsedMs: number, expectedMs: number): number {
     const expected = Number.isFinite(expectedMs) && expectedMs > 0 ? expectedMs : IMAGE_MS;
     const eased = CAP_PERCENT * (1 - Math.exp((-2.5 * elapsed) / expected));
     return Math.min(CAP_PERCENT, Math.max(0, Math.floor(eased)));
+}
+
+export interface ProgressReading { readonly percent: number; readonly minutes: number; readonly overdue: boolean }
+
+/** What a waiting screen may say: past twice the usual time as we write it, `overdue` replaces the percentage. */
+export function progressReading(elapsedMs: number, expectedMs: number): ProgressReading {
+    const minutes = Math.max(1, Math.round(expectedMs / MINUTE));
+    return { percent: estimatePercent(elapsedMs, expectedMs), minutes, overdue: elapsedMs > 2 * minutes * MINUTE };
 }
 
 // When this device first saw each job, so the bar does not restart at 0 when the

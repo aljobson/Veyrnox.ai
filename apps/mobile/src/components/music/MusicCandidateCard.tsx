@@ -31,7 +31,7 @@ export function MusicCandidateCard({ candidate, onPlay, openSongLabel, requireVa
             ? t(candidate.credits > 0 ? 'music.create.refundedPaid' : 'music.create.refundedFree')
             : t(`music.create.${state}`)}</Text>
         {!terminal ? candidate.job_id
-            ? <GenerationProgress jobId={candidate.job_id} kind="audio" compact />
+            ? <GenerationProgress jobId={candidate.job_id} modelId="ace-step-1.5" kind="audio" compact />
             : <VeyLoader label={t('music.create.running')} width={28} /> : null}
         {candidate.state === 'ready' ? <View>
             {input ? <Button label={t('music.playNamed', { title: candidate.label })} onPress={() => onPlay(input)} />

@@ -31,7 +31,8 @@ describe('estimatePercent', () => {
 
 describe('expectedDurationMs', () => {
     test('uses measured times, then the model name, then the kind', () => {
-        expect(expectedDurationMs('ace-step-1.5')).toBe(210_000);
+        expect(expectedDurationMs('ace-step-1.5')).toBe(97_300);
+        expect(expectedDurationMs('muse-video-2')).toBe(118_800);
         expect(expectedDurationMs('veo-3.1-lite')).toBe(150_000);
         expect(expectedDurationMs('elevenlabs-tts')).toBe(60_000);
         expect(expectedDurationMs('nano-banana')).toBe(40_000);
@@ -84,6 +85,22 @@ describe('GenerationProgress', () => {
         expect(bar().props.accessibilityValue.now).toBe(expected);
         expect(text(t('job.percent', { percent: String(expected) })).length).toBeGreaterThan(0);
         expect(text(t('job.waiting', { elapsed: formatElapsed(78) })).length).toBeGreaterThan(0);
+    });
+
+    test('a job well past its usual time drops the percentage and says what is usual', async () => {
+        await act(async () => root.render(<GenerationProgress jobId="job-late" modelId="muse-video-2" />));
+        await act(async () => { jest.advanceTimersByTime(604_000); });
+        const slow = t('job.slow', { minutes: '2' });
+        expect(text(slow).length).toBeGreaterThan(0);
+        expect(text(t('job.patient'))).toHaveLength(0);
+        expect(bar().props.accessibilityValue).toEqual({ text: slow });
+        expect(text(t('job.percent', { percent: '94' }))).toHaveLength(0);
+        expect(text(t('job.waiting', { elapsed: formatElapsed(604) })).length).toBeGreaterThan(0);
+    });
+
+    test('a late compact row says so too', async () => {
+        await act(async () => root.render(<GenerationProgress jobId="job-late-compact" modelId="muse-video-2" startedAt={100_000 - 604_000} compact />));
+        expect(text(t('job.slow', { minutes: '2' })).length).toBeGreaterThan(0);
     });
 
     test('compact rows skip the patience line and continue from a stored start time', async () => {

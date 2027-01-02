@@ -5,6 +5,7 @@ import {
   BAR_MAX_AGE_MS,
   estimatePercent,
   expectedDurationMs,
+  progressReading,
   barRows,
 } from '../app/veyrnox/_lib/generationProgress.mjs';
 
@@ -34,6 +35,22 @@ test('slow models and video take longer than images', () => {
   assert.equal(expectedDurationMs(undefined), expectedDurationMs('flux-pro'));
 });
 
+test('a model with measured creations uses its own usual time', () => {
+  assert.equal(expectedDurationMs('muse-video-2'), 118_800);
+  assert.equal(expectedDurationMs('veo-3.1-lite-kie'), 69_800);
+  assert.equal(expectedDurationMs('veo-3.1-lite-a1'), 69_800, 'the public name of the same model');
+  assert.equal(expectedDurationMs('toString'), expectedDurationMs('flux-pro'));
+});
+
+test('a job past twice its usual time is overdue, and the usual time it names is the one it was judged by', () => {
+  const minute = 60_000;
+  assert.deepEqual(progressReading(4 * minute, 'muse-video-2'), { percent: 94, minutes: 2, overdue: false });
+  const late = progressReading(10 * minute + 4_000, 'muse-video-2');
+  assert.deepEqual([late.minutes, late.overdue], [2, true]);
+  assert.equal(progressReading(70_000, 'nano-banana-kie').overdue, false, 'a fast image is never called late inside two minutes');
+  assert.equal(progressReading(NaN, 'muse-video-2').overdue, false);
+});
+
 test('rows hold unsettled recent jobs, oldest first, with a label and percent', () => {
   const now = 1_000_000_000_000;
   const rows = barRows(
@@ -49,5 +66,7 @@ test('rows hold unsettled recent jobs, oldest first, with a label and percent', 
   assert.deepEqual(rows.map((r) => r.job_id), ['old', 'new']);
   assert.equal(rows[0].label, 'Poster');
   assert.ok(rows[0].percent > rows[1].percent);
+  assert.deepEqual([rows[0].overdue, rows[0].minutes], [false, 1]);
+  assert.equal(barRows([{ job_id: 'late', model_id: 'muse-video-2', submitted_at: now - 300_000 }], now)[0].overdue, true);
   assert.deepEqual(barRows(undefined, now), []);
 });

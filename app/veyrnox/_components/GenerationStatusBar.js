@@ -51,7 +51,7 @@ export function useInlineProgress(jobId) {
   }, [jobId]);
 }
 
-/** `{ percent, submittedAt }` for a job the bar is tracking, else null. */
+/** `{ percent, minutes, overdue, submittedAt }` for a job the bar is tracking, else null. */
 export function useGenerationProgress(jobId) {
   return useSyncExternalStore(watchProgress, () => progress.get(jobId) ?? null, noProgress);
 }
@@ -77,12 +77,14 @@ function useBarRows() {
       for (const [id, row] of seen.current) {
         if (nextIds.has(id)) continue;
         seen.current.delete(id);
-        if (history.find((h) => h.job_id === id)?.settled === 'succeeded') done.push({ ...row, percent: 100 });
+        if (history.find((h) => h.job_id === id)?.settled === 'succeeded') done.push({ ...row, percent: 100, overdue: false });
       }
       for (const row of next) seen.current.set(row.job_id, row);
       setRows(next);
       progress = new Map(next.map((row) => [row.job_id, {
         percent: row.percent,
+        minutes: row.minutes,
+        overdue: row.overdue,
         submittedAt: history.find((h) => h.job_id === row.job_id)?.submitted_at || now,
       }]));
       watchers.forEach((notify) => notify());
@@ -120,15 +122,37 @@ function useBarRows() {
   return [...rows, ...finished.filter((f) => !rows.some((r) => r.job_id === f.job_id))];
 }
 
-/** The percent and the bar itself, for a card that shows a job's progress in its own layout. */
-export function ProgressMeter({ percent }) {
+/** The bar for one reading. Once a job runs well past its usual time the figure would be a guess, so it says that instead. */
+export function ProgressLine({ percent, minutes, overdue }) {
   const { t } = useI18n();
+  const slow = overdue ? t('public.jobs.progress.slow', { minutes }) : null;
+  return (
+    <>
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={slow ? undefined : percent}
+        aria-label={slow || t('public.jobs.progress.aria', { percent })}
+        className="mt-1 h-1.5 overflow-hidden rounded-full bg-vx-border"
+      >
+        <div
+          className={`h-full rounded-full bg-vx-accent ${slow ? 'opacity-60 animate-pulse motion-reduce:animate-none' : 'transition-[width] duration-700 ease-out motion-reduce:transition-none'}`}
+          style={{ width: slow ? '100%' : `${percent}%` }}
+        />
+      </div>
+      {/* Always mounted, so a screen reader is told when the sentence appears. */}
+      <p role="status" className={slow ? 'mt-1.5 text-xs text-vx-fg-body' : 'sr-only'}>{slow}</p>
+    </>
+  );
+}
+
+/** The percent and the bar itself, for a card that shows a job's progress in its own layout. */
+export function ProgressMeter({ percent, minutes, overdue }) {
   return (
     <div className="mt-3 w-full max-w-sm">
-      <div className="flex justify-end font-vx-mono text-xs tabular-nums text-vx-fg">{percent}%</div>
-      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={t('public.jobs.progress.aria', { percent })} className="mt-1 h-1.5 overflow-hidden rounded-full bg-vx-border">
-        <div className="h-full rounded-full bg-vx-accent transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${percent}%` }} />
-      </div>
+      {!overdue && <div className="flex justify-end font-vx-mono text-xs tabular-nums text-vx-fg">{percent}%</div>}
+      <ProgressLine percent={percent} minutes={minutes} overdue={overdue} />
     </div>
   );
 }
@@ -139,21 +163,9 @@ function BarRow({ row }) {
     <li>
       <div className="flex items-baseline justify-between gap-3 text-xs text-vx-fg-body">
         <span className="truncate">{row.label || t('public.jobs.default')}</span>
-        <span className="font-vx-mono tabular-nums text-vx-fg">{row.percent}%</span>
+        {!row.overdue && <span className="font-vx-mono tabular-nums text-vx-fg">{row.percent}%</span>}
       </div>
-      <div
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={row.percent}
-        aria-label={t('public.jobs.progress.aria', { percent: row.percent })}
-        className="mt-1 h-1.5 overflow-hidden rounded-full bg-vx-border"
-      >
-        <div
-          className="h-full rounded-full bg-vx-accent transition-[width] duration-700 ease-out motion-reduce:transition-none"
-          style={{ width: `${row.percent}%` }}
-        />
-      </div>
+      <ProgressLine percent={row.percent} minutes={row.minutes} overdue={row.overdue} />
     </li>
   );
 }

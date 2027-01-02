@@ -4,6 +4,7 @@ import { register } from 'node:module';
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s,c,next) {
  if (s.endsWith('/.open-next/worker.js')) return {url:'data:text/javascript,export default {fetch:()=>{throw Error("five-minute work on minute tick")}}',shortCircuit:true};
  if (s.endsWith('/lib/contentScan.js')) return {url:'data:text/javascript,export const drainContentScans=(...a)=>globalThis.__drain(...a)',shortCircuit:true};
+ if (s.endsWith('/lib/musicVideoSteps.js')) return {url:'data:text/javascript,export const runMusicVideoSteps=async()=>({passes:1})',shortCircuit:true};
  return next(s,c);
 }`));
 const worker = (await import('../worker.js')).default;

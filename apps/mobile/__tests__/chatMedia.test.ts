@@ -21,6 +21,10 @@ describe('models the chat can start', () => {
         expect(chatMediaModels(catalog, 'video').map((x) => x.id)).toEqual(['vid', 'vid-i2v']);
         expect(chatMediaModels(catalog, 'audio').map((x) => x.id)).toEqual(['voice']);
     });
+    test('at the same price the faster measured video comes first, so Make opens on it', () => {
+        const pair = [m('muse-video-2', 'text-to-video', 23), m('veo-3.1-lite-kie', 'text-to-video', 23)];
+        expect(byPrice(pair).map((x) => x.id)).toEqual(['veo-3.1-lite-kie', 'muse-video-2']);
+    });
     test('the cheapest comes first', () => {
         expect(byPrice(chatMediaModels(catalog, 'image')).map((x) => x.id)).toEqual(['img-a', 'img-edit', 'img-b']);
     });

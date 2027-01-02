@@ -70,7 +70,7 @@ test('an uncertain submit that the replay confirms is added once, after acceptan
 });
 
 test('the swap model has its own expected duration, longer than the video default', () => {
-  assert.equal(expectedDurationMs('kling-o1-reference'), 240_000);
+  assert.equal(expectedDurationMs('kling-o1-reference'), 430_100);
   assert.ok(expectedDurationMs('kling-o1-reference') > expectedDurationMs('some-video-model'));
 });
 

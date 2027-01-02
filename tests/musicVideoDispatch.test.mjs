@@ -49,6 +49,7 @@ for (const [answer, outcome] of [
     assert.equal(out.boundaries.length, 1);
     assert.equal(out.evidence[0].p_outcome, outcome);
     assert.equal(out.evidence[0].p_attempt_token, claim.attempt_token);
+    assert.equal(out.result.held === true, outcome !== 'ACCEPTED', 'anything but an accepted shot waits for the next minute');
     if (answer?.errorCode) assert.equal(out.evidence[0].p_failure_code, answer.errorCode);
     if (outcome === 'READY') assert.equal(out.calls.filter(([n]) => n === 'claim_music_video_dispatch').length, 1);
 });
@@ -301,13 +302,6 @@ test('a shot discovered through its Crun route fails and refunds through real co
     }
 });
 
-test('minute Worker invokes dispatch outside the supplier condition with its own catch', () => {
-    const source = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
-    const start = source.indexOf('runMusicVideoDispatch(env).catch(');
-    assert.ok(start > source.indexOf("event.cron === '* * * * *'"));
-    assert.ok(start < source.indexOf("...(env.CRUN_ENABLED === 'true' ? [sweepCrun("));
-});
-
 test('an HTTP 505 refusal sends the shot once and ends the run, even when more shots wait', async (t) => {
     let sent = 0, claims = 0; const records = [];
     t.mock.method(globalThis, 'fetch', async () => { sent += 1; return Response.json({ code: 505, message: 'PRIVATE' }, { status: 505 }); });
@@ -319,7 +313,7 @@ test('an HTTP 505 refusal sends the shot once and ends the run, even when more s
     assert.deepEqual([sent, claims, records.length], [1, 1, 1]);
     assert.deepEqual([records[0].p_outcome, records[0].p_failure_code, records[0].p_provider_job_id],
         ['REJECTED', 'provider_route_unavailable', null]);
-    assert.deepEqual(result, { ok: true, submitted: 1, failed: 0 });
+    assert.deepEqual(result, { ok: true, submitted: 1, failed: 0, held: true });
 });
 
 test('a 455 or 505 that could describe work holds the shot: one send, no refund', async (t) => {

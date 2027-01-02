@@ -1,3 +1,4 @@
+import { fasterFirst } from '../../../../app/veyrnox/_lib/measuredModelSpeed.mjs';
 import { estimateCredits, kindOf, type CatalogModel } from './media';
 
 // The read-only Models and Pricing screens (parity P7). Prices are the catalogue's own, in credits: nothing is
@@ -10,14 +11,14 @@ export interface Group {
     readonly models: readonly CatalogModel[];
 }
 
-// Cheapest first inside a group, then by name; empty groups are left out.
+// Cheapest first inside a group, then the faster one, then by name; empty groups are left out.
 export function groupModels(models: readonly CatalogModel[]): Group[] {
     return KIND_ORDER.map((kind) => ({
         kind,
         models: models
             .filter((m) => (kindOf(m.modality) ?? 'other') === kind)
             .slice()
-            .sort((a, b) => a.credits - b.credits || a.name.localeCompare(b.name)),
+            .sort((a, b) => a.credits - b.credits || fasterFirst(a, b) || a.name.localeCompare(b.name)),
     })).filter((g) => g.models.length > 0);
 }
 

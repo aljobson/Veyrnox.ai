@@ -6825,6 +6825,7 @@ export default {
   "credits.planDetails.failed": "プランのクレジット数を読み込めませんでした。接続を確認して再試行してください。",
   "credits.planDetails.retry": "再試行",
   "job.patient": "しばらくお待ちください。良い仕上がりには少し時間がかかります。",
+  "job.slow": "通常より時間がかかっています。通常は約{minutes}分です。",
   "job.progressLabel": "作成の進捗",
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes}分{seconds}秒",

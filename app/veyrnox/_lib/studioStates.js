@@ -20,12 +20,12 @@ export function jobStateUi(job) {
 // How many consecutive poll failures before we stop and tell the user. At
 // 2s an interval that is ~1 minute of silence, which is long enough to ride
 // out a blip and short enough that nobody watches a dead shimmer.
-// Models measured well over a minute end to end in live tests (2026-09-13).
+// Models that take well over a minute. Times follow docs/product/create-default-model-speed.md.
 // ponytail: hand-kept list; move to the catalog if more slow models land.
 export const SLOW_MODEL_WAIT = {
-  'ace-step-1.5': 'Music takes about 3–4 minutes.',
+  'ace-step-1.5': 'Music takes about 2 minutes.',
   'mmaudio-v2': 'Sound effects take about 3 minutes.',
-  'seedance-2.0-fast': 'Video takes about 2 minutes.',
+  'seedance-2.0-fast': 'Video takes about 3 minutes.',
   'auto-short-32s': 'About 2–10 minutes: script, voiceover, four scenes, then the stitch.',
   'celebrity-story-32s': 'About 5–15 minutes: script, voiceover, four scenes, then the stitch.',
 };

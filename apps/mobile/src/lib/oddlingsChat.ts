@@ -1,3 +1,4 @@
+import { fasterFirst } from '../../../../app/veyrnox/_lib/measuredModelSpeed.mjs';
 import { getCacheUser, subscribeCacheUser } from './appCache';
 import { MOTIONS, sanitizePicks, type Picks } from './oddlingsBuilder';
 import { kindOf, type CatalogModel } from './media';
@@ -87,7 +88,7 @@ export function catalogLines(models: readonly CatalogModel[]) {
   const order: Record<string, number> = { image: 0, video: 1, audio: 2 };
   return draftable(models)
     .slice()
-    .sort((a, b) => (order[kindOf(a.modality) ?? ""] ?? 3) - (order[kindOf(b.modality) ?? ""] ?? 3) || (a.credits ?? 0) - (b.credits ?? 0) || a.id.localeCompare(b.id))
+    .sort((a, b) => (order[kindOf(a.modality) ?? ""] ?? 3) - (order[kindOf(b.modality) ?? ""] ?? 3) || (a.credits ?? 0) - (b.credits ?? 0) || fasterFirst(a, b) || a.id.localeCompare(b.id))
     .map((m) => `${m.id}|${kindOf(m.modality)}|${m.credits}${needsOf(m) ? `|needs ${needsOf(m)}` : ''}${m.bestValue ? '|best value' : ''}`);
 }
 

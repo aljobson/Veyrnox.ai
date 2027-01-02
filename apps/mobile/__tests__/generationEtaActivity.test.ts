@@ -16,7 +16,7 @@ test('one activity is started, then updated for the next creation, and ended onl
     const factory = { getInstances: jest.fn().mockReturnValueOnce([]).mockReturnValue([instance]), start: jest.fn().mockReturnValue(instance) };
     const eta = createGenerationEta(factory);
     await eta.start('job-a', 'seedance-2.0-fast', 5_000);
-    expect(factory.start).toHaveBeenCalledWith(expect.objectContaining({ endMs: 125_000 }), expect.any(String), expect.any(Date));
+    expect(factory.start).toHaveBeenCalledWith(expect.objectContaining({ endMs: 179_600 }), expect.any(String), expect.any(Date));
     await eta.start('job-b', 'seedance-2.0-fast', 6_000);
     expect(instance.update).toHaveBeenCalledTimes(1);
     await eta.end('job-a', 'succeeded');

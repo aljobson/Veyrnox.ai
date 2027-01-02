@@ -6825,6 +6825,7 @@ export default {
   "credits.planDetails.failed": "无法加载套餐的积分数量。请检查网络后重试。",
   "credits.planDetails.retry": "重试",
   "job.patient": "请耐心等待，好作品需要一点时间。",
+  "job.slow": "用时比平常更长，通常约需 {minutes} 分钟。",
   "job.progressLabel": "生成进度",
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes} 分 {seconds} 秒",

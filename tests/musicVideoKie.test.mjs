@@ -108,7 +108,7 @@ test('one supplier never stops the other: not migrated, held or broken', async (
   const missing = new SupabaseError('missing', { status: 404, body: { code: 'PGRST202' } });
   for (const answer of [() => { throw missing; }, () => ({ code: 'PGRST202' }), () => ({ held: true })]) {
     const out = await dispatch({ [KIE]: answer, [CRUN]: [claimOf(LITE)] }, { extra: BOTH });
-    assert.deepEqual([out.result, out.crun.length, out.sent.length], [{ ok: true, submitted: 1, failed: 0 }, 1, 0]);
+    assert.deepEqual([out.result.ok, out.result.submitted, out.result.failed, out.crun.length, out.sent.length], [true, 1, 0, 1, 0]);
   }
   const held = await dispatch({ [CRUN]: () => ({ held: true }), [KIE]: [claimOf(WAN)] }, { extra: BOTH });
   assert.deepEqual([held.result.submitted, held.sent.length], [1, 1]);
@@ -188,5 +188,5 @@ test('before the migration or without its settings the check does nothing; anoth
 test('the worker runs the check every minute, whether or not Crun is on', () => {
   const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
   const call = worker.indexOf('            sweepMusicVideoKie({');
-  assert.ok(call > worker.indexOf('runMusicVideoDispatch(env)') && call < worker.indexOf("env.CRUN_ENABLED === 'true' ? [sweepCrun("));
+  assert.ok(call > worker.indexOf('runMusicVideoSteps(env, {') && call < worker.indexOf("env.CRUN_ENABLED === 'true' ? [sweepCrun("));
 });

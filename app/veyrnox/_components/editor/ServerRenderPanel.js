@@ -10,7 +10,7 @@ import { SERVER_RENDER_PATH, serverRenderVisible, serverRenderDisabled, renderSn
     quoteRequest, renderAttempt, sendRenderAttempt, renderStatus, terminalRender, renderPollDelay, renderPollOutcome, retryRenderTransport,
     renderError, renderFeature, renderLibraryHref, renderDownloadPath } from '../../_lib/editorServerRenderClient.mjs';
 import { exportDocument, localRenderFiles, pendingRenderFiles, uploadRenderFiles, uploadedRenderAttempt } from '../../_lib/editorServerRenderUploads.mjs';
-import { estimatePercent, expectedDurationMs } from '../../_lib/generationProgress';
+import { progressReading } from '../../_lib/generationProgress';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Button } from '../Button';
 import { pushJobHistory } from '../../_lib/jobHistory';
@@ -60,16 +60,17 @@ function RenderProgress() {
         const timer = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(timer);
     }, []);
-    const percent = estimatePercent(now - startedAt, expectedDurationMs('editor-video-render'));
+    const { percent, minutes, overdue } = progressReading(now - startedAt, 'editor-server-render');
     return <div className="space-y-1">
         <p className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-accent">
             <span className="uppercase">{t('public.jobs.progress.title')}</span> · {t('public.jobs.progress.patient')}
         </p>
         <div className="flex items-baseline justify-between text-xs">
             <span>{t('app.editor.server.progress')}</span>
-            <span className="font-vx-mono tabular-nums">{percent}%</span>
+            {!overdue && <span className="font-vx-mono tabular-nums">{percent}%</span>}
         </div>
-        <progress value={percent} max={100} aria-label={t('app.editor.server.progress')} className="w-full" />
+        <progress value={overdue ? undefined : percent} max={100} aria-label={t('app.editor.server.progress')} className="w-full" />
+        <p role="status" className={overdue ? 'text-xs' : 'sr-only'}>{overdue ? t('public.jobs.progress.slow', { minutes }) : null}</p>
     </div>;
 }
 
@@ -180,7 +181,7 @@ function RenderSession({ actor, project, timeline, blobs, uploadCache, height, l
             const response = await sendRenderAttempt(call, attempt, valid);
             const started = renderStatus(response);
             if (actor === getStoredUserId() && !terminalRender(started)) {
-                pushJobHistory({ job_id: started.jobId, model_id: 'editor-video-render', name: t('app.editor.server.title'), credits: started.credits });
+                pushJobHistory({ job_id: started.jobId, model_id: 'editor-server-render', name: t('app.editor.server.title'), credits: started.credits });
             }
             if (valid()) { save({ attempt, job: started, uncertain: false }); notifyBalanceChanged(); }
         } catch (error) {

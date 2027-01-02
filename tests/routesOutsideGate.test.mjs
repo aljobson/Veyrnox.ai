@@ -41,6 +41,7 @@ const OUTSIDE = {
     'app/api/webhook/fal/route.js': 'provider signature',
     'app/api/webhook/kie/route.js': 'provider signature',
     'app/api/webhook/openrouter/route.js': 'provider signature',
+    'app/api/webhook/crun/[token]/route.js': 'signed token',
     'app/api/webhook/social/meta/route.js': 'provider signature',
     'app/api/webhook/stripe/route.js': 'provider signature',
     'app/api/webhook/revenuecat/route.js': 'provider signature',

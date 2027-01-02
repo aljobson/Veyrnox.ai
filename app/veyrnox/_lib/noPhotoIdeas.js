@@ -10,13 +10,6 @@ const ASPECT = '16:9';
  */
 export const NO_PHOTO_IDEAS = [
   {
-    id: 'lantern-boat',
-    model: 'muse-video-2',
-    video: '/showcase/veyrnox-muse-lantern-boat.mp4',
-    poster: '/showcase/veyrnox-muse-lantern-boat.jpg',
-    prompt: "Cinematic wide shot at blue hour: a small red wooden sailing boat with a glowing lantern at its bow glides slowly towards the camera across a perfectly still mountain lake. Low mist drifts over the water, snow-dusted peaks catch the last pink light behind it, and the lantern's warm reflection ripples in the boat's wake. The boat stays centred in frame. Slow, smooth push-in, shallow depth of field, rich natural colour, realistic water physics. Gentle water lapping and a soft breeze. One continuous shot, no people, no text, no logos.",
-  },
-  {
     id: 'cold-drink',
     model: 'veo-3.1-lite-kie',
     video: '/showcase/veyrnox-veo-lite-product.mp4',
@@ -57,6 +50,13 @@ export const NO_PHOTO_IDEAS = [
     video: '/examples/singing-photo.mp4',
     poster: '/examples/singing-photo.jpg',
     prompt: 'Medium close-up of a fictional smiling young adult woman looking straight into the camera lens, performing a cheerful upbeat original pop song, singing "la la la, shine on, shine on" with a big joyful open smile, bright wide eyes, relaxed forehead, confident and happy, gentle head bounce to the beat. Warm softly blurred fairy lights behind her, plain cozy sweater, steady camera, realistic skin, nothing in her hands, no paper. Clear sung vocals with light upbeat backing music.',
+  },
+  {
+    id: 'lantern-boat',
+    model: 'muse-video-2',
+    video: '/showcase/veyrnox-muse-lantern-boat.mp4',
+    poster: '/showcase/veyrnox-muse-lantern-boat.jpg',
+    prompt: "Cinematic wide shot at blue hour: a small red wooden sailing boat with a glowing lantern at its bow glides slowly towards the camera across a perfectly still mountain lake. Low mist drifts over the water, snow-dusted peaks catch the last pink light behind it, and the lantern's warm reflection ripples in the boat's wake. The boat stays centred in frame. Slow, smooth push-in, shallow depth of field, rich natural colour, realistic water physics. Gentle water lapping and a soft breeze. One continuous shot, no people, no text, no logos.",
   },
 ];
 

@@ -9,6 +9,7 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
  if (c.parentURL?.endsWith('/worker.js')) {
   if (s.endsWith('/lib/crunSweep.js')) return stub('export const sweepCrun=async()=>({checked:0})');
   if (s.endsWith('/lib/crunDispatch.js')) return stub('export const runCrunDispatch=async()=>({submitted:0})');
+  if (s.endsWith('/lib/musicVideoSteps.js')) return stub('export const runMusicVideoSteps=async()=>({passes:1})');
   if (s.endsWith('/lib/crunSunoSweep.js')) return stub('export const sweepCrunSunoMusic=async(a)=>{globalThis.__suno.push(a);return {}}');
  }
  return next(s,c);

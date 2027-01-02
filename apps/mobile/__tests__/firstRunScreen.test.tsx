@@ -424,8 +424,8 @@ describe('one question (ADR-0380 phase 4)', () => {
     });
 
     test('measured speed wins over a lower video quote when Lite is absent', async () => {
-        const fast = { ...mockPrompt, modality: 'text-to-video', id: 'hailuo-02-kie', credits: 39, durations: [5] };
-        const slow = { ...fast, id: 'wan-2.5-kie', credits: 5 };
+        const fast = { ...mockPrompt, modality: 'text-to-video', id: 'wan-2.5-kie', credits: 39, durations: [5] };
+        const slow = { ...fast, id: 'seedance-2.0-fast', credits: 5 };
         jest.mocked(fetchCatalogCached).mockResolvedValueOnce({ value: [slow, fast] } as never);
         await mount();
         await press(t('create.firstGoal.video'));

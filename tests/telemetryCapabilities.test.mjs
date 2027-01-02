@@ -5,7 +5,7 @@ import { scrubEvent } from '../lib/sentryScrub.js';
 import { capabilityPath, scrubTelemetryTree, scrubTelemetryUrl, telemetryPath, unlocalizedTelemetryPath } from '../lib/telemetryUrl.js';
 
 const locales = ['', 'en', 'de', 'es', 'fr', 'pt', 'ru', 'ar', 'zh', 'ja', 'ko', 'hi'];
-const paths = ['social/review', 'social/team/invite', 'media/social', 'api/social/approvals', 'api/social/team'];
+const paths = ['social/review', 'social/team/invite', 'media/social', 'api/social/approvals', 'api/social/team', 'api/webhook/crun'];
 test('SDK Date timestamps survive redaction as independent Date copies', () => {
   const timestamp = new Date('2026-10-21T12:34:56.789Z');
   const event = { timestamp, properties: { nested: { receivedAt: timestamp }, $pathname: '/social/review/SYNTHETIC_BEARER' } };

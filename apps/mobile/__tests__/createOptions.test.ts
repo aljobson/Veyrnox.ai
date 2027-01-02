@@ -234,6 +234,11 @@ describe('starter and picker models', () => {
     test('equal prices fall back to the name, so the starter never flips between loads', () => {
         expect(starterModel([prompt('b', 2), prompt('a', 2)], 'image')?.id).toBe('a');
     });
+    test('at the same price the faster measured video model comes first, in the picker and as the starter', () => {
+        const list = [{ ...prompt('muse-video-2', 23, 'text-to-video'), name: 'Muse Video 2.0' }, { ...prompt('veo-3.1-lite-kie', 23, 'text-to-video'), name: 'Veo 3.1 Lite' }];
+        expect(starterModel(list, 'video')?.id).toBe('veo-3.1-lite-kie');
+        expect(pickerModels(list, list[0]).map(m => m.id)).toEqual(['veo-3.1-lite-kie', 'muse-video-2']);
+    });
     test('the picker offers open models of the same kind that start the same way, cheapest first', () => {
         const list = [prompt('dear', 9), prompt('cheap', 2), upload('edit', 1), upload('edit-2', 4), prompt('clip', 1, 'text-to-video'), prompt('locked', 1, 'text-to-image', { gated: true })];
         expect(pickerModels(list, list[0]).map(m => m.id)).toEqual(['cheap', 'dear']);

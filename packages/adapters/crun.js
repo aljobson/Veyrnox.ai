@@ -14,8 +14,8 @@ import { happyWanLengths, klingStandardLengths, magiLengths } from '../../lib/vi
  * text-to-video models, and (2026-10-25) for two text-to-image models. The TaskInfo query parameter name (`task_id`) and
  * any status word beyond running / success / failed are unconfirmed until one
  * live probe; an unknown status is treated as still running, never as success.
- * Crun documents no signed callback, so the route is poll-only: callback_url
- * is never sent. Media is kept 14 days, so a completed output must be copied to
+ * Crun signs no callback. submitTask sends `callback_url` only when the caller gives one: an address that carries
+ * our own token for that job (lib/crunCallback.js). It only tells us to look; TaskInfo decides. Media is kept 14 days, so a completed output must be copied to
  * R2 on first read.
  *
  * `provider_endpoint` is `crun:<crun model id>`, for example
@@ -621,7 +621,7 @@ export async function submitTask(job, cfg) {
                 redirect: 'manual',
                 signal: controller.signal,
                 headers: { 'X-API-KEY': cfg.apiKey, 'Content-Type': 'application/json' },
-                body: JSON.stringify(requestBody),
+                body: JSON.stringify(cfg.callbackUrl ? { ...requestBody, callback_url: cfg.callbackUrl } : requestBody),
             });
         } catch (err) {
             // Nothing is known about whether the task was created: ambiguous (0329).

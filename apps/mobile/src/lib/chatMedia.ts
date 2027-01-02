@@ -1,3 +1,4 @@
+import { fasterFirst } from '../../../../app/veyrnox/_lib/measuredModelSpeed.mjs';
 import { audioLengthInvalid, optionsFor, seedIsInvalid, voiceIsMissing } from './createOptions';
 import { slotsFor, type GenerationReference } from './sources';
 import { estimateCredits, kindOf, promptRequired, textInput, type CatalogModel, type Kind } from './media';
@@ -23,9 +24,9 @@ export function makeReady(model: CatalogModel, prompt: string, references: reado
         && !voiceIsMissing(options, opts.voice) && !audioLengthInvalid(options, opts.audioSeconds);
 }
 
-// The cheapest model first, so the default is the least a person can spend; ties break by name.
+// The cheapest model first, so the default is the least a person can spend; ties go to the faster one, then by name.
 export function byPrice(models: readonly CatalogModel[]): CatalogModel[] {
-    return [...models].sort((a, b) => estimateCredits(a, a.durations[0] ?? null) - estimateCredits(b, b.durations[0] ?? null) || a.name.localeCompare(b.name));
+    return [...models].sort((a, b) => estimateCredits(a, a.durations[0] ?? null) - estimateCredits(b, b.durations[0] ?? null) || fasterFirst(a, b) || a.name.localeCompare(b.name));
 }
 
 export function supportedDuration(model: CatalogModel, wanted: number | null): number | null {
