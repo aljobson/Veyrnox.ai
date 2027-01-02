@@ -2,14 +2,17 @@ import { act, type ReactElement } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import JobScreen from '../src/app/(app)/job/[id]';
+import { Preview } from '../src/components/canvas/Preview';
 import { InlineMedia } from '../src/components/InlineMedia';
 import { MakeResult } from '../src/components/chat/MakeResult';
 import { CreateResult } from '../src/components/create/CreateResult';
 import { VideoClip } from '../src/components/music/video/VideoClip';
+import { ChosenMediaPreview } from '../src/components/publish/ChosenMediaPreview';
 import { ApiError } from '../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { claimAudioFocus, resetAudioFocusForTests } from '../src/lib/audioFocus';
 import { t } from '../src/lib/i18n';
+import { brandStore } from '../src/lib/publishBrand';
 
 jest.setTimeout(30000);
 const MINUTE_MS = 60_000, LENGTH_S = 180, HELD_S = 11, LATER_S = 150;
@@ -23,8 +26,17 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-video', () => ({
     VideoView: 'VideoView',
-    useVideoPlayer: (url: string, setup: (p: any) => void) => jest.requireActual('react').useMemo(() => { mockPlayer = mockMakePlayer(url); setup(mockPlayer); return mockPlayer; }, [url]),
+    useVideoPlayer: (url: string, setup?: (p: any) => void) => jest.requireActual('react').useMemo(() => { mockPlayer = mockMakePlayer(url); setup?.(mockPlayer); return mockPlayer; }, [url]),
 }));
+jest.mock('expo-audio', () => ({
+    useAudioPlayer: (url: string) => jest.requireActual('react').useMemo(() => { mockPlayer = mockMakePlayer(url); mockPlayer.seekTo = async (to: number) => { mockPlayer.currentTime = to; }; return mockPlayer; }, [url]),
+    useAudioPlayerStatus: (p: any) => {
+        const { useEffect, useState } = jest.requireActual('react'), [, draw] = useState(0);
+        useEffect(() => { const all = ['statusChange', 'playingChange', 'timeUpdate'].map((name) => p.addListener(name, () => draw((n: number) => n + 1))); return () => all.forEach((one) => one.remove()); }, [p]);
+        return { playing: p.playing, currentTime: p.currentTime, duration: p.duration, didJustFinish: p.duration > 0 && p.currentTime >= p.duration };
+    },
+}));
+jest.mock('../src/lib/canvasExample', () => ({ resource: (src?: string) => (src ? `file://${src}` : '') }));
 jest.mock('expo-image', () => ({ Image: jest.requireActual('react-native').Image }));
 jest.mock('../src/components/JobProvenance', () => ({ JobProvenance: () => null }));
 jest.mock('../src/components/FacelessSoundCard', () => ({ FacelessSoundCard: () => null }));
@@ -39,13 +51,15 @@ void [RN.ActivityIndicator, RN.View, RN.Text, RN.StyleSheet, RN.ScrollView, RN.P
 // While the app is away iOS can drop the file, and the library's own reload then fails on the old link.
 // When a new file will not load, iOS refuses it, has no time or length left and then claims to be ready. Android fails a
 // moment later and has no length left. A clip that plays to its end reports that time last, and then that it has ended.
+// A new player has no file at first, and a file that comes with the app has no link to run out.
 function mockMakePlayer(url: string) {
     const listeners: Record<string, ((event: any) => void)[]> = {};
-    let file: 'works' | 'failing' | 'failed' | 'broken' | 'none' = fileFails ? 'failed' : 'works', at = 0, held = HELD_S;
+    let file: 'coming' | 'works' | 'failing' | 'failed' | 'broken' | 'none' = 'coming', at = 0, held = HELD_S;
     const emit = (name: string, event: object) => [...(listeners[name] ?? [])].forEach((fn) => fn(event));
     const become = (status: string) => { if (p.status !== status) { p.status = status; emit('statusChange', { status }); } };
-    const linkWorks = () => Date.now() - Number(new URL(p.url).searchParams.get('asked')) < 15 * MINUTE_MS;
+    const linkWorks = () => { const asked = new URL(p.url).searchParams.get('asked'); return !asked || Date.now() - Number(asked) < 15 * MINUTE_MS; };
     const settle = () => {
+        if (file === 'coming') return;
         const going = p.asked && file === 'works' && (at < held || linkWorks());
         if (file === 'works') become(p.asked && !going ? stopsAs : 'readyToPlay');
         else become(file === 'failed' || file === 'broken' ? 'error' : file === 'failing' ? 'loading' : p.asked ? 'idle' : 'readyToPlay');
@@ -53,7 +67,7 @@ function mockMakePlayer(url: string) {
         emit('timeUpdate', { currentTime: file === 'none' ? NaN : at });
     };
     const p: any = {
-        url, status: fileFails ? 'error' : 'readyToPlay', playing: false, asked: false,
+        url, status: 'idle', playing: false, asked: false,
         get duration() { return file === 'broken' || (file === 'works' && p.status !== 'error') ? LENGTH_S : 0; },
         get currentTime() { return file === 'none' ? 0 : at; }, set currentTime(to: number) { if (file !== 'none') at = to; },
         play: () => { p.asked = true; settle(); }, pause: () => { p.asked = false; settle(); },
@@ -72,6 +86,7 @@ function mockMakePlayer(url: string) {
         generateThumbnailsAsync: async () => [{}],
         addListener: (name: string, fn: (event: any) => void) => { (listeners[name] ??= []).push(fn); return { remove: () => { listeners[name] = listeners[name].filter((other) => other !== fn); } }; },
     };
+    void Promise.resolve().then(() => { if (file !== 'coming') return; file = fileFails || !linkWorks() ? 'failed' : 'works'; become('loading'); settle(); });
     return p;
 }
 
@@ -82,6 +97,7 @@ const creationPage = () => <JobScreen />;
 const chat = () => <MakeResult api={mockClient as never} jobs={[{ id: 'job-6', state: 'failed' }, { id: 'job-7', state: 'succeeded', asset: asset('job-7') }]} count={2} canMakeAnother onOpen={jest.fn()} onMakeAnother={jest.fn()} />;
 const create = () => <CreateResult api={mockClient as never} batch={{ ids: ['job-6', 'job-7'], modelId: 'm', kind: null, aspect: null, duration: null, count: 2 }} catalog={[]} onTerminal={jest.fn()} />;
 const musicVideo = () => <VideoClip who={{ account: 'owner', api: mockClient } as never} jobId="job-7" label="Shot 1" />;
+const publish = () => <ChosenMediaPreview api={mockClient as never} choice={{ kind: 'job', job: { job_id: 'job-7' } as never, mediaType: 'video', name: 'Clip' }} />;
 const find = (match: (props: any) => boolean) => root.container.queryAll((n) => match(n.props))[0].props;
 const press = (match: (props: any) => boolean) => act(async () => find((p) => match(p) && typeof p.onClick === 'function').onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
 const toggle = () => press((p) => p.testID === 'inline-audio-toggle'), tapPicture = () => press((p) => p.testID === 'inline-media-poster');
@@ -107,7 +123,7 @@ beforeEach(() => {
     jest.spyOn(RN.AppState, 'addEventListener').mockImplementation((_name, fn: any) => { background = fn; return { remove: jest.fn() } as any; });
     root = createRoot();
 });
-afterEach(async () => { await act(async () => root.unmount()); resetCacheUser(); resetAudioFocusForTests(); jest.mocked(RN.AppState.addEventListener).mockRestore(); jest.useRealTimers(); });
+afterEach(async () => { await act(async () => root.unmount()); resetCacheUser(); brandStore.set(null); resetAudioFocusForTests(); jest.mocked(RN.AppState.addEventListener).mockRestore(); jest.useRealTimers(); });
 
 describe.each([
     ['a video', 'loading', creationPage, { mime_type: 'video/mp4' }], ['a video', 'error', creationPage, { mime_type: 'video/mp4' }],
@@ -115,6 +131,7 @@ describe.each([
     ['a video in Chat', 'loading', chat, { mime_type: 'video/mp4' }], ['a song in Chat', 'error', chat, { mime_type: 'audio/mpeg' }],
     ['a video in Create', 'loading', create, { mime_type: 'video/mp4' }], ['a song in Create', 'error', create, { mime_type: 'audio/mpeg' }],
     ['a music video', 'loading', musicVideo, { mime_type: 'video/mp4' }], ['a music video', 'error', musicVideo, { mime_type: 'video/mp4' }],
+    ['a video in a Publish preview', 'loading', publish, { mime_type: 'video/mp4' }], ['a video in a Publish preview', 'error', publish, { mime_type: 'video/mp4' }],
 ])('%s on a page left open, where the player stops as "%s"', (_what, how, where, kind) => {
     beforeEach(() => { stopsAs = how as typeof stopsAs; page = where; creation = kind; });
 
@@ -242,10 +259,11 @@ describe.each(['loading', 'error'] as const)('when the new file does not load ei
     });
 });
 
-describe.each([
+const waits = [
     ['the new link is on its way', slowLink, async () => { await toggle(); await watch(HELD_S); }],
     ['the new file is loading', slowFile, () => playFrom(LATER_S)],
-])('while %s', (_wait, slow, start) => {
+] as const;
+describe.each(waits)('while %s', (_wait, slow, start) => {
     test.each([
         ['the app is left', async () => background('background')],
         ['another page opens on top', async () => mockBlurs.forEach((blur) => blur())],
@@ -293,4 +311,95 @@ test.each([
     await open(); await toggle(); await stop(); leaveOpenFor(60 * MINUTE_MS);
     await act(async () => mockPlayer.dropLoaded());
     expect(mockPlayer.playing).toBe(false); expect(mockApi.getAsset).not.toHaveBeenCalled();
+});
+
+describe.each([
+    ['another account signs in', () => bindCacheUser('someone-else')],
+    ['another brand is chosen', async () => brandStore.set('22222222-2222-4222-8222-222222222222')],
+])('in a Publish preview, when %s', (_when, change) => {
+    beforeEach(async () => { await bindCacheUser('owner'); page = publish; await open(); leaveOpenFor(60 * MINUTE_MS); });
+
+    test.each(waits)('while %s, the clip stays stopped', async (_wait, slow, start) => {
+        const arrive = slow(); await start(); expect(mockApi.getAsset).toHaveBeenCalledTimes(1);
+        await act(change); await arrive();
+        expect(mockPlayer.playing).toBe(false); expect(mockPlayer.asked).toBe(false);
+    });
+
+    test('a new link that arrives before the page has redrawn does not reach the player', async () => {
+        const arrive = slowLink(); await playFrom(LATER_S); const before = mockPlayer.url; expect(mockApi.getAsset).toHaveBeenCalledTimes(1);
+        await act(async () => { await change(); await arrive(); });
+        expect(mockPlayer.url).toBe(before);
+    });
+});
+
+const onCanvas = (kind: 'video' | 'audio', media: object = { jobId: 'job-7' }) => {
+    const show = (active: boolean) => act(async () => root.render(<Preview active={active} node={{ id: 'tile', title: 'Clip', type: kind, body: '', x: 0, y: 0, media: { kind, ...media } }} />));
+    // A video has the phone's own controls, which the page does not hear from. A song has a button.
+    const tap = (song: string, video: () => void) => () => (kind === 'audio' ? press((p) => p.accessibilityLabel === t(song)) : act(async () => video()));
+    return { open: () => show(false), start: () => show(true), stop: () => show(false), pause: tap('cinema.pause', () => mockPlayer.pause()), play: tap('cinemaBrowse.play', () => mockPlayer.play()) };
+};
+const offersRetry = () => says(t('canvas.unavailable')), retry = () => press((p) => p.accessibilityLabel === t('canvas.unavailable'));
+const isPlayingAt = (seconds: number) => { expect(mockPlayer.playing).toBe(true); expect(mockPlayer.currentTime).toBe(seconds); expect(offersRetry()).toBe(false); };
+
+describe.each([
+    ['video', 'loading'], ['video', 'error'], ['audio', 'loading'], ['audio', 'error'],
+] as const)('%s on a Canvas board left open, where the player stops as "%s"', (kind, how) => {
+    const canvas = onCanvas(kind);
+    beforeEach(async () => { stopsAs = how; await canvas.open(); });
+
+    test('plays when it is started after the link has run out', async () => {
+        leaveOpenFor(60 * MINUTE_MS); await canvas.start(); await watch(20);
+        isPlayingAt(20); expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
+    });
+
+    test('plays on when the link runs out on the way, counting from when the board was opened', async () => {
+        leaveOpenFor(10 * MINUTE_MS); await canvas.start(); await watch(5); expect(mockApi.getAsset).toHaveBeenCalledTimes(1);
+        leaveOpenFor(6 * MINUTE_MS); await watch(HELD_S); await watch(20);
+        isPlayingAt(HELD_S + 20); if (kind === 'audio') expect(says('0:31')).toBe(true);
+    });
+
+    test('plays on after a long pause', async () => {
+        await canvas.start(); await watch(5); await canvas.pause(); leaveOpenFor(60 * MINUTE_MS);
+        await canvas.play(); await watch(HELD_S); await watch(20);
+        isPlayingAt(HELD_S + 20);
+    });
+
+    test('stays paused when the phone lets go of what it had loaded, and then plays from the same place', async () => {
+        await canvas.start(); await watch(5); await canvas.pause(); leaveOpenFor(60 * MINUTE_MS);
+        await act(async () => mockPlayer.dropLoaded()); expect(mockPlayer.asked).toBe(false); expect(mockPlayer.playing).toBe(false);
+        await canvas.play(); isPlayingAt(5);
+    });
+
+    test.each([
+        ['no new link can be had', () => { mockApi.getAsset.mockRejectedValueOnce(new ApiError(502, 'upstream_error')); }], ['the new file does not load', () => { fileFails = true; }],
+    ])('offers to try again when %s', async (_why, breakIt) => {
+        leaveOpenFor(60 * MINUTE_MS); breakIt(); await canvas.start(); await aMomentLater();
+        expect(offersRetry()).toBe(true);
+        fileFails = false; await retry(); await watch(5); isPlayingAt(5);
+    });
+
+    test.each([
+        ['arrives', async () => asset()], ['cannot be had', async () => { throw new ApiError(502, 'upstream_error'); }],
+    ])('is left alone when the new link %s after it was stopped', async (_how, answer) => {
+        leaveOpenFor(60 * MINUTE_MS); let go!: () => void;
+        mockApi.getAsset.mockReturnValueOnce(new Promise((resolve) => { go = () => resolve(answer()); }));
+        await canvas.start(); expect(mockApi.getAsset).toHaveBeenCalledTimes(2); const before = mockPlayer.url;
+        await canvas.stop(); await act(async () => go());
+        expect(mockPlayer.url).toBe(before); expect(offersRetry()).toBe(false);
+    });
+});
+
+test('a Canvas video that was paused and moved with the phone\'s own controls plays from there', async () => {
+    const canvas = onCanvas('video'); await canvas.open(); await canvas.start(); await watch(5); await canvas.pause(); leaveOpenFor(60 * MINUTE_MS);
+    await act(async () => { mockPlayer.currentTime = LATER_S; }); await canvas.play(); isPlayingAt(LATER_S);
+});
+
+test('a Canvas song that has ended starts again from the beginning', async () => {
+    const canvas = onCanvas('audio'); await canvas.open(); await canvas.start(); await act(async () => mockPlayer.finish()); expect(says('3:00')).toBe(true);
+    await canvas.play(); isPlayingAt(0);
+});
+
+test('a Canvas file that comes with the app and does not load is offered again', async () => {
+    fileFails = true; const canvas = onCanvas('video', { staticSrc: '/showcase/clip.mp4' }); await canvas.open();
+    expect(offersRetry()).toBe(true); expect(mockApi.getAsset).not.toHaveBeenCalled();
 });
