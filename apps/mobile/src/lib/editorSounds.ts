@@ -34,13 +34,13 @@ export const mayBeVoice = (timeline: Timeline, sound: Clip) => { const { played,
 /**
  * Whether a sound was cut to fit, as the Editor does with every song that is longer than the film: its file goes on after its end, and no
  * later clip plays that part. Such an end can move, and so can that of the Editor's own music. Any other sound that plays to the end of its
- * file has to stay whole, and so does one that was trimmed by hand, which stops on its own with most of its file played.
+ * file has to stay whole, and so does one that was trimmed by hand, which stops on its own with most of its file played. So does an effect.
  */
 export function cutToFit(timeline: Timeline, sound: Clip, others: readonly Clip[] = timeline.audio): boolean {
     const last = sourceFrame(sound, sound.len - 1);
     const goesOn = (later: Clip) => later.mediaId === sound.mediaId && later.start >= end(sound) && (sourceFrame(later, 0) > last) !== !!sound.reverse;
     const cut = fileUse(timeline, sound).unplayed >= MOMENT && (stopsWithAnother(timeline, sound) || !mayBeVoice(timeline, sound));
-    return (cut || ownSound(timeline, sound) === 'Music') && !others.some(goesOn);
+    return !isEffect(timeline, sound) && (cut || ownSound(timeline, sound) === 'Music') && !others.some(goesOn);
 }
 
 /** Two seconds. */

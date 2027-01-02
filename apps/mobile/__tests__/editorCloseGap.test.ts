@@ -115,8 +115,7 @@ describe('only the clip goes while another picture is there', () => {
     });
     test('and where that one ends, the rest closes up', () => {
         expect(after({ video: [THREE[0], clip('v2', [90, 150]), clip('v3', [60, 90], { ...row2, semanticMask: mask })], text: [words('t1', [10, 30]), words('t2', [100, 30])] }, 'v1')).toEqual({ v2: [30, 150], v3: [0, 90], t2: [40, 30] });
-        const half = { video: [...THREE, clip('v4', [120, 90], row2)] };
-        expect(after(half, 'v2', { unseen: { v2: [{ from: 120, to: 150 }], v3: [{ from: 150, to: 210 }] } })).toEqual({ v1: [0, 90], v3: [120, 90], v4: [90, 90] });
+        expect(after({ video: [...THREE, clip('v4', [120, 90], row2)] }, 'v2', { unseen: { v2: [{ from: 120, to: 150 }], v3: [{ from: 150, to: 210 }] } })).toEqual({ v1: [0, 90], v3: [120, 90], v4: [90, 90] });
     });
     test('but a still picture in front that runs across, such as a logo, gets shorter, and so does the music', () => {
         const film = { video: [...PHOTOS, clip('v4', [0, 240], { ...row2, ...photo })], audio: [clip('a1', [0, 240])] };
@@ -196,9 +195,8 @@ describe('only the clip goes while its time is still needed by a sound', () => {
         // One that only just reaches onto the clip keeps its place by its own picture, as long as two of them do not speak at once for it.
         expect(after({ video: PHOTOS, audio: [voice('a1', [5, 90]), voice('a2', [143, 80])] }, 'v2')).toEqual({ v1: [0, 90], v3: [90, 90], a1: [5, 90], a2: [83, 80] });
         const close = { video: PHOTOS, audio: [voice('a1', [5, 95]), voice('a2', [140, 80])] };
-        expect(after(close, 'v2')).toEqual(only(close, 'v2'));
         const blink = { video: [PHOTOS[0], { ...PHOTOS[1], len: 10 }, { ...PHOTOS[2], start: 100 }], audio: [voice('a1', [0, 190])] };
-        expect(after(blink, 'v2')).toEqual(only(blink, 'v2'));
+        for (const film of [close, blink]) expect(after(film, 'v2')).toEqual(only(film, 'v2'));
     });
     test('and two recordings that each reach a moment onto the clip meet for less than half a second', () => {
         const film = (len: number) => ({ video: inARow(3), audio: [voice('a1', [20, len]), voice('a3', [292, 100])] });
@@ -391,6 +389,11 @@ describe('music and effects', () => {
         const swish = (id: string, start: number) => take(id, [start, 30], { trackId: 'audio-1' }), film = { video: inARow(3), audio: [0, 1, 2].map(k => voice(`a${k + 1}`, [k * 150, 150])).concat(swish('a8', 135), swish('a9', 285)), tracks: { 'audio-1': {} } };
         expect(after(film, 'v2 a2')).toEqual({ v1: [0, 150], v3: [150, 150], a1: [0, 150], a3: [150, 150], a8: [135, 30], a9: [135, 30] });
     });
+    test('such an effect rings out after the last clip, also when it was trimmed: it is never cut like music', () => {
+        const whole = own('a5', 140, 'glass-shimmer'), sweep = own('a5', 130, 'rising-sweep');
+        for (const sound of [whole, { ...sweep, len: 60 }, { ...sweep, len: 45 }, { ...sweep, start: 100, len: 75 }]) expect(after({ video: inARow(2), audio: [sound] }, 'v2')).toEqual({ v1: [0, 150], a5: [sound.start, sound.len] });
+        expect(after({ video: inARow(3), audio: [clip('a5', [135, 30]), clip('a6', [285, 30])] }, 'v3')).toEqual({ v1: [0, 150], v2: [150, 150], a5: [135, 30], a6: [285, 30] });
+    });
     test('but a short piece of a longer sound is not an effect, so it never lies over the next piece', () => {
         const pieces = { video: inARow(3), audio: [take('a5', [110, 50]), take('a6', [290, 50])].map((piece, k) => ({ ...piece, mediaId: 'take100', in: k * 50 })) };
         expect(after(pieces, 'v2')).toEqual(only(pieces, 'v2'));
@@ -413,8 +416,6 @@ describe('music and effects', () => {
     test("one of the Editor's own effects stays on its cut although it is heard once", () => {
         // It rises for two seconds before the cut.
         expect(after({ video: inARow(3), audio: [own('a5', 240, 'rising-sweep')] }, 'v2')).toEqual({ v1: [0, 150], v3: [150, 150], a5: [90, 90] });
-        // One on the last cut still rings out once the clip after it is gone.
-        expect(after({ video: inARow(2), audio: [own('a5', 140, 'glass-shimmer')] }, 'v2')).toEqual({ v1: [0, 150], a5: [140, originalAudioFrames('glass-shimmer')] });
         const talk = { video: inARow(3), audio: [voice('a1', [0, 150]), voice('a3', [300, 150]), { ...own('a5', 240, 'rising-sweep'), trackId: 'audio-1' }], tracks: { 'audio-1': {} } };
         expect(after(talk, 'v2')).toEqual({ v1: [0, 150], v3: [150, 150], a1: [0, 150], a3: [150, 150], a5: [90, 90] });
     });
