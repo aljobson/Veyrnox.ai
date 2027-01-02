@@ -9540,7 +9540,7 @@ export default {
     "paywallOffer.guide.editingBody": "クリップをカットしてシーケンスを組み立てます。",
     "paywallOffer.guide.studio": "Music Studio",
     "paywallOffer.guide.studioBody": "ビートを作ってトラックを仕上げます。",
-    "paywallOffer.guide.streamingBody": "AI映画を毎月無料で視聴できます。自分の作品を公開するには応募してください。",
+    "paywallOffer.guide.streamingBody": "AI映画を毎月無料で視聴。自分の作品は応募して公開。",
     "paywallOffer.plans": "クリエイションプラン",
     "paywallOffer.recommended": "おすすめ",
     "paywallOffer.perMonth": "{price} / 月",

@@ -9660,7 +9660,7 @@ export default {
     "paywallOffer.guide.editingBody": "Schneide Clips und ordne eine Sequenz an.",
     "paywallOffer.guide.studio": "Music Studio",
     "paywallOffer.guide.studioBody": "Bau einen Beat und forme deinen Track.",
-    "paywallOffer.guide.streamingBody": "Sieh dir jeden Monat kostenlos KI-Filme an und bewirb dich, um deine eigenen zu zeigen.",
+    "paywallOffer.guide.streamingBody": "Jeden Monat KI-Filme gratis. Bewirb dich mit eigenen.",
     "paywallOffer.plans": "Kreativ-Pläne",
     "paywallOffer.recommended": "Empfohlen",
     "paywallOffer.perMonth": "{price} / Monat",

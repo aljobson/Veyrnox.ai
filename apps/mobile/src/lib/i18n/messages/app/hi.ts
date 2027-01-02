@@ -9659,7 +9659,7 @@ export default {
     "paywallOffer.guide.editingBody": "क्लिप काटें और एक सीक्वेंस बनाएं।",
     "paywallOffer.guide.studio": "Music Studio",
     "paywallOffer.guide.studioBody": "बीट बनाएं और अपने ट्रैक को आकार दें।",
-    "paywallOffer.guide.streamingBody": "हर महीने AI फ़िल्में मुफ़्त देखें और अपनी फ़िल्में दिखाने के लिए आवेदन करें।",
+    "paywallOffer.guide.streamingBody": "हर महीने मुफ़्त AI फ़िल्में देखें। अपनी दिखाने के लिए आवेदन करें।",
     "paywallOffer.plans": "क्रिएशन प्लान",
     "paywallOffer.recommended": "सुझाया गया",
     "paywallOffer.perMonth": "{price} / महीना",

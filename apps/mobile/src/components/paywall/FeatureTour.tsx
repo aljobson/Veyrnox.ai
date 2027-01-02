@@ -100,13 +100,13 @@ const sheets = themedStyles((p, _textSize, scheme) => {
     return {
         tour: { gap: ds.space.sm },
         pager: { direction: 'ltr', flexGrow: 0 },
-        page: { gap: ds.space.md },
+        page: { gap: ds.space.sm },
         frame: { width: '100%', alignSelf: 'center' },
         words: { gap: ds.space.xs, direction: I18nManager.isRTL ? 'rtl' : 'ltr' },
         posters: { aspectRatio: FIRST_RUN_PREVIEW_ASPECT_RATIO, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignContent: 'space-between' },
         poster: { width: '49%', height: '48.5%', aspectRatio: undefined, borderRadius: ds.radius.sm },
         // The row is as tall as a finger needs and gives the empty part back to the layout around it.
-        bars: { direction: 'ltr', flexDirection: 'row', gap: ds.space.sm, marginVertical: -ds.space.md },
+        bars: { direction: 'ltr', flexDirection: 'row', gap: ds.space.sm, marginVertical: -ds.space.lg },
         bar: { flex: 1, height: OFFER.target, justifyContent: 'center' },
         line: { height: ds.space.xs, borderRadius: ds.radius.pill, backgroundColor: c.outline },
         iris: { backgroundColor: featureHue('iris', scheme).ink },
