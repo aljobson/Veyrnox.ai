@@ -142,8 +142,6 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
             if (!next) { pause(); return; }
             // An old link can still work, and then the clip plays by now.
             if (!needsLink()) return;
-            // A player without a file says 0, so 0 is only a place while there is a length.
-            if (evenPaused && (player.currentTime > 0 || player.duration > 0)) follow(player.currentTime);
             waitingFor.current = 'file';
             await player.replaceAsync(next);
             player.currentTime = place.current;
@@ -155,7 +153,7 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
         } finally {
             waitingFor.current = null;
         }
-    }, [player, evenPaused, pause, follow]);
+    }, [player, evenPaused, pause]);
     // `start` plays the file that the player came with. `play` is for a tap, which also gets a new link if that file is lost.
     const start = useCallback(() => { wanted.current = true; player.play(); }, [player]);
     const play = useCallback(() => {
@@ -168,7 +166,7 @@ export function useLastingLink(player: VideoPlayer, renew?: () => Promise<string
         linkAt.current = askedAt ?? Date.now();
         const status = player.addListener('statusChange', (now) => { hasFailed.current ||= now.status === 'error'; void carryOn(); });
         const playing = player.addListener('playingChange', ({ isPlaying }) => { if (evenPaused && isPlaying) wanted.current = false; });
-        const ended = player.addListener('playToEnd', () => { wanted.current = false; place.current = 0; });
+        const ended = player.addListener('playToEnd', () => { wanted.current = false; });
         void carryOn();
         return () => { mounted.current = false; status.remove(); playing.remove(); ended.remove(); };
     }, [player, askedAt, evenPaused, carryOn]);
