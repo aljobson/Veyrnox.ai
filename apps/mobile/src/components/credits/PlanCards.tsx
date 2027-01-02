@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { generationCatalogId, isRecommendedPlan, type DisplayPackage, type Interval } from '../../lib/billing';
+import { generationCatalogId, isRecommendedPlan, recommendedFirst, type DisplayPackage, type Interval } from '../../lib/billing';
 import { cadenceLabel, cadenceSaving, cadenceSavingLine, planName, storePricePerMonth, subscriptionSavingPercent } from '../../lib/creditOffers';
 import { formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
@@ -27,7 +27,7 @@ export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId,
             </Pressable>)}
         </View> : null}
         <View accessibilityRole={readOnly ? undefined : 'radiogroup'} accessibilityLabel={t('credits.subscriptions.title')} style={s.planList}>
-            {plans.filter(p => p.interval === active).map(plan => {
+            {recommendedFirst(plans.filter(p => p.interval === active)).map(plan => {
                 const count = credits.get(generationCatalogId(plan.productId) ?? '');
                 const saving = subscriptionSavingPercent(plan, count, packs), copy = CADENCE_COPY[active];
                 const recommended = isRecommendedPlan(plan), selected = !readOnly && chosenId === plan.id;
@@ -52,11 +52,12 @@ export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId,
                         </View>
                     </View>
                     <StorePrice price={plan.priceString} interval={active} size="title1" />
+                    {/* The day by day steps below the cards explain the trial credits once a plan with a trial is chosen. */}
+                    {trial ? <Text variant="footnote">{chosen?.trialDays ? t('credits.trial.line') : trial}</Text> : null}
                     {monthly ? <Text variant="footnote" tone="secondary">{monthly}</Text> : null}
                     {periodSaving ? <Text variant="footnote" tone="secondary">{periodSaving}</Text> : null}
                     <View style={s.valueBand}><Icon name="sparkleFill" size={16} tint={s.value.color} /><Text variant="callout" tone="primary" style={s.value}>{allowance}</Text></View>
                     {packSaving ? <Text variant="footnote" tone="secondary">{packSaving}</Text> : null}
-                    {trial && readOnly ? <Text variant="footnote">{trial}</Text> : null}
                     <Text variant="footnote" tone="tertiary">{expiry}</Text>
                 </Card>;
             })}
@@ -65,7 +66,7 @@ export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId,
     </View>;
 }
 const sheets = themedStyles(p => ({
-    cadence: { flexDirection: 'row' }, cadenceItem: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center' }, list: { gap: ds.space.md }, planList: { gap: ds.space.md },
+    cadence: { flexDirection: 'row' }, cadenceItem: { flex: 1, minHeight: 44, paddingVertical: ds.space.sm, justifyContent: 'center', alignItems: 'center' }, list: { gap: ds.space.md }, planList: { gap: ds.space.md },
     card: { gap: ds.space.md }, selected: { borderWidth: 2, borderColor: p.accent, backgroundColor: p.bgElevated2 },
     header: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm }, name: { flex: 1 },
     badges: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: ds.space.xs, flexWrap: 'wrap' },

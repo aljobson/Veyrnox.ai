@@ -19,6 +19,7 @@ import { AddFilesDialog } from '../AddFilesDialog';
 import { PromptCount, PromptOver, promptUse } from '../PromptCount';
 import { SpeechSongNudge } from '../SpeechSongNudge';
 import { MusicDraftConflict } from '../music/MusicDraftConflict';
+import { MusicOrderNotice } from '../music/MusicOrderNotice';
 import { MusicSunoControls } from '../music/MusicSunoControls';
 import { capSunoText, sunoLimit } from '../music/musicSunoForm';
 import { useState } from 'react';
@@ -49,10 +50,12 @@ function OutputFact({ children, title }) {
 function ChatSunoComposer({ media, prompt, onPrompt }) {
   const guard = usePaidPress();
   const { t, locale } = useI18n();
-  const { model, availableModels, offerId, selectOffer, customMode, setCustom, custom, controls, updateControl, updateDraft, quote, busy, error, action, canAct, promptMax, loading, reload } = media;
+  const { model, availableModels, offerId, selectOffer, customMode, setCustom, custom, controls, updateControl, updateDraft, quote, order, busy, error, action, canAct, promptMax, loading, reload } = media;
   const [controlsOpen, setControlsOpen] = useState(false);
+  const orderNotice = <MusicOrderNotice heading="h2" order={order} busy={Boolean(busy)} onSend={action} />;
+  if (order.lost) return <div className="px-3 pb-4">{orderNotice}</div>;
   if (loading) return <div aria-busy="true" className="space-y-3 px-3 py-4"><div className="vx-shimmer h-11 rounded-xl bg-vx-base"/><p className="text-sm text-vx-fg-muted">{t('app.music.suno.loadingPolicy')}</p></div>;
-  if (error && !model) return <section role="alert" className="border-t border-vx-danger/30 bg-vx-danger/[0.06] px-3 py-3 text-sm text-vx-danger"><p>{tOr(t, `app.music.suno.err.${media.errorCode}`, error)}</p><button type="button" onClick={reload} className="mt-3 min-h-11 rounded-full border border-vx-danger px-4 font-bold">{t('app.music.suno.retry')}</button></section>;
+  if (!model && (error || !availableModels.length)) return <section role="alert" className="border-t border-vx-danger/30 bg-vx-danger/[0.06] px-3 py-3 text-sm text-vx-danger"><p>{tOr(t, `app.music.suno.err.${media.errorCode || 'unknown'}`, error)}</p><button type="button" onClick={reload} className="mt-3 min-h-11 rounded-full border border-vx-danger px-4 font-bold">{t('app.music.suno.retry')}</button></section>;
   const titleMax = sunoLimit(model, 'title');
   const lyricsMax = sunoLimit(model, 'lyrics');
   const briefMax = customMode ? sunoLimit(model, 'styles') : promptMax;
@@ -111,6 +114,7 @@ function ChatSunoComposer({ media, prompt, onPrompt }) {
       {custom.notice ? <p role="status" className="border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{t(`app.music.suno.${custom.notice}`)}</p> : null}
       {custom.previousText ? <div className="border-t border-vx-border px-3 py-2"><button type="button" onClick={custom.copyPreviousText} className="min-h-10 rounded-full border border-vx-accent px-4 text-xs font-bold">{t('app.music.suno.copyPreviousText')}</button></div> : null}
       {error ? <p role="alert" className="border-t border-vx-danger/30 bg-vx-danger/[0.06] px-3 py-2 text-sm text-vx-danger">{errorCopy}</p> : null}
+      {order.notSent ? <div className="px-3 pb-3">{orderNotice}</div> : null}
     </fieldset>
   );
 }

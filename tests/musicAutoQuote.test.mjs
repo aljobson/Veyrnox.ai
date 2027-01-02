@@ -26,7 +26,7 @@ test('a press needing a price quotes only; a later press confirms at equal or di
   assert.equal(pressDecision({ pendingConfirmation: {}, accountMatches: false }), 'wait');
   assert.equal(pressDecision({ pendingConfirmation: {}, busy: 'confirming' }), 'wait');
 });
-function serverHarness(guardConfirmation = true, { keepStorage = false } = {}) {
+function serverHarness({ keepStorage = false } = {}) {
   // Each test is a fresh browser tab unless it is simulating a reload of the same tab.
   if (!keepStorage) {
     // Every Node version gets the same in-memory tab storage a browser provides.
@@ -46,12 +46,13 @@ function serverHarness(guardConfirmation = true, { keepStorage = false } = {}) {
     '../../_lib/gateway': { makeIdempotencyKey: () => `key-${++keys}`, notifyBalanceChanged() {}, gatewayFetch: async (path, options) => {
       if (path === '/music/entitlements') return { available: true, balance: 100 };
       if (path === '/music/generation-quotes') { posts.push({ path }); return quote; }
+      if (path === '/music/generations/done') return { id: 'done', state: 'succeeded', candidates: [{ id: 'a', state: 'ready' }] };
       posts.push({ path, ...JSON.parse(options.body) });
       if (outcome instanceof Error) throw outcome;
       return outcome;
     } },
   });
-  const render = () => harness.render(() => useMusicServerState({ active: false, guardConfirmation }));
+  const render = () => harness.render(() => useMusicServerState({ active: false }));
   return { render, posts, quote, setOutcome: value => { outcome = value; }, account: value => { userId = value; }, get celebrations() { return celebrations; } };
 }
 for (const code of ['network_error', 'gateway_error', 'pair_acceptance_unknown']) test(`${code}: reload, expiry and clearQuote preserve the exact confirm key`, async () => {
@@ -69,7 +70,8 @@ for (const code of ['network_error', 'gateway_error', 'pair_acceptance_unknown']
   assert.deepEqual(h.render().pendingConfirmation, pending);
   assert.equal(h.posts.filter(p => p.path === '/music/generation-quotes').length, 1);
 });
-test('null/truncated success is unknown and never celebrates; a valid retry settles', async () => {
+test('null/truncated success is unknown and never celebrates; a valid retry settles and brings the finished song', async t => {
+  let readProgress; globalThis.window = { setTimeout(fn) { readProgress = fn; }, clearTimeout() {} }; t.after(() => { delete globalThis.window; });
   const h = serverHarness(); await h.render().reviewQuote({ mode: 'simple' });
   h.setOutcome(null); await h.render().confirmQuote();
   assert.equal(h.celebrations, 0); assert.equal(h.render().generations.length, 0); assert.ok(h.render().pendingConfirmation);
@@ -81,13 +83,7 @@ test('null/truncated success is unknown and never celebrates; a valid retry sett
   h.setOutcome({ generation_id: 'done', balance_after: 82, state: 'succeeded' }); await h.render().confirmQuote();
   assert.equal(h.celebrations, 1); assert.equal(h.render().pendingConfirmation, null);
   const posts = h.posts.filter(p => p.path === '/music/generations'); assert.equal(posts[0].idempotency_key, posts[1].idempotency_key);
-});
-test('default Chat contract still drops quote and key after ambiguous failure and clearQuote', async () => {
-  const h = serverHarness(false); await h.render().reviewQuote({});
-  h.setOutcome(Object.assign(Error('network'), { code: 'network_error' })); await h.render().confirmQuote();
-  assert.equal(h.render().pendingConfirmation, null); h.render().clearQuote(); assert.equal(h.render().quote, null);
-  await h.render().reviewQuote({}); await h.render().confirmQuote();
-  const posts = h.posts.filter(p => p.path === '/music/generations'); assert.notEqual(posts[0].idempotency_key, posts[1].idempotency_key);
+  await readProgress(); assert.equal(h.render().generations[0].candidates[0].state, 'ready');
 });
 test('account_changed after dispatch retains pending and refuses another account or signed out retry', async () => {
   const h = serverHarness(); await h.render().reviewQuote({});
@@ -162,12 +158,6 @@ test('unstructured and 5xx errors cannot masquerade as definitive rejection', as
     assert.ok(h.render().pendingConfirmation); assert.equal(h.render().quote.quote_id, 'q1');
   }
 });
-test('default mode also rejects null receipts without celebration and preserves the retry key', async () => {
-  const h = serverHarness(false); await h.render().reviewQuote({}); h.setOutcome(null); await h.render().confirmQuote();
-  assert.equal(h.celebrations, 0); assert.equal(h.render().errorCode, 'receipt_unknown'); assert.equal(h.render().pendingConfirmation, null);
-  h.setOutcome({ generation_id: 'done', balance_after: 82, state: 'succeeded' }); await h.render().confirmQuote();
-  const posts = h.posts.filter(p => p.path === '/music/generations'); assert.equal(posts[0].idempotency_key, posts[1].idempotency_key);
-});
 test('double presses share one in-flight confirmation; explicit abandon releases the guard', async () => {
   const h = serverHarness(); await h.render().reviewQuote({}); let resolve;
   h.setOutcome(new Promise(done => { resolve = done; }));
@@ -219,13 +209,13 @@ test('a page reload restores the unknown confirmation, so the retry reuses its q
   const previous = globalThis.sessionStorage;
   globalThis.sessionStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
   try {
-    const first = serverHarness(true, { keepStorage: true });
+    const first = serverHarness({ keepStorage: true });
     await first.render().reviewQuote({ mode: 'simple' });
     first.setOutcome(Object.assign(Error('network_error'), { code: 'network_error' }));
     await first.render().confirmQuote();
     const sent = first.posts.find(p => p.path === '/music/generations');
     assert.ok(store.has(confirmation.MUSIC_PENDING_KEY), 'the unresolved confirmation is kept for the next page load');
-    const reloaded = serverHarness(true, { keepStorage: true });
+    const reloaded = serverHarness({ keepStorage: true });
     reloaded.render(); await new Promise(resolve => setTimeout(resolve, 0)); reloaded.render();
     assert.equal(reloaded.render().pendingConfirmation?.key, sent.idempotency_key);
     assert.equal(reloaded.render().quote?.quote_id, 'q1');
@@ -246,7 +236,7 @@ test('if the retry record cannot be saved, no paid request is sent', async () =>
   const previous = globalThis.sessionStorage;
   globalThis.sessionStorage = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem() {} };
   try {
-    const h = serverHarness(true, { keepStorage: true });
+    const h = serverHarness({ keepStorage: true });
     await h.render().reviewQuote({ mode: 'simple' });
     h.setOutcome({ generation_id: 'never', balance_after: 82, state: 'queued' });
     assert.equal(await h.render().confirmQuote(), null);
