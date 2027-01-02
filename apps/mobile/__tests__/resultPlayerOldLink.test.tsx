@@ -79,7 +79,7 @@ function mockMakePlayer(url: string) {
         generateThumbnailsAsync: async () => [{}],
         addListener: (name: string, fn: (event: any) => void) => { (listeners[name] ??= []).push(fn); return { remove: () => { listeners[name] = listeners[name].filter((other) => other !== fn); } }; },
     };
-    void Promise.resolve().then(() => {
+    void fileArrives.then(() => {
         if (file !== 'coming') return;
         file = fileFails || !linkWorks() ? 'failing' : 'works';
         if (file === 'works') { settle(); return; }
@@ -282,10 +282,10 @@ describe.each(waits)('while %s', (_wait, slow, start) => {
     });
 });
 
-test('a new link that arrives after the app is left is not used', async () => {
+test('a new link that arrives after the app is left is not used, also when iOS has dropped the file', async () => {
     await open(); leaveOpenFor(60 * MINUTE_MS);
     const arrive = slowLink(); await playFrom(LATER_S); const before = mockPlayer.url;
-    await act(async () => background('background')); await arrive();
+    await act(async () => background('background')); await act(async () => mockPlayer.loseFile()); await arrive();
     expect(mockPlayer.url).toBe(before);
 });
 
@@ -336,7 +336,7 @@ describe.each([
     });
 });
 
-const onCanvas = (kind: 'video' | 'audio', media: object = { jobId: 'job-7' }) => {
+const onCanvas = (kind: 'video' | 'audio' | 'image', media: object = { jobId: 'job-7' }) => {
     const show = (active: boolean) => act(async () => root.render(<Preview active={active} node={{ id: 'tile', title: 'Clip', type: kind, body: '', x: 0, y: 0, media: { kind, ...media } }} />));
     // A video has the phone's own controls, which the page does not hear from. A song has a button.
     const tap = (song: string, video: () => void) => () => (kind === 'audio' ? press((p) => p.accessibilityLabel === t(song)) : act(async () => video()));
@@ -356,15 +356,28 @@ describe.each([
         isPlayingAt(20); expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
     });
 
-    test('plays when the old file fails before the new link arrives', async () => {
-        leaveOpenFor(60 * MINUTE_MS); const arrive = slowLink(); await canvas.start(); await aMomentLater(); expect(offersRetry()).toBe(false);
-        await arrive(); await watch(5); isPlayingAt(5);
+    test('says that it is loading, and has no player, until the new link arrives', async () => {
+        leaveOpenFor(60 * MINUTE_MS); const arrive = slowLink(); await canvas.start(); await aMomentLater(); expect(says(t('canvas.loading'))).toBe(true);
+        await canvas.stop(); await canvas.start(); expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
+        await arrive(); expect(says(t('canvas.loading'))).toBe(false); await watch(5); isPlayingAt(5);
+    });
+
+    test('starts at once while its link is new, and asks again only when it is started on an old one', async () => {
+        leaveOpenFor(11 * MINUTE_MS); await canvas.start(); await watch(5); isPlayingAt(5); expect(mockApi.getAsset).toHaveBeenCalledTimes(1);
+        leaveOpenFor(MINUTE_MS + 1); await watch(1); await canvas.stop(); expect(mockApi.getAsset).toHaveBeenCalledTimes(1);
+        await canvas.start(); expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
+        await canvas.stop(); await canvas.start(); await watch(5); isPlayingAt(5); expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
     });
 
     test('plays on when the link runs out on the way, counting from when the board was opened', async () => {
         leaveOpenFor(10 * MINUTE_MS); await canvas.start(); await watch(5); expect(mockApi.getAsset).toHaveBeenCalledTimes(1);
         leaveOpenFor(6 * MINUTE_MS); await watch(HELD_S); await watch(20);
         isPlayingAt(HELD_S + 20); if (kind === 'audio') expect(says('0:31')).toBe(true);
+    });
+
+    test('does not ask again when the connection is slow on its new link', async () => {
+        await canvas.start(); leaveOpenFor(16 * MINUTE_MS); await watch(HELD_S); await watch(5); expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
+        await act(async () => mockPlayer.dropLoaded()); expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
     });
 
     test('plays on after a long pause', async () => {
@@ -407,29 +420,22 @@ describe.each([
     test.each([
         ['comes', () => asset()], ['cannot be had', () => { throw new ApiError(502, 'upstream_error'); }],
     ])('plays on from an old link that still works when the new one %s', async (_what, answer) => {
-        leaveOpenFor(13 * MINUTE_MS); const arrive = slowLink(answer); await canvas.start(); await watch(5); const before = mockPlayer.url; expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
-        await arrive(); isPlayingAt(5); expect(mockPlayer.url).toBe(before);
+        await canvas.start(); await watch(5); leaveOpenFor(13 * MINUTE_MS); const arrive = slowLink(answer), before = mockPlayer.url;
+        await act(async () => mockPlayer.dropLoaded()); expect(mockApi.getAsset).toHaveBeenCalledTimes(2); await watch(5);
+        await arrive(); isPlayingAt(10); expect(mockPlayer.url).toBe(before);
     });
 
     test('is left alone when the new link arrives after it was stopped', async () => {
-        leaveOpenFor(60 * MINUTE_MS); const arrive = slowLink(); await canvas.start(); const before = mockPlayer.url; expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
+        await canvas.start(); leaveOpenFor(60 * MINUTE_MS); const arrive = slowLink(), before = mockPlayer.url; await watch(HELD_S); expect(mockApi.getAsset).toHaveBeenCalledTimes(2);
         await canvas.stop(); await arrive();
         expect(mockPlayer.url).toBe(before);
     });
 });
 
-describe.each(['loading', 'error'] as const)('a Canvas video started on an old link, where the player stops as "%s"', (how) => {
-    const canvas = onCanvas('video');
-    beforeEach(async () => { stopsAs = how; await canvas.open(); leaveOpenFor(60 * MINUTE_MS); });
-
-    test.each([['link', slowLink], ['file', slowFile]])('stays paused when it is paused before its first picture, while the new %s is on its way', async (_what, slow) => {
-        const arrive = slow(); await canvas.start(); await canvas.pause(); await arrive();
-        expect(mockPlayer.playing).toBe(false); await canvas.play(); await watch(5); isPlayingAt(5);
-    });
-
-    test('plays when the old file fails while the new file is on its way', async () => {
-        const arrive = slowFile(); await canvas.start(); await aMomentLater(); await arrive(); await watch(5); isPlayingAt(5);
-    });
+test('a Canvas video that is paused before its first picture stays paused', async () => {
+    const canvas = onCanvas('video'); await canvas.open(); leaveOpenFor(60 * MINUTE_MS);
+    const arrive = slowFile(); await canvas.start(); await canvas.pause(); await arrive();
+    expect(mockPlayer.playing).toBe(false); await canvas.play(); await watch(5); isPlayingAt(5);
 });
 
 test('a Canvas video that was paused and moved with the phone\'s own controls plays from there', async () => {
@@ -447,9 +453,20 @@ test('a Canvas song that stopped on a lost connection plays on from Play after i
     leaveOpenFor(60 * MINUTE_MS); isOffline = false; await canvas.play(); await watch(5); isPlayingAt(HELD_S + 5);
 });
 
+test('a Canvas song that the phone itself has paused stays paused when its file is lost', async () => {
+    const canvas = onCanvas('audio'); await canvas.open(); await canvas.start(); await canvas.pause(); await canvas.play(); await watch(5);
+    await act(async () => mockPlayer.pause()); leaveOpenFor(60 * MINUTE_MS); await act(async () => mockPlayer.loseFile()); expect(mockPlayer.asked).toBe(false);
+    await canvas.play(); isPlayingAt(5);
+});
+
 test('a Canvas video taken back to the very start plays from there, also when its second link has run out', async () => {
     const canvas = onCanvas('video'); await canvas.open(); await canvas.start(); leaveOpenFor(16 * MINUTE_MS); await watch(HELD_S); await watch(20); await canvas.pause();
     leaveOpenFor(60 * MINUTE_MS); await act(async () => { mockPlayer.currentTime = 0; }); await canvas.play(); isPlayingAt(0);
+});
+
+test('a picture on Canvas is left as it is when it comes back on an old link', async () => {
+    const canvas = onCanvas('image'); await canvas.open(); leaveOpenFor(60 * MINUTE_MS); await canvas.start();
+    expect(says(t('canvas.loading'))).toBe(false); expect(mockApi.getAsset).toHaveBeenCalledTimes(1);
 });
 
 test('a Canvas file that comes with the app and does not load is offered again', async () => {

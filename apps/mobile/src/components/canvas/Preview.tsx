@@ -7,7 +7,7 @@ import { useVideoPlayer, VideoView, type VideoThumbnail } from 'expo-video';
 import { useAuth } from '../../auth/AuthProvider';
 import { mediaApi } from '../../lib/media';
 import type { Tile } from '../../lib/canvasV2';
-import { isAtEnd, useLastingLink, useProgress } from '../InlineMedia';
+import { isAtEnd, isOldLink, useLastingLink, useProgress } from '../InlineMedia';
 import { Key, ui } from './Controls';
 import { resource } from '../../lib/canvasExample';
 
@@ -48,12 +48,12 @@ function useClip({ url, askedAt, renew, fail }: Clip, active: boolean) {
     const p = useVideoPlayer(url, (player) => {
         player.timeUpdateEventInterval = 0.5;
     });
-    const { failed, start, play, pause, seek, follow } = useLastingLink(p, renew, { askedAt, evenPaused: true });
+    const { failed, play, pause, seek, follow } = useLastingLink(p, renew, { askedAt, evenPaused: true });
     const { position, duration } = useProgress(p, follow);
     useEffect(() => {
-        if (active) start();
-        else pause();
-    }, [active, start, pause]);
+        if (active) p.play();
+        else p.pause();
+    }, [active, p]);
     useEffect(() => {
         if (failed) fail();
     }, [failed, fail]);
@@ -122,10 +122,16 @@ function Movie({ active, ...clip }: Clip & { active: boolean }) {
 }
 export function Preview({ node, active = false }: { node: Tile; active?: boolean }) {
     const [attempt, retry] = useState(0),
-        [broken, setBroken] = useState(false);
+        [broken, setBroken] = useState(false),
+        [started, setStarted] = useState(active);
     const m = node.media,
         source = useSource(m, attempt),
         url = source.url;
+    // iOS forgets to play when the first file of a player fails, so a clip that starts on an old link waits for a new one.
+    if (active !== started) {
+        setStarted(active);
+        if (active && m?.kind !== 'image' && isOldLink(source.askedAt)) retry((a) => a + 1);
+    }
     if (!m)
         return (
             <Text numberOfLines={4} style={[ui.hint, { padding: 14 }]}>
