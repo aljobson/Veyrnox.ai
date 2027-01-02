@@ -677,7 +677,7 @@ export default {
   "account.scamorfraud": "骗局或欺诈",
   "account.sexualcontentinvolvingaminor": "涉及未成年人的色情内容",
   "account.signOutConfirm": "退出 Veyrnox.ai？",
-  "account.signOutLoses": "部分作品仅保存在这部手机上，例如草稿和 Canvas 画板。退出登录会将其删除。",
+  "account.signOutLoses": "部分作品仅保存在这部手机上，例如草稿和 Canvas 画板。退出登录会将其删除。编辑器项目也会失去你从这部手机添加的视频和其他文件。素材库中的作品会保留在你的账户中。",
   "account.somethingelse": "其他问题",
   "account.stay": "保留我的套餐 — {price}，享受 {cycles} 次续订的八五折优惠",
   "account.stayCancelled": "优惠已取消。你当前的套餐未改变。",

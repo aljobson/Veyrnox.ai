@@ -702,7 +702,7 @@ export default {
   "account.scamorfraud": "خداع أو احتيال",
   "account.sexualcontentinvolvingaminor": "محتوى جنسي يتضمن قاصرًا",
   "account.signOutConfirm": "تسجيل الخروج من Veyrnox.ai؟",
-  "account.signOutLoses": "بعض أعمالك محفوظة على هذا الهاتف فقط، مثل المسودات ولوحات Canvas. تسجيل الخروج يحذفها.",
+  "account.signOutLoses": "بعض أعمالك محفوظة على هذا الهاتف فقط، مثل المسودات ولوحات Canvas. تسجيل الخروج يحذفها. كما أن مشاريع المحرر ستفقد مقاطع الفيديو والملفات الأخرى التي أضفتها من هذا الهاتف. أما الأعمال الموجودة في مكتبتك فتبقى في حسابك.",
   "account.somethingelse": "شيء آخر",
   "account.stay": "الاحتفاظ بخطتي — {price}، خصم 15% لمدة {cycles} من التجديدات",
   "account.stayCancelled": "أُلغي العرض. لم تتغير خطتك الحالية.",
