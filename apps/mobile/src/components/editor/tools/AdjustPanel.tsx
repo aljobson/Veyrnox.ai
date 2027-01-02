@@ -53,7 +53,7 @@ export function AdjustPanel({ timeline, selection, selected, selectedMedia, sele
                 label={t('editor.fadeout')} value={(selected as Clip).fadeOut ?? 0} min={0} max={selected.len} step={1} suffix={t('editor.frames')} onChange={(fadeOut) => patchSelected({
                 fadeOut })} /><Stepper label={t('editor.pan')} value={(selected as Clip).pan ?? 0} min={-1} max={1} step={0.1} onChange={(pan) => patchSelected({ pan })} /></> : null}
             {selection.track !== 'text' && audioActions ?
-                <AudioSettingsSection clip={selected as Clip} media={selectedMedia} track={selection.track} actions={audioActions} /> : null}
+                <AudioSettingsSection clip={selected as Clip} media={selectedMedia} actions={audioActions} /> : null}
             {selection.track === 'video' ? <>{motionActions ? <TransformQuickActions clip={selected as Clip} actions={motionActions} /> : null}<View style={styles.choices}><Choice label={t('editor.contain')} selected={((selected as Clip).fit ??
                 'contain') === 'contain'} onPress={() => patchSelected({ fit: 'contain' })} /><Choice label={t('editor.cover')} selected={(selected as Clip).fit === 'cover'} onPress={() =>
                     patchSelected({ fit: 'cover' })} /></View></> : null}

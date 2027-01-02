@@ -31,7 +31,7 @@ export function EditorCleanVoiceSheet({ visible, clip, available, actions, onClo
     const apply = () => {
         if (!available || !clip) return;
         const current = { ...AUDIO_DEFAULTS, ...clip.audioProcessing };
-        actions.patch({ audioProcessing: {
+        actions.apply({ audioProcessing: {
             ...current,
             noiseReduction: enabled ? strength : 0,
             gateDb: enabled ? -42 : AUDIO_DEFAULTS.gateDb,

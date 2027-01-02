@@ -9,8 +9,8 @@ import { captionTextEdit, treatAsCaptions, importCaptionText, captionExport, wor
     transcriptCorrect, lyricsAlign, captionStyleAll, captionsLook, captionsPlace, captionsPreset, captionsWords, type CaptionLook, type CaptionResult, type TranscriptSelection } from '../../../lib/editorCaptionEdit';
 import type { CaptionPreset } from '../../../lib/editorCaptionPresets';
 import { captionMerge, captionSplit, captionsCase, captionsRegroup, captionsWithoutPunctuation, type CaptionCase } from '../../../lib/editorCaptionShape';
-export function useCaptionActions({ timeline, selection, applyTimeline, setProblem, setSelection, setSelections, frameStore, beginImport, currentDocument, getEpoch }: {
-    timeline: Timeline; selection: Selection | null; applyTimeline(tl: Timeline): boolean; setProblem(message: string | null): void;
+export function useCaptionActions({ timeline, selection, applyTimeline, setProblem, note, setSelection, setSelections, frameStore, beginImport, currentDocument, getEpoch }: {
+    timeline: Timeline; selection: Selection | null; applyTimeline(tl: Timeline): boolean; setProblem(message: string | null): void; note(message: string): void;
     setSelection(next: Selection | null): void; setSelections(next: Selection[]): void; frameStore: FrameStore;
     beginImport(): { valid(): boolean; end(): void } | null; currentDocument(): ProjectDocument | null; getEpoch(): number;
 }) {
@@ -61,7 +61,7 @@ export function useCaptionActions({ timeline, selection, applyTimeline, setProbl
             const result = importCaptionText(current(), file.text, file.name);
             if (!live() || !commit(result) || !('timeline' in result)) return;
             const cue = result.timeline.text.at(-1); if (cue) select(cue.id, cue.start);
-            setProblem(plural('editorCaptionTools.added', result.count ?? 0));
+            note(plural('editorCaptionTools.added', result.count ?? 0));
         }),
         word: (index: number, key: 'start' | 'len', frames: number) => selection?.track === 'text'
             && commit(wordEdit(current(), selection.id, index, key, frames)),
