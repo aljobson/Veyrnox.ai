@@ -4,47 +4,49 @@ import { AppState, Pressable, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { VideoView, useVideoPlayer, type VideoPlayer, type VideoThumbnail } from 'expo-video';
 import { Image } from 'expo-image';
-import { Icon, themedStyles, useThemedStyles } from './ui';
+import { Icon, Text, themedStyles, useThemedStyles } from './ui';
 import { ds } from '../theme';
 import { t } from '../lib/i18n';
 import { AudioSeekBar } from './AudioSeekBar';
 import { SongCover } from './library/MediaTape';
 import { claimAudioFocus, releaseAudioFocus } from '../lib/audioFocus';
+import { useAnnouncement } from '../lib/useAnnouncement';
 
-export function InlineMedia({ url, label, audio = false, onReady, autoplay = false }: { url: string; label: string; audio?: boolean; onReady?: () => void; autoplay?: boolean }) {
+/** `renew` asks for a new link to the same file, or null if it should no longer play. */
+export function InlineMedia({ url, label, audio = false, onReady, autoplay = false, renew }: { url: string; label: string; audio?: boolean; onReady?: () => void; autoplay?: boolean; renew?: () => Promise<string | null> }) {
     const styles = useThemedStyles(sheets);
     const started = useRef(false);
     const autoplayConsumed = useRef(false);
     const focusId = useRef(Symbol('inline-media')).current;
     const [playing, setPlaying] = useState(false);
     const player = useVideoPlayer(url, instance => { instance.muted = true; instance.loop = false; instance.timeUpdateEventInterval = 0.5; });
+    const { play: start, pause, seek, follow, wanted, failed } = useLastingLink(player, focusId, renew);
+    // Any start uses up autoplay, or a file that loads after the person has left would play by itself.
+    const play = useCallback(() => { autoplayConsumed.current = true; start(); }, [start]);
+    useAnnouncement(failed ? t('common.error') : null);
     useEffect(() => {
         if (player.status === 'readyToPlay') onReady?.();
         const ready = player.addListener('statusChange', ({ status }) => {
             if (status !== 'readyToPlay') return;
             onReady?.();
-            if (autoplay && !autoplayConsumed.current) {
-                autoplayConsumed.current = true;
-                player.play();
-            }
+            if (autoplay && !autoplayConsumed.current) play();
         });
         return () => ready.remove();
-    }, [autoplay, player, onReady]);
+    }, [autoplay, player, onReady, play]);
     useEffect(() => {
         if (!autoplay || autoplayConsumed.current || player.status !== 'readyToPlay') return;
-        autoplayConsumed.current = true;
-        player.play();
-    }, [autoplay, player, player.status]);
+        play();
+    }, [autoplay, player, player.status, play]);
     useEffect(() => {
         // User controls remain authoritative after the one-shot Ready-card intent is consumed.
         const playingListener = player.addListener('playingChange', ({ isPlaying }) => {
             setPlaying(isPlaying);
-            if (isPlaying) claimAudioFocus(focusId, () => player.pause()); else releaseAudioFocus(focusId);
+            if (isPlaying) claimAudioFocus(focusId, pause); else if (!wanted.current) releaseAudioFocus(focusId);
             if (isPlaying && !started.current) { started.current = true; player.muted = false; }
         });
-        const state = AppState.addEventListener('change', value => { if (value !== 'active') player.pause(); });
+        const state = AppState.addEventListener('change', value => { if (value !== 'active') pause(); });
         return () => { releaseAudioFocus(focusId); playingListener.remove(); state.remove(); };
-    }, [player, focusId]);
+    }, [player, focusId, pause, wanted]);
     // A clip that fades in or out rests on a black frame before play and after the end, so a frame from
     // just inside it stands in at those two moments. Taken from this player: no second download.
     const [poster, setPoster] = useState<VideoThumbnail | null>(null);
@@ -64,14 +66,20 @@ export function InlineMedia({ url, label, audio = false, onReady, autoplay = fal
         return () => { live = false; status.remove(); ended.remove(); };
     }, [player, audio]);
     useEffect(() => { if (playing) setResting(false); }, [playing]);
-    useFocusEffect(useCallback(() => () => { player.pause(); }, [player]));
+    useFocusEffect(useCallback(() => pause, [pause]));
+    const controls = (
+        <>
+            <AudioControls player={player} playing={playing} label={label} follow={follow} onPlay={play} onPause={pause} onSeek={seek} />
+            {failed ? <Text variant="body" tone="danger" accessibilityLiveRegion="polite">{t('common.error')}</Text> : null}
+        </>
+    );
     // iOS 26 draws nothing for native controls on an audio-only item, so audio gets its own controls
     // on the same player. The view stays mounted (out of sight) so playback is unchanged.
     if (audio) return (
         <View style={styles.deck}>
             <View style={styles.songTile}><SongCover /></View>
             <VideoView player={player} nativeControls={false} style={styles.hidden} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" />
-            <AudioControls player={player} playing={playing} label={label} />
+            {controls}
         </View>
     );
     const view = <VideoView player={player} nativeControls={false} contentFit="contain" accessibilityLabel={rawText(label)} style={styles.media} />;
@@ -80,37 +88,98 @@ export function InlineMedia({ url, label, audio = false, onReady, autoplay = fal
             <View style={styles.frame}>
             {view}
             {poster && resting && !playing ? (
-                <Pressable testID="inline-media-poster" accessibilityRole="button" accessibilityLabel={rawText(label)} onPress={() => { if (player.currentTime >= player.duration - 0.05) player.currentTime = 0; player.play(); }} style={styles.poster}>
+                <Pressable testID="inline-media-poster" accessibilityRole="button" accessibilityLabel={rawText(label)} onPress={() => { if (isAtEnd(player.currentTime, player.duration)) seek(0); play(); }} style={styles.poster}>
                     <Image source={poster} contentFit="contain" style={styles.fill} />
                     <View style={styles.play}><Icon name="playFill" tone="primary" /></View>
                 </Pressable>
             ) : null}
             </View>
-            <AudioControls player={player} playing={playing} label={label} />
+            {controls}
         </View>
     );
 }
 const POSTER_AT_S = 0.5;
 export const MEDIA_HEIGHT = 260;
-function AudioControls({ player, playing, label }: { player: VideoPlayer; playing: boolean; label: string }) {
+const isAtEnd = (time: number, length: number) => length > 0 && time >= length - 0.05;
+// A file link lasts 15 minutes, and counts as old a little before that.
+const LINK_MS = 12 * 60_000;
+// With an old link the player plays what it already holds, then iOS stops as "loading" for good and Android fails.
+// A player that should be playing is then given a new link and carries on from the same place.
+function useLastingLink(player: VideoPlayer, focusId: symbol, renew?: () => Promise<string | null>) {
+    const [failed, setFailed] = useState(false);
+    const wanted = useRef(false), linkAt = useRef(0), waitingFor = useRef<'link' | 'file' | null>(null);
+    // Where Play starts from, kept here because a player that loses its file forgets it.
+    const place = useRef(0);
+    const ask = useRef(renew);
+    ask.current = renew;
+    const pause = useCallback(() => { wanted.current = false; player.pause(); }, [player]);
+    const seek = useCallback((to: number) => { place.current = to; player.currentTime = to; }, [player]);
+    // Takes the player's time and gives back the time to show. A file that is lost or still on its way does not move the place.
+    const follow = useCallback((time: number) => {
+        if (waitingFor.current === 'file' || !Number.isFinite(time)) return place.current;
+        place.current = isAtEnd(time, player.duration) ? 0 : time;
+        return time;
+    }, [player]);
+    const carryOn = useCallback(async (tapped = false) => {
+        if (!ask.current || !wanted.current || waitingFor.current) return;
+        const giveUp = () => { pause(); setFailed(true); };
+        const { status, duration } = player;
+        // On iOS a player that has lost its file can still claim to be ready, but then it has no length.
+        const hasNoFile = status === 'error' || (status !== 'loading' && !(duration > 0));
+        const isOld = Date.now() - linkAt.current > LINK_MS;
+        const needsLink = isOld ? hasNoFile || status === 'loading' : hasNoFile && tapped;
+        if (!needsLink) { if (status === 'error') giveUp(); return; }
+        waitingFor.current = 'link';
+        try {
+            const next = await ask.current();
+            if (!wanted.current) return;
+            if (!next) { pause(); return; }
+            waitingFor.current = 'file';
+            await player.replaceAsync(next);
+            player.currentTime = place.current;
+            linkAt.current = Date.now();
+            if (wanted.current) player.play();
+        } catch {
+            if (wanted.current) giveUp();
+        } finally {
+            waitingFor.current = null;
+        }
+    }, [player, pause]);
+    const play = useCallback(() => {
+        wanted.current = true;
+        setFailed(false);
+        claimAudioFocus(focusId, pause);
+        player.play();
+        void carryOn(true);
+    }, [player, focusId, pause, carryOn]);
+    useEffect(() => {
+        linkAt.current = Date.now();
+        const status = player.addListener('statusChange', () => void carryOn());
+        const ended = player.addListener('playToEnd', () => { wanted.current = false; });
+        return () => { status.remove(); ended.remove(); };
+    }, [player, carryOn]);
+    return { play, pause, seek, follow, wanted, failed };
+}
+function AudioControls({ player, playing, label, follow, onPlay, onPause, onSeek }: { player: VideoPlayer; playing: boolean; label: string; follow: (time: number) => number; onPlay: () => void; onPause: () => void; onSeek: (to: number) => void }) {
     const styles = useThemedStyles(sheets);
     const [position, setPosition] = useState(0);
     const [duration, setDuration] = useState(0);
     useEffect(() => {
-        const time = player.addListener('timeUpdate', ({ currentTime }) => { setPosition(currentTime); setDuration(player.duration); });
-        const loaded = player.addListener('sourceLoad', ({ duration: length }) => setDuration(length));
+        // A player that has lost its file has no length either, so the bar keeps the last one.
+        const time = player.addListener('timeUpdate', ({ currentTime }) => { setPosition(follow(currentTime)); if (player.duration > 0) setDuration(player.duration); });
+        const loaded = player.addListener('sourceLoad', ({ duration: length }) => { if (length > 0) setDuration(length); });
         const ended = player.addListener('playToEnd', () => setPosition(player.duration));
         return () => { time.remove(); loaded.remove(); ended.remove(); };
-    }, [player]);
+    }, [player, follow]);
     const seek = (to: number) => {
         const next = Math.min(Math.max(0, to), duration > 0 ? duration : 0);
-        player.currentTime = next;
+        onSeek(next);
         setPosition(next);
     };
     const toggle = () => {
-        if (playing) { player.pause(); return; }
-        if (duration > 0 && player.currentTime >= duration - 0.05) seek(0);
-        player.play();
+        if (playing) { onPause(); return; }
+        if (isAtEnd(player.currentTime, duration)) seek(0);
+        onPlay();
     };
     return (
         <View style={styles.controls}>
