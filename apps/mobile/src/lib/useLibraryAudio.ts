@@ -26,11 +26,10 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
     const pending = useRef<string | null>(null);
     // Serialize native replacements: a late completion must never overwrite the newer source.
     const replacements = useRef<Promise<void>>(Promise.resolve());
-    const { begin, play, pause, seek: moveTo, follow, wanted, failed } = useLastingLink(player, async () => {
+    const { playNewFile, play, pause, seek: moveTo, follow, wanted, failed } = useLastingLink(player, async () => {
         const id = current.current.loaded;
         if (!id) return null;
-        const link = await links.request(id, true);
-        // The player gives up on an error, and the song goes back to Play.
+        const link = await links.request(id, { fresh: true });
         if (link.kind !== 'file') throw new Error(link.kind);
         return link.url;
     });
@@ -104,12 +103,12 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
                 if (ticket !== version.current) return;
                 update({ loaded: id, playing: id, position: 0, duration: player.duration });
                 player.muted = false;
-                begin(link.askedAt);
+                playNewFile(link.askedAt);
             });
             replacements.current = replace.catch(() => {});
             await replace;
         } catch { if (ticket === version.current) clear(); }
-    }, [begin, clear, links, pause, play, player, seek, update, wanted]);
+    }, [clear, links, pause, play, playNewFile, player, seek, update, wanted]);
     // For a creation that is going away: its row, and with it the pause control, will not be there.
     const stop = useCallback((id: string) => { if (current.current.loaded === id || pending.current === id) clear(); }, [clear]);
     return useMemo(() => ({ loaded: state.loaded, playing: failed ? null : state.playing, progress, toggle, seek, stop }), [state, failed, progress, toggle, seek, stop]);

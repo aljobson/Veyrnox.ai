@@ -2,7 +2,6 @@ import { act, useEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { useLibraryAudio } from '../src/lib/useLibraryAudio';
-// One name can have several listeners. Saying what happened calls them all.
 const heard: Record<string, Set<(event: any) => void>> = {};
 const listeners = new Proxy({} as Record<string, (event: any) => void>, { get: (_all, name: string) => (event: any) => heard[name]?.forEach((cb) => cb(event)) });
 let mockBlur: () => void;

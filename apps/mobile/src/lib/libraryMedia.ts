@@ -1,7 +1,7 @@
 import { ApiError } from './api';
 import type { mediaApi } from './media';
 
-/** `expiresAt` is when the file is deleted. The link runs out 15 minutes after `askedAt`. */
+/** `expiresAt` is about the file, not about its link. */
 export type AssetLink = { kind: 'file'; url: string; mime: string; expiresAt: string | null; askedAt: number }
     | { kind: 'held' } | { kind: 'cooldown'; until: number } | { kind: 'none' };
 type Options = { getAsset: ReturnType<typeof mediaApi>['getAsset']; now?: () => number; ttlMs?: number; concurrency?: number };
@@ -44,8 +44,7 @@ export function createAssetLinks({ getAsset, now = Date.now, ttlMs = 12 * 60_000
     }
     return {
         peek,
-        /** With `fresh` a link that was asked for earlier is not good enough. */
-        request(id: string, fresh = false): Promise<AssetLink> {
+        request(id: string, { fresh = false }: { fresh?: boolean } = {}): Promise<AssetLink> {
             const existing = pending.get(id);
             if (existing) return existing;
             if (now() < until) return Promise.resolve({ kind: 'cooldown', until });

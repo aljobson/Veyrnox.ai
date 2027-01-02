@@ -5,8 +5,7 @@ import { SmartCutPreview } from '../src/components/smart-cut/SmartCutPreview';
 import { rawText, t } from '../src/lib/i18n';
 import { HELD_S, makeOldLinkPlayer as mockMakePlayer, MINUTE_MS, type Conditions } from './helpers/oldLinkPlayer';
 
-// The cut inside the clip. Its first seconds come with the sheet, the rest still has to load.
-const START_S = 5, END_S = 50;
+const CUT_START_S = 5, CUT_END_S = 50;
 const mockNow: Conditions = { stopsAs: 'loading', fileFails: false, isOffline: false, fileArrives: Promise.resolve() };
 let mockPlayer: any, root: Root;
 jest.mock('expo-video', () => ({
@@ -16,7 +15,7 @@ jest.mock('expo-video', () => ({
 
 const link = () => `https://assets.example/clip/file?asked=${Date.now()}`;
 const renew = jest.fn<Promise<string | null>, []>();
-const open = () => act(async () => root.render(<SmartCutPreview url={link()} renew={renew} label="Take One" start={START_S} end={END_S} onClose={jest.fn()} />));
+const open = () => act(async () => root.render(<SmartCutPreview url={link()} renew={renew} label="Take One" start={CUT_START_S} end={CUT_END_S} onClose={jest.fn()} />));
 // The sheet has the phone's own controls, and it does not hear from them that someone taps Play or Pause.
 const tapPlay = () => act(async () => mockPlayer.play()), tapPause = () => act(async () => mockPlayer.pause());
 const moveTo = (seconds: number) => act(async () => { mockPlayer.currentTime = seconds; mockPlayer.watch(0); });
@@ -37,24 +36,24 @@ afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimer
 
 test('opens paused at the start of the cut', async () => {
     await open();
-    expect(mockPlayer.playing).toBe(false); expect(mockPlayer.currentTime).toBe(START_S);
+    expect(mockPlayer.playing).toBe(false); expect(mockPlayer.currentTime).toBe(CUT_START_S);
 });
 
 test('stops at the end of the cut, and Play then starts the cut again', async () => {
-    await open(); await tapPlay(); await watch(END_S - START_S);
-    expect(mockPlayer.playing).toBe(false); expect(mockPlayer.currentTime).toBe(END_S);
-    await tapPlay(); isPlayingAt(START_S);
+    await open(); await tapPlay(); await watch(CUT_END_S - CUT_START_S);
+    expect(mockPlayer.playing).toBe(false); expect(mockPlayer.currentTime).toBe(CUT_END_S);
+    await tapPlay(); isPlayingAt(CUT_START_S);
 });
 
 test('plays the cut from its start when it was moved to before that', async () => {
-    await open(); await moveTo(1); await tapPlay(); isPlayingAt(START_S);
+    await open(); await moveTo(1); await tapPlay(); isPlayingAt(CUT_START_S);
 });
 
 test('plays on from the same place when the connection is slow for a moment', async () => {
     await open(); await tapPlay(); await watch(20);
     mockNow.isOffline = true; await watch(1); expect(mockPlayer.status).toBe('loading');
     mockNow.isOffline = false; await watch(1);
-    isPlayingAt(START_S + 21);
+    isPlayingAt(CUT_START_S + 21);
 });
 
 test('stays where it was moved to when that part still has to load', async () => {
@@ -74,9 +73,9 @@ describe.each(['loading', 'error'] as const)('left open until its link has run o
 
     test('plays on after a long pause, and still stops at the end of the cut', async () => {
         await tapPlay(); await watch(20); await tapPause(); leaveOpenFor(60 * MINUTE_MS);
-        await tapPlay(); await watch(5); isPlayingAt(START_S + 25);
-        await watch(END_S); expect(mockPlayer.playing).toBe(false);
-        await tapPlay(); isPlayingAt(START_S);
+        await tapPlay(); await watch(5); isPlayingAt(CUT_START_S + 25);
+        await watch(CUT_END_S); expect(mockPlayer.playing).toBe(false);
+        await tapPlay(); isPlayingAt(CUT_START_S);
     });
 
     test('plays from where it was moved to, when that part had not loaded', async () => {
@@ -85,13 +84,13 @@ describe.each(['loading', 'error'] as const)('left open until its link has run o
     });
 
     test('still stands at the start of the cut when the phone loses its file before Play', async () => {
-        leaveOpenFor(60 * MINUTE_MS); await act(async () => mockPlayer.loseFile()); expect(mockPlayer.currentTime).toBe(START_S); expect(mockPlayer.playing).toBe(false);
+        leaveOpenFor(60 * MINUTE_MS); await act(async () => mockPlayer.loseFile()); expect(mockPlayer.currentTime).toBe(CUT_START_S); expect(mockPlayer.playing).toBe(false);
     });
 
     test('stays paused when the phone loses its file, and then plays from the same place', async () => {
         await tapPlay(); await watch(20); await tapPause(); leaveOpenFor(60 * MINUTE_MS);
-        await act(async () => mockPlayer.loseFile()); expect(mockPlayer.playing).toBe(false); expect(mockPlayer.currentTime).toBe(START_S + 20);
-        await tapPlay(); isPlayingAt(START_S + 20);
+        await act(async () => mockPlayer.loseFile()); expect(mockPlayer.playing).toBe(false); expect(mockPlayer.currentTime).toBe(CUT_START_S + 20);
+        await tapPlay(); isPlayingAt(CUT_START_S + 20);
     });
 
     test.each([
@@ -116,11 +115,11 @@ test('offers another try when the video does not load at all, and then plays the
     let arrive!: (url: string) => void; renew.mockReturnValueOnce(new Promise((resolve) => { arrive = resolve; }));
     mockNow.fileFails = false; await tryAgain();
     // An iPhone can forget that it was told to play a file that had failed.
-    mockPlayer.asked = false; await act(async () => arrive(link())); isPlayingAt(START_S);
+    mockPlayer.asked = false; await act(async () => arrive(link())); isPlayingAt(CUT_START_S);
 });
 
 test('takes its message away when the phone\'s own Play button works again', async () => {
     mockNow.stopsAs = 'error'; await open(); await tapPlay(); await watch(20);
     mockNow.isOffline = true; await watch(1); expect(says(t('preview.error'))).toBe(true);
-    mockNow.isOffline = false; await tapPlay(); isPlayingAt(START_S + 20);
+    mockNow.isOffline = false; await tapPlay(); isPlayingAt(CUT_START_S + 20);
 });

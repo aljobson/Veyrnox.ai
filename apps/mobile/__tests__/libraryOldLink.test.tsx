@@ -18,10 +18,8 @@ jest.mock('expo-router', () => ({ useFocusEffect: (fn: any) => jest.requireActua
 const getAsset = jest.fn();
 const asset = (id: string) => ({ url: `https://assets.example/${id}/song?asked=${Date.now()}`, mime_type: 'audio/mpeg' });
 function Library() { audio = useLibraryAudio(links); return null; }
-// The round button of a song, which plays and pauses it.
 const tap = (id: string) => act(async () => { void audio.toggle(id); });
-// A row that comes on screen asks for its link, and the song is later started with that one.
-const scrollTo = (id: string) => act(async () => { await links.request(id); });
+const showRow = (id: string) => act(async () => { await links.request(id); });
 const watch = (seconds: number) => act(async () => mockPlayer.watch(seconds));
 const leaveOpenFor = (ms: number) => jest.setSystemTime(Date.now() + ms);
 const aMomentLater = () => act(async () => { jest.advanceTimersByTime(5000); });
@@ -53,13 +51,13 @@ describe.each(['loading', 'error'] as const)('a Library song whose link has run 
     });
 
     test('plays on when that happens on the way, counting from when its row was given the link', async () => {
-        await scrollTo('a'); leaveOpenFor(11 * MINUTE_MS); await tap('a'); await watch(20); expect(getAsset).toHaveBeenCalledTimes(1);
+        await showRow('a'); leaveOpenFor(11 * MINUTE_MS); await tap('a'); await watch(20); expect(getAsset).toHaveBeenCalledTimes(1);
         leaveOpenFor(5 * MINUTE_MS); await watch(1); await watch(5);
         plays('a', 25);
     });
 
     test('gets a link of its own, not the one that its row was given a while ago', async () => {
-        await tap('a'); await watch(20); await tap('a'); leaveOpenFor(13 * MINUTE_MS); await scrollTo('a'); leaveOpenFor(10 * MINUTE_MS);
+        await tap('a'); await watch(20); await tap('a'); leaveOpenFor(13 * MINUTE_MS); await showRow('a'); leaveOpenFor(10 * MINUTE_MS);
         await tap('a'); await watch(5); leaveOpenFor(6 * MINUTE_MS); await watch(5);
         plays('a', 30);
     });
@@ -124,7 +122,7 @@ describe.each([['link', slowLink], ['file', slowFile]])('while the new %s for a 
 });
 
 test('a late link for one Library song leaves the next one alone, also while that gets a new file itself', async () => {
-    await tap('a'); leaveOpenFor(5 * MINUTE_MS); await scrollTo('b'); leaveOpenFor(11 * MINUTE_MS);
+    await tap('a'); leaveOpenFor(5 * MINUTE_MS); await showRow('b'); leaveOpenFor(11 * MINUTE_MS);
     const arrive = slowLink(); await watch(1); await tap('b'); await watch(20); leaveOpenFor(5 * MINUTE_MS);
     const fileArrives = slowFile(); await watch(1); expect(getAsset).toHaveBeenCalledTimes(4);
     await arrive(); await fileArrives(); await watch(5); plays('b', 25);
@@ -132,12 +130,12 @@ test('a late link for one Library song leaves the next one alone, also while tha
 
 test('a song is shown as started while it loads, also right after another one failed', async () => {
     mockNow.stopsAs = 'error'; mockNow.fileFails = true; await tap('a'); await aMomentLater(); isSilent();
-    mockNow.fileFails = false; await scrollTo('b'); mockNow.stopsAs = 'loading'; mockNow.isOffline = true; await tap('b');
+    mockNow.fileFails = false; await showRow('b'); mockNow.stopsAs = 'loading'; mockNow.isOffline = true; await tap('b');
     expect(mockPlayer.playing).toBe(false); expect(audio.playing).toBe('b');
 });
 
 test('a late file for one Library song does not make the link of the next one look new', async () => {
-    await tap('a'); leaveOpenFor(5 * MINUTE_MS); await scrollTo('b'); leaveOpenFor(11 * MINUTE_MS);
+    await tap('a'); leaveOpenFor(5 * MINUTE_MS); await showRow('b'); leaveOpenFor(11 * MINUTE_MS);
     const arrive = slowFile(); await watch(1); mockNow.fileArrives = Promise.resolve();
     await tap('b'); await arrive(); await watch(5); plays('b', 5); expect(getAsset).toHaveBeenCalledTimes(3);
     leaveOpenFor(5 * MINUTE_MS); await watch(1); await watch(5); plays('b', 10);

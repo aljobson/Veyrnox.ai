@@ -32,10 +32,10 @@ test('a fresh request passes over a cached link, shares one that is on its way a
     let now = 0; const getAsset = jest.fn(async () => { now += 5; return asset; });
     const links = createAssetLinks({ getAsset, now: () => now });
     expect(await links.request('a')).toMatchObject({ askedAt: 0 });
-    const fresh = links.request('a', true); expect(links.request('a', true)).toBe(fresh);
+    const fresh = links.request('a', { fresh: true }); expect(links.request('a', { fresh: true })).toBe(fresh);
     expect(await fresh).toMatchObject({ kind: 'file', askedAt: 5 }); expect(links.peek('a')).toBe(await fresh); expect(getAsset).toHaveBeenCalledTimes(2);
-    getAsset.mockRejectedValueOnce(new ApiError(429, 'rate_limited', { retryAfterSeconds: 5 })); expect(await links.request('a', true)).toEqual({ kind: 'none' });
-    expect(await links.request('a', true)).toEqual({ kind: 'cooldown', until: 5010 }); expect(getAsset).toHaveBeenCalledTimes(3);
+    getAsset.mockRejectedValueOnce(new ApiError(429, 'rate_limited', { retryAfterSeconds: 5 })); expect(await links.request('a', { fresh: true })).toEqual({ kind: 'none' });
+    expect(await links.request('a', { fresh: true })).toEqual({ kind: 'cooldown', until: 5010 }); expect(getAsset).toHaveBeenCalledTimes(3);
 });
 test('429 returns none for the sent failure, drains all queued work as cooldown, and resumes after Retry-After', async () => {
     let now = 0; const sent = deferred<typeof asset>();
