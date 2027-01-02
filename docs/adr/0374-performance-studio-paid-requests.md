@@ -67,3 +67,19 @@ Two more rules make the price match the words. A song window locks its form whil
 Another browser or device does not know about a kept order, and clearing the site's storage loses it. Ordering there can still charge again.
 
 No ledger or catalog change. The phone app already kept its keys (ADR-0354), already knows `source_unavailable`, and is unchanged.
+
+## Amendment 3 (2027-01-02): Chat's song box
+
+Chat made a random key for each price and held it only in the open page. After a lost reply, a reload, a changed word or the Custom switch dropped that key. The next Send was then a new order for the same song, and it was charged again. Chat also said that the order had not been confirmed when it may have been charged.
+
+- Chat now sends its song through the kept order of amendment 2, with the key `chat.<quote id>`. Chat keeps its own order, apart from the song windows and the Create page.
+- While an order is kept, Chat shows it in place of the form, also when its models cannot be loaded. It shows the brief, or the title, lyrics and style of a Custom song.
+- Every clear refusal takes the price off. A second press at the same price counts as a repeat, and a refusal of a repeat does not end its order. When the terms of a Custom song changed, Chat still asks for the new price at once, and its form stays locked until that price is there.
+- `music_unavailable` with status 503 is a clear refusal. The server gives it before it buys anything.
+- A repeated order can name a song that has finished. Chat and the Create page read such a song once more, so that it appears.
+- When the progress of an accepted song cannot be read, the form shows no error, and the page reads again. This also holds for the Create page.
+- The general Music error says only that Music is unavailable, in all languages. It also appears after an order that was charged, so it makes no statement about orders.
+
+The Create page keeps its own record of an unanswered order, as before. The limits of amendment 2 hold for Chat too: another browser or device does not know about a kept order.
+
+No ledger or catalog change. The phone app is unchanged.

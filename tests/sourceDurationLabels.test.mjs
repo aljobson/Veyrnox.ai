@@ -47,6 +47,7 @@ function component(path, name, stateValues) {
     '../../../components/I18nProvider': { useI18n: () => ({ locale: 'en', t: translator('en'), href: (p) => p }) },
     '../music/MusicSunoControls': { MusicSunoControls: () => null },
     '../music/MusicDraftConflict': { MusicDraftConflict: () => null },
+    '../music/MusicOrderNotice': { MusicOrderNotice: () => null },
     '../music/musicSunoForm': { capSunoText: (value, max) => String(value ?? '').slice(0, max), sunoLimit: () => 500 },
     '../_lib/createKinds': { CREATE_KINDS: [['image', 'home.models.image'], ['video', 'home.models.video'], ['musicVideo', 'slip.musicVideo'], ['song', 'slip.song']], HANDED_OVER: { musicVideo: { promptMax: 280 }, song: { promptMax: 500 } }, openHandedKind() {} },
     '../_lib/landingDraft': { MUSIC_VIDEO_DRAFT: 'music-video', writeStudioDraft() {} },

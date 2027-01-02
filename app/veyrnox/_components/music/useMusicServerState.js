@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch, makeIdempotencyKey, notifyBalanceChanged } from '../../_lib/gateway';
 
 const TERMINAL_STATES = new Set(['succeeded', 'partial', 'failed', 'refunded']);
-const REQUOTE_ERRORS = new Set(['quote_expired', 'quote_stale', 'quote_already_used', 'contract_stale', 'draft_stale']);
+const STALE_TERMS = new Set(['quote_stale', 'contract_stale', 'draft_stale']);
 const settleRender = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function normalizedCode(error) {
@@ -21,7 +21,7 @@ export function musicServerError(error) {
     no_token: 'Sign in to load your Music balance and models.',
     unauthenticated: 'Your session ended. Sign in again to continue.',
     account_changed: 'Your account changed. Reload Music before confirming a quote.',
-    music_unavailable: 'Server generation is paused. No credits were spent.',
+    music_unavailable: 'Server generation is paused.',
     prompt_not_allowed: 'That direction cannot be used. Try a different musical description.',
     prompt_invalid: 'The song brief has a character that cannot be used. Remove it and review the price again.',
     title_invalid: 'The title has a character that cannot be used. Remove it and review the price again.',
@@ -33,15 +33,16 @@ export function musicServerError(error) {
     quote_already_used: 'That quote was already used. Review a new quote to create again.',
     pair_acceptance_unknown: 'We could not confirm the result. Retry safely with the same request key.',
     receipt_unknown: 'We could not verify the result. Retry safely with the same request key.',
-    network_error: 'The network is unavailable. Your quote has not been confirmed.',
+    network_error: 'The network is unavailable. Try again.',
     storage_unavailable: 'This browser could not keep a safe retry record, so nothing was charged. Allow site storage and try again.',
     rate_limited: 'Music is receiving too many requests. Wait a moment and try again.',
     concurrency_limit: 'Four shared Music requests are already active. Let one finish before confirming another.',
   };
-  return copy[code] || 'Music is temporarily unavailable. No new request was confirmed.';
+  return copy[code] || 'Music is temporarily unavailable.';
 }
 
-export function useMusicServerState({ active = true, guardConfirmation = false } = {}) {
+/** `order` is the page's kept order (useMusicOrder). Without one, this hook keeps an unanswered confirmation for its own tab. */
+export function useMusicServerState({ active = true, order = null } = {}) {
   const [entitlements, setEntitlements] = useState(null);
   const [quote, setQuote] = useState(null);
   const [generations, setGenerations] = useState([]);
@@ -56,24 +57,24 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
   const updatePending = useCallback((value) => {
     pendingRef.current = value;
     setPendingConfirmation(value);
-    return guardConfirmation ? savePendingConfirmation(globalThis.sessionStorage, value) : true;
-  }, [guardConfirmation]);
+    return savePendingConfirmation(globalThis.sessionStorage, value);
+  }, []);
+  const keepsOwnPending = !order;
   // After a reload, an unresolved confirmation comes back with its quote and key so the retry is the same request.
   useEffect(() => {
-    if (!guardConfirmation || pendingRef.current) return;
+    if (!keepsOwnPending || pendingRef.current) return;
     const saved = loadPendingConfirmation(globalThis.sessionStorage);
     if (!saved) return;
     pendingRef.current = saved;
     confirmKey.current = { quoteId: saved.quoteId, key: saved.key };
     setPendingConfirmation(saved);
     setQuote(saved.quote);
-  }, [guardConfirmation]);
+  }, [keepsOwnPending]);
   const confirming = useRef(false);
   const lastQuoteRequest = useRef(null);
   // A quote response that arrives after the input changed is discarded instead
   // of restoring a quote for text the person no longer has.
   const [gate] = useState(createQuoteGate);
-  const pollingError = useRef('');
   const generationReads = useRef(new Map());
 
   const readGeneration = useCallback(async (id) => {
@@ -103,8 +104,9 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
     return generation.next;
   }, [applyGeneration, readGeneration]);
 
+  // A price or an order that reads these again stays in progress, so its form stays locked.
   const loadEntitlements = useCallback(async () => {
-    setBusy('loading');
+    setBusy((now) => now || 'loading');
     setError('');
     setErrorCode('');
     try {
@@ -116,7 +118,7 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
       setError(musicServerError(reason));
       return null;
     } finally {
-      setBusy('');
+      setBusy((now) => (now === 'loading' ? '' : now));
     }
   }, []);
 
@@ -127,12 +129,12 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
   }, [active, loadEntitlements]);
 
   const clearQuote = useCallback(() => {
-    if (guardConfirmation && pendingRef.current) return;
+    if (pendingRef.current) return;
     gate.invalidate();
     setQuote(null);
     confirmKey.current = null;
     lastQuoteRequest.current = null;
-  }, [gate, guardConfirmation]);
+  }, [gate]);
 
   const abandonConfirmation = useCallback(() => {
     if (confirming.current) return;
@@ -146,7 +148,7 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
   // `startedAt` is the revision captured before slow preparation (for example a
   // draft save); if anything invalidated the quote meanwhile, do not request one.
   const reviewQuote = useCallback(async (request, startedAt, onContractStale) => {
-    if (guardConfirmation && pendingRef.current) return null;
+    if (pendingRef.current) return null;
     if (startedAt !== undefined && !gate.unchanged(startedAt)) return null;
     let mine = gate.start();
     setBusy('quoting');
@@ -166,7 +168,7 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
     } catch (reason) {
       if (gate.isCurrent(mine)) {
         const code = normalizedCode(reason);
-        if (code === 'contract_stale' || code === 'draft_stale' || code === 'quote_stale') {
+        if (STALE_TERMS.has(code)) {
           const fresh = await loadEntitlements();
           const replacement = await onContractStale?.(fresh);
           if (replacement?.mode) {
@@ -196,12 +198,67 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
     } finally {
       if (gate.isLatestStart(mine)) setBusy('');
     }
-  }, [gate, loadEntitlements, guardConfirmation]);
+  }, [gate, loadEntitlements]);
+
+  const showAccepted = useCallback((result, title = '') => {
+    registerCelebration(result, quote?.total_credits);
+    const accepted = {
+      id: result.generation_id,
+      state: 'queued', // A repeated order may have finished already. The first read brings its song.
+      candidates: result.candidates || [],
+      title,
+      model_id: quote?.model_id,
+      created_at: new Date().toISOString(),
+    };
+    setGenerations((current) => [accepted, ...current.filter((item) => item.id !== accepted.id)]);
+    setEntitlements((current) => current ? { ...current, balance: Number(result.balance_after) } : current);
+    setQuote(null);
+    confirmKey.current = null;
+    lastQuoteRequest.current = null;
+    notifyBalanceChanged();
+    void gatewayFetch('/music/entitlements', { promptOnAuth: false })
+      .then((next) => setEntitlements(next))
+      .catch(() => {});
+  }, [quote, registerCelebration]);
+
+  // Takes a refused price off. Terms that changed get a new price at once.
+  const replaceQuote = useCallback(async (code, onContractStale) => {
+    const previous = lastQuoteRequest.current;
+    setQuote(null);
+    confirmKey.current = null;
+    if (!STALE_TERMS.has(code)) return;
+    const fresh = await loadEntitlements();
+    const replacement = await (onContractStale || previous?.refresh)?.(fresh);
+    if (!replacement?.mode) return;
+    await settleRender();
+    await reviewQuote(replacement, undefined, previous?.refresh);
+  }, [loadEntitlements, reviewQuote]);
+
+  async function sendOrder({ title, text, onContractStale } = {}) {
+    if (confirming.current) return null;
+    confirming.current = true;
+    setBusy('confirming');
+    setError('');
+    setErrorCode('');
+    try {
+      const result = await order.send(quote, text);
+      if (result) showAccepted(result, title);
+      return result;
+    } catch (reason) {
+      const code = normalizedCode(reason);
+      await replaceQuote(code, onContractStale);
+      setErrorCode(code);
+      setError(musicServerError(reason));
+      return null;
+    } finally {
+      confirming.current = false;
+      setBusy('');
+    }
+  }
 
   const confirmQuote = useCallback(async (context = {}) => {
-    if (!quote?.quote_id || confirming.current) return null;
-    if (guardConfirmation && !getStoredUserId()) return null;
-    if (guardConfirmation && pendingRef.current && !canRetryMusicConfirmation(pendingRef.current, getStoredUserId())) return null;
+    if (!quote?.quote_id || confirming.current || !getStoredUserId()) return null;
+    if (pendingRef.current && !canRetryMusicConfirmation(pendingRef.current, getStoredUserId())) return null;
     confirming.current = true;
     setBusy('confirming');
     setError('');
@@ -210,7 +267,7 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
       confirmKey.current = { quoteId: quote.quote_id, key: makeIdempotencyKey() };
     }
     // The key must survive a reload before any credits can move; without that, send nothing.
-    if (guardConfirmation && !pendingRef.current
+    if (!pendingRef.current
       && !updatePending({ quoteId: quote.quote_id, key: confirmKey.current.key, credits: quote.total_credits, quote, userId: getStoredUserId(), userEmail: getStoredSession?.()?.user?.email || null })) {
       updatePending(null);
       confirming.current = false;
@@ -229,46 +286,19 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
         }),
       });
       if (!validMusicReceipt(result)) throw Object.assign(new Error('Invalid generation receipt'), { code: 'receipt_unknown' });
-      if (guardConfirmation) updatePending(null);
-      registerCelebration(result, quote.total_credits);
-      const accepted = {
-        id: result.generation_id,
-        state: result.state,
-        candidates: result.candidates || [],
-        title: context.title || '',
-        model_id: quote.model_id,
-        created_at: new Date().toISOString(),
-      };
-      setGenerations((current) => [accepted, ...current.filter((item) => item.id !== accepted.id)]);
-      setEntitlements((current) => current ? { ...current, balance: Number(result.balance_after) } : current);
-      setQuote(null);
-      confirmKey.current = null;
-      lastQuoteRequest.current = null;
-      notifyBalanceChanged();
-      void gatewayFetch('/music/entitlements', { promptOnAuth: false })
-        .then((next) => setEntitlements(next))
-        .catch(() => {});
+      updatePending(null);
+      showAccepted(result, context.title);
       return result;
     } catch (reason) {
       const code = normalizedCode(reason);
-      if (guardConfirmation && definitiveMusicRejection(reason)) updatePending(null);
-      if (guardConfirmation && reason?.code === 'quote_already_used' && !(Number(reason?.status) >= 500)) {
+      if (definitiveMusicRejection(reason)) updatePending(null);
+      if (reason?.code === 'quote_already_used' && !(Number(reason?.status) >= 500)) {
         await loadEntitlements();
         updatePending(null);
         setReconciled((value) => value + 1);
       }
-      if (guardConfirmation ? definitiveMusicRejection(reason) || (code === 'quote_already_used' && !pendingRef.current) : REQUOTE_ERRORS.has(code)) {
-        const previous = lastQuoteRequest.current;
-        setQuote(null);
-        confirmKey.current = null;
-        if (code === 'quote_stale' || code === 'contract_stale' || code === 'draft_stale') {
-          const fresh = await loadEntitlements();
-          const replacement = await (context.onContractStale || previous?.refresh)?.(fresh);
-          if (replacement?.mode) {
-            await settleRender();
-            await reviewQuote(replacement, undefined, previous?.refresh);
-          }
-        }
+      if (definitiveMusicRejection(reason) || (code === 'quote_already_used' && !pendingRef.current)) {
+        await replaceQuote(code, context.onContractStale);
       }
       setErrorCode(code);
       setError(musicServerError(reason));
@@ -277,7 +307,7 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
       confirming.current = false;
       setBusy('');
     }
-  }, [loadEntitlements, quote, registerCelebration, reviewQuote, guardConfirmation, updatePending]);
+  }, [loadEntitlements, quote, replaceQuote, showAccepted, updatePending]);
 
   const activeGenerationKey = generations
     .filter((item) => item?.id && !TERMINAL_STATES.has(item.state))
@@ -299,17 +329,8 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
         }
       }));
       if (stopped) return;
-      const failure = reads.find((item) => item.reason);
       const finished = reads.some((item) => item.next && TERMINAL_STATES.has(item.next.state));
       reads.filter((item) => item.next).forEach(applyGeneration);
-      if (failure) {
-        pollingError.current = musicServerError(failure.reason);
-        setError(pollingError.current);
-      } else {
-        const recoveredError = pollingError.current;
-        setError((current) => current === recoveredError ? '' : current);
-        pollingError.current = '';
-      }
       if (finished) notifyBalanceChanged();
       if (reads.some((item) => item.reason || !TERMINAL_STATES.has(item.next?.state))) {
         timer = window.setTimeout(poll, 1800);
@@ -324,6 +345,6 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
 
   return {
     entitlements, quote, generations, busy, error, errorCode, quoteRevisionNow, pendingConfirmation, abandonConfirmation, reconciled,
-    clearQuote, clearGenerations, reviewQuote, confirmQuote, refreshGeneration, reload: loadEntitlements,
+    clearQuote, clearGenerations, reviewQuote, confirmQuote: order ? sendOrder : confirmQuote, refreshGeneration, reload: loadEntitlements,
   };
 }

@@ -77,7 +77,7 @@ for (const tool of TOOLS) {
     await buy(view, tool);
     await view.press(AGAIN);
     await view.press('Start over');
-    server.priceFails = true;
+    server.priceFails = failure('network_error');
     await price(view, tool, 'Loud punk');
     assert.equal(server.spent, PRICE);
     assert.match(view.text(), /could not be (completed|created)/);
