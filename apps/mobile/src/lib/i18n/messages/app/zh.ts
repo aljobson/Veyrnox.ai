@@ -9540,7 +9540,7 @@ export default {
     "paywallOffer.guide.editingBody": "剪切片段并编排序列。",
     "paywallOffer.guide.studio": "Music Studio",
     "paywallOffer.guide.studioBody": "制作节拍，打磨你的音轨。",
-    "paywallOffer.guide.streamingBody": "免费观看 AI 影片，也可申请展示自己的作品。",
+    "paywallOffer.guide.streamingBody": "每月免费观看 AI 影片，也可申请展示自己的作品。",
     "paywallOffer.plans": "创作套餐",
     "paywallOffer.recommended": "推荐",
     "paywallOffer.perMonth": "{price} / 月",

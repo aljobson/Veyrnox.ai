@@ -24,7 +24,7 @@ const PAGES: readonly TourPage[] = [
     { title: 'menu.cinema', body: 'paywallOffer.guide.streamingBody', hue: 'rose' },
 ];
 // Small enough that the plans start on the first screen of a phone.
-const FILM_HEIGHT_SHARE = 0.22;
+const FILM_HEIGHT_SHARE = 0.24;
 
 /** Whether the tour may move by itself: never with a screen reader, Reduce Motion, or before both are known. */
 function useMayMove(): boolean {
@@ -40,22 +40,25 @@ function useMayMove(): boolean {
 }
 
 // Three pages the person can swipe, one tool each, while the plans and the button below stay where they are. It moves on
-// after the length of one film until the person touches it. Pages run left to right in every language, like their films.
+// after one film, counted from its first picture, until the person touches it. Pages run left to right in every language, like their films.
 export function FeatureTour({ presented, width }: { presented: boolean; width: number }) {
     const styles = useThemedStyles(sheets);
     const { height } = useWindowDimensions();
     const mayMove = useMayMove();
     const [page, setPage] = useState(0);
     const [touched, setTouched] = useState(false);
+    const [begun, setBegun] = useState<readonly number[]>([]);
     const pager = useRef<ComponentRef<typeof ScrollView>>(null);
     const moving = presented && mayMove && !touched;
+    // A film that is still loading gets one more film's time, then the tour goes on without it.
+    const stay = PAGES[page].film && !begun.includes(page) ? GOAL_PREVIEW_CYCLE_MS * 2 : GOAL_PREVIEW_CYCLE_MS;
     const open = (next: number) => { setTouched(true); setPage(next); pager.current?.scrollTo({ x: next * width, animated: mayMove }); };
     useEffect(() => {
         if (!moving) return;
         const next = (page + 1) % PAGES.length;
-        const timer = setTimeout(() => { setPage(next); pager.current?.scrollTo({ x: next * width, animated: true }); }, GOAL_PREVIEW_CYCLE_MS);
+        const timer = setTimeout(() => { setPage(next); pager.current?.scrollTo({ x: next * width, animated: true }); }, stay);
         return () => clearTimeout(timer);
-    }, [moving, page, width]);
+    }, [moving, page, stay, width]);
     // A turned phone keeps the page it was on.
     const shown = useRef(page);
     useEffect(() => { shown.current = page; }, [page]);
@@ -67,7 +70,8 @@ export function FeatureTour({ presented, width }: { presented: boolean; width: n
             {PAGES.map(({ title, body, film }, index) => <View key={title} testID={`tour-page-${index}`} style={[styles.page, { width }]}
                 accessibilityElementsHidden={index !== page} importantForAccessibility={index === page ? 'auto' : 'no-hide-descendants'}>
                 <View style={[styles.frame, frame]}>
-                    {film ? <GoalPreviewStage firstRun lockedClipId={film} presented={presented && index === page} /> : <Posters />}
+                    {film ? <GoalPreviewStage firstRun lockedClipId={film} presented={presented && index === page}
+                        onFirstFrame={() => setBegun(pages => pages.includes(index) ? pages : [...pages, index])} /> : <Posters />}
                 </View>
                 <View style={styles.words}>
                     <Text maxFontSizeMultiplier={0} variant="title3" accessibilityRole="header" style={styles.fg}>{t(title)}</Text>

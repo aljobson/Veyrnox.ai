@@ -9781,7 +9781,7 @@ export default {
     "paywallOffer.guide.editingBody": "Coupez des clips et organisez une séquence.",
     "paywallOffer.guide.studio": "Music Studio",
     "paywallOffer.guide.studioBody": "Créez un beat et façonnez votre morceau.",
-    "paywallOffer.guide.streamingBody": "Regardez gratuitement des films IA et postulez pour présenter les vôtres.",
+    "paywallOffer.guide.streamingBody": "Regardez gratuitement des films IA chaque mois et postulez pour présenter les vôtres.",
     "paywallOffer.plans": "Forfaits de création",
     "paywallOffer.recommended": "Recommandé",
     "paywallOffer.perMonth": "{price} / mois",

@@ -27,7 +27,7 @@ export default {
     'paywallOffer.guide.editingBody': 'Cut clips and arrange a sequence.',
     'paywallOffer.guide.studio': 'Music Studio',
     'paywallOffer.guide.studioBody': 'Build a beat and shape your track.',
-    'paywallOffer.guide.streamingBody': 'Watch AI films for free, and apply to show your own.',
+    'paywallOffer.guide.streamingBody': 'Watch AI films free each month, and apply to show your own.',
     'paywallOffer.plans': 'Creation plans',
     'paywallOffer.recommended': 'Recommended',
     'paywallOffer.perMonth': '{price} / month',

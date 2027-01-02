@@ -5,7 +5,8 @@ import * as handoff from '../src/lib/offerDismissal';
 const mockPermission = jest.fn(async () => ({ granted: false, canAskAgain: true }));
 const mockAsk = jest.fn();
 jest.mock('expo-notifications', () => ({ getPermissionsAsync: () => mockPermission(), requestPermissionsAsync: () => mockAsk() }));
-jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: () => null }));
+const mockExample = jest.fn();
+jest.mock('../src/components/GoalPreviewStage', () => ({ GoalPreviewStage: (props: unknown) => { mockExample(props); return null; } }));
 jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => [
     { modality: 'text-to-image', credits: 2 },
     { id: 'clip', name: 'Clip Model (5s)', modality: 'text-to-video', credits: 20, durations: [5] },
@@ -93,6 +94,15 @@ test.each(['video', 'image', 'song'] as const)('the tour opens above the plans f
     expect(all()).toContain(t('paywallOffer.guide.studioBody'));
     expect(all()).toContain(t('paywallOffer.publishSeparate'));
     expect(root.container.queryAll(n => n.props.testID === 'toggle-tool-guide')).toHaveLength(0);
+});
+
+test('the video example waits for Play while the tour above it is playing', async () => {
+    await act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+    mockExample.mockClear();
+    await act(async () => requestOffer('video', { balance: 0, price: 1 }));
+    const examples = mockExample.mock.calls.map(([props]) => props).filter(props => !props.firstRun);
+    expect(examples.length).toBeGreaterThan(0);
+    expect(examples.every(props => props.autoplay === false)).toBe(true);
 });
 
 test('the example of what the person was making stays, under the plans', async () => {

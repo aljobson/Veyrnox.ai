@@ -343,7 +343,7 @@ function LockedScreen({ onNavigate, presented, requested, checking, unknown, onR
                 {showPlans ? <PaidPlanCards examples={creationExamples(live)} publish={publish} plans={plans} cadence={offer.cadence} chosenId={chosen?.id ?? null} disabled={purchase.busy}
                     onCadence={offer.setCadence} onChoose={offer.choose} /> : null}
                 {showPlans ? <OfferNotes /> : null}
-                {kind === 'video' ? <GoalPreviewStage presented={presented} models={live} /> : kind === 'image' ? <GoalImageExample models={live} /> : null}
+                {kind === 'video' ? <GoalPreviewStage presented={presented} models={live} autoplay={false} /> : kind === 'image' ? <GoalImageExample models={live} /> : null}
             </>}
             <View style={styles.account}>
                 <OfferButton variant="link" label={t('public.account.signOut')} onPress={() => confirmSignOut(signOut)} />

@@ -29,6 +29,10 @@ export const FIRST_RUN_PREVIEW_ASPECT_RATIO = 1080 / 604;
 // picked answer's own. Outside first run (hard paywall), Ellis remains the single paywall clip.
 interface StageProps {
     presented?: boolean; firstRun?: boolean; models?: CatalogModel[]; initialClipId?: string; lockedClipId?: string; selectedChoice?: OneQuestionChoice | null;
+    /** False keeps the still picture until Play is tapped. */
+    autoplay?: boolean;
+    /** First run only: the film's first picture is on screen. */
+    onFirstFrame?: () => void;
 }
 export function GoalPreviewStage(props: StageProps) {
     return props.firstRun ? <FocusedStage {...props} /> : <Stage {...props} />;
@@ -37,7 +41,7 @@ function FocusedStage(props: StageProps) {
     const front = useScreenFront(true);
     return <Stage {...props} presented={front && props.presented !== false} />;
 }
-function Stage({ firstRun = false, models, presented = true, initialClipId, lockedClipId, selectedChoice = null }: StageProps) {
+function Stage({ firstRun = false, models, presented = true, initialClipId, lockedClipId, selectedChoice = null, autoplay: allowed = true, onFirstFrame }: StageProps) {
     const s = useThemedStyles(sheets);
     const catalog = useExampleCatalog(firstRun);
     const initialIndex = firstRun && initialClipId
@@ -61,7 +65,7 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
         const state = AppState.addEventListener('change', next => setActive(next === 'active'));
         return () => { live = false; sub.remove(); state.remove(); };
     }, []);
-    const autoplay = reduced === false && reader === false;
+    const autoplay = allowed && reduced === false && reader === false;
     const [manual, setManual] = useState<boolean | null>(null);
     const [failures, setFailures] = useState(0);
     const [failed, setFailed] = useState(false);
@@ -100,7 +104,7 @@ function Stage({ firstRun = false, models, presented = true, initialClipId, lock
         // The films leave the bottom right corner free for the play button, so it stays there in right-to-left languages too.
         return <View testID="goal-preview-stage" style={{ width: '100%', alignSelf: 'center', direction: 'ltr', maxWidth: height * .3 * FIRST_RUN_PREVIEW_ASPECT_RATIO, aspectRatio: FIRST_RUN_PREVIEW_ASPECT_RATIO }}>
             <View testID="goal-preview-frame" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 16 }, s.backing]}>
-                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} source={videoUrl} fit="cover" onFrame={() => setFrameId(activeClip.id)} onFailure={fail} /> : null}
+                {!failed && (playing || ready) ? <Clip key={activeClip.id} paused={!playing} source={videoUrl} fit="cover" onFrame={() => { setFrameId(activeClip.id); onFirstFrame?.(); }} onFailure={fail} /> : null}
                 {!ready || failed ? <Image source={posterSource} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
             </View>
             {total ? <Text variant="caption" style={overlay.badge}>{plural('library.cost', total)}</Text> : null}

@@ -9779,7 +9779,7 @@ export default {
     "paywallOffer.guide.editingBody": "Corte clipes e organize uma sequência.",
     "paywallOffer.guide.studio": "Music Studio",
     "paywallOffer.guide.studioBody": "Crie um beat e dê forma à sua faixa.",
-    "paywallOffer.guide.streamingBody": "Assista a filmes de IA de graça e candidate-se para exibir os seus.",
+    "paywallOffer.guide.streamingBody": "Assista a filmes de IA de graça todo mês e candidate-se para exibir os seus.",
     "paywallOffer.plans": "Planos de criação",
     "paywallOffer.recommended": "Recomendado",
     "paywallOffer.perMonth": "{price} / mês",

@@ -9897,7 +9897,7 @@ export default {
     "paywallOffer.guide.editingBody": "Нарезайте клипы и собирайте последовательность.",
     "paywallOffer.guide.studio": "Music Studio",
     "paywallOffer.guide.studioBody": "Соберите бит и доведите трек.",
-    "paywallOffer.guide.streamingBody": "Смотрите ИИ-фильмы бесплатно и подайте заявку, чтобы показать свои.",
+    "paywallOffer.guide.streamingBody": "Каждый месяц смотрите ИИ-фильмы бесплатно и подайте заявку, чтобы показать свои.",
     "paywallOffer.plans": "Тарифы для творчества",
     "paywallOffer.recommended": "Рекомендуем",
     "paywallOffer.perMonth": "{price} / месяц",

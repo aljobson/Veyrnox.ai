@@ -10135,7 +10135,7 @@ export default {
     "paywallOffer.guide.editingBody": "قص المقاطع ورتّب تسلسلًا.",
     "paywallOffer.guide.studio": "Music Studio",
     "paywallOffer.guide.studioBody": "اصنع إيقاعًا وشكّل مقطوعتك.",
-    "paywallOffer.guide.streamingBody": "شاهد أفلام الذكاء الاصطناعي مجانًا، وقدّم طلبًا لعرض أفلامك.",
+    "paywallOffer.guide.streamingBody": "شاهد أفلام الذكاء الاصطناعي مجانًا كل شهر، وقدّم طلبًا لعرض أفلامك.",
     "paywallOffer.plans": "خطط الإبداع",
     "paywallOffer.recommended": "موصى به",
     "paywallOffer.perMonth": "{price} / شهر",

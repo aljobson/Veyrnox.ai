@@ -25,6 +25,8 @@ const films = () => Object.fromEntries(mockStage.mock.calls.map(([props]) => [pr
 const pages = () => [0, 1, 2].map(n => byId(`tour-page-${n}`)[0]);
 const pager = () => byId('tour-pages')[0];
 const render = async () => { await act(async () => root.render(<FeatureTour presented={mockFront} width={WIDTH} />)); };
+/** The player says that the film's first picture is on screen. */
+const begins = (id: string) => act(async () => mockStage.mock.calls.filter(([props]) => props.lockedClipId === id).at(-1)![0].onFirstFrame());
 const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 const settle = (page: number) => act(async () => pager().props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { x: page * WIDTH, y: 0 } } }));
 
@@ -54,6 +56,7 @@ test('shows Music Studio, the Editor and AI Social Streaming, in that order, eac
 test('only the page on show plays its film, and a closed offer plays none', async () => {
     await render();
     expect(films()).toEqual({ 'edit-music': true, 'edit-a-video': false });
+    expect(mockStage.mock.calls.every(([props]) => props.firstRun)).toBe(true);
     await settle(1);
     expect(films()).toEqual({ 'edit-music': false, 'edit-a-video': true });
     mockFront = false;
@@ -61,28 +64,58 @@ test('only the page on show plays its film, and a closed offer plays none', asyn
     expect(films()).toEqual({ 'edit-music': false, 'edit-a-video': false });
 });
 
-test('the streaming page shows titles people can really watch there, and says that watching is free', async () => {
+test('the streaming page shows titles people can really watch there, and says that free watching is by the month', async () => {
     await render();
     const posters = pages()[2].queryAll(n => Array.isArray(n.props.source) || !!n.props.source?.uri).map(n => JSON.stringify(n.props.source));
     for (const path of Object.values(CURATED_POSTERS)) expect(posters.some(source => source.includes(path))).toBe(true);
-    expect(textOf(pages()[2])).toMatch(/free/i);
+    expect(textOf(pages()[2])).toMatch(/free each month/i);
     expect(textOf(pages()[2])).not.toMatch(/Instagram|Facebook|YouTube|TikTok/);
 });
 
 test('moves to the next page after each whole film and starts again after the last', async () => {
     await render();
+    await begins('edit-music');
     await wait(GOAL_PREVIEW_CYCLE_MS - 1);
     expect(shown()).toBe(0);
     await wait(1);
     expect(shown()).toBe(1);
+    await begins('edit-a-video');
     await wait(GOAL_PREVIEW_CYCLE_MS);
     expect(shown()).toBe(2);
     await wait(GOAL_PREVIEW_CYCLE_MS);
     expect(shown()).toBe(0);
+    await wait(GOAL_PREVIEW_CYCLE_MS);
+    expect(shown()).toBe(1);
+});
+
+test('a slow film still gets its whole length once its first picture is there', async () => {
+    await render();
+    await wait(GOAL_PREVIEW_CYCLE_MS * 1.5);
+    expect(shown()).toBe(0);
+    await begins('edit-music');
+    await wait(GOAL_PREVIEW_CYCLE_MS - 1);
+    expect(shown()).toBe(0);
+    await wait(1);
+    expect(shown()).toBe(1);
+});
+
+test('a film that never comes does not hold the tour for ever', async () => {
+    await render();
+    await wait(GOAL_PREVIEW_CYCLE_MS * 2);
+    expect(shown()).toBe(1);
+});
+
+test('a turned phone keeps the page it was on, at the new width', async () => {
+    await render();
+    await settle(1);
+    await act(async () => root.render(<FeatureTour presented width={700} />));
+    expect(shown()).toBe(1);
+    expect(pages().map(n => Number(RN.StyleSheet.flatten(n.props.style).width))).toEqual([700, 700, 700]);
 });
 
 test('stops moving by itself once the person touches it', async () => {
     await render();
+    await begins('edit-music');
     await act(async () => byId('feature-tour')[0].props.onTouchStart({ nativeEvent: {} }));
     await wait(GOAL_PREVIEW_CYCLE_MS * 3);
     expect(shown()).toBe(0);
