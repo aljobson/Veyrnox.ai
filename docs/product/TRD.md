@@ -271,6 +271,7 @@ deploy and watch it. Other queues/Workflows are a later step
 | `provider-balances.yml` | hourly | opens a `provider-balance` issue when a prepaid provider balance is at or under its floor (off until its secrets are set) |
 | `runner-health.yml` | 4 times a day | asks the video-agent runner's `/health`; opens a `runner-health` issue when it does not answer |
 | `bla-expiry.yml` | daily | opens a `bla-expiry` issue a week before the accepted scan findings in `tools/bla/scope.json` expire, and reminds daily until they are renewed |
+| `deploy-staging.yml` | daily before the page check, manual | puts the newest green `main` on staging, unless somebody is testing a version there; puts the previous version back on failure and lists the database updates staging lacks (off until its token is set) |
 | `fal-dispatch-staging.yml`, `fal-queue-health-staging.yml` (manual), `fal-queue-watch-staging.yml` (every 10 min) | deploy and watch the isolated staging fal Queue consumer |
 
 Cloudflare Workers Builds uploads preview versions for every branch; only
