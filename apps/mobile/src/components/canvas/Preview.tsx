@@ -2,61 +2,86 @@ import { t } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { posterFor } from '../../lib/videoPoster';
-import { useVideoPlayer, VideoView, type VideoThumbnail } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoPlayer, type VideoThumbnail } from 'expo-video';
 import { useAuth } from '../../auth/AuthProvider';
 import { mediaApi } from '../../lib/media';
 import type { Tile } from '../../lib/canvasV2';
+import { isAtEnd, useLastingLink, useProgress } from '../InlineMedia';
 import { Key, ui } from './Controls';
 import { resource } from '../../lib/canvasExample';
 
-export function useSource(media: Tile['media'], attempt: number) {
+type Source = { url?: string; askedAt?: number; renew?: () => Promise<string> };
+/** `url` is undefined while the file loads and empty when it cannot be had. */
+export function useSource(media: Tile['media'], attempt: number): Source {
     const { api } = useAuth();
-    const [asset, set] = useState<{ id: string; url: string; mime: string; attempt: number }>();
+    const [asset, set] = useState<{ id: string; url: string; mime: string; attempt: number; askedAt: number }>();
     const id = media?.jobId;
     useEffect(() => {
         let live = true;
+        const askedAt = Date.now();
         if (id)
             void mediaApi(api)
                 .getAsset(id)
                 .then(
                     (a) => {
-                        if (live) set({ id, url: a.url, mime: a.mime_type, attempt });
+                        if (live) set({ id, url: a.url, mime: a.mime_type, attempt, askedAt });
                     },
                     () => {
-                        if (live) set({ id, url: '', mime: '', attempt });
+                        if (live) set({ id, url: '', mime: '', attempt, askedAt });
                     },
                 );
         return () => {
             live = false;
         };
     }, [api, id, attempt]);
-    if (id) return asset?.id === id && asset.attempt === attempt ? asset.url : undefined;
-    return resource(media?.staticSrc);
+    if (!id) {
+        const url = resource(media?.staticSrc);
+        return { url, renew: async () => url };
+    }
+    if (asset?.id !== id || asset.attempt !== attempt) return {};
+    return { url: asset.url, askedAt: asset.askedAt, renew: async () => (await mediaApi(api).getAsset(id)).url };
+}
+type Clip = Source & { url: string; fail: () => void };
+/** Plays while `active`, also past the life of the file's link. */
+function useClip(p: VideoPlayer, { askedAt, renew, fail }: Clip, active: boolean) {
+    const { failed, ...controls } = useLastingLink(p, renew, { askedAt, evenPaused: true });
+    useEffect(() => {
+        if (active) p.play();
+        else p.pause();
+    }, [p, active]);
+    useEffect(() => {
+        if (failed) fail();
+    }, [failed, fail]);
+    return controls;
 }
 const time = (n: number) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
-function Sound({ url }: { url: string }) {
-    const p = useAudioPlayer(url),
-        s = useAudioPlayerStatus(p);
+function Sound(clip: Clip) {
+    const p = useVideoPlayer(clip.url, (player) => {
+            player.timeUpdateEventInterval = 0.5;
+        }),
+        { play, pause, seek, follow } = useClip(p, clip, true),
+        { position, duration } = useProgress(p, follow);
+    const [playing, setPlaying] = useState(false);
     useEffect(() => {
-        p.play();
+        const sub = p.addListener('playingChange', ({ isPlaying }) => setPlaying(isPlaying));
+        return () => sub.remove();
     }, [p]);
     return (
         <View style={{ alignItems: 'center', gap: 12 }}>
             <Key
-                icon={s.playing ? 'pauseCircle' : 'play'}
-                label={s.playing ? t('cinema.pause') : t('cinemaBrowse.play')}
+                icon={playing ? 'pauseCircle' : 'play'}
+                label={playing ? t('cinema.pause') : t('cinemaBrowse.play')}
                 onPress={() => {
-                    if (s.playing) p.pause();
+                    if (playing) pause();
                     else {
-                        if (s.didJustFinish) void p.seekTo(0);
-                        p.play();
+                        if (isAtEnd(p.currentTime, duration)) seek(0);
+                        play();
                     }
                 }}
             />
             <Text style={ui.text}>
-                {time(s.currentTime)} / {time(s.duration)}
+                {time(position)} / {time(duration)}
             </Text>
         </View>
     );
@@ -83,18 +108,9 @@ function Frame({ id, url }: { id: string; url: string }) {
         <Text style={ui.hint}>{frame === null ? t('canvas.play') : t('canvas.frame')}</Text>
     );
 }
-function Movie({ url, fail, active }: { url: string; fail: () => void; active: boolean }) {
-    const p = useVideoPlayer(url);
-    useEffect(() => {
-        if (active) p.play();
-        else p.pause();
-    }, [p, active]);
-    useEffect(() => {
-        const sub = p.addListener('statusChange', ({ status }) => {
-            if (status === 'error') fail();
-        });
-        return () => sub.remove();
-    }, [p, fail]);
+function Movie({ active, ...clip }: Clip & { active: boolean }) {
+    const p = useVideoPlayer(clip.url);
+    useClip(p, clip, active);
     return (
         <VideoView
             player={p}
@@ -109,7 +125,8 @@ export function Preview({ node, active = false }: { node: Tile; active?: boolean
     const [attempt, retry] = useState(0),
         [broken, setBroken] = useState(false);
     const m = node.media,
-        url = useSource(m, attempt);
+        source = useSource(m, attempt),
+        url = source.url;
     if (!m)
         return (
             <Text numberOfLines={4} style={[ui.hint, { padding: 14 }]}>
@@ -127,11 +144,11 @@ export function Preview({ node, active = false }: { node: Tile; active?: boolean
             />
         );
     if (!url) return <Text style={ui.hint}>{t('canvas.loading')}</Text>;
-    const poster = resource(m.poster);
-    if (m.kind === 'audio') return active ? <Sound url={url} /> : <Text style={ui.text}>{t('canvas.audio')}</Text>;
+    const poster = resource(m.poster),
+        clip = { ...source, url, fail: () => setBroken(true) };
+    if (m.kind === 'audio') return active ? <Sound {...clip} /> : <Text style={ui.text}>{t('canvas.audio')}</Text>;
     if (m.kind === 'video' && !active && !poster && m.jobId) return <Frame key={m.jobId} id={m.jobId} url={url} />;
-    if (m.kind === 'video' && (active || !poster))
-        return <Movie active={active} url={url} fail={() => setBroken(true)} />;
+    if (m.kind === 'video' && (active || !poster)) return <Movie active={active} {...clip} />;
     return (
         <Image
             source={poster || url}
