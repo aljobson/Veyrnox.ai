@@ -131,8 +131,9 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
           const saving = subscriptionSavingPercent(p.billing_interval === 'year' ? { ...p, credits: p.credits * 12 } : p, packs);
           const yearly = p.billing_interval === 'year' ? yearlySaving(p, plans) : null;
           const planName = tOr(t, `app.credits.subscription.plan.${p.id}`, names[p.id] || t('app.paywall.planGeneric'));
-          const counts = !publicOnly && offerValues(values, p.credits);
           const on = !publicOnly && selected === p.id;
+          // What a plan makes is said for the chosen plan only, so the cards stay short enough to compare.
+          const counts = on && offerValues(values, p.credits);
           // The radio's name is the card itself: plan, cadence, price and grant, so "Selected" is never all it says.
           const part = (name) => [uid, 'plan', index, name].join('-');
           return <li key={p.id} data-plan-card="" {...(publicOnly ? {} : { role: 'none' })}
@@ -152,8 +153,8 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
             <p id={part('cadence')} className="mt-1 text-sm font-bold text-[#FFD184]">
               {tOr(t, `cinema.pass.${p.billing_interval}ly`, p.billing_interval)}
             </p>
-            <p id={part('price')} className="mt-3 font-vx-mono text-2xl">
-              {money(p.price_usd_cents)} / {tOr(t, `cinema.pass.${p.billing_interval}`, p.billing_interval)}
+            <p id={part('price')} className={`mt-3 font-bold tabular-nums ${on || publicOnly ? 'text-4xl' : 'text-2xl'}`}>
+              {money(p.price_usd_cents)}<span className="text-base font-normal text-[#C9CBD1]"> / {tOr(t, `cinema.pass.${p.billing_interval}`, p.billing_interval)}</span>
             </p>
             {p.billing_interval === 'year' ? (
               <>
@@ -178,11 +179,6 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
               {t('public.subscription.expiry')}
             </p>
             {counts && <OfferCounts values={counts} yearly={p.billing_interval === 'year'} />}
-            {!publicOnly && <div className="relative z-10 mt-3 border-t border-[#85898F] pt-3 text-sm text-[#C9CBD1]">
-              <strong>{t('app.b90.separate')}</strong>
-              <p>{t('app.paywall.publish.eyebrow')}{publish && ' · ' + money(publish.price_usd_cents) + ' / ' + t('cinema.pass.month')}</p>
-              <p>{t('app.paywall.publish.noCredits')} {t('app.publish.plan.fairFeature')}</p>
-            </div>}
             {publicOnly ? (
               <Link
                 href={`/app/credits?plan=${p.id}#credit-subscriptions`}
@@ -203,6 +199,9 @@ export function Plans({ plans: catalogPlans, values, publish, packs, selected, o
           </li>;
         })}
       </ul>
+      {!publicOnly && <p className="mt-3 text-sm text-vx-fg-muted">
+        {t('app.b90.separate')}: {t('app.paywall.publish.eyebrow')}{publish && ' · ' + money(publish.price_usd_cents) + ' / ' + t('cinema.pass.month')}
+      </p>}
     </>
   );
 }

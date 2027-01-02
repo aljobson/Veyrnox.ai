@@ -329,3 +329,20 @@ A customer changes or cancels a store plan on the store's own page. The Credits 
 - **On opening the page.** If the plan has ended but the app still counts it as active, access and the store's record are read fresh once, and again on the next return if that failed, so a plan that ended while another page was open does not hide the plans to buy.
 
 It only reads. A change the server hears about later than that shows the next time the page is opened or the app comes back.
+
+## Amendment 26 (2027-01-02): one big price, the trial shown day by day, and a real reminder before it ends
+
+The plan screens put three full cards side by side in weight, each with its own price, examples and Publish note. The free trial was one sentence, and nobody was told before it became a paid plan: ADR-0316 left that reminder as not done.
+
+- **One big price.** The chosen plan's store price and renewal period are the largest words on the locked screen. The monthly equivalent and the saving sit below it. Lite, Starter and Plus are short rows, and what a plan makes is said once, for the chosen plan. The Credits plan cards and both Publish plan lists put the price first as well. Every price is still the store's own text, yearly is still the default, and choosing a row still buys nothing.
+- **The trial, day by day.** A plan the store offers a trial on shows Today, Tomorrow and the date of the first charge, with the amount. "3 days free, then" and the price sit beside every buying button. Nothing about a trial appears for a person the store says cannot have one, or when the store does not say.
+- **The reminder.** The phone sets one notification two days before the trial ends, which is a day after it starts and a day before the stores' last moment to cancel. The phone asks to send notifications only when the trial has just been bought on it, and never before. A trial the store confirms only later, such as one a parent has to approve, still counts while the phone is waiting for that purchase. The Tomorrow step is left out when the phone can no longer ask, so the page promises no reminder it cannot send.
+- **When it is taken away.** The store's record decides: a renewal that is off, a paid plan or no plan removes it. Each store account on the phone has its own reminder, so signing in to a second account never touches the first one's.
+- **Without push.** The phone sets and shows the reminder itself, so it works in a build with `EXPO_PUBLIC_PUSH_ENABLED` off, as the iPhone builds are today. `TrialReminderTaps` opens Credits on a tap in every build, and shows the reminder while the app is open when push is off; with push on, the push provider shows it. It sits inside the signed-in layout because the index screen replaces anything opened earlier in a launch with Home. The native module is read only when it is used, so a client without it still starts.
+- **On the website.** The chosen plan has the largest price, what plans leave out is said once below them, and the Publish plan list no longer shows two ticks on a line.
+
+Known limits:
+
+- The reminder lives on the phone that saw the trial. Deleting the app or turning notifications off loses it, and a cancellation is noticed only the next time the app reads the store's record. So its text says how to avoid the charge, not that a charge is certain.
+- The date of the charge is counted from now on the phone. The store's own sheet shows the exact one.
+- The store's test trials last minutes, so no reminder is set for them.

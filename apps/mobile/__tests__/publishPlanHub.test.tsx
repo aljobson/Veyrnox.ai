@@ -3,6 +3,7 @@ import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import Publish from '../src/app/(app)/(tabs)/publish';
 import { UnlockCard } from '../src/components/UnlockCard';
+import { verifiedProduct } from '../src/billing/paidOffer';
 import { t } from '../src/lib/i18n';
 import { tokensForScheme } from '../src/theme';
 import { textOf } from './publishDepthTestHelpers';
@@ -104,6 +105,20 @@ const showUnlock = async (packages: unknown[]) => {
 const unlockCards = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityState?.selected !== undefined && !!n.props.onClick);
 const peeks = (node: { queryAll: typeof root.container.queryAll }) => node.queryAll(n => n.props.testID === 'vey-peek').length;
 const press = async (card: ReturnType<typeof planCards>[number]) => { await act(async () => card.props.onClick({ stopPropagation: () => {}, nativeEvent: {} })); };
+
+test.each([
+    ['the Publish tab', offerPublish, planCards],
+    ['the locked-feature card', showUnlock, unlockCards],
+] as const)('on %s each price leads its card with its period, and a trial is shown day by day only to a person who can have one', async (_screen, show, cards) => {
+    await show(storePlans);
+    expect(cards().map(card => card.queryAll(n => n.type === 'Text' && n.props.adjustsFontSizeToFit).map(line => textOf(line).replace('  / ', ' / ')))).toEqual([['£4.99 / week'], ['£14.99 / month'], ['£124.99 / year']]);
+    expect(textOf(root.container)).not.toMatch(/days free/);
+    const annual = storePlans[2];
+    await show([{ ...annual, product: verifiedProduct({ ...annual.product, introPrice: { price: 0, period: 'P3D', periodUnit: 'DAY', periodNumberOfUnits: 3, cycles: 1 } } as never, 2) }]);
+    const text = textOf(root.container);
+    expect(text).toContain('3 days free, then £124.99 / year');
+    expect(text).toContain('£124.99 / year is charged, unless you cancel at least a day before.');
+});
 
 test.each([
     ['the Publish tab', () => offerPublish(storePlans), planCards],
