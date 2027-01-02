@@ -18,7 +18,7 @@ import { subscribeCacheUser } from '../../lib/appCache';
 import { settleFirstMilestones } from '../../lib/milestoneHistory';
 import { parseRatio } from '../../lib/templateHandoff';
 import type { ApiClient } from '../../lib/api';
-import type { CatalogModel, Kind } from '../../lib/media';
+import { mediaApi, type CatalogModel, type Kind } from '../../lib/media';
 import { plural, t } from '../../lib/i18n';
 import { failedJobMessage } from '../../lib/failedJob';
 import { usePersistentAudioQueue } from '../music/PersistentAudioQueueContext';
@@ -98,7 +98,7 @@ function ResultTile({ api, id, batch, catalog, onTerminal, onSuccess }: { api: A
         <View testID="result-frame" style={[styles.frame, player ? null : batchTile ? { aspectRatio: 1 } : batch.kind === 'audio' ? { minHeight: 120, paddingVertical: 8 } : { aspectRatio: parseRatio(batch.aspect) ?? (batch.kind === 'video' ? 16 / 9 : 1) }]}>
             {result.held ? <><Text accessibilityRole="header">{t('library.status.held')}</Text><Text>{t('libraryCreate.heldBody')}</Text></>
                 : result.error ? <Text tone="danger">{t('job.checkError')}</Text>
-                : file ? <>{file.output_stems?.length ? <Text>{t('libraryCreate.stems')}</Text> : file.mime_type.startsWith('image/') ? <Image source={{ uri: file.url }} cachePolicy="memory" contentFit="contain" style={styles.image} accessible accessibilityRole="image" accessibilityLabel={t('job.title')} /> : <InlineMedia url={file.url} audio={!file.mime_type.startsWith('video/')} label={t(file.mime_type.startsWith('video/') ? 'job.playVideo' : 'job.playAudio')} />}<GeneratedChip /></>
+                : file ? <>{file.output_stems?.length ? <Text>{t('libraryCreate.stems')}</Text> : file.mime_type.startsWith('image/') ? <Image source={{ uri: file.url }} cachePolicy="memory" contentFit="contain" style={styles.image} accessible accessibilityRole="image" accessibilityLabel={t('job.title')} /> : <InlineMedia url={file.url} renew={async () => (await mediaApi(api).getAsset(id)).url} audio={!file.mime_type.startsWith('video/')} label={t(file.mime_type.startsWith('video/') ? 'job.playVideo' : 'job.playAudio')} />}<GeneratedChip /></>
                 : result.state === 'failed' ? <Text tone="danger">{result.job?.error_code === 'user_cancelled'
                     ? failure : failedJobMessage(result.job?.error_code, refunded, failure)}</Text>
                 : <><Shimmer /><Text style={styles.centred}>{t(result.state === 'queued' ? 'job.queued' : 'job.running')}</Text><GenerationProgress jobId={id} modelId={batch.modelId} kind={batch.kind} compact={batchTile} leaveNote={false} /><Text style={styles.centred}>{t('job.keepsRunning')}</Text></>}
