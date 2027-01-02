@@ -6,22 +6,23 @@ import { guardedBeforeSend } from '../src/lib/guardedBeforeSend';
 import { markOffline, resetNetworkState } from '../src/lib/network';
 import { createSongActionFlow } from '../src/lib/music/actionFlow';
 import { generationAction } from '../src/lib/music/generationAction';
-import { resetCacheUser } from '../src/lib/appCache';
+import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import type { GenerationActionStart } from '../src/lib/music/generationActionTypes';
 import { createExtendQuote, createCoverQuote, cropSong } from '../src/lib/music/client';
 import { cropResult, SONG_ID, VERSION_ID } from './fixtures/musicActions';
 import { generationSong as actionSong, extendQuote, coverQuote, generationStart as stemStart, generationReplay as stemReplay, generationView as stemRequest } from './fixtures/musicGenerationActions';
-const mockStore = new Map<string, string>();
-jest.mock('expo-secure-store', () => ({ getItemAsync: async (k: string) => mockStore.get(k) ?? null,
-    setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); }, deleteItemAsync: async (k: string) => { mockStore.delete(k); } }));
+import { emptyPhone, keychain } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 for (const kind of ['extend', 'cover'] as const) describe(kind, () => {
 const actionQuote = kind === 'extend' ? extendQuote : coverQuote;
 let fetchMock: jest.Mock, flow: ReturnType<typeof createSongActionFlow<GenerationActionStart, typeof stemRequest>>;
 const originalFetch = global.fetch;
+const forgetConsent = () => { for (const key of keychain.keys()) if (!key.startsWith('veyrnox.musicOrder.')) keychain.delete(key); };
 const api = () => createApiClient({ baseUrl: 'https://mock.test', getAccessToken: async () => 'token', onSessionLost: jest.fn(), beforeSend: guardedBeforeSend });
 const response = (body: unknown, status = 200) => ({ ok: status < 400, status, headers: new Headers(), json: async () => body });
 beforeEach(async () => {
-    resetNetworkState(); mockStore.clear(); aiConsent.setUser('stems-user'); aiConsent.setPrompter(async () => false); setHardPaywallLocked(false);
+    resetNetworkState(); emptyPhone(); resetCacheUser(); await bindCacheUser('stems-user'); aiConsent.setUser('stems-user'); aiConsent.setPrompter(async () => false); setHardPaywallLocked(false);
     fetchMock = jest.fn(async (url: string) => response(url.endsWith(`/${kind}-quotes`) ? actionQuote : url.endsWith(`/${kind}s`) ? stemStart
         : url.endsWith('/crop') ? cropResult : actionSong)); global.fetch = fetchMock;
     flow = createSongActionFlow(api(), generationAction(kind, SONG_ID), SONG_ID, { poll: { initialAppState: 'inactive', subscribeAppState: () => () => {} } });
@@ -45,7 +46,7 @@ test('declining consent sends nothing and preserves the same unsubmitted key for
     await flow.review(); const before = flow.attempts.snapshot(); fetchMock.mockClear(); await flow.confirm();
     expect(fetchMock).not.toHaveBeenCalled(); expect(flow.snapshot().error).toBe('consent_declined'); expect(flow.attempts.snapshot()).toEqual(before);
     aiConsent.setPrompter(async () => true); await flow.confirm(); expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotency_key).toBe(before?.key);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotency_key).toBe(`${kind}.${actionQuote.quote_id}`);
 });
 test('locked paywall blocks submit before consent or transport, while quotes and crop stay free', async () => {
     const prompt = jest.fn(async () => false); aiConsent.setPrompter(prompt); setHardPaywallLocked(true);
@@ -55,15 +56,15 @@ test('locked paywall blocks submit before consent or transport, while quotes and
     expect(fetchMock).not.toHaveBeenCalled(); expect(prompt).not.toHaveBeenCalled();
     expect(flow.snapshot().error).toBe('subscription_required'); expect(flow.attempts.snapshot()).toEqual(before);
 });
-test.each(['consent', 'paywall'])('%s during recovery cannot reveal a lost acknowledgement or mint a new key', async guard => {
+test('declined consent during recovery cannot reveal a lost acknowledgement or mint a new key', async () => {
     aiConsent.setPrompter(async () => true); await flow.review();
     fetchMock.mockResolvedValueOnce(response({ error: 'pair_acceptance_unknown' }, 503)); await flow.confirm();
     const pending = flow.attempts.snapshot()!; expect(pending.phase).toBe('AMBIGUOUS');
-    if (guard === 'consent') { mockStore.clear(); aiConsent.setPrompter(async () => false); } else setHardPaywallLocked(true);
+    forgetConsent(); aiConsent.setPrompter(async () => false);
     fetchMock.mockClear(); await flow.confirm(); expect(fetchMock).not.toHaveBeenCalled();
     expect(flow.attempts.snapshot()).toEqual(pending); expect(flow.snapshot().result).toBeNull();
-    setHardPaywallLocked(false); aiConsent.setPrompter(async () => true); fetchMock.mockResolvedValueOnce(response(stemReplay)); await flow.confirm();
-    expect(fetchMock).toHaveBeenCalledTimes(1); expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotency_key).toBe(pending.key);
+    aiConsent.setPrompter(async () => true); fetchMock.mockResolvedValueOnce(response(stemReplay)); await flow.confirm();
+    expect(fetchMock).toHaveBeenCalledTimes(1); expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotency_key).toBe(`${kind}.${actionQuote.quote_id}`);
     expect(flow.snapshot().balance).toBeNull();
 });
 test.each(['consent', 'paywall'])('offline %s refusal also prevents the connectivity HEAD probe', async guard => {

@@ -4,19 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { getStoredUserId } from '../../../lib/authClient';
 import { MUSIC_ORDER_WORDS } from '../../_lib/chatLocal';
 import { gatewayFetch } from '../../_lib/gateway';
+import { endsOrder } from '../../_lib/music/orderAnswers.mjs';
 
 // The one paid order of a song tool or of Chat (ADR-0374 amendments 2 and 3). Its key comes from its price, so sending it
 // again never charges twice. This browser keeps it until the server turns it down or an open window has shown it accepted.
 const ORDER = 'veyrnox_music_order_v1:';
-// Typed 503 refusals: nothing was bought. Any other server failure may come after the charge.
-const REFUSALS_503 = new Set(['plan_unavailable', 'model_unavailable', 'format_unavailable', 'provider_admission_paused', 'music_unavailable']);
-// Refusals after which the same price can never be bought. An order sent twice may still be bought by its other request, so
-// only these end it.
-const DEAD_PRICE = new Set(['quote_expired', 'quote_stale', 'revision_conflict', 'source_changed', 'not_found']);
 const NOT_SENT = new Error('order_not_sent');
-
-const turnedDown = ({ status, code }) => (status === 503 ? REFUSALS_503.has(code)
-  : status >= 400 && status < 500 && !['account_changed', 'gateway_error'].includes(code));
 
 function read(id) {
   try {
@@ -89,7 +82,7 @@ export function useMusicOrder({ tool, songId, path, body }) {
       }
       const now = read(id);
       if (now?.quoteId !== order.quoteId) return settledElsewhere(now);
-      if (now.repeated ? DEAD_PRICE.has(error.code) : turnedDown(error)) { forget(order); throw error; }
+      if (endsOrder(now.repeated, error)) { forget(order); throw error; }
       setLost(now);
       return null;
     }

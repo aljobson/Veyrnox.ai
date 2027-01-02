@@ -10,6 +10,7 @@ import { PRIVACY_EMAIL } from '../../lib/account';
 import { getCacheUser } from '../../lib/appCache';
 import { eraseProjectSyncChoices } from '../../lib/projectSyncPreference';
 import { eraseLocalBeats } from '../../lib/beatNative/eraseLocal';
+import { forgetOrders } from '../../lib/music/orderStore';
 import { forgetVideoPresses } from '../../lib/music/video/pressStorage';
 import { blockerText, confirmDeletion, prepareDeletion, type Forfeit, type Prepared } from '../../lib/accountDeletion';
 import { requestAppleCode, signsInWithApple } from '../../lib/appleDisconnect';
@@ -67,7 +68,7 @@ export default function DeleteAccount() {
             if (out.kind === 'deleted') {
                 if (usesApple && !out.appleRevoked) Alert.alert(t('deleteaccount.appleManualTitle'), t('deleteaccount.appleManual'));
                 // The server has removed the sign-in; this only clears what the app holds.
-                if (owner) { await eraseLocalBeats(owner); await forgetVideoPresses(owner); }
+                if (owner) { await eraseLocalBeats(owner); await forgetVideoPresses(owner); await forgetOrders(owner); }
                 const done = signOut(task.gen);
                 const ended = sessionGeneration();
                 await done.catch(() => undefined);

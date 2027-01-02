@@ -17,5 +17,5 @@ export function useSongActionScreen<R extends { balance_after?: number }, S, Q e
         if (user) void flow.load();
         return flow.dispose;
     }, [flow, user]);
-    return { api, user, flow, state, pending };
+    return { api, user, flow, state, quote: pending?.quote, waiting: pending?.order ? pending : null };
 }

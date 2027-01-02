@@ -1,7 +1,6 @@
 import { ApiError } from '../api';
-import { guardedBeforeSend } from '../guardedBeforeSend';
-import { defaultProbe, ensureOnline } from '../network';
 import { createAddSectionQuote, createReplaceQuote, startAddSection, startReplace } from './client';
+import { beforeOrder } from './orderAttempts';
 import { generationAction, GENERATION_ACTION_REJECTIONS } from './generationAction';
 import { getMusicCreateSession } from './createSession';
 import { replaceRange } from './sectionForm';
@@ -13,10 +12,7 @@ export const SECTION_ACTION_REJECTIONS = new Set([...GENERATION_ACTION_REJECTION
 export function sectionAction(kind: SectionActionKind, songId: string) {
     const base = generationAction('extend', songId);
     return { ...base, name: kind, keyPrefix: kind === 'add_section' ? 'addsection' : 'replace', definitiveCodes: SECTION_ACTION_REJECTIONS,
-        beforeConfirm: () => ensureOnline(async () => {
-            await guardedBeforeSend(`/api/v1/music/songs/${encodeURIComponent(songId)}/${kind === 'add_section' ? 'sections' : 'replacements'}`, 'POST');
-            return defaultProbe();
-        }),
+        beforeConfirm: (again: boolean) => beforeOrder(`/api/v1/music/songs/${encodeURIComponent(songId)}/${kind === 'add_section' ? 'sections' : 'replacements'}`, again),
         quote: ((api, input) => {
             const parameters = input.parameters;
             if (kind === 'add_section') {
@@ -29,9 +25,9 @@ export function sectionAction(kind: SectionActionKind, songId: string) {
             return createReplaceQuote(api, songId, input.version_id, range);
         }) as typeof base.quote,
         confirm: ((api, quoteId, key) => (kind === 'add_section' ? startAddSection : startReplace)(api, songId, quoteId, key)) as typeof base.confirm,
-        accepted: ((api, result, input, quote) => {
-            getMusicCreateSession(api).tracker.add(result, { mode: 'simple', model_id: quote.model_id,
-                prompt: String(input.parameters?.prompt ?? '').trim(), title: '', lyrics: '', styles: '', instrumental: true, duration: 30,
+        accepted: ((api, result, input) => {
+            getMusicCreateSession(api).tracker.add(result, { mode: 'simple', model_id: '',
+                prompt: String(input?.parameters?.prompt ?? '').trim(), title: '', lyrics: '', styles: '', instrumental: true, duration: 30,
                 variety: 50, styleInfluence: 0, excludeStyles: '', sunoModel: 'v6', vocalGender: 'auto', weirdness: 0.5,
                 bpm: '', keyScale: '', timeSignature: '' }, kind);
         }) as NonNullable<typeof base.accepted>,

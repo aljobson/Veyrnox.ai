@@ -83,3 +83,20 @@ Chat made a random key for each price and held it only in the open page. After a
 The Create page keeps its own record of an unanswered order, as before. The limits of amendment 2 hold for Chat too: another browser or device does not know about a kept order.
 
 No ledger or catalog change. The phone app is unchanged.
+
+## Amendment 4 (2027-01-02): the phone app
+
+Amendment 2 said that the phone app already kept its keys. It kept them only while the screen of a song tool was open. After a lost reply, Back and a new order made a new key and charged again. Create on the phone kept its order longer, but lost it when the app restarted or the person signed out. Its Discard button dropped an unanswered order without a warning.
+
+- The nine song tools and Create on the phone now follow amendments 2 and 3. The key is made from the quote id (`cover.<quote id>`, `create.<quote id>`). An order is kept by account, tool and song, from just before the request leaves until the server turns it down or an open screen has shown it accepted. If the phone cannot keep it, nothing is sent. If the phone cannot read what it keeps, the screen offers Retry and sells nothing. A damaged record counts as no order, because nothing else could ever end it.
+- Create keeps running after its screen closes, until the person signs out or switches account. An answer that comes in that time ends the order, and the song is listed under Your songs.
+- The website and the phone use one file to decide whether an answer ends an order (`app/veyrnox/_lib/music/orderAnswers.mjs`).
+- The order is in the phone's keychain, as quote id, price, time, provider contract and whether it was sent again. The ordered words are in the app's user documents. Signing out removes the words and keeps the order. Deleting the account removes both.
+- While an order is kept, its screen shows the time, the price and the words in place of the form, and offers only the same press again. In the song tools this also holds when the song is in the bin or cannot be loaded. Create shows the order once its own limits have loaded. Start over appears once that press was sent again with no clear answer, and it warns first. It replaces Discard.
+- The phone's own AI consent and paywall checks run before a press is sent, so a press they stop changes nothing. The paywall check does not stop a kept order that is sent again: the order may have taken the person's last credits, and the server answers the same key without a second charge. If the first press never arrived, the server's own balance and plan rules decide.
+- When the phone counts as offline, Create and the song tools try the connection first. Without one nothing is sent, and the order does not count as sent again, so Start over stays hidden. Create had no such check.
+- After a repeated order the phone shows a balance only when the server sends one. Get stems showed the quoted balance, which could be out of date.
+
+Another phone or browser does not know about a kept order. Ordering there can still charge again.
+
+No ledger, catalog or server route changes.
