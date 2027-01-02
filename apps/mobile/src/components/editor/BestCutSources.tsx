@@ -37,7 +37,7 @@ export function BestCutSources({ api, clips, skipped, pieces, prices, locked, on
         </ScrollView> : null}
         {pieces > clips.length && clips.length ? <Text variant="caption" tone="secondary">{t('bestCut.sameSource', { clips: pieces, videos: clips.length })}</Text> : null}
         {skipped.length ? <View style={styles.skipped} accessibilityLiveRegion="polite">
-            <Text variant="caption" tone="warning">{t('bestCut.notUsed')}</Text>
+            <Text variant="caption">{t('bestCut.notUsed')}</Text>
             {skipped.map((clip, index) => <Text key={`${index}-${clip.name}`} variant="caption" tone="secondary">{`${clip.name}: ${clip.reason}`}</Text>)}
         </View> : null}
         <View style={styles.sources}>
