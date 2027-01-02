@@ -58,7 +58,7 @@ test('key reuse compares full timeline content, not clip ids/times alone', () =>
 test('declining consent prevents the request; quote and recovery are exempt', async () => {
     const gate = createConsentGate({ get: async () => null, set: async () => {}, remove: async () => {} }); gate.setUser(accountId); gate.setPrompter(async () => false);
     const fetcher = jest.fn(); globalThis.fetch = fetcher;
-    const client = createApiClient({ baseUrl: 'https://test.invalid', getAccessToken: async () => token, onSessionLost: jest.fn(), beforeSend: gate.ensure });
+    const client = createApiClient({ baseUrl: 'https://test.invalid', getAccessToken: async () => token, onSessionLost: jest.fn(), beforeSend: (path, method) => gate.ensure(path, method) });
     await expect(runAiEdit(client, args())).rejects.toMatchObject({ code: 'consent_declined' }); expect(fetcher).not.toHaveBeenCalled();
     expect(sendsContent(AI_EDIT_PATH, 'POST')).toBe(true); expect(sendsContent(`${AI_EDIT_PATH}/quote`, 'GET')).toBe(false);
 });

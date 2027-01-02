@@ -2,7 +2,6 @@ import { ApiError, type ApiClient } from '../src/lib/api';
 import { resetNetworkState } from '../src/lib/network';
 import { resetCacheUser, bindCacheUser } from '../src/lib/appCache';
 import { createSongActionFlow } from '../src/lib/music/actionFlow';
-import { createActionAttempts } from '../src/lib/music/actionAttempts';
 import { sectionAction as generationAction, SECTION_ACTION_REJECTIONS as GENERATION_ACTION_REJECTIONS } from '../src/lib/music/sectionAction';
 import { getMusicCreateSession } from '../src/lib/music/createSession';
 import { subscribeSongChanges } from '../src/lib/music/songChanges';
@@ -10,6 +9,9 @@ import type { GenerationActionStart } from '../src/lib/music/generationActionTyp
 import type { MusicGenerationView } from '../src/lib/music/types';
 import { sectionSong as generationSong, addSectionQuote as extendQuote, replaceQuote as coverQuote, addParameters, replaceParameters, generationStart, generationReplay, generationView, readyView } from './fixtures/musicSectionActions';
 import { SONG_ID, NEXT_VERSION_ID, deferred } from './fixtures/musicActions';
+import { emptyPhone } from './fixtures/phoneStorage';
+jest.mock('expo-secure-store', () => require('./fixtures/phoneStorage').secureStore);
+jest.mock('expo-file-system', () => require('./fixtures/phoneStorage').fileSystem);
 for (const kind of ['add_section', 'replace_section'] as const) describe(kind, () => {
     let request: jest.Mock, api: ApiClient, flow: ReturnType<typeof createSongActionFlow<GenerationActionStart, MusicGenerationView>>;
     const quote = kind === 'add_section' ? extendQuote : coverQuote;
@@ -17,14 +19,13 @@ for (const kind of ['add_section', 'replace_section'] as const) describe(kind, (
     const prefix = kind === 'add_section' ? 'addsection' : 'replace';
     const posts = () => request.mock.calls.filter(([p]) => p.endsWith(`/${route}`));
     const parameters = kind === 'add_section' ? addParameters : replaceParameters;
-    const input = { song_id: SONG_ID, version_id: generationSong.version_id, rights_confirmed: true, parameters };
     beforeEach(async () => {
-        jest.useFakeTimers(); resetNetworkState(); resetCacheUser(); await bindCacheUser('generation-action-user');
+        jest.useFakeTimers(); resetNetworkState(); emptyPhone(); resetCacheUser(); await bindCacheUser('generation-action-user');
         request = jest.fn(async (p: string) => p.endsWith(`/${quoteRoute}`) ? quote : p.endsWith(`/${route}`) ? generationStart
             : p.includes('/generations/') ? generationView : generationSong);
         api = { request } as unknown as ApiClient;
         flow = createSongActionFlow(api, generationAction(kind, SONG_ID), SONG_ID,
-            { mintKey: () => 'fixed-12345678', poll: { initialAppState: 'active', subscribeAppState: () => () => {} } });
+            { poll: { initialAppState: 'active', subscribeAppState: () => () => {} } });
         await flow.load(); flow.edit({ rights_confirmed: true, parameters });
     });
     afterEach(() => { flow.dispose(); resetCacheUser(); jest.useRealTimers(); resetNetworkState(); });
@@ -32,7 +33,7 @@ for (const kind of ['add_section', 'replace_section'] as const) describe(kind, (
         flow.edit({ rights_confirmed: false }); await flow.review(); expect(flow.snapshot().error).toBe('source_rights_required');
         flow.edit({ rights_confirmed: true }); request.mockResolvedValueOnce({ ...generationSong, version_id: NEXT_VERSION_ID });
         await flow.review(); expect(posts()).toHaveLength(0);
-        const pending = flow.attempts.snapshot()!; expect(pending).toMatchObject({ quote, phase: 'UNSUBMITTED', key: `${prefix}.fixed-12345678` });
+        const pending = flow.attempts.snapshot()!; expect(pending).toMatchObject({ quote, phase: 'UNSUBMITTED' });
         expect(Object.isFrozen(pending.quote)).toBe(true); expect(pending.quote).not.toHaveProperty('outputs');
         expect(JSON.parse(request.mock.calls.find(([p]) => p.endsWith(`/${quoteRoute}`))![1].body)).toEqual({ version_id: NEXT_VERSION_ID,
             rights_confirmed: true, ...(kind === 'add_section' ? { position: 'end', duration_seconds: 10, styles: 'ambient', lyrics: '' } : { prompt: 'ambient', start_seconds: 0, end_seconds: 1 }) });
@@ -48,22 +49,14 @@ for (const kind of ['add_section', 'replace_section'] as const) describe(kind, (
     });
     test.each([undefined, null, 76])('same-key replay after unknown acceptance and expiry shows only balance %p', async balance_after => {
         request.mockResolvedValueOnce(generationSong).mockResolvedValueOnce({ ...quote, expires_at: new Date(Date.now() + 1000).toISOString() });
-        await flow.review(); const pending = flow.attempts.snapshot()!;
+        await flow.review();
         request.mockRejectedValueOnce(new ApiError(503, 'pair_acceptance_unknown')); await flow.confirm();
-        expect(flow.attempts.snapshot()).toMatchObject({ phase: 'AMBIGUOUS', key: pending.key });
+        expect(flow.attempts.snapshot()).toMatchObject({ phase: 'AMBIGUOUS', order: { quoteId: quote.quote_id } });
         const count = request.mock.calls.length; flow.edit({ parameters: { prompt: 'new' } }); await flow.review();
         expect(request).toHaveBeenCalledTimes(count); expect(flow.snapshot().input.parameters).toEqual(parameters);
         jest.advanceTimersByTime(2000); request.mockResolvedValueOnce({ ...generationReplay, balance_after }); await flow.confirm();
-        expect(posts().map(([, init]) => JSON.parse(init.body))).toEqual(Array(2).fill({ quote_id: quote.quote_id, idempotency_key: pending.key }));
+        expect(posts().map(([, init]) => JSON.parse(init.body))).toEqual(Array(2).fill({ quote_id: quote.quote_id, idempotency_key: `${prefix}.${quote.quote_id}` }));
         expect(flow.snapshot().balance).toBe(balance_after ?? null);
-    });
-    test('ambiguous attempts replay after a balance drop', async () => {
-        const attempts = createActionAttempts(api, generationAction(kind, SONG_ID), () => 'fixed'); attempts.prepare(quote, input);
-        request.mockRejectedValueOnce(new ApiError(503, 'pair_acceptance_unknown'));
-        await expect(attempts.confirm(quote)).rejects.toMatchObject({ code: 'pair_acceptance_unknown' });
-        const key = attempts.snapshot()!.key; request.mockResolvedValueOnce(generationReplay);
-        await expect(attempts.confirm({ ...quote, affordable: false, balance: 0, expires_at: '2000-01-01T00:00:00Z' })).resolves.toEqual(generationReplay);
-        expect(posts().map(([, init]) => JSON.parse(init.body).idempotency_key)).toEqual([key, key]);
     });
     test.each([{ affordable: false }, { expires_at: '2000-01-01T00:00:00Z' }])('unsubmitted %p never spends', async patch => {
         request.mockResolvedValueOnce(generationSong).mockResolvedValueOnce({ ...quote, ...patch });

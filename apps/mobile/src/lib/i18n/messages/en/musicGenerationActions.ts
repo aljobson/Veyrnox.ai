@@ -16,7 +16,7 @@ export default {
     "musicGenerationActions.extend.limit": "Extend supports songs up to {minutes} minutes. The source must be readable.",
     "musicGenerationActions.cover.limit": "Covers support songs up to {minutes} minutes. The source must be readable.",
     "musicGenerationActions.openSong": "Open song (current version)",
-    "musicGenerationActions.session": "Accepted results stay in the creation queue until the app restarts. Stay here to recover an unconfirmed request.",
+    "musicGenerationActions.session": "Accepted results stay in the creation queue until the app restarts.",
     "musicGenerationActions.state.queued": "Queued",
     "musicGenerationActions.state.running": "Creating your results",
     "musicGenerationActions.state.succeeded": "Both results are ready",

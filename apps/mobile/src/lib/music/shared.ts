@@ -84,6 +84,11 @@ export const createQuoteGate = sharedQuoteGate as () => {
     unchanged(revision: number): boolean; isCurrent(token: number): boolean; isLatestStart(token: number): boolean;
 };
 
+// When an answer ends a paid song order is one rule for the website and the phone (ADR-0374 amendment 4).
+// @ts-ignore plain JS shared rule, typed only at this seam.
+import * as answers from '../../../../../app/veyrnox/_lib/music/orderAnswers.mjs';
+export const endsOrder = (answers as unknown as { endsOrder(repeated: boolean, error: { status: number; code: string }): boolean }).endsOrder;
+
 // Use the server's pure crop parser for its range limits and exact request shape.
 // @ts-ignore plain JS parser, typed only at this seam.
 import { parseMusicCrop as parseCrop } from '../../../../../lib/musicEditing.js';

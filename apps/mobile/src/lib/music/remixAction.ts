@@ -1,7 +1,6 @@
 import { ApiError } from '../api';
-import { guardedBeforeSend } from '../guardedBeforeSend';
-import { defaultProbe, ensureOnline } from '../network';
 import { createRemixQuote, getGeneration, startRemix } from './client';
+import { beforeOrder } from './orderAttempts';
 import { getMusicCreateSession } from './createSession';
 import { GENERATION_ACTION_REJECTIONS } from './generationAction';
 import { notifySongChanged } from './songChanges';
@@ -46,17 +45,12 @@ export function remixAction(kind: RemixActionKind, songId: string): ActionSpec<M
         name: kind,
         keyPrefix: kind,
         definitiveCodes: REMIX_ACTION_REJECTIONS,
-        balanceOnReplay: 'omit',
-        resultBalanceOnly: true,
-        beforeConfirm: () => ensureOnline(async () => {
-            await guardedBeforeSend(`/api/v1/music/songs/${encodeURIComponent(songId)}?phase=confirm`, 'POST');
-            return defaultProbe();
-        }),
+        beforeConfirm: again => beforeOrder(`/api/v1/music/songs/${encodeURIComponent(songId)}?phase=confirm`, again),
         quote: (api, input) => createRemixQuote(api, input.song_id, requestFor(kind, input), kind),
         confirm: (api, quoteId, key) => startRemix(api, songId, quoteId, key),
-        accepted(api, result, input, quote) {
+        accepted(api, result, input) {
             getMusicCreateSession(api).tracker.add(result, {
-                mode: 'simple', model_id: quote.model_id, prompt: String(input.parameters?.prompt ?? '').trim(),
+                mode: 'simple', model_id: '', prompt: String(input?.parameters?.prompt ?? '').trim(),
                 title: '', lyrics: '', styles: '', instrumental: true, duration: 30, variety: 50,
                 styleInfluence: 0, excludeStyles: '', sunoModel: 'v6', vocalGender: 'auto', weirdness: 0.5,
                 bpm: '', keyScale: '', timeSignature: '',

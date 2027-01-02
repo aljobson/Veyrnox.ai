@@ -1,13 +1,13 @@
 import { ApiError, type ApiClient } from '../api';
-import { conflictDraft, createQuoteWithContractRefresh, getCustomDraft, getEntitlements, isContractStale, saveCustomDraft } from './client';
-import { createGenerationAttempts } from './attempts';
+import { conflictDraft, createQuoteWithContractRefresh, getCustomDraft, getEntitlements, isContractStale, saveCustomDraft, startGeneration } from './client';
+import { beforeOrder, createOrderAttempts, resending } from './orderAttempts';
 import { createGenerationTracker } from './queue';
 import { buildCustomQuote, buildSimpleQuote, clampDuration, effectiveInput, normalizeInput, quoteBlockers } from './createForm';
 import { createQuoteGate } from './shared';
 import { isMusicOff, probeMusic } from './probe';
 import { isOffline } from '../networkState';
 import { musicVoiceSettings, splitMusicStyleDirection } from './musicStyleDirection';
-import type { MusicDraft, MusicEntitlements, MusicInputSnapshot } from './types';
+import type { MusicDraft, MusicEntitlements, MusicGeneration, MusicInputSnapshot, MusicQuote } from './types';
 const empty: MusicInputSnapshot = { mode: 'simple', model_id: '', prompt: '', title: '', lyrics: '', styles: '', instrumental: true, duration: 60,
     variety: 50, styleInfluence: 0, excludeStyles: '', sunoModel: 'v6', vocalGender: 'auto', weirdness: 0.5,
     bpm: '', keyScale: '', timeSignature: '' };
@@ -36,8 +36,9 @@ const TEXT_FIELDS = ['title', 'lyrics', 'styles'] as const;
 type TextField = typeof TEXT_FIELDS[number];
 /** Saved words that differ from the given ones: only the person may decide which of the two to keep. */
 const hasOtherWords = (saved: MusicDraft, mine: Pick<DraftWords, TextField>) => TEXT_FIELDS.some(key => saved[key]) && TEXT_FIELDS.some(key => saved[key] !== mine[key]);
-export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof createGenerationTracker>, mintKey?: () => string) {
-    const attempts = createGenerationAttempts(api, mintKey), gate = createQuoteGate();
+export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof createGenerationTracker>) {
+    const attempts = createOrderAttempts<MusicQuote, MusicInputSnapshot, MusicGeneration>({ name: 'create', slot: 'create',
+        send: (order, key) => startGeneration(order.repeated ? resending(api) : api, order.quoteId, key, order.contract) }), gate = createQuoteGate();
     let state: State = { status: 'loading', entitlements: null, input: empty, rights: false, draft: null, conflict: null, busy: false, error: null, previousText: null, restored: false, saveStatus: 'idle' };
     let disposed = false, loading = false, confirming = false, refreshing = false;
     // Autosave: one save in flight at most; edits made meanwhile are saved by the next run.
@@ -252,7 +253,8 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
         async load() {
             if (disposed || loading || state.status === 'off' || state.status === 'on') return;
             loading = true; update({ status: 'loading' });
-            const result = await probeMusic(() => getEntitlements(api)); loading = false;
+            // First the order that may still wait for its answer: a phone that cannot tell must not sell it again.
+            const result = await probeMusic(async () => { await attempts.restore(); return getEntitlements(api); }); loading = false;
             if (disposed || tracker.snapshot().state === 'off') return;
             if (result.state === 'off' || (result.state === 'on' && !result.data.available)) { off(); return; }
             if (result.state === 'error') { update({ status: 'error', error: result.code }); return; }
@@ -391,18 +393,23 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
         async confirm() {
             const pending = attempts.snapshot(), e = state.entitlements;
             if (disposed || state.status !== 'on' || !pending || !e || confirming) return;
-            const blockers = quoteBlockers({ input: pending.input, entitlements: e, rights: !pending.input.instrumental,
-                quote: pending.quote, activeCount: tracker.activeCount(), ambiguous: pending.phase === 'AMBIGUOUS' });
+            // Today's form and model limits cannot decide the answer to an order that was already sent.
+            const blockers = pending.quote ? quoteBlockers({ input: pending.input, entitlements: e, rights: !pending.input.instrumental,
+                quote: pending.quote, activeCount: tracker.activeCount() }) : [];
             if (blockers.length) { update({ error: blockers[0] }); return; }
             const revision = gate.current();
             confirming = true; update({ busy: true, error: null });
             try {
-                const result = await attempts.confirm(pending.quote);
-                if (disposed) return;
-                tracker.add(result, pending.input);
+                await beforeOrder('/api/v1/music/generations', !pending.quote);
+                // Words changed while the connection was tried took their price with them.
+                if (disposed || attempts.snapshot() !== pending) return;
+                const result = await attempts.confirm();
+                if (disposed || !result) return;
+                const sent = pending.input ?? { ...empty, instrumental: false };
+                tracker.add(result, sent);
                 // The generation owns the text it was sent with; clear only that, never edits made while it was in flight.
                 const same = (a: string, b: string) => a.trim() === b.trim();
-                const sent = pending.input, now = state.input;
+                const now = state.input;
                 // A simple song never used the custom form's words.
                 const keep = sent.mode === 'simple' && now.mode === 'custom';
                 const clear = (k: 'prompt' | 'title' | 'lyrics' | 'styles' | 'excludeStyles') => same(now[k], sent[k]) && !(keep && k !== 'prompt') ? '' : now[k];
@@ -422,7 +429,7 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                     // concurrent entitlement read may have started from an
                     // older replica/snapshot. Reject only that exact old quote
                     // balance; preserve any genuinely newer balance instead.
-                    const balance = fresh.balance === pending.quote.balance && result.balance_after !== pending.quote.balance
+                    const balance = fresh.balance === pending.quote?.balance && result.balance_after !== pending.quote.balance
                         ? result.balance_after : fresh.balance;
                     if (!disposed) update({ entitlements: { ...fresh, balance } });
                 }).catch(() => { /* keep the confirmed balance projection */ });
@@ -438,6 +445,7 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
             }
             finally { confirming = false; update({ busy: false }); }
         },
+        startOver() { if (!confirming) { attempts.startOver(); update({ error: null }); } },
         useServer() {
             const draft = state.conflict; if (!draft) return;
             const model = savedModel(draft);

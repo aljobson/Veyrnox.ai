@@ -4,6 +4,7 @@ import { Button, Card, IconChoiceGrid, Text, themedStyles, useThemedStyles } fro
 import type { MenuIcon } from '../../../lib/menuIcons';
 import type { TargetStemInstrument } from '../../../lib/music/shared';
 import { MusicNotice } from '../../../components/music/MusicNotice';
+import { MusicOrderNotice } from '../../../components/music/MusicOrderNotice';
 import { MusicActionQuoteCard } from '../../../components/music/MusicActionQuoteCard';
 import { useSongActionScreen } from '../../../components/music/useSongActionScreen';
 import { shareStemFile, sweepStemFiles } from '../../../lib/music/stemFiles';
@@ -26,7 +27,7 @@ const INSTRUMENT_ICONS: Record<TargetStemInstrument, MenuIcon> = {
 
 export default function TargetStems() {
     const { id } = useLocalSearchParams<{ id: string }>();
-    const { api, user, flow, state, pending } = useSongActionScreen(id, targetStemsAction);
+    const { api, user, flow, state, quote: price, waiting } = useSongActionScreen(id, targetStemsAction);
     const [opening, setOpening] = useState(false); const assetLock = useRef(false); const s = useThemedStyles(sheets);
     useEffect(() => { assetLock.current = false; setOpening(false); }, [flow]);
     useEffect(() => { sweepStemFiles(); }, []);
@@ -35,8 +36,9 @@ export default function TargetStems() {
     const selected = state.input.parameters?.instrument;
     const instrument = state.poll?.value?.instrument ?? selected;
     const label = isTargetStemInstrument(instrument) ? t(`musicTargetStems.instrument.${instrument}`) : '';
-    const quote = pending && isMusicTargetStemQuote(pending.quote) ? pending.quote : null;
-    const locked = state.busy || pending?.phase === 'AMBIGUOUS';
+    const quote = isMusicTargetStemQuote(price) ? price : null;
+    const locked = state.busy, message = state.error ? targetStemMessage(state.error) : null;
+    const sent = waiting?.input?.parameters?.instrument;
     async function openAsset(kind: TargetStemKind) {
         if (assetLock.current || !state.result || status !== 'ready' || !flow.isLive()) return;
         assetLock.current = true; setOpening(true);
@@ -53,8 +55,9 @@ export default function TargetStems() {
     return <SafeContentScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg}>
         <Stack.Screen options={{ title: t('musicTargetStems.title') }} />
         <Text variant="title1" accessibilityRole="header">{t('musicTargetStems.title')}</Text>
-        {state.status === 'off' ? <MusicNotice message={t('music.off')} />
-            : state.status === 'loading' ? <Text>{t('music.loading')}</Text>
+        {state.status === 'loading' ? <Text>{t('music.loading')}</Text>
+            : waiting ? <MusicOrderNotice flow={flow} order={waiting.order} words={[isTargetStemInstrument(sent) && t(`musicTargetStems.instrument.${sent}`)]} busy={state.busy} error={message} />
+            : state.status === 'off' ? <MusicNotice message={t('music.off')} />
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} /> : <>
                     <Text>{state.song?.title}</Text><Text>{t('musicTargetStems.body')}</Text>
                     <Text>{t('musicActions.stems.session')}</Text>
@@ -69,7 +72,7 @@ export default function TargetStems() {
                             onPress={() => flow.edit({ rights_confirmed: !state.input.rights_confirmed })} />
                         <Button label={t('musicActions.action.review')} disabled={locked || !state.input.rights_confirmed || !isTargetStemInstrument(selected)}
                             onPress={() => void flow.review()} />
-                        {quote && pending ? <MusicActionQuoteCard quote={quote} ambiguous={pending.phase === 'AMBIGUOUS'} busy={state.busy} onConfirm={() => void flow.confirm()}>
+                        {quote ? <MusicActionQuoteCard quote={quote} busy={state.busy} onConfirm={() => void flow.confirm()}>
                             <Text>{t('musicTargetStems.quoteInstrument', { instrument: t(`musicTargetStems.instrument.${quote.instrument}`) })}</Text>
                             <Text>{t('musicTargetStems.duration', { seconds: quote.source_duration_seconds })}</Text>
                         </MusicActionQuoteCard> : null}
@@ -83,7 +86,7 @@ export default function TargetStems() {
                             <Button label={t('musicTargetStems.target', { instrument: label })} disabled={opening} onPress={() => void openAsset('target')} />
                             <Button label={t('musicTargetStems.residual', { instrument: label })} disabled={opening} onPress={() => void openAsset('residual')} /></> : null}
                     </Card>}
-                    {state.error ? <MusicNotice message={targetStemMessage(state.error)} /> : null}
+                    {message ? <MusicNotice message={message} /> : null}
                     {state.error === 'revision_conflict' ? <Button label={t('musicActions.action.reload')} onPress={() => void flow.load()} /> : null}
                 </>}
     </SafeContentScrollView>;

@@ -24,12 +24,14 @@ import { MusicReferenceLinksCard } from '../../../components/music/MusicReferenc
 import { MusicRightsTick } from '../../../components/music/MusicRightsTick';
 import { MusicStyleList } from '../../../components/music/MusicStyleList';
 import { MusicNotice } from '../../../components/music/MusicNotice';
+import { MusicOrderNotice } from '../../../components/music/MusicOrderNotice';
 import { MusicSunoDuration } from '../../../components/music/MusicSunoControls';
 import { useAuth } from '../../../auth/AuthProvider';
 import { getCacheUser } from '../../../lib/appCache';
 import { canMergeSmartDirectionText, mergeSmartDirectionText, type MusicSmartDirection } from '../../../components/music/MusicSmartDirectionControls';
 import { terminalGeneration } from '../../../lib/music/queue';
 import { useMusicCreate } from '../../../lib/music/useMusicCreate';
+import { orderMessage } from '../../../lib/music/actionMessages';
 import { effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quoteBlockers, songLanguageOverhead, sunoDescribeControls } from '../../../lib/music/createForm';
 import { formatLocale, plural, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
@@ -58,6 +60,8 @@ const templateStarts = new WeakSet<SongFlow>();
 
 export default function MusicCreate() {
     const { api, flow, state, pending, queue } = useMusicCreate(), s = useThemedStyles(sheets);
+    // A price to press, or a press that still waits for its answer and stands in place of the form.
+    const quote = pending?.quote, waiting = pending?.order ? pending : null;
     const { generation: sessionGeneration = 0 } = useAuth();
     const router = useRouter();
     const { sample, challenge, lyricHandoff, templatePrompt, templateTitle } = useLocalSearchParams<{ sample?: string; challenge?: string; lyricHandoff?: string; templatePrompt?: string; templateTitle?: string }>();
@@ -113,12 +117,12 @@ export default function MusicCreate() {
         // Words that came back unchanged from another choice in the one box.
         const over = splitMusicStyleDirection(state.input.prompt).text;
         if (plainWords && state.input.mode === 'simple' && over.trim() === next.prompt) return;
-        if (templateStarts.has(flow) && pending?.phase !== 'AMBIGUOUS') flow.edit({ mode: 'simple', ...next });
+        if (templateStarts.has(flow) && !waiting) flow.edit({ mode: 'simple', ...next });
         else { setOffer(next); if (plainWords) setBrought({ over, words: next.prompt }); }
-    }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending, plainWords]);
+    }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending, waiting, plainWords]);
     const lock = useRef(false);
     // Confirm takes the place of Get price, so the second half of a quick double tap lands on it. A price counts as seen after a moment.
-    const seenQuote = useRef<string | null>(null), quoteId = pending?.quote.quote_id;
+    const seenQuote = useRef<string | null>(null), quoteId = quote?.quote_id;
     useLayoutEffect(() => {
         seenQuote.current = null;
         if (!quoteId) return;
@@ -128,18 +132,17 @@ export default function MusicCreate() {
     const [directionError, setDirectionError] = useState('');
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
-        if (!pending || pending.phase === 'AMBIGUOUS') return;
-        const timer = setTimeout(() => setNow(Date.now()), Math.min(2147483647, Math.max(0, Date.parse(pending.quote.expires_at) - Date.now()) + 1));
+        if (!quote) return;
+        const timer = setTimeout(() => setNow(Date.now()), Math.min(2147483647, Math.max(0, Date.parse(quote.expires_at) - Date.now()) + 1));
         return () => clearTimeout(timer);
-    }, [pending]);
+    }, [quote]);
     const e = state.entitlements, input = state.input;
     const inspirationSources = (e?.inspiration_sources ?? []).filter((source): source is MusicInspirationSource => source === 'audio' || source === 'image');
     const model = e?.models.find(m => m.id === input.model_id);
     const suno = isSunoModel(model), describe = sunoDescribeControls(input, model);
-    const ambiguous = pending?.phase === 'AMBIGUOUS';
-    const blockers = e && pending ? quoteBlockers({ input: pending.input, entitlements: e, rights: !pending.input.instrumental,
-        activeCount: flow.tracker.activeCount(), quote: pending.quote, now, ambiguous }) : [];
-    const error = state.error && t(`music.create.${messageKey(state.error)}`);
+    const blockers = e && pending?.quote ? quoteBlockers({ input: pending.input, entitlements: e, rights: !pending.input.instrumental,
+        activeCount: flow.tracker.activeCount(), quote: pending.quote, now }) : [];
+    const error = state.error && (orderMessage(state.error) ?? t(`music.create.${messageKey(state.error)}`));
     const lyricLimit = e && model ? effectiveLyricsLimit(model, e) : null;
     useEffect(() => {
         if (typeof lyricHandoff !== 'string' || handledLyricTokens.current.has(lyricHandoff)
@@ -288,11 +291,11 @@ export default function MusicCreate() {
     const lyricistOff = !!state.conflict || state.busy;
     const ready = state.status === 'on' && Boolean(e && e.models.length);
     // The form is on screen, and in the one box the choices with it.
-    const drawn = state.status !== 'off' && state.status !== 'loading' && state.status !== 'error' && !!e?.models.length;
+    const drawn = state.status !== 'off' && state.status !== 'loading' && state.status !== 'error' && !waiting && !!e?.models.length;
     const locked = !!e && modelState(model, e) === 'locked_plan';
     const short = blockers.includes('not_affordable');
     const expired = blockers.includes('quote_expired');
-    const showReview = !pending || (!ambiguous && blockers.some(b => b !== 'not_affordable'));
+    const showReview = !quote || blockers.some(b => b !== 'not_affordable');
     useEffect(() => {
         const owner = getCacheUser();
         if (!owner || !ready || started || touched.current === flow || !simple || input.prompt) return;
@@ -310,9 +313,9 @@ export default function MusicCreate() {
     const lyricsMax = suno && model ? modelCounterLimit(model, 'lyrics') ?? undefined : Math.min(3000, e?.custom_drafts.lyrics_max ?? 3000);
     const sung = !simple && !input.instrumental;
     const reasons = e ? quoteBlockers({ input, entitlements: e, rights: state.rights, activeCount: flow.tracker.activeCount() }) : [];
-    const canReview = ready && !state.busy && !ambiguous && !state.conflict && (simple || !!state.draft)
+    const canReview = ready && !state.busy && !waiting && !state.conflict && (simple || !!state.draft)
         && !reasons.some(reason => reason !== 'locked_plan');
-    const auto = !offer && canReview && !locked && !state.error && (!pending || expired);
+    const auto = !offer && canReview && !locked && !state.error && (!quote || expired);
     useEffect(() => {
         if (!auto) return;
         const timer = setTimeout(() => { void flow.review(); }, 1200);
@@ -326,7 +329,7 @@ export default function MusicCreate() {
             if (simple && !await keepSongIdea(owner, input.prompt, model.id)) { setDirectionError(t('tryCreate.saveFailed')); return; }
             if (flow.isDisposed() || owner !== getCacheUser() || flow.snapshot().input !== input) return;
             requestOffer('song', {
-                musicLocked: locked, price: pending?.quote.total_credits ?? model.total_credits, balance: pending?.quote.balance ?? e.balance });
+                musicLocked: locked, price: quote?.total_credits ?? model.total_credits, balance: quote?.balance ?? e.balance });
         } finally { lock.current = false; }
     }
     // A voice alone does not describe a song, also when it is the only thing in the text.
@@ -339,11 +342,11 @@ export default function MusicCreate() {
             : t(allowance.candidates_remaining === 1 ? 'music.create.dailyAllowanceStatus.one' : 'music.create.dailyAllowanceStatus.other', { count: allowance.candidates_remaining ?? 0 }),
         allowance.reset_at ? t('music.create.dailyAllowanceReset', { time: new Date(allowance.reset_at).toLocaleTimeString(formatLocale()) }) : '',
     ].filter(Boolean).join(' ') : '';
-    const actions = ready && e && (!offer || ambiguous) ? <View style={s.footer}>
+    const actions = ready && e && !offer && !waiting ? <View style={s.footer}>
         <ComposerStatus messages={[
             error ? { text: error, danger: true, action: !simple && !state.draft ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void flow.loadDraft()} /> : null } : null,
-            locked ? { text: t('music.create.locked_plan') } : pending && blockers.length ? { text: blockers[0] === 'not_affordable' && pending.quote.balance < pending.quote.total_credits
-                ? plural('create.short', shortfall(pending.quote.balance, pending.quote.total_credits), { have: String(pending.quote.balance), need: String(pending.quote.total_credits) })
+            locked ? { text: t('music.create.locked_plan') } : quote && blockers.length ? { text: blockers[0] === 'not_affordable' && quote.balance < quote.total_credits
+                ? plural('create.short', shortfall(quote.balance, quote.total_credits), { have: String(quote.balance), need: String(quote.total_credits) })
                 : t(`music.create.${messageKey(blockers[0])}`),
                 // Opens the in-app store screen. The form lives in the session, so it is still here on return.
                 action: blockers[0] === 'not_affordable' ? <Button variant="tertiary" label={t('lowBalance.buy')} onPress={() => router.push('/credits')} /> : null } : null,
@@ -360,10 +363,10 @@ export default function MusicCreate() {
             disabled: !canReview, onPress: () => void openOffer() }} /> :
         showReview ? <CreateAction action={{ label: error ? t('recovery.retry') : canReview ? t('editorAi.quoting') : t('chat.make.button'),
             disabled: !canReview || !error, onPress: () => { Keyboard.dismiss(); void flow.review(); } }} /> : null}
-        {pending && !showReview && !locked ? <CreateAction action={{ label: ambiguous ? t('music.create.check') : pending.quote.total_credits === 0 ? t('library.costFree') : t('paywallOffer.createPrice', { credits: pending.quote.total_credits }),
+        {quote && !showReview && !locked ? <CreateAction action={{ label: quote.total_credits === 0 ? t('library.costFree') : t('paywallOffer.createPrice', { credits: quote.total_credits }),
             disabled: state.busy || blockers.some(reason => reason !== 'not_affordable'), onPress: () => {
-                if ((short || needsPlanForQuote(pending.quote.balance, pending.quote.total_credits)) && !ambiguous) { void openOffer(); return; }
-                if (lock.current || (!ambiguous && seenQuote.current !== pending.quote.quote_id)) return;
+                if (short || needsPlanForQuote(quote.balance, quote.total_credits)) { void openOffer(); return; }
+                if (lock.current || seenQuote.current !== quote.quote_id) return;
                 lock.current = true;
                 void flow.confirm().finally(() => { lock.current = false; });
             } }} /> : null}
@@ -391,19 +394,26 @@ export default function MusicCreate() {
         }
         edit({ lyrics: lyricReview.lyrics }, false); setLyricReview(null); setLyricNotice(t('music.lyricAssistant.applied'));
     };
+    const sent = waiting?.input;
+    const songs = e ? <MusicYourSongs entries={queue.entries.filter(entry => !hidden.has(entry.id))} activeCount={flow.tracker.activeCount()} limit={e.concurrency_limit}
+        api={api} refresh={flow.tracker.refresh} afterCancel={flow.refreshEntitlements} /> : null;
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={actions}>
         <Stack.Screen options={{ title: t('create.goal.song'), ...headerCreditsOptions() }} />
         {oneBox && drawn ? null : types}{oneBox && !drawn && types ? <MusicStudioButton /> : null}
         {state.status === 'off' ? <MusicNotice message={t('music.off')} />
             : state.status === 'loading' ? <Text>{t('music.loading')}</Text>
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} />
+                    : waiting ? <>
+                        <MusicOrderNotice flow={flow} order={waiting.order} words={[sent?.title, sent?.mode === 'custom' ? sent.styles : sent?.prompt]}
+                            lyrics={sent?.mode === 'custom' && !sent.instrumental ? sent.lyrics : null} busy={state.busy} error={error} />
+                        {songs}
+                    </>
                     : e && e.models.length === 0 ? <MusicNotice message={t('music.create.unavailable')} />
                         : e ? <>
                         {offer ? <View style={s.footer}>
                             <MusicNotice message={t(plainWords ? 'musicLicensed.keptWords' : 'musicLicensed.keptNotice')} />
-                            <Button size="sm" label={t(plainWords ? 'beat.pattern.replaceAction' : 'musicLicensed.replace')} disabled={ambiguous}
+                            <Button size="sm" label={t(plainWords ? 'beat.pattern.replaceAction' : 'musicLicensed.replace')}
                                 onPress={() => {
-                                    if (flow.attempts.snapshot()?.phase === 'AMBIGUOUS') return;
                                     templateStarts.add(flow);
                                     edit({ mode: 'simple', ...offer });
                                     setOffer(null);
@@ -427,7 +437,7 @@ export default function MusicCreate() {
                         {simple && suno && !describe.duration ? <Text variant="footnote" tone="secondary">{t('music.create.suno.autoLength')}</Text> : null}
                         {sung ? <MusicRightsTick checked={state.rights} onChange={rights => { setLyricNotice(null); edit({}, rights); }} /> : null}
                         {/* The server quote: what the daily allowance covers, the balance after and when it expires. */}
-                        {pending && !ambiguous && !offer ? <MusicQuoteCard quote={pending.quote} /> : null}
+                        {quote && !offer ? <MusicQuoteCard quote={quote} /> : null}
                         </CreateBox>
                         <OptionSheet title={t('music.lyricAssistant.reviewTitle')} visible={reviewing && !!lyricReview && sung} onClose={closeReview}>
                             {lyricReview ? <MusicLyricReviewBody lyrics={lyricReview.lyrics} current={input.lyrics} onApply={applyReview} onDiscard={() => { closeReview(); setLyricReview(null); }} /> : null}
@@ -443,21 +453,13 @@ export default function MusicCreate() {
                             <MusicNotice message={t('music.create.draft_refreshed')} />
                             <Button variant="secondary" label={t('music.create.copy_previous_text')} onPress={flow.copyPreviousText} />
                         </View> : null}
-                        {ambiguous && pending ? <>
-                            <MusicQuoteCard quote={pending.quote} />
-                            <Text>{t('music.create.recovery')}</Text><Text>{pending.input.title}</Text>
-                            <MusicLyricsPanel value={pending.input.lyrics} instrumental={pending.input.instrumental} />
-                            <Text>{t('music.create.discardBody')}</Text>
-                            <Button variant="secondary" label={t('music.create.discard')} disabled={state.busy} onPress={() => flow.attempts.dismiss()} />
-                        </> : null}
                         {oneBox ? null : <>{attachAudio}{links}</>}
                         <View style={s.startFrom} accessibilityRole="toolbar">
                             <Button size="sm" variant="secondary" icon="audio" label={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
                             <Button size="sm" variant="secondary" icon="audio" label={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed' as never)} />
                             {oneBox ? <MusicStudioButton /> : null}
                         </View>
-                        <MusicYourSongs entries={queue.entries.filter(entry => !hidden.has(entry.id))} activeCount={flow.tracker.activeCount()} limit={e.concurrency_limit}
-                            api={api} refresh={flow.tracker.refresh} afterCancel={flow.refreshEntitlements} />
+                        {songs}
                     </> : null}
     </SafeKeyboardFormScrollView>;
 }

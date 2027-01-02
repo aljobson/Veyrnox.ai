@@ -9,7 +9,7 @@ export default {
     'musicTrackAdd.gender.female': 'Female',
     'musicTrackAdd.gender.male': 'Male',
     'musicTrackAdd.lyricsRights': 'I have the rights to use these lyrics.',
-    'musicTrackAdd.session': 'Leaving this screen stops live updates, but an accepted request still completes. The part is reachable only while this screen is open. Leaving also loses any pending confirmation recovery.',
+    'musicTrackAdd.session': 'Leaving this screen stops live updates, but an accepted request still completes. The part is reachable only while this screen is open.',
     'musicTrackAdd.uploadPrice': 'Song upload: {credits} credits',
     'musicTrackAdd.partPrice': 'Part generation: {credits} credits',
     'musicTrackAdd.charge': 'Both charges are taken once you confirm. Reviewing the exact price is free.',
