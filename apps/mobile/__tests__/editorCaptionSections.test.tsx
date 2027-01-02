@@ -4,6 +4,7 @@ import { documentProblem } from '../src/lib/editorDocumentGate';
 import { act, useLayoutEffect, useState } from 'react';
 import { t } from '../src/lib/i18n';
 import { createRoot, type Root } from 'test-renderer';
+import { barSays } from './helpers/editorBar';
 import { CaptionsPanel, TranscriptPanel } from '../src/components/editor/tools/CaptionsPanels';
 import { useCaptionActions, type CaptionActions } from '../src/components/editor/tools/useCaptionActions';
 import { createFrameStore } from '../src/components/editor/editorFrameStore';
@@ -35,7 +36,7 @@ function Harness({ transcript = false, speech }: { transcript?: boolean; speech?
         beginImport: () => ({ valid: () => tokenLive, end: () => {} }),
         applyTimeline: next => { if (!accept) { message = 'This project is too large to save.'; return false; }
             history.push(next); doc = { ...doc, timeline: next }; refresh(); return true; },
-        setProblem: next => { message = next; }, setSelection: next => { selected = next; refresh(); },
+        setProblem: next => { message = next; }, note: next => { message = next; }, setSelection: next => { selected = next; refresh(); },
         setSelections: next => { selections = next; }, frameStore: store });
     useLayoutEffect(() => { actions = handlers; });
     const props = { timeline, selection: selected, selections, selected: timeline.text.find(c => c.id === selected?.id), captionActions: handlers,
@@ -205,6 +206,7 @@ const visible = (text: string) => root.container.queryAll(n => n.children.includ
 test('real screen import creates exactly one undo entry; undo restores empty captions', async () => {
     mockPick.mockResolvedValue({ text: body, name: 'a.srt' }); await screen(emptyTimeline());
     await press('Captions'); await press('Import captions');
+    expect(barSays(root, 'Added 1 caption.')).toBe('note');
     expect(button('Undo').props.accessibilityState.disabled).toBe(false);
     await press('Undo'); expect(button('Undo').props.accessibilityState.disabled).toBe(true);
     expect(button('Share SRT')).toBeUndefined();

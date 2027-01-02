@@ -1,93 +1,85 @@
 import { speedRank } from '../../../../app/veyrnox/_lib/measuredModelSpeed.mjs';
-import { useEffect, useState } from 'react';
-import { subscribeCacheUser } from './appCache';
 import { CLIP_EDIT_MODEL } from './clipEdit';
 import { config } from './config';
 import { starterModel } from './createOptions';
 import type { OneQuestionChoice } from './firstProfile';
 import type { t } from './i18n';
-import { estimateCredits, type CatalogModel } from './media';
+import type { CatalogModel } from './media';
 
 export interface FirstRunShowcaseClip {
     readonly id: string;
-    readonly titleKey: Parameters<typeof t>[0];
+    /** What the clip shows, read out with the play button. */
+    readonly hintKey: Parameters<typeof t>[0];
     readonly video: string;
     readonly poster: string | null;
+    /** The models that made what the clip shows, by the app's own ids. Their prices are the price on the clip; with none, no price is shown. */
     readonly modelIds: readonly string[];
     readonly goalChoice?: OneQuestionChoice;
     readonly isEllis?: boolean;
-    /** Square or portrait sources need 'contain'; 'cover' crops the top of the frame (the head). */
-    readonly fit?: 'cover' | 'contain';
-    /** The video file has an audio track, so the preview offers a sound button. It always starts muted. */
-    readonly hasSound?: boolean;
 }
 
-// Owner locked the six first-run showcase clips on 19 December 2026:
-// the five Build 88 goal clips (Create a video, Create an image, Create a Song, Edit a video,
-// Edit music) plus Chanel Dance from the live catalog (last, not tied to a goal).
+// One silent film for each answer, showing that answer being used. On 2 January 2027 the owner asked for these in place of
+// the six clips locked on 19 December 2026, which showed finished effects. scripts/onboarding-films draws them, and the
+// website plays the same files (app/veyrnox/_lib/firstRunSamples.js). Publishing comes last and is not tied to a goal.
 export const FIRST_RUN_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = [
     {
-        id: 'viral-modern-montage',
-        titleKey: 'paywallOffer.clip.modernMontage',
-        video: '/showcase/viral-modern-montage.mp4',
-        poster: '/showcase/viral-modern-montage.jpg',
-        modelIds: ['veo-3.1-lite-kie'],
+        id: 'create-a-video',
+        hintKey: 'onboarding.intro.sampleVideo',
+        video: '/film/create-a-video.mp4',
+        poster: '/film/create-a-video.jpg',
+        modelIds: ['muse-video-2'],
         goalChoice: 'video',
     },
     {
-        id: 'viral-flash-comic',
-        titleKey: 'paywallOffer.clip.flashComic',
-        video: '/showcase/viral-flash-comic.mp4',
-        poster: '/showcase/viral-flash-comic.jpg',
-        modelIds: ['flux-2-pro'],
+        id: 'create-an-image',
+        hintKey: 'onboarding.intro.sampleImage',
+        video: '/film/create-an-image.mp4',
+        poster: '/film/create-an-image.jpg',
+        modelIds: ['nano-banana-pro-grsai'],
         goalChoice: 'image',
     },
     {
-        id: 'creator-community-nightlife-dj-set',
-        titleKey: 'paywallOffer.clip.nightlifeDjSet',
-        video: '/showcase/creator-community-nightlife-dj-set.mp4',
-        poster: '/showcase/creator-community-nightlife-dj-set.jpg',
-        modelIds: ['ace-step-1.5'],
+        id: 'create-a-song',
+        hintKey: 'onboarding.intro.sampleSong',
+        video: '/film/create-a-song.mp4',
+        poster: '/film/create-a-song.jpg',
+        modelIds: [],
         goalChoice: 'audio',
     },
     {
-        id: 'creator-edit-the-sky',
-        titleKey: 'paywallOffer.clip.editTheSky',
-        video: '/showcase/creator-edit-the-sky.mp4',
-        poster: '/showcase/creator-edit-the-sky.jpg',
-        modelIds: [CLIP_EDIT_MODEL],
+        id: 'edit-a-video',
+        hintKey: 'onboarding.intro.sampleEditVideo',
+        video: '/film/edit-a-video.mp4',
+        poster: '/film/edit-a-video.jpg',
+        modelIds: [],
         goalChoice: 'edit-video',
     },
     {
-        id: 'creator-community-music-video-duo',
-        titleKey: 'paywallOffer.clip.musicVideoDuo',
-        video: '/showcase/creator-community-music-video-duo.mp4',
-        poster: '/showcase/creator-community-music-video-duo.jpg',
+        id: 'edit-music',
+        hintKey: 'onboarding.intro.sampleEditMusic',
+        video: '/film/edit-music.mp4',
+        poster: '/film/edit-music.jpg',
         modelIds: [],
         goalChoice: 'edit-music',
     },
     {
-        id: 'kling:3:36:chanel_dance',
-        titleKey: 'paywallOffer.clip.chanelDance',
-        video: 'https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_video/chanel_dance.mp4',
-        poster: 'https://v15-kling.klingai.com/kos/s101/nlav112372/kling-op/effects_cover/chanel_dance.jpeg',
+        id: 'publish-a-video',
+        hintKey: 'onboarding.intro.samplePublish',
+        video: '/film/publish-a-video.mp4',
+        poster: '/film/publish-a-video.jpg',
         modelIds: [],
-        fit: 'contain',
-        hasSound: true,
     },
 ];
 
 // Owner refined the first-run flow on 19 December 2026: "start with 3 and the other 3 on selected screens".
-// Question 1 starts with the first three goal clips (Create a video, Create an image, Create a Song);
-// the remaining three appear on their selected screens (Edit a video -> Edit the Sky,
-// Edit music -> Music Video Duo, Publish something / last screen -> Chanel Dance).
+// Question 1 starts with the first three films; the other three appear once their answer is picked.
 export const FIRST_RUN_MENU_SHOWCASE_CLIPS: readonly FirstRunShowcaseClip[] = FIRST_RUN_SHOWCASE_CLIPS.slice(0, 3);
 export const FIRST_RUN_CLOSING_SHOWCASE_CLIP: FirstRunShowcaseClip = FIRST_RUN_SHOWCASE_CLIPS[FIRST_RUN_SHOWCASE_CLIPS.length - 1];
 
 // Outside first run (hard paywall), Ellis remains the single paywall clip.
 export const ELLIS_SHOWCASE_CLIP: FirstRunShowcaseClip = {
     id: 'ellis-dance-trio',
-    titleKey: 'paywallOffer.example',
+    hintKey: 'paywallOffer.example',
     video: '/examples/ellis-dance-trio.mp4',
     poster: null,
     modelIds: ['nano-banana-pro-edit-grsai', 'kling-3.0-i2v'],
@@ -95,7 +87,7 @@ export const ELLIS_SHOWCASE_CLIP: FirstRunShowcaseClip = {
 };
 
 export const GOAL_SHOWCASE_CLIP_COUNT = FIRST_RUN_MENU_SHOWCASE_CLIPS.filter(c => c.goalChoice !== undefined).length;
-export const GOAL_PREVIEW_CYCLE_MS = 5000;
+export const GOAL_PREVIEW_CYCLE_MS = 8000; // one whole film
 
 export function clipIndexForGoalChoice(
     choice: OneQuestionChoice | null | undefined,
@@ -150,62 +142,8 @@ export function toolModelForChoice(
     return null;
 }
 
-export function clipCreditsFor(
-    clip: FirstRunShowcaseClip,
-    models: readonly CatalogModel[],
-    liveTemplateCredits: Readonly<Record<string, number>> = {},
-): number | null {
-    const direct = liveTemplateCredits[clip.id];
-    if (Number.isSafeInteger(direct) && direct > 0) return direct;
-    if (clip.goalChoice) {
-        const toolModel = toolModelForChoice(clip.goalChoice, models);
-        if (!toolModel || !Number.isSafeInteger(toolModel.credits) || toolModel.credits <= 0) return null;
-        const price = estimateCredits(toolModel, toolModel.durations[0] ?? null);
-        return Number.isSafeInteger(price) && price > 0 ? price : null;
-    }
+export function clipCreditsFor(clip: FirstRunShowcaseClip, models: readonly CatalogModel[]): number | null {
     if (clip.modelIds.length === 0) return null;
     const parts = clip.modelIds.map(id => models.find(m => !m.gated && m.id === id)?.credits ?? 0);
     return parts.every(n => Number.isSafeInteger(n) && n > 0) ? parts.reduce((sum, n) => sum + n, 0) : null;
-}
-
-type CreditSnapshot = { credits: Record<string, number>; expires: number };
-let templateCreditsRequest: Promise<CreditSnapshot> | undefined;
-export function clearFirstRunShowcaseCredits() {
-    templateCreditsRequest = undefined;
-}
-subscribeCacheUser(clearFirstRunShowcaseCredits);
-
-async function fetchFirstRunTemplateCredits(): Promise<Record<string, number>> {
-    if (typeof fetch !== 'function') return {};
-    const out: Record<string, number> = {};
-    const res = await fetch(`${config.apiBase}/api/template-catalog?provider=kling&page=3&page_size=50`).catch(() => null);
-    if (res?.ok) {
-        const body = (await res.json().catch(() => null)) as { templates?: { catalogId?: string; id?: string; credits?: number }[] } | null;
-        const chanel = body?.templates?.find(item => item.catalogId === 'kling:3:36:chanel_dance' || item.id === 'chanel_dance');
-        if (chanel && Number.isSafeInteger(chanel.credits) && (chanel.credits ?? 0) > 0) {
-            out['kling:3:36:chanel_dance'] = chanel.credits!;
-        }
-    }
-    return out;
-}
-
-export function useFirstRunShowcaseCredits(enabled: boolean): Record<string, number> {
-    const [credits, setCredits] = useState<Record<string, number>>({});
-    useEffect(() => {
-        if (!enabled) { setCredits({}); return; }
-        let live = true;
-        let timer: ReturnType<typeof setTimeout>;
-        const stop = subscribeCacheUser(() => { live = false; setCredits({}); });
-        templateCreditsRequest ??= fetchFirstRunTemplateCredits()
-            .then(found => ({ credits: found, expires: Date.now() + 300_000 }))
-            .catch(() => ({ credits: {}, expires: 0 }));
-        void templateCreditsRequest.then(result => {
-            const remaining = result.expires - Date.now();
-            if (!live || remaining <= 0) return;
-            setCredits(result.credits);
-            timer = setTimeout(() => setCredits({}), remaining);
-        }).catch(() => { if (live) setCredits({}); });
-        return () => { live = false; stop(); clearTimeout(timer); };
-    }, [enabled]);
-    return enabled ? credits : {};
 }

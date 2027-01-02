@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { getStoredUserId, onSessionChange } from '../../../lib/authClient';
 
 import { useMusicServerState } from './useMusicServerState';
@@ -33,6 +33,7 @@ import { useOneCreateBox } from '../OneCreateBoxFlag';
 import { MusicKindTabs } from '../create/KindChoices';
 // Being signed out is not a failure: these codes get a neutral notice with Sign in instead of the error banner.
 const SIGN_IN_CODES = new Set(['no_token', 'unauthenticated']);
+const signedOutOnServer = () => null;
 
 export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simple', sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   const { t } = useI18n();
@@ -40,8 +41,7 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
   const challengePrompt = challengeSeed ? t(challengeSeed.prompt_key) : '';
   const challengeTitle = challengeSeed ? t(challengeSeed.title_key) : '';
   const { entitlements, quote, generations, busy, error, errorCode, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote, refreshGeneration, reload, pendingConfirmation, abandonConfirmation, reconciled } = useMusicServerState();
-  const [userId, setUserId] = useState(() => getStoredUserId());
-  useEffect(() => onSessionChange(() => setUserId(getStoredUserId())), []);
+  const userId = useSyncExternalStore(onSessionChange, getStoredUserId, signedOutOnServer);
   const [mode, setMode] = useState(initialMode === 'custom' ? 'custom' : 'simple');
   const [description, setDescription] = useState(() => resolveInitialDescription({ sampleSeed, licensedTemplate, challengePrompt }));
   const [activeTemplate, setActiveTemplate] = useState(sampleSeed ? null : licensedTemplate);

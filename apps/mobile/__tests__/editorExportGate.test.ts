@@ -1,3 +1,6 @@
+import { act, createElement } from 'react';
+import { createRoot } from 'test-renderer';
+import { EditorProblemBar } from '../src/components/editor/EditorPanelHeader';
 import { editorExportGate } from '../src/lib/editorExportGate';
 import en from '../src/lib/i18n/messages/en/editorSimple';
 
@@ -28,12 +31,12 @@ describe('editor export gate (QA build 50, F09)', () => {
 });
 
 describe('editor export banner is never cut off', () => {
-    it('does not cap the problem banner height in the editor', () => {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const source: string = require('fs').readFileSync(require('path').join(__dirname, '../src/components/editor/EditorPanelHeader.tsx'), 'utf8');
-        const banner = source.split('\n').find(line => line.includes('styles.problemText}'));
-        expect(banner).toBeDefined();
-        expect(banner).not.toMatch(/numberOfLines/);
+    it.each(['problem', 'note'])('shows every line of a %s in the bar under the header', async kind => {
+        const message = en[editorExportGate(false).messageKey], root = createRoot();
+        await act(async () => { root.render(createElement(EditorProblemBar, { message, note: kind === 'note', onClose: jest.fn() })); });
+        const lines = root.container.queryAll(node => node.children.includes(message));
+        expect(lines.map(line => line.props.numberOfLines)).toEqual([undefined]);
+        await act(async () => { root.unmount(); });
     });
 });
 

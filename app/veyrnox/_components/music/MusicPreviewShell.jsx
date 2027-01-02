@@ -14,6 +14,7 @@ import { useOneCreateBox } from '../OneCreateBoxFlag';
 
 // The server page takes it from here: a client file it names itself is written into 135 route manifests (38 KiB).
 export { MusicVideoLoader } from './video/MusicVideoLoader';
+export { MusicPageMissing } from './video/MusicVideoLoader';
 
 const LINKS = [
   { href: '/app/music/create', labelKey: 'app.create.workflow.song.label', key: 'create', icon: 'song' },

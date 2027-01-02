@@ -121,6 +121,11 @@ test('the addresses on the developer page read left to right in Arabic too', () 
   for (const name of ['API', 'OAUTH_METADATA']) assert.match(page, new RegExp(`<code dir="ltr"[^>]*>\\{${name}\\}</code>`), name);
 });
 
+// A box that only scrolls sideways cannot be read from the keyboard in Safari (axe: scrollable-region-focusable).
+test('the addresses on the developer and MCP pages wrap instead of scrolling', () => {
+  for (const page of ['developers', 'mcp']) assert.doesNotMatch(readFileSync(`app/veyrnox/${page}/page.js`, 'utf8'), /<code[^>]*overflow-x-auto/, page);
+});
+
 // A label with no font of its own takes the code font from the box around it.
 const INHERITED_KEPT = new Set(['app/veyrnox/_components/ReceiptPrinter.js']); // drawn as a till receipt
 

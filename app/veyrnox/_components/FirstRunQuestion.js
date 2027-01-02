@@ -7,34 +7,13 @@ import { PreviewToggle } from './PreviewToggle';
 import { usePreviewsPaused } from '../_lib/previewMotion';
 import { JOURNEY_STEPS, ONE_QUESTION_CHOICES, goalOnlyOnboarding, journeyStartFor, needsOneQuestion } from '../_lib/firstProfile';
 import { dismissFirstRun, isFirstRunDismissed, saveDeviceAnswers, saveDeviceOnboarding, scheduleOnboardingReplay, setFirstRunHandoff } from '../_lib/firstProfileSync';
+import { FIRST_RUN_SAMPLES } from '../_lib/firstRunSamples';
 import { useFirstProfile } from '../_lib/useFirstProfile';
 import { getStoredUserId } from '../../lib/authClient';
 import { captureProductEvent } from '../../lib/analyticsClient';
 import { deviceStorage, firstRunHandoverResolutionAfter, readFirstRunHandover } from '../../../lib/firstRunHandover';
 
 const PREVIEW_ORDER = ['video', 'image', 'audio', 'edit-video', 'edit-music'];
-const MOTION_PREVIEWS = {
-  image: {
-    src: '/showcase/viral-flash-comic.mp4',
-    poster: '/showcase/viral-flash-comic.jpg',
-  },
-  video: {
-    src: '/showcase/viral-modern-montage.mp4',
-    poster: '/showcase/viral-modern-montage.jpg',
-  },
-  audio: {
-    src: '/showcase/creator-community-nightlife-dj-set.mp4',
-    poster: '/showcase/creator-community-nightlife-dj-set.jpg',
-  },
-  'edit-video': {
-    src: '/showcase/creator-edit-the-sky.mp4',
-    poster: '/showcase/creator-edit-the-sky.jpg',
-  },
-  'edit-music': {
-    src: '/showcase/creator-community-music-video-duo.mp4',
-    poster: '/showcase/creator-community-music-video-duo.jpg',
-  },
-};
 // Where an edit button lands; the make buttons keep their own hand-off below.
 const EDIT_DESTINATION = { 'edit-video': '/app/editor', 'edit-music': '/app/music/beats' };
 const SKIP = { id: 'skipped', goal: 'skipped' };
@@ -95,7 +74,7 @@ export function FirstRunQuestion() {
     if (!open || !motionAllowed || previewHeld || previewsPaused) return undefined;
     const timer = setInterval(() => {
       setPreviewGoal(goal => PREVIEW_ORDER[(PREVIEW_ORDER.indexOf(goal) + 1) % PREVIEW_ORDER.length]);
-    }, 5000);
+    }, 8000);
     return () => clearInterval(timer);
   }, [open, motionAllowed, previewHeld, previewsPaused]);
   useEffect(() => {
@@ -127,7 +106,7 @@ export function FirstRunQuestion() {
   }
 
   if (!open) return null;
-  const preview = MOTION_PREVIEWS[previewGoal];
+  const preview = FIRST_RUN_SAMPLES[previewGoal];
   const previewChoice = ONE_QUESTION_CHOICES.find(({ id }) => id === previewGoal) ?? ONE_QUESTION_CHOICES[1];
   const journeyStart = journeyStartFor(previewGoal);
   return (
@@ -157,23 +136,15 @@ export function FirstRunQuestion() {
           <button type="button" data-testid="first-run-skip" onClick={() => answer(SKIP)}
             className="mt-5 min-h-11 w-fit px-3 text-sm font-bold text-vx-fg-muted hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent">{t('app.create.firstGoal.skip')}</button>
         </div>
-        <div data-testid="first-run-motion-preview" className="vx-onboarding-stage relative order-first min-h-[260px] overflow-hidden bg-[#06100f] lg:order-none lg:min-h-[620px]">
-          <PreviewToggle className="absolute end-4 top-4 z-10 min-h-11 bg-vx-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent" />
+        <div data-testid="first-run-motion-preview" className="vx-onboarding-stage relative order-first overflow-hidden bg-[#06100f] lg:order-none lg:flex lg:min-h-[620px] lg:flex-col lg:justify-center">
+          <div aria-hidden="true" className="vx-onboarding-grid absolute inset-0" />
           <video key={preview.src} ref={previewVideo} src={preview.src} poster={preview.poster}
             autoPlay={motionAllowed && !previewsPaused} muted loop playsInline preload="metadata" aria-hidden="true"
-            className="absolute inset-0 h-full w-full object-cover opacity-80" />
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,12,11,.1),rgba(4,12,11,.62))]" />
-          <div aria-hidden="true" className="vx-onboarding-grid absolute inset-0" />
-          <div aria-hidden="true" className="vx-onboarding-wireframe pointer-events-none absolute start-1/2 top-1/2 h-[58%] w-[68%]">
-            <span className="vx-onboarding-frame vx-onboarding-frame-back" />
-            <span className="vx-onboarding-frame vx-onboarding-frame-mid" />
-            <span className="vx-onboarding-frame vx-onboarding-frame-front" />
-            <span className="vx-onboarding-orbit" />
-          </div>
-          <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
-            <p className="text-xs font-semibold text-[#7ff1dc]">{t('app.create.firstRun.motionStudy')}</p>
-            <p className="mt-2 text-2xl font-black tracking-[-0.03em] sm:text-3xl">{t(`app.create.firstGoal.${previewChoice.copyKey}`)}</p>
-            <p className="mt-4 text-xs font-bold text-white/70">{t('app.create.firstRun.journey.title')}</p>
+            className="relative aspect-[1080/604] w-full object-cover" />
+          <div className="relative p-5 text-white sm:p-7">
+            <PreviewToggle className="float-end min-h-11 bg-vx-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent" />
+            <p className="hidden text-2xl font-black tracking-[-0.03em] sm:text-3xl lg:block">{t(`app.create.firstGoal.${previewChoice.copyKey}`)}</p>
+            <p className="text-xs font-bold text-white/70 lg:mt-4">{t('app.create.firstRun.journey.title')}</p>
             <ol data-testid="first-run-journey" aria-label={t('app.create.firstRun.journey.title')} className="mt-2 flex flex-wrap items-center gap-2">
               {JOURNEY_STEPS.map((step, index) => {
                 const current = step === journeyStart;

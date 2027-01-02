@@ -19,6 +19,7 @@ import { studioCards, studioProject } from '../_lib/studioCards.mjs';
 import { motionTemplates, startMotion } from '../_lib/motionTemplates.mjs';
 import { motionMedia } from '../_lib/motionMedia.mjs';
 import { motionLink } from '../_lib/motionReminder.mjs';
+import { useNearViewport } from '../_lib/useNearViewport.js';
 import { Icon } from './Icon';
 import styles from './StudioGallery.module.css';
 
@@ -29,6 +30,8 @@ const topics = {
   present: 'guest', beauty: 'scent', motion: 'train', design: 'album', rhythm: 'stage', remix: 'question',
 };
 function Poster({ card, say, prices, onTrend, draftLabel }) {
+  const tile = useRef(null);
+  const near = useNearViewport(tile, { margin: '600px', scrollMargin: '0px 600px' });
   const [playing, setPlaying] = useState(false);
   function preview() {
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);
@@ -39,9 +42,10 @@ function Poster({ card, say, prices, onTrend, draftLabel }) {
     onFocus(event) { if (event.target.matches(':focus-visible')) preview(); },
     onBlur() { setPlaying(false); },
   };
-  const media = card.kind === 'image' ? <Image fill unoptimized src={card.poster} alt="" /> : <StudioMedia poster={card.poster} src={card.src} playing={playing} />;
+  const media = near && (card.kind === 'image' ? <Image fill unoptimized src={card.poster} alt="" /> :
+    <StudioMedia poster={card.poster} src={card.src} playing={playing} />);
   if (card.trend) return (
-    <button type="button" className={styles.poster} aria-haspopup="dialog" {...events}
+    <button ref={tile} type="button" className={styles.poster} aria-haspopup="dialog" {...events}
       onClick={() => { setPlaying(false); onTrend(card.trend); }}>
       {media}
       <span className={styles.caption}>{card.name}
@@ -53,7 +57,7 @@ function Poster({ card, say, prices, onTrend, draftLabel }) {
     </button>
   );
   return (
-    <Link className={styles.poster} href={card.href} prefetch={false} {...events}>
+    <Link ref={tile} className={styles.poster} href={card.href} prefetch={false} {...events}>
       {media}
       <span className={styles.caption}>{say('card.' + card.id, card.name)}
         {card.group === 'remix' && <span className={styles.remix}>

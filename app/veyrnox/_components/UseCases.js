@@ -8,6 +8,7 @@ import { useCatalog } from '../_lib/useCatalog.js';
 import { buildUseCases } from '../_lib/useCaseGroups.mjs';
 import { searchUseCases } from '../_lib/searchUseCases.mjs';
 import { motionText } from '../_lib/motionText.js';
+import { useNearViewport } from '../_lib/useNearViewport.js';
 import { paintCard } from '../_lib/cardArt.mjs';
 import { studioCards } from '../_lib/studioCards.mjs';
 import { designs, paintDesign } from '../_lib/designFormats.mjs';
@@ -46,13 +47,20 @@ function LayoutSample({product, design, artwork}) {
   return <canvas ref={canvas} data-artwork={artwork ? "yes" : undefined} className={s.layout} width={400} height={270} aria-hidden="true" />;
 }
 
-function CaseCard({item,labels}) {
-  const {href,poster,video,name,product,design,price}=item;
+function CaseArt({item}) {
+  const {poster,video,name,product,design,artwork}=item;
+  if (artwork || product || design) return <LayoutSample artwork={artwork} product={product} design={design}/>;
+  if (video) return <TemplatePreview src={video} poster={poster} name={name}/>;
+  return <img className={s.image} loading="lazy" src={poster} alt="" />;
+}
+
+function CaseCard({item,labels,first}) {
+  const {href,name,price}=item;
+  const visual=useRef(null);
+  const near=useNearViewport(visual,{initial:first,margin:'600px 0px'});
   return <li className={s.card}>
-    <div className={s.visual}>
-      {item.artwork || product || design ? <LayoutSample artwork={item.artwork} product={product} design={design}/> :
-        video ? <TemplatePreview src={video} poster={poster} name={name}/> :
-          <img className={s.image} loading="lazy" src={poster} alt="" />}
+    <div ref={visual} className={s.visual}>
+      {near && <CaseArt item={item}/>}
       {item.sample && <span className={s.badge}>{labels.sample}</span>}
     </div>
     <Link prefetch={false} href={href} title={name} className={s.caption}>
@@ -62,13 +70,13 @@ function CaseCard({item,labels}) {
   </li>;
 }
 
-function Shelf({group,labels}) {
+function Shelf({group,labels,first}) {
   const [limit,setLimit]=useState(24);
   const more=group.items.length>limit;
   return <section id={group.id} className={s.shelf} aria-labelledby={'heading-'+group.id}>
     <h2 id={'heading-'+group.id}>{group.title}</h2>
     <ul className={s.grid}>
-      {group.items.slice(0,limit).map(item=><CaseCard key={item.href} item={item} labels={labels}/>)}
+      {group.items.slice(0,limit).map((item,i)=><CaseCard key={item.href} item={item} labels={labels} first={first && i<SERVER_DRAWN_PICTURES}/>)}
     </ul>
     {group.items.length>24 && <button type="button" className={s.more}
       onClick={()=>{
@@ -78,6 +86,7 @@ function Shelf({group,labels}) {
   </section>;
 }
 
+const SERVER_DRAWN_PICTURES=12;
 const empty=[];
 export function UseCases({section,presets,workspace=false}) {
   const {t}=useI18n();
@@ -106,7 +115,7 @@ export function UseCases({section,presets,workspace=false}) {
         {results.map(g=><a key={g.id} aria-current={current===g.id ? 'location' : undefined}
           href={'#'+g.id} onClick={()=>setSelected(g.id)}>{g.title}</a>)}
       </nav>
-      {results.map(group=><Shelf key={group.id+':'+query} group={group} labels={labels}/>)}
+      {results.map((group,i)=><Shelf key={group.id+':'+query} group={group} labels={labels} first={i===0}/>)}
     </> : <div className={s.none} role="status">
       {say('guideEmpty')}
       <button type="button" className={s.more} onClick={()=>setQuery('')}>{labels.clear}</button>

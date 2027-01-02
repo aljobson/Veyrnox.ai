@@ -5,6 +5,8 @@ import { AppearanceContext } from '../src/components/ui/AppearanceContext';
 import { GoalImageExample } from '../src/components/GoalImageExample';
 import { FIRST_RUN_PREVIEW_ASPECT_RATIO, GoalPreviewStage } from '../src/components/GoalPreviewStage';
 import { FIRST_RUN_CLOSING_SHOWCASE_CLIP, FIRST_RUN_MENU_SHOWCASE_CLIPS, FIRST_RUN_SHOWCASE_CLIPS, GOAL_PREVIEW_CYCLE_MS } from '../src/lib/firstRunShowcaseClips';
+import { internalModelId } from '../../../lib/publicModelIds.js';
+import { t } from '../src/lib/i18n';
 import type { CatalogModel } from '../src/lib/media';
 import { DEFAULT_APPEARANCE, tokensForScheme } from '../src/theme';
 
@@ -43,12 +45,7 @@ jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
 
 let mockCatalogModels: CatalogModel[] = [];
-let mockShowcaseCredits: Record<string, number> = {};
 jest.mock('../src/lib/useExampleCatalog', () => ({ useExampleCatalog: () => mockCatalogModels }));
-jest.mock('../src/lib/firstRunShowcaseClips', () => ({
-    ...jest.requireActual('../src/lib/firstRunShowcaseClips'),
-    useFirstRunShowcaseCredits: () => mockShowcaseCredits,
-}));
 let root: Root;
 let reduceMotion = false;
 beforeEach(() => {
@@ -58,7 +55,6 @@ beforeEach(() => {
     jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
     mockPlayers.length = 0;
     mockCatalogModels = [];
-    mockShowcaseCredits = {};
     reduceMotion = false;
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(async () => reduceMotion);
     root = createRoot();
@@ -70,31 +66,20 @@ const byTestId = (id: string) => root.container.queryAll(n => n.props.testID ===
 const textOf = (node: { children: unknown[] }): string =>
     node.children.map(child => (typeof child === 'string' || typeof child === 'number' ? String(child) : textOf(child as { children: unknown[] }))).join('');
 
-test('first run menu shows only the first three locked clips while keeping all six defined in code', async () => {
+test('the first question cycles through the three make films, and the other three wait for their answer', async () => {
     jest.useFakeTimers();
-    mockCatalogModels = [
-        { id: 'veo-3.1-lite-kie', name: 'Veo 3.1 Lite', modality: 'text-to-video', credits: 23, durations: [8], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'flux-2-pro', name: 'Flux 2 Pro', modality: 'text-to-image', credits: 8, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'ace-step-1.5', name: 'ACE-Step 1.5', modality: 'text-to-audio', credits: 18, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'clip-edit', name: 'Clip Edit', modality: 'video-to-video', credits: 2, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'kling-3.0-i2v', name: 'Kling 3.0', modality: 'image-to-video', credits: 135, durations: [5, 10], gated: false, capabilities: { inputs: { prompt: {} } } },
-        { id: 'nano-banana-pro-edit', name: 'Nano Banana Pro Edit', modality: 'image-to-image', credits: 47, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } },
-    ];
-    mockShowcaseCredits = { 'kling:3:36:chanel_dance': 170 };
-    // All six locked clips remain defined in code so the remaining three can return later.
     expect(FIRST_RUN_SHOWCASE_CLIPS.map(c => c.id)).toEqual([
-        'viral-modern-montage',
-        'viral-flash-comic',
-        'creator-community-nightlife-dj-set',
-        'creator-edit-the-sky',
-        'creator-community-music-video-duo',
-        'kling:3:36:chanel_dance',
+        'create-a-video',
+        'create-an-image',
+        'create-a-song',
+        'edit-a-video',
+        'edit-music',
+        'publish-a-video',
     ]);
-    // Only the first three appear on the first-run menu.
     expect(FIRST_RUN_MENU_SHOWCASE_CLIPS.map(c => c.id)).toEqual([
-        'viral-modern-montage',
-        'viral-flash-comic',
-        'creator-community-nightlife-dj-set',
+        'create-a-video',
+        'create-an-image',
+        'create-a-song',
     ]);
     await act(async () => root.render(<GoalPreviewStage firstRun />));
     expect(byTestId('goal-preview-caption')).toHaveLength(0);
@@ -109,90 +94,53 @@ test('first run menu shows only the first three locked clips while keeping all s
     expect(mockPlayers).toHaveLength(1);
     toggle();
     act(() => jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS));
-    expect(mockPlayers[1].source).toContain('viral-flash-comic');
+    expect(mockPlayers[1].source).toContain('create-an-image');
 });
 
-test.each(FIRST_RUN_SHOWCASE_CLIPS)('pins $id without a title or extra controls', async clip => {
+test.each(FIRST_RUN_SHOWCASE_CLIPS)('pins $id, says what it shows and adds no title or extra controls', async clip => {
     jest.useFakeTimers();
-    mockShowcaseCredits = { [clip.id]: 42 };
     await act(async () => root.render(<GoalPreviewStage firstRun selectedChoice={clip.goalChoice}
-        lockedClipId={clip.goalChoice ? undefined : FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} hideCredits={clip.goalChoice === 'audio'} />));
+        lockedClipId={clip.goalChoice ? undefined : FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />));
     act(() => jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS));
     expect(mockPlayers).toHaveLength(1);
     expect(mockPlayers[0].source.endsWith(clip.video)).toBe(true);
-    // Chanel (a portrait video with a square poster) is shown whole; the others still fill the frame.
-    const fit = clip.id === FIRST_RUN_CLOSING_SHOWCASE_CLIP.id ? 'contain' : 'cover';
-    expect(nodes('VideoView')[0].props.contentFit).toBe(fit);
-    expect(nodes('Image')[0].props.contentFit).toBe(fit);
+    expect(mockPlayers[0].muted).toBe(true);
+    expect(nodes('VideoView')[0].props.contentFit).toBe('cover');
+    expect(nodes('Image')[0].props.contentFit).toBe('cover');
     expect(byTestId('goal-preview-caption')).toHaveLength(0);
-    expect(root.container.queryAll(n => !!n.props.onClick)).toHaveLength(clip.hasSound ? 2 : 1);
-    expect(root.container.queryAll(n => n.children.includes('42 credits')).length > 0).toBe(clip.goalChoice !== 'audio');
+    const controls = root.container.queryAll(n => !!n.props.onClick);
+    expect(controls).toHaveLength(1);
+    expect(controls[0].props.accessibilityHint).toBe(t(clip.hintKey));
 });
 
-// A clip that does not fill the frame sits on a backing that can be told apart from the page.
+// The price on a film is the price of the model that made what it shows, not of the model Create would start with. The catalog
+// is the live one's public ids through the app's own mapping. Editing is free, and no model made the song.
+test.each([['video', 23], ['image', 12], ['audio', null], ['edit-video', null], ['edit-music', null], [null, null]] as const)('the %s film shows %s credits', async (choice, credits) => {
+    const model = (id: string, modality: string, price: number) => ({ id: internalModelId(id), name: id, modality, credits: price, durations: [5], gated: false, capabilities: { inputs: { prompt: {} } } });
+    mockCatalogModels = [
+        model('veo-3.1-lite-a1', 'text-to-video', 31), model('muse-video-2', 'text-to-video', 23),
+        model('flux-2-pro', 'text-to-image', 8), model('nano-banana-pro-a2', 'text-to-image', 12), model('clip-edit', 'video-to-video', 2), model('ace-step-1.5', 'text-to-audio', 18),
+    ];
+    await act(async () => root.render(<GoalPreviewStage firstRun selectedChoice={choice} lockedClipId={choice ? undefined : FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />));
+    const prices = root.container.queryAll(n => n.children.some(child => typeof child === 'string' && / credits$/.test(child))).map(textOf);
+    expect(prices).toEqual(credits ? [`${credits} credits`] : []);
+});
+
+test.each([['not on sale', []], ['gated', [{ gated: true }]]] as const)('a film whose model is %s shows no price', async (_state, models) => {
+    mockCatalogModels = models.map(({ gated }) => ({ id: 'muse-video-2', name: 'Muse Video 2.0', modality: 'text-to-video', credits: 23, durations: [5], gated, capabilities: { inputs: { prompt: {} } } }));
+    await act(async () => root.render(<GoalPreviewStage firstRun selectedChoice="video" />));
+    expect(root.container.queryAll(n => n.children.some(child => typeof child === 'string' && / credits$/.test(child)))).toHaveLength(0);
+});
+
 test.each(['light', 'dark'] as const)('the preview frame stands out from the page in %s mode', async theme => {
     const settings = { ...DEFAULT_APPEARANCE, theme };
     const palette = tokensForScheme(theme, settings);
     await act(async () => root.render(
-        <AppearanceContext.Provider value={settings}>
-            <GoalPreviewStage firstRun lockedClipId={FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />
-        </AppearanceContext.Provider>,
+        <AppearanceContext.Provider value={settings}><GoalPreviewStage firstRun /></AppearanceContext.Provider>,
     ));
     const backing = StyleSheet.flatten(byTestId('goal-preview-frame')[0].props.style).backgroundColor;
     expect(backing).toBe(palette.surface);
     expect(backing).not.toBe(palette.bg);
-});
-
-const soundButton = () => byTestId('goal-preview-sound');
-const pressSound = () => act(() => { soundButton()[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }); });
-
-test.each(FIRST_RUN_SHOWCASE_CLIPS)('$id starts muted and offers sound only when its file has audio', async clip => {
-    await act(async () => root.render(<GoalPreviewStage firstRun lockedClipId={clip.id} />));
-    expect(mockPlayers[0].muted).toBe(true);
-    expect(soundButton()).toHaveLength(clip.hasSound ? 1 : 0);
-    // Checked with ffprobe: Chanel Dance is the only first-run file with an audio track.
-    expect(!!clip.hasSound).toBe(clip.id === FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
-});
-
-test('the sound button turns sound on and off on the same player and says which it will do', async () => {
-    await act(async () => root.render(<GoalPreviewStage firstRun lockedClipId={FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />));
-    expect(soundButton()[0].props.accessibilityLabel).toBe('Turn sound on');
-    pressSound();
-    expect(mockPlayers[0].muted).toBe(false);
-    expect(soundButton()[0].props.accessibilityLabel).toBe('Turn sound off');
-    pressSound();
-    expect(mockPlayers[0].muted).toBe(true);
-    expect(mockPlayers).toHaveLength(1);
-});
-
-test('a failed clip hides the sound button and leaving pauses a clip with sound on', async () => {
-    const show = async (presented: boolean) => { await act(async () => root.render(<GoalPreviewStage firstRun presented={presented} lockedClipId={FIRST_RUN_CLOSING_SHOWCASE_CLIP.id} />)); };
-    await show(true);
-    act(() => nodes('VideoView')[0].props.onFirstFrameRender());
-    pressSound();
-    await show(false);
-    expect(mockPlayers[0].pause).toHaveBeenCalled();
-    await show(true);
-    act(() => mockPlayers[0].emitStatus('error'));
-    expect(soundButton()).toHaveLength(0);
-});
-
-test('sound is off again after moving to another clip or leaving the screen', async () => {
-    const [other] = FIRST_RUN_MENU_SHOWCASE_CLIPS;
-    const show = async (lockedClipId: string, presented = true) => { await act(async () => root.render(<GoalPreviewStage firstRun presented={presented} lockedClipId={lockedClipId} />)); };
-    const expectMuted = () => {
-        expect(mockPlayers[mockPlayers.length - 1].muted).toBe(true);
-        expect(soundButton()[0].props.accessibilityLabel).toBe('Turn sound on');
-    };
-    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
-    pressSound();
-    await show(other.id);
-    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
-    expectMuted();
-    pressSound();
-    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id, false);
-    await show(FIRST_RUN_CLOSING_SHOWCASE_CLIP.id);
-    expectMuted();
 });
 
 test('manual preview and retry stay on the same clip', async () => {
@@ -251,6 +199,19 @@ test('paywall shows its poster before the native modal is presented, without sta
     expect(mockPlayers[0].source).toMatch(/examples\/ellis-dance-trio\.mp4$/);
 });
 
+test('the example under the plans waits for Play, so it never plays beside the tour', async () => {
+    await act(async () => root.render(<GoalPreviewStage presented autoplay={false} />));
+    expect(mockPlayers).toHaveLength(0);
+    await act(async () => root.container.queryAll(n => n.props.accessibilityLabel === t('oddlings.puppet.play') && n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(mockPlayers).toHaveLength(1);
+});
+test('a first-run film says when its first picture is on screen', async () => {
+    const first = jest.fn();
+    await act(async () => root.render(<GoalPreviewStage firstRun lockedClipId="edit-music" onFirstFrame={first} />));
+    expect(first).not.toHaveBeenCalled();
+    await act(async () => nodes('VideoView')[0].props.onFirstFrameRender());
+    expect(first).toHaveBeenCalledTimes(1);
+});
 test('first-run GoalImageExample caption preserves themed primary text color instead of clobbering it with undefined', async () => {
     mockCatalogModels = [
         { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro', modality: 'text-to-image', credits: 12, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } },
@@ -312,5 +273,5 @@ test('stalled first frame announces once and retries the same clip before rotati
     expect(mockPlayers).toHaveLength(2);
     act(() => nodes('VideoView')[0].props.onFirstFrameRender());
     act(() => jest.advanceTimersByTime(GOAL_PREVIEW_CYCLE_MS));
-    expect(mockPlayers[2].source).toContain('viral-flash-comic');
+    expect(mockPlayers[2].source).toContain('create-an-image');
 });

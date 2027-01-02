@@ -107,6 +107,7 @@ function formHarness(mode) {
     useMemo: memo,
     useRef: value => memo(() => ({ current: value }), []),
     useEffect: (effect, deps) => memo(() => { effects.push(effect); }, deps),
+    useSyncExternalStore: (_subscribe, snapshot) => snapshot(),
   };
   const { useMusicDuration } = load('useMusicDuration.js', { ...priceImport, react: hooks });
   const model = (id, max = 180) => ({ id, name: id, available: true, generation_modes: ['simple', 'custom'], credits_per_candidate: 3,

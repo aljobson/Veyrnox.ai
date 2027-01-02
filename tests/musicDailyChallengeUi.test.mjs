@@ -105,6 +105,7 @@ function studioHarness(challengeSeed, { oneBox = false, pendingConfirmation = nu
     useMemo: memo,
     useRef: value => memo(() => ({ current: value }), []),
     useEffect: (effect, deps) => memo(() => { effects.push(effect); }, deps),
+    useSyncExternalStore: (_subscribe, snapshot) => snapshot(),
   };
   const model = { id: 'ace', name: 'ACE', available: true, generation_modes: ['simple'], controls: { description: true, duration_seconds: null, instrumental: 'required' } };
   const server = { entitlements: { available: true, balance: 10, concurrency_limit: 4, models: [model] }, quote: null, generations: [], busy: '', error: '', errorCode: '', pendingConfirmation,

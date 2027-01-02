@@ -5430,12 +5430,6 @@
     "ratio": 1.7
   },
   {
-    "id": "paywallOffer.guide.image",
-    "english": "AI Image",
-    "translation": "ИИ-изображения",
-    "ratio": 1.75
-  },
-  {
     "id": "paywallOffer.terms",
     "english": "Terms of Use",
     "translation": "Условия использования",

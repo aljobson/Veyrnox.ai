@@ -5250,12 +5250,6 @@
     "ratio": 1.7
   },
   {
-    "id": "paywallOffer.guide.image",
-    "english": "AI Image",
-    "translation": "Imagem com IA",
-    "ratio": 1.63
-  },
-  {
     "id": "paywallOffer.retry",
     "english": "Try again",
     "translation": "Tentar novamente",

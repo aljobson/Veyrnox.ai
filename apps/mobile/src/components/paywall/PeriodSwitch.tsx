@@ -67,7 +67,7 @@ const sheets = themedStyles(p => {
     const c = offerColors(p);
     return {
         row: { flexDirection: 'row', gap: GAP, borderRadius: OFFER.radius, borderWidth: OFFER.border, borderColor: c.outline, padding: PAD },
-        segment: { flex: 1, minHeight: OFFER.target, borderRadius: OFFER.radius - PAD, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+        segment: { flex: 1, minHeight: OFFER.target, borderRadius: OFFER.radius - PAD, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 8 },
         pill: { position: 'absolute', top: PAD, bottom: PAD, start: PAD, borderRadius: OFFER.radius - PAD },
         pillFill: { backgroundColor: c.accent },
         label: { textAlign: 'center' },
