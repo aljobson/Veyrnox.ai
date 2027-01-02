@@ -73,27 +73,37 @@ const CTA = /<button type="button"[^>]*?(disabled="")?[^>]*>Continue to secure c
 // The plan name of the card whose radio is checked. Raw plan ids never reach the page, so the card is read by name.
 const checkedRadio = (html) => html.split(/<li /).slice(1).find((card) => /<input type="radio"[^>]*checked=""/.test(card))?.match(/<h3[^>]*>([^<]+)<\/h3>/)[1];
 
+const words = (html) => html.replace(/<[^>]+>/g, '');
+
+test('the chosen plan carries the biggest price, and what the plans leave out is said once', () => {
+  const html = billing();
+  const prices = [...html.matchAll(/id="[^"]*-price" class="[^"]*(text-\dxl)[^"]*"/g)].map((match) => match[1]);
+  assert.deepEqual(prices, ['text-4xl', 'text-2xl', 'text-2xl']);
+  assert.equal(words(html).split('Not included in this plan').length - 1, 1);
+  assert.doesNotMatch(words(html), /✓/);
+});
+
 test('annual output uses twelve whole monthly allowances and requires current prices', () => {
   const { Plans } = load([]);
   const models = ['text-to-image', 'text-to-video', 'text-to-audio'].map((modality, i) => ({
     modality, name: 'Clip Model', durations: [5], credits: [7, 20, 5][i], capabilities: { inputs: { lyrics: true } },
   }));
   const cards = (initialCadence, stale = false) => renderToStaticMarkup(React.createElement(Plans, {
-    plans: PLANS, packs: [], initialCadence, values: { models, stale },
+    plans: PLANS, packs: [], initialCadence, selected: `starter-${initialCadence}ly`, values: { models, stale },
   }));
   const annual = cards('year');
   assert.match(annual, /Up to 285 images, 100 clips \(5 s\) or 400 songs/);
   assert.match(annual, /Over 12 months, up to 3,420 images, 1,200 clips \(5 s\) or 4,800 songs/);
   assert.match(annual, /Clips are 5 s with Clip Model, at 20 credits each/);
   assert.match(annual, /A 30 s video costs 120 credits \(clips needed: 6\)\. Other models may cost more\./);
-  assert.equal((annual.match(/Over 12 months/g) || []).length, 3);
+  assert.equal((annual.match(/Over 12 months/g) || []).length, 1, 'said for the chosen plan only');
   assert.doesNotMatch(cards('month'), /Over 12 months/);
   assert.doesNotMatch(cards('year', true), /Over 12 months|Clips are/);
 });
 
 test('the creation plans are one radio group that opens on yearly Starter, the only plan marked Recommended', () => {
   const html = billing();
-  assert.match(html, /\$182\.99 \/ year/);
+  assert.match(words(html), /\$182\.99 \/ year/);
   assert.match(html, /type="radio"[^>]*checked=""[^>]*\/>Yearly/);
   assert.match(html, /role="radiogroup"/);
   assert.equal((html.match(/type="radio"/g) || []).length, 5, 'two billing periods and three yearly plans');
@@ -121,14 +131,14 @@ test('a link from Pricing opens on the plan the visitor picked there, with its o
     const html = renderToStaticMarkup(React.createElement(Billing, { account: 'owner', recovery: null, setRecovery: () => {} }));
     assert.equal(checkedRadio(html), 'Lite');
     assert.match(html, /type="radio"[^>]*checked=""[^>]*\/>Monthly</);
-    assert.match(html, /\$10 \/ month/);
+    assert.match(words(html), /\$10 \/ month/);
   } finally { delete globalThis.window; }
 });
 
 test('with no yearly plan on sale the offer opens on monthly Starter and recommends nothing', () => {
   const html = billing('', [], { catalog: { ...CATALOG, plans: PLANS.filter((p) => p.billing_interval === 'month') } });
   assert.equal(checkedRadio(html), 'Starter');
-  assert.match(html, /\$19 \/ month/);
+  assert.match(words(html), /\$19 \/ month/);
   assert.doesNotMatch(html, />Recommended</);
 });
 
@@ -214,7 +224,8 @@ test('each card is one radio in a radiogroup with no list items in between, name
   for (const card of cards) assert.match(card, /^data-plan-card="" role="none"/, 'the list item is presentational inside the radiogroup');
   const selected = cards[0];
   const ids = selected.match(/<input type="radio"[^>]*aria-labelledby="([^"]+)"/)[1].split(' ');
-  const text = (id) => selected.match(new RegExp(`id="${id.replace(/[:\]\[]/g, (c) => `\\${c}`)}"[^>]*>([^<]*)</(?:h3|p|span)>`))?.[1].trim(); // plain text only: a nested element fails rather than being stripped
+  // Plain text, or the price with its period in one small span; any other nested element fails rather than being stripped.
+  const text = (id) => selected.match(new RegExp(`id="${id.replace(/[:\]\[]/g, (c) => `\\${c}`)}"[^>]*>([^<]*)(?:<span[^>]*>([^<]*)</span>)?</(?:h3|p|span)>`))?.slice(1).join('').trim();
   const name = ids.map(text).join(' ');
   assert.equal(ids.length, 4);
   for (const part of ['Starter', 'Yearly', '$182.99 / year', '2,000']) assert.ok(name.includes(part), `${part} in "${name}"`);

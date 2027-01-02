@@ -100,10 +100,11 @@ test('the plan cards show a Monthly/Yearly choice, the yearly price, a monthly e
   assert.match(opening, /type="radio"[^>]*checked=""[^>]*\/>Yearly/, 'yearly is the opening period');
   const monthly = f.render(React.createElement(Plans, { plans: PLANS, packs: [], publicOnly: true, initialCadence: 'month' }));
   assert.match(monthly, /type="radio"[^>]*checked=""[^>]*\/>Monthly</);
-  assert.match(monthly, /\$19 \/ month/);
+  const words = (html) => html.replace(/<[^>]+>/g, '');
+  assert.match(words(monthly), /\$19 \/ month/);
   assert.doesNotMatch(monthly, /billed yearly/);
   const yearly = f.render(React.createElement(Plans, { plans: PLANS, packs: [], publicOnly: true, initialCadence: 'year' }));
-  assert.match(yearly, /\$205\.20 \/ year/);
+  assert.match(words(yearly), /\$205\.20 \/ year/);
   assert.match(yearly, /\$17\.10 a month, billed yearly/);
   assert.match(yearly, /Save \$22\.80 a year \(10%\)/);
   assert.match(yearly, /398 Credits a month, granted monthly/);

@@ -27,6 +27,6 @@ The owner wants the hard paywall to follow the three-screen free-trial pattern: 
 
 ## Not done
 
-- A reminder for store trials (a scheduled local notification would be the way; it needs notification permission).
+- A reminder for store trials (a scheduled local notification would be the way; it needs notification permission). Done 2027-01-02: [ADR-0108](0108-mobile-store-billing.md) amendment 26.
 - Translating the reminder email and the binding checkbox text.
 - Mobile tests and typecheck were not run in this checkout (no installed mobile dependencies); see the build notes.

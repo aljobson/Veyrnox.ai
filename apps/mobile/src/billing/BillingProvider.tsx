@@ -14,10 +14,11 @@ import { applePurchases } from './applePurchases';
 import { planRetryDue, recheckPlan } from './planRetry';
 import { freshRecord, useFailedPackRelease } from './useFailedPackRelease';
 import { useServerCatchUp } from './useServerCatchUp';
+import { syncTrialReminder } from './trialReminder';
 import { TRIAL_ELIGIBLE, TRIAL_USED, verifiedProduct, entitlementKey, planEntitled, restoreVerdict, type EntitlementKey, type RestoreVerdict } from './paidOffer';
 import {
     blockingAttempt, chargedPacks, clearPendingAttempt, loadPendingAttempts, markAttemptFailed, markPackCharged, recordPendingAttempt,
-    reconcilePendingAttempts, transactionIdsFor, type AttemptEvidence, type ChargedPack,
+    provesPendingPlan, reconcilePendingAttempts, transactionIdsFor, type AttemptEvidence, type ChargedPack,
 } from './pendingAttempts';
 import { awaitPackCredit, checkChargedPacks as checkCharged, publishBalanceAfterCredit } from './packCredit';
 import {
@@ -324,7 +325,12 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     // The bound account's own store record settles its unreconciled purchases (never another account's).
     const reconcile = useCallback((owner: string | null | undefined, info: CustomerInfo | null | undefined) => {
         if (!owner || !info) return;
-        void loadPendingAttempts().then(() => getCacheUser() === owner ? reconcilePendingAttempts(owner, info) : undefined).catch(() => undefined);
+        void loadPendingAttempts().then(() => {
+            if (getCacheUser() !== owner) return undefined;
+            // A plan bought on this phone that the store confirms only now is still a trial that just started.
+            void syncTrialReminder(info, provesPendingPlan(owner, info));
+            return reconcilePendingAttempts(owner, info);
+        }).catch(() => undefined);
     }, []);
 
     // The customer-info listener is registered once and outlives offerings reloads (Retry), so it follows the
@@ -570,6 +576,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         captureEvent('purchase_finished', { product: kind === 'plan' ? 'subscription' : 'pack', outcome: 'succeeded' });
         if (!proven) { void refreshStoreRecord(task); return 'pending'; }
         setStore(storeInfo(task.gen, result.customerInfo));
+        if (kind === 'plan') void syncTrialReminder(result.customerInfo, true);
         // A plan settles on its exact entitlement. A pack stays charged until the server confirms its credits, polled on
         // a bounded schedule; the account's pending state shows the charged pack meanwhile.
         if (kind === 'plan') await clearPendingAttempt(owner, attemptId);

@@ -93,6 +93,12 @@ export function editorExportRouteFromPush(data: unknown): string | null {
     return (data as Record<string, unknown>).type === 'editor-export' ? '/projects' : null;
 }
 
+/** The trial reminder carries no plan or price; it opens Credits, where the plan is managed. */
+export function trialReminderRouteFromPush(data: unknown): string | null {
+    if (!data || typeof data !== 'object') return null;
+    return (data as Record<string, unknown>).type === 'trial-reminder' ? '/credits' : null;
+}
+
 // The OS can rotate the device push token (reinstall, restore, a vendor refresh). Without a re-register the server keeps a
 // dead token and finished-creation pushes silently stop. Returns the function that stops listening.
 export function watchPushToken(subscribe: (listener: () => void) => { remove(): void }, onChange: () => void): () => void {

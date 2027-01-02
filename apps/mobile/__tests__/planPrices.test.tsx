@@ -23,20 +23,22 @@ const credits = new Map(PRICES.plans.flatMap(p => [[`${p.family}-monthly`, p.cre
 
 let root: Root;
 const textOf = (node: TestInstance): string => rawText(node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('|'));
+// The price and its period are two sizes of one line, so the card is read without the mark between them.
+const cardText = () => textOf(root.container).replaceAll('| / ', ' / ');
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); setLocaleFromDevice(['en']); });
 
 test.each(PRICES.plans)('$family shows the same credits, yearly price per month and savings as the website', async plan => {
     const own = plans.filter(p => p.generationPlan === plan.family);
     await act(async () => root.render(<PlanCards readOnly plans={own} packs={packs} credits={credits} cadence="year" />));
-    const yearly = textOf(root.container);
+    const yearly = cardText();
     expect(yearly).toContain(`${plan.creditsText} creation credits each month`);
     expect(yearly).toContain(`${usd(plan.yearlyCents)} / year`);
     expect(yearly).toContain(`$${plan.perMonth} a month, billed yearly`);
     expect(yearly).toContain(`Save ${plan.savingOnMonthly}% compared with paying monthly`);
     expect(yearly).toContain(`${plan.savingOnBestPack}%`);
     await act(async () => root.render(<PlanCards readOnly plans={own} packs={packs} credits={credits} cadence="month" />));
-    const monthly = textOf(root.container);
+    const monthly = cardText();
     expect(monthly).toContain(`${plan.creditsText} creation credits each month`);
     expect(monthly).toContain(`${usd(plan.monthlyCents)} / month`);
     // Only the period switch may name the yearly saving; the monthly card itself claims none.
@@ -62,7 +64,7 @@ test('weekly cards show the week\'s price, credits and expiry, and monthly and y
     const grants = new Map([...credits, ['starter-weekly', 460] as const]);
     const show = async (cadence: 'week' | 'month' | 'year') => {
         await act(async () => root.render(<PlanCards readOnly plans={own} packs={packs} credits={grants} cadence={cadence} />));
-        return textOf(root.container);
+        return cardText();
     };
     const week = await show('week');
     expect(week).toContain('$6.99 / week');

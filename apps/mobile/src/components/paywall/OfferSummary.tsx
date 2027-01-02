@@ -4,6 +4,7 @@ import { LEGAL_LINKS } from '../../lib/account';
 import { planName } from '../../lib/creditOffers';
 import { isRtlLocale, t } from '../../lib/i18n';
 import { CADENCE_COPY } from '../../lib/planCadence';
+import { trialThenLine } from '../../lib/trialCopy';
 import { Text, themedStyles, useThemedStyles } from '../ui';
 import { OfferButton } from './OfferButton';
 import { OFFER, offerColors } from './offerPalette';
@@ -46,10 +47,12 @@ export function OfferSummary({ children, chosen, terms, notice, status, canBuy, 
     const label = chosen?.trialDays === 3 ? t('credits.hardPaywall.buyTrial', { days: '3' }) : chosen
         ? t(CADENCE_COPY[chosen.interval].cta, { plan: planName(chosen.generationPlan), price: chosen.priceString })
         : t('paywallOffer.subscribe');
+    const trialThen = trialThenLine(chosen);
     const Details = inline ? View : ScrollView;
     const detailProps = inline ? { style: styles.body } : { style: styles.scroll, contentContainerStyle: styles.body, bounces: false };
     return <View nativeID="offer-footer" testID="offer-summary" style={inline ? styles.inline : [styles.footer, { paddingBottom: Math.max(OFFER.inset, bottomInset) }]}>
         <Details {...detailProps}>
+            {trialThen ? <Text maxFontSizeMultiplier={0} variant="bodyStrong" style={styles.fg}>{trialThen}</Text> : null}
             {chosen && terms ? <Text maxFontSizeMultiplier={0} variant="caption" accessibilityLanguage="en" style={styles.secondary}>{englishRun(terms)}</Text> : null}
             {notice ? <Text maxFontSizeMultiplier={0} variant="footnote" style={styles.fg}>{notice}</Text> : null}
             {status ? <Text maxFontSizeMultiplier={0} variant="callout" style={styles.accent} accessibilityLiveRegion="polite">{status}</Text> : null}
