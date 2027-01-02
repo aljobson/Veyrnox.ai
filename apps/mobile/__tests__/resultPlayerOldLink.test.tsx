@@ -146,6 +146,12 @@ test('a file that the phone gets back by itself plays on, without another link',
     expect(barSays()).toContain('1:05');
 });
 
+test('a clip that the phone itself has paused stays paused when its link has run out, and then plays from the same place', async () => {
+    await open(); await toggle(); await watch(5); await act(async () => mockPlayer.pause()); leaveOpenFor(60 * MINUTE_MS);
+    await act(async () => mockPlayer.dropLoaded()); expect(mockPlayer.asked).toBe(false);
+    await toggle(); await watch(5); expect(mockPlayer.playing).toBe(true); expect(barSays()).toContain('0:10');
+});
+
 test('a tap on Play while the page is still loading its file waits for that file', async () => {
     await open(); await act(async () => mockPlayer.startLoading()); await toggle();
     expect(mockApi.getAsset).not.toHaveBeenCalled();

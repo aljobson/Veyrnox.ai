@@ -140,3 +140,27 @@ test('a late file for one Library song does not make the link of the next one lo
     await tap('b'); await arrive(); await watch(5); plays('b', 5); expect(getAsset).toHaveBeenCalledTimes(3);
     leaveOpenFor(5 * MINUTE_MS); await watch(1); await watch(5); plays('b', 10);
 });
+
+describe('a Library song that the phone itself has paused', () => {
+    beforeEach(async () => { await tap('a'); await watch(20); await act(async () => mockPlayer.pause()); });
+
+    test('shows Play, and one tap plays on from the same place', async () => {
+        isSilent(); await tap('a'); await watch(5); plays('a', 25);
+    });
+
+    test('shows Pause again when the phone plays it on, and one tap pauses it', async () => {
+        await act(async () => mockPlayer.play()); await watch(5); plays('a', 25);
+        await tap('a'); isSilent();
+    });
+
+    test('stays silent when it is moved after its link has run out, and then plays from there', async () => {
+        leaveOpenFor(60 * MINUTE_MS); await act(async () => { audio.seek(100); mockPlayer.dropLoaded(); }); isSilent();
+        await tap('a'); plays('a', 100);
+    });
+});
+
+test('a Library song that waits for the connection still shows Pause', async () => {
+    await tap('a'); await watch(10); mockNow.isOffline = true; await watch(5);
+    expect(mockPlayer.playing).toBe(false); expect(audio.playing).toBe('a');
+    mockNow.isOffline = false; await watch(5); plays('a', 15);
+});

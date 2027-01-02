@@ -248,7 +248,13 @@ export async function installProductFixtures(page, options = {}) {
     await drain();
     context.off('page', onPage);
   };
-  fixture.settle = () => settleStreamedPage(page);
+  fixture.settle = async () => {
+    await settleStreamedPage(page);
+    if (new URL(page.url()).pathname !== '/app/create') return;
+    // Create's form starts switched off (inert), but its prompt box unlocks a moment before the form does. fill()
+    // succeeds on such a box and the words are lost, so wait until the form is there and on.
+    await expect(page.locator('main:not([inert])').first(), 'Create has switched its form on').toBeAttached({ timeout: 10_000 });
+  };
   fixture.open = async path => {
     const response = await page.goto(`${target.origin}${path}`, { waitUntil: 'load' });
     // Next.js can fire load while a hidden streamed server payload still
