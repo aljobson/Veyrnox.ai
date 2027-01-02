@@ -242,15 +242,18 @@ export default function JobScreen() {
         if (!asset || acting) return;
         setActing(kind);
         setNote(null);
+        const owner = getCacheUser();
         try {
+            // A file link lasts 15 minutes and this page can stay open for longer, so each tap asks for its own.
+            const file = await mediaApi(api).getAsset(id);
+            if (owner !== getCacheUser()) return;
             if (kind === 'share') {
-                await shareOutput(asset.url, id, asset.mime);
+                await shareOutput(file.url, id, file.mime_type);
             } else {
-                const saved = await saveOutput(asset.url, id, asset.mime);
+                const saved = await saveOutput(file.url, id, file.mime_type);
                 setNote(saved ? t('job.savedPhotos') : t('job.allowPhotos'));
             }
         } catch {
-            // The link lasts 15 minutes; reopening the creation from the library fetches a new one.
             setNote(kind === 'save' ? t('job.saveFailed') : t('job.shareFailed'));
         } finally {
             setActing(null);
