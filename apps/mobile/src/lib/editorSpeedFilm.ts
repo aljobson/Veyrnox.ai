@@ -166,11 +166,20 @@ function pushedAlong(change: Change): Timeline | null {
 }
 
 function openedUp(change: Change): Timeline | null {
-    const { timeline, was, next, unseen } = change, join = end(was), moving = movers(change), locked = heldBy(timeline, 'locked');
+    const { timeline, was, now, next, unseen, isOverFilm } = change, join = end(was), moving = movers(change), locked = heldBy(timeline, 'locked');
     const seenLast = (clip: Clip) => end(clip) === join && !(unseen[clip.id] ?? []).some(({ from, to }) => from < join && join <= to);
     const lower = shownClips(timeline).filter(clip => rowOf(timeline, clip) < rowOf(timeline, was) && (!isStill(timeline, clip) || locked(clip)));
-    const isCutaway = lower.some(clip => (end(clip) > join || seenLast(clip)) && !belongsAfter(clip, next));
+    const goesOnBehind = (clip: Clip) => isOverFilm && overlap(clip, was) && end(clip) - end(now) >= MOMENT;
+    const isCutaway = lower.some(clip => goesOnBehind(clip) || (end(clip) > join || seenLast(clip)) && !belongsAfter(clip, next));
     return isCutaway ? pushedAlong(change) : moving && madeRoom(change, moving);
+}
+
+/** Whether the film shows no more black than before, or than when only the clip changes. A still picture such as a logo does not hide the black behind it, so this also holds for the rows up to each one without the still pictures above them. */
+function noMoreBlack({ timeline, changed }: Change, film: Timeline): boolean {
+    return timeline.tracks.every((_, top) => {
+        const [after, before, alone] = [film, timeline, changed].map(one => blackFrames({ ...one, video: one.video.filter(clip => !isStill(timeline, clip) || rowOf(timeline, clip) <= top) }));
+        return after <= Math.max(before, alone);
+    });
 }
 
 /** The film once a clip plays at another speed: what comes later moves with the end of the clip (ADR-0283). Where the rest has no safe way to move, it is `changed`, with only the clip itself at its new speed. */
@@ -178,7 +187,7 @@ export function speedFilm(timeline: Timeline, changed: Timeline, id: string, clo
     const [was, now] = [timeline, changed].map(film => shownClips(film).find(clip => clip.id === id));
     if (!was || !now) return changed;
     const change = changeOf(timeline, changed, was, now, closing), film = end(now) < end(was) ? closedUp(change) : openedUp(change);
-    return film && closing.accepts(film) && !titlesMeet(timeline, film) && blackFrames(film) <= Math.max(blackFrames(timeline), blackFrames(changed)) ? film : changed;
+    return film && closing.accepts(film) && !titlesMeet(timeline, film) && noMoreBlack(change, film) ? film : changed;
 }
 
 /** The cover once a clip plays at another speed: it stays the picture that it was. */

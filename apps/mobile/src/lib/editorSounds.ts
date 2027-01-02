@@ -1,7 +1,8 @@
 import { trackAudible } from '../../../../app/veyrnox/_lib/editorSelection.mjs';
 import { sourceFrame } from '../../../../app/veyrnox/_lib/editorSpeed.mjs';
+import { spokenWords } from './editorCaptionShape';
 import { originalAudioPreset } from './editorOriginalAudio';
-import { end, overlap } from './editorUnseen';
+import { end, overlap, type Span } from './editorUnseen';
 import type { Clip, TextClip, Timeline } from './nativeEditorModel';
 
 /** By clip: how loud it is along its length (useEditorTimelineWaveforms). */
@@ -65,17 +66,21 @@ export function isSpoken(timeline: Timeline, sound: Clip): boolean {
 export const heardClips = (timeline: Timeline, waveforms: Waveforms): readonly Clip[] => timeline.video.filter(clip =>
     played(timeline, clip) && timeline.media[clip.mediaId ?? '']?.hasAudio && (waveforms[clip.id] ?? [1]).some(level => level > 0));
 
-/**
- * By caption: the added sounds that can speak it, those that are heard first, and then the shortest. A project does not say which sound a caption
- * belongs to. A louder clip under it always speaks it. A sound that is no voice, such as a song, leaves it to a clip that is just as loud, and has
- * no part in captions without word times, which were typed or imported. The words of a clip end with that clip, or with its last piece when it was
- * split, so a caption that runs on into another clip belongs to the sound.
- */
-function captionSpeakers(timeline: Timeline, waveforms: Waveforms, voices: ReadonlySet<string>, isTimed: (caption: TextClip) => boolean): ReadonlyMap<string, readonly Clip[]> {
+/** The clips that can be heard, and where their words end: with the clip, or with its last piece when it was split. */
+function talkingClips(timeline: Timeline, waveforms: Waveforms): readonly { readonly clip: Clip; readonly until: number }[] {
     const clips = heardClips(timeline, waveforms);
     const playsOn = (clip: Clip, next: Clip) => next.mediaId === clip.mediaId && next.start === end(clip) && Math.abs(sourceFrame(next, 0) - sourceFrame(clip, clip.len)) <= 1;
     const lastPiece = (clip: Clip): Clip => { const next = clips.find(other => playsOn(clip, other)); return next ? lastPiece(next) : clip; };
-    const talking = clips.map(clip => ({ clip, until: end(lastPiece(clip)) }));
+    return clips.map(clip => ({ clip, until: end(lastPiece(clip)) }));
+}
+
+/**
+ * By caption: the added sounds that can speak it, those that are heard first, and then the shortest. A project does not say which sound a caption
+ * belongs to. A louder clip under it always speaks it. A sound that is no voice, such as a song, leaves it to a clip that is just as loud, and has
+ * no part in captions without word times, which were typed or imported. A caption that runs on into another clip belongs to the sound.
+ */
+function captionSpeakers(timeline: Timeline, waveforms: Waveforms, voices: ReadonlySet<string>, isTimed: (caption: TextClip) => boolean): ReadonlyMap<string, readonly Clip[]> {
+    const talking = talkingClips(timeline, waveforms);
     const speaks = (sound: Clip, text: TextClip) => {
         const voice = voices.has(sound.id);
         return !ownSound(timeline, sound) && sound.start <= text.start && end(sound) >= end(text) && (voice || isTimed(text)) && !talking.some(({ clip, until }) => loudness(clip) > loudness(sound) ? overlap(clip, text)
@@ -95,14 +100,21 @@ export function speakingSounds(timeline: Timeline, waveforms: Waveforms): Readon
     return idsOf([...timeline.audio.filter(sound => isSpoken(timeline, sound)), ...speakers]);
 }
 
+/** In frames: as far as rounding can put a word past the clip that says it. */
+const SLACK = 2;
 /**
  * By caption: the added sound that it goes with, if one speaks it. A recording comes before any other sound. One that was cut to fit the film is
- * most likely a song, so it only counts as a voice once it says something that no clip can say.
+ * most likely a song, so it only counts as a voice once it says a word that no clip can say. That a caption runs on past its clip is not enough.
  */
 export function captionVoices(timeline: Timeline, waveforms: Waveforms): ReadonlyMap<string, Clip> {
     const spoken = (sound: Clip) => isSpoken(timeline, sound), voices = idsOf(timeline.audio.filter(sound => spoken(sound) || mayBeVoice(timeline, sound) && !cutToFit(timeline, sound)));
     const isTimed = ({ wordsEstimated }: TextClip) => wordsEstimated === false;
-    const speakers = (known: ReadonlySet<string>) => new Map([...captionSpeakers(timeline, waveforms, known, isTimed)]
-        .flatMap(([id, able]): [string, Clip][] => able.length ? [[id, able.find(spoken) ?? able.find(sound => known.has(sound.id)) ?? able[0]]] : []));
+    const talking = talkingClips(timeline, waveforms), inClip = (word: Span) => talking.some(({ clip, until }) => clip.start - word.start <= SLACK && end(word) - until <= SLACK);
+    const wordsOf = (text: TextClip): readonly Span[] => { const said = spokenWords(text); return said.length ? said.map(({ start, len }) => ({ start: text.start + start, len })) : [text]; };
+    const beyondClips = new Set(timeline.text.filter(text => !wordsOf(text).every(inClip)).map(({ id }) => id));
+    const speakers = (known: ReadonlySet<string>) => new Map([...captionSpeakers(timeline, waveforms, known, isTimed)].flatMap(([caption, able]): [string, Clip][] => {
+        const speaker = able.find(spoken) ?? able.find(({ id }) => known.has(id)) ?? (beyondClips.has(caption) ? able[0] : undefined);
+        return speaker ? [[caption, speaker]] : [];
+    }));
     return speakers(new Set([...voices, ...idsOf([...speakers(voices).values()])]));
 }
