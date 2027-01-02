@@ -7,10 +7,10 @@ export type FilmTime = { readonly from: (frame: number) => number; readonly to: 
 /** Far less than a frame. */
 const ROUNDING = 1e-6;
 
-/** The frame of the film in which a clip, now at another speed, shows what it showed in this one. */
+/** The frame of the film in which a clip, now at another speed, shows what it showed in this one. The last one where it is too fast to show that. */
 export function sameMoment(was: Clip, now: Clip, frame: number): number {
     const way = now.reverse ? -1 : 1, shown = way * sourceFrame(was, frame - was.start) - ROUNDING;
-    let first = 0, last = now.len;
+    let first = 0, last = now.len - 1;
     while (first < last) {
         const middle = Math.floor((first + last) / 2);
         if (way * sourceFrame(now, middle) < shown) first = middle + 1; else last = middle;

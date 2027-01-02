@@ -17,7 +17,8 @@ import { maskShape, motionKeyAdd, motionKeysClear, motionPresetApply, parameterK
 import { originalAudioMedia } from '../src/lib/editorOriginalAudio';
 import { editorPreviewPlan } from '../src/lib/editorPreviewPlan';
 import { separateAudio } from '../src/lib/editorSeparateAudio';
-import { freezeInsert, speedCurve, speedRate, speedReverse } from '../src/lib/editorSpeedEdit';
+import { freezeInsert, speedCurve, speedRate, speedReverse, type SpeedResult } from '../src/lib/editorSpeedEdit';
+import { speedFilm } from '../src/lib/editorSpeedFilm';
 import { titlePresetInsert, typographyEdit } from '../src/lib/editorTextEdit';
 import { dropItems } from '../src/lib/editorDragDrop';
 import { SEQUENCE_MAX, fitToMedia, moveItems, trimInPlace, trimItem } from '../src/lib/editorTimeline';
@@ -58,6 +59,14 @@ const everything = (timeline: Timeline): Selection[] => (['video', 'audio', 'tex
 type Edit = (timeline: Timeline, chosen: Selection, r: Random) => unknown;
 const ripple = (r: Random) => r.pick(['none', 'lane', 'all'] as const);
 const frameIn = (timeline: Timeline, chosen: Selection, r: Random) => { const clip = clipAt(timeline, chosen)!; return clip.start + r.whole(-2, clip.len + 2); };
+/** What the phone heard in each clip: silence, talk, or nothing yet. */
+const heard = (tl: Timeline): Record<string, number[]> => tl.seq % 3 ? Object.fromEntries([...tl.video, ...tl.audio].map(({ id }) => [id, tl.seq % 3 === 1 ? [] : [1]])) : {};
+/** A new speed in the simple view, where the film moves with the clip. Now and then only the clip changes, as in the advanced view. */
+function atSpeed(tl: Timeline, c: Selection, alone: SpeedResult) {
+    if (c.track !== 'video' || 'refused' in alone || tl.seq % 5 === 0) return alone;
+    const problems: string[] = [], accepts = (film: Timeline) => { const problem = validateSequence(film) as string | null; if (problem) problems.push(problem); return !problem; };
+    return { timeline: speedFilm(tl, alone.timeline, c.id, { unseen: unseenClips(tl, SHAPES), waveforms: heard(tl), accepts }), alone: alone.timeline, problems };
+}
 const EDITS: Record<string, Edit> = {
     insert: (tl, _, r) => insertMediaAt(tl, r.pick(files), r.whole(0, framesIn(tl) + 60), undefined, r.pick(['refuse', 'next'] as const)),
     title: (tl, _, r) => titlePresetInsert(tl, r.pick(TITLE_STYLES).name, r.whole(0, framesIn(tl)), 'Hello there world'),
@@ -65,8 +74,8 @@ const EDITS: Record<string, Edit> = {
     removeAndClose: (tl, c, r) => {
         const targets = r.chance(.3) && tl.video.length ? [c, { track: 'video' as const, id: r.pick(tl.video).id }] : [c];
         let unsaved = false;
-        const waveforms = tl.seq % 3 ? Object.fromEntries([...tl.video, ...tl.audio].map(({ id }) => [id, tl.seq % 3 === 1 ? [] : [1]])) : {}, accepts = (film: Timeline) => validateSequence(film) === null || !(unsaved = true);
-        return { targets: deletedWith(tl, targets), timeline: removeAndClose(tl, targets, { unseen: unseenClips(tl, SHAPES), waveforms, accepts }), unsaved };
+        const accepts = (film: Timeline) => validateSequence(film) === null || !(unsaved = true);
+        return { targets: deletedWith(tl, targets), timeline: removeAndClose(tl, targets, { unseen: unseenClips(tl, SHAPES), waveforms: heard(tl), accepts }), unsaved };
     },
     insertSound: (tl, _, r) => insertMediaAt(tl, r.pick(sounds), r.whole(0, framesIn(tl)), undefined, 'next'),
     // Captions made from one clip: they lie on it, and their words have real times.
@@ -85,8 +94,8 @@ const EDITS: Record<string, Edit> = {
     removeTrack: (tl, _, r) => { const track = r.pick(tl.tracks); return canRemoveTrack(tl, track.id) ? removeTrack(tl, track.id) : null; },
     trackState: (tl, _, r) => { const at = r.whole(0, tl.tracks.length - 1), key = r.pick(['muted', 'hidden', 'solo', 'locked'] as const); return { ...tl, tracks: tl.tracks.map((track, k) => k === at ? { ...track, [key]: r.chance(.3) } : track) }; },
     separateAudio: (tl, c) => separateAudio(tl, c),
-    rate: (tl, c, r) => speedRate(tl, c, r.pick([.1, .25, .5, 1, 1.5, 2, 4, 8])),
-    curve: (tl, c, r) => speedCurve(tl, c, [{ position: 0, rate: r.between(.2, 4) }, { position: .5, rate: r.between(.2, 4) }, { position: 1, rate: r.between(.2, 4) }]),
+    rate: (tl, c, r) => atSpeed(tl, c, speedRate(tl, c, r.pick([.1, .25, .5, 1, 1.5, 2, 4, 8]))),
+    curve: (tl, c, r) => atSpeed(tl, c, speedCurve(tl, c, [{ position: 0, rate: r.between(.2, 4) }, { position: .5, rate: r.between(.2, 4) }, { position: 1, rate: r.between(.2, 4) }])),
     reverse: (tl, c) => speedReverse(tl, c),
     freeze: (tl, c, r) => freezeInsert(tl, c, frameIn(tl, c, r)),
     transition: (tl, c, r) => transitionSet(tl, c.id, r.pick(TRANSITION_TYPES), r.whole(0, 60)),
@@ -161,19 +170,43 @@ function inStep(a: Clip, b: Clip): boolean | null {
     const frames = [Math.max(a.start, b.start), Math.min(until(a), until(b)) - 1];
     return a.mediaId !== b.mediaId || frames[1] < frames[0] ? null : frames.every(frame => Math.abs(sourceFrame(a, frame - a.start) - sourceFrame(b, frame - b.start)) <= 1);
 }
+type Pair = { kind: Selection['track']; was: Clip; now: Clip };
+const KINDS = ['video', 'audio', 'text'] as const;
+const within = (inner: Span, outer: Span) => touch(inner, outer) && inner.start >= outer.start && until(inner) <= until(outer);
+const together = (a: Span, b: Span) => Math.max(0, Math.min(until(a), until(b)) - Math.max(a.start, b.start));
+const black = (timeline: Timeline) => uncoveredStretches([{ from: 0, to: lastPicture(timeline) }], shownIn(timeline).map(clip => ({ from: clip.start, to: until(clip) }))).reduce((sum, { from, to }) => sum + to - from, 0);
+/** What the sounds of a film are. The Editor has rules of its own for this. */
+function listen(film: Timeline) {
+    const voice = ({ mediaId }: Clip) => mediaId === 'take' || film.media[mediaId!].kind === 'video', again = (sound: Clip) => film.audio.filter(other => other.id !== sound.id && other.mediaId === sound.mediaId);
+    return { voice, hasPicture: (sound: Clip) => film.video.some(clip => inStep(sound, clip) === true),
+        // One of the Editor's own, or short and heard more than once from the same point. One that lies across a cut belongs to the cut, and may play over anything.
+        effect: (sound: Clip) => sound.mediaId === 'own-effect' || sound.len <= 60 && !voice(sound) && again(sound).length > 0 && again(sound).every(other => other.len <= 60 && sourceFrame(other, 0) === sourceFrame(sound, 0)),
+        // Half a second, or as long as the join after its picture takes.
+        leeway: (sound: Clip) => Math.max(15, ...film.video.filter(clip => inStep(sound, clip) === true).map(clip => 1 + sequenceTransitionAfter(film, clip))) };
+}
+/** What an edit did wrong to things that belong together, or null. `said` is each recording with the words that it may say. */
+function partedBadly(before: Timeline, pairs: readonly Pair[], said: readonly (readonly [Pair, Pair])[], mayMeet = (_a: Pair, _b: Pair) => false): string | null {
+    const { effect, leeway } = listen(before), of = (kind: Selection['track']) => pairs.filter(pair => pair.kind === kind), sounds = of('audio');
+    if (sounds.some(({ was: s0, now: s1 }) => of('video').some(({ was: c0, now: c1 }) => inStep(s0, c0) === true && inStep(s1, c1) === false))) return 'puts a sound out of step with its picture';
+    // Words that a recording says stay where it says them.
+    if (said.some(([sound, words]) => sound.now.start > 0 && words.was.start - sound.was.start !== words.now.start - sound.now.start)) return 'parts a recording and its captions';
+    // Music that plays on with the film may do so with what it already played with, but one song still gives way to the next.
+    const songs = ['song', 'own-music'], lasts = ({ start, len }: Clip, other: Clip) => other.start < start + len && until(other) >= start + len && (until(other) === start + len || !songs.includes(other.mediaId!) || other.start <= start + len / 2);
+    const now = (a: Pair, b: Pair) => a.now.len > a.was.len && lasts(a.was, b.was) ? { ...a.now, len: a.was.len } : a.now;
+    // The pieces of one file are one sound: what lay on one of them may come to lie on the next.
+    const heardSounds = sounds.filter(({ was }) => !effect(was)), more = (a: Pair, b: Pair) => together(now(a, b), now(b, a)) - together(a.was, b.was);
+    const moreOf = (a: Pair, { was }: Pair) => heardSounds.filter(other => other.was.id !== a.was.id && other.was.mediaId === was.mediaId).reduce((sum, other) => sum + more(a, other), 0);
+    if (heardSounds.some((a, k) => heardSounds.slice(k + 1).some(b => !mayMeet(a, b) && Math.min(more(a, b), moreOf(a, b), moreOf(b, a)) >= Math.max(leeway(a.was), leeway(b.was))))) return 'plays two sounds at once';
+    if ((['video', 'text'] as const).some(kind => of(kind).some((a, k, all) => all.slice(k + 1).some(b => a.now.trackId === b.now.trackId && touch(a.now, b.now) && !(touch(a.was, b.was) && a.was.trackId === b.was.trackId) && !mayMeet(a, b))))) return 'puts a clip on another one';
+    return null;
+}
 /** What a delete did wrong, or null: either only the picked clips went, or the film closed up and nothing else came to harm. */
 function deletedBadly(before: Timeline, after: Timeline, { targets, unsaved }: { targets: readonly Selection[]; unsaved: boolean }): string | null {
     if (unsaved) return 'closes to a film that cannot be saved';
-    const picked = ({ id }: Span) => targets.some(target => target.id === id), pairs = (['video', 'audio', 'text'] as const).flatMap(kind => (before[kind] as Clip[]).filter(item => !picked(item)).map(was => ({ kind, was, now: (after[kind] as Clip[]).find(({ id }) => id === was.id) })));
+    const picked = ({ id }: Span) => targets.some(target => target.id === id), pairs = KINDS.flatMap(kind => (before[kind] as Clip[]).filter(item => !picked(item)).map(was => ({ kind, was, now: (after[kind] as Clip[]).find(({ id }) => id === was.id) })));
     const kept = pairs.filter((pair): pair is typeof pair & { now: Clip } => !!pair.now), of = (kind: Selection['track']) => kept.filter(pair => pair.kind === kind), sounds = of('audio'), pictures = of('video');
     const gone = before.video.filter(picked), seen = shownIn(before), seenGone = gone.filter(clip => seen.includes(clip)), freezes = gone.some(clip => clip.freezeFrame !== undefined), rowOf = (item: Span) => before.tracks.findIndex(({ id }) => id === item.trackId), isLocked = (item: Span) => !!before.tracks[rowOf(item)]?.locked;
-    const black = (timeline: Timeline) => uncoveredStretches([{ from: 0, to: lastPicture(timeline) }], shownIn(timeline).map(clip => ({ from: clip.start, to: until(clip) }))).reduce((sum, { from, to }) => sum + to - from, 0);
-    const voice = ({ mediaId }: Clip) => mediaId === 'take' || before.media[mediaId!].kind === 'video', inStepBefore = (sound: Clip) => before.video.some(clip => inStep(sound, clip) === true);
-    // One of the Editor's own, or short and heard more than once from the same point. One that lies across a cut belongs to the cut, and may play over anything.
-    const again = (sound: Clip) => before.audio.filter(other => other.id !== sound.id && other.mediaId === sound.mediaId);
-    const effect = (sound: Clip) => sound.mediaId === 'own-effect' || sound.len <= 60 && !voice(sound) && again(sound).length > 0 && again(sound).every(other => other.len <= 60 && sourceFrame(other, 0) === sourceFrame(sound, 0));
-    // Half a second, or as long as the join after its picture takes.
-    const leeway = (sound: Clip) => Math.max(15, ...before.video.filter(clip => inStep(sound, clip) === true).map(clip => 1 + sequenceTransitionAfter(before, clip)));
+    const { voice, effect, leeway, hasPicture: inStepBefore } = listen(before);
     const off = (sound: Clip) => uncoveredStretches([{ from: sound.start, to: until(sound) }], seenGone.map(({ start, len }) => ({ from: start, to: start + len }))).reduce((sum, { from, to }) => sum + to - from, 0);
     // Nothing else lies on the picture that goes, except a song that plays across it or an effect on a cut: then no black may be left.
     const song = ({ mediaId, len }: Clip) => mediaId === 'own-music' || mediaId === 'song' && len < 1000 && !before.text.some(({ words }) => words);
@@ -196,13 +229,58 @@ function deletedBadly(before: Timeline, after: Timeline, { targets, unsaved }: {
     if (pictures.some(({ was, now }) => now.len !== was.len && (before.media[was.mediaId!].kind !== 'image' || !!was.semanticMask || !seenGone.some(clip => touch(clip, was) && rowOf(was) > rowOf(clip))))) return 'cuts a picture';
     if (sounds.some(({ was, now }) => now.len < was.len && now.start > 0 && (voice(was) || inStepBefore(was) || until(was) - was.start <= 0 || was.mediaId !== 'own-music' && (before.media[was.mediaId!].frames ?? 0) - 1 - sourceFrame(was, was.len - 1) < 15 && !was.reverse))) return 'cuts a sound that has to stay whole';
     if (sounds.some(({ was, now }) => now.start === 0 && was.len - now.len >= leeway(was) && (voice(was) || inStepBefore(was)))) return 'cuts a voice at the start of the film';
-    if (sounds.some(({ was: s0, now: s1 }) => pictures.some(({ was: c0, now: c1 }) => inStep(s0, c0) === true && inStep(s1, c1) === false))) return 'puts a sound out of step with its picture';
-    // Words that a recording says stay where it says them.
-    if (sounds.some(({ was: s0, now: s1 }) => voice(s0) && of('text').some(({ was: t0, now: t1 }) => touch(s0, t0) && t0.start >= s0.start && until(t0) <= until(s0) && !gone.some(clip => touch(clip, t0)) && s1.start > 0 && t0.start - s0.start !== t1.start - s1.start))) return 'parts a recording and its captions';
-    const together = (a: Span, b: Span) => Math.max(0, Math.min(until(a), until(b)) - Math.max(a.start, b.start));
-    if (sounds.some(({ was: a0, now: a1 }, k) => sounds.slice(k + 1).some(({ was: b0, now: b1 }) => !effect(a0) && !effect(b0) && together(a1, b1) - together(a0, b0) >= Math.max(leeway(a0), leeway(b0))))) return 'plays two sounds at once';
-    if ((['video', 'text'] as const).some(kind => of(kind).some(({ was: a0, now: a1 }, k, all) => all.slice(k + 1).some(({ was: b0, now: b1 }) => a1.trackId === b1.trackId && touch(a1, b1) && !(touch(a0, b0) && a0.trackId === b0.trackId))))) return 'puts a clip on another one';
-    return null;
+    const saidBy = (sound: Pair) => of('text').filter(({ was }) => within(was, sound.was) && !gone.some(clip => touch(clip, was))).map(words => [sound, words] as const);
+    return partedBadly(before, kept, sounds.filter(({ was }) => voice(was)).flatMap(saidBy));
+}
+
+/** What a new speed did wrong, or null: either only the clip changed, or the film moved with it and nothing else came to harm. */
+function spedBadly(before: Timeline, after: Timeline, { id, alone, problems }: { id: string; alone: Timeline; problems: readonly string[] }): string | null {
+    const broken = problems.find(problem => !PAST_THE_END.test(problem) && !TOO_LARGE.test(problem) && !validateSequence(alone));
+    if (broken) return `makes a film that cannot be saved: ${broken}`;
+    const pairs = KINDS.flatMap(kind => (before[kind] as Clip[]).map(was => ({ kind, was, now: (after[kind] as Clip[]).find(item => item.id === was.id)! })));
+    if (pairs.some(({ was, now }) => !now || now.trackId !== was.trackId) || everything(after).length !== pairs.length) return 'loses something or sends it to another row';
+    const { was: clip, now: sped } = pairs.find(({ was }) => was.id === id)!, others = pairs.filter(({ was }) => was.id !== id), of = (kind: Selection['track']) => others.filter(pair => pair.kind === kind), pictures = of('video'), sounds = of('audio');
+    const rowOf = (item: Span) => before.tracks.findIndex(track => track.id === item.trackId), isLocked = (item: Span) => !!before.tracks[rowOf(item)]?.locked, still = ({ mediaId, semanticMask }: Clip) => before.media[mediaId!].kind === 'image' && !semanticMask;
+    const { voice, effect, hasPicture } = listen(before), seen = shownIn(before), join = until(clip), by = sped.len - clip.len, same = ({ was, now }: Pair) => was.start === now.start && was.len === now.len;
+    if (JSON.stringify(sped) !== JSON.stringify(clipAt(alone, { track: 'video', id }))) return 'changes the clip in another way';
+    if (!seen.includes(clip) && !others.every(same)) return 'moves the film with a clip that is not in it';
+    // A film with nothing in the way: no other picture on the clip, no locked row, and no sound but effects and one song that plays across it.
+    const song = (sound: Clip) => ['own-music', 'song'].includes(sound.mediaId!) && sound.in === 0 && !sound.reverse && (sound.rate ?? 1) === 1 && !sound.speedCurve?.length && sound.start + 15 < clip.start && until(sound) > join + 15
+        && (sound.mediaId === 'own-music' || sound.len < 1000 && !before.text.some(({ words }) => words));
+    const plain = seen.includes(clip) && by && !pairs.some(({ was }) => isLocked(was)) && !pictures.some(({ was }) => touch(was, clip)) && sounds.every(({ was }) => effect(was) || song(was)) && sounds.filter(({ was }) => !effect(was)).length < 2 && framesIn(before) + Math.max(0, by) <= SEQUENCE_MAX;
+    const next = pictures.find(({ was }) => was.start === join && was.trackId === clip.trackId);
+    if (plain && next && next.now.start !== until(sped)) return 'parts the clip from the next one';
+    if (plain && black(after) > black(before)) return 'leaves a gap';
+    if (others.every(same)) return null;
+    if (black(after) > Math.max(black(before), black(alone))) return 'leaves more black than the clip alone';
+    if (others.some(pair => isLocked(pair.was) && !same(pair))) return 'moves something on a locked row';
+    if (others.some(({ was, now }) => was.start >= join && (now.start - was.start) * by < 0)) return 'sends something later the wrong way';
+    if (pictures.some(({ was, now }) => now.len !== was.len && !(still(was) && rowOf(was) !== rowOf(clip)))) return 'cuts or stretches a picture';
+    if (others.some(({ kind, was, now }) => kind !== 'audio' && was.start >= join && now.len !== was.len)) return 'cuts or stretches something later';
+    if (sounds.some(({ was, now }) => now.len !== was.len && (voice(was) || hasPicture(was) || effect(was) || (now.len - was.len) * by < 0 || now.start !== was.start && now.in !== was.in
+        || was.mediaId !== 'own-music' && !was.reverse && (before.media[was.mediaId!].frames ?? 0) - 1 - sourceFrame(was, was.len - 1) < 15))) return 'cuts or stretches a sound that has to stay as it is';
+    // A still picture that lies on the clip may come to lie over what the clip already hid. Of two clips on one row the later one in the list is in front.
+    const hides = (under: Clip) => rowOf(under) < rowOf(clip) || rowOf(under) === rowOf(clip) && before.video.indexOf(under) < before.video.indexOf(clip);
+    const onClip = (over: Pair, under: Pair) => {
+        const from = Math.max(over.now.start, under.now.start), to = Math.min(until(over.now), until(under.now)), ago = under.was.start - under.now.start;
+        return still(over.was) && touch(over.was, clip) && hides(under.was) && (from >= sped.start && to <= until(sped) || from + ago >= clip.start && to + ago <= join);
+    };
+    // A caption goes with the added sound that says it, and may come to lie on other words. So may words and still pictures on the clip where only one of them goes with a clip that plays behind it. A single frame is not seen.
+    const isCaption = ({ was }: Pair) => !!(was as { caption?: boolean }).caption, ofSound = (words: Pair) => isCaption(words) && words.was.len === words.now.len && sounds.some(({ was, now }) => !effect(was) && within(words.was, was) && words.was.start - was.start === words.now.start - now.start);
+    const ofLower = ({ was }: Pair) => pictures.some(({ was: other }) => rowOf(other) < rowOf(clip) && !still(other) && together(other, was) >= Math.min(15, together(clip, was)) && touch(other, was));
+    const mayMeet = (a: Pair, b: Pair) => a.kind === 'audio' ? ofPicture(a, b) || ofPicture(b, a) : [a, b].every(({ kind, was }) => kind === 'text' || still(was) && touch(was, clip)) && (together(a.now, b.now) < 2 || ofSound(a) || ofSound(b) || ofLower(a) !== ofLower(b));
+    // The sound of a picture that moves goes with it, also over music that plays on.
+    const ofPicture = ({ was, now }: Pair, { was: music }: Pair) => hasPicture(was) && was.start !== now.start && !voice(music) && !hasPicture(music);
+    const covers = (a: Pair, b: Pair) => touch(a.now, b.now) && !touch(a.was, b.was) && !onClip(a, b) && !onClip(b, a) && !mayMeet(a, b), shown = pairs.filter(({ kind, was }) => kind === 'video' && seen.includes(was));
+    if (shown.some((a, k) => shown.slice(k + 1).some(b => covers(a, b) && !([a, b].some(({ was }) => was.id === id) && touch(clipAt(alone, { track: 'video', id: a.was.id })!, clipAt(alone, { track: 'video', id: b.was.id })!))))) return 'covers a clip that was not covered';
+    // Words that lie on the clip and nowhere else stay on the same moment of it, when nothing else can be what says them.
+    const fastest = Math.max(sped.rate ?? 1, ...(sped.speedCurve ?? []).map(({ rate }: { rate: number }) => rate)), moment = (item: Clip, frame: number) => sourceFrame(item, Math.min(frame - item.start, item.len - 1));
+    const alongside = (item: Span) => pictures.some(({ was }) => touch(was, item)) || sounds.some(({ was }) => touch(was, item) && (!effect(was) || was.mediaId !== 'own-effect' && within(item, was)));
+    if (of('text').some(({ was, now }) => was.start >= clip.start && until(was) <= join && !isLocked(was) && !alongside(was) && Math.abs(moment(clip, was.start) - moment(sped, now.start)) > 2 * Math.max(1, fastest))) return 'puts words on another moment of the clip';
+    // Of several sounds under a caption the shortest says it, unless the clip does.
+    const captions = of('text').filter(pair => isCaption(pair) && !(before.media[clip.mediaId!].hasAudio && touch(clip, pair.was)));
+    const said = captions.flatMap(words => sounds.filter(({ was }) => !effect(was) && within(words.was, was)).sort((a, b) => a.was.len - b.was.len).slice(0, 1).map(sound => [sound, words] as const));
+    return partedBadly(before, others, said.filter(([{ was }]) => voice(was)), mayMeet);
 }
 
 /** Other edits may leave clips over each other (a paste, a slowed clip); moving one never may. */
@@ -224,9 +302,10 @@ function attack(seed: number, used: Map<string, number>): string[] {
             if (!next || next === timeline) continue;
             const wrong = fault(timeline, next, r) ?? (['move', 'drop'].includes(name) && landsOnAnother(next, chosen) ? 'lands on another clip' : null)
                 ?? (name === 'removeAndClose' ? deletedBadly(timeline, next, result as { targets: Selection[]; unsaved: boolean }) : null)
+                ?? ('problems' in (result as object) ? spedBadly(timeline, next, { ...(result as { alone: Timeline; problems: string[] }), id: chosen.id }) : null)
                 ?? (marksASeenClip(next, r, used) ? 'marks a clip that can be seen' : null);
             if (wrong) return [`seed ${seed} step ${step} ${name}: ${wrong} | ${trail.slice(-4).join(' ')}`];
-            used.set(name, (used.get(name) ?? 0) + 1);
+            for (const done of 'alone' in (result as object) && next !== (result as { alone: Timeline }).alone ? [name, 'joined'] : [name]) used.set(done, (used.get(done) ?? 0) + 1);
             if (!validateSequence(next)) timeline = frozen(next);
         } catch (error) { return [`seed ${seed} step ${step} ${name} threw: ${(error as Error).message} | ${trail.slice(-4).join(' ')}`]; }
     }
@@ -236,7 +315,7 @@ function attack(seed: number, used: Map<string, number>): string[] {
 test('random edits in any order never leave a project that cannot be saved, reopened or drawn', () => {
     const used = new Map<string, number>();
     const faults = Array.from({ length: RUNS }, (_, k) => attack(FIRST_SEED + k, used)).flat();
-    if (process.env.RANDOM_EDIT_REPORT) console.info(JSON.stringify([...Object.keys(EDITS), 'covered'].map(name => [name, used.get(name) ?? 0])));
+    if (process.env.RANDOM_EDIT_REPORT) console.info(JSON.stringify([...Object.keys(EDITS), 'covered', 'joined'].map(name => [name, used.get(name) ?? 0])));
     expect(faults).toEqual([]);
 });
 

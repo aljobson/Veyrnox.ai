@@ -140,6 +140,14 @@ describe('a clip at another speed', () => {
         const { timeline, cover } = await saved();
         expect([timeline.video, timeline.text, cover]).toEqual([first.video, first.text, { frame: 120, text: 'Hello', text_color: '#FFFFFF' }]);
     });
+    test('that is tried at several speeds goes back one try for each Undo', async () => {
+        await open(three());
+        await select('v2'); await press('Speed');
+        const now = async () => spans((await saved()).timeline.video), tries = [spans(three().video)];
+        for (const speed of ['Accelerate', 'Pulse']) { await press(speed); tries.push(await now()); }
+        expect(new Set(tries.map(film => JSON.stringify(film))).size).toBe(3);
+        for (const earlier of [tries[1], tries[0]]) { await press('Undo'); expect(await now()).toEqual(earlier); }
+    });
     test('that is tried again after something else was changed leaves that change alone', async () => {
         await open(film(clip('v1', 0, 90), clip('v2', 90, 60), clip('v3', 150, 90), clip('v4', 240, 60)));
         await change('increment');
