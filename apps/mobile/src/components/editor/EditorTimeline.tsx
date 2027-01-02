@@ -118,7 +118,7 @@ const TimelineLanes = memo(function TimelineLanes({ timeline, rows, lifted, fing
                     const over = covered || size < 72 ? dim(0) : <>{dim(LENGTH_ROOM)}<View pointerEvents="none" style={[local.clipBody, active && local.clipBodySelected]}><Text testID={`length-${item.id}`} style={local.length} numberOfLines={1}
                         maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{'clock' in length ? length.clock : t('editorCore.rulerSeconds', { value1: formatNumber(length.seconds, 1) })}</Text></View></>;
                     return <Animated.View key={item.id} testID={`clip-${item.id}`} style={[styles.clip, styles[`${track.kind}Clip`], position(item, ppf), active && styles.clipSelected, lifted.includes(item.id) && carried]}
-                        hitSlop={{ left: Math.max(0, (44 - size) / 2), right: Math.max(0, (44 - size) / 2) }} accessibilityRole="button"
+                        hitSlop={{ left: Math.max(0, (44 - size) / 2), right: Math.max(0, (44 - size) / 2) }} accessible accessibilityRole="button"
                         accessibilityLabel={rawText([t('editorCore.clipLabel', { name, track: editorTrackLabel(track), start: formatTimecode(item.start, timeline.fps), duration: formatTimecode(item.len, timeline.fps) }), note].filter(Boolean).join('. '))}
                         accessibilityState={{ selected: active }} onAccessibilityTap={() => onSelect(selection)}
                         accessibilityActions={track.locked ? [] : [{ name: 'moveEarlier', label: t('editorCore.moveEarlier') }, { name: 'moveLater', label: t('editorCore.moveLater') }]}

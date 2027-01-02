@@ -409,15 +409,17 @@ test('a stretch of a clip that cannot be seen is dimmed and named, on screen and
     const draw = (unseen?: UnseenClips) => act(async () => root.render(<EditorTimeline timeline={timeline} unseen={unseen} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false}
         onSeek={onSeek} onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
     const says = (text: string) => node('clip-v1').queryAll(n => n.children.includes(text)).length > 0;
+    // iOS speaks the name of a block only when the block is an accessibility element itself.
+    const aloud = () => { const { accessible, accessibilityLabel } = node('clip-v1').props; return accessible ? accessibilityLabel : 'never reached'; };
     await draw();
-    expect([node('unseen-v1-60'), says('Covered'), node('clip-v1').props.accessibilityLabel]).toEqual([undefined, false, expect.not.stringContaining('overed')]);
+    expect([node('unseen-v1-60'), says('Covered'), aloud()]).toEqual([undefined, false, expect.stringMatching(/Shot[^.]*$/)]);
     await draw({ v1: [{ from: 60, to: 150 }] });
     expect(StyleSheet.flatten(node('unseen-v1-60').props.style)).toMatchObject({ position: 'absolute', left: 0, width: 178 });
-    expect([says('Covered'), node('clip-v1').props.accessibilityLabel]).toEqual([true, expect.stringMatching(/Shot.*\. Covered by a layer in front$/)]);
+    expect([says('Covered'), aloud()]).toEqual([true, expect.stringMatching(/Shot.*\. Covered by a layer in front$/)]);
     await draw({ v1: [{ from: 120, to: 150 }] });
     expect(StyleSheet.flatten(node('unseen-v1-120').props.style)).toMatchObject({ left: 120, width: 58 });
-    expect([node('icon:eyeOff') !== undefined, says('Covered'), node('clip-v1').props.accessibilityLabel]).toEqual([true, false, expect.stringMatching(/\. Partly covered by a layer in front$/)]);
+    expect([node('icon:eyeOff') !== undefined, says('Covered'), aloud()]).toEqual([true, false, expect.stringMatching(/\. Partly covered by a layer in front$/)]);
     timeline.tracks[0] = { ...timeline.tracks[0], hidden: true };
     await draw({ v1: [{ from: 60, to: 150 }] });
-    expect([says('Hidden'), says('Covered'), node('clip-v1').props.accessibilityLabel]).toEqual([true, false, expect.stringMatching(/\. Hidden$/)]);
+    expect([says('Hidden'), says('Covered'), aloud()]).toEqual([true, false, expect.stringMatching(/\. Hidden$/)]);
 });
