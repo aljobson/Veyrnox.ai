@@ -830,9 +830,11 @@ test('F02-E7 expired confirmation returns to a fresh quote instead of trapping t
   await expect(page.getByText('23 cr')).toBeVisible();
 });
 
-test('F02-E8 a transient status failure clears after polling recovers with a refunded track', async ({ page }) => {
+test('F02-E8 a transient status failure shows no error and recovers with a refunded track', async ({ page }) => {
   await installMockSession(page);
+  const readError = page.getByText('Music is temporarily unavailable');
   let polls = 0;
+  let errorsBetweenPolls;
   await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -852,6 +854,7 @@ test('F02-E8 a transient status failure clears after polling recovers with a ref
         page.expectedConsoleErrorUrls.add(request.url());
         return route.fulfill({ status: 502, headers: { 'x-music-test-expected-error': '1' }, json: { error: 'temporarily_unavailable' } });
       }
+      errorsBetweenPolls = await readError.count();
       return route.fulfill({ json: {
         id: GENERATION_ID,
         state: 'refunded',
@@ -868,10 +871,8 @@ test('F02-E8 a transient status failure clears after polling recovers with a ref
   await closeMusicControl(page);
   await waitForMusicPrice(page);
   await page.getByRole('button', { name: 'Create song · 5 Credits' }).click();
-  const transientError = page.getByText('Music is temporarily unavailable. No new request was confirmed.');
-  await expect(transientError).toBeVisible({ timeout: 5_000 });
   await expect(page.getByTestId('music-candidate-track')).toHaveAttribute('data-status', 'refunded', { timeout: 8_000 });
-  await expect(transientError).toHaveCount(0);
+  expect(errorsBetweenPolls).toBe(0);
   expect(polls).toBe(2);
 });
 

@@ -19,7 +19,7 @@ export function shop() {
   const quotes = new Map();
   const orders = new Map();
   const next = [];
-  const state = { spent: 0, sent: [], statusFails: false, holding: null, priceFails: false, signedOut: false };
+  const state = { spent: 0, sent: [], statusFails: false, holding: null, priceFails: null, signedOut: false };
   const order = ({ quote_id: quote, idempotency_key: key }) => {
     const earlier = orders.get(key);
     if (earlier && earlier.quote !== quote) throw failure('idempotency_conflict', 409);
@@ -29,7 +29,7 @@ export function shop() {
     quotes.get(quote).used = true;
     state.spent += PRICE;
     const id = crypto.randomUUID();
-    const answer = { generation_id: id, request_id: id, job_id: id, state: 'queued', candidates: [{ ordinal: 1, label: 'A', job_id: id, state: 'queued' }] };
+    const answer = { generation_id: id, request_id: id, job_id: id, state: 'queued', balance_after: 84, candidates: [{ ordinal: 1, label: 'A', job_id: id, state: 'queued' }] };
     orders.set(key, { quote, answer, finished: /^(stems|target-stem|track-add)/.test(key) ? 'ready' : 'succeeded' });
     return answer;
   };
@@ -38,7 +38,7 @@ export function shop() {
     then: (...steps) => next.push(...steps),
     holdPrice() { let release; state.holding = new Promise((resolve) => { release = resolve; }); return () => { state.holding = null; release(); }; },
     async fetch(path, init) {
-      if (!init) {
+      if (!init?.body) {
         if (path.startsWith('/music/songs?')) return { songs: [SONG, OTHER] };
         if (state.statusFails) throw failure('network_error');
         const id = path.split('/').pop();
@@ -49,7 +49,7 @@ export function shop() {
       const body = JSON.parse(init.body);
       if (!body.idempotency_key) {
         await state.holding;
-        if (state.priceFails) throw failure('network_error');
+        if (state.priceFails) throw state.priceFails;
         const quote = { quote_id: crypto.randomUUID(), total_credits: PRICE, credits_per_candidate: 8, balance: 100, balance_after: 84, affordable: true, source_duration_seconds: 30, start_seconds: 1, end_seconds: 2, expires_at: new Date(Date.now() + 300_000).toISOString() };
         quotes.set(quote.quote_id, { used: false, asked: body });
         return quote;

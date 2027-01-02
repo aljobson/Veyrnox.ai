@@ -92,7 +92,7 @@ function runtime() {
 const draw = (node) => (typeof node?.type === 'function' ? draw(node.type(node.props)) : node);
 
 /** Every element, with whether a browser would refuse to use it: disabled itself or inside a disabled fieldset. */
-function* walk(tree, locked = false) {
+export function* walk(tree, locked = false) {
   for (const child of [tree].flat(Infinity)) {
     const node = draw(child);
     if (!node?.props) continue;
@@ -147,7 +147,7 @@ export async function mount(t, source, name, props, { gatewayFetch, storage = br
     'app/veyrnox/_components/AudioBar': { VxAudio: () => null },
     ...outside,
   });
-  const Component = typeof source === 'function' ? source(load) : load(source)[name];
+  const Component = typeof source === 'function' ? source(load, run.react) : load(source)[name];
   let tree;
   const settle = () => {
     enter();

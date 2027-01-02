@@ -39,7 +39,7 @@ export function MusicServerStudio({ sourcesEnabled = false, initialMode = 'simpl
   const oneBox = useOneCreateBox();
   const challengePrompt = challengeSeed ? t(challengeSeed.prompt_key) : '';
   const challengeTitle = challengeSeed ? t(challengeSeed.title_key) : '';
-  const { entitlements, quote, generations, busy, error, errorCode, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote, refreshGeneration, reload, pendingConfirmation, abandonConfirmation, reconciled } = useMusicServerState({ guardConfirmation: true });
+  const { entitlements, quote, generations, busy, error, errorCode, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote, refreshGeneration, reload, pendingConfirmation, abandonConfirmation, reconciled } = useMusicServerState();
   const [userId, setUserId] = useState(() => getStoredUserId());
   useEffect(() => onSessionChange(() => setUserId(getStoredUserId())), []);
   const [mode, setMode] = useState(initialMode === 'custom' ? 'custom' : 'simple');
