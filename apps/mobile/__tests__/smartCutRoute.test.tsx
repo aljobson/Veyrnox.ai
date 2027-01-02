@@ -6,10 +6,12 @@ import SmartCutRoute from '../src/app/(app)/smart-cut';
 import { rawText, t } from '../src/lib/i18n';
 
 jest.setTimeout(30000);
-const mockPush = jest.fn(), mockReplace = jest.fn(), mockListJobs = jest.fn(), mockFetchCatalog = jest.fn(), mockQuoteEdit = jest.fn();
+const mockPush = jest.fn(), mockReplace = jest.fn(), mockListJobs = jest.fn(), mockFetchCatalog = jest.fn(), mockQuoteEdit = jest.fn(), mockGetAsset = jest.fn();
 const mockReadSetupDraft = jest.fn(), mockWriteSetupDraft = jest.fn(), mockRemoveSetupDraft = jest.fn();
 let mockAnalysisDisabled = false;
 let mockPlanError = false;
+let mockSession = 0;
+let mockPreview: { url: string; renew: () => Promise<string | null> } | null = null;
 jest.mock('../src/lib/smartCut', () => {
     const actual = jest.requireActual('../src/lib/smartCut');
     return { ...actual, buildSpeechAwareCutPlan: (...args: unknown[]) => {
@@ -21,7 +23,7 @@ let mockOwner: string, mockOwnerListeners: Set<() => void>;
 const mockApi = {};
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'route-key' }));
-jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, beginSessionTask: () => ({ current: () => true }) }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, beginSessionTask: () => { const mine = mockSession; return { current: () => mine === mockSession }; } }) }));
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: jest.fn().mockResolvedValue(undefined) } }));
 jest.mock('../src/lib/appCache', () => {
     mockOwner = 'owner'; mockOwnerListeners = new Set();
@@ -33,7 +35,7 @@ jest.mock('../src/lib/smartCutSetupDrafts', () => ({
     writeSmartCutSetupDraft: (...args: unknown[]) => mockWriteSetupDraft(...args),
     removeSmartCutSetupDraft: (...args: unknown[]) => mockRemoveSetupDraft(...args),
 }));
-jest.mock('../src/lib/media', () => ({ mediaApi: () => ({ listJobs: mockListJobs }), fetchCatalog: (...args: unknown[]) => mockFetchCatalog(...args) }));
+jest.mock('../src/lib/media', () => ({ mediaApi: () => ({ listJobs: mockListJobs, getAsset: mockGetAsset }), fetchCatalog: (...args: unknown[]) => mockFetchCatalog(...args) }));
 jest.mock('../src/lib/librarySource', () => ({ libraryChoices: (jobs: unknown[]) => jobs.length ? [
     { jobId: '11111111-1111-4111-8111-111111111111', name: 'Take One', createdAt: '2026-11-20T10:00:00Z' },
     { jobId: '22222222-2222-4222-8222-222222222222', name: 'Take Two', createdAt: '2026-11-20T11:00:00Z' },
@@ -41,7 +43,7 @@ jest.mock('../src/lib/librarySource', () => ({ libraryChoices: (jobs: unknown[])
 jest.mock('../src/lib/editorLibraryLength', () => ({ libraryMedia: async () => ({ frames: 360, kind: 'video', id: 'media' }) }));
 jest.mock('../src/lib/clipEdit', () => ({ ...jest.requireActual('../src/lib/clipEdit'), fetchClipShape: async () => 16 / 9, quoteEdit: (...args: unknown[]) => mockQuoteEdit(...args) }));
 jest.mock('../src/components/JobThumb', () => ({ JobThumb: () => null, useAssetLinks: () => ({}) }));
-jest.mock('../src/components/smart-cut/SmartCutPreview', () => ({ SmartCutPreview: () => null }));
+jest.mock('../src/components/smart-cut/SmartCutPreview', () => ({ SmartCutPreview: (props: NonNullable<typeof mockPreview>) => { mockPreview = props; return null; } }));
 jest.mock('../src/components/smart-cut/SmartCutAnalysisCard', () => {
     const React = jest.requireActual<typeof import('react')>('react');
     const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -77,7 +79,7 @@ async function addBoth() {
 
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-    jest.clearAllMocks(); mockPlanError = false; mockOwner = 'owner'; root = createRoot();
+    jest.clearAllMocks(); mockPlanError = false; mockPreview = null; mockOwner = 'owner'; root = createRoot();
     mockReadSetupDraft.mockResolvedValue(null); mockWriteSetupDraft.mockResolvedValue(true); mockRemoveSetupDraft.mockResolvedValue(undefined);
     mockListJobs.mockResolvedValue({ jobs: [{ id: 'one' }, { id: 'two' }], next: null });
     mockFetchCatalog.mockResolvedValue([]);
@@ -246,4 +248,38 @@ test('speech_dropped names the safety failure and leaves no plan to Apply', asyn
     await press(buttons(t('app.smartCut.action.removePauses'))[0]);
     expect(text()).toContain(t('app.smartCut.error.speechDropped'));
     expect(buttons(t('app.smartCut.action.apply'))).toHaveLength(0);
+});
+
+describe('a preview that needs a new link to its video', () => {
+    const asset = (url: string) => ({ url, mime_type: 'video/mp4' });
+    beforeEach(async () => {
+        mockGetAsset.mockReset().mockResolvedValueOnce(asset('https://assets.example/first'));
+        await act(async () => root.render(<SmartCutRoute />));
+        await addBoth(); await press(buttons('Analyse all')[0]); await press(buttons(t('app.smartCut.action.removePauses'))[0]);
+        await press(buttons(t('app.smartCut.preview', { name: 'Take Two' }))[0]);
+        expect(mockPreview!.url).toBe('https://assets.example/first');
+    });
+
+    test('gets one to the same video', async () => {
+        mockGetAsset.mockResolvedValueOnce(asset('https://assets.example/second'));
+        await expect(mockPreview!.renew()).resolves.toBe('https://assets.example/second');
+        expect(mockGetAsset.mock.calls).toEqual([['22222222-2222-4222-8222-222222222222'], ['22222222-2222-4222-8222-222222222222']]);
+    });
+
+    test('hears about it when none can be had', async () => {
+        mockGetAsset.mockRejectedValueOnce(new Error('upstream_error'));
+        await expect(mockPreview!.renew()).rejects.toThrow('upstream_error');
+    });
+
+    test('asks for none after the person has signed out', async () => {
+        mockSession++;
+        await expect(mockPreview!.renew()).resolves.toBeNull();
+        expect(mockGetAsset).toHaveBeenCalledTimes(1);
+    });
+
+    test('is not given one that arrives after the person has signed out', async () => {
+        let arrive!: (value: unknown) => void; mockGetAsset.mockReturnValueOnce(new Promise((resolve) => { arrive = resolve; }));
+        const link = mockPreview!.renew(); mockSession++; arrive(asset('https://assets.example/second'));
+        await expect(link).resolves.toBeNull();
+    });
 });
