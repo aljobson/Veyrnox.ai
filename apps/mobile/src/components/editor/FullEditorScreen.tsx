@@ -3,6 +3,9 @@ import { Seedance25EditorActions } from '../Seedance25Actions';
 import { MotionPanel } from './tools/MotionPanel'; import { MaskPanel } from './tools/MaskPanel';
 import { useMotionActions } from './tools/useMotionActions'; import { useMaskActions } from './tools/useMaskActions';
 import { captionTextEdit } from '../../lib/editorCaptionEdit';
+import { deletedWith, removeAndClose, shortenedVoice } from '../../lib/editorCloseGap';
+import { coverAfter } from '../../lib/projectCover';
+import { documentProblem } from '../../lib/editorDocumentGate';
 import { replaceClipMedia } from '../../lib/editorReplaceClip'; import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
 import { useTextActions } from './tools/useTextActions'; import { createSpeedActions } from './tools/useSpeedActions';
@@ -10,7 +13,7 @@ import type { EditorServerExportResolution } from '../../lib/editorExportPrefere
 import type { VoiceoverProps } from './useVoiceoverRecorder';
 import { ToolRail } from './tools/ToolRail'; import type { Tool } from './tools/editorTools'; import { clipToolRows, panelTitle } from './clipToolRows';
 import type { ToolPanelProps } from './tools/types';
-import { MediaPanel } from './tools/MediaPanel'; import { AudioPanel } from './tools/AudioPanel';
+import { MediaPanel } from './tools/MediaPanel'; import { LayersPanel } from './tools/LayersPanel'; import { AudioPanel } from './tools/AudioPanel';
 import { TextPanel } from './tools/TextPanel';
 import { CaptionsPanel, TranscriptPanel } from './tools/CaptionsPanels';
 import { EffectsPanel, TransitionsPanel, FiltersPanel } from './tools/LookPanels';
@@ -103,6 +106,7 @@ import { canSeparateAudio, separateAudio } from '../../lib/editorSeparateAudio';
 import { useFullEditorSession } from './useFullEditorSession';
 import { useEditorFonts } from './useEditorFonts';
 import { useEditorTimelineWaveforms } from './useEditorTimelineWaveforms';
+import { useUnseenClips } from './useUnseenClips';
 import { AssetPackLibrarySheet } from './assetPacks/AssetPackLibrarySheet';
 import { packFileMime, packMediaDetails, type AssetPack, type PackAsset, type PickedPackFile } from '../../lib/editorAssetPackCatalog';
 import { editorDeviceMedia } from '../../lib/editorDeviceMedia';
@@ -242,6 +246,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const timeline = timelineOf(document?.timeline);
     const beginTask = useSessionTask();
     const timelineWaveforms = useEditorTimelineWaveforms(projectId, timeline, localMediaUris, session.generation, session.replacements);
+    const { unseen, learn } = useUnseenClips(document?.timeline);
     const fontActions = useEditorFonts({ projectId, timeline, ready, beginImport, currentTimeline: () => timelineOf(currentDocument()?.timeline),
         applyTimeline: next => { const current = currentDocument(); return !current || current.project_id !== projectId ? { status: 'not-live' as const }
             : markDocument({ ...current, schema_version: 3, timeline: next }); } });
@@ -338,8 +343,9 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const clipCount = timeline.video.length + timeline.audio.length + timeline.text.length; const selectedGroup = selected?.groupId;
     const availableMedia = [...Object.values(timeline.media), ...projectAssets.filter((asset) => !Object.values(timeline.media).some((item) => item.assetSource?.assetId ===
         asset.assetSource?.assetId))];
-    const commitTimeline = (next: Timeline) => { const current = currentDocument() ?? document;
-        return markDocument({ ...current, schema_version: 3, timeline: invalidateChangedSemanticMasks(timelineOf(current.timeline), next) }); };
+    const documentWith = (next: Timeline) => { const current = currentDocument() ?? document;
+        return { ...current, schema_version: 3 as const, timeline: invalidateChangedSemanticMasks(timelineOf(current.timeline), next) }; };
+    const commitTimeline = (next: Timeline) => markDocument(documentWith(next));
     const applyTimeline = (next: Timeline) => commitTimeline(next).status === 'accepted';
     const applySceneCuts = () => {
         const frames = sceneRows.filter(row => row.ticked).map(row => row.frame), current = currentDocument();
@@ -387,7 +393,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             : <EditorClipThumb media={media} uri={localMediaUris[mediaId]} cacheKey={projectId} />;
     };
     const clipStrip = (mediaId: string, tiles: readonly StripTile[], words: { plain: ReactNode; over: ReactNode }) => timeline.media[mediaId]
-        ? <EditorClipStrip media={timeline.media[mediaId]} uri={localMediaUris[mediaId]} cacheKey={projectId} tiles={tiles} links={thumbLinks} {...words} /> : words.plain;
+        ? <EditorClipStrip media={timeline.media[mediaId]} uri={localMediaUris[mediaId]} cacheKey={projectId} tiles={tiles} links={thumbLinks} onShape={learn} {...words} /> : words.plain;
     const placeVoiceover: VoiceoverProps['insert'] = media => {
         const liveTimeline = timelineOf(currentDocument()?.timeline);
         const preferred = targetTrackId && liveTimeline.tracks.some(track => track.id === targetTrackId && track.kind === 'audio') ? targetTrackId : undefined;
@@ -408,11 +414,16 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
     const canMove = (direction: -1 | 1) => !!selection && !timeline.tracks.find((track) => track.id === clipAt(timeline, selection)?.trackId)?.locked && moveClip(timeline, selection, direction)
         !== null; const moveSelection = (direction: -1 | 1) => { const next = selection && canMove(direction) ? moveClip(timeline, selection, direction) : null;
         if (next) applyTimeline(next); };
-    const removeSelection = () => { const targets = selections.length ? selections : selection ? [selection] : []; if (!targets.length) return;
-        if (targets.some(target => timeline.tracks.some(track => track.id === clipAt(timeline, target)?.trackId && track.locked))) {
-            setProblem(t('editor.unlockoraddatrackfirst', { value1: selection?.track ?? 'video' })); return; }
+    const removeSelection = () => { const targets = deletedWith(timeline, selections.length ? selections : selection ? [selection] : []); if (!targets.length) return;
+        const held = targets.find(target => timeline.tracks.some(track => track.id === clipAt(timeline, target)?.trackId && track.locked));
+        if (held) { setProblem(t('editor.unlockoraddatrackfirst', { value1: held.track })); return; }
         // An extra track emptied by this delete goes with it (one undo step); the first track of each kind always stays.
-        const next = pruneEmptiedExtraTracks(removeSelections(timeline, targets, ripple), targets.map(target => clipAt(timeline, target)?.trackId)); if (!applyTimeline(next)) return;
+        // The advanced view has its own Ripple choice. Everywhere else the film closes up where the clip was.
+        const next = advanced ? pruneEmptiedExtraTracks(removeSelections(timeline, targets, ripple), targets.map(target => clipAt(timeline, target)?.trackId))
+            : removeAndClose(timeline, targets, { unseen, waveforms: timelineWaveforms, accepts: film => documentProblem(documentWith(film)) === null });
+        const { cover } = document, made = documentWith(next);
+        if (markDocument(cover ? { ...made, cover: coverAfter(cover, timeline, next) } : made).status !== 'accepted') return;
+        if (shortenedVoice(timeline, next)) { setProblem(t('editor.musicTrimmed')); setPlacement(value => value + 1); }
         setSelection(null); setSelections([]); };
     const duplicateSelection = () => { const result = duplicateSelections(timeline, selections.length ? selections : selection ? [selection] : [], advanced && ripple === 'all'); if (!result) return;
         if (!applyTimeline(result.timeline)) return; setSelections(result.selections); setSelection(result.selections.at(-1) ?? null); };
@@ -749,12 +760,13 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
         { id: 'new-layer', icon: 'plus', label: t('editorParity.newLayer'), onPress: () => { setTargetTrackId(null); addTimelineTrack('video'); } },
         { id: 'photo', icon: 'image', label: t('editorSimple.photo'), disabled: libraryPending || replacing, onPress: () => setLibraryKind('image') },
         { id: 'video', icon: 'video', label: t('editorSimple.video'), disabled: libraryPending || replacing, onPress: () => setLibraryKind('video') },
-        { id: 'all-layers', icon: 'squares', label: t('editorSimple.allLayers'), onPress: () => showPanel('media') },
+        { id: 'all-layers', icon: 'squares', label: t('editorSimple.allLayers'), onPress: () => showPanel('layers') },
+        { id: 'media', icon: 'image', label: t('editor.media2'), onPress: () => showPanel('media') },
     ];
     const selectionTools = selection !== null && trayClosedFor !== selection;
     const simpleDockTab: SimpleDockTab | null = sheet === 'ai' ? 'ai' : sheet === 'cut' ? 'cut'
         : sheet === 'sound' ? 'audio' : sheet === 'text' ? 'text' : sheet === 'layers' ? 'media'
-        : panelOpen && (tool === 'audio' || tool === 'text' || tool === 'media') ? tool : selectionTools ? 'cut' : null;
+        : panelOpen && (tool === 'audio' || tool === 'text' || tool === 'media') ? tool : panelOpen && tool === 'layers' ? 'media' : selectionTools ? 'cut' : null;
     const swapRows = swapTarget && selectedMedia ? addRows.filter(row => row.id === `library-${selectedMedia.kind}` || row.id === 'files' || (row.id === 'photos' && selectedMedia.kind !== 'audio')) : null;
     const simpleTrayRows = sheet === 'add' ? swapRows ?? addRows : sheet === 'sound' ? soundRows : sheet === 'text' ? textRows : sheet === 'layers' ? layerRows
         // The tool row waits for a tab tap; a selected clip shows its own tools straight away.
@@ -929,13 +941,13 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             </View>
             {advanced ? <ScrollView {...rows.props} testID="editor-timeline-scroll" nestedScrollEnabled scrollEnabled={!timelineTouch} style={{ maxHeight: budget.timelineScrollMax }}
                 showsVerticalScrollIndicator>
-                <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb} clipStrip={clipStrip} rowsScroll={rows.rowsScroll} onGestureActive={onTimelineTouch} timeline={timeline} selections={selections} ppf={zoom} total={total} frameStore={frameStore}
+                <PlaybackTimeline unseen={unseen} waveforms={timelineWaveforms} clipThumb={clipThumb} clipStrip={clipStrip} rowsScroll={rows.rowsScroll} onGestureActive={onTimelineTouch} timeline={timeline} selections={selections} ppf={zoom} total={total} frameStore={frameStore}
                     playing={playing} snap={snap} ripple={advanced ? ripple : 'lane'} analysisMarks={tool === 'scenes' ? sceneMarks : []}
                     clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
                     onTrackPress={trackActions.pressTrack} onToggleTrackMute={toggleTrackMute} onAddToTrack={addFromTimeline} onViewport={setViewport} onSeek={value => { setPlaying(false);
                     setFrame(value); }} onSelect={selectClip} onApply={applyTimeline} />
             </ScrollView> : <ScrollView {...rows.props} testID="editor-timeline-tracks" nestedScrollEnabled scrollEnabled={!timelineTouch} style={styles.simpleTracks} showsVerticalScrollIndicator>
-                <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb} clipStrip={clipStrip}
+                <PlaybackTimeline unseen={unseen} waveforms={timelineWaveforms} clipThumb={clipThumb} clipStrip={clipStrip}
                 rowsScroll={rows.rowsScroll} onGestureActive={onTimelineTouch} timeline={timeline} selections={selections} ppf={zoom} total={total}
                 frameStore={frameStore} playing={playing} snap={snap} ripple={advanced ? ripple : 'lane'} analysisMarks={tool === 'scenes' ? sceneMarks : []}
                 centred onNewLayer={() => { setTargetTrackId(null); addTimelineTrack('video'); }} clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
@@ -951,6 +963,7 @@ function EditorScreen({ projectId, jobId, cuts, startAdvanced = false, startBest
             {selectedMedia?.kind === 'video' && (tool === 'media' || tool === 'generate') ? <Seedance25EditorActions key={selectedMedia.id} uri={localMediaUris[selectedMedia.id]} assetId={selectedMedia.id.startsWith('j-') ? selectedMedia.id.slice(2) : undefined} /> : null}
             {tool === 'canvas' ? <AdjustPanel {...panelProps} /> : null}
             {tool === 'media' ? <MediaPanel {...panelProps} /> : null}
+            {tool === 'layers' ? <LayersPanel {...panelProps} /> : null}
             {tool === 'audio' ? <AudioPanel {...panelProps} /> : null}
             {tool === 'generate' ? <EditorGeneratePanel rows={returns.rows} note={returns.note} onOpen={() => openGenerate('video')} onAdd={id => void returns.addAtPlayhead(id,
                 clampFrame(frameStore.get()))} onDismiss={id => void returns.dismiss(id)} /> : null}
